@@ -273,8 +273,7 @@ public partial class RepoTabViewModel : ViewModelBase
             Worktrees.Clear();
             foreach (var worktree in worktrees)
             {
-                var name = Path.GetFileName(worktree.Path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-                Worktrees.Add(worktree.IsMain ? $"Main: {worktree.Branch ?? "detached"}" : $"{name}: {worktree.Branch ?? "detached"}");
+                Worktrees.Add(worktree.Path);
             }
 
             WorktreesHeader = $"WORKTREES ({Worktrees.Count})";
