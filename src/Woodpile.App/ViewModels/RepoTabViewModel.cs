@@ -282,6 +282,12 @@ public partial class RepoTabViewModel : ViewModelBase
             Worktrees.Clear();
             foreach (var worktree in worktrees)
             {
+                // Only linked worktrees are "real" worktrees; the main checkout is the repository itself.
+                if (worktree.IsMain)
+                {
+                    continue;
+                }
+
                 Worktrees.Add(worktree.Path);
             }
 
