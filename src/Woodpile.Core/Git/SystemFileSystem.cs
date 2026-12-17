@@ -1,0 +1,6 @@
+namespace Woodpile.Core.Git;
+
+public sealed class SystemFileSystem : IFileSystem
+{
+    public bool FileExists(string path) => File.Exists(path);
+}
