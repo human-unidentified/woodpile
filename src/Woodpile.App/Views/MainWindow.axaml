@@ -4,11 +4,11 @@
         xmlns:controls="using:Woodpile.App.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="640"
+        mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="700"
         x:Class="Woodpile.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Width="900" Height="640"
+        Width="1000" Height="700"
         Title="Woodpile">
 
     <Design.DataContext>
@@ -17,44 +17,13 @@
 
     <DockPanel Margin="16">
         <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
-            <TextBlock Text="Commit graph prototype" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Text="Diff control prototype" FontSize="18" FontWeight="SemiBold" />
             <TextBlock Text="{Binding Status}"
                        FontSize="12"
                        Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
         </StackPanel>
 
-        <ListBox ItemsSource="{Binding Rows}"
-                 Background="Transparent"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-            <ListBox.Styles>
-                <Style Selector="ListBoxItem">
-                    <Setter Property="Padding" Value="0" />
-                    <Setter Property="Margin" Value="0" />
-                    <Setter Property="MinHeight" Value="0" />
-                </Style>
-            </ListBox.Styles>
-            <ListBox.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <VirtualizingStackPanel />
-                </ItemsPanelTemplate>
-            </ListBox.ItemsPanel>
-            <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:GraphRow">
-                    <Grid ColumnDefinitions="88,*" Height="24">
-                        <controls:CommitGraphControl Grid.Column="0"
-                                                     Width="88"
-                                                     Height="24"
-                                                     Lane="{Binding Lane}"
-                                                     ActiveLanes="{Binding ActiveLanes}" />
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding Label}"
-                                   FontSize="13"
-                                   VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" />
-                    </Grid>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
+        <controls:DiffViewControl Lines="{Binding Lines}" />
     </DockPanel>
 
 </Window>
