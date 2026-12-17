@@ -1,0 +1,389 @@
+using System.Globalization;
+using Woodpile.Core.Git;
+using Woodpile.Core.Model;
+
+namespace Woodpile.Core.Parsing;
+
+public sealed class DiffParser
+{
+    private readonly GitRunner _runner;
+
+    public DiffParser(GitRunner runner)
+    {
+        _runner = runner;
+    }
+
+    public async Task<IReadOnlyList<DiffFile>> ReadCommitDiffAsync(
+        string repoPath,
+        string sha,
+        string? path = null,
+        CancellationToken cancellationToken = default)
+    {
+        var arguments = new List<string>
+        {
+            "show",
+            "--format=",
+            "--patch",
+            "--no-color",
+            "--no-ext-diff",
+            "-M",
+            sha,
+        };
+
+        if (!string.IsNullOrEmpty(path))
+        {
+            arguments.Add("--");
+            arguments.Add(path);
+        }
+
+        var result = await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+
+        return Parse(result.StandardOutput);
+    }
+
+    public async Task<IReadOnlyList<DiffFile>> ReadWorkingDiffAsync(
+        string repoPath,
+        string? path = null,
+        bool staged = false,
+        CancellationToken cancellationToken = default)
+    {
+        var arguments = new List<string>
+        {
+            "diff",
+            "--no-color",
+            "--no-ext-diff",
+            "-M",
+        };
+
+        if (staged)
+        {
+            arguments.Add("--cached");
+        }
+
+        if (!string.IsNullOrEmpty(path))
+        {
+            arguments.Add("--");
+            arguments.Add(path);
+        }
+
+        var result = await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+
+        return Parse(result.StandardOutput);
+    }
+
+    public async Task<IReadOnlyList<FileChange>> ReadCommitFileChangesAsync(
+        string repoPath,
+        string sha,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["show", "--format=", "--name-status", "-z", "-M", sha],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+
+        return ParseNameStatus(result.StandardOutput);
+    }
+
+    public static IReadOnlyList<FileChange> ParseNameStatus(string output)
+    {
+        var changes = new List<FileChange>();
+        var tokens = output.Split('\0');
+        var i = 0;
+
+        while (i < tokens.Length)
+        {
+            var statusToken = tokens[i++];
+            if (statusToken.Length == 0)
+            {
+                continue;
+            }
+
+            var code = statusToken[0];
+            if (code is 'R' or 'C')
+            {
+                if (i + 1 >= tokens.Length)
+                {
+                    break;
+                }
+
+                var oldPath = tokens[i++];
+                var newPath = tokens[i++];
+                changes.Add(new FileChange(
+                    newPath,
+                    oldPath,
+                    code == 'R' ? FileChangeStatus.Renamed : FileChangeStatus.Copied,
+                    IsStaged: false));
+            }
+            else
+            {
+                if (i >= tokens.Length)
+                {
+                    break;
+                }
+
+                var path = tokens[i++];
+                var status = code switch
+                {
+                    'M' => FileChangeStatus.Modified,
+                    'A' => FileChangeStatus.Added,
+                    'D' => FileChangeStatus.Deleted,
+                    'T' => FileChangeStatus.TypeChanged,
+                    'U' => FileChangeStatus.Unmerged,
+                    _ => FileChangeStatus.Modified,
+                };
+                changes.Add(new FileChange(path, null, status, IsStaged: false));
+            }
+        }
+
+        return changes;
+    }
+
+    public static IReadOnlyList<DiffFile> Parse(string patch)
+    {
+        var files = new List<DiffFile>();
+        FileBuilder? current = null;
+        var reader = new StringReader(patch);
+        string? line;
+
+        while ((line = reader.ReadLine()) is not null)
+        {
+            if (line.StartsWith("diff --git ", StringComparison.Ordinal))
+            {
+                current?.FinishHunk();
+                if (current is not null)
+                {
+                    files.Add(current.Build());
+                }
+
+                current = new FileBuilder(line);
+                continue;
+            }
+
+            if (current is null)
+            {
+                continue;
+            }
+
+            if (line.StartsWith("@@", StringComparison.Ordinal))
+            {
+                current.FinishHunk();
+                current.StartHunk(line);
+                continue;
+            }
+
+            if (current.InHunk)
+            {
+                if (line.Length == 0)
+                {
+                    continue;
+                }
+
+                if (line[0] == '\\')
+                {
+                    continue;
+                }
+
+                if (line[0] == ' ')
+                {
+                    current.AddContext(line[1..]);
+                }
+                else if (line[0] == '+')
+                {
+                    current.AddAdded(line[1..]);
+                }
+                else if (line[0] == '-')
+                {
+                    current.AddRemoved(line[1..]);
+                }
+
+                continue;
+            }
+
+            current.ProcessHeader(line);
+        }
+
+        if (current is not null)
+        {
+            current.FinishHunk();
+            files.Add(current.Build());
+        }
+
+        return files;
+    }
+
+    private static string StripPrefix(string path, char prefix)
+    {
+        if (path.Length >= 2 && path[0] == prefix && path[1] == '/')
+        {
+            return path[2..];
+        }
+
+        return path;
+    }
+
+    private sealed class FileBuilder
+    {
+        private readonly List<DiffHunk> _hunks = new();
+        private readonly List<DiffLine> _hunkLines = new();
+        private string? _hunkHeader;
+        private int _oldLine;
+        private int _newLine;
+        private bool _isBinary;
+        private bool _isNewFile;
+        private bool _isDeletedFile;
+        private bool _isRenamed;
+
+        public FileBuilder(string diffLine)
+        {
+            var rest = diffLine["diff --git ".Length..];
+            var marker = rest.IndexOf(" b/", StringComparison.Ordinal);
+            if (marker >= 0)
+            {
+                OldPath = StripPrefix(rest[..marker], 'a');
+                NewPath = StripPrefix(rest[(marker + 1)..], 'b');
+            }
+            else
+            {
+                OldPath = rest;
+                NewPath = rest;
+            }
+        }
+
+        public string OldPath { get; private set; }
+
+        public string NewPath { get; private set; }
+
+        public bool InHunk => _hunkHeader is not null;
+
+        public void ProcessHeader(string line)
+        {
+            if (line.StartsWith("new file mode ", StringComparison.Ordinal))
+            {
+                _isNewFile = true;
+            }
+            else if (line.StartsWith("deleted file mode ", StringComparison.Ordinal))
+            {
+                _isDeletedFile = true;
+            }
+            else if (line.StartsWith("rename from ", StringComparison.Ordinal))
+            {
+                OldPath = line["rename from ".Length..];
+                _isRenamed = true;
+            }
+            else if (line.StartsWith("rename to ", StringComparison.Ordinal))
+            {
+                NewPath = line["rename to ".Length..];
+                _isRenamed = true;
+            }
+            else if (line.StartsWith("--- ", StringComparison.Ordinal))
+            {
+                var path = line[4..];
+                if (path == "/dev/null")
+                {
+                    _isNewFile = true;
+                    OldPath = string.Empty;
+                }
+                else
+                {
+                    OldPath = StripPrefix(path, 'a');
+                }
+            }
+            else if (line.StartsWith("+++ ", StringComparison.Ordinal))
+            {
+                var path = line[4..];
+                if (path == "/dev/null")
+                {
+                    _isDeletedFile = true;
+                    NewPath = string.Empty;
+                }
+                else
+                {
+                    NewPath = StripPrefix(path, 'b');
+                }
+            }
+            else if (line.StartsWith("Binary files ", StringComparison.Ordinal)
+                || line.StartsWith("GIT binary patch", StringComparison.Ordinal))
+            {
+                _isBinary = true;
+            }
+        }
+
+        public void StartHunk(string header)
+        {
+            _hunkHeader = header;
+            _hunkLines.Clear();
+            _oldLine = 0;
+            _newLine = 0;
+            ParseHunkStarts(header, out _oldLine, out _newLine);
+        }
+
+        public void AddContext(string text)
+        {
+            _hunkLines.Add(new DiffLine(DiffLineKind.Context, _oldLine++, _newLine++, text));
+        }
+
+        public void AddAdded(string text)
+        {
+            _hunkLines.Add(new DiffLine(DiffLineKind.Added, null, _newLine++, text));
+        }
+
+        public void AddRemoved(string text)
+        {
+            _hunkLines.Add(new DiffLine(DiffLineKind.Removed, _oldLine++, null, text));
+        }
+
+        public void FinishHunk()
+        {
+            if (_hunkHeader is null)
+            {
+                return;
+            }
+
+            _hunks.Add(new DiffHunk(_hunkHeader, _hunkLines.ToArray()));
+            _hunkHeader = null;
+            _hunkLines.Clear();
+        }
+
+        public DiffFile Build() => new(
+            OldPath,
+            NewPath,
+            _isBinary,
+            _isNewFile,
+            _isDeletedFile,
+            _isRenamed,
+            _hunks.ToArray());
+
+        private static void ParseHunkStarts(string header, out int oldLine, out int newLine)
+        {
+            oldLine = 0;
+            newLine = 0;
+            var tokens = header.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Length >= 3)
+            {
+                oldLine = ParseRangeStart(tokens[1]);
+                newLine = ParseRangeStart(tokens[2]);
+            }
+        }
+
+        private static int ParseRangeStart(string token)
+        {
+            var value = token[0] is '-' or '+' ? token[1..] : token;
+            var comma = value.IndexOf(',');
+            if (comma >= 0)
+            {
+                value = value[..comma];
+            }
+
+            return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var result) ? result : 0;
+        }
+    }
+}

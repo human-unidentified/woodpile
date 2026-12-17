@@ -1,0 +1,190 @@
+using Woodpile.Core.Model;
+using Woodpile.Core.Parsing;
+using Woodpile.Core.Tests.Fixtures;
+
+namespace Woodpile.Core.Tests.Parsing;
+
+public sealed class DiffParserTests
+{
+    [Fact]
+    public void Parse_ModifiedFile_ParsesLineNumbersAndText()
+    {
+        const string patch = """
+            diff --git a/src/App.cs b/src/App.cs
+            index 1111111..2222222 100644
+            --- a/src/App.cs
+            +++ b/src/App.cs
+            @@ -10,5 +10,6 @@ public class App
+             context line
+            -old line
+            +new line
+            +another line
+             final context
+            """;
+
+        var files = DiffParser.Parse(patch);
+
+        var file = Assert.Single(files);
+        Assert.Equal("src/App.cs", file.OldPath);
+        Assert.Equal("src/App.cs", file.NewPath);
+        Assert.False(file.IsBinary);
+        Assert.False(file.IsNewFile);
+        Assert.False(file.IsDeletedFile);
+        var hunk = Assert.Single(file.Hunks);
+        Assert.StartsWith("@@ -10,5 +10,6 @@", hunk.Header);
+        Assert.Equal(5, hunk.Lines.Count);
+
+        Assert.Equal(new DiffLine(DiffLineKind.Context, 10, 10, "context line"), hunk.Lines[0]);
+        Assert.Equal(new DiffLine(DiffLineKind.Removed, 11, null, "old line"), hunk.Lines[1]);
+        Assert.Equal(new DiffLine(DiffLineKind.Added, null, 11, "new line"), hunk.Lines[2]);
+        Assert.Equal(new DiffLine(DiffLineKind.Added, null, 12, "another line"), hunk.Lines[3]);
+        Assert.Equal(new DiffLine(DiffLineKind.Context, 12, 13, "final context"), hunk.Lines[4]);
+    }
+
+    [Fact]
+    public void Parse_NewAndDeletedFiles_WithSpacesAndCyrillic()
+    {
+        const string patch = """
+            diff --git a/new file.txt b/new file.txt
+            new file mode 100644
+            index 0000000..1111111
+            --- /dev/null
+            +++ b/new file.txt
+            @@ -0,0 +1,2 @@
+            +one
+            +two
+            diff --git a/удалённый файл.txt b/удалённый файл.txt
+            deleted file mode 100644
+            index 1111111..0000000
+            --- a/удалённый файл.txt
+            +++ /dev/null
+            @@ -1 +0,0 @@
+            -bye
+            """;
+
+        var files = DiffParser.Parse(patch);
+
+        Assert.Equal(2, files.Count);
+        Assert.True(files[0].IsNewFile);
+        Assert.Equal(string.Empty, files[0].OldPath);
+        Assert.Equal("new file.txt", files[0].NewPath);
+        Assert.Equal(2, files[0].Hunks[0].Lines.Count);
+        Assert.Equal(1, files[0].Hunks[0].Lines[0].NewNo);
+
+        Assert.True(files[1].IsDeletedFile);
+        Assert.Equal("удалённый файл.txt", files[1].OldPath);
+        Assert.Equal(string.Empty, files[1].NewPath);
+        Assert.Equal(1, files[1].Hunks[0].Lines[0].OldNo);
+    }
+
+    [Fact]
+    public void Parse_RenamedFile_KeepsOldAndNewPaths()
+    {
+        const string patch = """
+            diff --git a/old name.txt b/new name.txt
+            similarity index 90%
+            rename from old name.txt
+            rename to new name.txt
+            --- a/old name.txt
+            +++ b/new name.txt
+            @@ -1 +1 @@
+            -a
+            +b
+            """;
+
+        var files = DiffParser.Parse(patch);
+
+        var file = Assert.Single(files);
+        Assert.True(file.IsRenamed);
+        Assert.Equal("old name.txt", file.OldPath);
+        Assert.Equal("new name.txt", file.NewPath);
+        Assert.Equal(2, file.Hunks[0].Lines.Count);
+    }
+
+    [Fact]
+    public void Parse_BinaryFile_MarksBinaryWithoutHunks()
+    {
+        const string patch = """
+            diff --git a/image.png b/image.png
+            index 1111111..2222222 100644
+            Binary files a/image.png and b/image.png differ
+            """;
+
+        var files = DiffParser.Parse(patch);
+
+        var file = Assert.Single(files);
+        Assert.True(file.IsBinary);
+        Assert.Empty(file.Hunks);
+    }
+
+    [Fact]
+    public void Parse_NoNewlineMarker_IsIgnored()
+    {
+        const string patch = "diff --git a/file.txt b/file.txt\n" +
+            "--- a/file.txt\n" +
+            "+++ b/file.txt\n" +
+            "@@ -1 +1 @@\n" +
+            "-old\n" +
+            "\\ No newline at end of file\n" +
+            "+new\n" +
+            "\\ No newline at end of file\n";
+
+        var files = DiffParser.Parse(patch);
+
+        var lines = Assert.Single(files).Hunks[0].Lines;
+        Assert.Equal(2, lines.Count);
+        Assert.Equal("old", lines[0].Text);
+        Assert.Equal("new", lines[1].Text);
+    }
+
+    [Fact]
+    public void ParseNameStatus_ParsesModifiedRenamedAndAdded()
+    {
+        var output = string.Join('\0',
+            "M", "src/файл с пробелом.txt",
+            "R100", "old.txt", "new.txt",
+            "A", "added.cs",
+            string.Empty);
+
+        var changes = DiffParser.ParseNameStatus(output);
+
+        Assert.Equal(3, changes.Count);
+        Assert.Equal(new FileChange("src/файл с пробелом.txt", null, FileChangeStatus.Modified, false), changes[0]);
+        Assert.Equal(new FileChange("new.txt", "old.txt", FileChangeStatus.Renamed, false), changes[1]);
+        Assert.Equal(new FileChange("added.cs", null, FileChangeStatus.Added, false), changes[2]);
+    }
+
+    [Fact]
+    public async Task ReadDiffsAsync_IntegrationWithTempRepo()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("tracked.txt", "one\ntwo\n");
+        repo.Commit("Base commit");
+        var head = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+
+        repo.WriteFile("tracked.txt", "one\nthree\n");
+        var parser = new DiffParser(repo.Runner);
+        var working = await parser.ReadWorkingDiffAsync(repo.RepoPath);
+        var workingFile = Assert.Single(working);
+        Assert.Equal("tracked.txt", workingFile.NewPath);
+        Assert.Contains(workingFile.Hunks[0].Lines, l => l.Kind == DiffLineKind.Removed && l.Text == "two");
+        Assert.Contains(workingFile.Hunks[0].Lines, l => l.Kind == DiffLineKind.Added && l.Text == "three");
+
+        repo.WriteFile("added.txt", "hello\n");
+        repo.Run("add", "added.txt");
+        var staged = await parser.ReadWorkingDiffAsync(repo.RepoPath, staged: true);
+        var stagedFile = Assert.Single(staged);
+        Assert.Equal("added.txt", stagedFile.NewPath);
+        Assert.True(stagedFile.IsNewFile);
+
+        var commitDiff = await parser.ReadCommitDiffAsync(repo.RepoPath, head);
+        var commitFile = Assert.Single(commitDiff);
+        Assert.Equal("tracked.txt", commitFile.NewPath);
+        Assert.True(commitFile.IsNewFile);
+
+        var commitChanges = await parser.ReadCommitFileChangesAsync(repo.RepoPath, head);
+        var change = Assert.Single(commitChanges);
+        Assert.Equal("tracked.txt", change.Path);
+        Assert.Equal(FileChangeStatus.Added, change.Status);
+    }
+}
