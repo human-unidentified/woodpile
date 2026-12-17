@@ -118,6 +118,13 @@ public sealed partial class MainWindow : Window
         var modifier = PlatformModifier;
         if (e.KeyModifiers.HasFlag(modifier))
         {
+            if (e.Key == Key.B && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            {
+                ShowBranchPicker(BranchButton);
+                e.Handled = true;
+                return;
+            }
+
             if (e.Key == Key.B && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
             {
                 var next = viewModel.SidebarMode == "Pinned" ? "AutoHide" : "Pinned";
@@ -338,11 +345,53 @@ public sealed partial class MainWindow : Window
 
     private async void OnCreateBranchClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            await OpenCreateBranchDialogAsync(viewModel, tab);
+        }
+    }
+
+    private void OnBranchPickerClick(object? sender, RoutedEventArgs e) => ShowBranchPicker(BranchButton);
+
+    private void ShowBranchPicker(Button? button)
+    {
+        if (button is null
+            || DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab)
         {
             return;
         }
 
+        var flyout = new MenuFlyout();
+        foreach (var branch in tab.Branches)
+        {
+            var name = branch.Name;
+            var item = new MenuItem { Header = branch.Label };
+            item.Click += async (_, _) =>
+            {
+                if (branch.IsCurrent)
+                {
+                    return;
+                }
+
+                var error = await viewModel.CheckoutBranchAsync(tab, name);
+                if (!string.IsNullOrEmpty(error))
+                {
+                    viewModel.StatusMessage = error;
+                }
+            };
+            flyout.Items.Add(item);
+        }
+
+        flyout.Items.Add(new Separator());
+        var newBranchItem = new MenuItem { Header = "New branch..." };
+        newBranchItem.Click += async (_, _) => await OpenCreateBranchDialogAsync(viewModel, tab);
+        flyout.Items.Add(newBranchItem);
+        flyout.ShowAt(button);
+    }
+
+    private async Task OpenCreateBranchDialogAsync(MainWindowViewModel viewModel, RepoTabViewModel tab)
+    {
         var selected = tab.SelectedCommit;
         var dialog = new BranchDialog(selected?.ShortSha);
         var result = await dialog.ShowDialog<BranchDialogResult?>(this);
