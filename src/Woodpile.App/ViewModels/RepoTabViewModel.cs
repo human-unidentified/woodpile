@@ -114,6 +114,16 @@ public partial class RepoTabViewModel : ViewModelBase
     [ObservableProperty]
     private IReadOnlyList<DiffLine>? _changesDiffLines;
 
+    public ObservableCollection<HunkItem> WorkingDiffHunks { get; } = [];
+
+    public ObservableCollection<SelectableDiffLine> WorkingDiffChangedLines { get; } = [];
+
+    [ObservableProperty]
+    private string _partialStagingActionLabel = "Apply selected lines";
+
+    private DiffFile? _workingDiffFile;
+    private FileChangeItem? _workingChange;
+
     partial void OnSelectedChangeChanged(FileChangeItem? value) => _ = LoadWorkingDiffAsync(value);
 
     [ObservableProperty]
@@ -453,6 +463,53 @@ public partial class RepoTabViewModel : ViewModelBase
     public Task<string?> UnstageAllAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).UnstageAllAsync(RepoPath, token, onOutput), cancellationToken);
 
+    public Task<string?> ApplyHunkAsync(int hunkIndex, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(async token =>
+        {
+            var change = _workingChange;
+            var file = _workingDiffFile;
+            if (change is null || file is null)
+            {
+                return;
+            }
+
+            var reverse = change.IsStaged;
+            var patch = PatchBuilder.BuildHunk(file, hunkIndex, reverse);
+            await new IndexOps(Session.Runner).ApplyPatchToIndexAsync(RepoPath, patch, reverse, token, onOutput);
+            SelectedChange = null;
+        }, cancellationToken);
+
+    public Task<string?> ApplySelectedLinesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(async token =>
+        {
+            var change = _workingChange;
+            var file = _workingDiffFile;
+            if (change is null || file is null)
+            {
+                return;
+            }
+
+            var reverse = change.IsStaged;
+            var selectedGroups = WorkingDiffChangedLines
+                .Where(line => line.IsSelected)
+                .GroupBy(line => line.HunkIndex)
+                .ToList();
+            if (selectedGroups.Count == 0)
+            {
+                throw new InvalidOperationException("Select at least one changed line.");
+            }
+
+            var index = new IndexOps(Session.Runner);
+            foreach (var group in selectedGroups)
+            {
+                var lines = group.Select(line => line.LineIndex).ToHashSet();
+                var patch = PatchBuilder.Build(file, group.Key, lines, reverse);
+                await index.ApplyPatchToIndexAsync(RepoPath, patch, reverse, token, onOutput);
+            }
+
+            SelectedChange = null;
+        }, cancellationToken);
+
     private async Task<string?> ExecuteIndexOperationAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
     {
         try
@@ -482,6 +539,10 @@ public partial class RepoTabViewModel : ViewModelBase
         _changesDiffCancellation?.Dispose();
         _changesDiffCancellation = null;
         ChangesDiffLines = null;
+        WorkingDiffHunks.Clear();
+        WorkingDiffChangedLines.Clear();
+        _workingDiffFile = null;
+        _workingChange = change;
         if (change is null)
         {
             ChangesDiffHeader = "Select a file";
@@ -561,12 +622,29 @@ public partial class RepoTabViewModel : ViewModelBase
                 return;
             }
 
+            _workingDiffFile = diffFile;
             var diffLines = new List<DiffLine>();
-            foreach (var hunk in diffFile.Hunks)
+            for (var hunkIndex = 0; hunkIndex < diffFile.Hunks.Count; hunkIndex++)
             {
-                diffLines.AddRange(hunk.Lines);
+                var hunk = diffFile.Hunks[hunkIndex];
+                var action = change.IsStaged ? "Unstage" : "Stage";
+                WorkingDiffHunks.Add(new HunkItem(hunkIndex, $"{action} hunk {hunkIndex + 1}"));
+                for (var lineIndex = 0; lineIndex < hunk.Lines.Count; lineIndex++)
+                {
+                    var line = hunk.Lines[lineIndex];
+                    diffLines.Add(line);
+                    if (line.Kind != DiffLineKind.Context)
+                    {
+                        var prefix = line.Kind == DiffLineKind.Added ? "+" : "-";
+                        WorkingDiffChangedLines.Add(new SelectableDiffLine(
+                            hunkIndex,
+                            lineIndex,
+                            $"{prefix} {line.Text}"));
+                    }
+                }
             }
 
+            PartialStagingActionLabel = change.IsStaged ? "Unstage selected lines" : "Stage selected lines";
             ChangesDiffLines = diffLines;
         }
         catch (OperationCanceledException)

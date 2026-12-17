@@ -4,4 +4,5 @@ public sealed record DiffLine(
     DiffLineKind Kind,
     int? OldNo,
     int? NewNo,
-    string Text);
+    string Text,
+    bool NoNewline = false);

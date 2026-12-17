@@ -91,6 +91,50 @@ public sealed class IndexOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
+    public async Task ApplyPatchToIndexAsync(
+        string repoPath,
+        string patch,
+        bool reverse = false,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        var arguments = new List<string> { "apply", "--cached", "--whitespace=nowarn" };
+        if (reverse)
+        {
+            arguments.Add("--reverse");
+        }
+
+        arguments.Add("-");
+        await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { StandardInput = patch },
+            cancellationToken,
+            onOutput).ConfigureAwait(false);
+    }
+
+    public async Task ApplyPatchToWorktreeAsync(
+        string repoPath,
+        string patch,
+        bool reverse = true,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        var arguments = new List<string> { "apply", "--whitespace=nowarn" };
+        if (reverse)
+        {
+            arguments.Add("--reverse");
+        }
+
+        arguments.Add("-");
+        await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { StandardInput = patch },
+            cancellationToken,
+            onOutput).ConfigureAwait(false);
+    }
+
     public async Task RestoreWorktreeAsync(
         string repoPath,
         IReadOnlyList<string> paths,

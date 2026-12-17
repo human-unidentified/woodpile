@@ -1081,6 +1081,23 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnStageHunkClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
+            && sender is Button { DataContext: HunkItem hunk })
+        {
+            await ExecuteCommandAsync("Apply hunk", (output, token) => tab.ApplyHunkAsync(hunk.Index, output, token));
+        }
+    }
+
+    private async void OnApplySelectedLinesClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        {
+            await ExecuteCommandAsync("Apply selected lines", (output, token) => tab.ApplySelectedLinesAsync(output, token));
+        }
+    }
+
     private async void OnStageAllClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })

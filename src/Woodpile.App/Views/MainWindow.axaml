@@ -717,13 +717,47 @@
                                 </ListBox>
                             </Grid>
                             <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
-                            <Grid Grid.Column="2" RowDefinitions="Auto,*">
+                            <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*">
                                 <TextBlock Grid.Row="0"
                                            Text="{Binding ActiveTab.ChangesDiffHeader}"
                                            Padding="10,6"
                                            FontSize="12"
                                            Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                <controls:DiffViewControl Grid.Row="1" Lines="{Binding ActiveTab.ChangesDiffLines}" />
+                                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" MaxHeight="70" Margin="10,0,10,4">
+                                    <StackPanel Spacing="4">
+                                        <ItemsControl ItemsSource="{Binding ActiveTab.WorkingDiffHunks}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:HunkItem">
+                                                    <Button Content="{Binding Label}" Click="OnStageHunkClick" Padding="6,2" FontSize="11" MinHeight="0" Margin="0,0,6,4" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Expander Header="Select lines" HorizontalAlignment="Stretch">
+                                            <StackPanel Spacing="4">
+                                                <ScrollViewer MaxHeight="100" HorizontalScrollBarVisibility="Auto">
+                                                    <ItemsControl ItemsSource="{Binding ActiveTab.WorkingDiffChangedLines}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:SelectableDiffLine">
+                                                                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                                          Content="{Binding Label}"
+                                                                          FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
+                                                                          FontSize="11"
+                                                                          MinHeight="0" />
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </ScrollViewer>
+                                                <Button Content="{Binding ActiveTab.PartialStagingActionLabel}" Click="OnApplySelectedLinesClick" Padding="8,2" FontSize="11" MinHeight="0" />
+                                            </StackPanel>
+                                        </Expander>
+                                    </StackPanel>
+                                </ScrollViewer>
+                                <controls:DiffViewControl Grid.Row="2" Lines="{Binding ActiveTab.ChangesDiffLines}" />
                             </Grid>
                         </Grid>
                     </Grid>

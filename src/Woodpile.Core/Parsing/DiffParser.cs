@@ -189,6 +189,7 @@ public sealed class DiffParser
 
                 if (line[0] == '\\')
                 {
+                    current.MarkLastLineNoNewline();
                     continue;
                 }
 
@@ -339,6 +340,14 @@ public sealed class DiffParser
         public void AddRemoved(string text)
         {
             _hunkLines.Add(new DiffLine(DiffLineKind.Removed, _oldLine++, null, text));
+        }
+
+        public void MarkLastLineNoNewline()
+        {
+            if (_hunkLines.Count > 0)
+            {
+                _hunkLines[^1] = _hunkLines[^1] with { NoNewline = true };
+            }
         }
 
         public void FinishHunk()
