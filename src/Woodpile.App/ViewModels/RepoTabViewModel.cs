@@ -22,6 +22,7 @@ public partial class RepoTabViewModel : ViewModelBase
     private readonly List<(string Name, string Sha)> _allRemoteRefs = [];
     private readonly List<(string Name, string Sha)> _allTags = [];
     private string _sidebarFilter = string.Empty;
+    private RepoState _repoState = RepoState.Clean;
 
     public RepoTabViewModel(RepoSession session)
     {
@@ -48,6 +49,20 @@ public partial class RepoTabViewModel : ViewModelBase
     public ObservableCollection<CommitFileItem> CommitFiles { get; } = [];
 
     public ObservableCollection<SidebarRefItem> CommitParents { get; } = [];
+
+    public ObservableCollection<ConflictFileItem> ConflictFiles { get; } = [];
+
+    [ObservableProperty]
+    private bool _hasOperationBanner;
+
+    [ObservableProperty]
+    private bool _hasConflicts;
+
+    [ObservableProperty]
+    private bool _canContinueOperation;
+
+    [ObservableProperty]
+    private string _operationBannerText = string.Empty;
 
     public HistoryColumnWidths HistoryColumns { get; } = new();
 
@@ -248,10 +263,29 @@ public partial class RepoTabViewModel : ViewModelBase
         Upstream = status.Upstream ?? string.Empty;
         Ahead = status.Ahead;
         Behind = status.Behind;
+        _repoState = status.State;
         ChangesCount = status.Changes.Count;
         ChangesSummary = status.Changes.Count == 1
             ? "1 changed file"
             : $"{status.Changes.Count} changed files";
+
+        ConflictFiles.Clear();
+        foreach (var change in status.Changes.Where(change => change.Status == FileChangeStatus.Unmerged))
+        {
+            ConflictFiles.Add(new ConflictFileItem(change.Path));
+        }
+
+        HasConflicts = ConflictFiles.Count > 0;
+        HasOperationBanner = status.State != RepoState.Clean || HasConflicts;
+        CanContinueOperation = status.State != RepoState.Clean && !HasConflicts;
+        OperationBannerText = status.State switch
+        {
+            RepoState.Merging => $"Merging: {ConflictFiles.Count} conflict(s)",
+            RepoState.Rebasing => $"Rebasing: {ConflictFiles.Count} conflict(s)",
+            RepoState.CherryPicking => $"Cherry-picking: {ConflictFiles.Count} conflict(s)",
+            RepoState.Reverting => $"Reverting: {ConflictFiles.Count} conflict(s)",
+            _ => HasConflicts ? $"Conflicts: {ConflictFiles.Count}" : string.Empty,
+        };
 
         var refs = await Session.ReadRefsAsync(cancellationToken);
         _allBranches.Clear();
@@ -314,6 +348,82 @@ public partial class RepoTabViewModel : ViewModelBase
         }
         catch (GitException)
         {
+        }
+    }
+
+    public Task<string?> FetchAsync() => ExecuteAndRefreshAsync(() => new RemoteOps(Session.Runner).FetchAsync(RepoPath));
+
+    public Task<string?> PullAsync(PullStrategy strategy) => ExecuteAndRefreshAsync(() => new RemoteOps(Session.Runner).PullAsync(RepoPath, strategy));
+
+    public Task<string?> PushAsync() => ExecuteAndRefreshAsync(() =>
+        new RemoteOps(Session.Runner).PushAsync(RepoPath, BranchName, Upstream));
+
+    public Task<string?> PushBranchAsync(string branchName) => ExecuteAndRefreshAsync(() =>
+        new RemoteOps(Session.Runner).PushAsync(RepoPath, branchName, upstream: null));
+
+    public Task<string?> MergeBranchAsync(string branchName, bool noFastForward = false) => ExecuteAndRefreshAsync(async () =>
+    {
+        await new MergeOps(Session.Runner).MergeAsync(RepoPath, branchName, noFastForward);
+        await RefreshInfoAsync();
+    });
+
+    public Task<string?> DeleteBranchAsync(string branchName, bool force = false) => ExecuteAndRefreshAsync(() =>
+        new BranchOps(Session.Runner).DeleteAsync(RepoPath, branchName, force));
+
+    public Task<string?> RenameBranchAsync(string oldName, string newName) => ExecuteAndRefreshAsync(() =>
+        new BranchOps(Session.Runner).RenameAsync(RepoPath, oldName, newName));
+
+    public Task<string?> AbortOperationAsync() => ExecuteAndRefreshAsync(() =>
+        new MergeOps(Session.Runner).AbortAsync(RepoPath, _repoState));
+
+    public Task<string?> ContinueOperationAsync() => ExecuteAndRefreshAsync(() =>
+        new MergeOps(Session.Runner).ContinueAsync(RepoPath, _repoState));
+
+    public Task<string?> ResolveConflictAsync(string path, string action) => ExecuteAndRefreshAsync(() =>
+    {
+        var operations = new MergeOps(Session.Runner);
+        return action switch
+        {
+            "ours" => operations.TakeOursAsync(RepoPath, path),
+            "theirs" => operations.TakeTheirsAsync(RepoPath, path),
+            _ => operations.MarkResolvedAsync(RepoPath, path),
+        };
+    });
+
+    public Task<string?> CherryPickAsync(string sha) => ExecuteAndRefreshAsync(() =>
+        new MergeOps(Session.Runner).CherryPickAsync(RepoPath, sha));
+
+    public Task<string?> RevertAsync(string sha) => ExecuteAndRefreshAsync(() =>
+        new MergeOps(Session.Runner).RevertAsync(RepoPath, sha));
+
+    public Task<string?> ResetAsync(string sha, ResetMode mode) => ExecuteAndRefreshAsync(() =>
+        new MergeOps(Session.Runner).ResetAsync(RepoPath, sha, mode));
+
+    public Task<string?> CheckoutDetachedAsync(string sha) => ExecuteAndRefreshAsync(() =>
+        new MergeOps(Session.Runner).CheckoutDetachedAsync(RepoPath, sha));
+
+    private async Task<string?> ExecuteAndRefreshAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            await RefreshInfoAsync();
+            CancelHistoryLoad();
+            _ = LoadHistoryAsync();
+            return null;
+        }
+        catch (GitException exception)
+        {
+            var error = exception.StandardError.Trim();
+            return error.Length > 0 ? error : exception.Message;
+        }
+        catch (InvalidOperationException exception)
+        {
+            return exception.Message;
+        }
+        catch (ArgumentException exception)
+        {
+            return exception.Message;
         }
     }
 

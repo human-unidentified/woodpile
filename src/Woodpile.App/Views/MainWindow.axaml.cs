@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Woodpile.App.ViewModels;
+using Woodpile.Core.Ops;
 
 namespace Woodpile.App.Views;
 
@@ -492,6 +493,251 @@ public sealed partial class MainWindow : Window
         {
             await tab.SetHistoryScopeAsync(true);
         }
+    }
+
+    private async void OnFetchClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            var error = await tab.FetchAsync();
+            viewModel.StatusMessage = error ?? "Fetch complete.";
+        }
+    }
+
+    private async void OnPullClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        var error = await tab.PullAsync(PullStrategy.FastForwardOnly);
+        if (error is null)
+        {
+            viewModel.StatusMessage = "Pull complete.";
+            return;
+        }
+
+        if (error.Contains("fast-forward", StringComparison.OrdinalIgnoreCase)
+            || error.Contains("diverg", StringComparison.OrdinalIgnoreCase)
+            || error.Contains("need to specify", StringComparison.OrdinalIgnoreCase))
+        {
+            var choice = await new PullConflictDialog(error).ShowDialog<string?>(this);
+            if (choice == "Merge")
+            {
+                error = await tab.PullAsync(PullStrategy.Merge);
+            }
+            else if (choice == "Rebase")
+            {
+                error = await tab.PullAsync(PullStrategy.Rebase);
+            }
+            else
+            {
+                return;
+            }
+        }
+
+        viewModel.StatusMessage = error ?? "Pull complete.";
+    }
+
+    private async void OnPushClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            var error = await tab.PushAsync();
+            viewModel.StatusMessage = error ?? "Push complete.";
+        }
+    }
+
+    private async void OnOperationAbortClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            viewModel.StatusMessage = await tab.AbortOperationAsync() ?? "Operation aborted.";
+        }
+    }
+
+    private async void OnOperationContinueClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            viewModel.StatusMessage = await tab.ContinueOperationAsync() ?? "Operation continued.";
+        }
+    }
+
+    private async Task ResolveConflictAsync(string action)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab && SelectedConflictPath() is { } path)
+        {
+            viewModel.StatusMessage = await tab.ResolveConflictAsync(path, action) ?? "Conflict updated.";
+        }
+    }
+
+    private string? SelectedConflictPath() => _contextConflict?.Path;
+
+    private ConflictFileItem? _contextConflict;
+
+    private async void OnConflictOursClick(object? sender, RoutedEventArgs e)
+    {
+        _contextConflict = (sender as Button)?.DataContext as ConflictFileItem;
+        await ResolveConflictAsync("ours");
+    }
+
+    private async void OnConflictTheirsClick(object? sender, RoutedEventArgs e)
+    {
+        _contextConflict = (sender as Button)?.DataContext as ConflictFileItem;
+        await ResolveConflictAsync("theirs");
+    }
+
+    private async void OnConflictResolveClick(object? sender, RoutedEventArgs e)
+    {
+        _contextConflict = (sender as Button)?.DataContext as ConflictFileItem;
+        await ResolveConflictAsync("resolved");
+    }
+
+    private void OnConflictOpenEditorClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ConflictFileItem item }
+            && DataContext is MainWindowViewModel viewModel
+            && viewModel.ActiveTab is { } tab)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("code", $"\"{item.Path}\"")
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = tab.RepoPath,
+                });
+            }
+            catch (Exception exception)
+            {
+                viewModel.StatusMessage = $"Failed to open editor: {exception.Message}";
+            }
+        }
+    }
+
+    private void OnBranchContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Button { DataContext: BranchItem branch } button
+            || string.IsNullOrEmpty(branch.Name)
+            || DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var flyout = new MenuFlyout();
+        void Add(string header, Func<Task<string?>> action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += async (_, _) =>
+            {
+                var error = await action();
+                viewModel.StatusMessage = error ?? "Done.";
+            };
+            flyout.Items.Add(item);
+        }
+
+        if (!branch.IsCurrent)
+        {
+            Add("Checkout", () => viewModel.CheckoutBranchAsync(tab, branch.Name));
+            Add("Merge into current", () => tab.MergeBranchAsync(branch.Name));
+        }
+
+        Add("Push", () => tab.PushBranchAsync(branch.Name));
+        Add("Rename...", async () =>
+        {
+            var newName = await new TextPromptDialog("Rename branch", $"New name for '{branch.Name}':", branch.Name)
+                .ShowDialog<string?>(this);
+            return string.IsNullOrWhiteSpace(newName) ? null : await tab.RenameBranchAsync(branch.Name, newName);
+        });
+        Add("Delete", async () =>
+        {
+            if (branch.IsCurrent)
+            {
+                return "Cannot delete the current branch.";
+            }
+
+            var error = await tab.DeleteBranchAsync(branch.Name);
+            if (!string.IsNullOrEmpty(error) && error.Contains("not fully merged", StringComparison.OrdinalIgnoreCase))
+            {
+                var force = await new ConfirmDialog(
+                    "Force delete branch?",
+                    $"Branch '{branch.Name}' is not fully merged. Delete it anyway?",
+                    "Force delete").ShowDialog<bool>(this);
+                if (force)
+                {
+                    return await tab.DeleteBranchAsync(branch.Name, force: true);
+                }
+            }
+
+            return error;
+        });
+        Add("Copy name", async () =>
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is not null)
+            {
+                await clipboard.SetTextAsync(branch.Name);
+            }
+
+            return null;
+        });
+        flyout.ShowAt(button);
+    }
+
+    private void OnHistoryContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab
+            || tab.SelectedCommit is not { } commit
+            || sender is not Control control)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var flyout = new MenuFlyout();
+        void Add(string header, Func<Task<string?>> action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += async (_, _) => viewModel.StatusMessage = await action() ?? "Done.";
+            flyout.Items.Add(item);
+        }
+
+        Add("Copy SHA", async () =>
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is not null)
+            {
+                await clipboard.SetTextAsync(commit.Sha);
+            }
+
+            return null;
+        });
+        Add("Create branch...", async () =>
+        {
+            await OpenCreateBranchDialogAsync(viewModel, tab);
+            return null;
+        });
+        Add("Checkout detached", async () =>
+        {
+            var ok = await new ConfirmDialog("Checkout detached", $"Switch to detached HEAD at {commit.ShortSha}?", "Checkout")
+                .ShowDialog<bool>(this);
+            return ok ? await tab.CheckoutDetachedAsync(commit.Sha) : null;
+        });
+        Add("Cherry-pick", () => tab.CherryPickAsync(commit.Sha));
+        Add("Revert", () => tab.RevertAsync(commit.Sha));
+        Add("Reset soft", () => tab.ResetAsync(commit.Sha, ResetMode.Soft));
+        Add("Reset mixed", () => tab.ResetAsync(commit.Sha, ResetMode.Mixed));
+        Add("Reset hard...", async () =>
+        {
+            var ok = await new ConfirmDialog("Reset hard", $"Reset current branch and discard changes to {commit.ShortSha}?", "Reset hard")
+                .ShowDialog<bool>(this);
+            return ok ? await tab.ResetAsync(commit.Sha, ResetMode.Hard) : null;
+        });
+        flyout.ShowAt(control);
     }
 
     private async void OnRemoteClick(object? sender, RoutedEventArgs e)

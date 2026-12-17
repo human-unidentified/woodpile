@@ -11,6 +11,24 @@ public sealed class BranchOps
         _runner = runner;
     }
 
+    public async Task<bool> IsValidNameAsync(
+        string repoPath,
+        string branchName,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(branchName))
+        {
+            return false;
+        }
+
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["check-ref-format", "--branch", branchName],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken).ConfigureAwait(false);
+        return result.ExitCode == 0;
+    }
+
     public async Task CreateAsync(
         string repoPath,
         string branchName,
@@ -20,6 +38,22 @@ public sealed class BranchOps
         if (string.IsNullOrWhiteSpace(branchName))
         {
             throw new ArgumentException("Branch name is required.", nameof(branchName));
+        }
+
+        var checkArguments = new List<string> { "check-ref-format", "--branch", branchName };
+        var check = await _runner.RunAsync(
+            repoPath,
+            checkArguments,
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken).ConfigureAwait(false);
+        if (check.ExitCode != 0)
+        {
+            throw new GitException(
+                _runner.ExecutablePath,
+                checkArguments,
+                repoPath,
+                check.ExitCode,
+                check.StandardError.Length > 0 ? check.StandardError : "Invalid branch name.");
         }
 
         var arguments = new List<string> { "branch", branchName };
@@ -43,7 +77,36 @@ public sealed class BranchOps
 
         await _runner.RunAsync(
             repoPath,
-            ["checkout", "--quiet", branchName],
+            ["switch", "--quiet", branchName],
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task RenameAsync(
+        string repoPath,
+        string oldName,
+        string newName,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(newName))
+        {
+            throw new ArgumentException("Branch name is required.", nameof(newName));
+        }
+
+        await _runner.RunAsync(
+            repoPath,
+            ["branch", "-m", oldName, newName],
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task DeleteAsync(
+        string repoPath,
+        string branchName,
+        bool force = false,
+        CancellationToken cancellationToken = default)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["branch", force ? "-D" : "-d", branchName],
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 }

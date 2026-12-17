@@ -221,6 +221,14 @@ public sealed class GitRunner
             psi.Environment["GIT_OPTIONAL_LOCKS"] = "0";
         }
 
+        if (options.AdditionalEnvironment is not null)
+        {
+            foreach (var pair in options.AdditionalEnvironment)
+            {
+                psi.Environment[pair.Key] = pair.Value;
+            }
+        }
+
         if (redirectStandardInput && options.StandardInput is not null)
         {
             psi.StandardInputEncoding = Utf8NoBom;

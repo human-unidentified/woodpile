@@ -45,6 +45,57 @@ public sealed class RemoteOps
         return result.StandardOutput.Trim();
     }
 
+    public async Task FetchAsync(string repoPath, CancellationToken cancellationToken = default)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["fetch", "--all", "--prune", "--progress"],
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task PullAsync(
+        string repoPath,
+        PullStrategy strategy,
+        CancellationToken cancellationToken = default)
+    {
+        var arguments = strategy switch
+        {
+            PullStrategy.Merge => new[] { "pull", "--no-rebase", "--progress" },
+            PullStrategy.Rebase => new[] { "pull", "--rebase", "--progress" },
+            _ => new[] { "pull", "--ff-only", "--progress" },
+        };
+        await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task PushAsync(
+        string repoPath,
+        string? branchName = null,
+        string? upstream = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(upstream) && !string.IsNullOrWhiteSpace(branchName))
+        {
+            await _runner.RunAsync(
+                repoPath,
+                ["push", "-u", "origin", branchName],
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        await _runner.RunAsync(
+            repoPath,
+            ["push", "--progress"],
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task ForcePushWithLeaseAsync(string repoPath, CancellationToken cancellationToken = default)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["push", "--force-with-lease", "--progress"],
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
     public static string? ToWebUrl(string? remoteUrl)
     {
         if (string.IsNullOrWhiteSpace(remoteUrl))

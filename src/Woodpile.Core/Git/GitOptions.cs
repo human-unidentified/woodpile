@@ -9,4 +9,6 @@ public sealed record GitOptions
     public bool ThrowOnError { get; init; } = true;
 
     public string? StandardInput { get; init; }
+
+    public IReadOnlyDictionary<string, string>? AdditionalEnvironment { get; init; }
 }
