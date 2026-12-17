@@ -117,11 +117,18 @@ public partial class RepoTabViewModel : ViewModelBase
                 }
             });
 
+            if (!ShowAllBranches && head?.Sha is null)
+            {
+                await Dispatcher.UIThread.InvokeAsync(() => HistorySummary = "0 commits");
+                return;
+            }
+
+            var scope = BuildScope(refs, head, ShowAllBranches);
             var layout = new GraphLayout();
             var batchCommits = new List<Commit>(BatchSize);
             var batchRows = new List<GraphRow>(BatchSize);
 
-            await foreach (var commit in Session.ReadHistoryAsync(HistoryScope.AllBranches, token).ConfigureAwait(false))
+            await foreach (var commit in Session.ReadHistoryAsync(scope, token).ConfigureAwait(false))
             {
                 token.ThrowIfCancellationRequested();
                 batchCommits.Add(commit);
@@ -378,6 +385,40 @@ public partial class RepoTabViewModel : ViewModelBase
         {
             return [];
         }
+    }
+
+    private static HistoryScope BuildScope(IReadOnlyList<RefInfo> refs, HeadInfo? head, bool showAllBranches)
+    {
+        if (showAllBranches)
+        {
+            return HistoryScope.AllBranches;
+        }
+
+        var revisions = new List<string> { "HEAD" };
+        var currentRef = refs.FirstOrDefault(reference =>
+            reference.Kind == RefKind.LocalBranch
+            && (reference.IsCurrent
+                || (head is { IsDetached: false }
+                    && string.Equals(reference.Name, head.Branch, StringComparison.Ordinal))));
+        if (currentRef?.Upstream is { Length: > 0 } upstream && !revisions.Contains(upstream))
+        {
+            revisions.Add(upstream);
+        }
+
+        foreach (var baseName in new[] { "develop", "main", "master" })
+        {
+            if (refs.Any(reference => reference.Kind == RefKind.LocalBranch && string.Equals(reference.Name, baseName, StringComparison.Ordinal)))
+            {
+                if (!revisions.Contains(baseName))
+                {
+                    revisions.Add(baseName);
+                }
+
+                break;
+            }
+        }
+
+        return HistoryScope.ForRevisions(revisions.ToArray());
     }
 
     private static IReadOnlyDictionary<string, IReadOnlyList<RefBadge>> BuildRefLabels(

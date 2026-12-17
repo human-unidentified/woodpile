@@ -55,6 +55,22 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnShowCurrentBranchClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            await tab.SetHistoryScopeAsync(false);
+        }
+    }
+
+    private async void OnShowAllBranchesClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            await tab.SetHistoryScopeAsync(true);
+        }
+    }
+
     private async void OnCreateBranchClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
