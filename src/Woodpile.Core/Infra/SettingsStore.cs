@@ -1,0 +1,60 @@
+using System.Text.Json;
+
+namespace Woodpile.Core.Infra;
+
+public sealed class SettingsStore
+{
+    private readonly string _settingsPath;
+
+    public SettingsStore(string settingsPath)
+    {
+        if (string.IsNullOrWhiteSpace(settingsPath))
+        {
+            throw new ArgumentException("Settings path is required.", nameof(settingsPath));
+        }
+
+        _settingsPath = settingsPath;
+    }
+
+    public string SettingsPath => _settingsPath;
+
+    public Settings Load()
+    {
+        try
+        {
+            if (!File.Exists(_settingsPath))
+            {
+                return new Settings();
+            }
+
+            var json = File.ReadAllText(_settingsPath);
+            return JsonSerializer.Deserialize(json, SettingsJsonContext.Default.Settings) ?? new Settings();
+        }
+        catch (IOException)
+        {
+            return new Settings();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return new Settings();
+        }
+        catch (JsonException)
+        {
+            return new Settings();
+        }
+    }
+
+    public void Save(Settings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        var directory = Path.GetDirectoryName(_settingsPath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var json = JsonSerializer.Serialize(settings, SettingsJsonContext.Default.Settings);
+        File.WriteAllText(_settingsPath, json);
+    }
+}

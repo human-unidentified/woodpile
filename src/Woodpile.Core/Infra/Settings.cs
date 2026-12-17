@@ -1,0 +1,10 @@
+namespace Woodpile.Core.Infra;
+
+public sealed class Settings
+{
+    public List<string> OpenRepositories { get; set; } = [];
+
+    public string? ActiveRepository { get; set; }
+
+    public List<string> RecentRepositories { get; set; } = [];
+}

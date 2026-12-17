@@ -1,11 +1,20 @@
 ﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using Woodpile.Core.Git;
+using Woodpile.Core.Infra;
+using Woodpile.Core.Ops;
 
 namespace Woodpile.App.ViewModels;
 
 public partial class MainWindowViewModel : ViewModelBase
 {
+    private const string DefaultStatusMessage =
+        "fsmonitor: off   commit-graph: off   Layout: Bottom | Ctrl+1/2/3   Sidebar: pinned | Ctrl+B";
+
+    private readonly SettingsStore _settingsStore;
+    private GitRunner? _gitRunner;
+    private bool _suppressSave;
+
     [ObservableProperty]
     private RepoTabViewModel? _activeTab;
 
@@ -15,33 +24,234 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isEmpty = true;
 
-    public ObservableCollection<RepoTabViewModel> Tabs { get; } = [];
+    [ObservableProperty]
+    private bool _hasRecent;
 
-    [RelayCommand]
-    private void OpenRepository()
+    [ObservableProperty]
+    private bool _hasNoRecent = true;
+
+    [ObservableProperty]
+    private string _statusMessage = DefaultStatusMessage;
+
+    public MainWindowViewModel()
+        : this(new SettingsStore(AppPaths.ForCurrentProcess().SettingsPath))
     {
-        var tab = new RepoTabViewModel("Sample repository");
-        Tabs.Add(tab);
-        ActiveTab = tab;
-        UpdateState();
     }
 
-    [RelayCommand]
-    private void CloseActiveTab()
+    public MainWindowViewModel(SettingsStore settingsStore)
     {
-        if (ActiveTab is not { } tab)
+        _settingsStore = settingsStore;
+    }
+
+    public ObservableCollection<RepoTabViewModel> Tabs { get; } = [];
+
+    public ObservableCollection<string> RecentRepositories { get; } = [];
+
+    public async Task InitializeAsync()
+    {
+        _suppressSave = true;
+        try
+        {
+            var settings = _settingsStore.Load();
+
+            foreach (var path in settings.RecentRepositories)
+            {
+                if (!string.IsNullOrWhiteSpace(path) && !RecentRepositories.Any(existing => PathsEqual(existing, path)))
+                {
+                    RecentRepositories.Add(path);
+                }
+            }
+
+            UpdateRecentState();
+
+            foreach (var path in settings.OpenRepositories)
+            {
+                if (!string.IsNullOrWhiteSpace(path))
+                {
+                    await OpenTabInternalAsync(path);
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(settings.ActiveRepository))
+            {
+                ActiveTab = Tabs.FirstOrDefault(tab => PathsEqual(tab.RepoPath, settings.ActiveRepository))
+                    ?? Tabs.FirstOrDefault();
+            }
+            else
+            {
+                ActiveTab = Tabs.FirstOrDefault();
+            }
+        }
+        finally
+        {
+            _suppressSave = false;
+            UpdateState();
+            SaveSettings();
+        }
+    }
+
+    public async Task OpenRepositoryAsync(string path)
+    {
+        var tab = await OpenTabInternalAsync(path);
+        if (tab is null)
         {
             return;
         }
 
-        Tabs.Remove(tab);
-        ActiveTab = Tabs.Count > 0 ? Tabs[0] : null;
+        ActiveTab = tab;
+        AddRecent(tab.RepoPath);
         UpdateState();
+        SaveSettings();
+    }
+
+    public void CloseTab(RepoTabViewModel tab)
+    {
+        if (!Tabs.Remove(tab))
+        {
+            return;
+        }
+
+        if (ReferenceEquals(ActiveTab, tab))
+        {
+            ActiveTab = Tabs.FirstOrDefault();
+        }
+
+        UpdateState();
+        SaveSettings();
+    }
+
+    partial void OnActiveTabChanged(RepoTabViewModel? value)
+    {
+        HasActiveTab = value is not null;
+        IsEmpty = Tabs.Count == 0;
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
+    private async Task<RepoTabViewModel?> OpenTabInternalAsync(string path)
+    {
+        var fullPath = TryGetFullPath(path);
+        try
+        {
+            var existing = Tabs.FirstOrDefault(tab => PathsEqual(tab.RepoPath, fullPath));
+            if (existing is not null)
+            {
+                return existing;
+            }
+
+            var runner = await GetRunnerAsync();
+            var session = await RepoSession.OpenAsync(runner, fullPath);
+            var tab = new RepoTabViewModel(session);
+            Tabs.Add(tab);
+            await RefreshTabInfoAsync(tab);
+            StatusMessage = DefaultStatusMessage;
+            return tab;
+        }
+        catch (GitException)
+        {
+            StatusMessage = $"Not a Git repository: {path}";
+            return null;
+        }
+        catch (GitNotFoundException exception)
+        {
+            StatusMessage = exception.Message;
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or DirectoryNotFoundException)
+        {
+            StatusMessage = $"Cannot open repository: {exception.Message}";
+            return null;
+        }
+    }
+
+    private async Task<GitRunner> GetRunnerAsync()
+    {
+        if (_gitRunner is not null)
+        {
+            return _gitRunner;
+        }
+
+        var location = await new GitLocator().LocateAsync();
+        _gitRunner = new GitRunner(location.ExecutablePath);
+        return _gitRunner;
+    }
+
+    private static async Task RefreshTabInfoAsync(RepoTabViewModel tab)
+    {
+        var status = await tab.Session.ReadStatusAsync();
+        tab.BranchName = status.Branch ?? "detached HEAD";
+        tab.Upstream = status.Upstream ?? string.Empty;
+        tab.Ahead = status.Ahead;
+        tab.Behind = status.Behind;
+        tab.ChangesSummary = status.Changes.Count == 1
+            ? "1 changed file"
+            : $"{status.Changes.Count} changed files";
+    }
+
+    private void AddRecent(string path)
+    {
+        var existing = RecentRepositories.FirstOrDefault(item => PathsEqual(item, path));
+        if (existing is not null)
+        {
+            RecentRepositories.Remove(existing);
+        }
+
+        RecentRepositories.Insert(0, path);
+        while (RecentRepositories.Count > 10)
+        {
+            RecentRepositories.RemoveAt(RecentRepositories.Count - 1);
+        }
+
+        UpdateRecentState();
     }
 
     private void UpdateState()
     {
         HasActiveTab = ActiveTab is not null;
         IsEmpty = Tabs.Count == 0;
+        UpdateRecentState();
     }
+
+    private void UpdateRecentState()
+    {
+        HasRecent = RecentRepositories.Count > 0;
+        HasNoRecent = !HasRecent;
+    }
+
+    private void SaveSettings()
+    {
+        try
+        {
+            var settings = new Settings
+            {
+                OpenRepositories = Tabs.Select(tab => tab.RepoPath).ToList(),
+                ActiveRepository = ActiveTab?.RepoPath,
+                RecentRepositories = RecentRepositories.ToList(),
+            };
+            _settingsStore.Save(settings);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"Failed to save settings: {exception.Message}";
+        }
+    }
+
+    private static string TryGetFullPath(string path)
+    {
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return path;
+        }
+    }
+
+    private static bool PathsEqual(string first, string second) => string.Equals(
+        first,
+        second,
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 }
