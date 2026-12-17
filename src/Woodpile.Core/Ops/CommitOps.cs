@@ -1,0 +1,72 @@
+using Woodpile.Core.Git;
+
+namespace Woodpile.Core.Ops;
+
+public sealed class CommitOps
+{
+    private readonly GitRunner _runner;
+
+    public CommitOps(GitRunner runner)
+    {
+        _runner = runner;
+    }
+
+    public async Task CommitAsync(
+        string repoPath,
+        string message,
+        bool amend = false,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            throw new ArgumentException("Commit message is required.", nameof(message));
+        }
+
+        var arguments = new List<string> { "commit" };
+        if (amend)
+        {
+            arguments.Add("--amend");
+        }
+
+        arguments.Add("-F");
+        arguments.Add("-");
+        await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { StandardInput = message },
+            cancellationToken,
+            onOutput).ConfigureAwait(false);
+    }
+
+    public async Task<string> ReadLastCommitMessageAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["show", "-s", "--format=%B", "HEAD"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+        return result.StandardOutput.TrimEnd('\r', '\n');
+    }
+
+    public async Task<bool> IsHeadOnRemoteAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await _runner.RunAsync(
+                repoPath,
+                ["branch", "-r", "--contains", "HEAD"],
+                new GitOptions { BackgroundRead = true, ThrowOnError = false },
+                cancellationToken).ConfigureAwait(false);
+            return result.ExitCode == 0 && !string.IsNullOrWhiteSpace(result.StandardOutput);
+        }
+        catch (GitException)
+        {
+            return false;
+        }
+    }
+}

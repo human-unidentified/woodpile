@@ -1139,6 +1139,23 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnCommitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && tab.CanCommit)
+        {
+            await ExecuteCommandAsync("Committing", (output, token) => tab.CommitAsync(output, token));
+        }
+    }
+
+    private void OnCommitMessageKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(PlatformModifier))
+        {
+            e.Handled = true;
+            OnCommitClick(sender, e);
+        }
+    }
+
     private async void OnStageAllClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })

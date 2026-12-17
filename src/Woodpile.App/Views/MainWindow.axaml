@@ -669,7 +669,7 @@
                           IsVisible="{Binding ActiveTab.IsChangesView}"
                           Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
                         <Grid ColumnDefinitions="380,Auto,*">
-                            <Grid Margin="12" RowDefinitions="Auto,Auto,*,Auto,*">
+                            <Grid Margin="12" RowDefinitions="Auto,Auto,*,Auto,*,Auto,Auto">
                                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,8">
                                     <TextBlock Text="Changes" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
                                     <Button Grid.Column="1" Content="Stage all" Click="OnStageAllClick" Padding="6,3" FontSize="11" Margin="0,0,4,0" />
@@ -716,6 +716,39 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
+                                <StackPanel Grid.Row="5" Margin="0,10,0,0" Spacing="4">
+                                    <TextBox x:Name="CommitMessageBox"
+                                             Text="{Binding ActiveTab.CommitMessage, Mode=TwoWay}"
+                                             AcceptsReturn="True"
+                                             Height="70"
+                                             PlaceholderText="Commit message"
+                                             FontSize="12"
+                                             KeyDown="OnCommitMessageKeyDown" />
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="{Binding ActiveTab.AmendWarning}"
+                                                   Foreground="#B45309"
+                                                   FontSize="11"
+                                                   TextWrapping="Wrap"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding ActiveTab.SubjectLengthText}"
+                                                   Foreground="{Binding ActiveTab.SubjectLengthBrush}"
+                                                   FontSize="11"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </StackPanel>
+                                <Grid Grid.Row="6" ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,0">
+                                    <CheckBox Content="Amend"
+                                              IsChecked="{Binding ActiveTab.Amend, Mode=TwoWay}"
+                                              FontSize="12"
+                                              MinHeight="0" />
+                                    <Button Grid.Column="2"
+                                            Content="{Binding ActiveTab.CommitButtonText}"
+                                            IsEnabled="{Binding ActiveTab.CanCommit}"
+                                            Click="OnCommitClick"
+                                            Padding="10,4"
+                                            FontSize="12" />
+                                </Grid>
                             </Grid>
                             <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
                             <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*">

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Core.Git;
@@ -120,6 +121,88 @@ public partial class RepoTabViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _partialStagingActionLabel = "Apply selected lines";
+
+    [ObservableProperty]
+    private string _commitMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool _amend;
+
+    [ObservableProperty]
+    private string _subjectLengthText = "0/72";
+
+    [ObservableProperty]
+    private IBrush _subjectLengthBrush = Brushes.Gray;
+
+    [ObservableProperty]
+    private bool _canCommit;
+
+    [ObservableProperty]
+    private string _commitButtonText = "Commit (0)";
+
+    [ObservableProperty]
+    private string _amendWarning = string.Empty;
+
+    partial void OnCommitMessageChanged(string value)
+    {
+        var subject = value.Split('\n')[0].TrimEnd('\r');
+        SubjectLengthText = $"{subject.Length}/72";
+        SubjectLengthBrush = subject.Length > 72 ? Brushes.Red : Brushes.Gray;
+        UpdateCommitState();
+    }
+
+    partial void OnAmendChanged(bool value)
+    {
+        if (value)
+        {
+            _ = LoadAmendInfoAsync();
+        }
+        else
+        {
+            AmendWarning = string.Empty;
+        }
+    }
+
+    private async Task LoadAmendInfoAsync()
+    {
+        try
+        {
+            var operations = new CommitOps(Session.Runner);
+            var message = await operations.ReadLastCommitMessageAsync(RepoPath);
+            if (!string.IsNullOrWhiteSpace(message) && string.IsNullOrWhiteSpace(CommitMessage))
+            {
+                CommitMessage = message;
+            }
+
+            AmendWarning = await operations.IsHeadOnRemoteAsync(RepoPath)
+                ? "Warning: the last commit is already on a remote."
+                : string.Empty;
+        }
+        catch (GitException)
+        {
+        }
+    }
+
+    private void UpdateCommitState()
+    {
+        CommitButtonText = $"Commit ({StagedChanges.Count})";
+        CanCommit = StagedChanges.Count > 0 && !string.IsNullOrWhiteSpace(CommitMessage);
+    }
+
+    public Task<string?> CommitAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(async token =>
+        {
+            var message = CommitMessage;
+            var amend = Amend;
+            await new CommitOps(Session.Runner).CommitAsync(RepoPath, message, amend, token, onOutput);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                CommitMessage = string.Empty;
+                Amend = false;
+                AmendWarning = string.Empty;
+                SelectedChange = null;
+            });
+        }, cancellationToken);
 
     private DiffFile? _workingDiffFile;
     private FileChangeItem? _workingChange;
@@ -362,6 +445,7 @@ public partial class RepoTabViewModel : ViewModelBase
         HasUnstagedChanges = UnstagedChanges.Count > 0;
         StagedHeader = $"STAGED ({StagedChanges.Count})";
         UnstagedHeader = $"UNSTAGED ({UnstagedChanges.Count})";
+        UpdateCommitState();
         if (SelectedChange is { } selected
             && !StagedChanges.Contains(selected)
             && !UnstagedChanges.Contains(selected))
