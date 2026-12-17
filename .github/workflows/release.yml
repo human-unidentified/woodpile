@@ -62,7 +62,7 @@ jobs:
           $hash = (Get-FileHash $asset -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content "$asset.sha256" "$hash  $asset" -NoNewline -Encoding ascii
           New-Item -ItemType Directory dist -Force | Out-Null
-          Move-Item $asset, "$asset.sha256" dist/
+          Move-Item -Path $asset, "$asset.sha256" -Destination dist/
           "ASSET=$asset" >> $env:GITHUB_ENV
 
       - name: Upload build artifact
@@ -95,7 +95,8 @@ jobs:
         shell: pwsh
         run: |
           $text = Get-Content CHANGELOG.md -Raw
-          $section = [regex]::Match($text, '(?ms)^## \[.*?(?=^## \[|\z)').Value
+          $sections = [regex]::Matches($text, '(?ms)^## \[(?!Unreleased\])[^\]]*\].*?(?=^## \[|\z)')
+          $section = if ($sections.Count -gt 0) { $sections[0].Value } else { '' }
           Set-Content release-notes.md $section -Encoding utf8
 
       - name: Create GitHub Release
