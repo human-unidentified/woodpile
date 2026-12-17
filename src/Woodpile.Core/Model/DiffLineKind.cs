@@ -1,0 +1,8 @@
+namespace Woodpile.Core.Model;
+
+public enum DiffLineKind
+{
+    Context,
+    Added,
+    Removed,
+}
