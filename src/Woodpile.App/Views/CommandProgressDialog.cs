@@ -20,6 +20,8 @@ public sealed class CommandProgressDialog : Window
     {
         Title = title;
         Width = 900;
+        SizeToContent = SizeToContent.Height;
+        CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
@@ -43,8 +45,10 @@ public sealed class CommandProgressDialog : Window
             TextWrapping = TextWrapping.NoWrap,
             FontFamily = new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"),
             FontSize = 12,
+            Height = 220,
             HorizontalContentAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
+            IsVisible = showFullOutput,
         };
         _closeButton = new Button
         {
@@ -60,7 +64,6 @@ public sealed class CommandProgressDialog : Window
         {
             var enabled = _showOutputCheck.IsChecked == true;
             _logBox.IsVisible = enabled;
-            AdjustHeight(enabled);
             onShowFullOutputChanged?.Invoke(enabled);
         };
 
@@ -75,12 +78,10 @@ public sealed class CommandProgressDialog : Window
         Grid.SetRow(_showOutputCheck, 1);
         root.Children.Add(_showOutputCheck);
         Grid.SetRow(_logBox, 2);
-        _logBox.IsVisible = showFullOutput;
         root.Children.Add(_logBox);
         Grid.SetRow(_closeButton, 3);
         root.Children.Add(_closeButton);
         Content = root;
-        AdjustHeight(showFullOutput);
 
         Closed += (_, _) => Cancellation.Cancel();
     }
@@ -131,9 +132,4 @@ public sealed class CommandProgressDialog : Window
         }
     }
 
-    private void AdjustHeight(bool fullOutput)
-    {
-        MinHeight = fullOutput ? 220 : 100;
-        Height = fullOutput ? 360 : 122;
-    }
 }
