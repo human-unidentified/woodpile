@@ -23,6 +23,8 @@ public partial class RepoTabViewModel : ViewModelBase
     private readonly List<(string Name, string Sha)> _allTags = [];
     private string _sidebarFilter = string.Empty;
     private RepoState _repoState = RepoState.Clean;
+    private readonly RepoWatcher _watcher;
+    private bool _refreshQueued;
 
     public RepoTabViewModel(RepoSession session)
     {
@@ -30,7 +32,40 @@ public partial class RepoTabViewModel : ViewModelBase
         var trimmed = session.RepoPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var name = Path.GetFileName(trimmed);
         Title = string.IsNullOrEmpty(name) ? session.RepoPath : name;
+        _watcher = new RepoWatcher(session.RepoPath, session.GitDir);
+        _watcher.Changed += OnRepositoryChanged;
     }
+
+    private void OnRepositoryChanged(object? sender, RepoChangeKind kind)
+    {
+        if (_refreshQueued)
+        {
+            return;
+        }
+
+        _refreshQueued = true;
+        Dispatcher.UIThread.Post(async () =>
+        {
+            try
+            {
+                await RefreshInfoAsync();
+                await RefreshChangesAsync();
+                if (kind == RepoChangeKind.Refs)
+                {
+                    CancelHistoryLoad();
+                    _ = LoadHistoryAsync();
+                }
+            }
+            finally
+            {
+                _refreshQueued = false;
+            }
+        });
+    }
+
+    public void DisposeWatcher() => _watcher.Dispose();
+
+    private Task RefreshChangesAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     public RepoSession Session { get; }
 

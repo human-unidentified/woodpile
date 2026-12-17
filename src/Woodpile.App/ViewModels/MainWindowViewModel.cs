@@ -256,6 +256,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         tab.CancelHistoryLoad();
+        tab.DisposeWatcher();
 
         if (ReferenceEquals(ActiveTab, tab))
         {

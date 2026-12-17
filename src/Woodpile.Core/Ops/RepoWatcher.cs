@@ -1,0 +1,228 @@
+using System.IO;
+
+namespace Woodpile.Core.Ops;
+
+public sealed class RepoWatcher : IDisposable
+{
+    private readonly string _repoPath;
+    private readonly string _gitDir;
+    private readonly FileSystemWatcher? _workingWatcher;
+    private readonly FileSystemWatcher? _gitWatcher;
+    private readonly Timer _timer;
+    private readonly object _gate = new();
+    private bool _pendingRefs;
+    private bool _pendingStatus;
+    private bool _disposed;
+
+    public RepoWatcher(string repoPath, string gitDir)
+    {
+        _repoPath = Path.GetFullPath(repoPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        _gitDir = Path.GetFullPath(gitDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        _workingWatcher = TryCreateWatcher(_repoPath);
+        _gitWatcher = TryCreateWatcher(_gitDir);
+        if (_workingWatcher is not null)
+        {
+            _workingWatcher.Changed += OnWorkingChanged;
+            _workingWatcher.Created += OnWorkingChanged;
+            _workingWatcher.Deleted += OnWorkingChanged;
+            _workingWatcher.Renamed += OnWorkingRenamed;
+            _workingWatcher.Error += OnWatcherError;
+            _workingWatcher.EnableRaisingEvents = true;
+        }
+
+        if (_gitWatcher is not null)
+        {
+            _gitWatcher.Changed += OnGitChanged;
+            _gitWatcher.Created += OnGitChanged;
+            _gitWatcher.Deleted += OnGitChanged;
+            _gitWatcher.Renamed += OnGitRenamed;
+            _gitWatcher.Error += OnWatcherError;
+            _gitWatcher.EnableRaisingEvents = true;
+        }
+
+        _timer = new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
+    }
+
+    public event EventHandler<RepoChangeKind>? Changed;
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _timer.Dispose();
+        if (_workingWatcher is not null)
+        {
+            _workingWatcher.EnableRaisingEvents = false;
+            _workingWatcher.Dispose();
+        }
+
+        if (_gitWatcher is not null)
+        {
+            _gitWatcher.EnableRaisingEvents = false;
+            _gitWatcher.Dispose();
+        }
+    }
+
+    private static FileSystemWatcher? TryCreateWatcher(string path)
+    {
+        try
+        {
+            return new FileSystemWatcher(path)
+            {
+                IncludeSubdirectories = true,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
+            };
+        }
+        catch (Exception exception) when (exception is IOException or ArgumentException or PlatformNotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private void OnWorkingChanged(object sender, FileSystemEventArgs e)
+    {
+        if (IsIgnoredWorkingPath(e.FullPath))
+        {
+            return;
+        }
+
+        Schedule(status: true, refs: false);
+    }
+
+    private void OnWorkingRenamed(object sender, RenamedEventArgs e)
+    {
+        if (IsIgnoredWorkingPath(e.FullPath) && IsIgnoredWorkingPath(e.OldFullPath))
+        {
+            return;
+        }
+
+        Schedule(status: true, refs: false);
+    }
+
+    private bool IsIgnoredWorkingPath(string fullPath)
+    {
+        var normalized = Path.GetFullPath(fullPath);
+        if (normalized.StartsWith(_gitDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, _gitDir, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (normalized.StartsWith(Path.Combine(_repoPath, ".git") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, Path.Combine(_repoPath, ".git"), StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (normalized.StartsWith(Path.Combine(_repoPath, ".worktrees") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return normalized.EndsWith(".lock", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void OnGitChanged(object sender, FileSystemEventArgs e)
+    {
+        if (IsIgnoredGitPath(e.FullPath))
+        {
+            return;
+        }
+
+        if (IsRefPath(e.FullPath))
+        {
+            Schedule(status: true, refs: true);
+        }
+        else
+        {
+            Schedule(status: true, refs: false);
+        }
+    }
+
+    private void OnGitRenamed(object sender, RenamedEventArgs e)
+    {
+        if (IsIgnoredGitPath(e.FullPath))
+        {
+            return;
+        }
+
+        var isRef = IsRefPath(e.FullPath) || IsRefPath(e.OldFullPath);
+        Schedule(status: true, refs: isRef);
+    }
+
+    private static bool IsIgnoredGitPath(string fullPath)
+    {
+        var normalized = Path.GetFullPath(fullPath);
+        if (normalized.EndsWith(".lock", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var objects = Path.DirectorySeparatorChar + "objects" + Path.DirectorySeparatorChar;
+        return normalized.Contains(objects, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsRefPath(string fullPath)
+    {
+        var normalized = Path.GetFullPath(fullPath);
+        var name = Path.GetFileName(normalized);
+        if (string.Equals(name, "HEAD", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "packed-refs", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var separator = Path.DirectorySeparatorChar;
+        return normalized.Contains(separator + "refs" + separator, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void OnWatcherError(object sender, ErrorEventArgs e) => Schedule(status: true, refs: true);
+
+    private void Schedule(bool status, bool refs)
+    {
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _pendingStatus |= status;
+            _pendingRefs |= refs;
+            _timer.Change(300, Timeout.Infinite);
+        }
+    }
+
+    private void OnTimer(object? state)
+    {
+        bool status;
+        bool refs;
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            status = _pendingStatus;
+            refs = _pendingRefs;
+            _pendingStatus = false;
+            _pendingRefs = false;
+        }
+
+        if (status)
+        {
+            Changed?.Invoke(this, RepoChangeKind.Status);
+        }
+
+        if (refs)
+        {
+            Changed?.Invoke(this, RepoChangeKind.Refs);
+        }
+    }
+}
