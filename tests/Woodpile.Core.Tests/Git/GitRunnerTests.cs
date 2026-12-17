@@ -1,0 +1,150 @@
+using Woodpile.Core.Git;
+
+namespace Woodpile.Core.Tests.Git;
+
+public sealed class GitRunnerTests : IDisposable
+{
+    private readonly string _tempDirectory;
+    private readonly GitRunner _runner;
+
+    public GitRunnerTests()
+    {
+        var location = new GitLocator().LocateAsync().GetAwaiter().GetResult();
+        _runner = new GitRunner(location.ExecutablePath);
+        _tempDirectory = Directory.CreateTempSubdirectory("woodpile-gitrunner-").FullName;
+    }
+
+    [Fact]
+    public async Task RunAsync_Success_ReturnsOutputAndLogsCommand()
+    {
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
+        var log = new MemoryGitLog();
+        var runner = new GitRunner(_runner.ExecutablePath, log);
+
+        var result = await runner.RunAsync(_tempDirectory, ["rev-parse", "--is-inside-work-tree"], new GitOptions { BackgroundRead = true });
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal("true", result.StandardOutput.Trim());
+        Assert.Empty(result.StandardError);
+        var entry = Assert.Single(log.Entries);
+        Assert.Equal(0, entry.ExitCode);
+        Assert.Equal(_tempDirectory, entry.WorkingDirectory);
+        Assert.Contains("rev-parse", entry.Arguments);
+        Assert.Contains("-c", entry.Arguments);
+        Assert.True(entry.Duration > TimeSpan.Zero);
+    }
+
+    [Fact]
+    public async Task RunAsync_NonZeroExit_ThrowsGitExceptionWithStderrAndExitCode()
+    {
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
+
+        var exception = await Assert.ThrowsAsync<GitException>(() =>
+            _runner.RunAsync(_tempDirectory, ["rev-parse", "--verify", "missing-ref"]));
+
+        Assert.NotEqual(0, exception.ExitCode);
+        Assert.Contains("fatal", exception.StandardError, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("rev-parse", string.Join(' ', exception.Arguments));
+        Assert.Equal(_tempDirectory, exception.WorkingDirectory);
+    }
+
+    [Fact]
+    public async Task RunAsync_NonZeroExit_CanReturnResultWhenErrorIsExpected()
+    {
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
+
+        var result = await _runner.RunAsync(
+            _tempDirectory,
+            ["rev-parse", "--verify", "missing-ref"],
+            new GitOptions { ThrowOnError = false });
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("fatal", result.StandardError, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task RunAsync_WithStandardInput_SendsText()
+    {
+        var result = await _runner.RunAsync(
+            _tempDirectory,
+            ["hash-object", "--stdin"],
+            new GitOptions { StandardInput = "hello" });
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(40, result.StandardOutput.Trim().Length);
+    }
+
+    [Fact]
+    public async Task RunAsync_HandlesCyrillicOutput()
+    {
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
+        await _runner.RunAsync(_tempDirectory, ["config", "--local", "user.name", "Иван Петров"]);
+
+        var result = await _runner.RunAsync(_tempDirectory, ["config", "--local", "--get", "user.name"]);
+
+        Assert.Equal("Иван Петров", result.StandardOutput.Trim());
+    }
+
+    [Fact]
+    public async Task RunAsync_Cancellation_KillsLongRunningCommand()
+    {
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _runner.RunAsync(_tempDirectory, ["-c", "alias.waittest=!sleep 10", "waittest"], cancellationToken: cts.Token));
+    }
+
+    [Fact]
+    public async Task StreamAsync_SplitsBySeparatorAndHandlesCyrillic()
+    {
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
+        await _runner.RunAsync(_tempDirectory, ["config", "--local", "user.name", "Иван Петров"]);
+        await _runner.RunAsync(_tempDirectory, ["config", "--local", "user.email", "test@example.com"]);
+        File.WriteAllText(Path.Combine(_tempDirectory, "file.txt"), "hello");
+        await _runner.RunAsync(_tempDirectory, ["add", "file.txt"]);
+        await _runner.RunAsync(_tempDirectory, ["commit", "-m", "Первый коммит"]);
+
+        var records = new List<string>();
+        await foreach (var record in _runner.StreamAsync(
+            _tempDirectory,
+            ["log", "-z", "--format=%s"],
+            '\0',
+            new GitOptions { BackgroundRead = true }))
+        {
+            records.Add(record);
+        }
+
+        Assert.Equal(["Первый коммит"], records);
+    }
+
+    [Fact]
+    public async Task StreamAsync_NonZeroExit_ThrowsGitException()
+    {
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
+
+        var exception = await Assert.ThrowsAsync<GitException>(async () =>
+        {
+            await foreach (var _ in _runner.StreamAsync(_tempDirectory, ["log", "-z", "--format=%s"], '\0'))
+            {
+            }
+        });
+
+        Assert.NotEqual(0, exception.ExitCode);
+    }
+
+    public void Dispose()
+    {
+        if (!Directory.Exists(_tempDirectory))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.EnumerateFiles(_tempDirectory, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(_tempDirectory, recursive: true);
+    }
+}
