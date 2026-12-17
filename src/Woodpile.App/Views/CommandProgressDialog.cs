@@ -16,13 +16,10 @@ public sealed class CommandProgressDialog : Window
     private readonly CheckBox _showOutputCheck;
     private readonly StringBuilder _buffer = new();
 
-    public CommandProgressDialog(string title)
+    public CommandProgressDialog(string title, bool showFullOutput, Action<bool>? onShowFullOutputChanged = null)
     {
         Title = title;
         Width = 900;
-        Height = 360;
-        MinWidth = 600;
-        MinHeight = 220;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
@@ -39,7 +36,6 @@ public sealed class CommandProgressDialog : Window
             Cancellation.Cancel();
             _cancelButton.IsEnabled = false;
         };
-        _showOutputCheck = new CheckBox { Content = "Show full output", IsChecked = true };
         _logBox = new TextBox
         {
             IsReadOnly = true,
@@ -50,7 +46,6 @@ public sealed class CommandProgressDialog : Window
             HorizontalContentAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
         };
-        _showOutputCheck.IsCheckedChanged += (_, _) => _logBox.IsVisible = _showOutputCheck.IsChecked == true;
         _closeButton = new Button
         {
             Content = "Close",
@@ -59,6 +54,15 @@ public sealed class CommandProgressDialog : Window
             MinWidth = 80,
         };
         _closeButton.Click += (_, _) => Close();
+
+        _showOutputCheck = new CheckBox { Content = "Show full output", IsChecked = showFullOutput };
+        _showOutputCheck.IsCheckedChanged += (_, _) =>
+        {
+            var enabled = _showOutputCheck.IsChecked == true;
+            _logBox.IsVisible = enabled;
+            AdjustHeight(enabled);
+            onShowFullOutputChanged?.Invoke(enabled);
+        };
 
         var topRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         topRow.Children.Add(_progressBar);
@@ -71,15 +75,19 @@ public sealed class CommandProgressDialog : Window
         Grid.SetRow(_showOutputCheck, 1);
         root.Children.Add(_showOutputCheck);
         Grid.SetRow(_logBox, 2);
+        _logBox.IsVisible = showFullOutput;
         root.Children.Add(_logBox);
         Grid.SetRow(_closeButton, 3);
         root.Children.Add(_closeButton);
         Content = root;
+        AdjustHeight(showFullOutput);
 
         Closed += (_, _) => Cancellation.Cancel();
     }
 
     public CancellationTokenSource Cancellation { get; } = new();
+
+    public bool ShowFullOutput => _showOutputCheck.IsChecked == true;
 
     public void Append(string chunk)
     {
@@ -121,5 +129,11 @@ public sealed class CommandProgressDialog : Window
             _progressBar.Foreground = new SolidColorBrush(Color.Parse("#D32F2F"));
             Append($"\n{error}\n");
         }
+    }
+
+    private void AdjustHeight(bool fullOutput)
+    {
+        MinHeight = fullOutput ? 220 : 100;
+        Height = fullOutput ? 360 : 122;
     }
 }

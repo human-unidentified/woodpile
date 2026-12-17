@@ -499,7 +499,18 @@ public sealed partial class MainWindow : Window
         string title,
         Func<Action<string>, CancellationToken, Task<string?>> action)
     {
-        var dialog = new CommandProgressDialog(title);
+        var viewModel = DataContext as MainWindowViewModel;
+        var dialog = new CommandProgressDialog(
+            title,
+            viewModel?.ShowFullOutput ?? false,
+            value =>
+            {
+                if (DataContext is MainWindowViewModel currentViewModel)
+                {
+                    currentViewModel.ShowFullOutput = value;
+                    currentViewModel.PersistPreferences();
+                }
+            });
         dialog.Show(this);
         string? error;
         try
@@ -515,7 +526,19 @@ public sealed partial class MainWindow : Window
             error = exception.Message;
         }
 
-        dialog.Complete(error);
+        if (dialog.ShowFullOutput)
+        {
+            dialog.Complete(error);
+        }
+        else
+        {
+            dialog.Close();
+            if (!string.IsNullOrEmpty(error) && error != "Operation cancelled.")
+            {
+                await new ErrorDialog($"{title} failed", error).ShowDialog(this);
+            }
+        }
+
         return error;
     }
 

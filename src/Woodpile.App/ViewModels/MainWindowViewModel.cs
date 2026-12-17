@@ -86,6 +86,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool PushForce { get; set; }
 
+    public bool ShowFullOutput { get; set; }
+
     public MainWindowViewModel()
         : this(new SettingsStore(AppPaths.ForCurrentProcess().SettingsPath))
     {
@@ -128,6 +130,7 @@ public partial class MainWindowViewModel : ViewModelBase
             PushTrack = settings.PushTrack;
             PushAllTags = settings.PushAllTags;
             PushForce = settings.PushForce;
+            ShowFullOutput = settings.ShowFullOutput;
 
             foreach (var path in settings.RecentRepositories)
             {
@@ -431,6 +434,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 PushTrack = PushTrack,
                 PushAllTags = PushAllTags,
                 PushForce = PushForce,
+                ShowFullOutput = ShowFullOutput,
             };
             _settingsStore.Save(settings);
         }

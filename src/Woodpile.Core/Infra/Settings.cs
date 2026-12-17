@@ -49,4 +49,6 @@ public sealed class Settings
     public bool PushAllTags { get; set; }
 
     public bool PushForce { get; set; }
+
+    public bool ShowFullOutput { get; set; }
 }
