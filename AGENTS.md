@@ -2,8 +2,7 @@
 
 ## Language
 
-- Repository documentation, code comments, identifiers, commit messages: English.
-- User-facing UI text: Russian.
+- Repository documentation, code comments, identifiers, commit messages, and user-facing UI text: English.
 
 ## Build and verify
 
