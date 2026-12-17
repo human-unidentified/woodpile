@@ -29,10 +29,9 @@ public sealed partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow
-            {
-                DataContext = new MainWindowViewModel(),
-            };
+            var viewModel = new MainWindowViewModel();
+            viewModel.LoadPreferences();
+            desktop.MainWindow = new MainWindow(viewModel);
         }
 
         base.OnFrameworkInitializationCompleted();

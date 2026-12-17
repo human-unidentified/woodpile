@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Woodpile.App.ViewModels;
 using Woodpile.Core.Ops;
 
@@ -18,25 +19,183 @@ public sealed partial class MainWindow : Window
     private string _currentLayout = "Bottom";
     private bool _offDetailsOpen;
     private bool _sidebarOverlayOpen;
+    private bool _layoutApplied;
+    private bool _settingsApplied;
+    private bool _placementInitialized;
+    private PixelPoint? _pendingPosition;
+    private PixelPoint _normalPosition;
+    private Size _normalSize;
 
     public MainWindow()
     {
         InitializeComponent();
-        Opened += async (_, _) =>
+        Opened += OnWindowOpened;
+        Closing += (_, _) => SaveSessionState();
+        PositionChanged += (_, _) => Dispatcher.UIThread.Post(() =>
         {
-            Title = $"Woodpile — {Program.StartupWatch.ElapsedMilliseconds} ms";
-            if (DataContext is MainWindowViewModel viewModel)
+            if (_placementInitialized && WindowState == WindowState.Normal)
             {
-                await viewModel.InitializeAsync();
-                ApplyLayout(viewModel.Layout);
-                ApplySidebarMode(viewModel.SidebarMode);
-                ApplyTheme(viewModel.Theme);
+                _normalPosition = Position;
             }
-        };
-        Closing += (_, _) => SaveLayoutSizes();
+        });
+        Resized += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if (_placementInitialized && WindowState == WindowState.Normal)
+            {
+                _normalSize = ClientSize;
+            }
+        });
     }
 
-    private void SaveLayoutSizes()
+    public MainWindow(MainWindowViewModel viewModel) : this()
+    {
+        DataContext = viewModel;
+        ApplyLoadedSettings(viewModel);
+    }
+
+    private async void OnWindowOpened(object? sender, EventArgs e)
+    {
+        Title = $"Woodpile — {Program.StartupWatch.ElapsedMilliseconds} ms";
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        viewModel.LoadPreferences();
+        ApplyPendingWindowPlacement(viewModel);
+        await viewModel.InitializeAsync();
+        if (!_settingsApplied)
+        {
+            ApplyLoadedSettings(viewModel);
+        }
+    }
+
+    private void ApplyLoadedSettings(MainWindowViewModel viewModel)
+    {
+        ApplyTheme(viewModel.Theme);
+        ApplyLayout(viewModel.Layout);
+        ApplySidebarMode(viewModel.SidebarMode);
+        ApplyHistoryColumnWidths(viewModel);
+        ApplyWindowPlacement(viewModel);
+        _settingsApplied = true;
+    }
+
+    private void ApplyWindowPlacement(MainWindowViewModel viewModel)
+    {
+        var width = viewModel.WindowWidth ?? 1400;
+        var height = viewModel.WindowHeight ?? 860;
+        Width = Math.Max(MinWidth, width);
+        Height = Math.Max(MinHeight, height);
+        _normalSize = new Size(Width, Height);
+        if (viewModel.WindowX is int x && viewModel.WindowY is int y)
+        {
+            _pendingPosition = new PixelPoint(x, y);
+            _normalPosition = _pendingPosition.Value;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = _pendingPosition.Value;
+        }
+        else
+        {
+            _pendingPosition = null;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+    }
+
+    private void ApplyPendingWindowPlacement(MainWindowViewModel viewModel)
+    {
+        if (_pendingPosition is { } saved)
+        {
+            var target = EnsureVisible(saved, Width, Height);
+            _normalPosition = target;
+            Position = target;
+            _pendingPosition = null;
+        }
+        else if (WindowState == WindowState.Normal)
+        {
+            _normalPosition = Position;
+            _normalSize = ClientSize;
+        }
+
+        if (viewModel.WindowMaximized)
+        {
+            WindowState = WindowState.Maximized;
+        }
+
+        if (WindowState == WindowState.Normal)
+        {
+            _normalPosition = Position;
+            _normalSize = ClientSize;
+        }
+
+        _placementInitialized = true;
+    }
+
+    private PixelPoint EnsureVisible(PixelPoint position, double width, double height)
+    {
+        var screens = Screens;
+        if (screens.All.Count == 0)
+        {
+            return position;
+        }
+
+        var scaling = screens.ScreenFromPoint(position)?.Scaling ?? screens.Primary?.Scaling ?? 1.0;
+        var pixelWidth = Math.Max(1, (int)Math.Round(width * scaling));
+        var pixelHeight = Math.Max(1, (int)Math.Round(height * scaling));
+        var windowRight = position.X + pixelWidth;
+        var windowBottom = position.Y + pixelHeight;
+        foreach (var screen in screens.All)
+        {
+            var area = screen.WorkingArea;
+            var left = Math.Max(area.X, position.X);
+            var top = Math.Max(area.Y, position.Y);
+            var right = Math.Min(area.X + area.Width, windowRight);
+            var bottom = Math.Min(area.Y + area.Height, windowBottom);
+            if (right - left >= 120 && bottom - top >= 80)
+            {
+                return position;
+            }
+        }
+
+        var primary = screens.Primary ?? screens.All[0];
+        var primaryArea = primary.WorkingArea;
+        var primaryWidth = (int)Math.Round(width * primary.Scaling);
+        var primaryHeight = (int)Math.Round(height * primary.Scaling);
+        var centerX = primaryArea.X + Math.Max(0, (primaryArea.Width - primaryWidth) / 2);
+        var centerY = primaryArea.Y + Math.Max(0, (primaryArea.Height - primaryHeight) / 2);
+        return new PixelPoint(centerX, centerY);
+    }
+
+    private void ApplyHistoryColumnWidths(MainWindowViewModel viewModel)
+    {
+        if (HistoryHeaderGrid.ColumnDefinitions.Count < 9)
+        {
+            return;
+        }
+
+        var columns = HistoryHeaderGrid.ColumnDefinitions;
+        columns[0].Width = new GridLength(viewModel.HistoryGraphColumnWidth);
+        columns[4].Width = new GridLength(viewModel.HistoryAuthorColumnWidth);
+        columns[6].Width = new GridLength(viewModel.HistoryDateColumnWidth);
+        columns[8].Width = new GridLength(viewModel.HistoryCommitColumnWidth);
+    }
+
+    private void ApplyChangesLayout(MainWindowViewModel? viewModel)
+    {
+        if (viewModel is not null && ChangesGrid.ColumnDefinitions.Count >= 3)
+        {
+            ChangesGrid.ColumnDefinitions[0].Width = new GridLength(Math.Max(200, viewModel.ChangesListWidth));
+        }
+    }
+
+    private static void CapturePinnedSidebarWidth(MainWindowViewModel viewModel, Border sidebarBorder)
+    {
+        if (viewModel.SidebarMode == "Pinned" && sidebarBorder.IsVisible && sidebarBorder.Bounds.Width > 80)
+        {
+            viewModel.SidebarWidth = Math.Max(120, sidebarBorder.Bounds.Width);
+        }
+    }
+
+    private void SaveSessionState()
     {
         if (DataContext is not MainWindowViewModel viewModel)
         {
@@ -52,7 +211,11 @@ public sealed partial class MainWindow : Window
         var historyHeight = viewModel.HistoryHeight;
         if (_currentLayout == "Bottom" && MainContentGrid.RowDefinitions.Count >= 3)
         {
-            historyHeight = MainContentGrid.RowDefinitions[2].ActualHeight;
+            var actualHeight = MainContentGrid.RowDefinitions[2].ActualHeight;
+            if (actualHeight > 40)
+            {
+                historyHeight = actualHeight;
+            }
         }
 
         var filesWidth = viewModel.FilesWidth;
@@ -64,16 +227,56 @@ public sealed partial class MainWindow : Window
         var rightDetailsWidth = viewModel.RightDetailsWidth;
         if (_currentLayout == "Right" && MainContentGrid.ColumnDefinitions.Count >= 3)
         {
-            rightDetailsWidth = MainContentGrid.ColumnDefinitions[2].ActualWidth;
+            var actualWidth = MainContentGrid.ColumnDefinitions[2].ActualWidth;
+            if (actualWidth > 80)
+            {
+                rightDetailsWidth = actualWidth;
+            }
         }
 
         var rightFilesHeight = viewModel.RightFilesHeight;
         if (_currentLayout == "Right" && DetailsInnerGrid.RowDefinitions.Count >= 3)
         {
-            rightFilesHeight = DetailsInnerGrid.RowDefinitions[0].ActualHeight;
+            var actualHeight = DetailsInnerGrid.RowDefinitions[0].ActualHeight;
+            if (actualHeight > 40)
+            {
+                rightFilesHeight = actualHeight;
+            }
         }
 
-        viewModel.SaveLayoutSizes(sidebarWidth, historyHeight, filesWidth, rightDetailsWidth, rightFilesHeight);
+        var changesListWidth = viewModel.ChangesListWidth;
+        if (ChangesGrid.ColumnDefinitions.Count >= 3 && ChangesGrid.ColumnDefinitions[0].ActualWidth > 150)
+        {
+            changesListWidth = ChangesGrid.ColumnDefinitions[0].ActualWidth;
+        }
+
+        if (HistoryHeaderGrid.ColumnDefinitions.Count >= 9
+            && HistoryHeaderGrid.ColumnDefinitions[0].ActualWidth > 0
+            && HistoryHeaderGrid.ColumnDefinitions[4].ActualWidth > 0
+            && HistoryHeaderGrid.ColumnDefinitions[6].ActualWidth > 0
+            && HistoryHeaderGrid.ColumnDefinitions[8].ActualWidth > 0)
+        {
+            var columns = HistoryHeaderGrid.ColumnDefinitions;
+            viewModel.UpdateHistoryColumnWidths(new HistoryColumnWidths
+            {
+                GraphWidth = new GridLength(Math.Max(60, columns[0].ActualWidth)),
+                AuthorWidth = new GridLength(Math.Max(40, columns[4].ActualWidth)),
+                DateWidth = new GridLength(Math.Max(40, columns[6].ActualWidth)),
+                CommitWidth = new GridLength(Math.Max(40, columns[8].ActualWidth)),
+            });
+        }
+
+        var maximized = WindowState == WindowState.Maximized;
+        if (WindowState == WindowState.Normal)
+        {
+            _normalPosition = Position;
+            _normalSize = ClientSize;
+        }
+
+        var normalWidth = _normalSize.Width > 200 ? _normalSize.Width : Width;
+        var normalHeight = _normalSize.Height > 150 ? _normalSize.Height : Height;
+        viewModel.SaveWindowPlacement(_normalPosition.X, _normalPosition.Y, normalWidth, normalHeight, maximized);
+        viewModel.SaveLayoutSizes(sidebarWidth, historyHeight, filesWidth, rightDetailsWidth, rightFilesHeight, changesListWidth);
     }
 
     private void OnCycleThemeClick(object? sender, RoutedEventArgs e)
@@ -119,6 +322,7 @@ public sealed partial class MainWindow : Window
             "Collapsed" => "AutoHide",
             _ => "Pinned",
         };
+        CapturePinnedSidebarWidth(viewModel, SidebarBorder);
         viewModel.SetSidebarMode(next);
         ApplySidebarMode(viewModel.SidebarMode);
     }
@@ -210,7 +414,9 @@ public sealed partial class MainWindow : Window
 
     private void OnHistoryHeaderLayoutUpdated(object? sender, EventArgs e)
     {
-        if (DataContext is not MainWindowViewModel { ActiveTab: { } tab } || HistoryHeaderGrid.ColumnDefinitions.Count < 9)
+        if (DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab
+            || HistoryHeaderGrid.ColumnDefinitions.Count < 9)
         {
             return;
         }
@@ -221,6 +427,7 @@ public sealed partial class MainWindow : Window
         UpdateColumnWidth(columns[4].ActualWidth, widths.AuthorWidth, value => widths.AuthorWidth = value, 40);
         UpdateColumnWidth(columns[6].ActualWidth, widths.DateWidth, value => widths.DateWidth = value, 40);
         UpdateColumnWidth(columns[8].ActualWidth, widths.CommitWidth, value => widths.CommitWidth = value, 40);
+        viewModel.UpdateHistoryColumnWidths(widths);
     }
 
     private static void UpdateColumnWidth(double actualWidth, GridLength current, Action<GridLength> setter, double minimum)
@@ -266,6 +473,7 @@ public sealed partial class MainWindow : Window
             if (e.Key == Key.B && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
             {
                 var next = viewModel.SidebarMode == "Pinned" ? "AutoHide" : "Pinned";
+                CapturePinnedSidebarWidth(viewModel, SidebarBorder);
                 viewModel.SetSidebarMode(next);
                 ApplySidebarMode(viewModel.SidebarMode);
                 e.Handled = true;
@@ -337,6 +545,11 @@ public sealed partial class MainWindow : Window
 
     private void ApplyLayout(string layout)
     {
+        if (_layoutApplied)
+        {
+            SaveSessionState();
+        }
+
         _currentLayout = layout;
         HistoryList.ItemTemplate = (IDataTemplate?)Resources[
             layout == "Right" ? "HistoryRowCompactTemplate" : "HistoryRowSingleTemplate"];
@@ -400,6 +613,9 @@ public sealed partial class MainWindow : Window
             DetailsBorder.BorderThickness = new Thickness(0);
             ConfigureDetails(horizontalSplit: false);
         }
+
+        ApplyChangesLayout(sizes);
+        _layoutApplied = true;
     }
 
     private void ConfigureMainSplitter(bool columns)

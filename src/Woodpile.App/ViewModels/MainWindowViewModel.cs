@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Core.Git;
 using Woodpile.Core.Infra;
@@ -14,6 +15,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly SettingsStore _settingsStore;
     private GitRunner? _gitRunner;
     private bool _suppressSave;
+    private Settings? _loadedSettings;
 
     [ObservableProperty]
     private RepoTabViewModel? _activeTab;
@@ -60,6 +62,27 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private double _rightFilesHeight = 170;
 
+    [ObservableProperty]
+    private double _changesListWidth = 380;
+
+    public double HistoryGraphColumnWidth { get; private set; } = 120;
+
+    public double HistoryAuthorColumnWidth { get; private set; } = 180;
+
+    public double HistoryDateColumnWidth { get; private set; } = 140;
+
+    public double HistoryCommitColumnWidth { get; private set; } = 80;
+
+    public int? WindowX { get; private set; }
+
+    public int? WindowY { get; private set; }
+
+    public double? WindowWidth { get; private set; }
+
+    public double? WindowHeight { get; private set; }
+
+    public bool WindowMaximized { get; private set; }
+
     public bool FetchFromAllRemotes { get; set; } = true;
 
     public bool FetchPrune { get; set; } = true;
@@ -102,12 +125,18 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public ObservableCollection<string> RecentRepositories { get; } = [];
 
-    public async Task InitializeAsync()
+    public void LoadPreferences()
     {
+        if (_loadedSettings is not null)
+        {
+            return;
+        }
+
+        var settings = _settingsStore.Load();
+        _loadedSettings = settings;
         _suppressSave = true;
         try
         {
-            var settings = _settingsStore.Load();
             Layout = NormalizeLayout(settings.Layout);
             SidebarMode = NormalizeSidebarMode(settings.SidebarMode);
             Theme = NormalizeTheme(settings.Theme);
@@ -117,6 +146,16 @@ public partial class MainWindowViewModel : ViewModelBase
             FilesWidth = settings.FilesWidth > 80 ? settings.FilesWidth : 320;
             RightDetailsWidth = settings.RightDetailsWidth > 120 ? settings.RightDetailsWidth : 380;
             RightFilesHeight = settings.RightFilesHeight > 60 ? settings.RightFilesHeight : 170;
+            ChangesListWidth = settings.ChangesListWidth > 200 ? settings.ChangesListWidth : 380;
+            HistoryGraphColumnWidth = settings.HistoryGraphWidth > 40 ? settings.HistoryGraphWidth : 120;
+            HistoryAuthorColumnWidth = settings.HistoryAuthorWidth > 40 ? settings.HistoryAuthorWidth : 180;
+            HistoryDateColumnWidth = settings.HistoryDateWidth > 40 ? settings.HistoryDateWidth : 140;
+            HistoryCommitColumnWidth = settings.HistoryCommitWidth > 40 ? settings.HistoryCommitWidth : 80;
+            WindowX = settings.WindowX;
+            WindowY = settings.WindowY;
+            WindowWidth = settings.WindowWidth is > 200 and < 100000 ? settings.WindowWidth : null;
+            WindowHeight = settings.WindowHeight is > 150 and < 100000 ? settings.WindowHeight : null;
+            WindowMaximized = settings.WindowMaximized;
             FetchFromAllRemotes = settings.FetchFromAllRemotes;
             FetchPrune = settings.FetchPrune;
             FetchAllTags = settings.FetchAllTags;
@@ -131,7 +170,20 @@ public partial class MainWindowViewModel : ViewModelBase
             PushAllTags = settings.PushAllTags;
             PushForce = settings.PushForce;
             ShowFullOutput = settings.ShowFullOutput;
+        }
+        finally
+        {
+            _suppressSave = false;
+        }
+    }
 
+    public async Task InitializeAsync()
+    {
+        LoadPreferences();
+        var settings = _loadedSettings!;
+        _suppressSave = true;
+        try
+        {
             foreach (var path in settings.RecentRepositories)
             {
                 if (!string.IsNullOrWhiteSpace(path) && !RecentRepositories.Any(existing => PathsEqual(existing, path)))
@@ -230,18 +282,41 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public void PersistPreferences() => SaveSettings();
 
+    public void UpdateHistoryColumnWidths(HistoryColumnWidths widths)
+    {
+        HistoryGraphColumnWidth = Math.Max(60, widths.GraphWidth.Value);
+        HistoryAuthorColumnWidth = Math.Max(40, widths.AuthorWidth.Value);
+        HistoryDateColumnWidth = Math.Max(40, widths.DateWidth.Value);
+        HistoryCommitColumnWidth = Math.Max(40, widths.CommitWidth.Value);
+    }
+
     public void SaveLayoutSizes(
         double sidebarWidth,
         double historyHeight,
         double filesWidth,
         double rightDetailsWidth,
-        double rightFilesHeight)
+        double rightFilesHeight,
+        double changesListWidth)
     {
         SidebarWidth = Math.Max(120, sidebarWidth);
         HistoryHeight = Math.Max(80, historyHeight);
         FilesWidth = Math.Max(120, filesWidth);
         RightDetailsWidth = Math.Max(180, rightDetailsWidth);
         RightFilesHeight = Math.Max(80, rightFilesHeight);
+        ChangesListWidth = Math.Max(200, changesListWidth);
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
+    public void SaveWindowPlacement(int x, int y, double width, double height, bool maximized)
+    {
+        WindowX = x;
+        WindowY = y;
+        WindowWidth = Math.Max(200, width);
+        WindowHeight = Math.Max(150, height);
+        WindowMaximized = maximized;
         if (!_suppressSave)
         {
             SaveSettings();
@@ -291,6 +366,10 @@ public partial class MainWindowViewModel : ViewModelBase
             var runner = await GetRunnerAsync();
             var session = await RepoSession.OpenAsync(runner, fullPath);
             var tab = new RepoTabViewModel(session);
+            tab.HistoryColumns.GraphWidth = new GridLength(HistoryGraphColumnWidth);
+            tab.HistoryColumns.AuthorWidth = new GridLength(HistoryAuthorColumnWidth);
+            tab.HistoryColumns.DateWidth = new GridLength(HistoryDateColumnWidth);
+            tab.HistoryColumns.CommitWidth = new GridLength(HistoryCommitColumnWidth);
             Tabs.Add(tab);
             _ = tab.LoadHistoryAsync();
             await RefreshTabInfoAsync(tab);
@@ -422,6 +501,16 @@ public partial class MainWindowViewModel : ViewModelBase
                 FilesWidth = FilesWidth,
                 RightDetailsWidth = RightDetailsWidth,
                 RightFilesHeight = RightFilesHeight,
+                ChangesListWidth = ChangesListWidth,
+                HistoryGraphWidth = HistoryGraphColumnWidth,
+                HistoryAuthorWidth = HistoryAuthorColumnWidth,
+                HistoryDateWidth = HistoryDateColumnWidth,
+                HistoryCommitWidth = HistoryCommitColumnWidth,
+                WindowX = WindowX,
+                WindowY = WindowY,
+                WindowWidth = WindowWidth,
+                WindowHeight = WindowHeight,
+                WindowMaximized = WindowMaximized,
                 FetchFromAllRemotes = FetchFromAllRemotes,
                 FetchPrune = FetchPrune,
                 FetchAllTags = FetchAllTags,

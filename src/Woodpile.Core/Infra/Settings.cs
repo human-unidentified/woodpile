@@ -24,6 +24,26 @@ public sealed class Settings
 
     public double RightFilesHeight { get; set; } = 170;
 
+    public double ChangesListWidth { get; set; } = 380;
+
+    public double HistoryGraphWidth { get; set; } = 120;
+
+    public double HistoryAuthorWidth { get; set; } = 180;
+
+    public double HistoryDateWidth { get; set; } = 140;
+
+    public double HistoryCommitWidth { get; set; } = 80;
+
+    public int? WindowX { get; set; }
+
+    public int? WindowY { get; set; }
+
+    public double? WindowWidth { get; set; }
+
+    public double? WindowHeight { get; set; }
+
+    public bool WindowMaximized { get; set; }
+
     public bool FetchFromAllRemotes { get; set; } = true;
 
     public bool FetchPrune { get; set; } = true;

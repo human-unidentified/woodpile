@@ -668,7 +668,7 @@
                           ZIndex="10"
                           IsVisible="{Binding ActiveTab.IsChangesView}"
                           Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
-                        <Grid ColumnDefinitions="380,Auto,*">
+                        <Grid x:Name="ChangesGrid" ColumnDefinitions="380,Auto,*">
                             <Grid Margin="12" RowDefinitions="Auto,Auto,*,Auto,*,Auto,Auto">
                                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,0,0,8">
                                     <TextBlock Text="Changes" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />

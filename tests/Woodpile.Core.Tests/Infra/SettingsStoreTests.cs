@@ -46,6 +46,39 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void SaveAndLoad_RoundTripsWindowPlacementAndLayoutSizes()
+    {
+        var store = new SettingsStore(_settingsPath);
+        var settings = new Settings
+        {
+            WindowX = 40,
+            WindowY = 60,
+            WindowWidth = 1280.5,
+            WindowHeight = 720,
+            WindowMaximized = true,
+            ChangesListWidth = 410,
+            HistoryGraphWidth = 130,
+            HistoryAuthorWidth = 190,
+            HistoryDateWidth = 150,
+            HistoryCommitWidth = 90,
+        };
+
+        store.Save(settings);
+        var loaded = store.Load();
+
+        Assert.Equal(40, loaded.WindowX);
+        Assert.Equal(60, loaded.WindowY);
+        Assert.Equal(1280.5, loaded.WindowWidth);
+        Assert.Equal(720, loaded.WindowHeight);
+        Assert.True(loaded.WindowMaximized);
+        Assert.Equal(410, loaded.ChangesListWidth);
+        Assert.Equal(130, loaded.HistoryGraphWidth);
+        Assert.Equal(190, loaded.HistoryAuthorWidth);
+        Assert.Equal(150, loaded.HistoryDateWidth);
+        Assert.Equal(90, loaded.HistoryCommitWidth);
+    }
+
+    [Fact]
     public void Load_InvalidJson_ReturnsDefaults()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
