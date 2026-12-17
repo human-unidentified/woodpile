@@ -111,6 +111,8 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        tab.CancelHistoryLoad();
+
         if (ReferenceEquals(ActiveTab, tab))
         {
             ActiveTab = Tabs.FirstOrDefault();
@@ -145,6 +147,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var session = await RepoSession.OpenAsync(runner, fullPath);
             var tab = new RepoTabViewModel(session);
             Tabs.Add(tab);
+            _ = tab.LoadHistoryAsync();
             await RefreshTabInfoAsync(tab);
             StatusMessage = DefaultStatusMessage;
             return tab;

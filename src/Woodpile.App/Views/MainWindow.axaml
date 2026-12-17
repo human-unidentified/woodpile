@@ -219,25 +219,79 @@
                         </ScrollViewer>
                     </Border>
 
-                    <!-- Main content placeholder -->
+                    <!-- Main content -->
                     <Grid Grid.Column="1" RowDefinitions="*,220">
-                        <Grid RowDefinitions="Auto,*" Margin="12">
+                        <Grid RowDefinitions="Auto,Auto,*" Margin="12,12,12,8">
                             <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <TextBlock Text="History" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
                                     <Button Content="Current branch" Padding="10,4" FontSize="12" />
                                     <Button Content="All branches" Padding="10,4" FontSize="12" />
                                 </StackPanel>
-                            </Grid>
-                            <Border Grid.Row="1"
-                                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="4">
-                                <TextBlock Text="History list will appear here (M2-03)"
-                                           HorizontalAlignment="Center"
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding ActiveTab.HistorySummary}"
+                                           FontSize="12"
                                            VerticalAlignment="Center"
                                            Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                            </Grid>
+
+                            <Border Grid.Row="1"
+                                    Padding="8,4"
+                                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                                    BorderThickness="0,0,0,1">
+                                <Grid ColumnDefinitions="88,*,180,140,80">
+                                    <TextBlock Grid.Column="0" Text="Graph" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                    <TextBlock Grid.Column="1" Text="Description" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                    <TextBlock Grid.Column="2" Text="Author" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                    <TextBlock Grid.Column="3" Text="Date" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                    <TextBlock Grid.Column="4" Text="Commit" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                </Grid>
                             </Border>
+
+                            <ListBox Grid.Row="2"
+                                     ItemsSource="{Binding ActiveTab.HistoryItems}"
+                                     Background="Transparent"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem">
+                                        <Setter Property="Padding" Value="8,0" />
+                                        <Setter Property="Margin" Value="0" />
+                                        <Setter Property="MinHeight" Value="0" />
+                                    </Style>
+                                </ListBox.Styles>
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <VirtualizingStackPanel />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:HistoryRow">
+                                        <Grid ColumnDefinitions="88,*,180,140,80" Height="26">
+                                            <Border Grid.Column="0" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Subject}"
+                                                       FontSize="13"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding Author}"
+                                                       FontSize="12"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="3"
+                                                       Text="{Binding Date}"
+                                                       FontSize="12"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                            <TextBlock Grid.Column="4"
+                                                       Text="{Binding ShortSha}"
+                                                       FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
+                                                       FontSize="12"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
                         </Grid>
 
                         <Border Grid.Row="1"

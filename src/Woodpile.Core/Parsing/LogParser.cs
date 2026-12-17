@@ -32,7 +32,12 @@ public sealed class LogParser
             arguments.AddRange(scope.Revisions);
         }
 
-        arguments.Add("--date-order");
+        // Without a commit-graph, --date-order makes git walk the whole history before emitting the first row.
+        if (HasCommitGraph(repoPath))
+        {
+            arguments.Add("--date-order");
+        }
+
         arguments.Add("-z");
         arguments.Add(FormatArgument);
 
@@ -60,6 +65,26 @@ public sealed class LogParser
             cancellationToken).ConfigureAwait(false);
 
         return result.StandardOutput.TrimEnd('\r', '\n');
+    }
+
+    private static bool HasCommitGraph(string repoPath)
+    {
+        var gitDir = Path.Combine(repoPath, ".git");
+        if (File.Exists(gitDir))
+        {
+            foreach (var line in File.ReadLines(gitDir))
+            {
+                if (line.StartsWith("gitdir:", StringComparison.OrdinalIgnoreCase))
+                {
+                    var target = line["gitdir:".Length..].Trim();
+                    gitDir = Path.IsPathRooted(target) ? target : Path.GetFullPath(Path.Combine(repoPath, target));
+                    break;
+                }
+            }
+        }
+
+        return File.Exists(Path.Combine(gitDir, "objects", "info", "commit-graph"))
+            || File.Exists(Path.Combine(gitDir, "objects", "info", "commit-graphs", "commit-graph-chain"));
     }
 
     public static Commit ParseCommit(string record)

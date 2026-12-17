@@ -69,11 +69,58 @@ public sealed class CompactCommitStore
         _count++;
     }
 
-    public string GetShortSha(int index)
+    public void Add(string shaHex, string author, long unixSeconds, string subject)
+    {
+        if (shaHex.Length != ShaLength * 2)
+        {
+            throw new FormatException("Expected a 40-character hexadecimal SHA.");
+        }
+
+        if (_count == _authorIds.Length)
+        {
+            GrowCommits();
+        }
+
+        var shaOffset = _count * ShaLength;
+        for (var i = 0; i < ShaLength; i++)
+        {
+            _shas[shaOffset + i] = (byte)((HexValue((byte)shaHex[i * 2]) << 4) | HexValue((byte)shaHex[(i * 2) + 1]));
+        }
+
+        if (!_authorLookup.TryGetValue(author, out var authorId))
+        {
+            authorId = _authors.Count;
+            _authors.Add(author);
+            _authorLookup.Add(author, authorId);
+        }
+
+        _authorIds[_count] = authorId;
+        _dates[_count] = checked((int)unixSeconds);
+
+        _subjectOffsets[_count] = _subjectByteCount;
+        var required = checked(_subjectByteCount + Encoding.UTF8.GetByteCount(subject));
+        if (required > _subjectBytes.Length)
+        {
+            var newSize = _subjectBytes.Length;
+            while (newSize < required)
+            {
+                newSize *= 2;
+            }
+
+            Array.Resize(ref _subjectBytes, newSize);
+        }
+
+        Encoding.UTF8.GetBytes(subject, _subjectBytes.AsSpan(_subjectByteCount));
+        _subjectByteCount = required;
+        _subjectOffsets[_count + 1] = _subjectByteCount;
+        _count++;
+    }
+
+    public string GetSha(int index)
     {
         var offset = index * ShaLength;
-        Span<char> chars = stackalloc char[8];
-        for (var i = 0; i < 4; i++)
+        Span<char> chars = stackalloc char[ShaLength * 2];
+        for (var i = 0; i < ShaLength; i++)
         {
             var value = _shas[offset + i];
             chars[i * 2] = HexChar(value >> 4);
@@ -82,6 +129,26 @@ public sealed class CompactCommitStore
 
         return new string(chars);
     }
+
+    public string GetShortSha(int index, int length = 8) // 7 chars in the history list, 8 in older spikes.
+    {
+        if (length < 1 || length > ShaLength * 2)
+        {
+            throw new ArgumentOutOfRangeException(nameof(length));
+        }
+
+        var offset = index * ShaLength;
+        Span<char> chars = stackalloc char[length];
+        for (var i = 0; i < length; i++)
+        {
+            var value = _shas[offset + (i / 2)];
+            chars[i] = i % 2 == 0 ? HexChar(value >> 4) : HexChar(value & 0x0F);
+        }
+
+        return new string(chars);
+    }
+
+    public DateTimeOffset GetDate(int index) => DateTimeOffset.FromUnixTimeSeconds(_dates[index]);
 
     public string GetAuthor(int index) => _authors[_authorIds[index]];
 
@@ -93,7 +160,7 @@ public sealed class CompactCommitStore
     }
 
     public string GetDateText(int index) =>
-        DateTimeOffset.FromUnixTimeSeconds(_dates[index])
+        GetDate(index)
             .ToLocalTime()
             .ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 

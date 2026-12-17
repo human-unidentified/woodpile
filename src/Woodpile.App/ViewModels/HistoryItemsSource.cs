@@ -1,9 +1,11 @@
 using System.Collections;
+using System.Collections.Specialized;
+using Woodpile.Core.Model;
 using Woodpile.Core.Spike;
 
 namespace Woodpile.App.ViewModels;
 
-public sealed class HistoryItemsSource : IList
+public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
 {
     private readonly CompactCommitStore _store;
 
@@ -11,6 +13,8 @@ public sealed class HistoryItemsSource : IList
     {
         _store = store;
     }
+
+    public event NotifyCollectionChangedEventHandler? CollectionChanged;
 
     public int Count => _store.Count;
 
@@ -34,10 +38,31 @@ public sealed class HistoryItemsSource : IList
             return new HistoryRow(
                 _store.GetSubject(index),
                 _store.GetAuthor(index),
-                _store.GetDateText(index),
-                _store.GetShortSha(index));
+                RelativeDateFormatter.Format(_store.GetDate(index), DateTimeOffset.Now),
+                _store.GetShortSha(index, 7));
         }
         set => throw new NotSupportedException();
+    }
+
+    public void AddBatch(IReadOnlyList<Commit> commits)
+    {
+        var startIndex = _store.Count;
+        for (var i = 0; i < commits.Count; i++)
+        {
+            var commit = commits[i];
+            _store.Add(commit.Sha, commit.AuthorName, commit.AuthorDate.ToUnixTimeSeconds(), commit.Subject);
+        }
+
+        var addedCount = _store.Count - startIndex;
+        if (addedCount > 0)
+        {
+            CollectionChanged?.Invoke(
+                this,
+                new NotifyCollectionChangedEventArgs(
+                    NotifyCollectionChangedAction.Add,
+                    new object?[addedCount],
+                    startIndex));
+        }
     }
 
     public IEnumerator GetEnumerator()
