@@ -25,8 +25,46 @@ public sealed partial class MainWindow : Window
             {
                 await viewModel.InitializeAsync();
                 ApplyLayout(viewModel.Layout);
+                ApplySidebarMode(viewModel.SidebarMode);
             }
         };
+    }
+
+    private void OnSidebarModeClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var next = viewModel.SidebarMode switch
+        {
+            "Pinned" => "Collapsed",
+            "Collapsed" => "AutoHide",
+            _ => "Pinned",
+        };
+        viewModel.SetSidebarMode(next);
+        ApplySidebarMode(viewModel.SidebarMode);
+    }
+
+    private void ApplySidebarMode(string mode)
+    {
+        if (mode == "Pinned")
+        {
+            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions("260,Auto,*");
+            SidebarBorder.IsVisible = true;
+            SidebarSplitter.IsVisible = true;
+            Grid.SetColumn(SidebarBorder, 0);
+            Grid.SetColumn(SidebarSplitter, 1);
+            Grid.SetColumn(MainContentGrid, 2);
+        }
+        else
+        {
+            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions("*");
+            SidebarBorder.IsVisible = false;
+            SidebarSplitter.IsVisible = false;
+            Grid.SetColumn(MainContentGrid, 0);
+        }
     }
 
     private void OnSetLayoutClick(object? sender, RoutedEventArgs e)
@@ -48,6 +86,15 @@ public sealed partial class MainWindow : Window
         var modifier = PlatformModifier;
         if (e.KeyModifiers.HasFlag(modifier))
         {
+            if (e.Key == Key.B && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            {
+                var next = viewModel.SidebarMode == "Pinned" ? "AutoHide" : "Pinned";
+                viewModel.SetSidebarMode(next);
+                ApplySidebarMode(viewModel.SidebarMode);
+                e.Handled = true;
+                return;
+            }
+
             if (e.Key is Key.D1 or Key.NumPad1)
             {
                 SwitchLayout(viewModel, "Bottom");

@@ -9,4 +9,6 @@ public sealed class Settings
     public List<string> RecentRepositories { get; set; } = [];
 
     public string Layout { get; set; } = "Bottom";
+
+    public string SidebarMode { get; set; } = "Pinned";
 }

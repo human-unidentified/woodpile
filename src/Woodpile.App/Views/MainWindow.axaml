@@ -201,7 +201,7 @@
                     <Button Content="Right" Tag="Right" Click="OnSetLayoutClick" Padding="10,4" FontSize="12" />
                     <Button Content="Off" Tag="Off" Click="OnSetLayoutClick" Padding="10,4" FontSize="12" />
                     <Border Width="1" Margin="6,2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
-                    <Button Content="Sidebar" Padding="10,4" FontSize="12" />
+                    <Button Content="Sidebar" Click="OnSidebarModeClick" Padding="10,4" FontSize="12" />
                     <Button Content="Theme" Padding="10,4" FontSize="12" />
                 </StackPanel>
             </Grid>
@@ -270,10 +270,11 @@
             <Grid Grid.Row="1">
 
                 <!-- Workspace -->
-                <Grid ColumnDefinitions="260,Auto,*" IsVisible="{Binding HasActiveTab}">
+                <Grid x:Name="WorkspaceGrid" ColumnDefinitions="260,Auto,*" IsVisible="{Binding HasActiveTab}">
 
                     <!-- Sidebar -->
-                    <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                    <Border x:Name="SidebarBorder"
+                            Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
                             BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
                             BorderThickness="0,0,1,0">
                         <ScrollViewer>
@@ -354,7 +355,8 @@
                         </ScrollViewer>
                     </Border>
 
-                    <GridSplitter Grid.Column="1"
+                    <GridSplitter x:Name="SidebarSplitter"
+                                  Grid.Column="1"
                                   Width="4"
                                   ResizeDirection="Columns"
                                   Background="Transparent" />

@@ -36,6 +36,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _layout = "Bottom";
 
+    [ObservableProperty]
+    private string _sidebarMode = "Pinned";
+
     public MainWindowViewModel()
         : this(new SettingsStore(AppPaths.ForCurrentProcess().SettingsPath))
     {
@@ -57,6 +60,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             var settings = _settingsStore.Load();
             Layout = NormalizeLayout(settings.Layout);
+            SidebarMode = NormalizeSidebarMode(settings.SidebarMode);
 
             foreach (var path in settings.RecentRepositories)
             {
@@ -117,6 +121,21 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         Layout = normalized;
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
+    public void SetSidebarMode(string mode)
+    {
+        var normalized = NormalizeSidebarMode(mode);
+        if (string.Equals(SidebarMode, normalized, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        SidebarMode = normalized;
         if (!_suppressSave)
         {
             SaveSettings();
@@ -289,6 +308,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 ActiveRepository = ActiveTab?.RepoPath,
                 RecentRepositories = RecentRepositories.ToList(),
                 Layout = Layout,
+                SidebarMode = SidebarMode,
             };
             _settingsStore.Save(settings);
         }
@@ -309,6 +329,13 @@ public partial class MainWindowViewModel : ViewModelBase
             return path;
         }
     }
+
+    private static string NormalizeSidebarMode(string? mode) => mode switch
+    {
+        "Collapsed" => "Collapsed",
+        "AutoHide" => "AutoHide",
+        _ => "Pinned",
+    };
 
     private static string NormalizeLayout(string? layout) => layout switch
     {
