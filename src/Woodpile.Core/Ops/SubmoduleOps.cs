@@ -1,0 +1,95 @@
+using Woodpile.Core.Git;
+
+namespace Woodpile.Core.Ops;
+
+public sealed class SubmoduleOps
+{
+    private readonly GitRunner _runner;
+
+    public SubmoduleOps(GitRunner runner)
+    {
+        _runner = runner;
+    }
+
+    public async Task UpdateAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["submodule", "update", "--init", "--recursive"],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task<bool> IsSubmoduleAsync(
+        string repoPath,
+        string path,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["ls-files", "-s", "--", path],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken).ConfigureAwait(false);
+        return result.ExitCode == 0
+            && result.StandardOutput.TrimStart().StartsWith("160000 ", StringComparison.Ordinal);
+    }
+
+    public async Task<SubmoduleChange> ReadChangeAsync(
+        string repoPath,
+        string path,
+        bool staged,
+        CancellationToken cancellationToken = default)
+    {
+        var arguments = new List<string> { "diff" };
+        if (staged)
+        {
+            arguments.Add("--cached");
+        }
+
+        arguments.Add("--raw");
+        arguments.Add("--");
+        arguments.Add(path);
+        var result = await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken).ConfigureAwait(false);
+
+        var line = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.TrimEnd('\r') ?? string.Empty;
+        var tab = line.IndexOf('\t');
+        var metadata = tab >= 0 ? line[..tab] : line;
+        var parts = metadata.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var oldSha = parts.Length > 2 ? parts[2] : string.Empty;
+        var newSha = parts.Length > 3 ? parts[3] : string.Empty;
+
+        var commits = new List<string>();
+        var submodulePath = Path.Combine(repoPath, path.Replace('/', Path.DirectorySeparatorChar));
+        if (!string.IsNullOrEmpty(oldSha) && !string.IsNullOrEmpty(newSha)
+            && oldSha.Trim('0').Length > 0 && newSha.Trim('0').Length > 0
+            && Directory.Exists(submodulePath))
+        {
+            try
+            {
+                var log = await _runner.RunAsync(
+                    submodulePath,
+                    new[] { "log", "--oneline", $"{oldSha}..{newSha}" },
+                    new GitOptions { BackgroundRead = true, ThrowOnError = false },
+                    cancellationToken).ConfigureAwait(false);
+                if (log.ExitCode == 0)
+                {
+                    commits.AddRange(log.StandardOutput
+                        .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(entry => entry.TrimEnd('\r')));
+                }
+            }
+            catch (GitException)
+            {
+            }
+        }
+
+        return new SubmoduleChange(oldSha, newSha, commits);
+    }
+}

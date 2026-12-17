@@ -535,6 +535,9 @@ public partial class RepoTabViewModel : ViewModelBase
         }
     }
 
+    public Task<string?> UpdateSubmodulesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new SubmoduleOps(Session.Runner).UpdateAsync(RepoPath, token, onOutput), cancellationToken);
+
     public Task<string?> StageFilesAsync(IReadOnlyList<string> paths, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).StageAsync(RepoPath, paths, token, onOutput), cancellationToken);
 
@@ -736,6 +739,27 @@ public partial class RepoTabViewModel : ViewModelBase
                 }
 
                 ChangesDiffLines = untrackedLines;
+                return;
+            }
+
+            var submoduleOps = new SubmoduleOps(Session.Runner);
+            if (await submoduleOps.IsSubmoduleAsync(RepoPath, change.Path, token))
+            {
+                var submoduleChange = await submoduleOps.ReadChangeAsync(RepoPath, change.Path, change.IsStaged, token);
+                token.ThrowIfCancellationRequested();
+                var oldShort = submoduleChange.OldSha.Length >= 7 ? submoduleChange.OldSha[..7] : submoduleChange.OldSha;
+                var newShort = submoduleChange.NewSha.Length >= 7 ? submoduleChange.NewSha[..7] : submoduleChange.NewSha;
+                ChangesDiffHeader = $"{change.Path} (submodule {oldShort} -> {newShort})";
+                var submoduleLines = new List<DiffLine>
+                {
+                    new(DiffLineKind.Added, null, null, $"submodule pointer: {submoduleChange.OldSha} -> {submoduleChange.NewSha}"),
+                };
+                foreach (var commit in submoduleChange.Commits)
+                {
+                    submoduleLines.Add(new DiffLine(DiffLineKind.Added, null, null, $"  {commit}"));
+                }
+
+                ChangesDiffLines = submoduleLines;
                 return;
             }
 

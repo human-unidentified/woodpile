@@ -1156,6 +1156,14 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnUpdateSubmodulesClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        {
+            await ExecuteCommandAsync("Updating submodules", (output, token) => tab.UpdateSubmodulesAsync(output, token));
+        }
+    }
+
     private async void OnStageAllClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
