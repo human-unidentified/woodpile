@@ -282,53 +282,74 @@
                                            Margin="12,4,12,8"
                                            FontSize="13"
                                            FontWeight="SemiBold" />
-                                <TextBlock Text="WORKING COPY"
-                                           Margin="12,8,12,4"
-                                           FontSize="11"
-                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                <TextBlock Text="Changes        0" Margin="20,4,12,4" FontSize="13" />
-                                <TextBlock Text="History"
-                                           Margin="20,4,12,4"
-                                           FontSize="13"
-                                           Background="{DynamicResource SystemControlBackgroundListLowBrush}" />
-                                <TextBlock Text="LOCAL BRANCHES"
-                                           Margin="12,12,12,4"
-                                           FontSize="11"
-                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                <ItemsControl ItemsSource="{Binding ActiveTab.Branches}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:BranchItem">
-                                            <Button Click="OnBranchClick"
-                                                    Content="{Binding Label}"
-                                                    HorizontalAlignment="Stretch"
-                                                    HorizontalContentAlignment="Left"
-                                                    Padding="12,3,8,3"
-                                                    FontSize="13"
-                                                    Background="Transparent"
-                                                    BorderThickness="0" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock Text="WORKTREES"
-                                           Margin="12,12,12,4"
-                                           FontSize="11"
-                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                <TextBlock Text="REMOTES"
-                                           Margin="12,12,12,4"
-                                           FontSize="11"
-                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                <TextBlock Text="TAGS"
-                                           Margin="12,12,12,4"
-                                           FontSize="11"
-                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                <TextBlock Text="STASH"
-                                           Margin="12,12,12,4"
-                                           FontSize="11"
-                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                <TextBlock Text="SUBMODULES"
-                                           Margin="12,12,12,4"
-                                           FontSize="11"
-                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                <Expander Header="WORKING COPY" IsExpanded="True" HorizontalAlignment="Stretch">
+                                    <StackPanel Margin="8,0,0,4">
+                                        <TextBlock Text="{Binding ActiveTab.ChangesSummary}" Margin="4,2" FontSize="13" />
+                                        <TextBlock Text="History"
+                                                   Margin="4,2"
+                                                   FontSize="13"
+                                                   Background="{DynamicResource SystemControlBackgroundListLowBrush}" />
+                                    </StackPanel>
+                                </Expander>
+
+                                <Expander Header="{Binding ActiveTab.BranchesHeader}" IsExpanded="True" HorizontalAlignment="Stretch">
+                                    <ItemsControl ItemsSource="{Binding ActiveTab.Branches}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:BranchItem">
+                                                <Button Click="OnBranchClick"
+                                                        Content="{Binding Label}"
+                                                        HorizontalAlignment="Stretch"
+                                                        HorizontalContentAlignment="Left"
+                                                        Padding="8,3"
+                                                        FontSize="13"
+                                                        Background="Transparent"
+                                                        BorderThickness="0" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Expander>
+
+                                <Expander Header="{Binding ActiveTab.WorktreesHeader}" IsExpanded="True" HorizontalAlignment="Stretch">
+                                    <ItemsControl ItemsSource="{Binding ActiveTab.Worktrees}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <TextBlock Text="{Binding}" Margin="8,3" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Expander>
+
+                                <Expander Header="{Binding ActiveTab.RemotesHeader}" IsExpanded="False" HorizontalAlignment="Stretch">
+                                    <ListBox ItemsSource="{Binding ActiveTab.RemoteBranches}" MaxHeight="160" Background="Transparent">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <TextBlock Text="{Binding}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Expander>
+
+                                <Expander Header="{Binding ActiveTab.TagsHeader}" IsExpanded="False" HorizontalAlignment="Stretch">
+                                    <ListBox ItemsSource="{Binding ActiveTab.Tags}" MaxHeight="160" Background="Transparent">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <TextBlock Text="{Binding}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Expander>
+
+                                <Expander Header="{Binding ActiveTab.StashHeader}" IsExpanded="False" HorizontalAlignment="Stretch" />
+
+                                <Expander Header="{Binding ActiveTab.SubmodulesHeader}" IsExpanded="False" HorizontalAlignment="Stretch">
+                                    <ItemsControl ItemsSource="{Binding ActiveTab.Submodules}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <TextBlock Text="{Binding}" Margin="8,3" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Expander>
                             </StackPanel>
                         </ScrollViewer>
                     </Border>

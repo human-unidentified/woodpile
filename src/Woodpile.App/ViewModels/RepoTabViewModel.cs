@@ -44,6 +44,35 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public ObservableCollection<BranchItem> Branches { get; } = [];
 
+    public ObservableCollection<string> RemoteBranches { get; } = [];
+
+    public ObservableCollection<string> Tags { get; } = [];
+
+    public ObservableCollection<string> Worktrees { get; } = [];
+
+    public ObservableCollection<string> Submodules { get; } = [];
+
+    [ObservableProperty]
+    private int _changesCount;
+
+    [ObservableProperty]
+    private string _branchesHeader = "LOCAL BRANCHES";
+
+    [ObservableProperty]
+    private string _remotesHeader = "REMOTES";
+
+    [ObservableProperty]
+    private string _tagsHeader = "TAGS";
+
+    [ObservableProperty]
+    private string _worktreesHeader = "WORKTREES";
+
+    [ObservableProperty]
+    private string _submodulesHeader = "SUBMODULES";
+
+    [ObservableProperty]
+    private string _stashHeader = "STASH";
+
     [ObservableProperty]
     private string _branchName = string.Empty;
 
@@ -207,19 +236,66 @@ public partial class RepoTabViewModel : ViewModelBase
         Upstream = status.Upstream ?? string.Empty;
         Ahead = status.Ahead;
         Behind = status.Behind;
+        ChangesCount = status.Changes.Count;
         ChangesSummary = status.Changes.Count == 1
             ? "1 changed file"
             : $"{status.Changes.Count} changed files";
 
         var refs = await Session.ReadRefsAsync(cancellationToken);
         Branches.Clear();
-        foreach (var reference in refs
-                     .Where(r => r.Kind == RefKind.LocalBranch)
-                     .OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase))
+        RemoteBranches.Clear();
+        Tags.Clear();
+        foreach (var reference in refs)
         {
-            Branches.Add(new BranchItem(
-                reference.Name,
-                reference.IsCurrent || string.Equals(reference.Name, status.Branch, StringComparison.Ordinal)));
+            if (reference.Kind == RefKind.LocalBranch)
+            {
+                Branches.Add(new BranchItem(
+                    reference.Name,
+                    reference.IsCurrent || string.Equals(reference.Name, status.Branch, StringComparison.Ordinal)));
+            }
+            else if (reference.Kind == RefKind.RemoteBranch && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal))
+            {
+                RemoteBranches.Add(reference.Name);
+            }
+            else if (reference.Kind == RefKind.Tag)
+            {
+                Tags.Add(reference.Name);
+            }
+        }
+
+        BranchesHeader = $"LOCAL BRANCHES ({Branches.Count})";
+        RemotesHeader = $"REMOTES ({RemoteBranches.Count})";
+        TagsHeader = $"TAGS ({Tags.Count})";
+
+        try
+        {
+            var worktrees = await Session.ReadWorktreesAsync(cancellationToken);
+            Worktrees.Clear();
+            foreach (var worktree in worktrees)
+            {
+                var name = Path.GetFileName(worktree.Path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                Worktrees.Add(worktree.IsMain ? $"Main: {worktree.Branch ?? "detached"}" : $"{name}: {worktree.Branch ?? "detached"}");
+            }
+
+            WorktreesHeader = $"WORKTREES ({Worktrees.Count})";
+        }
+        catch (GitException)
+        {
+        }
+
+        try
+        {
+            var submodules = await Session.ReadSubmodulesAsync(cancellationToken);
+            Submodules.Clear();
+            foreach (var submodule in submodules)
+            {
+                Submodules.Add($"{submodule.Path} ({submodule.State})");
+            }
+
+            SubmodulesHeader = $"SUBMODULES ({Submodules.Count})";
+        }
+        catch (GitException)
+        {
         }
     }
 
