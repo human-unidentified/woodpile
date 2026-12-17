@@ -11,7 +11,15 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - rid: win-x64
+            runner: windows-latest
+          - rid: win-arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -42,14 +50,14 @@ jobs:
           "VERSION=$version" >> $env:GITHUB_ENV
           Write-Output "Building version $version"
 
-      - name: Publish Native AOT (win-x64)
-        run: dotnet publish src/Woodpile.App/Woodpile.App.csproj -c Release -r win-x64 -o publish -p:Version=${{ env.VERSION }}
+      - name: Publish Native AOT (${{ matrix.rid }})
+        run: dotnet publish src/Woodpile.App/Woodpile.App.csproj -c Release -r ${{ matrix.rid }} -o publish -p:Version=${{ env.VERSION }}
 
       - name: Prepare portable zip and checksum
         shell: pwsh
         run: |
           Get-ChildItem publish -Filter *.pdb -File | Remove-Item -Force
-          $asset = "Woodpile-${{ env.VERSION }}-win-x64.zip"
+          $asset = "Woodpile-${{ env.VERSION }}-${{ matrix.rid }}.zip"
           Compress-Archive -Path publish/* -DestinationPath $asset
           $hash = (Get-FileHash $asset -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content "$asset.sha256" "$hash  $asset" -NoNewline -Encoding ascii
@@ -60,7 +68,7 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Woodpile-win-x64
+          name: Woodpile-${{ matrix.rid }}
           path: dist/*
           if-no-files-found: error
 
@@ -77,8 +85,9 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
-          name: Woodpile-win-x64
+          pattern: Woodpile-*
           path: dist
+          merge-multiple: true
           if-no-files-found: error
 
       # The top changelog section becomes the release notes (see docs/release.md).
