@@ -22,6 +22,7 @@ public sealed class RepoSession
         RepoPath = repoPath;
         GitDir = gitDir;
         CommonDir = commonDir;
+        Runner = runner;
         _logParser = new LogParser(runner);
         _refParser = new RefParser(runner);
         _statusParser = new StatusParser(runner);
@@ -37,6 +38,8 @@ public sealed class RepoSession
     public string GitDir { get; }
 
     public string CommonDir { get; }
+
+    public GitRunner Runner { get; }
 
     public static async Task<RepoSession> OpenAsync(
         GitRunner runner,

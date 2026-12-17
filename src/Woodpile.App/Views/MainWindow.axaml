@@ -83,7 +83,7 @@
                     <Button Content="Pull" Padding="10,4" FontSize="12" />
                     <Button Content="Push" Padding="10,4" FontSize="12" />
                     <Border Width="1" Margin="6,2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
-                    <Button Content="Branch" Padding="10,4" FontSize="12" />
+                    <Button Content="Branch" Click="OnCreateBranchClick" Padding="10,4" FontSize="12" />
                     <Button Content="Merge" Padding="10,4" FontSize="12" />
                     <Button Content="Worktree" Padding="10,4" FontSize="12" />
                     <Button Content="Stash" Padding="10,4" FontSize="12" />
@@ -195,7 +195,20 @@
                                            Margin="12,12,12,4"
                                            FontSize="11"
                                            Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                <TextBlock Text="{Binding ActiveTab.BranchName}" Margin="20,4,12,4" FontSize="13" />
+                                <ItemsControl ItemsSource="{Binding ActiveTab.Branches}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:BranchItem">
+                                            <Button Click="OnBranchClick"
+                                                    Content="{Binding Label}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="12,3,8,3"
+                                                    FontSize="13"
+                                                    Background="Transparent"
+                                                    BorderThickness="0" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                                 <TextBlock Text="WORKTREES"
                                            Margin="12,12,12,4"
                                            FontSize="11"

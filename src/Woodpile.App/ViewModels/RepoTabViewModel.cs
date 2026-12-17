@@ -34,6 +34,8 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public ObservableCollection<CommitFileItem> CommitFiles { get; } = [];
 
+    public ObservableCollection<BranchItem> Branches { get; } = [];
+
     [ObservableProperty]
     private string _branchName = string.Empty;
 
@@ -97,6 +99,7 @@ public partial class RepoTabViewModel : ViewModelBase
             {
                 if (!token.IsCancellationRequested)
                 {
+                    SelectedCommit = null;
                     HistoryItems = source;
                     HistorySummary = "Loading history...";
                 }
@@ -175,6 +178,29 @@ public partial class RepoTabViewModel : ViewModelBase
                     HistorySummary = $"History unavailable: {exception.Message}";
                 }
             });
+        }
+    }
+
+    public async Task RefreshInfoAsync(CancellationToken cancellationToken = default)
+    {
+        var status = await Session.ReadStatusAsync(cancellationToken);
+        BranchName = status.Branch ?? "detached HEAD";
+        Upstream = status.Upstream ?? string.Empty;
+        Ahead = status.Ahead;
+        Behind = status.Behind;
+        ChangesSummary = status.Changes.Count == 1
+            ? "1 changed file"
+            : $"{status.Changes.Count} changed files";
+
+        var refs = await Session.ReadRefsAsync(cancellationToken);
+        Branches.Clear();
+        foreach (var reference in refs
+                     .Where(r => r.Kind == RefKind.LocalBranch)
+                     .OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            Branches.Add(new BranchItem(
+                reference.Name,
+                reference.IsCurrent || string.Equals(reference.Name, status.Branch, StringComparison.Ordinal)));
         }
     }
 

@@ -55,6 +55,46 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnCreateBranchClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        var selected = tab.SelectedCommit;
+        var dialog = new BranchDialog(selected?.ShortSha);
+        var result = await dialog.ShowDialog<BranchDialogResult?>(this);
+        if (result is null || string.IsNullOrWhiteSpace(result.Name))
+        {
+            return;
+        }
+
+        var startPoint = result.UseSelectedCommit ? selected?.Sha : null;
+        var error = await viewModel.CreateBranchAsync(tab, result.Name, result.Checkout, startPoint);
+        if (!string.IsNullOrEmpty(error))
+        {
+            viewModel.StatusMessage = error;
+        }
+    }
+
+    private async void OnBranchClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab
+            || sender is not Button { DataContext: BranchItem branch }
+            || branch.IsCurrent)
+        {
+            return;
+        }
+
+        var error = await viewModel.CheckoutBranchAsync(tab, branch.Name);
+        if (!string.IsNullOrEmpty(error))
+        {
+            viewModel.StatusMessage = error;
+        }
+    }
+
     private async void OnCopyShaClick(object? sender, RoutedEventArgs e)
     {
         var sha = (DataContext as MainWindowViewModel)?.ActiveTab?.SelectedCommit?.Sha;

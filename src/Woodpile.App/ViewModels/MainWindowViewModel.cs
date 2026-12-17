@@ -181,16 +181,53 @@ public partial class MainWindowViewModel : ViewModelBase
         return _gitRunner;
     }
 
-    private static async Task RefreshTabInfoAsync(RepoTabViewModel tab)
+    private static Task RefreshTabInfoAsync(RepoTabViewModel tab) => tab.RefreshInfoAsync();
+
+    public async Task<string?> CreateBranchAsync(
+        RepoTabViewModel tab,
+        string branchName,
+        bool checkout,
+        string? startPoint)
     {
-        var status = await tab.Session.ReadStatusAsync();
-        tab.BranchName = status.Branch ?? "detached HEAD";
-        tab.Upstream = status.Upstream ?? string.Empty;
-        tab.Ahead = status.Ahead;
-        tab.Behind = status.Behind;
-        tab.ChangesSummary = status.Changes.Count == 1
-            ? "1 changed file"
-            : $"{status.Changes.Count} changed files";
+        try
+        {
+            var operations = new BranchOps(tab.Session.Runner);
+            await operations.CreateAsync(tab.RepoPath, branchName, startPoint);
+            if (checkout)
+            {
+                await operations.CheckoutAsync(tab.RepoPath, branchName);
+            }
+
+            await RefreshTabInfoAsync(tab);
+            tab.CancelHistoryLoad();
+            _ = tab.LoadHistoryAsync();
+            StatusMessage = DefaultStatusMessage;
+            return null;
+        }
+        catch (GitException exception)
+        {
+            var error = exception.StandardError.Trim();
+            return error.Length > 0 ? error : exception.Message;
+        }
+    }
+
+    public async Task<string?> CheckoutBranchAsync(RepoTabViewModel tab, string branchName)
+    {
+        try
+        {
+            var operations = new BranchOps(tab.Session.Runner);
+            await operations.CheckoutAsync(tab.RepoPath, branchName);
+            await RefreshTabInfoAsync(tab);
+            tab.CancelHistoryLoad();
+            _ = tab.LoadHistoryAsync();
+            StatusMessage = DefaultStatusMessage;
+            return null;
+        }
+        catch (GitException exception)
+        {
+            var error = exception.StandardError.Trim();
+            return error.Length > 0 ? error : exception.Message;
+        }
     }
 
     private void AddRecent(string path)
