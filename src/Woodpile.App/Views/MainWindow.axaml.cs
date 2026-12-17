@@ -1,6 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Woodpile.App.ViewModels;
 
@@ -8,6 +12,9 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow : Window
 {
+    private string _currentLayout = "Bottom";
+    private bool _offDetailsOpen;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -17,8 +24,187 @@ public sealed partial class MainWindow : Window
             if (DataContext is MainWindowViewModel viewModel)
             {
                 await viewModel.InitializeAsync();
+                ApplyLayout(viewModel.Layout);
             }
         };
+    }
+
+    private void OnSetLayoutClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string layout } && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.SetLayout(layout);
+            ApplyLayout(viewModel.Layout);
+        }
+    }
+
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var modifier = PlatformModifier;
+        if (e.KeyModifiers.HasFlag(modifier))
+        {
+            if (e.Key is Key.D1 or Key.NumPad1)
+            {
+                SwitchLayout(viewModel, "Bottom");
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key is Key.D2 or Key.NumPad2)
+            {
+                SwitchLayout(viewModel, "Right");
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key is Key.D3 or Key.NumPad3)
+            {
+                SwitchLayout(viewModel, "Off");
+                e.Handled = true;
+                return;
+            }
+        }
+
+        if (e.Key == Key.Escape && _currentLayout == "Off" && _offDetailsOpen)
+        {
+            _offDetailsOpen = false;
+            ApplyLayout(_currentLayout);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && _currentLayout == "Off" && viewModel.ActiveTab?.SelectedCommit is not null)
+        {
+            _offDetailsOpen = true;
+            ApplyLayout(_currentLayout);
+            e.Handled = true;
+        }
+    }
+
+    private void OnHistoryListDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (_currentLayout == "Off"
+            && DataContext is MainWindowViewModel viewModel
+            && viewModel.ActiveTab?.SelectedCommit is not null)
+        {
+            _offDetailsOpen = true;
+            ApplyLayout(_currentLayout);
+        }
+    }
+
+    private static KeyModifiers PlatformModifier => OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+
+    private void SwitchLayout(MainWindowViewModel viewModel, string layout)
+    {
+        viewModel.SetLayout(layout);
+        ApplyLayout(viewModel.Layout);
+    }
+
+    private void ApplyLayout(string layout)
+    {
+        _currentLayout = layout;
+        HistoryList.ItemTemplate = (IDataTemplate?)Resources[
+            layout == "Right" ? "HistoryRowCompactTemplate" : "HistoryRowSingleTemplate"];
+
+        if (layout == "Bottom")
+        {
+            _offDetailsOpen = false;
+            MainContentGrid.RowDefinitions = new RowDefinitions("*,Auto,220");
+            MainContentGrid.ColumnDefinitions = new ColumnDefinitions("*");
+            Grid.SetRow(HistoryGrid, 0);
+            Grid.SetColumn(HistoryGrid, 0);
+            HistoryDetailsSplitter.IsVisible = true;
+            Grid.SetRow(HistoryDetailsSplitter, 1);
+            Grid.SetColumn(HistoryDetailsSplitter, 0);
+            ConfigureMainSplitter(columns: false);
+            Grid.SetRow(DetailsBorder, 2);
+            Grid.SetColumn(DetailsBorder, 0);
+            DetailsBorder.IsVisible = true;
+            DetailsBorder.ZIndex = 0;
+            DetailsBorder.BorderThickness = new Thickness(0, 1, 0, 0);
+            ConfigureDetails(horizontalSplit: false);
+        }
+        else if (layout == "Right")
+        {
+            _offDetailsOpen = false;
+            MainContentGrid.RowDefinitions = new RowDefinitions("*");
+            MainContentGrid.ColumnDefinitions = new ColumnDefinitions("*,Auto,380");
+            Grid.SetRow(HistoryGrid, 0);
+            Grid.SetColumn(HistoryGrid, 0);
+            HistoryDetailsSplitter.IsVisible = true;
+            Grid.SetRow(HistoryDetailsSplitter, 0);
+            Grid.SetColumn(HistoryDetailsSplitter, 1);
+            ConfigureMainSplitter(columns: true);
+            Grid.SetRow(DetailsBorder, 0);
+            Grid.SetColumn(DetailsBorder, 2);
+            DetailsBorder.IsVisible = true;
+            DetailsBorder.ZIndex = 0;
+            DetailsBorder.BorderThickness = new Thickness(0);
+            ConfigureDetails(horizontalSplit: true);
+        }
+        else
+        {
+            MainContentGrid.RowDefinitions = new RowDefinitions("*");
+            MainContentGrid.ColumnDefinitions = new ColumnDefinitions("*");
+            Grid.SetRow(HistoryGrid, 0);
+            Grid.SetColumn(HistoryGrid, 0);
+            HistoryDetailsSplitter.IsVisible = false;
+            Grid.SetRow(DetailsBorder, 0);
+            Grid.SetColumn(DetailsBorder, 0);
+            DetailsBorder.ZIndex = 1;
+            DetailsBorder.IsVisible = _offDetailsOpen;
+            DetailsBorder.BorderThickness = new Thickness(0);
+            ConfigureDetails(horizontalSplit: false);
+        }
+    }
+
+    private void ConfigureMainSplitter(bool columns)
+    {
+        HistoryDetailsSplitter.ResizeDirection = columns ? GridResizeDirection.Columns : GridResizeDirection.Rows;
+        HistoryDetailsSplitter.Width = columns ? 4 : double.NaN;
+        HistoryDetailsSplitter.Height = columns ? double.NaN : 4;
+        HistoryDetailsSplitter.HorizontalAlignment = HorizontalAlignment.Stretch;
+        HistoryDetailsSplitter.VerticalAlignment = VerticalAlignment.Stretch;
+    }
+
+    private void ConfigureDetails(bool horizontalSplit)
+    {
+        if (horizontalSplit)
+        {
+            DetailsInnerGrid.RowDefinitions = new RowDefinitions("170,Auto,*");
+            DetailsInnerGrid.ColumnDefinitions = new ColumnDefinitions("*");
+            Grid.SetRow(FilesBorder, 0);
+            Grid.SetColumn(FilesBorder, 0);
+            FilesBorder.BorderThickness = new Thickness(0, 0, 0, 1);
+            Grid.SetRow(FilesDiffSplitter, 1);
+            Grid.SetColumn(FilesDiffSplitter, 0);
+            FilesDiffSplitter.ResizeDirection = GridResizeDirection.Rows;
+            FilesDiffSplitter.Width = double.NaN;
+            FilesDiffSplitter.Height = 4;
+            Grid.SetRow(DiffGrid, 2);
+            Grid.SetColumn(DiffGrid, 0);
+        }
+        else
+        {
+            DetailsInnerGrid.RowDefinitions = new RowDefinitions("*");
+            DetailsInnerGrid.ColumnDefinitions = new ColumnDefinitions("320,Auto,*");
+            Grid.SetRow(FilesBorder, 0);
+            Grid.SetColumn(FilesBorder, 0);
+            FilesBorder.BorderThickness = new Thickness(0, 0, 1, 0);
+            Grid.SetRow(FilesDiffSplitter, 0);
+            Grid.SetColumn(FilesDiffSplitter, 1);
+            FilesDiffSplitter.ResizeDirection = GridResizeDirection.Columns;
+            FilesDiffSplitter.Width = 4;
+            FilesDiffSplitter.Height = double.NaN;
+            Grid.SetRow(DiffGrid, 0);
+            Grid.SetColumn(DiffGrid, 2);
+        }
+
+        FilesDiffSplitter.HorizontalAlignment = HorizontalAlignment.Stretch;
+        FilesDiffSplitter.VerticalAlignment = VerticalAlignment.Stretch;
     }
 
     private async void OnOpenRepositoryClick(object? sender, RoutedEventArgs e)

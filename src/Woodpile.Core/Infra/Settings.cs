@@ -7,4 +7,6 @@ public sealed class Settings
     public string? ActiveRepository { get; set; }
 
     public List<string> RecentRepositories { get; set; } = [];
+
+    public string Layout { get; set; } = "Bottom";
 }

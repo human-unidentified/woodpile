@@ -10,11 +10,111 @@
         Icon="/Assets/avalonia-logo.ico"
         Width="1400" Height="860"
         MinWidth="900" MinHeight="560"
-        Title="Woodpile">
+        Title="Woodpile"
+        KeyDown="OnWindowKeyDown">
 
     <Design.DataContext>
         <vm:MainWindowViewModel />
     </Design.DataContext>
+
+    <Window.Resources>
+        <DataTemplate x:Key="HistoryRowSingleTemplate" x:DataType="vm:HistoryRow">
+            <Grid ColumnDefinitions="120,*,180,140,80" Height="26">
+                <controls:CommitGraphControl Grid.Column="0"
+                                             Graph="{Binding Graph}"
+                                             IsHead="{Binding IsHead}" />
+                <DockPanel Grid.Column="1"
+                           VerticalAlignment="Center"
+                           LastChildFill="True">
+                    <ItemsControl DockPanel.Dock="Left"
+                                  ItemsSource="{Binding Labels}"
+                                  VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RefBadge">
+                                <Border Background="{Binding Background}"
+                                        BorderBrush="{Binding BorderBrush}"
+                                        BorderThickness="{Binding BorderThickness}"
+                                        CornerRadius="3"
+                                        Padding="4,1"
+                                        Margin="0,0,4,0">
+                                    <TextBlock Text="{Binding Text}"
+                                               Foreground="{Binding Foreground}"
+                                               FontSize="10" />
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Subject}"
+                               FontSize="13"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <TextBlock Grid.Column="2"
+                           Text="{Binding Author}"
+                           FontSize="12"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="3"
+                           Text="{Binding Date}"
+                           FontSize="12"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                <TextBlock Grid.Column="4"
+                           Text="{Binding ShortSha}"
+                           FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
+                           FontSize="12"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="HistoryRowCompactTemplate" x:DataType="vm:HistoryRow">
+            <Grid ColumnDefinitions="96,*" Height="42">
+                <controls:CommitGraphControl Grid.Column="0"
+                                             Graph="{Binding Graph}"
+                                             IsHead="{Binding IsHead}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="{Binding Subject}"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ItemsControl ItemsSource="{Binding Labels}" VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RefBadge">
+                                    <Border Background="{Binding Background}"
+                                            BorderBrush="{Binding BorderBrush}"
+                                            BorderThickness="{Binding BorderThickness}"
+                                            CornerRadius="3"
+                                            Padding="3,0"
+                                            Margin="0,0,3,0">
+                                        <TextBlock Text="{Binding Text}"
+                                                   Foreground="{Binding Foreground}"
+                                                   FontSize="9" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding Author}" FontSize="11" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                        <TextBlock Text="{Binding Date}" FontSize="11" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                        <TextBlock Text="{Binding ShortSha}"
+                                   FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
 
     <DockPanel Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
 
@@ -97,9 +197,9 @@
                          FontSize="12" />
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                    <Button Content="Bottom" Padding="10,4" FontSize="12" />
-                    <Button Content="Right" Padding="10,4" FontSize="12" />
-                    <Button Content="Off" Padding="10,4" FontSize="12" />
+                    <Button Content="Bottom" Tag="Bottom" Click="OnSetLayoutClick" Padding="10,4" FontSize="12" />
+                    <Button Content="Right" Tag="Right" Click="OnSetLayoutClick" Padding="10,4" FontSize="12" />
+                    <Button Content="Off" Tag="Off" Click="OnSetLayoutClick" Padding="10,4" FontSize="12" />
                     <Border Width="1" Margin="6,2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
                     <Button Content="Sidebar" Padding="10,4" FontSize="12" />
                     <Button Content="Theme" Padding="10,4" FontSize="12" />
@@ -239,8 +339,8 @@
                                   Background="Transparent" />
 
                     <!-- Main content -->
-                    <Grid Grid.Column="2" RowDefinitions="*,Auto,220">
-                        <Grid RowDefinitions="Auto,Auto,*" Margin="12,12,12,8">
+                    <Grid x:Name="MainContentGrid" Grid.Column="2" RowDefinitions="*,Auto,220">
+                        <Grid x:Name="HistoryGrid" RowDefinitions="Auto,Auto,*" Margin="12,12,12,8">
                             <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <TextBlock Text="History" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -267,9 +367,12 @@
                                 </Grid>
                             </Border>
 
-                            <ListBox Grid.Row="2"
+                            <ListBox x:Name="HistoryList"
+                                     Grid.Row="2"
                                      ItemsSource="{Binding ActiveTab.HistoryItems}"
                                      SelectedItem="{Binding ActiveTab.SelectedCommit, Mode=TwoWay}"
+                                     ItemTemplate="{StaticResource HistoryRowSingleTemplate}"
+                                     DoubleTapped="OnHistoryListDoubleTapped"
                                      Background="Transparent"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListBox.Styles>
@@ -284,74 +387,23 @@
                                         <VirtualizingStackPanel />
                                     </ItemsPanelTemplate>
                                 </ListBox.ItemsPanel>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:HistoryRow">
-                                        <Grid ColumnDefinitions="120,*,180,140,80" Height="26">
-                                            <controls:CommitGraphControl Grid.Column="0"
-                                                                         Graph="{Binding Graph}"
-                                                                         IsHead="{Binding IsHead}" />
-                                            <DockPanel Grid.Column="1"
-                                                       VerticalAlignment="Center"
-                                                       LastChildFill="True">
-                                                <ItemsControl DockPanel.Dock="Left"
-                                                              ItemsSource="{Binding Labels}"
-                                                              VerticalAlignment="Center">
-                                                    <ItemsControl.ItemsPanel>
-                                                        <ItemsPanelTemplate>
-                                                            <StackPanel Orientation="Horizontal" />
-                                                        </ItemsPanelTemplate>
-                                                    </ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate x:DataType="vm:RefBadge">
-                                                            <Border Background="{Binding Background}"
-                                                                    BorderBrush="{Binding BorderBrush}"
-                                                                    BorderThickness="{Binding BorderThickness}"
-                                                                    CornerRadius="3"
-                                                                    Padding="4,1"
-                                                                    Margin="0,0,4,0">
-                                                                <TextBlock Text="{Binding Text}"
-                                                                           Foreground="{Binding Foreground}"
-                                                                           FontSize="10" />
-                                                            </Border>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                                <TextBlock Text="{Binding Subject}"
-                                                           FontSize="13"
-                                                           VerticalAlignment="Center"
-                                                           TextTrimming="CharacterEllipsis" />
-                                            </DockPanel>
-                                            <TextBlock Grid.Column="2"
-                                                       Text="{Binding Author}"
-                                                       FontSize="12"
-                                                       VerticalAlignment="Center"
-                                                       TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Grid.Column="3"
-                                                       Text="{Binding Date}"
-                                                       FontSize="12"
-                                                       VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                            <TextBlock Grid.Column="4"
-                                                       Text="{Binding ShortSha}"
-                                                       FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
-                                                       FontSize="12"
-                                                       VerticalAlignment="Center" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
                             </ListBox>
                         </Grid>
 
-                        <GridSplitter Grid.Row="1"
+                        <GridSplitter x:Name="HistoryDetailsSplitter"
+                                      Grid.Row="1"
                                       Height="4"
                                       ResizeDirection="Rows"
                                       Background="Transparent" />
 
-                        <Border Grid.Row="2"
+                        <Border x:Name="DetailsBorder"
+                                Grid.Row="2"
+                                Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
                                 BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
                                 BorderThickness="0,1,0,0">
-                            <Grid ColumnDefinitions="320,Auto,*">
-                                <Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                            <Grid x:Name="DetailsInnerGrid" ColumnDefinitions="320,Auto,*">
+                                <Border x:Name="FilesBorder"
+                                        BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
                                         BorderThickness="0,0,1,0"
                                         Padding="10">
                                     <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
@@ -406,12 +458,13 @@
                                         </ListBox>
                                     </Grid>
                                 </Border>
-                                <GridSplitter Grid.Column="1"
+                                <GridSplitter x:Name="FilesDiffSplitter"
+                                              Grid.Column="1"
                                               Width="4"
                                               ResizeDirection="Columns"
                                               Background="Transparent" />
 
-                                <Grid Grid.Column="2" RowDefinitions="Auto,*">
+                                <Grid x:Name="DiffGrid" Grid.Column="2" RowDefinitions="Auto,*">
                                     <TextBlock Grid.Row="0"
                                                Text="{Binding ActiveTab.DiffHeader}"
                                                Padding="10,6"

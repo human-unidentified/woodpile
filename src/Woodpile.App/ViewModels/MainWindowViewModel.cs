@@ -33,6 +33,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _statusMessage = DefaultStatusMessage;
 
+    [ObservableProperty]
+    private string _layout = "Bottom";
+
     public MainWindowViewModel()
         : this(new SettingsStore(AppPaths.ForCurrentProcess().SettingsPath))
     {
@@ -53,6 +56,7 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             var settings = _settingsStore.Load();
+            Layout = NormalizeLayout(settings.Layout);
 
             foreach (var path in settings.RecentRepositories)
             {
@@ -102,6 +106,21 @@ public partial class MainWindowViewModel : ViewModelBase
         AddRecent(tab.RepoPath);
         UpdateState();
         SaveSettings();
+    }
+
+    public void SetLayout(string layout)
+    {
+        var normalized = NormalizeLayout(layout);
+        if (string.Equals(Layout, normalized, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        Layout = normalized;
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
     }
 
     public void CloseTab(RepoTabViewModel tab)
@@ -269,6 +288,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 OpenRepositories = Tabs.Select(tab => tab.RepoPath).ToList(),
                 ActiveRepository = ActiveTab?.RepoPath,
                 RecentRepositories = RecentRepositories.ToList(),
+                Layout = Layout,
             };
             _settingsStore.Save(settings);
         }
@@ -289,6 +309,13 @@ public partial class MainWindowViewModel : ViewModelBase
             return path;
         }
     }
+
+    private static string NormalizeLayout(string? layout) => layout switch
+    {
+        "Right" => "Right",
+        "Off" => "Off",
+        _ => "Bottom",
+    };
 
     private static bool PathsEqual(string first, string second) => string.Equals(
         first,
