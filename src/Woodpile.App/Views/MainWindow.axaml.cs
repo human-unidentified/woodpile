@@ -25,12 +25,16 @@ public sealed partial class MainWindow : Window
     private PixelPoint? _pendingPosition;
     private PixelPoint _normalPosition;
     private Size _normalSize;
+    private double _pendingSidebarScrollOffset;
+    private bool _restoreSidebarScroll;
+    private bool _sidebarReady;
 
     public MainWindow()
     {
         InitializeComponent();
         Opened += OnWindowOpened;
         Closing += (_, _) => SaveSessionState();
+        SidebarScrollViewer.LayoutUpdated += (_, _) => TryRestoreSidebarScroll();
         PositionChanged += (_, _) => Dispatcher.UIThread.Post(() =>
         {
             if (_placementInitialized && WindowState == WindowState.Normal)
@@ -68,6 +72,10 @@ public sealed partial class MainWindow : Window
         {
             ApplyLoadedSettings(viewModel);
         }
+
+        _sidebarReady = true;
+        TryRestoreSidebarScroll();
+        Dispatcher.UIThread.Post(TryRestoreSidebarScroll);
     }
 
     private void ApplyLoadedSettings(MainWindowViewModel viewModel)
@@ -77,7 +85,27 @@ public sealed partial class MainWindow : Window
         ApplySidebarMode(viewModel.SidebarMode);
         ApplyHistoryColumnWidths(viewModel);
         ApplyWindowPlacement(viewModel);
+        _pendingSidebarScrollOffset = Math.Max(0, viewModel.SidebarScrollOffset);
+        _restoreSidebarScroll = _pendingSidebarScrollOffset > 0;
         _settingsApplied = true;
+    }
+
+    private void TryRestoreSidebarScroll()
+    {
+        if (!_sidebarReady || !_restoreSidebarScroll || !SidebarBorder.IsVisible)
+        {
+            return;
+        }
+
+        if (SidebarScrollViewer.Extent.Height <= 0 || SidebarScrollViewer.Viewport.Height <= 0)
+        {
+            return;
+        }
+
+        var maxOffset = Math.Max(0, SidebarScrollViewer.Extent.Height - SidebarScrollViewer.Viewport.Height);
+        var offset = Math.Min(_pendingSidebarScrollOffset, maxOffset);
+        _restoreSidebarScroll = false;
+        SidebarScrollViewer.Offset = new Vector(0, offset);
     }
 
     private void ApplyWindowPlacement(MainWindowViewModel viewModel)
@@ -264,6 +292,11 @@ public sealed partial class MainWindow : Window
                 DateWidth = new GridLength(Math.Max(40, columns[6].ActualWidth)),
                 CommitWidth = new GridLength(Math.Max(40, columns[8].ActualWidth)),
             });
+        }
+
+        if (SidebarBorder.IsVisible && SidebarBorder.Bounds.Height > 0)
+        {
+            viewModel.SidebarScrollOffset = Math.Max(0, SidebarScrollViewer.Offset.Y);
         }
 
         var maximized = WindowState == WindowState.Maximized;

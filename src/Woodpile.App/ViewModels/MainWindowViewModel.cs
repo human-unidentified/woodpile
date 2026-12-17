@@ -42,6 +42,30 @@ public partial class MainWindowViewModel : ViewModelBase
     private string _sidebarMode = "Pinned";
 
     [ObservableProperty]
+    private bool _sidebarWorkingCopyExpanded = true;
+
+    [ObservableProperty]
+    private bool _sidebarBranchesExpanded = true;
+
+    [ObservableProperty]
+    private bool _sidebarWorktreesExpanded = true;
+
+    [ObservableProperty]
+    private bool _sidebarRemotesExpanded;
+
+    [ObservableProperty]
+    private bool _sidebarTagsExpanded;
+
+    [ObservableProperty]
+    private bool _sidebarStashExpanded;
+
+    [ObservableProperty]
+    private bool _sidebarSubmodulesExpanded;
+
+    [ObservableProperty]
+    private double _sidebarScrollOffset;
+
+    [ObservableProperty]
     private string _theme = "System";
 
     [ObservableProperty]
@@ -139,6 +163,14 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             Layout = NormalizeLayout(settings.Layout);
             SidebarMode = NormalizeSidebarMode(settings.SidebarMode);
+            SidebarWorkingCopyExpanded = settings.SidebarWorkingCopyExpanded;
+            SidebarBranchesExpanded = settings.SidebarBranchesExpanded;
+            SidebarWorktreesExpanded = settings.SidebarWorktreesExpanded;
+            SidebarRemotesExpanded = settings.SidebarRemotesExpanded;
+            SidebarTagsExpanded = settings.SidebarTagsExpanded;
+            SidebarStashExpanded = settings.SidebarStashExpanded;
+            SidebarSubmodulesExpanded = settings.SidebarSubmodulesExpanded;
+            SidebarScrollOffset = settings.SidebarScrollOffset is > 0 and < 100000 ? settings.SidebarScrollOffset : 0;
             Theme = NormalizeTheme(settings.Theme);
             ThemeStatus = $"Theme: {Theme}";
             SidebarWidth = settings.SidebarWidth > 80 ? settings.SidebarWidth : 260;
@@ -495,6 +527,14 @@ public partial class MainWindowViewModel : ViewModelBase
                 RecentRepositories = RecentRepositories.ToList(),
                 Layout = Layout,
                 SidebarMode = SidebarMode,
+                SidebarWorkingCopyExpanded = SidebarWorkingCopyExpanded,
+                SidebarBranchesExpanded = SidebarBranchesExpanded,
+                SidebarWorktreesExpanded = SidebarWorktreesExpanded,
+                SidebarRemotesExpanded = SidebarRemotesExpanded,
+                SidebarTagsExpanded = SidebarTagsExpanded,
+                SidebarStashExpanded = SidebarStashExpanded,
+                SidebarSubmodulesExpanded = SidebarSubmodulesExpanded,
+                SidebarScrollOffset = SidebarScrollOffset,
                 Theme = Theme,
                 SidebarWidth = SidebarWidth,
                 HistoryHeight = HistoryHeight,

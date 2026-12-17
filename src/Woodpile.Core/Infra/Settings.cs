@@ -12,6 +12,22 @@ public sealed class Settings
 
     public string SidebarMode { get; set; } = "Pinned";
 
+    public bool SidebarWorkingCopyExpanded { get; set; } = true;
+
+    public bool SidebarBranchesExpanded { get; set; } = true;
+
+    public bool SidebarWorktreesExpanded { get; set; } = true;
+
+    public bool SidebarRemotesExpanded { get; set; }
+
+    public bool SidebarTagsExpanded { get; set; }
+
+    public bool SidebarStashExpanded { get; set; }
+
+    public bool SidebarSubmodulesExpanded { get; set; }
+
+    public double SidebarScrollOffset { get; set; }
+
     public string Theme { get; set; } = "System";
 
     public double SidebarWidth { get; set; } = 260;

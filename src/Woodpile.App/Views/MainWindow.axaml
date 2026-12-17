@@ -334,7 +334,7 @@
                             Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
                             BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
                             BorderThickness="0,0,1,0">
-                        <ScrollViewer>
+                        <ScrollViewer x:Name="SidebarScrollViewer">
                             <StackPanel Margin="0,8" Spacing="2">
                                 <TextBox x:Name="SidebarFilterBox"
                                          Margin="8,0,8,6"
@@ -345,7 +345,7 @@
                                            Margin="12,4,12,8"
                                            FontSize="13"
                                            FontWeight="SemiBold" />
-                                <Expander Header="WORKING COPY" IsExpanded="True" HorizontalAlignment="Stretch">
+                                <Expander Header="WORKING COPY" IsExpanded="{Binding SidebarWorkingCopyExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
                                     <StackPanel Margin="8,0,0,4">
                                         <Button Click="OnShowChangesClick"
                                                 Content="{Binding ActiveTab.ChangesSummary}"
@@ -366,7 +366,7 @@
                                     </StackPanel>
                                 </Expander>
 
-                                <Expander Header="{Binding ActiveTab.BranchesHeader}" IsExpanded="True" HorizontalAlignment="Stretch">
+                                <Expander Header="{Binding ActiveTab.BranchesHeader}" IsExpanded="{Binding SidebarBranchesExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
                                     <ItemsControl ItemsSource="{Binding ActiveTab.Branches}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:BranchItem">
@@ -384,7 +384,7 @@
                                     </ItemsControl>
                                 </Expander>
 
-                                <Expander Header="{Binding ActiveTab.WorktreesHeader}" IsExpanded="True" HorizontalAlignment="Stretch">
+                                <Expander Header="{Binding ActiveTab.WorktreesHeader}" IsExpanded="{Binding SidebarWorktreesExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
                                     <ItemsControl ItemsSource="{Binding ActiveTab.Worktrees}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="x:String">
@@ -394,7 +394,7 @@
                                     </ItemsControl>
                                 </Expander>
 
-                                <Expander Header="{Binding ActiveTab.RemotesHeader}" IsExpanded="False" HorizontalAlignment="Stretch">
+                                <Expander Header="{Binding ActiveTab.RemotesHeader}" IsExpanded="{Binding SidebarRemotesExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
                                     <ListBox ItemsSource="{Binding ActiveTab.RemoteBranches}" MaxHeight="160" Background="Transparent">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:SidebarRefItem">
@@ -411,7 +411,7 @@
                                     </ListBox>
                                 </Expander>
 
-                                <Expander Header="{Binding ActiveTab.TagsHeader}" IsExpanded="False" HorizontalAlignment="Stretch">
+                                <Expander Header="{Binding ActiveTab.TagsHeader}" IsExpanded="{Binding SidebarTagsExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
                                     <ListBox ItemsSource="{Binding ActiveTab.Tags}" MaxHeight="160" Background="Transparent">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:SidebarRefItem">
@@ -428,9 +428,9 @@
                                     </ListBox>
                                 </Expander>
 
-                                <Expander Header="{Binding ActiveTab.StashHeader}" IsExpanded="False" HorizontalAlignment="Stretch" />
+                                <Expander Header="{Binding ActiveTab.StashHeader}" IsExpanded="{Binding SidebarStashExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch" />
 
-                                <Expander Header="{Binding ActiveTab.SubmodulesHeader}" IsExpanded="False" HorizontalAlignment="Stretch">
+                                <Expander Header="{Binding ActiveTab.SubmodulesHeader}" IsExpanded="{Binding SidebarSubmodulesExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
                                     <ItemsControl ItemsSource="{Binding ActiveTab.Submodules}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="x:String">

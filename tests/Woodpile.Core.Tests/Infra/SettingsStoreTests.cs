@@ -61,6 +61,14 @@ public sealed class SettingsStoreTests : IDisposable
             HistoryAuthorWidth = 190,
             HistoryDateWidth = 150,
             HistoryCommitWidth = 90,
+            SidebarWorkingCopyExpanded = false,
+            SidebarBranchesExpanded = true,
+            SidebarWorktreesExpanded = false,
+            SidebarRemotesExpanded = true,
+            SidebarTagsExpanded = true,
+            SidebarStashExpanded = true,
+            SidebarSubmodulesExpanded = true,
+            SidebarScrollOffset = 140,
         };
 
         store.Save(settings);
@@ -76,6 +84,14 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(190, loaded.HistoryAuthorWidth);
         Assert.Equal(150, loaded.HistoryDateWidth);
         Assert.Equal(90, loaded.HistoryCommitWidth);
+        Assert.False(loaded.SidebarWorkingCopyExpanded);
+        Assert.True(loaded.SidebarBranchesExpanded);
+        Assert.False(loaded.SidebarWorktreesExpanded);
+        Assert.True(loaded.SidebarRemotesExpanded);
+        Assert.True(loaded.SidebarTagsExpanded);
+        Assert.True(loaded.SidebarStashExpanded);
+        Assert.True(loaded.SidebarSubmodulesExpanded);
+        Assert.Equal(140, loaded.SidebarScrollOffset);
     }
 
     [Fact]
