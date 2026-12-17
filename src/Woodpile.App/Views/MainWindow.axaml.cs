@@ -439,10 +439,26 @@ public sealed partial class MainWindow : Window
             flyout.Items.Add(item);
         }
 
+        foreach (var remote in tab.RemoteBranches)
+        {
+            if (string.IsNullOrEmpty(remote.Sha))
+            {
+                continue;
+            }
+
+            var sha = remote.Sha;
+            var item = new MenuItem { Header = remote.Label.Trim() };
+            item.Click += async (_, _) => await tab.SelectCommitByShaAsync(sha);
+            flyout.Items.Add(item);
+        }
+
         flyout.Items.Add(new Separator());
         var newBranchItem = new MenuItem { Header = "New branch..." };
         newBranchItem.Click += async (_, _) => await OpenCreateBranchDialogAsync(viewModel, tab);
         flyout.Items.Add(newBranchItem);
+        var newWorktreeItem = new MenuItem { Header = "New worktree..." };
+        newWorktreeItem.Click += (_, _) => viewModel.StatusMessage = "Worktree creation arrives in M5.";
+        flyout.Items.Add(newWorktreeItem);
         flyout.ShowAt(button);
     }
 
@@ -464,12 +480,31 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnSidebarFilterChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && sender is TextBox box)
+        {
+            tab.SetSidebarFilter(box.Text);
+        }
+    }
+
+    private async void OnSidebarRefClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
+            && sender is Button { DataContext: SidebarRefItem item }
+            && !string.IsNullOrEmpty(item.Sha))
+        {
+            await tab.SelectCommitByShaAsync(item.Sha);
+        }
+    }
+
     private async void OnBranchClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel
             || viewModel.ActiveTab is not { } tab
             || sender is not Button { DataContext: BranchItem branch }
-            || branch.IsCurrent)
+            || branch.IsCurrent
+            || string.IsNullOrEmpty(branch.Name))
         {
             return;
         }

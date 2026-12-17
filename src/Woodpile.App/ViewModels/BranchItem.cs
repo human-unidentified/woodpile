@@ -1,6 +1,6 @@
 namespace Woodpile.App.ViewModels;
 
-public sealed record BranchItem(string Name, bool IsCurrent)
+public sealed record BranchItem(string Name, bool IsCurrent, string? DisplayLabel = null)
 {
-    public string Label => IsCurrent ? $"✓  {Name}" : $"    {Name}";
+    public string Label => DisplayLabel ?? (IsCurrent ? $"✓  {Name}" : $"    {Name}");
 }

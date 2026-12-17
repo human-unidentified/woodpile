@@ -17,6 +17,11 @@ public partial class RepoTabViewModel : ViewModelBase
     private CancellationTokenSource? _detailsCancellation;
     private CancellationTokenSource? _fileDiffCancellation;
     private string? _selectedSha;
+    private HistoryItemsSource? _historySource;
+    private readonly List<BranchItem> _allBranches = [];
+    private readonly List<(string Name, string Sha)> _allRemoteRefs = [];
+    private readonly List<(string Name, string Sha)> _allTags = [];
+    private string _sidebarFilter = string.Empty;
 
     public RepoTabViewModel(RepoSession session)
     {
@@ -46,9 +51,9 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public ObservableCollection<BranchItem> Branches { get; } = [];
 
-    public ObservableCollection<string> RemoteBranches { get; } = [];
+    public ObservableCollection<SidebarRefItem> RemoteBranches { get; } = [];
 
-    public ObservableCollection<string> Tags { get; } = [];
+    public ObservableCollection<SidebarRefItem> Tags { get; } = [];
 
     public ObservableCollection<string> Worktrees { get; } = [];
 
@@ -142,6 +147,7 @@ public partial class RepoTabViewModel : ViewModelBase
             {
                 if (!token.IsCancellationRequested)
                 {
+                    _historySource = source;
                     SelectedCommit = null;
                     HistoryItems = source;
                     HistorySummary = "Loading history...";
@@ -244,30 +250,31 @@ public partial class RepoTabViewModel : ViewModelBase
             : $"{status.Changes.Count} changed files";
 
         var refs = await Session.ReadRefsAsync(cancellationToken);
-        Branches.Clear();
-        RemoteBranches.Clear();
-        Tags.Clear();
+        _allBranches.Clear();
+        _allRemoteRefs.Clear();
+        _allTags.Clear();
         foreach (var reference in refs)
         {
             if (reference.Kind == RefKind.LocalBranch)
             {
-                Branches.Add(new BranchItem(
+                _allBranches.Add(new BranchItem(
                     reference.Name,
                     reference.IsCurrent || string.Equals(reference.Name, status.Branch, StringComparison.Ordinal)));
             }
             else if (reference.Kind == RefKind.RemoteBranch && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal))
             {
-                RemoteBranches.Add(reference.Name);
+                _allRemoteRefs.Add((reference.Name, reference.TargetSha));
             }
             else if (reference.Kind == RefKind.Tag)
             {
-                Tags.Add(reference.Name);
+                _allTags.Add((reference.Name, reference.TargetSha));
             }
         }
 
-        BranchesHeader = $"LOCAL BRANCHES ({Branches.Count})";
-        RemotesHeader = $"REMOTES ({RemoteBranches.Count})";
-        TagsHeader = $"TAGS ({Tags.Count})";
+        _allBranches.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+        _allRemoteRefs.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+        _allTags.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+        ApplySidebarFilter();
 
         try
         {
@@ -298,6 +305,104 @@ public partial class RepoTabViewModel : ViewModelBase
         catch (GitException)
         {
         }
+    }
+
+    public void SetSidebarFilter(string? filter)
+    {
+        _sidebarFilter = filter ?? string.Empty;
+        ApplySidebarFilter();
+    }
+
+    public async Task SelectCommitByShaAsync(string sha)
+    {
+        if (string.IsNullOrEmpty(sha) || _historySource is null)
+        {
+            return;
+        }
+
+        var index = _historySource.IndexOfSha(sha);
+        if (index < 0 && !ShowAllBranches)
+        {
+            ShowAllBranches = true;
+            await LoadHistoryAsync();
+            index = _historySource?.IndexOfSha(sha) ?? -1;
+        }
+
+        if (index >= 0 && _historySource is not null && index < _historySource.Count)
+        {
+            SelectedCommit = _historySource[index] as HistoryRow;
+        }
+    }
+
+    private void ApplySidebarFilter()
+    {
+        Branches.Clear();
+        RemoteBranches.Clear();
+        Tags.Clear();
+        var filter = _sidebarFilter.Trim();
+        bool Matches(string name) => filter.Length == 0 || name.Contains(filter, StringComparison.OrdinalIgnoreCase);
+        var currentNames = _allBranches.Where(branch => branch.IsCurrent).Select(branch => branch.Name).ToHashSet(StringComparer.Ordinal);
+        var branchTree = _allBranches.Count > 15;
+
+        foreach (var item in BuildTree(_allBranches.Select(branch => branch.Name).Where(Matches), branchTree))
+        {
+            if (item.Name.Length == 0)
+            {
+                Branches.Add(new BranchItem(string.Empty, false, item.Label));
+            }
+            else
+            {
+                var isCurrent = currentNames.Contains(item.Name);
+                Branches.Add(new BranchItem(item.Name, isCurrent, (isCurrent ? "✓  " : "    ") + item.Label.TrimStart()));
+            }
+        }
+
+        var remoteShas = _allRemoteRefs.ToDictionary(pair => pair.Name, pair => pair.Sha, StringComparer.Ordinal);
+        foreach (var item in BuildTree(_allRemoteRefs.Select(pair => pair.Name).Where(Matches), forceTree: true))
+        {
+            var sha = item.Name.Length == 0 ? string.Empty : remoteShas[item.Name];
+            RemoteBranches.Add(new SidebarRefItem(item.Label, sha));
+        }
+
+        var tagShas = _allTags.ToDictionary(pair => pair.Name, pair => pair.Sha, StringComparer.Ordinal);
+        foreach (var item in BuildTree(_allTags.Select(pair => pair.Name).Where(Matches), forceTree: true))
+        {
+            var sha = item.Name.Length == 0 ? string.Empty : tagShas[item.Name];
+            Tags.Add(new SidebarRefItem(item.Label, sha));
+        }
+
+        BranchesHeader = $"LOCAL BRANCHES ({Branches.Count})";
+        RemotesHeader = $"REMOTES ({RemoteBranches.Count})";
+        TagsHeader = $"TAGS ({Tags.Count})";
+    }
+
+    private static List<(string Label, string Name)> BuildTree(IEnumerable<string> names, bool forceTree)
+    {
+        var list = names.ToList();
+        if (!forceTree && list.Count <= 15)
+        {
+            return list.Select(name => (name, name)).ToList();
+        }
+
+        var result = new List<(string Label, string Name)>();
+        var seenFolders = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var name in list)
+        {
+            var parts = name.Split('/');
+            var prefix = string.Empty;
+            for (var depth = 0; depth < parts.Length - 1; depth++)
+            {
+                prefix = depth == 0 ? parts[depth] : prefix + "/" + parts[depth];
+                if (seenFolders.Add(prefix))
+                {
+                    result.Add((new string(' ', depth * 2) + parts[depth] + "/", string.Empty));
+                }
+            }
+
+            result.Add((new string(' ', (parts.Length - 1) * 2) + parts[^1], name));
+        }
+
+        return result;
     }
 
     public void CancelHistoryLoad()

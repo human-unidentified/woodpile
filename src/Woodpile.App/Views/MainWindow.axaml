@@ -293,6 +293,11 @@
                             BorderThickness="0,0,1,0">
                         <ScrollViewer>
                             <StackPanel Margin="0,8" Spacing="2">
+                                <TextBox x:Name="SidebarFilterBox"
+                                         Margin="8,0,8,6"
+                                         FontSize="12"
+                                         PlaceholderText="Filter branches, tags..."
+                                         TextChanged="OnSidebarFilterChanged" />
                                 <TextBlock Text="{Binding ActiveTab.Title}"
                                            Margin="12,4,12,8"
                                            FontSize="13"
@@ -337,8 +342,15 @@
                                 <Expander Header="{Binding ActiveTab.RemotesHeader}" IsExpanded="False" HorizontalAlignment="Stretch">
                                     <ListBox ItemsSource="{Binding ActiveTab.RemoteBranches}" MaxHeight="160" Background="Transparent">
                                         <ListBox.ItemTemplate>
-                                            <DataTemplate x:DataType="x:String">
-                                                <TextBlock Text="{Binding}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            <DataTemplate x:DataType="vm:SidebarRefItem">
+                                                <Button Click="OnSidebarRefClick"
+                                                        Content="{Binding Label}"
+                                                        HorizontalAlignment="Stretch"
+                                                        HorizontalContentAlignment="Left"
+                                                        Padding="4,2"
+                                                        FontSize="12"
+                                                        Background="Transparent"
+                                                        BorderThickness="0" />
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
@@ -347,8 +359,15 @@
                                 <Expander Header="{Binding ActiveTab.TagsHeader}" IsExpanded="False" HorizontalAlignment="Stretch">
                                     <ListBox ItemsSource="{Binding ActiveTab.Tags}" MaxHeight="160" Background="Transparent">
                                         <ListBox.ItemTemplate>
-                                            <DataTemplate x:DataType="x:String">
-                                                <TextBlock Text="{Binding}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            <DataTemplate x:DataType="vm:SidebarRefItem">
+                                                <Button Click="OnSidebarRefClick"
+                                                        Content="{Binding Label}"
+                                                        HorizontalAlignment="Stretch"
+                                                        HorizontalContentAlignment="Left"
+                                                        Padding="4,2"
+                                                        FontSize="12"
+                                                        Background="Transparent"
+                                                        BorderThickness="0" />
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
@@ -424,6 +443,7 @@
                                      ItemsSource="{Binding ActiveTab.HistoryItems}"
                                      SelectedItem="{Binding ActiveTab.SelectedCommit, Mode=TwoWay}"
                                      ItemTemplate="{StaticResource HistoryRowSingleTemplate}"
+                                     AutoScrollToSelectedItem="True"
                                      DoubleTapped="OnHistoryListDoubleTapped"
                                      Background="Transparent"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">

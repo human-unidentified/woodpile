@@ -148,6 +148,37 @@ public sealed class CompactCommitStore
         return new string(chars);
     }
 
+    public int IndexOfSha(string shaHex)
+    {
+        if (shaHex.Length != ShaLength * 2)
+        {
+            return -1;
+        }
+
+        Span<byte> target = stackalloc byte[ShaLength];
+        try
+        {
+            for (var i = 0; i < ShaLength; i++)
+            {
+                target[i] = (byte)((HexValue((byte)shaHex[i * 2]) << 4) | HexValue((byte)shaHex[(i * 2) + 1]));
+            }
+        }
+        catch (FormatException)
+        {
+            return -1;
+        }
+
+        for (var index = 0; index < _count; index++)
+        {
+            if (_shas.AsSpan(index * ShaLength, ShaLength).SequenceEqual(target))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
     public DateTimeOffset GetDate(int index) => DateTimeOffset.FromUnixTimeSeconds(_dates[index]);
 
     public string GetAuthor(int index) => _authors[_authorIds[index]];

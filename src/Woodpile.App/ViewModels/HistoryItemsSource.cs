@@ -89,6 +89,8 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
         }
     }
 
+    public int IndexOfSha(string sha) => _store.IndexOfSha(sha);
+
     public IEnumerator GetEnumerator()
     {
         for (var i = 0; i < _store.Count; i++)
