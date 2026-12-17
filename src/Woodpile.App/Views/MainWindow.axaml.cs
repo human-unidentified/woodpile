@@ -1098,6 +1098,47 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnDiscardChangeClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel { ActiveTab: { } tab } || tab.SelectedChange is not { } item)
+        {
+            return;
+        }
+
+        if (item.IsStaged)
+        {
+            await new ErrorDialog("Discard", "Unstage the file before discarding it.").ShowDialog(this);
+            return;
+        }
+
+        var confirm = await new ConfirmDialog(
+            "Discard changes",
+            $"Discard changes to '{item.Path}'? This cannot be undone.",
+            "Discard").ShowDialog<bool>(this);
+        if (confirm)
+        {
+            await ExecuteCommandAsync("Discard", (output, token) => tab.DiscardChangesAsync([item], output, token));
+        }
+    }
+
+    private async void OnDiscardHunkClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel { ActiveTab: { } tab }
+            || sender is not Button { DataContext: HunkItem hunk })
+        {
+            return;
+        }
+
+        var confirm = await new ConfirmDialog(
+            "Discard hunk",
+            $"Discard changes in hunk {hunk.Index + 1}? This cannot be undone.",
+            "Discard").ShowDialog<bool>(this);
+        if (confirm)
+        {
+            await ExecuteCommandAsync("Discard hunk", (output, token) => tab.DiscardHunkAsync(hunk.Index, output, token));
+        }
+    }
+
     private async void OnStageAllClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })

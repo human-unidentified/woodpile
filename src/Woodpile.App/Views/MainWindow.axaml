@@ -670,10 +670,11 @@
                           Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
                         <Grid ColumnDefinitions="380,Auto,*">
                             <Grid Margin="12" RowDefinitions="Auto,Auto,*,Auto,*">
-                                <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+                                <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,8">
                                     <TextBlock Text="Changes" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    <Button Grid.Column="1" Content="Stage all" Click="OnStageAllClick" Padding="8,3" FontSize="12" Margin="0,0,6,0" />
-                                    <Button Grid.Column="2" Content="Unstage all" Click="OnUnstageAllClick" Padding="8,3" FontSize="12" />
+                                    <Button Grid.Column="1" Content="Stage all" Click="OnStageAllClick" Padding="6,3" FontSize="11" Margin="0,0,4,0" />
+                                    <Button Grid.Column="2" Content="Unstage all" Click="OnUnstageAllClick" Padding="6,3" FontSize="11" Margin="0,0,4,0" />
+                                    <Button Grid.Column="3" Content="Discard" Click="OnDiscardChangeClick" Padding="6,3" FontSize="11" />
                                 </Grid>
                                 <TextBlock Grid.Row="1" Text="{Binding ActiveTab.StagedHeader}" FontSize="11" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" Margin="0,0,0,4" />
                                 <ListBox Grid.Row="2"
@@ -733,7 +734,10 @@
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:HunkItem">
-                                                    <Button Content="{Binding Label}" Click="OnStageHunkClick" Padding="6,2" FontSize="11" MinHeight="0" Margin="0,0,6,4" />
+                                                    <StackPanel Orientation="Horizontal" Margin="0,0,6,4" Spacing="2">
+                                                        <Button Content="{Binding Label}" Click="OnStageHunkClick" Padding="6,2" FontSize="11" MinHeight="0" />
+                                                        <Button Content="Discard hunk" Click="OnDiscardHunkClick" Padding="6,2" FontSize="11" MinHeight="0" />
+                                                    </StackPanel>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>

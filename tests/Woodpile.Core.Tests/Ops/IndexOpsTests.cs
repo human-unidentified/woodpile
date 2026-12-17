@@ -27,6 +27,21 @@ public sealed class IndexOpsTests
     }
 
     [Fact]
+    public async Task RestoreWorktree_DiscardsTrackedChange()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "changed");
+
+        await new IndexOps(repo.Runner).RestoreWorktreeAsync(repo.RepoPath, ["file.txt"]);
+
+        Assert.Equal("base", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Empty(status.Changes);
+    }
+
+    [Fact]
     public async Task UnstageInRepoWithoutCommits_UsesRmCachedFallback()
     {
         using var repo = new TempRepo();

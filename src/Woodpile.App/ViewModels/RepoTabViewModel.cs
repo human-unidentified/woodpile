@@ -457,6 +457,56 @@ public partial class RepoTabViewModel : ViewModelBase
     public Task<string?> UnstageFilesAsync(IReadOnlyList<string> paths, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).UnstageAsync(RepoPath, paths, token, onOutput), cancellationToken);
 
+    public Task<string?> DiscardChangesAsync(IReadOnlyList<FileChangeItem> items, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(async token =>
+        {
+            if (items.Any(item => item.IsStaged))
+            {
+                throw new InvalidOperationException("Unstage staged files before discarding them.");
+            }
+
+            var tracked = items.Where(item => item.Status != '?').Select(item => item.Path).ToList();
+            if (tracked.Count > 0)
+            {
+                await new IndexOps(Session.Runner).RestoreWorktreeAsync(RepoPath, tracked, token, onOutput);
+            }
+
+            foreach (var item in items.Where(item => item.Status == '?'))
+            {
+                var fullPath = Path.Combine(RepoPath, item.Path);
+                if (Directory.Exists(fullPath))
+                {
+                    Directory.Delete(fullPath, recursive: true);
+                }
+                else if (File.Exists(fullPath))
+                {
+                    File.Delete(fullPath);
+                }
+            }
+
+            SelectedChange = null;
+        }, cancellationToken);
+
+    public Task<string?> DiscardHunkAsync(int hunkIndex, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(async token =>
+        {
+            var change = _workingChange;
+            var file = _workingDiffFile;
+            if (change is null || file is null)
+            {
+                return;
+            }
+
+            if (change.IsStaged)
+            {
+                throw new InvalidOperationException("Select an unstaged file to discard a hunk.");
+            }
+
+            var patch = PatchBuilder.BuildHunk(file, hunkIndex, reverse: false);
+            await new IndexOps(Session.Runner).ApplyPatchToWorktreeAsync(RepoPath, patch, reverse: true, token, onOutput);
+            SelectedChange = null;
+        }, cancellationToken);
+
     public Task<string?> StageAllAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).StageAllAsync(RepoPath, token, onOutput), cancellationToken);
 
