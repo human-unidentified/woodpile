@@ -351,6 +351,95 @@ public partial class RepoTabViewModel : ViewModelBase
         }
     }
 
+    public async Task<IReadOnlyList<RemoteItem>> GetRemotesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await Session.Runner.RunAsync(
+                RepoPath,
+                ["remote", "-v"],
+                new GitOptions { BackgroundRead = true },
+                cancellationToken).ConfigureAwait(false);
+            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var rawLine in result.StandardOutput.Split('\n'))
+            {
+                var line = rawLine.TrimEnd('\r');
+                var tab = line.IndexOf('\t');
+                if (tab < 0)
+                {
+                    continue;
+                }
+
+                var name = line[..tab];
+                var rest = line[(tab + 1)..];
+                const string fetchSuffix = "(fetch)";
+                if (rest.EndsWith(fetchSuffix, StringComparison.Ordinal))
+                {
+                    map[name] = rest[..^fetchSuffix.Length].Trim();
+                }
+            }
+
+            return map
+                .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(pair => new RemoteItem(pair.Key, pair.Value))
+                .ToList();
+        }
+        catch (GitException)
+        {
+            return [];
+        }
+    }
+
+    public async Task<IReadOnlyList<string>> ListRemoteHeadsAsync(
+        string remote,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await new RemoteOps(Session.Runner).ListRemoteHeadsAsync(RepoPath, remote, cancellationToken).ConfigureAwait(false);
+        }
+        catch (GitException)
+        {
+            return [];
+        }
+    }
+
+    public async Task<IReadOnlyList<string>> GetCachedRemoteBranchNamesAsync(
+        string remote,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var refs = await Session.ReadRefsAsync(cancellationToken).ConfigureAwait(false);
+            var prefix = remote + "/";
+            return refs
+                .Where(reference => reference.Kind == RefKind.RemoteBranch
+                    && reference.Name.StartsWith(prefix, StringComparison.Ordinal)
+                    && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal))
+                .Select(reference => reference.Name[prefix.Length..])
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(name => name, StringComparer.Ordinal)
+                .ToList();
+        }
+        catch (GitException)
+        {
+            return [];
+        }
+    }
+
+    public Task<string?> FetchAsync(FetchOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).FetchWithOptionsAsync(RepoPath, options, token, onOutput), cancellationToken);
+
+    public Task<string?> PullAsync(PullOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(async token =>
+        {
+            await new RemoteOps(Session.Runner).PullWithOptionsAsync(RepoPath, options, token, onOutput);
+            await RefreshInfoAsync(token);
+        }, cancellationToken);
+
+    public Task<string?> PushAsync(PushOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PushWithOptionsAsync(RepoPath, options, token, onOutput), cancellationToken);
+
     public Task<string?> FetchAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).FetchAsync(RepoPath, token, onOutput), cancellationToken);
 

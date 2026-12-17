@@ -23,4 +23,30 @@ public sealed class Settings
     public double RightDetailsWidth { get; set; } = 380;
 
     public double RightFilesHeight { get; set; } = 170;
+
+    public bool FetchFromAllRemotes { get; set; } = true;
+
+    public bool FetchPrune { get; set; } = true;
+
+    public bool FetchAllTags { get; set; } = true;
+
+    public bool FetchOverwriteTags { get; set; }
+
+    public string PullRemote { get; set; } = "origin";
+
+    public bool PullCommitMerged { get; set; } = true;
+
+    public bool PullIncludeMessages { get; set; }
+
+    public bool PullNoFastForward { get; set; }
+
+    public bool PullRebase { get; set; }
+
+    public string PushRemote { get; set; } = "origin";
+
+    public bool PushTrack { get; set; } = true;
+
+    public bool PushAllTags { get; set; }
+
+    public bool PushForce { get; set; }
 }

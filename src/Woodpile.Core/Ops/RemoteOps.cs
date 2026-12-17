@@ -45,6 +45,157 @@ public sealed class RemoteOps
         return result.StandardOutput.Trim();
     }
 
+    public async Task FetchWithOptionsAsync(
+        string repoPath,
+        FetchOptions options,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        var arguments = new List<string> { "fetch" };
+        if (options.AllRemotes)
+        {
+            arguments.Add("--all");
+        }
+        else if (!string.IsNullOrWhiteSpace(options.RemoteName))
+        {
+            arguments.Add(options.RemoteName);
+        }
+
+        if (options.Prune)
+        {
+            arguments.Add("--prune");
+        }
+
+        if (options.Tags)
+        {
+            arguments.Add("--tags");
+        }
+
+        if (options.ForceTags)
+        {
+            arguments.Add("--force");
+        }
+
+        arguments.Add("--progress");
+        await _runner.RunAsync(
+            repoPath,
+            arguments,
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task<GitResult> PullWithOptionsAsync(
+        string repoPath,
+        PullOptions options,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        var arguments = new List<string> { "pull" };
+        if (options.Rebase)
+        {
+            arguments.Add("--rebase");
+        }
+        else
+        {
+            if (!options.CommitMerged)
+            {
+                arguments.Add("--no-commit");
+            }
+
+            if (options.IncludeMessages)
+            {
+                arguments.Add("--log");
+            }
+
+            if (options.NoFastForward)
+            {
+                arguments.Add("--no-ff");
+            }
+        }
+
+        arguments.Add("--progress");
+        arguments.Add(options.Remote);
+        arguments.Add(options.RemoteBranch);
+
+        var result = await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { ThrowOnError = false },
+            cancellationToken,
+            onOutput).ConfigureAwait(false);
+
+        if (result.ExitCode != 0 && result.ExitCode != 1)
+        {
+            throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
+        }
+
+        return result;
+    }
+
+    public async Task PushWithOptionsAsync(
+        string repoPath,
+        PushOptions options,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        var arguments = new List<string> { "push", "--progress" };
+        if (options.ForcePush)
+        {
+            arguments.Add("--force-with-lease");
+        }
+
+        if (options.PushAllTags)
+        {
+            arguments.Add("--tags");
+        }
+
+        if (options.Track)
+        {
+            arguments.Add("-u");
+        }
+
+        arguments.Add(options.Remote);
+        arguments.Add($"{options.LocalBranch}:{options.RemoteBranch}");
+        await _runner.RunAsync(
+            repoPath,
+            arguments,
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<string>> ListRemoteHeadsAsync(
+        string repoPath,
+        string remote,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["ls-remote", "--heads", remote],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+
+        var heads = new List<string>();
+        foreach (var rawLine in result.StandardOutput.Split('\n'))
+        {
+            var line = rawLine.TrimEnd('\r');
+            var tab = line.IndexOf('\t');
+            if (tab < 0)
+            {
+                continue;
+            }
+
+            var reference = line[(tab + 1)..];
+            const string prefix = "refs/heads/";
+            if (reference.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                heads.Add(reference[prefix.Length..]);
+            }
+        }
+
+        heads.Sort(StringComparer.Ordinal);
+        return heads;
+    }
+
     public async Task FetchAsync(string repoPath, CancellationToken cancellationToken = default, Action<string>? onOutput = null)
     {
         await _runner.RunAsync(

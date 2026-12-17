@@ -60,6 +60,32 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private double _rightFilesHeight = 170;
 
+    public bool FetchFromAllRemotes { get; set; } = true;
+
+    public bool FetchPrune { get; set; } = true;
+
+    public bool FetchAllTags { get; set; } = true;
+
+    public bool FetchOverwriteTags { get; set; }
+
+    public string PullRemote { get; set; } = "origin";
+
+    public bool PullCommitMerged { get; set; } = true;
+
+    public bool PullIncludeMessages { get; set; }
+
+    public bool PullNoFastForward { get; set; }
+
+    public bool PullRebase { get; set; }
+
+    public string PushRemote { get; set; } = "origin";
+
+    public bool PushTrack { get; set; } = true;
+
+    public bool PushAllTags { get; set; }
+
+    public bool PushForce { get; set; }
+
     public MainWindowViewModel()
         : this(new SettingsStore(AppPaths.ForCurrentProcess().SettingsPath))
     {
@@ -89,6 +115,19 @@ public partial class MainWindowViewModel : ViewModelBase
             FilesWidth = settings.FilesWidth > 80 ? settings.FilesWidth : 320;
             RightDetailsWidth = settings.RightDetailsWidth > 120 ? settings.RightDetailsWidth : 380;
             RightFilesHeight = settings.RightFilesHeight > 60 ? settings.RightFilesHeight : 170;
+            FetchFromAllRemotes = settings.FetchFromAllRemotes;
+            FetchPrune = settings.FetchPrune;
+            FetchAllTags = settings.FetchAllTags;
+            FetchOverwriteTags = settings.FetchOverwriteTags;
+            PullRemote = settings.PullRemote;
+            PullCommitMerged = settings.PullCommitMerged;
+            PullIncludeMessages = settings.PullIncludeMessages;
+            PullNoFastForward = settings.PullNoFastForward;
+            PullRebase = settings.PullRebase;
+            PushRemote = settings.PushRemote;
+            PushTrack = settings.PushTrack;
+            PushAllTags = settings.PushAllTags;
+            PushForce = settings.PushForce;
 
             foreach (var path in settings.RecentRepositories)
             {
@@ -185,6 +224,8 @@ public partial class MainWindowViewModel : ViewModelBase
             SaveSettings();
         }
     }
+
+    public void PersistPreferences() => SaveSettings();
 
     public void SaveLayoutSizes(
         double sidebarWidth,
@@ -377,6 +418,19 @@ public partial class MainWindowViewModel : ViewModelBase
                 FilesWidth = FilesWidth,
                 RightDetailsWidth = RightDetailsWidth,
                 RightFilesHeight = RightFilesHeight,
+                FetchFromAllRemotes = FetchFromAllRemotes,
+                FetchPrune = FetchPrune,
+                FetchAllTags = FetchAllTags,
+                FetchOverwriteTags = FetchOverwriteTags,
+                PullRemote = PullRemote,
+                PullCommitMerged = PullCommitMerged,
+                PullIncludeMessages = PullIncludeMessages,
+                PullNoFastForward = PullNoFastForward,
+                PullRebase = PullRebase,
+                PushRemote = PushRemote,
+                PushTrack = PushTrack,
+                PushAllTags = PushAllTags,
+                PushForce = PushForce,
             };
             _settingsStore.Save(settings);
         }

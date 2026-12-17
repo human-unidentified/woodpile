@@ -501,41 +501,56 @@ public sealed partial class MainWindow : Window
     {
         var dialog = new CommandProgressDialog(title);
         dialog.Show(this);
+        string? error;
         try
         {
-            return await action(dialog.Append, dialog.Cancellation.Token);
+            error = await action(dialog.Append, dialog.Cancellation.Token);
         }
         catch (OperationCanceledException)
         {
-            return "Operation cancelled.";
+            error = "Operation cancelled.";
         }
         catch (Exception exception)
         {
-            return exception.Message;
+            error = exception.Message;
         }
-        finally
-        {
-            dialog.Close();
-        }
+
+        dialog.Complete(error);
+        return error;
     }
 
     private async Task ExecuteCommandAsync(
         string title,
         Func<Action<string>, CancellationToken, Task<string?>> action)
     {
-        var error = await RunProgressCommandAsync(title, action);
-        if (!string.IsNullOrEmpty(error) && error != "Operation cancelled.")
-        {
-            await new ErrorDialog($"{title} failed", error).ShowDialog(this);
-        }
+        await RunProgressCommandAsync(title, action);
     }
 
     private async void OnFetchClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
         {
-            await ExecuteCommandAsync("Fetch", (output, token) => tab.FetchAsync(output, token));
+            return;
         }
+
+        var dialog = new FetchDialog(
+            viewModel.FetchFromAllRemotes,
+            viewModel.FetchPrune,
+            viewModel.FetchAllTags,
+            viewModel.FetchOverwriteTags);
+        var result = await dialog.ShowDialog<FetchDialogResult?>(this);
+        if (result is null)
+        {
+            return;
+        }
+
+        viewModel.FetchFromAllRemotes = result.FetchAllRemotes;
+        viewModel.FetchPrune = result.Prune;
+        viewModel.FetchAllTags = result.FetchAllTags;
+        viewModel.FetchOverwriteTags = result.ForceTags;
+        viewModel.PersistPreferences();
+        var options = new FetchOptions(result.FetchAllRemotes, result.Prune, result.FetchAllTags, result.ForceTags);
+        await ExecuteCommandAsync("Fetching", (output, token) => tab.FetchAsync(options, output, token));
     }
 
     private async void OnPullClick(object? sender, RoutedEventArgs e)
@@ -545,38 +560,132 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var error = await RunProgressCommandAsync("Pull", (output, token) => tab.PullAsync(PullStrategy.FastForwardOnly, output, token));
-        if (string.IsNullOrEmpty(error) || error == "Operation cancelled.")
+        var remotes = await tab.GetRemotesAsync();
+        if (remotes.Count == 0)
+        {
+            await new ErrorDialog("Pull", "No remote repository configured.").ShowDialog(this);
+            return;
+        }
+
+        var defaultRemote = remotes.Any(remote => remote.Name == viewModel.PullRemote)
+            ? viewModel.PullRemote
+            : remotes[0].Name;
+        var branches = (await tab.GetCachedRemoteBranchNamesAsync(defaultRemote)).ToList();
+        if (branches.Count == 0)
+        {
+            branches.Add(tab.BranchName);
+        }
+
+        var defaultBranch = branches.Contains(tab.BranchName, StringComparer.Ordinal) ? tab.BranchName : branches[0];
+        var dialog = new PullDialog(
+            remotes,
+            branches,
+            tab.BranchName,
+            defaultRemote,
+            defaultBranch,
+            viewModel.PullCommitMerged,
+            viewModel.PullIncludeMessages,
+            viewModel.PullNoFastForward,
+            viewModel.PullRebase,
+            remote => tab.ListRemoteHeadsAsync(remote));
+        var result = await dialog.ShowDialog<PullDialogResult?>(this);
+        if (result is null)
         {
             return;
         }
 
-        if (error.Contains("fast-forward", StringComparison.OrdinalIgnoreCase)
-            || error.Contains("diverg", StringComparison.OrdinalIgnoreCase)
-            || error.Contains("need to specify", StringComparison.OrdinalIgnoreCase))
-        {
-            var choice = await new PullConflictDialog(error).ShowDialog<string?>(this);
-            if (choice == "Merge")
-            {
-                await ExecuteCommandAsync("Pull", (output, token) => tab.PullAsync(PullStrategy.Merge, output, token));
-            }
-            else if (choice == "Rebase")
-            {
-                await ExecuteCommandAsync("Pull", (output, token) => tab.PullAsync(PullStrategy.Rebase, output, token));
-            }
-
-            return;
-        }
-
-        await new ErrorDialog("Pull failed", error).ShowDialog(this);
+        viewModel.PullRemote = result.Remote;
+        viewModel.PullCommitMerged = result.CommitMerged;
+        viewModel.PullIncludeMessages = result.IncludeMessages;
+        viewModel.PullNoFastForward = result.NoFastForward;
+        viewModel.PullRebase = result.Rebase;
+        viewModel.PersistPreferences();
+        var options = new PullOptions(
+            result.Remote,
+            result.RemoteBranch,
+            result.CommitMerged,
+            result.IncludeMessages,
+            result.NoFastForward,
+            result.Rebase);
+        await ExecuteCommandAsync("Pulling", (output, token) => tab.PullAsync(options, output, token));
     }
 
     private async void OnPushClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
-            await ExecuteCommandAsync("Push", (output, token) => tab.PushAsync(output, token));
+            await ShowPushDialogAsync(viewModel, tab, tab.BranchName);
         }
+    }
+
+    private async Task ShowPushDialogAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, string localBranch)
+    {
+        var remotes = await tab.GetRemotesAsync();
+        if (remotes.Count == 0)
+        {
+            await new ErrorDialog("Push", "No remote repository configured.").ShowDialog(this);
+            return;
+        }
+
+        var defaultRemote = remotes.Any(remote => remote.Name == viewModel.PushRemote)
+            ? viewModel.PushRemote
+            : remotes[0].Name;
+        var defaultRemoteBranch = localBranch == tab.BranchName
+            ? ResolveRemoteBranch(tab.Upstream, defaultRemote, localBranch)
+            : localBranch;
+        var dialog = new PushDialog(
+            tab.Title,
+            remotes,
+            localBranch,
+            defaultRemoteBranch,
+            defaultRemote,
+            viewModel.PushTrack,
+            viewModel.PushAllTags,
+            viewModel.PushForce);
+        var result = await dialog.ShowDialog<PushDialogResult?>(this);
+        if (result is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrEmpty(result.Remote))
+        {
+            await new ErrorDialog("Push", "Choose a remote repository.").ShowDialog(this);
+            return;
+        }
+
+        viewModel.PushRemote = result.Remote;
+        viewModel.PushTrack = result.Track;
+        viewModel.PushAllTags = result.PushAllTags;
+        viewModel.PushForce = result.ForcePush;
+        viewModel.PersistPreferences();
+        var options = new PushOptions(
+            result.Remote,
+            result.LocalBranch,
+            result.RemoteBranch,
+            result.Track,
+            result.PushAllTags,
+            result.ForcePush);
+        await ExecuteCommandAsync("Pushing", (output, token) => tab.PushAsync(options, output, token));
+    }
+
+    private static string ResolveRemoteBranch(string upstream, string remote, string localBranch)
+    {
+        if (!string.IsNullOrWhiteSpace(upstream))
+        {
+            if (upstream.StartsWith(remote + "/", StringComparison.Ordinal))
+            {
+                return upstream[(remote.Length + 1)..];
+            }
+
+            var slash = upstream.IndexOf('/');
+            if (slash >= 0)
+            {
+                return upstream[(slash + 1)..];
+            }
+        }
+
+        return localBranch;
     }
 
     private async void OnOperationAbortClick(object? sender, RoutedEventArgs e)
@@ -673,7 +782,11 @@ public sealed partial class MainWindow : Window
             Add("Merge into current", (output, token) => tab.MergeBranchAsync(branch.Name, false, output, token));
         }
 
-        Add("Push", (output, token) => tab.PushBranchAsync(branch.Name, output, token));
+        Add("Push", async (_, _) =>
+        {
+            await ShowPushDialogAsync(viewModel, tab, branch.Name);
+            return null;
+        });
         Add("Rename...", async (output, token) =>
         {
             var newName = await new TextPromptDialog("Rename branch", $"New name for '{branch.Name}':", branch.Name)
