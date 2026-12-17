@@ -6,6 +6,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
@@ -26,8 +27,39 @@ public sealed partial class MainWindow : Window
                 await viewModel.InitializeAsync();
                 ApplyLayout(viewModel.Layout);
                 ApplySidebarMode(viewModel.SidebarMode);
+                ApplyTheme(viewModel.Theme);
             }
         };
+    }
+
+    private void OnCycleThemeClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var next = viewModel.Theme switch
+        {
+            "System" => "Light",
+            "Light" => "Dark",
+            _ => "System",
+        };
+        viewModel.SetTheme(next);
+        ApplyTheme(viewModel.Theme);
+    }
+
+    private static void ApplyTheme(string theme)
+    {
+        if (Application.Current is App app)
+        {
+            app.SetTheme(theme switch
+            {
+                "Light" => ThemeVariant.Light,
+                "Dark" => ThemeVariant.Dark,
+                _ => ThemeVariant.Default,
+            });
+        }
     }
 
     private void OnSidebarModeClick(object? sender, RoutedEventArgs e)

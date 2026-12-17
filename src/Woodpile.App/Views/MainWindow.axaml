@@ -202,7 +202,7 @@
                     <Button Content="Off" Tag="Off" Click="OnSetLayoutClick" Padding="10,4" FontSize="12" />
                     <Border Width="1" Margin="6,2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
                     <Button Content="Sidebar" Click="OnSidebarModeClick" Padding="10,4" FontSize="12" />
-                    <Button Content="Theme" Padding="10,4" FontSize="12" />
+                    <Button Content="Theme" Click="OnCycleThemeClick" Padding="10,4" FontSize="12" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -219,7 +219,7 @@
                            TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                 <TextBlock Grid.Column="1"
-                           Text="Theme: System"
+                           Text="{Binding ThemeStatus}"
                            FontSize="11"
                            Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
             </Grid>

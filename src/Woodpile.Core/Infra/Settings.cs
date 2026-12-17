@@ -11,4 +11,6 @@ public sealed class Settings
     public string Layout { get; set; } = "Bottom";
 
     public string SidebarMode { get; set; } = "Pinned";
+
+    public string Theme { get; set; } = "System";
 }

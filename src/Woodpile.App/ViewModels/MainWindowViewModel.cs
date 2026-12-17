@@ -39,6 +39,12 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _sidebarMode = "Pinned";
 
+    [ObservableProperty]
+    private string _theme = "System";
+
+    [ObservableProperty]
+    private string _themeStatus = "Theme: System";
+
     public MainWindowViewModel()
         : this(new SettingsStore(AppPaths.ForCurrentProcess().SettingsPath))
     {
@@ -61,6 +67,8 @@ public partial class MainWindowViewModel : ViewModelBase
             var settings = _settingsStore.Load();
             Layout = NormalizeLayout(settings.Layout);
             SidebarMode = NormalizeSidebarMode(settings.SidebarMode);
+            Theme = NormalizeTheme(settings.Theme);
+            ThemeStatus = $"Theme: {Theme}";
 
             foreach (var path in settings.RecentRepositories)
             {
@@ -136,6 +144,22 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         SidebarMode = normalized;
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
+    public void SetTheme(string theme)
+    {
+        var normalized = NormalizeTheme(theme);
+        if (string.Equals(Theme, normalized, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        Theme = normalized;
+        ThemeStatus = $"Theme: {normalized}";
         if (!_suppressSave)
         {
             SaveSettings();
@@ -309,6 +333,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 RecentRepositories = RecentRepositories.ToList(),
                 Layout = Layout,
                 SidebarMode = SidebarMode,
+                Theme = Theme,
             };
             _settingsStore.Save(settings);
         }
@@ -329,6 +354,13 @@ public partial class MainWindowViewModel : ViewModelBase
             return path;
         }
     }
+
+    private static string NormalizeTheme(string? theme) => theme switch
+    {
+        "Light" => "Light",
+        "Dark" => "Dark",
+        _ => "System",
+    };
 
     private static string NormalizeSidebarMode(string? mode) => mode switch
     {
