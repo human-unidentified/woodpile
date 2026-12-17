@@ -96,6 +96,16 @@ public sealed class GitRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_WithOutputCallback_ReceivesOutput()
+    {
+        var chunks = new List<string>();
+        var result = await _runner.RunAsync(_tempDirectory, ["--version"], onOutput: chunks.Add);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains(chunks, chunk => chunk.Contains("git version", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public async Task StreamAsync_SplitsBySeparatorAndHandlesCyrillic()
     {
         await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);

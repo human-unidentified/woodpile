@@ -85,7 +85,8 @@ public sealed class BranchOps
         string repoPath,
         string oldName,
         string newName,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
     {
         if (string.IsNullOrWhiteSpace(newName))
         {
@@ -95,18 +96,21 @@ public sealed class BranchOps
         await _runner.RunAsync(
             repoPath,
             ["branch", "-m", oldName, newName],
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 
     public async Task DeleteAsync(
         string repoPath,
         string branchName,
         bool force = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
     {
         await _runner.RunAsync(
             repoPath,
             ["branch", force ? "-D" : "-d", branchName],
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 }

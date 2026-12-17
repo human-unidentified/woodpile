@@ -45,18 +45,20 @@ public sealed class RemoteOps
         return result.StandardOutput.Trim();
     }
 
-    public async Task FetchAsync(string repoPath, CancellationToken cancellationToken = default)
+    public async Task FetchAsync(string repoPath, CancellationToken cancellationToken = default, Action<string>? onOutput = null)
     {
         await _runner.RunAsync(
             repoPath,
             ["fetch", "--all", "--prune", "--progress"],
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 
     public async Task PullAsync(
         string repoPath,
         PullStrategy strategy,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
     {
         var arguments = strategy switch
         {
@@ -64,36 +66,40 @@ public sealed class RemoteOps
             PullStrategy.Rebase => new[] { "pull", "--rebase", "--progress" },
             _ => new[] { "pull", "--ff-only", "--progress" },
         };
-        await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken).ConfigureAwait(false);
+        await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
     }
 
     public async Task PushAsync(
         string repoPath,
         string? branchName = null,
         string? upstream = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
     {
         if (string.IsNullOrWhiteSpace(upstream) && !string.IsNullOrWhiteSpace(branchName))
         {
             await _runner.RunAsync(
                 repoPath,
                 ["push", "-u", "origin", branchName],
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken,
+                onOutput: onOutput).ConfigureAwait(false);
             return;
         }
 
         await _runner.RunAsync(
             repoPath,
             ["push", "--progress"],
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 
-    public async Task ForcePushWithLeaseAsync(string repoPath, CancellationToken cancellationToken = default)
+    public async Task ForcePushWithLeaseAsync(string repoPath, CancellationToken cancellationToken = default, Action<string>? onOutput = null)
     {
         await _runner.RunAsync(
             repoPath,
             ["push", "--force-with-lease", "--progress"],
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 
     public static string? ToWebUrl(string? remoteUrl)

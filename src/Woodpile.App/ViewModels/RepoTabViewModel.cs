@@ -351,66 +351,74 @@ public partial class RepoTabViewModel : ViewModelBase
         }
     }
 
-    public Task<string?> FetchAsync() => ExecuteAndRefreshAsync(() => new RemoteOps(Session.Runner).FetchAsync(RepoPath));
+    public Task<string?> FetchAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).FetchAsync(RepoPath, token, onOutput), cancellationToken);
 
-    public Task<string?> PullAsync(PullStrategy strategy) => ExecuteAndRefreshAsync(() => new RemoteOps(Session.Runner).PullAsync(RepoPath, strategy));
+    public Task<string?> PullAsync(PullStrategy strategy, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullAsync(RepoPath, strategy, token, onOutput), cancellationToken);
 
-    public Task<string?> PushAsync() => ExecuteAndRefreshAsync(() =>
-        new RemoteOps(Session.Runner).PushAsync(RepoPath, BranchName, Upstream));
+    public Task<string?> PushAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PushAsync(RepoPath, BranchName, Upstream, token, onOutput), cancellationToken);
 
-    public Task<string?> PushBranchAsync(string branchName) => ExecuteAndRefreshAsync(() =>
-        new RemoteOps(Session.Runner).PushAsync(RepoPath, branchName, upstream: null));
+    public Task<string?> PushBranchAsync(string branchName, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PushAsync(RepoPath, branchName, upstream: null, cancellationToken: token, onOutput: onOutput), cancellationToken);
 
-    public Task<string?> MergeBranchAsync(string branchName, bool noFastForward = false) => ExecuteAndRefreshAsync(async () =>
-    {
-        await new MergeOps(Session.Runner).MergeAsync(RepoPath, branchName, noFastForward);
-        await RefreshInfoAsync();
-    });
-
-    public Task<string?> DeleteBranchAsync(string branchName, bool force = false) => ExecuteAndRefreshAsync(() =>
-        new BranchOps(Session.Runner).DeleteAsync(RepoPath, branchName, force));
-
-    public Task<string?> RenameBranchAsync(string oldName, string newName) => ExecuteAndRefreshAsync(() =>
-        new BranchOps(Session.Runner).RenameAsync(RepoPath, oldName, newName));
-
-    public Task<string?> AbortOperationAsync() => ExecuteAndRefreshAsync(() =>
-        new MergeOps(Session.Runner).AbortAsync(RepoPath, _repoState));
-
-    public Task<string?> ContinueOperationAsync() => ExecuteAndRefreshAsync(() =>
-        new MergeOps(Session.Runner).ContinueAsync(RepoPath, _repoState));
-
-    public Task<string?> ResolveConflictAsync(string path, string action) => ExecuteAndRefreshAsync(() =>
-    {
-        var operations = new MergeOps(Session.Runner);
-        return action switch
+    public Task<string?> MergeBranchAsync(string branchName, bool noFastForward = false, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(async token =>
         {
-            "ours" => operations.TakeOursAsync(RepoPath, path),
-            "theirs" => operations.TakeTheirsAsync(RepoPath, path),
-            _ => operations.MarkResolvedAsync(RepoPath, path),
-        };
-    });
+            await new MergeOps(Session.Runner).MergeAsync(RepoPath, branchName, noFastForward, token, onOutput);
+            await RefreshInfoAsync(token);
+        }, cancellationToken);
 
-    public Task<string?> CherryPickAsync(string sha) => ExecuteAndRefreshAsync(() =>
-        new MergeOps(Session.Runner).CherryPickAsync(RepoPath, sha));
+    public Task<string?> DeleteBranchAsync(string branchName, bool force = false, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new BranchOps(Session.Runner).DeleteAsync(RepoPath, branchName, force, token, onOutput), cancellationToken);
 
-    public Task<string?> RevertAsync(string sha) => ExecuteAndRefreshAsync(() =>
-        new MergeOps(Session.Runner).RevertAsync(RepoPath, sha));
+    public Task<string?> RenameBranchAsync(string oldName, string newName, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new BranchOps(Session.Runner).RenameAsync(RepoPath, oldName, newName, token, onOutput), cancellationToken);
 
-    public Task<string?> ResetAsync(string sha, ResetMode mode) => ExecuteAndRefreshAsync(() =>
-        new MergeOps(Session.Runner).ResetAsync(RepoPath, sha, mode));
+    public Task<string?> AbortOperationAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).AbortAsync(RepoPath, _repoState, token, onOutput), cancellationToken);
 
-    public Task<string?> CheckoutDetachedAsync(string sha) => ExecuteAndRefreshAsync(() =>
-        new MergeOps(Session.Runner).CheckoutDetachedAsync(RepoPath, sha));
+    public Task<string?> ContinueOperationAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).ContinueAsync(RepoPath, _repoState, token, onOutput), cancellationToken);
 
-    private async Task<string?> ExecuteAndRefreshAsync(Func<Task> action)
+    public Task<string?> ResolveConflictAsync(string path, string action, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token =>
+        {
+            var operations = new MergeOps(Session.Runner);
+            return action switch
+            {
+                "ours" => operations.TakeOursAsync(RepoPath, path, token),
+                "theirs" => operations.TakeTheirsAsync(RepoPath, path, token),
+                _ => operations.MarkResolvedAsync(RepoPath, path, token),
+            };
+        }, cancellationToken);
+
+    public Task<string?> CherryPickAsync(string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).CherryPickAsync(RepoPath, sha, token), cancellationToken);
+
+    public Task<string?> RevertAsync(string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).RevertAsync(RepoPath, sha, token), cancellationToken);
+
+    public Task<string?> ResetAsync(string sha, ResetMode mode, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).ResetAsync(RepoPath, sha, mode, token), cancellationToken);
+
+    public Task<string?> CheckoutDetachedAsync(string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).CheckoutDetachedAsync(RepoPath, sha, token), cancellationToken);
+
+    private async Task<string?> ExecuteAndRefreshAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
     {
         try
         {
-            await action();
-            await RefreshInfoAsync();
+            await action(cancellationToken);
+            await RefreshInfoAsync(cancellationToken);
             CancelHistoryLoad();
             _ = LoadHistoryAsync();
             return null;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (GitException exception)
         {

@@ -28,7 +28,8 @@ public sealed class GitRunner
         string repoPath,
         IReadOnlyList<string> arguments,
         GitOptions? options = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
     {
         options ??= GitOptions.Default;
         var fullArguments = BuildArguments(arguments);
@@ -46,8 +47,12 @@ public sealed class GitRunner
 
         try
         {
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+            var stdoutTask = onOutput is null
+                ? process.StandardOutput.ReadToEndAsync(cancellationToken)
+                : ReadWithOutputAsync(process.StandardOutput, onOutput, cancellationToken);
+            var stderrTask = onOutput is null
+                ? process.StandardError.ReadToEndAsync(cancellationToken)
+                : ReadWithOutputAsync(process.StandardError, onOutput, cancellationToken);
 
             if (options.StandardInput is not null)
             {
@@ -240,6 +245,23 @@ public sealed class GitRunner
         }
 
         return psi;
+    }
+
+    private static async Task<string> ReadWithOutputAsync(
+        StreamReader reader,
+        Action<string> onOutput,
+        CancellationToken cancellationToken)
+    {
+        var buffer = new char[2048];
+        var builder = new StringBuilder();
+        int read;
+        while ((read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            builder.Append(buffer, 0, read);
+            onOutput(new string(buffer, 0, read));
+        }
+
+        return builder.ToString();
     }
 
     private static void TryKill(Process process)
