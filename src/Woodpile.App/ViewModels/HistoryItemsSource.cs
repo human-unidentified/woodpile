@@ -11,11 +11,16 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
     private readonly CompactCommitStore _store;
     private readonly List<GraphRow> _graphRows = new();
     private readonly string? _headSha;
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<RefBadge>> _labelsBySha;
 
-    public HistoryItemsSource(CompactCommitStore store, string? headSha)
+    public HistoryItemsSource(
+        CompactCommitStore store,
+        string? headSha,
+        IReadOnlyDictionary<string, IReadOnlyList<RefBadge>> labelsBySha)
     {
         _store = store;
         _headSha = headSha;
+        _labelsBySha = labelsBySha;
     }
 
     public event NotifyCollectionChangedEventHandler? CollectionChanged;
@@ -40,16 +45,19 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
             }
 
             var graph = index < _graphRows.Count ? _graphRows[index] : null;
-            var isHead = _headSha is not null && string.Equals(_store.GetSha(index), _headSha, StringComparison.OrdinalIgnoreCase);
+            var sha = _store.GetSha(index);
+            var isHead = _headSha is not null && string.Equals(sha, _headSha, StringComparison.OrdinalIgnoreCase);
+            var labels = _labelsBySha.TryGetValue(sha, out var found) ? found : [];
 
             return new HistoryRow(
                 _store.GetSubject(index),
                 _store.GetAuthor(index),
                 RelativeDateFormatter.Format(_store.GetDate(index), DateTimeOffset.Now),
-                _store.GetSha(index),
+                sha,
                 _store.GetShortSha(index, 7),
                 graph,
-                isHead);
+                isHead,
+                labels);
         }
         set => throw new NotSupportedException();
     }

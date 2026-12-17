@@ -32,6 +32,14 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public string RepoPath => Session.RepoPath;
 
+    public bool ShowAllBranches { get; private set; }
+
+    public Task SetHistoryScopeAsync(bool showAllBranches)
+    {
+        ShowAllBranches = showAllBranches;
+        return LoadHistoryAsync();
+    }
+
     public ObservableCollection<CommitFileItem> CommitFiles { get; } = [];
 
     public ObservableCollection<BranchItem> Branches { get; } = [];
@@ -93,8 +101,12 @@ public partial class RepoTabViewModel : ViewModelBase
         var store = new CompactCommitStore();
         try
         {
-            var head = await TryReadHeadAsync(token).ConfigureAwait(false);
-            var source = new HistoryItemsSource(store, head?.Sha);
+            var headTask = TryReadHeadAsync(token);
+            var refsTask = TryReadRefsAsync(token);
+            var head = await headTask.ConfigureAwait(false);
+            var refs = await refsTask.ConfigureAwait(false);
+            var labelsBySha = BuildRefLabels(refs, head);
+            var source = new HistoryItemsSource(store, head?.Sha, labelsBySha);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (!token.IsCancellationRequested)
@@ -354,6 +366,80 @@ public partial class RepoTabViewModel : ViewModelBase
         {
             return null;
         }
+    }
+
+    private async Task<IReadOnlyList<RefInfo>> TryReadRefsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await Session.ReadRefsAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (GitException)
+        {
+            return [];
+        }
+    }
+
+    private static IReadOnlyDictionary<string, IReadOnlyList<RefBadge>> BuildRefLabels(
+        IReadOnlyList<RefInfo> refs,
+        HeadInfo? head)
+    {
+        var map = new Dictionary<string, List<RefBadge>>(StringComparer.OrdinalIgnoreCase);
+
+        void Add(string sha, RefBadge badge)
+        {
+            if (!map.TryGetValue(sha, out var list))
+            {
+                list = [];
+                map[sha] = list;
+            }
+
+            if (!list.Contains(badge))
+            {
+                list.Add(badge);
+            }
+        }
+
+        var currentBranch = head is { IsDetached: false } ? head.Branch : null;
+
+        foreach (var reference in refs)
+        {
+            if (reference.Kind == RefKind.LocalBranch)
+            {
+                if (reference.IsCurrent || string.Equals(reference.Name, currentBranch, StringComparison.Ordinal))
+                {
+                    Add(reference.TargetSha, new RefBadge($"HEAD → {reference.Name}", RefBadgeKind.Head));
+                }
+                else
+                {
+                    Add(reference.TargetSha, new RefBadge(reference.Name, RefBadgeKind.LocalBranch));
+                }
+            }
+            else if (reference.Kind == RefKind.RemoteBranch)
+            {
+                if (reference.Name.EndsWith("/HEAD", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                Add(reference.TargetSha, new RefBadge(reference.Name, RefBadgeKind.RemoteBranch));
+            }
+            else if (reference.Kind == RefKind.Tag)
+            {
+                Add(reference.TargetSha, new RefBadge(reference.Name, RefBadgeKind.Tag));
+            }
+        }
+
+        var result = new Dictionary<string, IReadOnlyList<RefBadge>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in map)
+        {
+            result[pair.Key] = pair.Value
+                .OrderBy(badge => (int)badge.Kind)
+                .ThenBy(badge => badge.Text, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+
+        return result;
     }
 
     private static char StatusLetter(FileChangeStatus status) => status switch

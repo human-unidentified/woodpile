@@ -290,11 +290,37 @@
                                             <controls:CommitGraphControl Grid.Column="0"
                                                                          Graph="{Binding Graph}"
                                                                          IsHead="{Binding IsHead}" />
-                                            <TextBlock Grid.Column="1"
-                                                       Text="{Binding Subject}"
-                                                       FontSize="13"
+                                            <DockPanel Grid.Column="1"
                                                        VerticalAlignment="Center"
-                                                       TextTrimming="CharacterEllipsis" />
+                                                       LastChildFill="True">
+                                                <ItemsControl DockPanel.Dock="Left"
+                                                              ItemsSource="{Binding Labels}"
+                                                              VerticalAlignment="Center">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Horizontal" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:RefBadge">
+                                                            <Border Background="{Binding Background}"
+                                                                    BorderBrush="{Binding BorderBrush}"
+                                                                    BorderThickness="{Binding BorderThickness}"
+                                                                    CornerRadius="3"
+                                                                    Padding="4,1"
+                                                                    Margin="0,0,4,0">
+                                                                <TextBlock Text="{Binding Text}"
+                                                                           Foreground="{Binding Foreground}"
+                                                                           FontSize="10" />
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <TextBlock Text="{Binding Subject}"
+                                                           FontSize="13"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
                                             <TextBlock Grid.Column="2"
                                                        Text="{Binding Author}"
                                                        FontSize="12"

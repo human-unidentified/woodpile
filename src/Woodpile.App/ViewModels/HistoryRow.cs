@@ -9,4 +9,5 @@ public sealed record HistoryRow(
     string Sha,
     string ShortSha,
     GraphRow? Graph,
-    bool IsHead);
+    bool IsHead,
+    IReadOnlyList<RefBadge> Labels);
