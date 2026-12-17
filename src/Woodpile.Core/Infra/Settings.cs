@@ -13,4 +13,14 @@ public sealed class Settings
     public string SidebarMode { get; set; } = "Pinned";
 
     public string Theme { get; set; } = "System";
+
+    public double SidebarWidth { get; set; } = 260;
+
+    public double HistoryHeight { get; set; } = 220;
+
+    public double FilesWidth { get; set; } = 320;
+
+    public double RightDetailsWidth { get; set; } = 380;
+
+    public double RightFilesHeight { get; set; } = 170;
 }

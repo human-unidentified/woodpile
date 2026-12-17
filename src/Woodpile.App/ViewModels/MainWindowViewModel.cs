@@ -45,6 +45,21 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _themeStatus = "Theme: System";
 
+    [ObservableProperty]
+    private double _sidebarWidth = 260;
+
+    [ObservableProperty]
+    private double _historyHeight = 220;
+
+    [ObservableProperty]
+    private double _filesWidth = 320;
+
+    [ObservableProperty]
+    private double _rightDetailsWidth = 380;
+
+    [ObservableProperty]
+    private double _rightFilesHeight = 170;
+
     public MainWindowViewModel()
         : this(new SettingsStore(AppPaths.ForCurrentProcess().SettingsPath))
     {
@@ -69,6 +84,11 @@ public partial class MainWindowViewModel : ViewModelBase
             SidebarMode = NormalizeSidebarMode(settings.SidebarMode);
             Theme = NormalizeTheme(settings.Theme);
             ThemeStatus = $"Theme: {Theme}";
+            SidebarWidth = settings.SidebarWidth > 80 ? settings.SidebarWidth : 260;
+            HistoryHeight = settings.HistoryHeight > 80 ? settings.HistoryHeight : 220;
+            FilesWidth = settings.FilesWidth > 80 ? settings.FilesWidth : 320;
+            RightDetailsWidth = settings.RightDetailsWidth > 120 ? settings.RightDetailsWidth : 380;
+            RightFilesHeight = settings.RightFilesHeight > 60 ? settings.RightFilesHeight : 170;
 
             foreach (var path in settings.RecentRepositories)
             {
@@ -160,6 +180,24 @@ public partial class MainWindowViewModel : ViewModelBase
 
         Theme = normalized;
         ThemeStatus = $"Theme: {normalized}";
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
+    public void SaveLayoutSizes(
+        double sidebarWidth,
+        double historyHeight,
+        double filesWidth,
+        double rightDetailsWidth,
+        double rightFilesHeight)
+    {
+        SidebarWidth = Math.Max(120, sidebarWidth);
+        HistoryHeight = Math.Max(80, historyHeight);
+        FilesWidth = Math.Max(120, filesWidth);
+        RightDetailsWidth = Math.Max(180, rightDetailsWidth);
+        RightFilesHeight = Math.Max(80, rightFilesHeight);
         if (!_suppressSave)
         {
             SaveSettings();
@@ -334,6 +372,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 Layout = Layout,
                 SidebarMode = SidebarMode,
                 Theme = Theme,
+                SidebarWidth = SidebarWidth,
+                HistoryHeight = HistoryHeight,
+                FilesWidth = FilesWidth,
+                RightDetailsWidth = RightDetailsWidth,
+                RightFilesHeight = RightFilesHeight,
             };
             _settingsStore.Save(settings);
         }

@@ -16,6 +16,7 @@ public sealed partial class MainWindow : Window
 {
     private string _currentLayout = "Bottom";
     private bool _offDetailsOpen;
+    private bool _sidebarOverlayOpen;
 
     public MainWindow()
     {
@@ -31,6 +32,47 @@ public sealed partial class MainWindow : Window
                 ApplyTheme(viewModel.Theme);
             }
         };
+        Closing += (_, _) => SaveLayoutSizes();
+    }
+
+    private void SaveLayoutSizes()
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var sidebarWidth = viewModel.SidebarWidth;
+        if (viewModel.SidebarMode == "Pinned" && SidebarBorder.IsVisible && SidebarBorder.Bounds.Width > 80)
+        {
+            sidebarWidth = SidebarBorder.Bounds.Width;
+        }
+
+        var historyHeight = viewModel.HistoryHeight;
+        if (_currentLayout == "Bottom" && MainContentGrid.RowDefinitions.Count >= 3)
+        {
+            historyHeight = MainContentGrid.RowDefinitions[2].ActualHeight;
+        }
+
+        var filesWidth = viewModel.FilesWidth;
+        if (_currentLayout != "Right" && DetailsInnerGrid.ColumnDefinitions.Count >= 3 && FilesBorder.Bounds.Width > 80)
+        {
+            filesWidth = FilesBorder.Bounds.Width;
+        }
+
+        var rightDetailsWidth = viewModel.RightDetailsWidth;
+        if (_currentLayout == "Right" && MainContentGrid.ColumnDefinitions.Count >= 3)
+        {
+            rightDetailsWidth = MainContentGrid.ColumnDefinitions[2].ActualWidth;
+        }
+
+        var rightFilesHeight = viewModel.RightFilesHeight;
+        if (_currentLayout == "Right" && DetailsInnerGrid.RowDefinitions.Count >= 3)
+        {
+            rightFilesHeight = DetailsInnerGrid.RowDefinitions[0].ActualHeight;
+        }
+
+        viewModel.SaveLayoutSizes(sidebarWidth, historyHeight, filesWidth, rightDetailsWidth, rightFilesHeight);
     }
 
     private void OnCycleThemeClick(object? sender, RoutedEventArgs e)
@@ -80,23 +122,88 @@ public sealed partial class MainWindow : Window
         ApplySidebarMode(viewModel.SidebarMode);
     }
 
+    private void OnSidebarRevealClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        _sidebarOverlayOpen = !_sidebarOverlayOpen;
+        ApplySidebarMode(viewModel.SidebarMode);
+    }
+
+    private void OnSidebarHoverEdgeEntered(object? sender, PointerEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.SidebarMode == "AutoHide")
+        {
+            _sidebarOverlayOpen = true;
+            ApplySidebarMode(viewModel.SidebarMode);
+        }
+    }
+
+    private void OnSidebarBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            _sidebarOverlayOpen = false;
+            ApplySidebarMode(viewModel.SidebarMode);
+        }
+    }
+
     private void ApplySidebarMode(string mode)
     {
         if (mode == "Pinned")
         {
-            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions("260,Auto,*");
+            _sidebarOverlayOpen = false;
+            var sidebarWidth = (DataContext as MainWindowViewModel)?.SidebarWidth ?? 260;
+            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions($"{sidebarWidth.ToString(System.Globalization.CultureInfo.InvariantCulture)},Auto,*");
             SidebarBorder.IsVisible = true;
-            SidebarSplitter.IsVisible = true;
+            SidebarBorder.Width = double.NaN;
+            SidebarBorder.HorizontalAlignment = HorizontalAlignment.Stretch;
+            SidebarBorder.ZIndex = 0;
             Grid.SetColumn(SidebarBorder, 0);
+            Grid.SetColumnSpan(SidebarBorder, 1);
+            SidebarSplitter.IsVisible = true;
             Grid.SetColumn(SidebarSplitter, 1);
+            Grid.SetColumn(MainContentGrid, 2);
+            SidebarRevealButton.IsVisible = false;
+            SidebarHoverEdge.IsVisible = false;
+            SidebarOverlayBackdrop.IsVisible = false;
+            return;
+        }
+
+        if (mode == "Collapsed")
+        {
+            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions("40,Auto,*");
             Grid.SetColumn(MainContentGrid, 2);
         }
         else
         {
             WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions("*");
-            SidebarBorder.IsVisible = false;
-            SidebarSplitter.IsVisible = false;
             Grid.SetColumn(MainContentGrid, 0);
+        }
+
+        SidebarSplitter.IsVisible = false;
+        SidebarRevealButton.IsVisible = true;
+        Grid.SetColumn(SidebarRevealButton, 0);
+        SidebarHoverEdge.IsVisible = mode == "AutoHide";
+
+        if (_sidebarOverlayOpen)
+        {
+            SidebarBorder.IsVisible = true;
+            SidebarBorder.Width = 260;
+            SidebarBorder.HorizontalAlignment = HorizontalAlignment.Left;
+            SidebarBorder.ZIndex = 5;
+            Grid.SetColumn(SidebarBorder, 0);
+            Grid.SetColumnSpan(SidebarBorder, mode == "Collapsed" ? 3 : 1);
+            SidebarOverlayBackdrop.IsVisible = true;
+        }
+        else
+        {
+            SidebarBorder.IsVisible = false;
+            SidebarBorder.ZIndex = 0;
+            SidebarOverlayBackdrop.IsVisible = false;
         }
     }
 
@@ -186,6 +293,14 @@ public sealed partial class MainWindow : Window
             }
         }
 
+        if (e.Key == Key.Escape && _sidebarOverlayOpen)
+        {
+            _sidebarOverlayOpen = false;
+            ApplySidebarMode(viewModel.SidebarMode);
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Escape && _currentLayout == "Off" && _offDetailsOpen)
         {
             _offDetailsOpen = false;
@@ -225,10 +340,13 @@ public sealed partial class MainWindow : Window
         HistoryList.ItemTemplate = (IDataTemplate?)Resources[
             layout == "Right" ? "HistoryRowCompactTemplate" : "HistoryRowSingleTemplate"];
 
+        var sizes = DataContext as MainWindowViewModel;
+        var historyHeight = (sizes?.HistoryHeight ?? 220).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var rightDetailsWidth = (sizes?.RightDetailsWidth ?? 380).ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (layout == "Bottom")
         {
             _offDetailsOpen = false;
-            MainContentGrid.RowDefinitions = new RowDefinitions("*,Auto,220");
+            MainContentGrid.RowDefinitions = new RowDefinitions($"*,Auto,{historyHeight}");
             MainContentGrid.ColumnDefinitions = new ColumnDefinitions("*");
             Grid.SetRow(HistoryGrid, 0);
             Grid.SetColumn(HistoryGrid, 0);
@@ -247,7 +365,7 @@ public sealed partial class MainWindow : Window
         {
             _offDetailsOpen = false;
             MainContentGrid.RowDefinitions = new RowDefinitions("*");
-            MainContentGrid.ColumnDefinitions = new ColumnDefinitions("*,Auto,380");
+            MainContentGrid.ColumnDefinitions = new ColumnDefinitions($"*,Auto,{rightDetailsWidth}");
             Grid.SetRow(HistoryGrid, 0);
             Grid.SetColumn(HistoryGrid, 0);
             HistoryDetailsSplitter.IsVisible = true;
@@ -288,9 +406,11 @@ public sealed partial class MainWindow : Window
 
     private void ConfigureDetails(bool horizontalSplit)
     {
+        var sizes = DataContext as MainWindowViewModel;
         if (horizontalSplit)
         {
-            DetailsInnerGrid.RowDefinitions = new RowDefinitions("170,Auto,*");
+            var rightFilesHeight = (sizes?.RightFilesHeight ?? 170).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            DetailsInnerGrid.RowDefinitions = new RowDefinitions($"{rightFilesHeight},Auto,*");
             DetailsInnerGrid.ColumnDefinitions = new ColumnDefinitions("*");
             Grid.SetRow(FilesBorder, 0);
             Grid.SetColumn(FilesBorder, 0);
@@ -305,8 +425,9 @@ public sealed partial class MainWindow : Window
         }
         else
         {
+            var filesWidth = (sizes?.FilesWidth ?? 320).ToString(System.Globalization.CultureInfo.InvariantCulture);
             DetailsInnerGrid.RowDefinitions = new RowDefinitions("*");
-            DetailsInnerGrid.ColumnDefinitions = new ColumnDefinitions("320,Auto,*");
+            DetailsInnerGrid.ColumnDefinitions = new ColumnDefinitions($"{filesWidth},Auto,*");
             Grid.SetRow(FilesBorder, 0);
             Grid.SetColumn(FilesBorder, 0);
             FilesBorder.BorderThickness = new Thickness(0, 0, 1, 0);
@@ -418,25 +539,23 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var flyout = new MenuFlyout();
+        var entries = new List<BranchPickEntry>();
         foreach (var branch in tab.Branches)
         {
-            var name = branch.Name;
-            var item = new MenuItem { Header = branch.Label };
-            item.Click += async (_, _) =>
+            if (branch.IsCurrent || string.IsNullOrEmpty(branch.Name))
             {
-                if (branch.IsCurrent)
-                {
-                    return;
-                }
+                continue;
+            }
 
+            var name = branch.Name;
+            entries.Add(new BranchPickEntry(branch.Label.Trim(), async () =>
+            {
                 var error = await viewModel.CheckoutBranchAsync(tab, name);
                 if (!string.IsNullOrEmpty(error))
                 {
                     viewModel.StatusMessage = error;
                 }
-            };
-            flyout.Items.Add(item);
+            }));
         }
 
         foreach (var remote in tab.RemoteBranches)
@@ -447,20 +566,62 @@ public sealed partial class MainWindow : Window
             }
 
             var sha = remote.Sha;
-            var item = new MenuItem { Header = remote.Label.Trim() };
-            item.Click += async (_, _) => await tab.SelectCommitByShaAsync(sha);
-            flyout.Items.Add(item);
+            entries.Add(new BranchPickEntry($"Remote: {remote.Label.Trim()}", async () => await tab.SelectCommitByShaAsync(sha)));
         }
 
-        flyout.Items.Add(new Separator());
-        var newBranchItem = new MenuItem { Header = "New branch..." };
-        newBranchItem.Click += async (_, _) => await OpenCreateBranchDialogAsync(viewModel, tab);
-        flyout.Items.Add(newBranchItem);
-        var newWorktreeItem = new MenuItem { Header = "New worktree..." };
-        newWorktreeItem.Click += (_, _) => viewModel.StatusMessage = "Worktree creation arrives in M5.";
-        flyout.Items.Add(newWorktreeItem);
+        entries.Add(new BranchPickEntry("New branch...", async () => await OpenCreateBranchDialogAsync(viewModel, tab)));
+        entries.Add(new BranchPickEntry("New worktree...", () =>
+        {
+            viewModel.StatusMessage = "Worktree creation arrives in M5.";
+            return Task.CompletedTask;
+        }));
+
+        var searchBox = new TextBox
+        {
+            PlaceholderText = "Search branches...",
+            Margin = new Thickness(0, 0, 0, 6),
+        };
+        var listBox = new ListBox { MaxHeight = 300, MinWidth = 320 };
+        var flyout = new Flyout
+        {
+            Content = new StackPanel
+            {
+                Children = { searchBox, listBox },
+            },
+        };
+
+        void Refresh(string? filter)
+        {
+            var text = filter?.Trim() ?? string.Empty;
+            listBox.ItemsSource = entries
+                .Where(entry => text.Length == 0 || entry.Display.Contains(text, StringComparison.OrdinalIgnoreCase))
+                .Select(entry => entry.Display)
+                .ToList();
+        }
+
+        searchBox.TextChanged += (_, _) => Refresh(searchBox.Text);
+        listBox.SelectionChanged += async (_, _) =>
+        {
+            if (listBox.SelectedItem is not string display)
+            {
+                return;
+            }
+
+            var entry = entries.FirstOrDefault(candidate => candidate.Display == display);
+            if (entry is null)
+            {
+                return;
+            }
+
+            flyout.Hide();
+            await entry.Action();
+        };
+
+        Refresh(string.Empty);
         flyout.ShowAt(button);
     }
+
+    private sealed record BranchPickEntry(string Display, Func<Task> Action);
 
     private async Task OpenCreateBranchDialogAsync(MainWindowViewModel viewModel, RepoTabViewModel tab)
     {

@@ -301,6 +301,33 @@
 
                 <!-- Workspace -->
                 <Grid x:Name="WorkspaceGrid" ColumnDefinitions="260,Auto,*" IsVisible="{Binding HasActiveTab}">
+                    <Border x:Name="SidebarHoverEdge"
+                            Grid.Column="0"
+                            Width="6"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Stretch"
+                            Background="Transparent"
+                            IsVisible="False"
+                            ZIndex="3"
+                            PointerEntered="OnSidebarHoverEdgeEntered" />
+                    <Button x:Name="SidebarRevealButton"
+                            Grid.Column="0"
+                            Content="☰"
+                            Width="32"
+                            Height="32"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Top"
+                            Margin="0,8,0,0"
+                            ZIndex="3"
+                            IsVisible="False"
+                            Click="OnSidebarRevealClick" />
+                    <Border x:Name="SidebarOverlayBackdrop"
+                            Grid.Column="0"
+                            Grid.ColumnSpan="3"
+                            Background="#33000000"
+                            IsVisible="False"
+                            ZIndex="4"
+                            PointerPressed="OnSidebarBackdropPressed" />
 
                     <!-- Sidebar -->
                     <Border x:Name="SidebarBorder"
