@@ -170,7 +170,7 @@
             <Grid Grid.Row="1">
 
                 <!-- Workspace -->
-                <Grid ColumnDefinitions="260,*" IsVisible="{Binding HasActiveTab}">
+                <Grid ColumnDefinitions="260,Auto,*" IsVisible="{Binding HasActiveTab}">
 
                     <!-- Sidebar -->
                     <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
@@ -233,8 +233,13 @@
                         </ScrollViewer>
                     </Border>
 
+                    <GridSplitter Grid.Column="1"
+                                  Width="4"
+                                  ResizeDirection="Columns"
+                                  Background="Transparent" />
+
                     <!-- Main content -->
-                    <Grid Grid.Column="1" RowDefinitions="*,220">
+                    <Grid Grid.Column="2" RowDefinitions="*,Auto,220">
                         <Grid RowDefinitions="Auto,Auto,*" Margin="12,12,12,8">
                             <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -311,10 +316,15 @@
                             </ListBox>
                         </Grid>
 
-                        <Border Grid.Row="1"
+                        <GridSplitter Grid.Row="1"
+                                      Height="4"
+                                      ResizeDirection="Rows"
+                                      Background="Transparent" />
+
+                        <Border Grid.Row="2"
                                 BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
                                 BorderThickness="0,1,0,0">
-                            <Grid ColumnDefinitions="320,*">
+                            <Grid ColumnDefinitions="320,Auto,*">
                                 <Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
                                         BorderThickness="0,0,1,0"
                                         Padding="10">
@@ -370,7 +380,12 @@
                                         </ListBox>
                                     </Grid>
                                 </Border>
-                                <Grid Grid.Column="1" RowDefinitions="Auto,*">
+                                <GridSplitter Grid.Column="1"
+                                              Width="4"
+                                              ResizeDirection="Columns"
+                                              Background="Transparent" />
+
+                                <Grid Grid.Column="2" RowDefinitions="Auto,*">
                                     <TextBlock Grid.Row="0"
                                                Text="{Binding ActiveTab.DiffHeader}"
                                                Padding="10,6"
