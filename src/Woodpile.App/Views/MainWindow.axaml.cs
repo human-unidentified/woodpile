@@ -1125,7 +1125,7 @@ public sealed partial class MainWindow : Window
                 .ShowDialog<bool>(this);
             return ok ? await tab.ResetAsync(commit.Sha, ResetMode.Hard, null, token) : null;
         });
-        flyout.ShowAt(control);
+        flyout.ShowAt(control, showAtPointer: true);
     }
 
     private async void OnRemoteClick(object? sender, RoutedEventArgs e)
