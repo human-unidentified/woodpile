@@ -186,6 +186,7 @@
                 BorderThickness="0,0,0,1">
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button Content="Remote" Click="OnRemoteClick" Padding="10,4" FontSize="12" ToolTip.Tip="Open remote repository in browser" />
                     <Button Content="Fetch" Padding="10,4" FontSize="12" />
                     <Button Content="Pull" Padding="10,4" FontSize="12" />
                     <Button Content="Push" Padding="10,4" FontSize="12" />

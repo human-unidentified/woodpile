@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -369,6 +370,32 @@ public sealed partial class MainWindow : Window
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
             await tab.SetHistoryScopeAsync(true);
+        }
+    }
+
+    private async void OnRemoteClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        try
+        {
+            var remoteUrl = await new Woodpile.Core.Ops.RemoteOps(tab.Session.Runner).ReadRemoteUrlAsync(tab.RepoPath);
+            var webUrl = Woodpile.Core.Ops.RemoteOps.ToWebUrl(remoteUrl);
+            if (string.IsNullOrEmpty(webUrl))
+            {
+                viewModel.StatusMessage = "No web remote URL found for this repository.";
+                return;
+            }
+
+            Process.Start(new ProcessStartInfo(webUrl) { UseShellExecute = true });
+            viewModel.StatusMessage = $"Opened remote: {webUrl}";
+        }
+        catch (Woodpile.Core.Git.GitException exception)
+        {
+            viewModel.StatusMessage = $"Failed to read remote: {exception.StandardError.Trim()}";
         }
     }
 
