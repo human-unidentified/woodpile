@@ -1,13 +1,14 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Woodpile.App.ViewModels"
+        xmlns:controls="using:Woodpile.App.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="720"
+        mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="640"
         x:Class="Woodpile.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Width="1200" Height="720"
+        Width="900" Height="640"
         Title="Woodpile">
 
     <Design.DataContext>
@@ -16,45 +17,40 @@
 
     <DockPanel Margin="16">
         <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
-            <TextBlock Text="Woodpile — history spike" FontSize="18" FontWeight="SemiBold" />
-            <TextBlock Text="{Binding Status}" FontSize="13" />
-            <TextBlock Text="{Binding Metrics}"
+            <TextBlock Text="Commit graph prototype" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Status}"
                        FontSize="12"
-                       TextWrapping="Wrap"
                        Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
         </StackPanel>
 
-        <ListBox ItemsSource="{Binding HistoryItems}"
+        <ListBox ItemsSource="{Binding Rows}"
                  Background="Transparent"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="MinHeight" Value="0" />
+                </Style>
+            </ListBox.Styles>
             <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
                     <VirtualizingStackPanel />
                 </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:HistoryRow">
-                    <Grid ColumnDefinitions="*,180,150,90" Margin="4,2">
-                        <TextBlock Grid.Column="0"
-                                   Text="{Binding Subject}"
-                                   FontSize="13"
-                                   VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" />
+                <DataTemplate x:DataType="vm:GraphRow">
+                    <Grid ColumnDefinitions="88,*" Height="24">
+                        <controls:CommitGraphControl Grid.Column="0"
+                                                     Width="88"
+                                                     Height="24"
+                                                     Lane="{Binding Lane}"
+                                                     ActiveLanes="{Binding ActiveLanes}" />
                         <TextBlock Grid.Column="1"
-                                   Text="{Binding Author}"
+                                   Text="{Binding Label}"
                                    FontSize="13"
                                    VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Column="2"
-                                   Text="{Binding Date}"
-                                   FontSize="12"
-                                   VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="3"
-                                   Text="{Binding ShortSha}"
-                                   FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
-                                   FontSize="12"
-                                   HorizontalAlignment="Right"
-                                   VerticalAlignment="Center" />
                     </Grid>
                 </DataTemplate>
             </ListBox.ItemTemplate>
