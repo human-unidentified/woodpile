@@ -47,8 +47,20 @@
 
         <Border Height="1" Background="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
 
+        <StackPanel Spacing="8">
+            <TextBlock Text="Тема" FontSize="14" FontWeight="SemiBold" />
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <RadioButton x:Name="SystemThemeButton" GroupName="Theme" Content="Системная" IsChecked="True" Click="OnThemeChanged" />
+                <RadioButton x:Name="LightThemeButton" GroupName="Theme" Content="Светлая" Click="OnThemeChanged" />
+                <RadioButton x:Name="DarkThemeButton" GroupName="Theme" Content="Тёмная" Click="OnThemeChanged" />
+            </StackPanel>
+        </StackPanel>
+
         <StackPanel Orientation="Horizontal" Spacing="12">
-            <Button Content="Проверить" Command="{Binding ClickCommand}" />
+            <Button Content="Проверить"
+                    Command="{Binding ClickCommand}"
+                    Background="{DynamicResource WoodpileAccentBrush}"
+                    Foreground="{DynamicResource WoodpileAccentForegroundBrush}" />
             <TextBlock Text="{Binding ButtonStatus}" VerticalAlignment="Center" />
         </StackPanel>
     </StackPanel>
