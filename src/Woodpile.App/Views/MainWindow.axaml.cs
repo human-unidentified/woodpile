@@ -1,7 +1,5 @@
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
-using Avalonia.Styling;
+using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
@@ -10,27 +8,13 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Opened += (_, _) => Title = $"Woodpile — {Program.StartupWatch.ElapsedMilliseconds} ms";
-    }
-
-    private void OnThemeChanged(object? sender, RoutedEventArgs e)
-    {
-        if (Application.Current is not App app)
+        Opened += async (_, _) =>
         {
-            return;
-        }
-
-        if (LightThemeButton.IsChecked == true)
-        {
-            app.SetTheme(ThemeVariant.Light);
-        }
-        else if (DarkThemeButton.IsChecked == true)
-        {
-            app.SetTheme(ThemeVariant.Dark);
-        }
-        else
-        {
-            app.SetTheme(ThemeVariant.Default);
-        }
+            Title = $"Woodpile — {Program.StartupWatch.ElapsedMilliseconds} ms";
+            if (DataContext is MainWindowViewModel viewModel)
+            {
+                await viewModel.LoadAsync();
+            }
+        };
     }
 }

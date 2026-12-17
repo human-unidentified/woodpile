@@ -1,0 +1,130 @@
+using System.Globalization;
+using System.Text;
+
+namespace Woodpile.Core.Spike;
+
+public sealed class CompactCommitStore
+{
+    private const int ShaLength = 20;
+    private const int InitialCapacity = 1024;
+
+    private byte[] _shas = new byte[ShaLength * InitialCapacity];
+    private int[] _authorIds = new int[InitialCapacity];
+    private int[] _dates = new int[InitialCapacity];
+    private int[] _subjectOffsets = new int[InitialCapacity + 1];
+    private byte[] _subjectBytes = new byte[64 * 1024];
+    private readonly Dictionary<string, int> _authorLookup = new(StringComparer.Ordinal);
+    private readonly List<string> _authors = new();
+
+    private int _count;
+    private int _subjectByteCount;
+
+    public int Count => _count;
+
+    public void Add(ReadOnlySpan<byte> shaHex, ReadOnlySpan<byte> authorUtf8, int unixSeconds, ReadOnlySpan<byte> subjectUtf8)
+    {
+        if (shaHex.Length != ShaLength * 2)
+        {
+            throw new FormatException("Expected a 40-character hexadecimal SHA.");
+        }
+
+        if (_count == _authorIds.Length)
+        {
+            GrowCommits();
+        }
+
+        var shaOffset = _count * ShaLength;
+        for (var i = 0; i < ShaLength; i++)
+        {
+            _shas[shaOffset + i] = (byte)((HexValue(shaHex[i * 2]) << 4) | HexValue(shaHex[(i * 2) + 1]));
+        }
+
+        var author = Encoding.UTF8.GetString(authorUtf8);
+        if (!_authorLookup.TryGetValue(author, out var authorId))
+        {
+            authorId = _authors.Count;
+            _authors.Add(author);
+            _authorLookup.Add(author, authorId);
+        }
+
+        _authorIds[_count] = authorId;
+        _dates[_count] = unixSeconds;
+
+        _subjectOffsets[_count] = _subjectByteCount;
+        var required = _subjectByteCount + subjectUtf8.Length;
+        if (required > _subjectBytes.Length)
+        {
+            var newSize = _subjectBytes.Length;
+            while (newSize < required)
+            {
+                newSize *= 2;
+            }
+
+            Array.Resize(ref _subjectBytes, newSize);
+        }
+
+        subjectUtf8.CopyTo(_subjectBytes.AsSpan(_subjectByteCount));
+        _subjectByteCount = required;
+        _subjectOffsets[_count + 1] = _subjectByteCount;
+        _count++;
+    }
+
+    public string GetShortSha(int index)
+    {
+        var offset = index * ShaLength;
+        Span<char> chars = stackalloc char[8];
+        for (var i = 0; i < 4; i++)
+        {
+            var value = _shas[offset + i];
+            chars[i * 2] = HexChar(value >> 4);
+            chars[(i * 2) + 1] = HexChar(value & 0x0F);
+        }
+
+        return new string(chars);
+    }
+
+    public string GetAuthor(int index) => _authors[_authorIds[index]];
+
+    public string GetSubject(int index)
+    {
+        var start = _subjectOffsets[index];
+        var length = _subjectOffsets[index + 1] - start;
+        return Encoding.UTF8.GetString(_subjectBytes, start, length);
+    }
+
+    public string GetDateText(int index) =>
+        DateTimeOffset.FromUnixTimeSeconds(_dates[index])
+            .ToLocalTime()
+            .ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+    private void GrowCommits()
+    {
+        var newCapacity = _authorIds.Length * 2;
+        Array.Resize(ref _shas, ShaLength * newCapacity);
+        Array.Resize(ref _authorIds, newCapacity);
+        Array.Resize(ref _dates, newCapacity);
+        Array.Resize(ref _subjectOffsets, newCapacity + 1);
+    }
+
+    private static byte HexValue(byte value)
+    {
+        if (value is >= (byte)'0' and <= (byte)'9')
+        {
+            return (byte)(value - '0');
+        }
+
+        if (value is >= (byte)'a' and <= (byte)'f')
+        {
+            return (byte)(value - 'a' + 10);
+        }
+
+        if (value is >= (byte)'A' and <= (byte)'F')
+        {
+            return (byte)(value - 'A' + 10);
+        }
+
+        throw new FormatException("Invalid hexadecimal character in SHA.");
+    }
+
+    private static char HexChar(int value) => (char)(value < 10 ? '0' + value : 'a' + value - 10);
+}

@@ -3,66 +3,62 @@
         xmlns:vm="using:Woodpile.App.ViewModels"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="640"
+        mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="720"
         x:Class="Woodpile.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Width="900" Height="640"
+        Width="1200" Height="720"
         Title="Woodpile">
 
     <Design.DataContext>
         <vm:MainWindowViewModel />
     </Design.DataContext>
 
-    <StackPanel Margin="24" Spacing="16">
-        <TextBlock Text="DPI и шрифты" FontSize="20" FontWeight="SemiBold" />
-
-        <StackPanel Spacing="4">
-            <TextBlock Text="11 px — Съешь же ещё этих мягких французских булок" FontSize="11" />
-            <TextBlock Text="12 px — Съешь же ещё этих мягких французских булок" FontSize="12" />
-            <TextBlock Text="13 px — Съешь же ещё этих мягких французских булок" FontSize="13" />
-            <TextBlock Text="14 px — Съешь же ещё этих мягких французских булок" FontSize="14" />
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+            <TextBlock Text="Woodpile — history spike" FontSize="18" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Status}" FontSize="13" />
+            <TextBlock Text="{Binding Metrics}"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
         </StackPanel>
 
-        <TextBlock Text="{Binding Greeting}" FontSize="14" />
-
-        <TextBlock FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
-                   FontSize="13"
-                   Text="Monospace 13: const int answer = 42; // проверка кириллицы" />
-
-        <StackPanel Orientation="Horizontal" Spacing="8">
-            <Viewbox Width="24" Height="24">
-                <Path Data="M2,20 L9,4 L15,14 L19,8 L24,20 Z"
-                      Fill="{DynamicResource SystemControlForegroundBaseHighBrush}" />
-            </Viewbox>
-            <TextBlock Text="Векторная иконка" VerticalAlignment="Center" />
-        </StackPanel>
-
-        <Border Height="1" Background="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-
-        <StackPanel Orientation="Horizontal" Height="24" Spacing="8">
-            <Border Width="1" Background="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-            <TextBlock Text="Вертикальная линия 1 px" FontSize="12" VerticalAlignment="Center" />
-        </StackPanel>
-
-        <Border Height="1" Background="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-
-        <StackPanel Spacing="8">
-            <TextBlock Text="Тема" FontSize="14" FontWeight="SemiBold" />
-            <StackPanel Orientation="Horizontal" Spacing="16">
-                <RadioButton x:Name="SystemThemeButton" GroupName="Theme" Content="Системная" IsChecked="True" Click="OnThemeChanged" />
-                <RadioButton x:Name="LightThemeButton" GroupName="Theme" Content="Светлая" Click="OnThemeChanged" />
-                <RadioButton x:Name="DarkThemeButton" GroupName="Theme" Content="Тёмная" Click="OnThemeChanged" />
-            </StackPanel>
-        </StackPanel>
-
-        <StackPanel Orientation="Horizontal" Spacing="12">
-            <Button Content="Проверить"
-                    Command="{Binding ClickCommand}"
-                    Background="{DynamicResource WoodpileAccentBrush}"
-                    Foreground="{DynamicResource WoodpileAccentForegroundBrush}" />
-            <TextBlock Text="{Binding ButtonStatus}" VerticalAlignment="Center" />
-        </StackPanel>
-    </StackPanel>
+        <ListBox ItemsSource="{Binding HistoryItems}"
+                 Background="Transparent"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:HistoryRow">
+                    <Grid ColumnDefinitions="*,180,150,90" Margin="4,2">
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding Subject}"
+                                   FontSize="13"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding Author}"
+                                   FontSize="13"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding Date}"
+                                   FontSize="12"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3"
+                                   Text="{Binding ShortSha}"
+                                   FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
+                                   FontSize="12"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
 
 </Window>
