@@ -11,4 +11,5 @@ public sealed record HistoryRow(
     GraphRow? Graph,
     bool IsHead,
     IReadOnlyList<RefBadge> Labels,
-    HistoryColumnWidths Columns);
+    HistoryColumnWidths Columns,
+    bool IsUnpushed = false);

@@ -488,6 +488,16 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnParentClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
+            && sender is Button { DataContext: SidebarRefItem item }
+            && !string.IsNullOrEmpty(item.Sha))
+        {
+            await tab.SelectCommitByShaAsync(item.Sha);
+        }
+    }
+
     private async void OnSidebarRefClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab }

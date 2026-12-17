@@ -47,6 +47,8 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public ObservableCollection<CommitFileItem> CommitFiles { get; } = [];
 
+    public ObservableCollection<SidebarRefItem> CommitParents { get; } = [];
+
     public HistoryColumnWidths HistoryColumns { get; } = new();
 
     public ObservableCollection<BranchItem> Branches { get; } = [];
@@ -139,10 +141,12 @@ public partial class RepoTabViewModel : ViewModelBase
         {
             var headTask = TryReadHeadAsync(token);
             var refsTask = TryReadRefsAsync(token);
+            var unpushedTask = TryReadUnpushedAsync(token);
             var head = await headTask.ConfigureAwait(false);
             var refs = await refsTask.ConfigureAwait(false);
+            var unpushed = await unpushedTask.ConfigureAwait(false);
             var labelsBySha = BuildRefLabels(refs, head);
-            var source = new HistoryItemsSource(store, head?.Sha, labelsBySha, HistoryColumns);
+            var source = new HistoryItemsSource(store, head?.Sha, labelsBySha, HistoryColumns, unpushed);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (!token.IsCancellationRequested)
@@ -434,6 +438,7 @@ public partial class RepoTabViewModel : ViewModelBase
         _selectedSha = row?.Sha;
 
         CommitFiles.Clear();
+        CommitParents.Clear();
         SelectedCommitFile = null;
         DiffLines = null;
         DiffHeader = "Select a file";
@@ -458,9 +463,20 @@ public partial class RepoTabViewModel : ViewModelBase
         {
             var bodyTask = Session.ReadBodyAsync(row.Sha, token);
             var filesTask = Session.ReadCommitFileChangesAsync(row.Sha, token);
+            var parentsTask = Session.Runner.RunAsync(
+                RepoPath,
+                ["show", "-s", "--format=%P", row.Sha],
+                new GitOptions { BackgroundRead = true },
+                token);
             var body = await bodyTask;
             var files = await filesTask;
+            var parentsResult = await parentsTask;
             token.ThrowIfCancellationRequested();
+
+            foreach (var parentSha in parentsResult.StandardOutput.Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+            {
+                CommitParents.Add(new SidebarRefItem(parentSha[..Math.Min(7, parentSha.Length)], parentSha));
+            }
 
             if (body.StartsWith(row.Subject, StringComparison.Ordinal))
             {
@@ -560,6 +576,31 @@ public partial class RepoTabViewModel : ViewModelBase
         catch (GitException)
         {
             return null;
+        }
+    }
+
+    private async Task<IReadOnlySet<string>> TryReadUnpushedAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await Session.Runner.RunAsync(
+                RepoPath,
+                ["rev-list", "HEAD", "--not", "--remotes"],
+                new GitOptions { BackgroundRead = true, ThrowOnError = false },
+                cancellationToken).ConfigureAwait(false);
+
+            if (result.ExitCode != 0)
+            {
+                return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            return result.StandardOutput
+                .Split(['\r', '\n', ' '], StringSplitOptions.RemoveEmptyEntries)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (GitException)
+        {
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         }
     }
 
