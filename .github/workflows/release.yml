@@ -1,0 +1,97 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # all tags, needed for the downgrade check
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Determine version and forbid downgrades
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+              $version = $env:GITHUB_REF_NAME.TrimStart('v')
+              $latest = git tag --list 'v*' |
+                  Where-Object { $_ -ne $env:GITHUB_REF_NAME } |
+                  ForEach-Object { $_.TrimStart('v') } |
+                  ForEach-Object { try { [version]$_ } catch {} } |
+                  Sort-Object -Descending | Select-Object -First 1
+              if ($latest -and [version]$version -le $latest) {
+                  throw "Tag $env:GITHUB_REF_NAME is not newer than the latest tag v$latest. Bump the version."
+              }
+          } else {
+              $version = '0.1.0-dev'
+          }
+          "VERSION=$version" >> $env:GITHUB_ENV
+          Write-Output "Building version $version"
+
+      - name: Publish Native AOT (win-x64)
+        run: dotnet publish src/Woodpile.App/Woodpile.App.csproj -c Release -r win-x64 -o publish -p:Version=${{ env.VERSION }}
+
+      - name: Prepare portable zip and checksum
+        shell: pwsh
+        run: |
+          Get-ChildItem publish -Filter *.pdb -File | Remove-Item -Force
+          $asset = "Woodpile-${{ env.VERSION }}-win-x64.zip"
+          Compress-Archive -Path publish/* -DestinationPath $asset
+          $hash = (Get-FileHash $asset -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content "$asset.sha256" "$hash  $asset" -NoNewline -Encoding ascii
+          New-Item -ItemType Directory dist -Force | Out-Null
+          Move-Item $asset, "$asset.sha256" dist/
+          "ASSET=$asset" >> $env:GITHUB_ENV
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Woodpile-win-x64
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: Woodpile-win-x64
+          path: dist
+          if-no-files-found: error
+
+      # The top changelog section becomes the release notes (see docs/release.md).
+      - name: Extract release notes
+        shell: pwsh
+        run: |
+          $text = Get-Content CHANGELOG.md -Raw
+          $section = [regex]::Match($text, '(?ms)^## \[.*?(?=^## \[|\z)').Value
+          Set-Content release-notes.md $section -Encoding utf8
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          body_path: release-notes.md
+          generate_release_notes: false

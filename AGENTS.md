@@ -10,6 +10,7 @@
 - `dotnet test Woodpile.sln` — must pass.
 - `.\build.cmd` — Native AOT publish for `win-x64` into `output\` (no trim/AOT warnings).
 - `dotnet run --project src/Woodpile.App` — run the app.
+- Releases, version bumps, and tags are created by the user only, following `docs/release.md`. Do not tag or publish on your own.
 
 ## Layout
 

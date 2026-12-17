@@ -5,6 +5,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>Woodpile</AssemblyName>
     <RootNamespace>Woodpile.App</RootNamespace>
+    <!-- Local/workflow_dispatch builds. Release builds get -p:Version from the git tag (see release.yml). -->
+    <Version>0.1.0-dev</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <PublishAot>true</PublishAot>
