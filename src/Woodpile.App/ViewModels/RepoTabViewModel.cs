@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Core.Git;
@@ -11,7 +12,11 @@ namespace Woodpile.App.ViewModels;
 public partial class RepoTabViewModel : ViewModelBase
 {
     private const int BatchSize = 500;
+
     private CancellationTokenSource? _historyCancellation;
+    private CancellationTokenSource? _detailsCancellation;
+    private CancellationTokenSource? _fileDiffCancellation;
+    private string? _selectedSha;
 
     public RepoTabViewModel(RepoSession session)
     {
@@ -26,6 +31,8 @@ public partial class RepoTabViewModel : ViewModelBase
     public string Title { get; }
 
     public string RepoPath => Session.RepoPath;
+
+    public ObservableCollection<CommitFileItem> CommitFiles { get; } = [];
 
     [ObservableProperty]
     private string _branchName = string.Empty;
@@ -47,6 +54,31 @@ public partial class RepoTabViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _historySummary = "Loading history...";
+
+    [ObservableProperty]
+    private HistoryRow? _selectedCommit;
+
+    [ObservableProperty]
+    private CommitFileItem? _selectedCommitFile;
+
+    [ObservableProperty]
+    private string _commitSubject = "Select a commit";
+
+    [ObservableProperty]
+    private string _commitMeta = string.Empty;
+
+    [ObservableProperty]
+    private string _commitBody = string.Empty;
+
+    [ObservableProperty]
+    private string _diffHeader = "Select a file";
+
+    [ObservableProperty]
+    private IReadOnlyList<DiffLine>? _diffLines;
+
+    partial void OnSelectedCommitChanged(HistoryRow? value) => _ = LoadCommitDetailsAsync(value);
+
+    partial void OnSelectedCommitFileChanged(CommitFileItem? value) => _ = LoadFileDiffAsync(value);
 
     public async Task LoadHistoryAsync()
     {
@@ -151,6 +183,139 @@ public partial class RepoTabViewModel : ViewModelBase
         _historyCancellation?.Cancel();
         _historyCancellation?.Dispose();
         _historyCancellation = null;
+
+        _detailsCancellation?.Cancel();
+        _detailsCancellation?.Dispose();
+        _detailsCancellation = null;
+
+        _fileDiffCancellation?.Cancel();
+        _fileDiffCancellation?.Dispose();
+        _fileDiffCancellation = null;
+    }
+
+    private async Task LoadCommitDetailsAsync(HistoryRow? row)
+    {
+        _detailsCancellation?.Cancel();
+        _detailsCancellation?.Dispose();
+        _detailsCancellation = null;
+        _selectedSha = row?.Sha;
+
+        CommitFiles.Clear();
+        SelectedCommitFile = null;
+        DiffLines = null;
+        DiffHeader = "Select a file";
+
+        if (row is null)
+        {
+            CommitSubject = "Select a commit";
+            CommitMeta = string.Empty;
+            CommitBody = string.Empty;
+            return;
+        }
+
+        CommitSubject = row.Subject;
+        CommitMeta = $"{row.Author}  |  {row.Date}";
+        CommitBody = string.Empty;
+
+        var cancellation = new CancellationTokenSource();
+        _detailsCancellation = cancellation;
+        var token = cancellation.Token;
+
+        try
+        {
+            var bodyTask = Session.ReadBodyAsync(row.Sha, token);
+            var filesTask = Session.ReadCommitFileChangesAsync(row.Sha, token);
+            var body = await bodyTask;
+            var files = await filesTask;
+            token.ThrowIfCancellationRequested();
+
+            if (body.StartsWith(row.Subject, StringComparison.Ordinal))
+            {
+                body = body[row.Subject.Length..].TrimStart('\r', '\n');
+            }
+
+            CommitBody = body;
+            foreach (var change in files)
+            {
+                CommitFiles.Add(new CommitFileItem(
+                    change.Path,
+                    $"{StatusLetter(change.Status)}  {change.Path}",
+                    change.Status));
+            }
+
+            if (CommitFiles.Count > 0)
+            {
+                SelectedCommitFile = CommitFiles[0];
+            }
+            else
+            {
+                DiffHeader = "No file changes";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException exception)
+        {
+            DiffHeader = $"Failed to load commit: {exception.Message}";
+        }
+    }
+
+    private async Task LoadFileDiffAsync(CommitFileItem? file)
+    {
+        _fileDiffCancellation?.Cancel();
+        _fileDiffCancellation?.Dispose();
+        _fileDiffCancellation = null;
+
+        DiffLines = null;
+        var sha = _selectedSha;
+        if (file is null || sha is null)
+        {
+            DiffHeader = "Select a file";
+            return;
+        }
+
+        DiffHeader = file.Path;
+        var cancellation = new CancellationTokenSource();
+        _fileDiffCancellation = cancellation;
+        var token = cancellation.Token;
+
+        try
+        {
+            var files = await Session.ReadCommitDiffAsync(sha, file.Path, token);
+            token.ThrowIfCancellationRequested();
+
+            var diffFile = files.FirstOrDefault();
+            if (diffFile is null)
+            {
+                DiffHeader = $"{file.Path} (no diff)";
+                DiffLines = [];
+                return;
+            }
+
+            if (diffFile.IsBinary)
+            {
+                DiffHeader = $"{file.Path} (binary file)";
+                DiffLines = [];
+                return;
+            }
+
+            var lines = new List<DiffLine>();
+            foreach (var hunk in diffFile.Hunks)
+            {
+                lines.AddRange(hunk.Lines);
+            }
+
+            DiffLines = lines;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException exception)
+        {
+            DiffHeader = $"Failed to load diff: {exception.Message}";
+            DiffLines = [];
+        }
     }
 
     private async Task<HeadInfo?> TryReadHeadAsync(CancellationToken cancellationToken)
@@ -164,4 +329,16 @@ public partial class RepoTabViewModel : ViewModelBase
             return null;
         }
     }
+
+    private static char StatusLetter(FileChangeStatus status) => status switch
+    {
+        FileChangeStatus.Added => 'A',
+        FileChangeStatus.Deleted => 'D',
+        FileChangeStatus.Renamed => 'R',
+        FileChangeStatus.Copied => 'C',
+        FileChangeStatus.TypeChanged => 'T',
+        FileChangeStatus.Unmerged => 'U',
+        FileChangeStatus.Untracked => '?',
+        _ => 'M',
+    };
 }

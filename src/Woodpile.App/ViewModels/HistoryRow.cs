@@ -6,6 +6,7 @@ public sealed record HistoryRow(
     string Subject,
     string Author,
     string Date,
+    string Sha,
     string ShortSha,
     GraphRow? Graph,
     bool IsHead);

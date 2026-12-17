@@ -4,14 +4,14 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Styling;
-using Woodpile.App.ViewModels;
+using Woodpile.Core.Model;
 
 namespace Woodpile.App.Controls;
 
 public sealed class DiffViewControl : Decorator
 {
-    public static readonly StyledProperty<IReadOnlyList<DiffSampleLine>?> LinesProperty =
-        AvaloniaProperty.Register<DiffViewControl, IReadOnlyList<DiffSampleLine>?>(nameof(Lines));
+    public static readonly StyledProperty<IReadOnlyList<DiffLine>?> LinesProperty =
+        AvaloniaProperty.Register<DiffViewControl, IReadOnlyList<DiffLine>?>(nameof(Lines));
 
     private readonly DiffCanvas _canvas;
 
@@ -30,7 +30,7 @@ public sealed class DiffViewControl : Decorator
         Child = scrollViewer;
     }
 
-    public IReadOnlyList<DiffSampleLine>? Lines
+    public IReadOnlyList<DiffLine>? Lines
     {
         get => GetValue(LinesProperty);
         set => SetValue(LinesProperty, value);
@@ -64,11 +64,11 @@ public sealed class DiffViewControl : Decorator
         private static readonly IBrush DarkRemovedBackground = new SolidColorBrush(Color.Parse("#4A1D22"));
 
         private readonly Dictionary<int, CachedLineTexts> _textCache = new();
-        private IReadOnlyList<DiffSampleLine> _lines = [];
+        private IReadOnlyList<DiffLine> _lines = [];
         private ScrollViewer? _scrollViewer;
         private bool? _cachedDarkTheme;
 
-        public IReadOnlyList<DiffSampleLine> Lines
+        public IReadOnlyList<DiffLine> Lines
         {
             get => _lines;
             set
@@ -146,8 +146,8 @@ public sealed class DiffViewControl : Decorator
                     }
 
                     texts = new CachedLineTexts(
-                        line.OldLine is { } oldNumber ? CreateText(oldNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
-                        line.NewLine is { } newNumber ? CreateText(newNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
+                        line.OldNo is { } oldNumber ? CreateText(oldNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
+                        line.NewNo is { } newNumber ? CreateText(newNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
                         CreateText(line.Text, foreground));
                     _textCache.Add(i, texts);
                 }

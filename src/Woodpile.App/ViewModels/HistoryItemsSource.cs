@@ -46,6 +46,7 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
                 _store.GetSubject(index),
                 _store.GetAuthor(index),
                 RelativeDateFormatter.Format(_store.GetDate(index), DateTimeOffset.Now),
+                _store.GetSha(index),
                 _store.GetShortSha(index, 7),
                 graph,
                 isHead);

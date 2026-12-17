@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Woodpile.App.ViewModels;
@@ -51,6 +52,21 @@ public sealed partial class MainWindow : Window
         if (sender is Button { DataContext: RepoTabViewModel tab } && DataContext is MainWindowViewModel viewModel)
         {
             viewModel.CloseTab(tab);
+        }
+    }
+
+    private async void OnCopyShaClick(object? sender, RoutedEventArgs e)
+    {
+        var sha = (DataContext as MainWindowViewModel)?.ActiveTab?.SelectedCommit?.Sha;
+        if (string.IsNullOrEmpty(sha))
+        {
+            return;
+        }
+
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is not null)
+        {
+            await clipboard.SetTextAsync(sha);
         }
     }
 
