@@ -1,29 +1,280 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Woodpile.App.ViewModels"
-        xmlns:controls="using:Woodpile.App.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="700"
+        mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="860"
         x:Class="Woodpile.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Width="1000" Height="700"
+        Width="1400" Height="860"
+        MinWidth="900" MinHeight="560"
         Title="Woodpile">
 
     <Design.DataContext>
         <vm:MainWindowViewModel />
     </Design.DataContext>
 
-    <DockPanel Margin="16">
-        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
-            <TextBlock Text="Diff control prototype" FontSize="18" FontWeight="SemiBold" />
-            <TextBlock Text="{Binding Status}"
-                       FontSize="12"
-                       Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-        </StackPanel>
+    <DockPanel Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
 
-        <controls:DiffViewControl Lines="{Binding Lines}" />
+        <!-- Repository tabs -->
+        <Border DockPanel.Dock="Top"
+                Padding="8,4"
+                Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Text="Woodpile"
+                           Margin="8,0"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+                <ListBox Grid.Column="1"
+                         Margin="16,0"
+                         ItemsSource="{Binding Tabs}"
+                         SelectedItem="{Binding ActiveTab, Mode=TwoWay}"
+                         Background="Transparent"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="Padding" Value="10,4" />
+                            <Setter Property="Margin" Value="0,0,4,0" />
+                            <Setter Property="MinHeight" Value="0" />
+                        </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RepoTabViewModel">
+                            <TextBlock Text="{Binding Title}" FontSize="13" VerticalAlignment="Center" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <Button Grid.Column="2"
+                        Content="+"
+                        Command="{Binding OpenRepositoryCommand}"
+                        Padding="10,2"
+                        VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <!-- Toolbar -->
+        <Border DockPanel.Dock="Top"
+                Padding="10,6"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button Content="Fetch" Padding="10,4" FontSize="12" />
+                    <Button Content="Pull" Padding="10,4" FontSize="12" />
+                    <Button Content="Push" Padding="10,4" FontSize="12" />
+                    <Border Width="1" Margin="6,2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                    <Button Content="Branch" Padding="10,4" FontSize="12" />
+                    <Button Content="Merge" Padding="10,4" FontSize="12" />
+                    <Button Content="Worktree" Padding="10,4" FontSize="12" />
+                    <Button Content="Stash" Padding="10,4" FontSize="12" />
+                </StackPanel>
+
+                <TextBox Grid.Column="1"
+                         Width="260"
+                         Margin="16,0"
+                         HorizontalAlignment="Center"
+                         PlaceholderText="Search: text, sha, author, file"
+                         FontSize="12" />
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                    <Button Content="Bottom" Padding="10,4" FontSize="12" />
+                    <Button Content="Right" Padding="10,4" FontSize="12" />
+                    <Button Content="Off" Padding="10,4" FontSize="12" />
+                    <Border Width="1" Margin="6,2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                    <Button Content="Sidebar" Padding="10,4" FontSize="12" />
+                    <Button Content="Theme" Padding="10,4" FontSize="12" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Status bar -->
+        <Border DockPanel.Dock="Bottom"
+                Padding="10,4"
+                Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                BorderThickness="0,1,0,0">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="fsmonitor: off   commit-graph: off   Layout: Bottom · Ctrl+1/2/3   Sidebar: pinned · Ctrl+B"
+                           FontSize="11"
+                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                <TextBlock Grid.Column="1"
+                           Text="Theme: System"
+                           FontSize="11"
+                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+            </Grid>
+        </Border>
+
+        <!-- Workspace -->
+        <Grid RowDefinitions="Auto,*">
+
+            <!-- Current branch bar -->
+            <Border Grid.Row="0"
+                    Padding="10,6"
+                    IsVisible="{Binding HasActiveTab}"
+                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                    BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+                    <Button Content="{Binding ActiveTab.BranchName}" Padding="10,4" FontSize="12" FontWeight="SemiBold" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding ActiveTab.Upstream}"
+                               Margin="12,0,0,0"
+                               FontSize="12"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                    <TextBlock Grid.Column="2"
+                               Margin="12,0,0,0"
+                               FontSize="12"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}">
+                        <Run Text="↑" />
+                        <Run Text="{Binding ActiveTab.Ahead}" />
+                        <Run Text="  ↓" />
+                        <Run Text="{Binding ActiveTab.Behind}" />
+                    </TextBlock>
+                    <TextBlock Grid.Column="3"
+                               Text="{Binding ActiveTab.RepoPath}"
+                               Margin="16,0,0,0"
+                               FontSize="12"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                    <TextBlock Grid.Column="5"
+                               Text="{Binding ActiveTab.ChangesSummary}"
+                               FontSize="12"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource SystemControlForegroundAccentBrush}" />
+                </Grid>
+            </Border>
+
+            <!-- Main area: workspace or empty state -->
+            <Grid Grid.Row="1">
+
+                <!-- Workspace -->
+                <Grid ColumnDefinitions="260,*" IsVisible="{Binding HasActiveTab}">
+
+                    <!-- Sidebar -->
+                    <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                            BorderThickness="0,0,1,0">
+                        <ScrollViewer>
+                            <StackPanel Margin="0,8" Spacing="2">
+                                <TextBlock Text="{Binding ActiveTab.Title}"
+                                           Margin="12,4,12,8"
+                                           FontSize="13"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Text="WORKING COPY"
+                                           Margin="12,8,12,4"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                <TextBlock Text="Changes        0" Margin="20,4,12,4" FontSize="13" />
+                                <TextBlock Text="History"
+                                           Margin="20,4,12,4"
+                                           FontSize="13"
+                                           Background="{DynamicResource SystemControlBackgroundListLowBrush}" />
+                                <TextBlock Text="LOCAL BRANCHES"
+                                           Margin="12,12,12,4"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                <TextBlock Text="{Binding ActiveTab.BranchName}" Margin="20,4,12,4" FontSize="13" />
+                                <TextBlock Text="WORKTREES"
+                                           Margin="12,12,12,4"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                <TextBlock Text="REMOTES"
+                                           Margin="12,12,12,4"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                <TextBlock Text="TAGS"
+                                           Margin="12,12,12,4"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                <TextBlock Text="STASH"
+                                           Margin="12,12,12,4"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                <TextBlock Text="SUBMODULES"
+                                           Margin="12,12,12,4"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+
+                    <!-- Main content placeholder -->
+                    <Grid Grid.Column="1" RowDefinitions="*,220">
+                        <Grid RowDefinitions="Auto,*" Margin="12">
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="History" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <Button Content="Current branch" Padding="10,4" FontSize="12" />
+                                    <Button Content="All branches" Padding="10,4" FontSize="12" />
+                                </StackPanel>
+                            </Grid>
+                            <Border Grid.Row="1"
+                                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="4">
+                                <TextBlock Text="History list will appear here (M2-03)"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                            </Border>
+                        </Grid>
+
+                        <Border Grid.Row="1"
+                                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                                BorderThickness="0,1,0,0">
+                            <Grid ColumnDefinitions="280,*">
+                                <Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                                        BorderThickness="0,0,1,0"
+                                        Padding="12">
+                                    <TextBlock Text="Commit files"
+                                               Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                </Border>
+                                <Border Grid.Column="1" Padding="12">
+                                    <TextBlock Text="Diff will appear here (M0-07 control)"
+                                               Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Grid>
+
+                <!-- Empty state -->
+                <Border IsVisible="{Binding IsEmpty}" Padding="32">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="420">
+                        <TextBlock Text="Woodpile"
+                                   FontSize="24"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="Open a Git repository to get started."
+                                   FontSize="14"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                        <Button Content="Open repository"
+                                Command="{Binding OpenRepositoryCommand}"
+                                HorizontalAlignment="Center"
+                                Padding="16,8" />
+                        <TextBlock Text="Recent repositories"
+                                   Margin="0,16,0,0"
+                                   FontSize="13"
+                                   FontWeight="SemiBold" />
+                        <TextBlock Text="No recent repositories yet."
+                                   FontSize="12"
+                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                    </StackPanel>
+                </Border>
+
+            </Grid>
+        </Grid>
     </DockPanel>
 
 </Window>
