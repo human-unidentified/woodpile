@@ -19,7 +19,14 @@
 
     <Window.Resources>
         <DataTemplate x:Key="HistoryRowSingleTemplate" x:DataType="vm:HistoryRow">
-            <Grid ColumnDefinitions="120,*,180,140,80" Height="26">
+            <Grid Height="26">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{Binding Columns.GraphWidth}" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="{Binding Columns.AuthorWidth}" />
+                    <ColumnDefinition Width="{Binding Columns.DateWidth}" />
+                    <ColumnDefinition Width="{Binding Columns.CommitWidth}" />
+                </Grid.ColumnDefinitions>
                 <controls:CommitGraphControl Grid.Column="0"
                                              Graph="{Binding Graph}"
                                              IsHead="{Binding IsHead}" />
@@ -387,12 +394,27 @@
                                     Padding="8,4"
                                     BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
                                     BorderThickness="0,0,0,1">
-                                <Grid ColumnDefinitions="120,*,180,140,80">
+                                <Grid x:Name="HistoryHeaderGrid" LayoutUpdated="OnHistoryHeaderLayoutUpdated">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="4" />
+                                        <ColumnDefinition Width="*" MinWidth="80" />
+                                        <ColumnDefinition Width="4" />
+                                        <ColumnDefinition Width="180" />
+                                        <ColumnDefinition Width="4" />
+                                        <ColumnDefinition Width="140" />
+                                        <ColumnDefinition Width="4" />
+                                        <ColumnDefinition Width="80" />
+                                    </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="Graph" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                    <TextBlock Grid.Column="1" Text="Description" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                    <TextBlock Grid.Column="2" Text="Author" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                    <TextBlock Grid.Column="3" Text="Date" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                    <TextBlock Grid.Column="4" Text="Commit" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                    <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
+                                    <TextBlock Grid.Column="2" Text="Description" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                    <GridSplitter Grid.Column="3" Width="4" ResizeDirection="Columns" Background="Transparent" />
+                                    <TextBlock Grid.Column="4" Text="Author" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                    <GridSplitter Grid.Column="5" Width="4" ResizeDirection="Columns" Background="Transparent" />
+                                    <TextBlock Grid.Column="6" Text="Date" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                    <GridSplitter Grid.Column="7" Width="4" ResizeDirection="Columns" Background="Transparent" />
+                                    <TextBlock Grid.Column="8" Text="Commit" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                                 </Grid>
                             </Border>
 

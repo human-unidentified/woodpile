@@ -99,6 +99,35 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnHistoryHeaderLayoutUpdated(object? sender, EventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel { ActiveTab: { } tab } || HistoryHeaderGrid.ColumnDefinitions.Count < 9)
+        {
+            return;
+        }
+
+        var columns = HistoryHeaderGrid.ColumnDefinitions;
+        var widths = tab.HistoryColumns;
+        UpdateColumnWidth(columns[0].ActualWidth, widths.GraphWidth, value => widths.GraphWidth = value, 60);
+        UpdateColumnWidth(columns[4].ActualWidth, widths.AuthorWidth, value => widths.AuthorWidth = value, 40);
+        UpdateColumnWidth(columns[6].ActualWidth, widths.DateWidth, value => widths.DateWidth = value, 40);
+        UpdateColumnWidth(columns[8].ActualWidth, widths.CommitWidth, value => widths.CommitWidth = value, 40);
+    }
+
+    private static void UpdateColumnWidth(double actualWidth, GridLength current, Action<GridLength> setter, double minimum)
+    {
+        if (double.IsNaN(actualWidth) || actualWidth <= 0)
+        {
+            return;
+        }
+
+        var value = Math.Max(minimum, actualWidth);
+        if (Math.Abs(current.Value - value) > 0.5)
+        {
+            setter(new GridLength(value));
+        }
+    }
+
     private void OnSetLayoutClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string layout } && DataContext is MainWindowViewModel viewModel)

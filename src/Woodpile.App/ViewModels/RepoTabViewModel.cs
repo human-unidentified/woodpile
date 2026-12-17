@@ -42,6 +42,8 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public ObservableCollection<CommitFileItem> CommitFiles { get; } = [];
 
+    public HistoryColumnWidths HistoryColumns { get; } = new();
+
     public ObservableCollection<BranchItem> Branches { get; } = [];
 
     public ObservableCollection<string> RemoteBranches { get; } = [];
@@ -135,7 +137,7 @@ public partial class RepoTabViewModel : ViewModelBase
             var head = await headTask.ConfigureAwait(false);
             var refs = await refsTask.ConfigureAwait(false);
             var labelsBySha = BuildRefLabels(refs, head);
-            var source = new HistoryItemsSource(store, head?.Sha, labelsBySha);
+            var source = new HistoryItemsSource(store, head?.Sha, labelsBySha, HistoryColumns);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (!token.IsCancellationRequested)

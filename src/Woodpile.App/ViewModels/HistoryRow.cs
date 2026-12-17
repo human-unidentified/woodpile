@@ -10,4 +10,5 @@ public sealed record HistoryRow(
     string ShortSha,
     GraphRow? Graph,
     bool IsHead,
-    IReadOnlyList<RefBadge> Labels);
+    IReadOnlyList<RefBadge> Labels,
+    HistoryColumnWidths Columns);
