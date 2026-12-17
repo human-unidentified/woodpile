@@ -1,0 +1,109 @@
+using Woodpile.Core.Git;
+
+namespace Woodpile.Core.Ops;
+
+public sealed class IndexOps
+{
+    private readonly GitRunner _runner;
+
+    public IndexOps(GitRunner runner)
+    {
+        _runner = runner;
+    }
+
+    public async Task StageAsync(
+        string repoPath,
+        IReadOnlyList<string> paths,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        if (paths.Count == 0)
+        {
+            return;
+        }
+
+        var arguments = new List<string> { "add", "--" };
+        arguments.AddRange(paths);
+        await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task StageAllAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["add", "-A"],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task UnstageAsync(
+        string repoPath,
+        IReadOnlyList<string> paths,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        if (paths.Count == 0)
+        {
+            return;
+        }
+
+        var arguments = new List<string> { "restore", "--staged", "--" };
+        arguments.AddRange(paths);
+        var result = await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { ThrowOnError = false },
+            cancellationToken,
+            onOutput).ConfigureAwait(false);
+        if (result.ExitCode == 0)
+        {
+            return;
+        }
+
+        var fallback = new List<string> { "rm", "--cached", "-r", "--" };
+        fallback.AddRange(paths);
+        await _runner.RunAsync(repoPath, fallback, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task UnstageAllAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["restore", "--staged", "."],
+            new GitOptions { ThrowOnError = false },
+            cancellationToken,
+            onOutput).ConfigureAwait(false);
+        if (result.ExitCode == 0)
+        {
+            return;
+        }
+
+        await _runner.RunAsync(
+            repoPath,
+            ["rm", "-r", "--cached", "."],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task RestoreWorktreeAsync(
+        string repoPath,
+        IReadOnlyList<string> paths,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        if (paths.Count == 0)
+        {
+            return;
+        }
+
+        var arguments = new List<string> { "restore", "--worktree", "--" };
+        arguments.AddRange(paths);
+        await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
+    }
+}

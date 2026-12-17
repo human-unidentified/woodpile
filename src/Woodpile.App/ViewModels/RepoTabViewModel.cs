@@ -49,7 +49,6 @@ public partial class RepoTabViewModel : ViewModelBase
             try
             {
                 await RefreshInfoAsync();
-                await RefreshChangesAsync();
                 if (kind == RepoChangeKind.Refs)
                 {
                     CancelHistoryLoad();
@@ -64,8 +63,6 @@ public partial class RepoTabViewModel : ViewModelBase
     }
 
     public void DisposeWatcher() => _watcher.Dispose();
-
-    private Task RefreshChangesAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     public RepoSession Session { get; }
 
@@ -86,6 +83,38 @@ public partial class RepoTabViewModel : ViewModelBase
     public ObservableCollection<SidebarRefItem> CommitParents { get; } = [];
 
     public ObservableCollection<ConflictFileItem> ConflictFiles { get; } = [];
+
+    public ObservableCollection<FileChangeItem> StagedChanges { get; } = [];
+
+    public ObservableCollection<FileChangeItem> UnstagedChanges { get; } = [];
+
+    private CancellationTokenSource? _changesDiffCancellation;
+
+    [ObservableProperty]
+    private bool _isChangesView;
+
+    [ObservableProperty]
+    private bool _hasStagedChanges;
+
+    [ObservableProperty]
+    private bool _hasUnstagedChanges;
+
+    [ObservableProperty]
+    private string _stagedHeader = "STAGED";
+
+    [ObservableProperty]
+    private string _unstagedHeader = "UNSTAGED";
+
+    [ObservableProperty]
+    private FileChangeItem? _selectedChange;
+
+    [ObservableProperty]
+    private string _changesDiffHeader = "Select a file";
+
+    [ObservableProperty]
+    private IReadOnlyList<DiffLine>? _changesDiffLines;
+
+    partial void OnSelectedChangeChanged(FileChangeItem? value) => _ = LoadWorkingDiffAsync(value);
 
     [ObservableProperty]
     private bool _hasOperationBanner;
@@ -304,6 +333,32 @@ public partial class RepoTabViewModel : ViewModelBase
             ? "1 changed file"
             : $"{status.Changes.Count} changed files";
 
+        StagedChanges.Clear();
+        UnstagedChanges.Clear();
+        foreach (var change in status.Changes)
+        {
+            var item = new FileChangeItem(change.Path, StatusLetter(change.Status), change.IsStaged);
+            if (change.IsStaged)
+            {
+                StagedChanges.Add(item);
+            }
+            else
+            {
+                UnstagedChanges.Add(item);
+            }
+        }
+
+        HasStagedChanges = StagedChanges.Count > 0;
+        HasUnstagedChanges = UnstagedChanges.Count > 0;
+        StagedHeader = $"STAGED ({StagedChanges.Count})";
+        UnstagedHeader = $"UNSTAGED ({UnstagedChanges.Count})";
+        if (SelectedChange is { } selected
+            && !StagedChanges.Contains(selected)
+            && !UnstagedChanges.Contains(selected))
+        {
+            SelectedChange = null;
+        }
+
         ConflictFiles.Clear();
         foreach (var change in status.Changes.Where(change => change.Status == FileChangeStatus.Unmerged))
         {
@@ -383,6 +438,144 @@ public partial class RepoTabViewModel : ViewModelBase
         }
         catch (GitException)
         {
+        }
+    }
+
+    public Task<string?> StageFilesAsync(IReadOnlyList<string> paths, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).StageAsync(RepoPath, paths, token, onOutput), cancellationToken);
+
+    public Task<string?> UnstageFilesAsync(IReadOnlyList<string> paths, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).UnstageAsync(RepoPath, paths, token, onOutput), cancellationToken);
+
+    public Task<string?> StageAllAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).StageAllAsync(RepoPath, token, onOutput), cancellationToken);
+
+    public Task<string?> UnstageAllAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).UnstageAllAsync(RepoPath, token, onOutput), cancellationToken);
+
+    private async Task<string?> ExecuteIndexOperationAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await action(cancellationToken);
+            await RefreshInfoAsync(cancellationToken);
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (GitException exception)
+        {
+            var error = exception.StandardError.Trim();
+            return error.Length > 0 ? error : exception.Message;
+        }
+        catch (InvalidOperationException exception)
+        {
+            return exception.Message;
+        }
+    }
+
+    private async Task LoadWorkingDiffAsync(FileChangeItem? change)
+    {
+        _changesDiffCancellation?.Cancel();
+        _changesDiffCancellation?.Dispose();
+        _changesDiffCancellation = null;
+        ChangesDiffLines = null;
+        if (change is null)
+        {
+            ChangesDiffHeader = "Select a file";
+            return;
+        }
+
+        ChangesDiffHeader = change.Path;
+        var cancellation = new CancellationTokenSource();
+        _changesDiffCancellation = cancellation;
+        var token = cancellation.Token;
+        try
+        {
+            if (!change.IsStaged && change.Status == '?')
+            {
+                if (change.Path.EndsWith('/') || change.Path.EndsWith('\\'))
+                {
+                    ChangesDiffHeader = $"{change.Path} (untracked folder)";
+                    ChangesDiffLines = [];
+                    return;
+                }
+
+                var fullPath = Path.Combine(RepoPath, change.Path);
+                if (!File.Exists(fullPath))
+                {
+                    ChangesDiffHeader = $"{change.Path} (missing)";
+                    ChangesDiffLines = [];
+                    return;
+                }
+
+                var info = new FileInfo(fullPath);
+                if (info.Length > 1024 * 1024)
+                {
+                    ChangesDiffHeader = $"{change.Path} (file larger than 1 MB)";
+                    ChangesDiffLines = [];
+                    return;
+                }
+
+                var bytes = await File.ReadAllBytesAsync(fullPath, token);
+                if (bytes.AsSpan().IndexOf((byte)0) >= 0)
+                {
+                    ChangesDiffHeader = $"{change.Path} (binary file)";
+                    ChangesDiffLines = [];
+                    return;
+                }
+
+                var text = System.Text.Encoding.UTF8.GetString(bytes);
+                var untrackedLines = new List<DiffLine>();
+                var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    if (i == lines.Length - 1 && lines[i].Length == 0)
+                    {
+                        continue;
+                    }
+
+                    untrackedLines.Add(new DiffLine(DiffLineKind.Added, null, i + 1, lines[i]));
+                }
+
+                ChangesDiffLines = untrackedLines;
+                return;
+            }
+
+            var files = await Session.ReadWorkingDiffAsync(change.Path, staged: change.IsStaged, cancellationToken: token);
+            token.ThrowIfCancellationRequested();
+            var diffFile = files.FirstOrDefault();
+            if (diffFile is null)
+            {
+                ChangesDiffHeader = $"{change.Path} (no diff)";
+                ChangesDiffLines = [];
+                return;
+            }
+
+            if (diffFile.IsBinary)
+            {
+                ChangesDiffHeader = $"{change.Path} (binary file)";
+                ChangesDiffLines = [];
+                return;
+            }
+
+            var diffLines = new List<DiffLine>();
+            foreach (var hunk in diffFile.Hunks)
+            {
+                diffLines.AddRange(hunk.Lines);
+            }
+
+            ChangesDiffLines = diffLines;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException exception)
+        {
+            ChangesDiffHeader = $"Failed to load diff: {exception.Message}";
+            ChangesDiffLines = [];
         }
     }
 

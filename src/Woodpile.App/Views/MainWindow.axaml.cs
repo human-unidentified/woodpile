@@ -342,6 +342,12 @@ public sealed partial class MainWindow : Window
             layout == "Right" ? "HistoryRowCompactTemplate" : "HistoryRowSingleTemplate"];
 
         var sizes = DataContext as MainWindowViewModel;
+        if (Math.Max(MainContentGrid.RowDefinitions.Count, 1) > 0)
+        {
+            Grid.SetRowSpan(ChangesOverlay, Math.Max(MainContentGrid.RowDefinitions.Count, 1));
+            Grid.SetColumnSpan(ChangesOverlay, Math.Max(MainContentGrid.ColumnDefinitions.Count, 1));
+        }
+
         var historyHeight = (sizes?.HistoryHeight ?? 220).ToString(System.Globalization.CultureInfo.InvariantCulture);
         var rightDetailsWidth = (sizes?.RightDetailsWidth ?? 380).ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (layout == "Bottom")
@@ -1041,6 +1047,54 @@ public sealed partial class MainWindow : Window
         var startPoint = result.UseSelectedCommit ? selected?.Sha : null;
         await ExecuteCommandAsync("Create branch", (_, _) =>
             viewModel.CreateBranchAsync(tab, result.Name, result.Checkout, startPoint));
+    }
+
+    private void OnShowChangesClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        {
+            tab.IsChangesView = true;
+        }
+    }
+
+    private void OnShowHistoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        {
+            tab.IsChangesView = false;
+        }
+    }
+
+    private async void OnChangeToggleStageClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
+            && sender is CheckBox { DataContext: FileChangeItem item })
+        {
+            if (item.IsStaged)
+            {
+                await ExecuteCommandAsync("Unstage file", (output, token) => tab.UnstageFilesAsync([item.Path], output, token));
+            }
+            else
+            {
+                await ExecuteCommandAsync("Stage file", (output, token) => tab.StageFilesAsync([item.Path], output, token));
+            }
+        }
+    }
+
+    private async void OnStageAllClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        {
+            await ExecuteCommandAsync("Stage all", (output, token) => tab.StageAllAsync(output, token));
+        }
+    }
+
+    private async void OnUnstageAllClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        {
+            await ExecuteCommandAsync("Unstage all", (output, token) => tab.UnstageAllAsync(output, token));
+        }
     }
 
     private void OnSidebarFilterChanged(object? sender, TextChangedEventArgs e)
