@@ -1,3 +1,11 @@
+using Woodpile.Core.Graph;
+
 namespace Woodpile.App.ViewModels;
 
-public sealed record HistoryRow(string Subject, string Author, string Date, string ShortSha);
+public sealed record HistoryRow(
+    string Subject,
+    string Author,
+    string Date,
+    string ShortSha,
+    GraphRow? Graph,
+    bool IsHead);

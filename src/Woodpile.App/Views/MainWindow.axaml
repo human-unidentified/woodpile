@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Woodpile.App.ViewModels"
+        xmlns:controls="using:Woodpile.App.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="860"
@@ -239,7 +240,7 @@
                                     Padding="8,4"
                                     BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
                                     BorderThickness="0,0,0,1">
-                                <Grid ColumnDefinitions="88,*,180,140,80">
+                                <Grid ColumnDefinitions="120,*,180,140,80">
                                     <TextBlock Grid.Column="0" Text="Graph" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                                     <TextBlock Grid.Column="1" Text="Description" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                                     <TextBlock Grid.Column="2" Text="Author" FontSize="12" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
@@ -266,8 +267,10 @@
                                 </ListBox.ItemsPanel>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:HistoryRow">
-                                        <Grid ColumnDefinitions="88,*,180,140,80" Height="26">
-                                            <Border Grid.Column="0" />
+                                        <Grid ColumnDefinitions="120,*,180,140,80" Height="26">
+                                            <controls:CommitGraphControl Grid.Column="0"
+                                                                         Graph="{Binding Graph}"
+                                                                         IsHead="{Binding IsHead}" />
                                             <TextBlock Grid.Column="1"
                                                        Text="{Binding Subject}"
                                                        FontSize="13"

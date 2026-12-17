@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Specialized;
+using Woodpile.Core.Graph;
 using Woodpile.Core.Model;
 using Woodpile.Core.Spike;
 
@@ -8,10 +9,13 @@ namespace Woodpile.App.ViewModels;
 public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
 {
     private readonly CompactCommitStore _store;
+    private readonly List<GraphRow> _graphRows = new();
+    private readonly string? _headSha;
 
-    public HistoryItemsSource(CompactCommitStore store)
+    public HistoryItemsSource(CompactCommitStore store, string? headSha)
     {
         _store = store;
+        _headSha = headSha;
     }
 
     public event NotifyCollectionChangedEventHandler? CollectionChanged;
@@ -35,16 +39,21 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
                 throw new ArgumentOutOfRangeException(nameof(index));
             }
 
+            var graph = index < _graphRows.Count ? _graphRows[index] : null;
+            var isHead = _headSha is not null && string.Equals(_store.GetSha(index), _headSha, StringComparison.OrdinalIgnoreCase);
+
             return new HistoryRow(
                 _store.GetSubject(index),
                 _store.GetAuthor(index),
                 RelativeDateFormatter.Format(_store.GetDate(index), DateTimeOffset.Now),
-                _store.GetShortSha(index, 7));
+                _store.GetShortSha(index, 7),
+                graph,
+                isHead);
         }
         set => throw new NotSupportedException();
     }
 
-    public void AddBatch(IReadOnlyList<Commit> commits)
+    public void AddBatch(IReadOnlyList<Commit> commits, IReadOnlyList<GraphRow> graphRows)
     {
         var startIndex = _store.Count;
         for (var i = 0; i < commits.Count; i++)
@@ -52,6 +61,8 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
             var commit = commits[i];
             _store.Add(commit.Sha, commit.AuthorName, commit.AuthorDate.ToUnixTimeSeconds(), commit.Subject);
         }
+
+        _graphRows.AddRange(graphRows);
 
         var addedCount = _store.Count - startIndex;
         if (addedCount > 0)

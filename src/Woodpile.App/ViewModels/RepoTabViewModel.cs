@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Core.Git;
+using Woodpile.Core.Graph;
 using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
 using Woodpile.Core.Spike;
@@ -56,21 +57,35 @@ public partial class RepoTabViewModel : ViewModelBase
         var token = cancellation.Token;
 
         var store = new CompactCommitStore();
-        var source = new HistoryItemsSource(store);
-        HistoryItems = source;
-        HistorySummary = "Loading history...";
-
         try
         {
-            var batch = new List<Commit>(BatchSize);
+            var head = await TryReadHeadAsync(token).ConfigureAwait(false);
+            var source = new HistoryItemsSource(store, head?.Sha);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (!token.IsCancellationRequested)
+                {
+                    HistoryItems = source;
+                    HistorySummary = "Loading history...";
+                }
+            });
+
+            var layout = new GraphLayout();
+            var batchCommits = new List<Commit>(BatchSize);
+            var batchRows = new List<GraphRow>(BatchSize);
+
             await foreach (var commit in Session.ReadHistoryAsync(HistoryScope.AllBranches, token).ConfigureAwait(false))
             {
                 token.ThrowIfCancellationRequested();
-                batch.Add(commit);
-                if (batch.Count >= BatchSize)
+                batchCommits.Add(commit);
+                batchRows.Add(layout.AddCommit(commit));
+
+                if (batchCommits.Count >= BatchSize)
                 {
-                    var batchToAdd = batch;
-                    batch = new List<Commit>(BatchSize);
+                    var commitsToAdd = batchCommits;
+                    var rowsToAdd = batchRows;
+                    batchCommits = new List<Commit>(BatchSize);
+                    batchRows = new List<GraphRow>(BatchSize);
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
                         if (token.IsCancellationRequested)
@@ -78,13 +93,13 @@ public partial class RepoTabViewModel : ViewModelBase
                             return;
                         }
 
-                        source.AddBatch(batchToAdd);
+                        source.AddBatch(commitsToAdd, rowsToAdd);
                         HistorySummary = $"{source.Count:N0} commits";
                     });
                 }
             }
 
-            if (batch.Count > 0)
+            if (batchCommits.Count > 0)
             {
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
@@ -93,7 +108,7 @@ public partial class RepoTabViewModel : ViewModelBase
                         return;
                     }
 
-                    source.AddBatch(batch);
+                    source.AddBatch(batchCommits, batchRows);
                     HistorySummary = $"{source.Count:N0} commits";
                 });
             }
@@ -136,5 +151,17 @@ public partial class RepoTabViewModel : ViewModelBase
         _historyCancellation?.Cancel();
         _historyCancellation?.Dispose();
         _historyCancellation = null;
+    }
+
+    private async Task<HeadInfo?> TryReadHeadAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await Session.ReadHeadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (GitException)
+        {
+            return null;
+        }
     }
 }

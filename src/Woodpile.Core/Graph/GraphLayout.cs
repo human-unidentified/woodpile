@@ -92,15 +92,22 @@ public sealed class GraphLayout
         }
 
         var active = new SortedSet<int>(topActive) { commitLane };
+        var bottomLanes = new SortedSet<int>();
         for (var lane = 0; lane < _lanes.Count; lane++)
         {
             if (_lanes[lane] is not null)
             {
                 active.Add(lane);
+                bottomLanes.Add(lane);
             }
         }
 
-        return new GraphRow(commitLane, active.ToArray(), connections.ToArray());
+        return new GraphRow(
+            commitLane,
+            active.ToArray(),
+            connections.ToArray(),
+            topActive.Order().ToArray(),
+            bottomLanes.ToArray());
     }
 
     public IEnumerable<GraphRow> Build(IEnumerable<Commit> commits)
