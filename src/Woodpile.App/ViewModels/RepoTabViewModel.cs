@@ -965,7 +965,9 @@ public partial class RepoTabViewModel : ViewModelBase
         _branchWorktrees.Clear();
         foreach (var worktree in worktrees)
         {
-            if (!string.IsNullOrEmpty(worktree.Branch) && !PathsEqual(worktree.Path, RepoPath))
+            if (!worktree.IsMain
+                && !string.IsNullOrEmpty(worktree.Branch)
+                && !PathsEqual(worktree.Path, RepoPath))
             {
                 _branchWorktrees[worktree.Branch] = worktree.Path;
             }
