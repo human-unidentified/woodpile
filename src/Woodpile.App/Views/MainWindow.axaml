@@ -77,7 +77,7 @@
                            Text="{Binding Date}"
                            FontSize="{DynamicResource UiFont12}"
                            VerticalAlignment="Center"
-                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                           Foreground="{DynamicResource WpMutedBrush}" />
                 <TextBlock Grid.Column="4"
                            Text="{Binding ShortSha}"
                            FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
@@ -127,25 +127,25 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock Text="{Binding Author}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                        <TextBlock Text="{Binding Date}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                        <TextBlock Text="{Binding Author}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource WpMutedBrush}" />
+                        <TextBlock Text="{Binding Date}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource WpMutedBrush}" />
                         <TextBlock Text="{Binding ShortSha}"
                                    FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
                                    FontSize="{DynamicResource UiFont11}"
-                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                   Foreground="{DynamicResource WpMutedBrush}" />
                     </StackPanel>
                 </StackPanel>
             </Grid>
         </DataTemplate>
     </Window.Resources>
 
-    <DockPanel Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+    <DockPanel Background="{DynamicResource WpBgBrush}">
 
         <!-- Repository tabs -->
         <Border DockPanel.Dock="Top"
                 Padding="8,4"
-                Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
-                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                Background="{DynamicResource WpBgBrush}"
+                BorderBrush="{DynamicResource WpBorderBrush}"
                 BorderThickness="0,0,0,1">
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <TextBlock Text="Woodpile"
@@ -202,7 +202,8 @@
         <!-- Toolbar -->
         <Border DockPanel.Dock="Top"
                 Padding="10,6"
-                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                Background="{DynamicResource WpCardBrush}"
+                BorderBrush="{DynamicResource WpBorderBrush}"
                 BorderThickness="0,0,0,1">
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Orientation="Horizontal" Spacing="4">
@@ -210,7 +211,7 @@
                     <Button Content="Fetch" Click="OnFetchClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
                     <Button Content="Pull" Click="OnPullClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
                     <Button Content="Push" Click="OnPushClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
-                    <Border Width="1" Margin="6,2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                    <Border Width="1" Margin="6,2" Background="{DynamicResource WpBorderBrush}" />
                     <Button Content="Branch" Click="OnCreateBranchClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
                     <Button Content="Merge" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
                     <Button Content="Worktree" Click="OnCreateWorktreeClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" ToolTip.Tip="Create a new worktree" />
@@ -241,7 +242,7 @@
                     <Button Content="Bottom" Tag="Bottom" Click="OnSetLayoutClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
                     <Button Content="Right" Tag="Right" Click="OnSetLayoutClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
                     <Button Content="Off" Tag="Off" Click="OnSetLayoutClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
-                    <Border Width="1" Margin="6,2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+                    <Border Width="1" Margin="6,2" Background="{DynamicResource WpBorderBrush}" />
                     <Button Content="Sidebar" Click="OnSidebarModeClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
                     <Button Content="Theme" Click="OnCycleThemeClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
                     <Button Content="Settings" Click="OnSettingsClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
@@ -252,14 +253,14 @@
         <!-- Status bar -->
         <Border DockPanel.Dock="Bottom"
                 Padding="10,4"
-                Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
-                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                Background="{DynamicResource WpPaneBrush}"
+                BorderBrush="{DynamicResource WpBorderBrush}"
                 BorderThickness="0,1,0,0">
             <Grid ColumnDefinitions="*,Auto,Auto">
                 <TextBlock Text="{Binding StatusMessage}"
                            FontSize="{DynamicResource UiFont11}"
                            TextTrimming="CharacterEllipsis"
-                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                           Foreground="{DynamicResource WpMutedBrush}" />
                 <Button Grid.Column="1"
                         Content="{Binding CommandLogButtonText}"
                         Click="OnToggleCommandLogClick"
@@ -270,7 +271,7 @@
                 <TextBlock Grid.Column="2"
                            Text="{Binding ThemeStatus}"
                            FontSize="{DynamicResource UiFont11}"
-                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                           Foreground="{DynamicResource WpMutedBrush}" />
             </Grid>
         </Border>
 
@@ -278,8 +279,8 @@
         <Border DockPanel.Dock="Bottom"
                 Height="230"
                 IsVisible="{Binding IsCommandLogVisible}"
-                Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
-                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                Background="{DynamicResource WpCardBrush}"
+                BorderBrush="{DynamicResource WpBorderBrush}"
                 BorderThickness="0,1,0,0">
             <Grid RowDefinitions="Auto,*">
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="10,6">
@@ -319,7 +320,7 @@
                                            TextTrimming="CharacterEllipsis" />
                                 <TextBlock Text="{Binding Detail}"
                                            FontSize="{DynamicResource UiFont10}"
-                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                           Foreground="{DynamicResource WpMutedBrush}"
                                            TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </DataTemplate>
@@ -334,8 +335,9 @@
             <!-- Current branch bar -->
             <Border Grid.Row="0"
                     Padding="10,6"
+                    Background="{DynamicResource WpPaneBrush}"
                     IsVisible="{Binding HasActiveTab}"
-                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                    BorderBrush="{DynamicResource WpBorderBrush}"
                     BorderThickness="0,0,0,1">
                 <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
                     <Button x:Name="BranchButton"
@@ -350,12 +352,12 @@
                                Margin="12,0,0,0"
                                FontSize="{DynamicResource UiFont12}"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                               Foreground="{DynamicResource WpMutedBrush}" />
                     <TextBlock Grid.Column="2"
                                Margin="12,0,0,0"
                                FontSize="{DynamicResource UiFont12}"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}">
+                               Foreground="{DynamicResource WpMutedBrush}">
                         <Run Text="↑" />
                         <Run Text="{Binding ActiveTab.Ahead}" />
                         <Run Text="  ↓" />
@@ -366,7 +368,7 @@
                                Margin="16,0,0,0"
                                FontSize="{DynamicResource UiFont12}"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                               Foreground="{DynamicResource WpMutedBrush}" />
                     <TextBlock Grid.Column="5"
                                Text="{Binding ActiveTab.ChangesSummary}"
                                FontSize="{DynamicResource UiFont12}"
@@ -403,13 +405,13 @@
                         <StackPanel Spacing="2" HorizontalAlignment="Center">
                             <TextBlock Text="☰" FontSize="{DynamicResource UiFont14}" HorizontalAlignment="Center" />
                             <Border IsVisible="{Binding ActiveTab.HasActiveWorktrees}"
-                                    Background="#16A34A"
+                                    Background="{DynamicResource WoodpileAccentBrush}"
                                     CornerRadius="3"
                                     Padding="3,0"
                                     HorizontalAlignment="Center"
                                     ToolTip.Tip="Active worktrees">
                                 <TextBlock Text="{Binding ActiveTab.ActiveWorktreesCount}"
-                                           Foreground="White"
+                                           Foreground="{DynamicResource WoodpileAccentForegroundBrush}"
                                            FontSize="{DynamicResource UiFont9}"
                                            FontWeight="SemiBold" />
                             </Border>
@@ -425,8 +427,8 @@
 
                     <!-- Sidebar -->
                     <Border x:Name="SidebarBorder"
-                            Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
-                            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                            Background="{DynamicResource WpPaneBrush}"
+                            BorderBrush="{DynamicResource WpBorderBrush}"
                             BorderThickness="0,0,1,0">
                         <ScrollViewer x:Name="SidebarScrollViewer">
                             <StackPanel Margin="0,8" Spacing="2">
@@ -480,9 +482,8 @@
                                                         <Border Grid.Column="1"
                                                                 IsVisible="{Binding IsInWorktree}"
                                                                 ToolTip.Tip="{Binding WorktreeTooltip}"
-                                                                Background="#EDE9FE"
-                                                                BorderBrush="#8B5CF6"
-                                                                BorderThickness="1"
+                                                                Background="{DynamicResource WpWtBgBrush}"
+                                                                BorderThickness="0"
                                                                 CornerRadius="3"
                                                                 Padding="3,0"
                                                                 Margin="4,0,0,0"
@@ -490,7 +491,7 @@
                                                             <TextBlock Text="wt"
                                                                        FontSize="{DynamicResource UiFont9}"
                                                                        FontWeight="SemiBold"
-                                                                       Foreground="#6D28D9" />
+                                                                       Foreground="{DynamicResource WpTextBrush}" />
                                                         </Border>
                                                     </Grid>
                                                 </Button>
@@ -540,21 +541,20 @@
                                                                        FontSize="{DynamicResource UiFont10}"
                                                                        Margin="6,0,0,0"
                                                                        VerticalAlignment="Center"
-                                                                       Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                                                       Foreground="{DynamicResource WpMutedBrush}" />
                                                             <TextBlock Grid.Row="1"
                                                                        Grid.ColumnSpan="2"
                                                                        Text="{Binding BranchText}"
                                                                        FontSize="{DynamicResource UiFont10}"
                                                                        TextTrimming="CharacterEllipsis"
-                                                                       Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                                                       Foreground="{DynamicResource WpMutedBrush}" />
                                                             <Grid Grid.Row="2"
                                                                   Grid.ColumnSpan="2"
                                                                   ColumnDefinitions="Auto,*"
                                                                   Margin="0,2,0,0">
                                                                 <Border IsVisible="{Binding HasAgent}"
-                                                                        Background="#EDE9FE"
-                                                                        BorderBrush="#8B5CF6"
-                                                                        BorderThickness="1"
+                                                                        Background="{DynamicResource WpWtBgBrush}"
+                                                                        BorderThickness="0"
                                                                         CornerRadius="3"
                                                                         Padding="3,0"
                                                                         Margin="0,0,4,0"
@@ -562,7 +562,7 @@
                                                                     <TextBlock Text="{Binding Agent}"
                                                                                FontSize="{DynamicResource UiFont9}"
                                                                                FontWeight="SemiBold"
-                                                                               Foreground="#6D28D9" />
+                                                                               Foreground="{DynamicResource WpTextBrush}" />
                                                                 </Border>
                                                                 <TextBlock Grid.Column="1"
                                                                            Text="{Binding Task}"
@@ -570,7 +570,7 @@
                                                                            FontSize="{DynamicResource UiFont10}"
                                                                            TextTrimming="CharacterEllipsis"
                                                                            VerticalAlignment="Center"
-                                                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                                                           Foreground="{DynamicResource WpMutedBrush}" />
                                                             </Grid>
                                                             <Grid Grid.Row="3"
                                                                   Grid.ColumnSpan="2"
@@ -665,12 +665,12 @@
                                            Text="{Binding ActiveTab.HistorySummary}"
                                            FontSize="{DynamicResource UiFont12}"
                                            VerticalAlignment="Center"
-                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                           Foreground="{DynamicResource WpMutedBrush}" />
                             </Grid>
 
                             <Border Grid.Row="1"
-                                    Background="#FFF4CE"
-                                    BorderBrush="#F0C36D"
+                                    Background="{DynamicResource WpHunkBrush}"
+                                    BorderBrush="{DynamicResource WpWarnBrush}"
                                     BorderThickness="1"
                                     CornerRadius="4"
                                     Padding="8"
@@ -681,7 +681,7 @@
                                         <TextBlock Text="{Binding ActiveTab.OperationBannerText}"
                                                    FontSize="{DynamicResource UiFont12}"
                                                    VerticalAlignment="Center"
-                                                   Foreground="#3B2F00" />
+                                                   Foreground="{DynamicResource WpTextBrush}" />
                                         <Button Grid.Column="1" Content="Abort" Click="OnOperationAbortClick" Padding="8,2" FontSize="{DynamicResource UiFont11}" MinHeight="0" Margin="0,0,6,0" />
                                         <Button Grid.Column="2" Content="Continue" Click="OnOperationContinueClick" IsEnabled="{Binding ActiveTab.CanContinueOperation}" Padding="8,2" FontSize="{DynamicResource UiFont11}" MinHeight="0" />
                                     </Grid>
@@ -692,7 +692,7 @@
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ConflictFileItem">
                                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,2">
-                                                    <TextBlock Text="{Binding Path}" FontSize="{DynamicResource UiFont12}" VerticalAlignment="Center" Foreground="#3B2F00" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Path}" FontSize="{DynamicResource UiFont12}" VerticalAlignment="Center" Foreground="{DynamicResource WpTextBrush}" TextTrimming="CharacterEllipsis" />
                                                     <Button Grid.Column="1" Content="VS Code" Click="OnConflictOpenEditorClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
                                                     <Button Grid.Column="2" Content="Ours" Click="OnConflictOursClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
                                                     <Button Grid.Column="3" Content="Theirs" Click="OnConflictTheirsClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
@@ -706,7 +706,7 @@
 
                             <Border Grid.Row="2"
                                     Padding="8,4"
-                                    BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                                    BorderBrush="{DynamicResource WpBorderBrush}"
                                     BorderThickness="0,0,0,1">
                                 <Grid x:Name="HistoryHeaderGrid" LayoutUpdated="OnHistoryHeaderLayoutUpdated">
                                     <Grid.ColumnDefinitions>
@@ -720,15 +720,15 @@
                                         <ColumnDefinition Width="4" />
                                         <ColumnDefinition Width="80" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Graph" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                    <TextBlock Grid.Column="0" Text="Graph" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                     <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
-                                    <TextBlock Grid.Column="2" Text="Description" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                    <TextBlock Grid.Column="2" Text="Description" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                     <GridSplitter Grid.Column="3" Width="4" ResizeDirection="Columns" Background="Transparent" />
-                                    <TextBlock Grid.Column="4" Text="Author" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                    <TextBlock Grid.Column="4" Text="Author" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                     <GridSplitter Grid.Column="5" Width="4" ResizeDirection="Columns" Background="Transparent" />
-                                    <TextBlock Grid.Column="6" Text="Date" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                    <TextBlock Grid.Column="6" Text="Date" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                     <GridSplitter Grid.Column="7" Width="4" ResizeDirection="Columns" Background="Transparent" />
-                                    <TextBlock Grid.Column="8" Text="Commit" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                    <TextBlock Grid.Column="8" Text="Commit" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                 </Grid>
                             </Border>
 
@@ -765,12 +765,12 @@
 
                         <Border x:Name="DetailsBorder"
                                 Grid.Row="2"
-                                Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
-                                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                                Background="{DynamicResource WpCardBrush}"
+                                BorderBrush="{DynamicResource WpBorderBrush}"
                                 BorderThickness="0,1,0,0">
                             <Grid x:Name="DetailsInnerGrid" ColumnDefinitions="320,Auto,*">
                                 <Border x:Name="FilesBorder"
-                                        BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                                        BorderBrush="{DynamicResource WpBorderBrush}"
                                         BorderThickness="0,0,1,0"
                                         Padding="10">
                                     <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*">
@@ -785,7 +785,7 @@
                                                        FontSize="{DynamicResource UiFont11}"
                                                        VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis"
-                                                       Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                                       Foreground="{DynamicResource WpMutedBrush}" />
                                             <Button Grid.Column="1"
                                                     Content="Copy SHA"
                                                     Click="OnCopyShaClick"
@@ -794,7 +794,7 @@
                                                     MinHeight="0" />
                                         </Grid>
                                         <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="4" Margin="0,3,0,0">
-                                            <TextBlock Text="Parents:" FontSize="{DynamicResource UiFont11}" VerticalAlignment="Center" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                            <TextBlock Text="Parents:" FontSize="{DynamicResource UiFont11}" VerticalAlignment="Center" Foreground="{DynamicResource WpMutedBrush}" />
                                             <ItemsControl ItemsSource="{Binding ActiveTab.CommitParents}">
                                                 <ItemsControl.ItemsPanel>
                                                     <ItemsPanelTemplate>
@@ -817,7 +817,7 @@
                                             <TextBlock Text="{Binding ActiveTab.CommitBody}"
                                                        FontSize="{DynamicResource UiFont12}"
                                                        TextWrapping="Wrap"
-                                                       Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                                       Foreground="{DynamicResource WpMutedBrush}" />
                                         </ScrollViewer>
                                         <StackPanel Grid.Row="4" Margin="0,6,0,0" Spacing="4">
                                             <StackPanel Orientation="Horizontal"
@@ -848,14 +848,14 @@
                                             <TextBlock Text="{Binding ActiveTab.RewriteBlockedReason}"
                                                        IsVisible="{Binding ActiveTab.HasRewriteBlockedReason}"
                                                        FontSize="{DynamicResource UiFont10}"
-                                                       Foreground="#B45309"
+                                                       Foreground="{DynamicResource WpWarnBrush}"
                                                        TextWrapping="Wrap" />
                                         </StackPanel>
                                         <TextBlock Grid.Row="5"
                                                    Text="Files"
                                                    Margin="0,6,0,2"
                                                    FontSize="{DynamicResource UiFont11}"
-                                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                                   Foreground="{DynamicResource WpMutedBrush}" />
                                         <ListBox Grid.Row="6"
                                                  ItemsSource="{Binding ActiveTab.CommitFiles}"
                                                  SelectedItem="{Binding ActiveTab.SelectedCommitFile, Mode=TwoWay}"
@@ -889,7 +889,7 @@
                                                Text="{Binding ActiveTab.DiffHeader}"
                                                Padding="10,6"
                                                FontSize="{DynamicResource UiFont12}"
-                                               Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                               Foreground="{DynamicResource WpMutedBrush}" />
                                     <controls:DiffViewControl Grid.Row="1"
                                                                Lines="{Binding ActiveTab.DiffLines}"
                                                                DiffTypeface="{Binding DiffTypefaceValue}"
@@ -906,7 +906,7 @@
                           Grid.ColumnSpan="3"
                           ZIndex="10"
                           IsVisible="{Binding ActiveTab.IsChangesView}"
-                          Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+                          Background="{DynamicResource WpCardBrush}">
                         <Grid x:Name="ChangesGrid" ColumnDefinitions="380,Auto,*">
                             <Grid Margin="12" RowDefinitions="Auto,Auto,*,Auto,*,Auto,Auto">
                                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,0,0,8">
@@ -916,7 +916,7 @@
                                     <Button Grid.Column="3" Content="Discard" Click="OnDiscardChangeClick" Padding="4,3" FontSize="{DynamicResource UiFont10}" Margin="0,0,3,0" />
                                     <Button Grid.Column="4" Content="Update submodules" Click="OnUpdateSubmodulesClick" Padding="4,3" FontSize="{DynamicResource UiFont10}" />
                                 </Grid>
-                                <TextBlock Grid.Row="1" Text="{Binding ActiveTab.StagedHeader}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" Margin="0,0,0,4" />
+                                <TextBlock Grid.Row="1" Text="{Binding ActiveTab.StagedHeader}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource WpMutedBrush}" Margin="0,0,0,4" />
                                 <ListBox Grid.Row="2"
                                          ItemsSource="{Binding ActiveTab.StagedChanges}"
                                          SelectedItem="{Binding ActiveTab.SelectedChange, Mode=TwoWay}"
@@ -937,7 +937,7 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <TextBlock Grid.Row="3" Text="{Binding ActiveTab.UnstagedHeader}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" Margin="0,8,0,4" />
+                                <TextBlock Grid.Row="3" Text="{Binding ActiveTab.UnstagedHeader}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource WpMutedBrush}" Margin="0,8,0,4" />
                                 <ListBox Grid.Row="4"
                                          ItemsSource="{Binding ActiveTab.UnstagedChanges}"
                                          SelectedItem="{Binding ActiveTab.SelectedChange, Mode=TwoWay}"
@@ -968,7 +968,7 @@
                                              KeyDown="OnCommitMessageKeyDown" />
                                     <Grid ColumnDefinitions="*,Auto">
                                         <TextBlock Text="{Binding ActiveTab.AmendWarning}"
-                                                   Foreground="#B45309"
+                                                   Foreground="{DynamicResource WpWarnBrush}"
                                                    FontSize="{DynamicResource UiFont11}"
                                                    TextWrapping="Wrap"
                                                    VerticalAlignment="Center" />
@@ -998,7 +998,7 @@
                                            Text="{Binding ActiveTab.ChangesDiffHeader}"
                                            Padding="10,6"
                                            FontSize="{DynamicResource UiFont12}"
-                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                           Foreground="{DynamicResource WpMutedBrush}" />
                                 <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" MaxHeight="70" Margin="10,0,10,4">
                                     <StackPanel Spacing="4">
                                         <ItemsControl ItemsSource="{Binding ActiveTab.WorkingDiffHunks}">
@@ -1051,7 +1051,7 @@
                           Grid.ColumnSpan="3"
                           ZIndex="11"
                           IsVisible="{Binding ActiveTab.IsFileHistoryView}"
-                          Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+                          Background="{DynamicResource WpCardBrush}">
                         <Grid ColumnDefinitions="360,Auto,*">
                             <Grid Margin="12" RowDefinitions="Auto,Auto,*">
                                 <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
@@ -1070,7 +1070,7 @@
                                            Text="{Binding ActiveTab.FileHistorySummary}"
                                            Margin="0,0,0,6"
                                            FontSize="{DynamicResource UiFont11}"
-                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                           Foreground="{DynamicResource WpMutedBrush}" />
                                 <ListBox Grid.Row="2"
                                          ItemsSource="{Binding ActiveTab.FileHistoryEntries}"
                                          SelectedItem="{Binding ActiveTab.SelectedFileHistoryEntry, Mode=TwoWay}"
@@ -1085,7 +1085,7 @@
                                                            TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{Binding Meta}"
                                                            FontSize="{DynamicResource UiFont10}"
-                                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                                           Foreground="{DynamicResource WpMutedBrush}"
                                                            TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </DataTemplate>
@@ -1101,7 +1101,7 @@
                                            Text="{Binding ActiveTab.FileHistoryDiffHeader}"
                                            Padding="10,6"
                                            FontSize="{DynamicResource UiFont12}"
-                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                           Foreground="{DynamicResource WpMutedBrush}" />
                                 <controls:DiffViewControl Grid.Row="1"
                                                            Lines="{Binding ActiveTab.FileHistoryDiffLines}"
                                                            DiffTypeface="{Binding DiffTypefaceValue}"
@@ -1121,7 +1121,7 @@
                         <TextBlock Text="Open a Git repository to get started."
                                    FontSize="{DynamicResource UiFont14}"
                                    HorizontalAlignment="Center"
-                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                   Foreground="{DynamicResource WpMutedBrush}" />
                         <Button Content="Open repository"
                                 Click="OnOpenRepositoryClick"
                                 HorizontalAlignment="Center"
@@ -1150,7 +1150,7 @@
                                    IsVisible="{Binding HasNoRecent}"
                                    FontSize="{DynamicResource UiFont12}"
                                    HorizontalAlignment="Center"
-                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                   Foreground="{DynamicResource WpMutedBrush}" />
                     </StackPanel>
                 </Border>
 
