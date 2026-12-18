@@ -15,10 +15,12 @@ public sealed partial class App : Application
 {
     public const string AccentBrushKey = "WoodpileAccentBrush";
     public const string AccentForegroundBrushKey = "WoodpileAccentForegroundBrush";
+    public const string AccentTextBrushKey = "WoodpileAccentTextBrush";
 
     private FileLog? _fileLog;
     private bool _showingCrashDialog;
     private string _accentOverride = "System";
+    private Color? _accentColor;
 
     public override void Initialize()
     {
@@ -58,6 +60,14 @@ public sealed partial class App : Application
             ApplyAccent(platformSettings.GetColorValues());
             platformSettings.ColorValuesChanged += OnColorValuesChanged;
         }
+
+        ActualThemeVariantChanged += (_, _) =>
+        {
+            if (_accentColor is { } accent)
+            {
+                ApplyAccentColor(accent);
+            }
+        };
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
@@ -150,8 +160,17 @@ public sealed partial class App : Application
 
     private void ApplyAccentColor(Color accent)
     {
+        _accentColor = accent;
         var luminance = (0.299 * accent.R) + (0.587 * accent.G) + (0.114 * accent.B);
         Resources[AccentBrushKey] = new SolidColorBrush(accent);
         Resources[AccentForegroundBrushKey] = new SolidColorBrush(luminance > 140 ? Colors.Black : Colors.White);
+        Resources[AccentTextBrushKey] = new SolidColorBrush(
+            ActualThemeVariant == ThemeVariant.Dark ? MixWithWhite(accent, 0.45) : accent);
     }
+
+    private static Color MixWithWhite(Color color, double ratio) => Color.FromArgb(
+        color.A,
+        (byte)Math.Round(color.R + ((255 - color.R) * ratio)),
+        (byte)Math.Round(color.G + ((255 - color.G) * ratio)),
+        (byte)Math.Round(color.B + ((255 - color.B) * ratio)));
 }

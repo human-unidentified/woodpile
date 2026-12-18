@@ -61,7 +61,7 @@
                                FontSize="{DynamicResource UiFont10}"
                                VerticalAlignment="Center"
                                Margin="0,0,3,0"
-                               Foreground="{DynamicResource SystemControlForegroundAccentBrush}"
+                               Foreground="{DynamicResource WoodpileAccentTextBrush}"
                                IsVisible="{Binding IsUnpushed}" />
                     <TextBlock Text="{Binding Subject}"
                                FontSize="{DynamicResource UiFont13}"
@@ -98,7 +98,7 @@
                                    FontSize="{DynamicResource UiFont10}"
                                    VerticalAlignment="Center"
                                    Margin="0,0,3,0"
-                                   Foreground="{DynamicResource SystemControlForegroundAccentBrush}"
+                                   Foreground="{DynamicResource WoodpileAccentTextBrush}"
                                    IsVisible="{Binding IsUnpushed}" />
                         <TextBlock Text="{Binding Subject}"
                                    FontSize="{DynamicResource UiFont13}"
@@ -371,7 +371,7 @@
                                Text="{Binding ActiveTab.ChangesSummary}"
                                FontSize="{DynamicResource UiFont12}"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource SystemControlForegroundAccentBrush}" />
+                               Foreground="{DynamicResource WoodpileAccentTextBrush}" />
                 </Grid>
             </Border>
 
