@@ -12,6 +12,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Woodpile.App.ViewModels;
 using Woodpile.Core.Git;
+using Woodpile.Core.Infra;
 using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
 
@@ -31,6 +32,7 @@ public sealed partial class MainWindow : Window
     private double _pendingSidebarScrollOffset;
     private bool _restoreSidebarScroll;
     private bool _sidebarReady;
+    private readonly IPlatformShell _platformShell = new PlatformShell();
 
     public MainWindow()
     {
@@ -775,10 +777,67 @@ public sealed partial class MainWindow : Window
 
         e.Handled = true;
         var flyout = new MenuFlyout();
-        var editItem = new MenuItem { Header = "Edit labels..." };
-        editItem.Click += async (_, _) => await EditWorktreeMetadataAsync(viewModel, tab, item);
-        flyout.Items.Add(editItem);
+        void AddAction(string header, Func<Task> action)
+        {
+            var menuItem = new MenuItem { Header = header };
+            menuItem.Click += async (_, _) => await action();
+            flyout.Items.Add(menuItem);
+        }
+
+        void AddCommand(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
+        {
+            var menuItem = new MenuItem { Header = header };
+            menuItem.Click += async (_, _) => await ExecuteCommandAsync(header, action);
+            flyout.Items.Add(menuItem);
+        }
+
+        AddAction("Open tab", () => viewModel.OpenWorktreeTabAsync(item.Path));
+        AddAction("Open in Explorer", () => RunShellActionAsync("Open in Explorer", () => _platformShell.OpenFolder(item.Path)));
+        AddAction("Open in VS Code", () => RunShellActionAsync("Open in VS Code", () => _platformShell.OpenInVsCode(item.Path)));
+        AddAction("Open terminal", () => RunShellActionAsync("Open terminal", () => _platformShell.OpenTerminal(item.Path)));
+        if (!string.IsNullOrEmpty(item.BranchName) && !string.Equals(item.BranchName, tab.BranchName, StringComparison.Ordinal))
+        {
+            AddCommand(
+                $"Merge {item.BranchName} into current",
+                (output, token) => tab.MergeBranchAsync(item.BranchName, false, output, token));
+        }
+
+        if (!item.IsMain && !string.IsNullOrEmpty(item.BranchName))
+        {
+            AddAction("Show diff against base", () => ShowWorktreeDiffAsync(tab, item));
+        }
+
+        AddAction("Edit labels...", () => EditWorktreeMetadataAsync(viewModel, tab, item));
+        if (!item.IsMain && !item.IsPrunable)
+        {
+            AddCommand(
+                item.IsLocked ? "Unlock worktree" : "Lock worktree",
+                (output, token) => tab.SetWorktreeLockedAsync(item.Path, !item.IsLocked, output, token));
+        }
+
+        if (tab.HasPrunableWorktrees)
+        {
+            AddCommand("Prune missing worktrees", (output, token) => tab.PruneWorktreesAsync(output, token));
+        }
+
+        if (!item.IsMain && !item.IsPrunable)
+        {
+            AddAction("Delete worktree...", () => DeleteWorktreeWithDialogAsync(viewModel, tab, item));
+        }
+
         flyout.ShowAt(button, showAtPointer: true);
+    }
+
+    private async Task RunShellActionAsync(string title, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception exception)
+        {
+            await new ErrorDialog(title, exception.Message).ShowDialog(this);
+        }
     }
 
     private async Task EditWorktreeMetadataAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, WorktreeItem item)
@@ -809,6 +868,170 @@ public sealed partial class MainWindow : Window
             await new ErrorDialog("Worktree labels", FormatError(exception)).ShowDialog(this);
         }
     }
+
+    private async void OnPruneWorktreesClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            await ExecuteCommandAsync("Prune worktrees", (output, token) => tab.PruneWorktreesAsync(output, token));
+        }
+    }
+
+    private async Task DeleteWorktreeWithDialogAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, WorktreeItem item)
+    {
+        var operations = new WorktreeOps(tab.Session.Runner);
+        var changesCount = item.ChangesCount;
+        string? baseBranch = null;
+        try
+        {
+            var worktrees = await operations.ListAsync(tab.RepoPath);
+            baseBranch = worktrees.FirstOrDefault(worktree => worktree.IsMain)?.Branch;
+        }
+        catch (GitException)
+        {
+        }
+
+        if (string.IsNullOrWhiteSpace(baseBranch))
+        {
+            baseBranch = "HEAD";
+        }
+
+        var branch = string.IsNullOrWhiteSpace(item.BranchName) ? null : item.BranchName;
+        var branchMerged = branch is not null
+            && await operations.IsBranchMergedAsync(tab.RepoPath, branch, baseBranch);
+        try
+        {
+            var status = await operations.ReadStatusAsync(item.Path);
+            changesCount = status.Changes.Count;
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or DirectoryNotFoundException)
+        {
+        }
+
+        var result = await new DeleteWorktreeDialog(item.Name, item.Path, changesCount, branch, branchMerged, baseBranch)
+            .ShowDialog<DeleteWorktreeDialogResult?>(this);
+        if (result is null)
+        {
+            return;
+        }
+
+        await ExecuteCommandAsync(
+            "Remove worktree",
+            (output, token) => RemoveWorktreeAsync(viewModel, tab, item, result, output, token));
+    }
+
+    private async Task<string?> RemoveWorktreeAsync(
+        MainWindowViewModel viewModel,
+        RepoTabViewModel sourceTab,
+        WorktreeItem item,
+        DeleteWorktreeDialogResult request,
+        Action<string> output,
+        CancellationToken token)
+    {
+        try
+        {
+            var operations = new WorktreeOps(sourceTab.Session.Runner);
+            string mainPath;
+            try
+            {
+                var worktrees = await operations.ListAsync(sourceTab.RepoPath, token);
+                mainPath = worktrees.FirstOrDefault(worktree => worktree.IsMain)?.Path ?? sourceTab.RepoPath;
+            }
+            catch (GitException)
+            {
+                mainPath = sourceTab.RepoPath;
+            }
+
+            sourceTab.StopWorktreeMonitor(item.Path);
+            viewModel.CloseTabsForPath(item.Path);
+            await operations.RemoveAsync(mainPath, item.Path, request.Force, token, output);
+            if (request.DeleteBranch && !string.IsNullOrWhiteSpace(item.BranchName))
+            {
+                await new BranchOps(sourceTab.Session.Runner).DeleteAsync(mainPath, item.BranchName, force: false, token, output);
+            }
+
+            var remainingTabs = viewModel.Tabs
+                .Where(tab => PathsEqual(tab.Session.CommonDir, sourceTab.Session.CommonDir))
+                .ToList();
+            foreach (var remaining in remainingTabs)
+            {
+                try
+                {
+                    await remaining.RefreshInfoAsync(token);
+                    remaining.CancelHistoryLoad();
+                    _ = remaining.LoadHistoryAsync();
+                }
+                catch (GitException)
+                {
+                }
+            }
+
+            return null;
+        }
+        catch (GitException exception)
+        {
+            var error = exception.StandardError.Trim();
+            return error.Length > 0 ? error : exception.Message;
+        }
+        catch (InvalidOperationException exception)
+        {
+            return exception.Message;
+        }
+        catch (ArgumentException exception)
+        {
+            return exception.Message;
+        }
+    }
+
+    private async Task ShowWorktreeDiffAsync(RepoTabViewModel tab, WorktreeItem item)
+    {
+        var operations = new WorktreeOps(tab.Session.Runner);
+        try
+        {
+            var worktrees = await operations.ListAsync(tab.RepoPath);
+            var baseBranch = worktrees.FirstOrDefault(worktree => worktree.IsMain)?.Branch;
+            if (string.IsNullOrWhiteSpace(baseBranch))
+            {
+                baseBranch = "HEAD";
+            }
+
+            var files = await operations.ReadBranchDiffAsync(tab.RepoPath, baseBranch, item.BranchName);
+            var lines = new List<DiffLine>();
+            foreach (var file in files)
+            {
+                if (file.IsBinary)
+                {
+                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"{file.NewPath} (binary file)"));
+                    continue;
+                }
+
+                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"--- {file.OldPath}"));
+                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"+++ {file.NewPath}"));
+                foreach (var hunk in file.Hunks)
+                {
+                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, hunk.Header));
+                    lines.AddRange(hunk.Lines);
+                }
+            }
+
+            if (lines.Count == 0)
+            {
+                lines.Add(new DiffLine(DiffLineKind.Context, null, null, "No differences against base."));
+            }
+
+            var header = $"{baseBranch}...{item.BranchName} · {files.Count} file(s)";
+            await new DiffPreviewDialog("Worktree branch diff", header, lines).ShowDialog(this);
+        }
+        catch (GitException exception)
+        {
+            await new ErrorDialog("Worktree diff", FormatError(exception)).ShowDialog(this);
+        }
+    }
+
+    private static bool PathsEqual(string first, string second) => string.Equals(
+        first,
+        second,
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     private async Task<string?> RunProgressCommandAsync(
         string title,

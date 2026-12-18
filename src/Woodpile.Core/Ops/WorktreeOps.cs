@@ -110,6 +110,111 @@ public sealed class WorktreeOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
+    public async Task RemoveAsync(
+        string repoPath,
+        string worktreePath,
+        bool force,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        var arguments = new List<string> { "worktree", "remove" };
+        if (force)
+        {
+            arguments.Add("--force");
+        }
+
+        arguments.Add(worktreePath);
+        await _runner.RunAsync(
+            repoPath,
+            arguments,
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task LockAsync(
+        string repoPath,
+        string worktreePath,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["worktree", "lock", worktreePath],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task UnlockAsync(
+        string repoPath,
+        string worktreePath,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["worktree", "unlock", worktreePath],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task PruneAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["worktree", "prune"],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task<bool> IsBranchMergedAsync(
+        string repoPath,
+        string branchName,
+        string baseBranch,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(branchName) || string.IsNullOrWhiteSpace(baseBranch))
+        {
+            return false;
+        }
+
+        if (string.Equals(branchName, baseBranch, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["branch", "--merged", baseBranch, "--format=%(refname:short)"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+        {
+            return false;
+        }
+
+        return result.StandardOutput
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Any(line => string.Equals(line, branchName, StringComparison.Ordinal));
+    }
+
+    public async Task<IReadOnlyList<DiffFile>> ReadBranchDiffAsync(
+        string repoPath,
+        string baseBranch,
+        string branchName,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["diff", "--no-color", "--no-ext-diff", "-M", $"{baseBranch}...{branchName}"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+        return DiffParser.Parse(result.StandardOutput);
+    }
+
     public async Task<string> GetGitDirAsync(string worktreePath, CancellationToken cancellationToken = default)
     {
         var result = await _runner.RunAsync(

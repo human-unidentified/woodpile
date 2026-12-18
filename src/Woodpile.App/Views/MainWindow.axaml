@@ -433,6 +433,16 @@
                                                 FontSize="11"
                                                 Background="Transparent"
                                                 BorderThickness="0" />
+                                        <Button Content="Prune missing"
+                                                Click="OnPruneWorktreesClick"
+                                                IsVisible="{Binding ActiveTab.HasPrunableWorktrees}"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="4,2"
+                                                FontSize="11"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                ToolTip.Tip="Remove worktree records whose folders are gone (git worktree prune)" />
                                         <ItemsControl ItemsSource="{Binding ActiveTab.Worktrees}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:WorktreeItem">

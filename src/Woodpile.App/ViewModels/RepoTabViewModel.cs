@@ -303,6 +303,9 @@ public partial class RepoTabViewModel : ViewModelBase
     public bool HasActiveWorktrees => ActiveWorktreesCount > 0;
 
     [ObservableProperty]
+    private bool _hasPrunableWorktrees;
+
+    [ObservableProperty]
     private string _submodulesHeader = "SUBMODULES";
 
     [ObservableProperty]
@@ -752,6 +755,25 @@ public partial class RepoTabViewModel : ViewModelBase
         }
 
         WorktreesHeader = $"WORKTREES ({Worktrees.Count})";
+        HasPrunableWorktrees = Worktrees.Any(item => item.IsPrunable);
+        UpdateAllWorktreeActivityDisplay();
+    }
+
+    public void StopWorktreeMonitor(string path)
+    {
+        var normalized = NormalizePath(path);
+        if (_worktreeMonitors.Remove(normalized, out var monitor))
+        {
+            monitor.Dispose();
+        }
+
+        if (_worktreeItemsByPath.Remove(normalized, out var item))
+        {
+            Worktrees.Remove(item);
+        }
+
+        WorktreesHeader = $"WORKTREES ({Worktrees.Count})";
+        HasPrunableWorktrees = Worktrees.Any(item => item.IsPrunable);
         UpdateAllWorktreeActivityDisplay();
     }
 
@@ -1015,6 +1037,16 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public Task<string?> UpdateSubmodulesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new SubmoduleOps(Session.Runner).UpdateAsync(RepoPath, token, onOutput), cancellationToken);
+
+    public Task<string?> SetWorktreeLockedAsync(string path, bool locked, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            token => locked
+                ? new WorktreeOps(Session.Runner).LockAsync(RepoPath, path, token, onOutput)
+                : new WorktreeOps(Session.Runner).UnlockAsync(RepoPath, path, token, onOutput),
+            cancellationToken);
+
+    public Task<string?> PruneWorktreesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new WorktreeOps(Session.Runner).PruneAsync(RepoPath, token, onOutput), cancellationToken);
 
     public Task<string?> StageFilesAsync(IReadOnlyList<string> paths, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).StageAsync(RepoPath, paths, token, onOutput), cancellationToken);

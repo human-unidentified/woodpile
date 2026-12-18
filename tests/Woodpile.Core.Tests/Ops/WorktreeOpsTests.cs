@@ -1,3 +1,4 @@
+using Woodpile.Core.Git;
 using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
 using Woodpile.Core.Tests.Fixtures;
@@ -144,5 +145,74 @@ public sealed class WorktreeOpsTests
         var dirtyStatus = await operations.ReadStatusAsync(repo.RepoPath);
         var fileTime = await operations.GetInitialActivityAsync(repo.RepoPath, dirtyStatus.Changes);
         Assert.Equal(new DateTimeOffset(timestamp, TimeSpan.Zero), fileTime);
+    }
+
+    [Fact]
+    public async Task RemoveAsync_RequiresForceForDirtyWorktree()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var operations = new WorktreeOps(repo.Runner);
+        var path = WorktreeOps.BuildWorktreePath(repo.RepoPath, "remove-me");
+        await operations.EnsureExcludeAsync(session.CommonDir);
+        await operations.AddAsync(repo.RepoPath, "remove-me", path, "HEAD", existingBranch: false);
+        await File.WriteAllTextAsync(Path.Combine(path, "dirty.txt"), "dirty");
+
+        await Assert.ThrowsAsync<GitException>(() => operations.RemoveAsync(repo.RepoPath, path, force: false));
+        await operations.RemoveAsync(repo.RepoPath, path, force: true);
+
+        Assert.False(Directory.Exists(path));
+        var worktrees = await operations.ListAsync(repo.RepoPath);
+        Assert.Single(worktrees);
+        Assert.True(worktrees[0].IsMain);
+    }
+
+    [Fact]
+    public async Task LockUnlockAndPrune_UpdateWorktreeList()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var operations = new WorktreeOps(repo.Runner);
+        var path = WorktreeOps.BuildWorktreePath(repo.RepoPath, "locked");
+        await operations.EnsureExcludeAsync(session.CommonDir);
+        await operations.AddAsync(repo.RepoPath, "locked", path, "HEAD", existingBranch: false);
+
+        await operations.LockAsync(repo.RepoPath, path);
+        var locked = (await operations.ListAsync(repo.RepoPath)).Single(worktree => !worktree.IsMain);
+        Assert.True(locked.IsLocked);
+        await operations.UnlockAsync(repo.RepoPath, path);
+        var unlocked = (await operations.ListAsync(repo.RepoPath)).Single(worktree => !worktree.IsMain);
+        Assert.False(unlocked.IsLocked);
+
+        Directory.Delete(path, recursive: true);
+        await operations.PruneAsync(repo.RepoPath);
+        var remaining = await operations.ListAsync(repo.RepoPath);
+        Assert.Single(remaining);
+        Assert.True(remaining[0].IsMain);
+    }
+
+    [Fact]
+    public async Task IsBranchMergedAndReadBranchDiff_WorkAgainstBase()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        repo.Branch("merged");
+        repo.Run("switch", "--quiet", "-c", "feature");
+        repo.WriteFile("feature.txt", "feature");
+        repo.Commit("Feature commit");
+        repo.Checkout("main");
+        var operations = new WorktreeOps(repo.Runner);
+
+        Assert.True(await operations.IsBranchMergedAsync(repo.RepoPath, "merged", "main"));
+        Assert.False(await operations.IsBranchMergedAsync(repo.RepoPath, "feature", "main"));
+
+        var diff = await operations.ReadBranchDiffAsync(repo.RepoPath, "main", "feature");
+        var file = Assert.Single(diff);
+        Assert.Equal("feature.txt", file.NewPath);
     }
 }

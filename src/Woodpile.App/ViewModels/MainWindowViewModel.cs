@@ -398,6 +398,14 @@ public partial class MainWindowViewModel : ViewModelBase
         SaveSettings();
     }
 
+    public void CloseTabsForPath(string path)
+    {
+        foreach (var tab in Tabs.Where(tab => PathsEqual(tab.RepoPath, path)).ToList())
+        {
+            CloseTab(tab);
+        }
+    }
+
     partial void OnActiveTabChanged(RepoTabViewModel? value)
     {
         HasActiveTab = value is not null;
