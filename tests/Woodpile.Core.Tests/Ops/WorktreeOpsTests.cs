@@ -1,3 +1,4 @@
+using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
 using Woodpile.Core.Tests.Fixtures;
 
@@ -80,5 +81,47 @@ public sealed class WorktreeOpsTests
         Assert.Equal("existing", status.Branch);
         var mainStatus = await operations.ReadStatusAsync(repo.RepoPath);
         Assert.Equal("main", mainStatus.Branch);
+    }
+
+    [Fact]
+    public async Task Metadata_RoundTripsAndDuplicatesTaskToBranchDescription()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var operations = new WorktreeOps(repo.Runner);
+        var path = WorktreeOps.BuildWorktreePath(repo.RepoPath, "feature/meta");
+        await operations.EnsureExcludeAsync(session.CommonDir);
+        await operations.AddAsync(repo.RepoPath, "feature/meta", path, "HEAD", existingBranch: false);
+
+        await operations.WriteMetadataAsync(path, new WorktreeMetadata
+        {
+            Agent = "claude",
+            Task = "Add feature",
+            Note = "WIP",
+            CreatedAt = "2026-12-18T10:00:00.0000000+00:00",
+        });
+        await operations.SetBranchDescriptionAsync(path, "feature/meta", "Add feature");
+
+        var loaded = await operations.ReadMetadataAsync(path);
+        Assert.Equal("claude", loaded.Agent);
+        Assert.Equal("Add feature", loaded.Task);
+        Assert.Equal("WIP", loaded.Note);
+        Assert.Equal("2026-12-18T10:00:00.0000000+00:00", loaded.CreatedAt);
+        var json = await File.ReadAllTextAsync(await operations.GetMetadataPathAsync(path));
+        Assert.Contains("\"agent\": \"claude\"", json);
+        Assert.Contains("\"task\": \"Add feature\"", json);
+        Assert.Contains("\"statusAt\": \"\"", json);
+
+        var updated = await operations.UpdateStatusAsync(path, "running tests");
+        Assert.Equal("running tests", updated.Status);
+        Assert.False(string.IsNullOrEmpty(updated.StatusAt));
+        var reloaded = await operations.ReadMetadataAsync(path);
+        Assert.Equal("claude", reloaded.Agent);
+        Assert.Equal("running tests", reloaded.Status);
+
+        var description = repo.Run("-C", path, "config", "branch.feature/meta.description").StandardOutput.Trim();
+        Assert.Equal("Add feature", description);
     }
 }

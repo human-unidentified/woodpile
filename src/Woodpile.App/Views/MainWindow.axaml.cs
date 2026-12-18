@@ -764,6 +764,52 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnWorktreeContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Button { DataContext: WorktreeItem item } button
+            || DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var flyout = new MenuFlyout();
+        var editItem = new MenuItem { Header = "Edit labels..." };
+        editItem.Click += async (_, _) => await EditWorktreeMetadataAsync(viewModel, tab, item);
+        flyout.Items.Add(editItem);
+        flyout.ShowAt(button, showAtPointer: true);
+    }
+
+    private async Task EditWorktreeMetadataAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, WorktreeItem item)
+    {
+        var operations = new WorktreeOps(tab.Session.Runner);
+        var current = await operations.ReadMetadataAsync(item.Path);
+        var result = await new WorktreeMetadataDialog(current).ShowDialog<WorktreeMetadata?>(this);
+        if (result is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await operations.WriteMetadataAsync(item.Path, result);
+            if (!string.IsNullOrEmpty(item.BranchName))
+            {
+                await operations.SetBranchDescriptionAsync(item.Path, item.BranchName, result.Task);
+            }
+
+            await tab.RefreshInfoAsync();
+            tab.CancelHistoryLoad();
+            _ = tab.LoadHistoryAsync();
+            viewModel.StatusMessage = $"Worktree labels updated: {item.Name}";
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            await new ErrorDialog("Worktree labels", FormatError(exception)).ShowDialog(this);
+        }
+    }
+
     private async Task<string?> RunProgressCommandAsync(
         string title,
         Func<Action<string>, CancellationToken, Task<string?>> action)

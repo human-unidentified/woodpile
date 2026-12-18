@@ -22,6 +22,9 @@ public sealed partial class WorktreeItem : ObservableObject
     private string _branchText = string.Empty;
 
     [ObservableProperty]
+    private string _branchName = string.Empty;
+
+    [ObservableProperty]
     private int _changesCount;
 
     [ObservableProperty]
@@ -35,4 +38,22 @@ public sealed partial class WorktreeItem : ObservableObject
 
     [ObservableProperty]
     private bool _isCurrent;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAgent))]
+    private string _agent = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTask))]
+    private string _task = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus))]
+    private string _status = string.Empty;
+
+    public bool HasAgent => !string.IsNullOrEmpty(Agent);
+
+    public bool HasTask => !string.IsNullOrEmpty(Task);
+
+    public bool HasStatus => !string.IsNullOrEmpty(Status);
 }

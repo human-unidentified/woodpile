@@ -358,7 +358,8 @@ public partial class RepoTabViewModel : ViewModelBase
             var refs = await refsTask.ConfigureAwait(false);
             var unpushed = await unpushedTask.ConfigureAwait(false);
             var worktrees = await worktreesTask.ConfigureAwait(false);
-            var labelsBySha = BuildRefLabels(refs, head, worktrees, RepoPath);
+            var worktreeAgents = await ReadWorktreeAgentMapAsync(worktrees, token).ConfigureAwait(false);
+            var labelsBySha = BuildRefLabels(refs, head, worktrees, RepoPath, worktreeAgents);
             var source = new HistoryItemsSource(store, head?.Sha, labelsBySha, HistoryColumns, unpushed);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -571,6 +572,29 @@ public partial class RepoTabViewModel : ViewModelBase
         }
     }
 
+    private async Task<IReadOnlyDictionary<string, string>> ReadWorktreeAgentMapAsync(
+        IReadOnlyList<WorktreeInfo> worktrees,
+        CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<string, string>(PathComparer);
+        var operations = new WorktreeOps(Session.Runner);
+        foreach (var worktree in worktrees)
+        {
+            if (PathsEqual(worktree.Path, RepoPath) || !Directory.Exists(worktree.Path))
+            {
+                continue;
+            }
+
+            var metadata = await operations.ReadMetadataAsync(worktree.Path, cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(metadata.Agent))
+            {
+                result[NormalizePath(worktree.Path)] = metadata.Agent.Trim();
+            }
+        }
+
+        return result;
+    }
+
     private async Task UpdateWorktreeItemsAsync(
         IReadOnlyList<WorktreeInfo> worktrees,
         int currentChangesCount,
@@ -589,6 +613,7 @@ public partial class RepoTabViewModel : ViewModelBase
         }
 
         var desiredItems = new List<WorktreeItem>(worktrees.Count);
+        var operations = new WorktreeOps(Session.Runner);
         foreach (var worktree in worktrees)
         {
             var path = NormalizePath(worktree.Path);
@@ -606,7 +631,7 @@ public partial class RepoTabViewModel : ViewModelBase
                 {
                     try
                     {
-                        var status = await new WorktreeOps(Session.Runner)
+                        var status = await operations
                             .ReadStatusAsync(worktree.Path, cancellationToken)
                             .ConfigureAwait(false);
                         changesCount = status.Changes.Count;
@@ -625,6 +650,12 @@ public partial class RepoTabViewModel : ViewModelBase
                 }
             }
 
+            var metadata = new WorktreeMetadata();
+            if (!worktree.IsMain && Directory.Exists(worktree.Path))
+            {
+                metadata = await operations.ReadMetadataAsync(worktree.Path, cancellationToken).ConfigureAwait(false);
+            }
+
             if (!_worktreeItemsByPath.TryGetValue(path, out var item))
             {
                 item = new WorktreeItem(worktree.Path, worktree.IsMain, FolderName(worktree.Path));
@@ -633,11 +664,15 @@ public partial class RepoTabViewModel : ViewModelBase
 
             item.IsCurrent = isCurrent;
             item.Name = worktree.IsMain ? "Main folder" : FolderName(worktree.Path);
+            item.BranchName = worktree.Branch ?? string.Empty;
             item.BranchText = FormatWorktreeBranch(worktree);
             item.IsLocked = worktree.IsLocked;
             item.IsPrunable = worktree.IsPrunable;
             item.ChangesCount = changesCount;
             item.ChangesText = FormatChangesCount(changesCount);
+            item.Agent = metadata.Agent.Trim();
+            item.Task = metadata.Task.Trim();
+            item.Status = metadata.Status.Trim();
             desiredItems.Add(item);
         }
 
@@ -1673,7 +1708,8 @@ public partial class RepoTabViewModel : ViewModelBase
         IReadOnlyList<RefInfo> refs,
         HeadInfo? head,
         IReadOnlyList<WorktreeInfo> worktrees,
-        string currentRepoPath)
+        string currentRepoPath,
+        IReadOnlyDictionary<string, string> worktreeAgents)
     {
         var map = new Dictionary<string, List<RefBadge>>(StringComparer.OrdinalIgnoreCase);
 
@@ -1728,7 +1764,10 @@ public partial class RepoTabViewModel : ViewModelBase
                 continue;
             }
 
-            Add(worktree.HeadSha, new RefBadge($"wt · {FolderName(worktree.Path)}", RefBadgeKind.Worktree));
+            var label = worktreeAgents.TryGetValue(NormalizePath(worktree.Path), out var agent) && !string.IsNullOrWhiteSpace(agent)
+                ? agent
+                : FolderName(worktree.Path);
+            Add(worktree.HeadSha, new RefBadge($"wt · {label}", RefBadgeKind.Worktree));
         }
 
         var result = new Dictionary<string, IReadOnlyList<RefBadge>>(StringComparer.OrdinalIgnoreCase);

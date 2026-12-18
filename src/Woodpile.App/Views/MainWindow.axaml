@@ -422,6 +422,7 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:WorktreeItem">
                                                     <Button Click="OnWorktreeClick"
+                                                            ContextRequested="OnWorktreeContextRequested"
                                                             HorizontalAlignment="Stretch"
                                                             HorizontalContentAlignment="Stretch"
                                                             Padding="8,4"
@@ -429,7 +430,7 @@
                                                             Background="Transparent"
                                                             BorderThickness="0"
                                                             ToolTip.Tip="{Binding Path}">
-                                                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                                                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
                                                             <TextBlock Text="{Binding Name}"
                                                                        FontWeight="SemiBold"
                                                                        TextTrimming="CharacterEllipsis" />
@@ -445,6 +446,38 @@
                                                                        FontSize="10"
                                                                        TextTrimming="CharacterEllipsis"
                                                                        Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                                            <Grid Grid.Row="2"
+                                                                  Grid.ColumnSpan="2"
+                                                                  ColumnDefinitions="Auto,*"
+                                                                  Margin="0,2,0,0">
+                                                                <Border IsVisible="{Binding HasAgent}"
+                                                                        Background="#EDE9FE"
+                                                                        BorderBrush="#8B5CF6"
+                                                                        BorderThickness="1"
+                                                                        CornerRadius="3"
+                                                                        Padding="3,0"
+                                                                        Margin="0,0,4,0"
+                                                                        VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Agent}"
+                                                                               FontSize="9"
+                                                                               FontWeight="SemiBold"
+                                                                               Foreground="#6D28D9" />
+                                                                </Border>
+                                                                <TextBlock Grid.Column="1"
+                                                                           Text="{Binding Task}"
+                                                                           IsVisible="{Binding HasTask}"
+                                                                           FontSize="10"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           VerticalAlignment="Center"
+                                                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                                            </Grid>
+                                                            <TextBlock Grid.Row="3"
+                                                                       Grid.ColumnSpan="2"
+                                                                       Text="{Binding Status}"
+                                                                       IsVisible="{Binding HasStatus}"
+                                                                       FontSize="10"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       Foreground="#2563EB" />
                                                         </Grid>
                                                     </Button>
                                                 </DataTemplate>
