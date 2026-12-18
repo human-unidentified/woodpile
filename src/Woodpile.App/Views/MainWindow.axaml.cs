@@ -860,12 +860,6 @@ public sealed partial class MainWindow : Window
             layout == "Right" ? "HistoryRowCompactTemplate" : "HistoryRowSingleTemplate"];
 
         var sizes = DataContext as MainWindowViewModel;
-        var mainRows = Math.Max(MainContentGrid.RowDefinitions.Count, 1);
-        var mainColumns = Math.Max(MainContentGrid.ColumnDefinitions.Count, 1);
-        Grid.SetRowSpan(ChangesOverlay, mainRows);
-        Grid.SetColumnSpan(ChangesOverlay, mainColumns);
-        Grid.SetRowSpan(FileHistoryOverlay, mainRows);
-        Grid.SetColumnSpan(FileHistoryOverlay, mainColumns);
 
         var historyHeight = (sizes?.HistoryHeight ?? 220).ToString(System.Globalization.CultureInfo.InvariantCulture);
         var rightDetailsWidth = (sizes?.RightDetailsWidth ?? 380).ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -919,6 +913,13 @@ public sealed partial class MainWindow : Window
             DetailsBorder.BorderThickness = new Thickness(0);
             ConfigureDetails(horizontalSplit: false);
         }
+
+        var mainRows = Math.Max(MainContentGrid.RowDefinitions.Count, 1);
+        var mainColumns = Math.Max(MainContentGrid.ColumnDefinitions.Count, 1);
+        Grid.SetRowSpan(ChangesOverlay, mainRows);
+        Grid.SetColumnSpan(ChangesOverlay, mainColumns);
+        Grid.SetRowSpan(FileHistoryOverlay, mainRows);
+        Grid.SetColumnSpan(FileHistoryOverlay, mainColumns);
 
         OffDetailsBackButton.IsVisible = layout == "Off" && _offDetailsOpen;
         ApplyChangesLayout(sizes);
