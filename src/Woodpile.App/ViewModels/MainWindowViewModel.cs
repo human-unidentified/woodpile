@@ -381,17 +381,20 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public void CloseTab(RepoTabViewModel tab)
     {
-        if (!Tabs.Remove(tab))
+        var index = Tabs.IndexOf(tab);
+        if (index < 0)
         {
             return;
         }
 
+        var wasActive = ReferenceEquals(ActiveTab, tab);
+        Tabs.RemoveAt(index);
         tab.CancelHistoryLoad();
         tab.DisposeWatcher();
 
-        if (ReferenceEquals(ActiveTab, tab))
+        if (wasActive)
         {
-            ActiveTab = Tabs.FirstOrDefault();
+            ActiveTab = index > 0 ? Tabs[index - 1] : Tabs.FirstOrDefault();
         }
 
         UpdateState();
