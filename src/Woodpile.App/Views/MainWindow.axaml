@@ -1597,9 +1597,12 @@
                                             FontSize="{DynamicResource UiFont12}" />
                                 </Grid>
                                 <Grid Grid.Row="2">
-                                    <ListBox Classes="flat"
+                                    <ListBox x:Name="StagedChangesList"
+                                             Classes="flat"
                                              ItemsSource="{Binding ActiveTab.StagedChanges}"
-                                             SelectedItem="{Binding ActiveTab.SelectedChange, Mode=TwoWay}"
+                                             SelectionMode="Multiple"
+                                             SelectionChanged="OnChangesListSelectionChanged"
+                                             KeyDown="OnChangesListKeyDown"
                                              ContextRequested="OnChangeFileContextRequested"
                                              Background="Transparent">
                                         <ListBox.ItemTemplate>
@@ -1647,9 +1650,12 @@
                                             FontSize="{DynamicResource UiFont12}" />
                                 </Grid>
                                 <Grid Grid.Row="4">
-                                    <ListBox Classes="flat"
+                                    <ListBox x:Name="UnstagedChangesList"
+                                             Classes="flat"
                                              ItemsSource="{Binding ActiveTab.UnstagedChanges}"
-                                             SelectedItem="{Binding ActiveTab.SelectedChange, Mode=TwoWay}"
+                                             SelectionMode="Multiple"
+                                             SelectionChanged="OnChangesListSelectionChanged"
+                                             KeyDown="OnChangesListKeyDown"
                                              ContextRequested="OnChangeFileContextRequested"
                                              Background="Transparent">
                                         <ListBox.ItemTemplate>

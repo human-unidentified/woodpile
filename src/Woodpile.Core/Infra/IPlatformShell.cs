@@ -11,4 +11,6 @@ public interface IPlatformShell
     void OpenInEditor(string? command, string path);
 
     void OpenTerminal(string path, string? command = null);
+
+    void DeleteToRecycleBin(string path);
 }

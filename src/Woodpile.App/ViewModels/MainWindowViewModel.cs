@@ -17,6 +17,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private readonly SettingsStore _settingsStore;
     private readonly FileLog? _fileLog;
+    private readonly IPlatformShell _platformShell;
     private readonly Dictionary<string, SemaphoreSlim> _mutatingGates = new(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     private readonly List<CommandLogItem> _allCommands = [];
@@ -231,19 +232,25 @@ public partial class MainWindowViewModel : ViewModelBase
     public ObservableCollection<CommandLogItem> CommandLogItems { get; } = [];
 
     public MainWindowViewModel()
-        : this(new SettingsStore(AppPaths.ForCurrentProcess().SettingsPath), null)
+        : this(new SettingsStore(AppPaths.ForCurrentProcess().SettingsPath), null, new PlatformShell())
     {
     }
 
     public MainWindowViewModel(SettingsStore settingsStore)
-        : this(settingsStore, null)
+        : this(settingsStore, null, new PlatformShell())
     {
     }
 
     public MainWindowViewModel(SettingsStore settingsStore, FileLog? fileLog)
+        : this(settingsStore, fileLog, new PlatformShell())
+    {
+    }
+
+    public MainWindowViewModel(SettingsStore settingsStore, FileLog? fileLog, IPlatformShell platformShell)
     {
         _settingsStore = settingsStore;
         _fileLog = fileLog;
+        _platformShell = platformShell;
         if (_fileLog is not null)
         {
             _fileLog.CommandLogged += OnGitCommandLogged;
@@ -709,7 +716,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 ? runner
                 : new GitRunner(runner.ExecutablePath, new TabGitLog(_fileLog, string.IsNullOrEmpty(tabFolder) ? fullPath : tabFolder));
             var session = await RepoSession.OpenAsync(tabRunner, fullPath, mutatingGateFactory: GetOrCreateMutatingGate);
-            var tab = new RepoTabViewModel(session)
+            var tab = new RepoTabViewModel(session, _platformShell)
             {
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
                 BaseBranch = GetRepositoryBaseBranch(fullPath),

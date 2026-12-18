@@ -72,7 +72,7 @@ public sealed partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var viewModel = new MainWindowViewModel(new SettingsStore(paths.SettingsPath), _fileLog);
+            var viewModel = new MainWindowViewModel(new SettingsStore(paths.SettingsPath), _fileLog, _platformShell);
             viewModel.LoadPreferences();
             desktop.MainWindow = new MainWindow(viewModel);
         }

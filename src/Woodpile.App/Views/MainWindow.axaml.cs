@@ -39,6 +39,7 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherTimer _branchClickTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private BranchItem? _pendingBranchClick;
     private RepoTabViewModel? _pendingBranchTab;
+    private bool _syncingChangeSelection;
 
     public MainWindow()
     {
@@ -2383,21 +2384,128 @@ public sealed partial class MainWindow : Window
 
     private async void OnStageSelectedChangeClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && tab.SelectedChange is { } item)
+        if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
         {
-            await ToggleStageFileAsync(tab, item);
+            return;
+        }
+
+        var items = GetSelectedChangeItems();
+        if (items.Count == 0 && tab.SelectedChange is { } item)
+        {
+            items.Add(item);
+        }
+
+        if (items.Count > 0)
+        {
+            await ToggleStageFilesAsync(tab, items);
         }
     }
 
-    private async Task ToggleStageFileAsync(RepoTabViewModel tab, FileChangeItem item)
+    private async Task ToggleStageFileAsync(RepoTabViewModel tab, FileChangeItem item) =>
+        await ToggleStageFilesAsync(tab, [item]);
+
+    private async Task ToggleStageFilesAsync(RepoTabViewModel tab, IReadOnlyList<FileChangeItem> items)
     {
-        if (item.IsStaged)
+        if (items.Count == 0)
         {
-            await ExecuteCommandAsync("Unstage file", (output, token) => tab.UnstageFilesAsync([item.Path], output, token));
+            return;
+        }
+
+        var paths = items.Select(item => item.Path).ToList();
+        if (items[0].IsStaged)
+        {
+            var title = items.Count > 1 ? "Unstage files" : "Unstage file";
+            await ExecuteCommandAsync(title, (output, token) => tab.UnstageFilesAsync(paths, output, token));
         }
         else
         {
-            await ExecuteCommandAsync("Stage file", (output, token) => tab.StageFilesAsync([item.Path], output, token));
+            var title = items.Count > 1 ? "Stage files" : "Stage file";
+            await ExecuteCommandAsync(title, (output, token) => tab.StageFilesAsync(paths, output, token));
+        }
+    }
+
+    private void OnChangesListSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingChangeSelection
+            || sender is not ListBox list
+            || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+        {
+            return;
+        }
+
+        _syncingChangeSelection = true;
+        try
+        {
+            var other = ReferenceEquals(list, StagedChangesList) ? UnstagedChangesList : StagedChangesList;
+            if (list.SelectedItems is { Count: > 0 })
+            {
+                other.UnselectAll();
+            }
+
+            var selected = list.SelectedItems?
+                .OfType<FileChangeItem>()
+                .ToList() ?? [];
+            tab.SelectedChangeCount = selected.Count;
+            var added = e.AddedItems.OfType<FileChangeItem>().LastOrDefault();
+            if (added is not null)
+            {
+                tab.SelectedChange = added;
+            }
+            else if (selected.Count == 0)
+            {
+                tab.SelectedChange = null;
+            }
+            else if (tab.SelectedChange is not { } current || !selected.Contains(current))
+            {
+                tab.SelectedChange = selected[^1];
+            }
+        }
+        finally
+        {
+            _syncingChangeSelection = false;
+        }
+    }
+
+    private async void OnChangesListKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Space
+            || e.KeyModifiers != KeyModifiers.None
+            || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+        {
+            return;
+        }
+
+        var items = GetSelectedChangeItems();
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        await ToggleStageFilesAsync(tab, items);
+    }
+
+    private List<FileChangeItem> GetSelectedChangeItems()
+    {
+        var items = new List<FileChangeItem>();
+        Collect(StagedChangesList, items);
+        Collect(UnstagedChangesList, items);
+        return items;
+
+        static void Collect(ListBox list, List<FileChangeItem> target)
+        {
+            if (list.SelectedItems is not { } selected)
+            {
+                return;
+            }
+
+            foreach (var item in selected)
+            {
+                if (item is FileChangeItem change)
+                {
+                    target.Add(change);
+                }
+            }
         }
     }
 
@@ -2420,30 +2528,47 @@ public sealed partial class MainWindow : Window
 
     private async void OnDiscardChangeClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel { ActiveTab: { } tab } || tab.SelectedChange is not { } item)
+        if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
         {
             return;
         }
 
-        await DiscardSelectedChangeAsync(tab, item);
+        var items = GetSelectedChangeItems();
+        if (items.Count == 0 && tab.SelectedChange is { } single)
+        {
+            items.Add(single);
+        }
+
+        if (items.Count > 0)
+        {
+            await DiscardSelectedChangeAsync(tab, items);
+        }
     }
 
-    private async Task DiscardSelectedChangeAsync(RepoTabViewModel tab, FileChangeItem item)
+    private async Task DiscardSelectedChangeAsync(RepoTabViewModel tab, IReadOnlyList<FileChangeItem> items)
     {
-        if (item.IsStaged)
+        if (items.Count == 0)
         {
-            await new ErrorDialog("Discard", "Unstage the file before discarding it.").ShowDialog(this);
             return;
         }
 
+        if (items.Any(item => item.IsStaged))
+        {
+            await new ErrorDialog("Discard", "Unstage staged files before discarding them.").ShowDialog(this);
+            return;
+        }
+
+        var message = items.Count == 1
+            ? $"Discard changes to '{items[0].Path}'? This cannot be undone."
+            : $"Discard changes to {items.Count} selected files? This cannot be undone.";
         var confirm = await new ConfirmDialog(
             "Discard changes",
-            $"Discard changes to '{item.Path}'? This cannot be undone.",
+            message,
             "Discard",
             dangerous: true).ShowDialog<bool>(this);
         if (confirm)
         {
-            await ExecuteCommandAsync("Discard", (output, token) => tab.DiscardChangesAsync([item], output, token));
+            await ExecuteCommandAsync("Discard", (output, token) => tab.DiscardChangesAsync(items, output, token));
         }
     }
 
@@ -2454,10 +2579,19 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (tab.IsChangesView && tab.SelectedChange is { } selected)
+        if (tab.IsChangesView)
         {
-            await DiscardSelectedChangeAsync(tab, selected);
-            return;
+            var selectedItems = GetSelectedChangeItems();
+            if (selectedItems.Count == 0 && tab.SelectedChange is { } selected)
+            {
+                selectedItems.Add(selected);
+            }
+
+            if (selectedItems.Count > 0)
+            {
+                await DiscardSelectedChangeAsync(tab, selectedItems);
+                return;
+            }
         }
 
         if (tab.ChangesCount <= 0)

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Woodpile.Core.Infra;
 
 namespace Woodpile.App;
@@ -120,6 +121,47 @@ public sealed class PlatformShell : IPlatformShell
         throw new InvalidOperationException("No terminal emulator was found.");
     }
 
+    public void DeleteToRecycleBin(string path)
+    {
+        var fullPath = NormalizePath(path);
+        var root = Path.GetPathRoot(fullPath) ?? string.Empty;
+        if (fullPath.Length > root.Length)
+        {
+            fullPath = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+
+        if (!File.Exists(fullPath) && !Directory.Exists(fullPath))
+        {
+            return;
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            var operation = new ShFileOperation
+            {
+                Func = 0x0003,
+                From = fullPath + "\0",
+                Flags = 0x0040 | 0x0010 | 0x0004 | 0x0400,
+            };
+            var result = SHFileOperationW(ref operation);
+            if (result != 0)
+            {
+                throw new InvalidOperationException($"Failed to move '{fullPath}' to the Recycle Bin (error {result}).");
+            }
+
+            return;
+        }
+
+        if (Directory.Exists(fullPath))
+        {
+            Directory.Delete(fullPath, recursive: true);
+        }
+        else
+        {
+            File.Delete(fullPath);
+        }
+    }
+
     private static string NormalizePath(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -158,5 +200,22 @@ public sealed class PlatformShell : IPlatformShell
         }
 
         Process.Start(info);
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHFileOperationW")]
+    private static extern int SHFileOperationW(ref ShFileOperation fileOperation);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ShFileOperation
+    {
+        public IntPtr Hwnd;
+        public uint Func;
+        public string? From;
+        public string? To;
+        public ushort Flags;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool AnyOperationsAborted;
+        public IntPtr NameMappings;
+        public string? ProgressTitle;
     }
 }

@@ -44,11 +44,13 @@ public partial class RepoTabViewModel : ViewModelBase
     private readonly Dictionary<string, WorktreeItem> _worktreeItemsByPath = new(PathComparer);
     private readonly Dictionary<string, WorktreeMonitor> _worktreeMonitors = new(PathComparer);
     private readonly Dictionary<string, string> _branchWorktrees = new(StringComparer.Ordinal);
+    private readonly IPlatformShell _platformShell;
     private bool _refreshQueued;
 
-    public RepoTabViewModel(RepoSession session)
+    public RepoTabViewModel(RepoSession session, IPlatformShell platformShell)
     {
         Session = session;
+        _platformShell = platformShell;
         var trimmed = session.RepoPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var name = Path.GetFileName(trimmed);
         var folderName = string.IsNullOrEmpty(name) ? session.RepoPath : name;
@@ -237,7 +239,20 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public bool HasSelectedChange => SelectedChange is not null;
 
-    public string SelectedChangeActionLabel => SelectedChange?.IsStaged == true ? "Unstage file" : "Stage file";
+    [ObservableProperty]
+    private int _selectedChangeCount;
+
+    public string SelectedChangeActionLabel
+    {
+        get
+        {
+            var action = SelectedChange?.IsStaged == true ? "Unstage" : "Stage";
+            var count = Math.Max(1, SelectedChangeCount);
+            return count > 1 ? $"{action} {count} files" : $"{action} file";
+        }
+    }
+
+    partial void OnSelectedChangeCountChanged(int value) => OnPropertyChanged(nameof(SelectedChangeActionLabel));
 
     [ObservableProperty]
     private bool _hasSubmoduleChanges;
@@ -1422,18 +1437,14 @@ public partial class RepoTabViewModel : ViewModelBase
 
             foreach (var item in items.Where(item => item.Status == '?'))
             {
-                var fullPath = Path.Combine(RepoPath, item.Path);
-                if (Directory.Exists(fullPath))
-                {
-                    Directory.Delete(fullPath, recursive: true);
-                }
-                else if (File.Exists(fullPath))
-                {
-                    File.Delete(fullPath);
-                }
+                var fullPath = Path.Combine(
+                    RepoPath,
+                    item.Path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
+                _platformShell.DeleteToRecycleBin(fullPath);
             }
 
             SelectedChange = null;
+            SelectedChangeCount = 0;
         }, cancellationToken);
 
     public Task<string?> DiscardAllChangesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
