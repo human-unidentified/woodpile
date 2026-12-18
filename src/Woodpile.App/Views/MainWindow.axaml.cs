@@ -509,6 +509,50 @@ public sealed partial class MainWindow : Window
         ApplySidebarMode(viewModel.SidebarMode);
     }
 
+    private void OnSidebarPinClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var next = viewModel.SidebarMode == "Pinned" ? "AutoHide" : "Pinned";
+        SwitchSidebarMode(viewModel, next);
+    }
+
+    private void OnSidebarSectionClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || sender is not Button { Tag: string section })
+        {
+            return;
+        }
+
+        switch (section)
+        {
+            case "WorkingCopy":
+                viewModel.SidebarWorkingCopyExpanded = !viewModel.SidebarWorkingCopyExpanded;
+                break;
+            case "Branches":
+                viewModel.SidebarBranchesExpanded = !viewModel.SidebarBranchesExpanded;
+                break;
+            case "Worktrees":
+                viewModel.SidebarWorktreesExpanded = !viewModel.SidebarWorktreesExpanded;
+                break;
+            case "Remotes":
+                viewModel.SidebarRemotesExpanded = !viewModel.SidebarRemotesExpanded;
+                break;
+            case "Tags":
+                viewModel.SidebarTagsExpanded = !viewModel.SidebarTagsExpanded;
+                break;
+            case "Stash":
+                viewModel.SidebarStashExpanded = !viewModel.SidebarStashExpanded;
+                break;
+            case "Submodules":
+                viewModel.SidebarSubmodulesExpanded = !viewModel.SidebarSubmodulesExpanded;
+                break;
+        }
+    }
+
     private void OnSidebarRevealClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel)
@@ -563,7 +607,7 @@ public sealed partial class MainWindow : Window
 
         if (mode == "Collapsed")
         {
-            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions("40,Auto,*");
+            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions("48,Auto,*");
             Grid.SetColumn(MainContentGrid, 2);
         }
         else
@@ -573,7 +617,7 @@ public sealed partial class MainWindow : Window
         }
 
         SidebarSplitter.IsVisible = false;
-        SidebarRevealButton.IsVisible = true;
+        SidebarRevealButton.IsVisible = mode == "Collapsed";
         Grid.SetColumn(SidebarRevealButton, 0);
         SidebarHoverEdge.IsVisible = mode == "AutoHide";
 

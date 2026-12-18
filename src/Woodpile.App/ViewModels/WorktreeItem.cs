@@ -19,6 +19,7 @@ public sealed partial class WorktreeItem : ObservableObject
     private string _name;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Subtitle))]
     private string _branchText = string.Empty;
 
     [ObservableProperty]
@@ -45,6 +46,7 @@ public sealed partial class WorktreeItem : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTask))]
+    [NotifyPropertyChangedFor(nameof(Subtitle))]
     private string _task = string.Empty;
 
     [ObservableProperty]
@@ -62,6 +64,8 @@ public sealed partial class WorktreeItem : ObservableObject
     private string _activityText = string.Empty;
 
     public bool HasAgent => !string.IsNullOrEmpty(Agent);
+
+    public string Subtitle => string.IsNullOrEmpty(Task) ? BranchText : $"{BranchText} · {Task}";
 
     public bool HasTask => !string.IsNullOrEmpty(Task);
 

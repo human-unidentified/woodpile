@@ -616,32 +616,88 @@
                             IsVisible="False"
                             ZIndex="3"
                             PointerEntered="OnSidebarHoverEdgeEntered" />
-                    <Button x:Name="SidebarRevealButton"
+                    <Border x:Name="SidebarRevealButton"
                             Grid.Column="0"
-                            Width="36"
-                            Height="52"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Top"
-                            Margin="0,8,0,0"
+                            Width="48"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch"
+                            Background="{DynamicResource WpPaneBrush}"
+                            BorderBrush="{DynamicResource WpBorderBrush}"
+                            BorderThickness="0,0,1,0"
                             ZIndex="3"
-                            IsVisible="False"
-                            Click="OnSidebarRevealClick"
-                            ToolTip.Tip="Toggle sidebar">
-                        <StackPanel Spacing="2" HorizontalAlignment="Center">
-                            <TextBlock Text="☰" FontSize="{DynamicResource UiFont14}" HorizontalAlignment="Center" />
-                            <Border IsVisible="{Binding ActiveTab.HasActiveWorktrees}"
-                                    Background="{DynamicResource WoodpileAccentBrush}"
-                                    CornerRadius="3"
-                                    Padding="3,0"
+                            IsVisible="False">
+                        <StackPanel Orientation="Vertical"
+                                    Spacing="4"
                                     HorizontalAlignment="Center"
-                                    ToolTip.Tip="Active worktrees">
-                                <TextBlock Text="{Binding ActiveTab.ActiveWorktreesCount}"
-                                           Foreground="{DynamicResource WoodpileAccentForegroundBrush}"
-                                           FontSize="{DynamicResource UiFont9}"
-                                           FontWeight="SemiBold" />
-                            </Border>
+                                    Margin="0,8,0,0">
+                            <Button Classes="flat"
+                                    Width="36"
+                                    Height="36"
+                                    Padding="0"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    Click="OnSidebarRevealClick"
+                                    ToolTip.Tip="Branches">
+                                <controls:StrokeIcon Data="{StaticResource IconBranch}" Size="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Button>
+                            <Button Classes="flat"
+                                    Width="36"
+                                    Height="36"
+                                    Padding="0"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    Click="OnSidebarRevealClick"
+                                    ToolTip.Tip="Worktrees">
+                                <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <controls:StrokeIcon Data="{StaticResource IconFolder}" Size="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Border IsVisible="{Binding ActiveTab.HasActiveWorktrees}"
+                                            Background="{DynamicResource WoodpileAccentBrush}"
+                                            CornerRadius="7"
+                                            Padding="2,0"
+                                            MinWidth="14"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Top"
+                                            Margin="0,2,-2,0"
+                                            ToolTip.Tip="Active worktrees">
+                                        <TextBlock Text="{Binding ActiveTab.ActiveWorktreesCount}"
+                                                   Foreground="{DynamicResource WoodpileAccentForegroundBrush}"
+                                                   FontSize="{DynamicResource UiFont10}"
+                                                   HorizontalAlignment="Center" />
+                                    </Border>
+                                </Panel>
+                            </Button>
+                            <Button Classes="flat"
+                                    Width="36"
+                                    Height="36"
+                                    Padding="0"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    Click="OnSidebarRevealClick"
+                                    ToolTip.Tip="Remotes">
+                                <controls:StrokeIcon Data="{StaticResource IconFetch}" Size="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Button>
+                            <Button Classes="flat"
+                                    Width="36"
+                                    Height="36"
+                                    Padding="0"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    Click="OnSidebarRevealClick"
+                                    ToolTip.Tip="Tags">
+                                <controls:StrokeIcon Data="{StaticResource IconTag}" Size="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Button>
+                            <Button Classes="flat"
+                                    Width="36"
+                                    Height="36"
+                                    Padding="0"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    Click="OnSidebarRevealClick"
+                                    ToolTip.Tip="Stash">
+                                <controls:StrokeIcon Data="{StaticResource IconStash}" Size="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Button>
                         </StackPanel>
-                    </Button>
+                    </Border>
                     <Border x:Name="SidebarOverlayBackdrop"
                             Grid.Column="0"
                             Grid.ColumnSpan="3"
@@ -657,218 +713,447 @@
                             BorderThickness="0,0,1,0">
                         <ScrollViewer x:Name="SidebarScrollViewer">
                             <StackPanel Margin="0,8" Spacing="2">
+                                <Grid ColumnDefinitions="*,Auto" Margin="8,0,8,2">
+                                    <TextBlock Text="{Binding ActiveTab.Title}"
+                                               Margin="4,0,0,0"
+                                               FontSize="{DynamicResource UiFont13}"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <Button Grid.Column="1"
+                                            Classes="flat"
+                                            Click="OnSidebarPinClick"
+                                            Padding="4,6"
+                                            Foreground="{DynamicResource WpMutedBrush}"
+                                            ToolTip.Tip="Toggle sidebar pin (Ctrl+B)">
+                                        <controls:StrokeIcon Data="{StaticResource IconPin}" Size="16" />
+                                    </Button>
+                                </Grid>
                                 <TextBox x:Name="SidebarFilterBox"
                                          Margin="8,0,8,6"
                                          FontSize="{DynamicResource UiFont12}"
                                          PlaceholderText="Filter branches, tags..."
                                          TextChanged="OnSidebarFilterChanged" />
-                                <TextBlock Text="{Binding ActiveTab.Title}"
-                                           Margin="12,4,12,8"
-                                           FontSize="{DynamicResource UiFont13}"
-                                           FontWeight="SemiBold" />
-                                <Expander Header="WORKING COPY" IsExpanded="{Binding SidebarWorkingCopyExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
-                                    <StackPanel Margin="8,0,0,4">
-                                        <Button Click="OnShowChangesClick"
-                                                Content="{Binding ActiveTab.ChangesSummary}"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Left"
-                                                Padding="4,2"
-                                                FontSize="{DynamicResource UiFont13}"
-                                                Background="Transparent"
-                                                BorderThickness="0" />
-                                        <Button Click="OnShowHistoryClick"
-                                                Content="History"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Left"
-                                                Padding="4,2"
-                                                FontSize="{DynamicResource UiFont13}"
-                                                Background="Transparent"
-                                                BorderThickness="0" />
-                                    </StackPanel>
-                                </Expander>
+                                <Button Classes="flat"
+                                        Click="OnSidebarSectionClick"
+                                        Tag="WorkingCopy"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="12,10,8,4">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
+                                                             Size="10"
+                                                             IsVisible="{Binding SidebarWorkingCopyExpanded}"
+                                                             VerticalAlignment="Center" />
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
+                                                             Size="10"
+                                                             IsVisible="{Binding !SidebarWorkingCopyExpanded}"
+                                                             VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="WORKING COPY"
+                                                   Classes="sh"
+                                                   Margin="6,0,0,0"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                                <StackPanel IsVisible="{Binding SidebarWorkingCopyExpanded}" Margin="8,0,0,4">
+                                    <Button Classes="it"
+                                            Classes.selected="{Binding ActiveTab.IsChangesView}"
+                                            Click="OnShowChangesClick"
+                                            HorizontalContentAlignment="Stretch"
+                                            FontSize="{DynamicResource UiFont13}">
+                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                            <controls:StrokeIcon Data="{StaticResource IconFile}"
+                                                                 Size="14"
+                                                                 VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="Changes"
+                                                       Margin="8,0,0,0"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding ActiveTab.ChangesCount}"
+                                                       FontSize="{DynamicResource UiFont11}"
+                                                       Foreground="{DynamicResource WpMutedBrush}"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                    <Button Classes="it"
+                                            Classes.selected="{Binding !ActiveTab.IsChangesView}"
+                                            Click="OnShowHistoryClick"
+                                            FontSize="{DynamicResource UiFont13}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <controls:StrokeIcon Data="{StaticResource IconClock}"
+                                                                 Size="14"
+                                                                 VerticalAlignment="Center" />
+                                            <TextBlock Text="History" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
 
-                                <Expander Header="{Binding ActiveTab.BranchesHeader}" IsExpanded="{Binding SidebarBranchesExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
-                                    <ItemsControl ItemsSource="{Binding ActiveTab.Branches}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:BranchItem">
-                                                <Button Click="OnBranchClick"
-                                                        DoubleTapped="OnBranchDoubleTapped"
-                                                        ContextRequested="OnBranchContextRequested"
-                                                        HorizontalAlignment="Stretch"
-                                                        HorizontalContentAlignment="Stretch"
-                                                        Padding="8,3"
-                                                        FontSize="{DynamicResource UiFont13}"
-                                                        Background="Transparent"
-                                                        BorderThickness="0">
-                                                    <Grid ColumnDefinitions="*,Auto">
-                                                        <TextBlock Text="{Binding Label}"
-                                                                   VerticalAlignment="Center"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                        <Border Grid.Column="1"
+                                <Button Classes="flat"
+                                        Click="OnSidebarSectionClick"
+                                        Tag="Branches"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="12,10,8,4">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
+                                                             Size="10"
+                                                             IsVisible="{Binding SidebarBranchesExpanded}"
+                                                             VerticalAlignment="Center" />
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
+                                                             Size="10"
+                                                             IsVisible="{Binding !SidebarBranchesExpanded}"
+                                                             VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="LOCAL BRANCHES"
+                                                   Classes="sh"
+                                                   Margin="6,0,0,0"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding ActiveTab.BranchesCount}"
+                                                   FontSize="{DynamicResource UiFont11}"
+                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                                <ItemsControl IsVisible="{Binding SidebarBranchesExpanded}"
+                                              ItemsSource="{Binding ActiveTab.Branches}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:BranchItem">
+                                            <Button Classes="it"
+                                                    Classes.selected="{Binding IsSelected}"
+                                                    Click="OnBranchClick"
+                                                    DoubleTapped="OnBranchDoubleTapped"
+                                                    ContextRequested="OnBranchContextRequested"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    FontSize="{DynamicResource UiFont13}">
+                                                <Grid ColumnDefinitions="14,*,Auto"
+                                                      Margin="{Binding IndentMargin}">
+                                                    <controls:StrokeIcon Data="{StaticResource IconCheck}"
+                                                                         Size="14"
+                                                                         Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                                                         IsVisible="{Binding IsCurrent}"
+                                                                         HorizontalAlignment="Left"
+                                                                         VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding Label}"
+                                                               Margin="6,0,0,0"
+                                                               VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <StackPanel Grid.Column="2"
+                                                                Orientation="Horizontal"
+                                                                Spacing="3"
                                                                 IsVisible="{Binding IsInWorktree}"
                                                                 ToolTip.Tip="{Binding WorktreeTooltip}"
-                                                                Background="{DynamicResource WpWtBgBrush}"
-                                                                BorderThickness="0"
-                                                                CornerRadius="3"
-                                                                Padding="3,0"
-                                                                Margin="4,0,0,0"
                                                                 VerticalAlignment="Center">
-                                                            <TextBlock Text="wt"
-                                                                       FontSize="{DynamicResource UiFont9}"
+                                                        <controls:StrokeIcon Data="{StaticResource IconFolder}"
+                                                                             Size="12"
+                                                                             Foreground="{DynamicResource WpMutedBrush}"
+                                                                             VerticalAlignment="Center" />
+                                                        <TextBlock Text="wt"
+                                                                   FontSize="{DynamicResource UiFont11}"
+                                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                                   VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <Button Classes="flat"
+                                        Click="OnSidebarSectionClick"
+                                        Tag="Worktrees"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="12,10,8,4">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
+                                                             Size="10"
+                                                             IsVisible="{Binding SidebarWorktreesExpanded}"
+                                                             VerticalAlignment="Center" />
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
+                                                             Size="10"
+                                                             IsVisible="{Binding !SidebarWorktreesExpanded}"
+                                                             VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="WORKTREES"
+                                                   Classes="sh"
+                                                   Margin="6,0,0,0"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding ActiveTab.WorktreesCount}"
+                                                   FontSize="{DynamicResource UiFont11}"
+                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                                <StackPanel IsVisible="{Binding SidebarWorktreesExpanded}"
+                                            Margin="8,0,0,4"
+                                            Spacing="2">
+                                    <ItemsControl ItemsSource="{Binding ActiveTab.Worktrees}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:WorktreeItem">
+                                                <Button Classes="it"
+                                                        Click="OnWorktreeClick"
+                                                        ContextRequested="OnWorktreeContextRequested"
+                                                        HorizontalContentAlignment="Stretch"
+                                                        FontSize="{DynamicResource UiFont12}"
+                                                        Padding="10,6"
+                                                        ToolTip.Tip="{Binding Path}">
+                                                    <Grid ColumnDefinitions="14,*,Auto"
+                                                          RowDefinitions="Auto,Auto,Auto">
+                                                        <Panel Grid.Row="0"
+                                                               Grid.Column="0"
+                                                               Width="14"
+                                                               Height="14"
+                                                               VerticalAlignment="Center">
+                                                            <Ellipse Width="8"
+                                                                     Height="8"
+                                                                     Fill="{DynamicResource WpOkBrush}"
+                                                                     IsVisible="{Binding IsActive}"
+                                                                     HorizontalAlignment="Center"
+                                                                     VerticalAlignment="Center" />
+                                                            <Border Width="8"
+                                                                    Height="8"
+                                                                    CornerRadius="2"
+                                                                    Background="{DynamicResource WpWarnBrush}"
+                                                                    IsVisible="{Binding !IsActive}"
+                                                                    HorizontalAlignment="Center"
+                                                                    VerticalAlignment="Center" />
+                                                        </Panel>
+                                                        <StackPanel Grid.Row="0"
+                                                                    Grid.Column="1"
+                                                                    Orientation="Horizontal"
+                                                                    Spacing="6"
+                                                                    VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Name}"
                                                                        FontWeight="SemiBold"
-                                                                       Foreground="{DynamicResource WpTextBrush}" />
-                                                        </Border>
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <Border IsVisible="{Binding HasAgent}"
+                                                                    Background="{DynamicResource WpWtBgBrush}"
+                                                                    CornerRadius="8"
+                                                                    Padding="6,0"
+                                                                    VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Agent}"
+                                                                           FontSize="{DynamicResource UiFont11}"
+                                                                           Foreground="{DynamicResource WpTextBrush}" />
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Row="0"
+                                                                   Grid.Column="2"
+                                                                   Text="{Binding ChangesText}"
+                                                                   FontSize="{DynamicResource UiFont10}"
+                                                                   Margin="6,0,0,0"
+                                                                   VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource WpMutedBrush}" />
+                                                        <TextBlock Grid.Row="1"
+                                                                   Grid.Column="1"
+                                                                   Grid.ColumnSpan="2"
+                                                                   Text="{Binding Subtitle}"
+                                                                   FontSize="{DynamicResource UiFont12}"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource WpMutedBrush}" />
+                                                        <StackPanel Grid.Row="2"
+                                                                    Grid.Column="1"
+                                                                    Grid.ColumnSpan="2"
+                                                                    Orientation="Horizontal"
+                                                                    Spacing="4"
+                                                                    IsVisible="{Binding HasActivityText}"
+                                                                    Margin="0,1,0,0">
+                                                            <TextBlock Text="{Binding ActivityGlyph}"
+                                                                       Classes="activity"
+                                                                       Classes.active="{Binding IsActive}"
+                                                                       FontSize="{DynamicResource UiFont10}"
+                                                                       VerticalAlignment="Center" />
+                                                            <TextBlock Text="{Binding ActivityText}"
+                                                                       Classes="activity"
+                                                                       Classes.active="{Binding IsActive}"
+                                                                       FontSize="{DynamicResource UiFont10}"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       VerticalAlignment="Center" />
+                                                        </StackPanel>
                                                     </Grid>
                                                 </Button>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                </Expander>
+                                    <Button Classes="it"
+                                            Click="OnCreateWorktreeClick"
+                                            Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                            HorizontalContentAlignment="Left"
+                                            FontSize="{DynamicResource UiFont12}">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <controls:StrokeIcon Data="{StaticResource IconPlus}"
+                                                                 Size="14"
+                                                                 Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                                                 VerticalAlignment="Center" />
+                                            <TextBlock Text="New worktree..."
+                                                       Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="it"
+                                            Click="OnPruneWorktreesClick"
+                                            Content="Prune missing"
+                                            IsVisible="{Binding ActiveTab.HasPrunableWorktrees}"
+                                            HorizontalContentAlignment="Left"
+                                            FontSize="{DynamicResource UiFont12}"
+                                            ToolTip.Tip="Remove worktree records whose folders are gone (git worktree prune)" />
+                                </StackPanel>
 
-                                <Expander Header="{Binding ActiveTab.WorktreesHeader}" IsExpanded="{Binding SidebarWorktreesExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
-                                    <StackPanel Margin="8,0,0,4" Spacing="4">
-                                        <Button Content="New worktree..."
-                                                Click="OnCreateWorktreeClick"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Left"
-                                                Padding="4,2"
-                                                FontSize="{DynamicResource UiFont11}"
-                                                Background="Transparent"
-                                                BorderThickness="0" />
-                                        <Button Content="Prune missing"
-                                                Click="OnPruneWorktreesClick"
-                                                IsVisible="{Binding ActiveTab.HasPrunableWorktrees}"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Left"
-                                                Padding="4,2"
-                                                FontSize="{DynamicResource UiFont11}"
-                                                Background="Transparent"
-                                                BorderThickness="0"
-                                                ToolTip.Tip="Remove worktree records whose folders are gone (git worktree prune)" />
-                                        <ItemsControl ItemsSource="{Binding ActiveTab.Worktrees}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:WorktreeItem">
-                                                    <Button Click="OnWorktreeClick"
-                                                            ContextRequested="OnWorktreeContextRequested"
-                                                            HorizontalAlignment="Stretch"
-                                                            HorizontalContentAlignment="Stretch"
-                                                            Padding="8,4"
-                                                            FontSize="{DynamicResource UiFont12}"
-                                                            Background="Transparent"
-                                                            BorderThickness="0"
-                                                            ToolTip.Tip="{Binding Path}">
-                                                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto">
-                                                            <TextBlock Text="{Binding Name}"
-                                                                       FontWeight="SemiBold"
-                                                                       TextTrimming="CharacterEllipsis" />
-                                                            <TextBlock Grid.Column="1"
-                                                                       Text="{Binding ChangesText}"
-                                                                       FontSize="{DynamicResource UiFont10}"
-                                                                       Margin="6,0,0,0"
-                                                                       VerticalAlignment="Center"
-                                                                       Foreground="{DynamicResource WpMutedBrush}" />
-                                                            <TextBlock Grid.Row="1"
-                                                                       Grid.ColumnSpan="2"
-                                                                       Text="{Binding BranchText}"
-                                                                       FontSize="{DynamicResource UiFont10}"
-                                                                       TextTrimming="CharacterEllipsis"
-                                                                       Foreground="{DynamicResource WpMutedBrush}" />
-                                                            <Grid Grid.Row="2"
-                                                                  Grid.ColumnSpan="2"
-                                                                  ColumnDefinitions="Auto,*"
-                                                                  Margin="0,2,0,0">
-                                                                <Border IsVisible="{Binding HasAgent}"
-                                                                        Background="{DynamicResource WpWtBgBrush}"
-                                                                        BorderThickness="0"
-                                                                        CornerRadius="3"
-                                                                        Padding="3,0"
-                                                                        Margin="0,0,4,0"
-                                                                        VerticalAlignment="Center">
-                                                                    <TextBlock Text="{Binding Agent}"
-                                                                               FontSize="{DynamicResource UiFont9}"
-                                                                               FontWeight="SemiBold"
-                                                                               Foreground="{DynamicResource WpTextBrush}" />
-                                                                </Border>
-                                                                <TextBlock Grid.Column="1"
-                                                                           Text="{Binding Task}"
-                                                                           IsVisible="{Binding HasTask}"
-                                                                           FontSize="{DynamicResource UiFont10}"
-                                                                           TextTrimming="CharacterEllipsis"
-                                                                           VerticalAlignment="Center"
-                                                                           Foreground="{DynamicResource WpMutedBrush}" />
-                                                            </Grid>
-                                                            <Grid Grid.Row="3"
-                                                                  Grid.ColumnSpan="2"
-                                                                  ColumnDefinitions="Auto,*"
-                                                                  IsVisible="{Binding HasActivityText}"
-                                                                  Margin="0,1,0,0">
-                                                                <TextBlock Text="{Binding ActivityGlyph}"
-                                                                           Classes="activity"
-                                                                           Classes.active="{Binding IsActive}"
-                                                                           FontSize="{DynamicResource UiFont10}"
-                                                                           Margin="0,0,3,0"
-                                                                           VerticalAlignment="Center" />
-                                                                <TextBlock Grid.Column="1"
-                                                                           Text="{Binding ActivityText}"
-                                                                           Classes="activity"
-                                                                           Classes.active="{Binding IsActive}"
-                                                                           FontSize="{DynamicResource UiFont10}"
-                                                                           TextTrimming="CharacterEllipsis"
-                                                                           VerticalAlignment="Center" />
-                                                            </Grid>
-                                                        </Grid>
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Expander>
+                                <Button Classes="flat"
+                                        Click="OnSidebarSectionClick"
+                                        Tag="Remotes"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="12,10,8,4">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
+                                                             Size="10"
+                                                             IsVisible="{Binding SidebarRemotesExpanded}"
+                                                             VerticalAlignment="Center" />
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
+                                                             Size="10"
+                                                             IsVisible="{Binding !SidebarRemotesExpanded}"
+                                                             VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="REMOTES"
+                                                   Classes="sh"
+                                                   Margin="6,0,0,0"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding ActiveTab.RemotesCount}"
+                                                   FontSize="{DynamicResource UiFont11}"
+                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                                <ListBox Classes="flat"
+                                         IsVisible="{Binding SidebarRemotesExpanded}"
+                                         ItemsSource="{Binding ActiveTab.RemoteBranches}"
+                                         MaxHeight="320"
+                                         Background="Transparent">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SidebarRefItem">
+                                            <Button Classes="it"
+                                                    Click="OnSidebarRefClick"
+                                                    Content="{Binding Label}"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="32,4"
+                                                    FontSize="{DynamicResource UiFont12}" />
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
 
-                                <Expander Header="{Binding ActiveTab.RemotesHeader}" IsExpanded="{Binding SidebarRemotesExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
-                                    <ListBox ItemsSource="{Binding ActiveTab.RemoteBranches}" MaxHeight="160" Background="Transparent">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:SidebarRefItem">
-                                                <Button Click="OnSidebarRefClick"
-                                                        Content="{Binding Label}"
-                                                        HorizontalAlignment="Stretch"
-                                                        HorizontalContentAlignment="Left"
-                                                        Padding="4,2"
-                                                        FontSize="{DynamicResource UiFont12}"
-                                                        Background="Transparent"
-                                                        BorderThickness="0" />
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                </Expander>
+                                <Button Classes="flat"
+                                        Click="OnSidebarSectionClick"
+                                        Tag="Tags"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="12,10,8,4">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
+                                                             Size="10"
+                                                             IsVisible="{Binding SidebarTagsExpanded}"
+                                                             VerticalAlignment="Center" />
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
+                                                             Size="10"
+                                                             IsVisible="{Binding !SidebarTagsExpanded}"
+                                                             VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="TAGS"
+                                                   Classes="sh"
+                                                   Margin="6,0,0,0"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding ActiveTab.TagsCount}"
+                                                   FontSize="{DynamicResource UiFont11}"
+                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                                <ListBox Classes="flat"
+                                         IsVisible="{Binding SidebarTagsExpanded}"
+                                         ItemsSource="{Binding ActiveTab.Tags}"
+                                         MaxHeight="320"
+                                         Background="Transparent">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SidebarRefItem">
+                                            <Button Classes="it"
+                                                    Click="OnSidebarRefClick"
+                                                    Content="{Binding Label}"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="32,4"
+                                                    FontSize="{DynamicResource UiFont12}" />
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
 
-                                <Expander Header="{Binding ActiveTab.TagsHeader}" IsExpanded="{Binding SidebarTagsExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
-                                    <ListBox ItemsSource="{Binding ActiveTab.Tags}" MaxHeight="160" Background="Transparent">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:SidebarRefItem">
-                                                <Button Click="OnSidebarRefClick"
-                                                        Content="{Binding Label}"
-                                                        HorizontalAlignment="Stretch"
-                                                        HorizontalContentAlignment="Left"
-                                                        Padding="4,2"
-                                                        FontSize="{DynamicResource UiFont12}"
-                                                        Background="Transparent"
-                                                        BorderThickness="0" />
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                </Expander>
+                                <Button Classes="flat"
+                                        Click="OnSidebarSectionClick"
+                                        Tag="Stash"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="12,10,8,4">
+                                    <Grid ColumnDefinitions="Auto,*">
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
+                                                             Size="10"
+                                                             IsVisible="{Binding SidebarStashExpanded}"
+                                                             VerticalAlignment="Center" />
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
+                                                             Size="10"
+                                                             IsVisible="{Binding !SidebarStashExpanded}"
+                                                             VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="STASH"
+                                                   Classes="sh"
+                                                   Margin="6,0,0,0"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
 
-                                <Expander Header="{Binding ActiveTab.StashHeader}" IsExpanded="{Binding SidebarStashExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch" />
-
-                                <Expander Header="{Binding ActiveTab.SubmodulesHeader}" IsExpanded="{Binding SidebarSubmodulesExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
-                                    <ItemsControl ItemsSource="{Binding ActiveTab.Submodules}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="x:String">
-                                                <TextBlock Text="{Binding}" Margin="8,3" FontSize="{DynamicResource UiFont12}" TextTrimming="CharacterEllipsis" />
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </Expander>
+                                <Button Classes="flat"
+                                        Click="OnSidebarSectionClick"
+                                        Tag="Submodules"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Padding="12,10,8,4">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
+                                                             Size="10"
+                                                             IsVisible="{Binding SidebarSubmodulesExpanded}"
+                                                             VerticalAlignment="Center" />
+                                        <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
+                                                             Size="10"
+                                                             IsVisible="{Binding !SidebarSubmodulesExpanded}"
+                                                             VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="SUBMODULES"
+                                                   Classes="sh"
+                                                   Margin="6,0,0,0"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding ActiveTab.SubmodulesCount}"
+                                                   FontSize="{DynamicResource UiFont11}"
+                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </Button>
+                                <ItemsControl IsVisible="{Binding SidebarSubmodulesExpanded}"
+                                              ItemsSource="{Binding ActiveTab.Submodules}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Button Classes="it"
+                                                    Padding="32,4"
+                                                    HorizontalContentAlignment="Left"
+                                                    FontSize="{DynamicResource UiFont12}">
+                                                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
                         </ScrollViewer>
                     </Border>

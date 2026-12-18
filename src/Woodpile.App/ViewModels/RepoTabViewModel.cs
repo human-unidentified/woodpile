@@ -346,13 +346,25 @@ public partial class RepoTabViewModel : ViewModelBase
     private string _branchesHeader = "LOCAL BRANCHES";
 
     [ObservableProperty]
+    private int _branchesCount;
+
+    [ObservableProperty]
     private string _remotesHeader = "REMOTES";
+
+    [ObservableProperty]
+    private int _remotesCount;
 
     [ObservableProperty]
     private string _tagsHeader = "TAGS";
 
     [ObservableProperty]
+    private int _tagsCount;
+
+    [ObservableProperty]
     private string _worktreesHeader = "WORKTREES";
+
+    [ObservableProperty]
+    private int _worktreesCount;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasActiveWorktrees))]
@@ -365,6 +377,9 @@ public partial class RepoTabViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _submodulesHeader = "SUBMODULES";
+
+    [ObservableProperty]
+    private int _submodulesCount;
 
     [ObservableProperty]
     private string _stashHeader = "STASH";
@@ -467,7 +482,25 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public bool HasRewriteBlockedReason => RewriteBlockedReason.Length > 0;
 
-    partial void OnSelectedCommitChanged(HistoryRow? value) => _ = LoadCommitDetailsAsync(value);
+    partial void OnSelectedCommitChanged(HistoryRow? value)
+    {
+        UpdateBranchSelection(value?.Sha);
+        _ = LoadCommitDetailsAsync(value);
+    }
+
+    private void UpdateBranchSelection(string? sha)
+    {
+        for (var i = 0; i < Branches.Count; i++)
+        {
+            var branch = Branches[i];
+            var isSelected = !string.IsNullOrEmpty(branch.Sha)
+                && string.Equals(branch.Sha, sha, StringComparison.OrdinalIgnoreCase);
+            if (branch.IsSelected != isSelected)
+            {
+                Branches[i] = branch with { IsSelected = isSelected };
+            }
+        }
+    }
 
     partial void OnSelectedCommitFileChanged(CommitFileItem? value) => _ = LoadFileDiffAsync(value);
 
@@ -705,6 +738,7 @@ public partial class RepoTabViewModel : ViewModelBase
             }
 
             SubmodulesHeader = $"SUBMODULES ({Submodules.Count})";
+            SubmodulesCount = Submodules.Count;
         }
         catch (GitException)
         {
@@ -915,6 +949,7 @@ public partial class RepoTabViewModel : ViewModelBase
         }
 
         WorktreesHeader = $"WORKTREES ({Worktrees.Count})";
+        WorktreesCount = Worktrees.Count;
         HasPrunableWorktrees = Worktrees.Any(item => item.IsPrunable);
         UpdateAllWorktreeActivityDisplay();
     }
@@ -933,6 +968,7 @@ public partial class RepoTabViewModel : ViewModelBase
         }
 
         WorktreesHeader = $"WORKTREES ({Worktrees.Count})";
+        WorktreesCount = Worktrees.Count;
         HasPrunableWorktrees = Worktrees.Any(item => item.IsPrunable);
         UpdateAllWorktreeActivityDisplay();
     }
@@ -2315,23 +2351,27 @@ public partial class RepoTabViewModel : ViewModelBase
         var branchTree = _allBranches.Count > 15;
         var filteredBranches = _allBranches.Where(branch => Matches(branch.Name)).ToList();
 
+        var selectedSha = SelectedCommit?.Sha;
         foreach (var item in BuildTree(filteredBranches.Select(branch => branch.Name), branchTree))
         {
             if (item.Name.Length == 0)
             {
-                Branches.Add(new BranchItem(string.Empty, false, item.Label));
+                Branches.Add(new BranchItem(string.Empty, false, item.Label, Depth: item.Depth));
             }
             else
             {
                 var isCurrent = currentNames.Contains(item.Name);
                 var worktreePath = _branchWorktrees.TryGetValue(item.Name, out var occupiedPath) ? occupiedPath : null;
+                var sha = branchShas.GetValueOrDefault(item.Name) ?? string.Empty;
                 Branches.Add(new BranchItem(
                     item.Name,
                     isCurrent,
-                    (isCurrent ? "✓  " : "    ") + item.Label.TrimStart(),
+                    item.Label,
                     worktreePath,
                     worktreePath is null ? null : $"Checked out in worktree: {worktreePath}",
-                    branchShas.GetValueOrDefault(item.Name) ?? string.Empty));
+                    sha,
+                    item.Depth,
+                    !string.IsNullOrEmpty(sha) && string.Equals(sha, selectedSha, StringComparison.OrdinalIgnoreCase)));
             }
         }
 
@@ -2340,7 +2380,8 @@ public partial class RepoTabViewModel : ViewModelBase
         foreach (var item in BuildTree(filteredRemoteRefs.Select(pair => pair.Name), forceTree: true))
         {
             var sha = item.Name.Length == 0 ? string.Empty : remoteShas[item.Name];
-            RemoteBranches.Add(new SidebarRefItem(item.Label, sha));
+            var label = item.Depth > 0 ? new string(' ', item.Depth * 2) + item.Label : item.Label;
+            RemoteBranches.Add(new SidebarRefItem(label, sha));
         }
 
         var filteredTags = _allTags.Where(pair => Matches(pair.Name)).ToList();
@@ -2348,23 +2389,27 @@ public partial class RepoTabViewModel : ViewModelBase
         foreach (var item in BuildTree(filteredTags.Select(pair => pair.Name), forceTree: true))
         {
             var sha = item.Name.Length == 0 ? string.Empty : tagShas[item.Name];
-            Tags.Add(new SidebarRefItem(item.Label, sha));
+            var label = item.Depth > 0 ? new string(' ', item.Depth * 2) + item.Label : item.Label;
+            Tags.Add(new SidebarRefItem(label, sha));
         }
 
         BranchesHeader = $"LOCAL BRANCHES ({filteredBranches.Count})";
+        BranchesCount = filteredBranches.Count;
         RemotesHeader = $"REMOTES ({filteredRemoteRefs.Count})";
+        RemotesCount = filteredRemoteRefs.Count;
         TagsHeader = $"TAGS ({filteredTags.Count})";
+        TagsCount = filteredTags.Count;
     }
 
-    private static List<(string Label, string Name)> BuildTree(IEnumerable<string> names, bool forceTree)
+    private static List<(string Label, string Name, int Depth)> BuildTree(IEnumerable<string> names, bool forceTree)
     {
         var list = names.ToList();
         if (!forceTree && list.Count <= 15)
         {
-            return list.Select(name => (name, name)).ToList();
+            return list.Select(name => (name, name, 0)).ToList();
         }
 
-        var result = new List<(string Label, string Name)>();
+        var result = new List<(string Label, string Name, int Depth)>();
         var seenFolders = new HashSet<string>(StringComparer.Ordinal);
         foreach (var name in list)
         {
@@ -2375,11 +2420,11 @@ public partial class RepoTabViewModel : ViewModelBase
                 prefix = depth == 0 ? parts[depth] : prefix + "/" + parts[depth];
                 if (seenFolders.Add(prefix))
                 {
-                    result.Add((new string(' ', depth * 2) + parts[depth] + "/", string.Empty));
+                    result.Add((parts[depth] + "/", string.Empty, depth));
                 }
             }
 
-            result.Add((new string(' ', (parts.Length - 1) * 2) + parts[^1], name));
+            result.Add((parts[^1], name, parts.Length - 1));
         }
 
         return result;
