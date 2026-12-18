@@ -47,6 +47,8 @@ public sealed class Settings
 
         public double RightFilesHeight { get; set; } = 170;
 
+        public double OffFilesWidth { get; set; } = 320;
+
         public double ChangesListWidth { get; set; } = 380;
 
         public HistoryColumnSettings HistoryColumns { get; set; } = new();

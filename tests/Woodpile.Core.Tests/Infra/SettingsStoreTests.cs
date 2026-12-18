@@ -66,6 +66,7 @@ public sealed class SettingsStoreTests : IDisposable
                 FilesWidth = 300,
                 RightDetailsWidth = 390,
                 RightFilesHeight = 160,
+                OffFilesWidth = 330,
                 ChangesListWidth = 410,
                 HistoryColumns = new()
                 {
@@ -133,6 +134,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(300, loaded.Layout.FilesWidth);
         Assert.Equal(390, loaded.Layout.RightDetailsWidth);
         Assert.Equal(160, loaded.Layout.RightFilesHeight);
+        Assert.Equal(330, loaded.Layout.OffFilesWidth);
         Assert.Equal(410, loaded.Layout.ChangesListWidth);
         Assert.Equal(130, loaded.Layout.HistoryColumns.Graph);
         Assert.Equal(190, loaded.Layout.HistoryColumns.Author);

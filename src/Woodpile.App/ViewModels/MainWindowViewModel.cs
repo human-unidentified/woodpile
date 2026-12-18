@@ -87,6 +87,9 @@ public partial class MainWindowViewModel : ViewModelBase
     private double _rightFilesHeight = 170;
 
     [ObservableProperty]
+    private double _offFilesWidth = 320;
+
+    [ObservableProperty]
     private double _changesListWidth = 380;
 
     public double HistoryGraphColumnWidth { get; private set; } = 120;
@@ -178,6 +181,7 @@ public partial class MainWindowViewModel : ViewModelBase
             FilesWidth = settings.Layout.FilesWidth > 80 ? settings.Layout.FilesWidth : 320;
             RightDetailsWidth = settings.Layout.RightDetailsWidth > 120 ? settings.Layout.RightDetailsWidth : 380;
             RightFilesHeight = settings.Layout.RightFilesHeight > 60 ? settings.Layout.RightFilesHeight : 170;
+            OffFilesWidth = settings.Layout.OffFilesWidth > 80 ? settings.Layout.OffFilesWidth : 320;
             ChangesListWidth = settings.Layout.ChangesListWidth > 200 ? settings.Layout.ChangesListWidth : 380;
             HistoryGraphColumnWidth = settings.Layout.HistoryColumns.Graph > 40 ? settings.Layout.HistoryColumns.Graph : 120;
             HistoryAuthorColumnWidth = settings.Layout.HistoryColumns.Author > 40 ? settings.Layout.HistoryColumns.Author : 180;
@@ -328,6 +332,7 @@ public partial class MainWindowViewModel : ViewModelBase
         double filesWidth,
         double rightDetailsWidth,
         double rightFilesHeight,
+        double offFilesWidth,
         double changesListWidth)
     {
         SidebarWidth = Math.Max(120, sidebarWidth);
@@ -335,6 +340,7 @@ public partial class MainWindowViewModel : ViewModelBase
         FilesWidth = Math.Max(120, filesWidth);
         RightDetailsWidth = Math.Max(180, rightDetailsWidth);
         RightFilesHeight = Math.Max(80, rightFilesHeight);
+        OffFilesWidth = Math.Max(120, offFilesWidth);
         ChangesListWidth = Math.Max(200, changesListWidth);
         if (!_suppressSave)
         {
@@ -540,6 +546,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     FilesWidth = FilesWidth,
                     RightDetailsWidth = RightDetailsWidth,
                     RightFilesHeight = RightFilesHeight,
+                    OffFilesWidth = OffFilesWidth,
                     ChangesListWidth = ChangesListWidth,
                     HistoryColumns = new()
                     {

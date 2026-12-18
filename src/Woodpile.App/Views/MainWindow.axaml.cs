@@ -247,7 +247,7 @@ public sealed partial class MainWindow : Window
         }
 
         var filesWidth = viewModel.FilesWidth;
-        if (_currentLayout != "Right" && DetailsInnerGrid.ColumnDefinitions.Count >= 3 && FilesBorder.Bounds.Width > 80)
+        if (_currentLayout == "Bottom" && DetailsInnerGrid.ColumnDefinitions.Count >= 3 && FilesBorder.Bounds.Width > 80)
         {
             filesWidth = FilesBorder.Bounds.Width;
         }
@@ -270,6 +270,15 @@ public sealed partial class MainWindow : Window
             {
                 rightFilesHeight = actualHeight;
             }
+        }
+
+        var offFilesWidth = viewModel.OffFilesWidth;
+        if (_currentLayout == "Off"
+            && DetailsBorder.IsVisible
+            && DetailsInnerGrid.ColumnDefinitions.Count >= 3
+            && FilesBorder.Bounds.Width > 80)
+        {
+            offFilesWidth = FilesBorder.Bounds.Width;
         }
 
         var changesListWidth = viewModel.ChangesListWidth;
@@ -309,7 +318,7 @@ public sealed partial class MainWindow : Window
         var normalWidth = _normalSize.Width > 200 ? _normalSize.Width : Width;
         var normalHeight = _normalSize.Height > 150 ? _normalSize.Height : Height;
         viewModel.SaveWindowPlacement(_normalPosition.X, _normalPosition.Y, normalWidth, normalHeight, maximized);
-        viewModel.SaveLayoutSizes(sidebarWidth, historyHeight, filesWidth, rightDetailsWidth, rightFilesHeight, changesListWidth);
+        viewModel.SaveLayoutSizes(sidebarWidth, historyHeight, filesWidth, rightDetailsWidth, rightFilesHeight, offFilesWidth, changesListWidth);
     }
 
     private void OnCycleThemeClick(object? sender, RoutedEventArgs e)
@@ -429,8 +438,9 @@ public sealed partial class MainWindow : Window
 
         if (_sidebarOverlayOpen)
         {
+            var sidebarWidth = (DataContext as MainWindowViewModel)?.SidebarWidth ?? 260;
             SidebarBorder.IsVisible = true;
-            SidebarBorder.Width = 260;
+            SidebarBorder.Width = Math.Max(120, sidebarWidth);
             SidebarBorder.HorizontalAlignment = HorizontalAlignment.Left;
             SidebarBorder.ZIndex = 5;
             Grid.SetColumn(SidebarBorder, 0);
@@ -681,7 +691,8 @@ public sealed partial class MainWindow : Window
         }
         else
         {
-            var filesWidth = (sizes?.FilesWidth ?? 320).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var filesWidth = ((_currentLayout == "Off" ? sizes?.OffFilesWidth : sizes?.FilesWidth) ?? 320)
+                .ToString(System.Globalization.CultureInfo.InvariantCulture);
             DetailsInnerGrid.RowDefinitions = new RowDefinitions("*");
             DetailsInnerGrid.ColumnDefinitions = new ColumnDefinitions($"{filesWidth},Auto,*");
             Grid.SetRow(FilesBorder, 0);
