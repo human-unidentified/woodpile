@@ -6,6 +6,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://Woodpile/Themes/Tokens.axaml" />
+                <ResourceInclude Source="avares://Woodpile/Themes/Icons.axaml" />
             </ResourceDictionary.MergedDictionaries>
             <x:Double x:Key="UiFont9">9</x:Double>
             <x:Double x:Key="UiFont10">10</x:Double>
