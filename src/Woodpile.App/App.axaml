@@ -20,5 +20,6 @@
     </Application.Resources>
     <Application.Styles>
         <FluentTheme />
+        <StyleInclude Source="avares://Woodpile/Themes/Styles.axaml" />
     </Application.Styles>
 </Application>
