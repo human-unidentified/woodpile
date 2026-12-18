@@ -22,7 +22,22 @@ public sealed class WorktreeParser
             new GitOptions { BackgroundRead = true },
             cancellationToken).ConfigureAwait(false);
 
-        return Parse(result.StandardOutput);
+        var worktrees = Parse(result.StandardOutput);
+        return worktrees
+            .Select(worktree => worktree with { Path = NormalizePath(worktree.Path) })
+            .ToList();
+    }
+
+    private static string NormalizePath(string path)
+    {
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return path;
+        }
     }
 
     public static IReadOnlyList<WorktreeInfo> Parse(string output)

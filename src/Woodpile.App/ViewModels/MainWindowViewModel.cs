@@ -684,7 +684,7 @@ public partial class MainWindowViewModel : ViewModelBase
     };
 
     private static bool PathsEqual(string first, string second) => string.Equals(
-        first,
-        second,
+        TryGetFullPath(first),
+        TryGetFullPath(second),
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 }

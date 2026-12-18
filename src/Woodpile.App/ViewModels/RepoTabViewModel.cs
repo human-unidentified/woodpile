@@ -80,6 +80,13 @@ public partial class RepoTabViewModel : ViewModelBase
                     _ = LoadHistoryAsync();
                 }
             }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                (Avalonia.Application.Current as App)?.LogCritical("Repository watcher refresh", exception);
+            }
             finally
             {
                 _refreshQueued = false;
@@ -106,8 +113,8 @@ public partial class RepoTabViewModel : ViewModelBase
         : StringComparer.Ordinal;
 
     private static bool PathsEqual(string first, string second) => string.Equals(
-        first,
-        second,
+        NormalizePath(first),
+        NormalizePath(second),
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     public RepoSession Session { get; }
@@ -619,7 +626,8 @@ public partial class RepoTabViewModel : ViewModelBase
         RepoStatus currentStatus,
         CancellationToken cancellationToken)
     {
-        var desiredPaths = worktrees.Select(worktree => NormalizePath(worktree.Path)).ToHashSet(PathComparer);
+        var linkedWorktrees = worktrees.Where(worktree => !worktree.IsMain).ToList();
+        var desiredPaths = linkedWorktrees.Select(worktree => NormalizePath(worktree.Path)).ToHashSet(PathComparer);
         foreach (var path in _worktreeMonitors.Keys.Where(path => !desiredPaths.Contains(path)).ToList())
         {
             _worktreeMonitors[path].Dispose();
@@ -631,15 +639,15 @@ public partial class RepoTabViewModel : ViewModelBase
             _worktreeItemsByPath.Remove(path);
         }
 
-        var desiredItems = new List<WorktreeItem>(worktrees.Count);
+        var desiredItems = new List<WorktreeItem>(linkedWorktrees.Count);
         var operations = new WorktreeOps(Session.Runner);
-        foreach (var worktree in worktrees)
+        foreach (var worktree in linkedWorktrees)
         {
             var path = NormalizePath(worktree.Path);
-            var isCurrent = PathsEqual(worktree.Path, RepoPath);
+            var isCurrent = PathsEqual(path, RepoPath);
             var changesCount = currentStatus.Changes.Count;
             IReadOnlyList<FileChange> changes = currentStatus.Changes;
-            var monitor = Directory.Exists(worktree.Path) ? GetOrCreateWorktreeMonitor(path) : null;
+            var monitor = Directory.Exists(path) ? GetOrCreateWorktreeMonitor(path) : null;
             if (!isCurrent && monitor is not null)
             {
                 if (monitor.LastChangesCount is { } cached
@@ -653,7 +661,7 @@ public partial class RepoTabViewModel : ViewModelBase
                     try
                     {
                         var status = await operations
-                            .ReadStatusAsync(worktree.Path, cancellationToken);
+                            .ReadStatusAsync(path, cancellationToken);
                         changesCount = status.Changes.Count;
                         changes = status.Changes;
                         monitor.LastChangesCount = changesCount;
@@ -681,7 +689,7 @@ public partial class RepoTabViewModel : ViewModelBase
             {
                 try
                 {
-                    monitor.LastActivity = await operations.GetInitialActivityAsync(worktree.Path, changes, cancellationToken);
+                    monitor.LastActivity = await operations.GetInitialActivityAsync(path, changes, cancellationToken);
                 }
                 catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or OperationCanceledException)
                 {
@@ -693,19 +701,19 @@ public partial class RepoTabViewModel : ViewModelBase
             }
 
             var metadata = new WorktreeMetadata();
-            if (!worktree.IsMain && Directory.Exists(worktree.Path))
+            if (Directory.Exists(path))
             {
-                metadata = await operations.ReadMetadataAsync(worktree.Path, cancellationToken);
+                metadata = await operations.ReadMetadataAsync(path, cancellationToken);
             }
 
             if (!_worktreeItemsByPath.TryGetValue(path, out var item))
             {
-                item = new WorktreeItem(worktree.Path, worktree.IsMain, FolderName(worktree.Path));
+                item = new WorktreeItem(path, isMain: false, FolderName(path));
                 _worktreeItemsByPath[path] = item;
             }
 
             item.IsCurrent = isCurrent;
-            item.Name = worktree.IsMain ? "Main folder" : FolderName(worktree.Path);
+            item.Name = FolderName(path);
             item.BranchName = worktree.Branch ?? string.Empty;
             item.BranchText = FormatWorktreeBranch(worktree);
             item.IsLocked = worktree.IsLocked;
@@ -891,8 +899,8 @@ public partial class RepoTabViewModel : ViewModelBase
         var delay = elapsed >= TimeSpan.FromSeconds(5) ? TimeSpan.Zero : TimeSpan.FromSeconds(5) - elapsed;
         monitor.StatusScheduled = true;
         monitor.DelayCancellation?.Cancel();
-        monitor.DelayCancellation?.Dispose();
         var cancellation = new CancellationTokenSource();
+        var delayToken = cancellation.Token;
         monitor.DelayCancellation = cancellation;
         _ = Task.Run(async () =>
         {
@@ -900,7 +908,7 @@ public partial class RepoTabViewModel : ViewModelBase
             {
                 if (delay > TimeSpan.Zero)
                 {
-                    await Task.Delay(delay, cancellation.Token).ConfigureAwait(false);
+                    await Task.Delay(delay, delayToken).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException)
@@ -1030,7 +1038,6 @@ public partial class RepoTabViewModel : ViewModelBase
         public void Dispose()
         {
             DelayCancellation?.Cancel();
-            DelayCancellation?.Dispose();
             Watcher.Dispose();
         }
     }

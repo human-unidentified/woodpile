@@ -951,7 +951,8 @@ public sealed partial class MainWindow : Window
             }
 
             var remainingTabs = viewModel.Tabs
-                .Where(tab => PathsEqual(tab.Session.CommonDir, sourceTab.Session.CommonDir))
+                .Where(tab => PathsEqual(tab.Session.CommonDir, sourceTab.Session.CommonDir)
+                    && !PathsEqual(tab.RepoPath, item.Path))
                 .ToList();
             foreach (var remaining in remainingTabs)
             {
@@ -961,7 +962,7 @@ public sealed partial class MainWindow : Window
                     remaining.CancelHistoryLoad();
                     _ = remaining.LoadHistoryAsync();
                 }
-                catch (GitException)
+                catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
                 {
                 }
             }
@@ -1029,9 +1030,21 @@ public sealed partial class MainWindow : Window
     }
 
     private static bool PathsEqual(string first, string second) => string.Equals(
-        first,
-        second,
+        NormalizePathForCompare(first),
+        NormalizePathForCompare(second),
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
+    private static string NormalizePathForCompare(string path)
+    {
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return path;
+        }
+    }
 
     private async Task<string?> RunProgressCommandAsync(
         string title,

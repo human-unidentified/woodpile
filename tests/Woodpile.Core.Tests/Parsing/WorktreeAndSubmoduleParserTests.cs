@@ -57,6 +57,11 @@ public sealed class WorktreeAndSubmoduleParserTests
         Assert.True(worktree.IsMain);
         Assert.Equal("main", worktree.Branch);
         Assert.Equal(Path.GetFullPath(repo.RepoPath), Path.GetFullPath(worktree.Path));
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.DoesNotContain('/', worktree.Path);
+        }
+
         Assert.Equal(40, worktree.HeadSha.Length);
     }
 

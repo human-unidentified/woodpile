@@ -8,37 +8,46 @@ public sealed class PlatformShell : IPlatformShell
 {
     public void OpenFolder(string path)
     {
+        var fullPath = NormalizePath(path);
         if (OperatingSystem.IsWindows())
         {
-            StartShell("explorer.exe", $"\"{path}\"", path);
+            var info = new ProcessStartInfo("explorer.exe")
+            {
+                UseShellExecute = false,
+                WorkingDirectory = fullPath,
+            };
+            info.ArgumentList.Add(fullPath);
+            Process.Start(info);
             return;
         }
 
         if (OperatingSystem.IsMacOS())
         {
-            StartProcess("open", [path], path);
+            StartProcess("open", [fullPath], fullPath);
             return;
         }
 
-        StartProcess("xdg-open", [path], path);
+        StartProcess("xdg-open", [fullPath], fullPath);
     }
 
     public void OpenInVsCode(string path)
     {
-        StartShell("code", $"\"{path}\"", path);
+        var fullPath = NormalizePath(path);
+        StartShell("code", $"\"{fullPath}\"", fullPath);
     }
 
     public void OpenTerminal(string path)
     {
+        var fullPath = NormalizePath(path);
         if (OperatingSystem.IsWindows())
         {
             try
             {
-                StartShell("wt.exe", $"-d \"{path}\"", path);
+                StartShell("wt.exe", $"-d \"{fullPath}\"", fullPath);
             }
             catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
             {
-                StartShell("cmd.exe", $"/K cd /d \"{path}\"", path);
+                StartShell("cmd.exe", $"/K cd /d \"{fullPath}\"", fullPath);
             }
 
             return;
@@ -46,22 +55,22 @@ public sealed class PlatformShell : IPlatformShell
 
         if (OperatingSystem.IsMacOS())
         {
-            StartProcess("open", ["-a", "Terminal", path], path);
+            StartProcess("open", ["-a", "Terminal", fullPath], fullPath);
             return;
         }
 
         var candidates = new (string FileName, string[] Arguments)[]
         {
-            ("x-terminal-emulator", [$"--working-directory={path}"]),
-            ("gnome-terminal", [$"--working-directory={path}"]),
-            ("konsole", ["--workdir", path]),
-            ("xfce4-terminal", [$"--working-directory={path}"]),
+            ("x-terminal-emulator", [$"--working-directory={fullPath}"]),
+            ("gnome-terminal", [$"--working-directory={fullPath}"]),
+            ("konsole", ["--workdir", fullPath]),
+            ("xfce4-terminal", [$"--working-directory={fullPath}"]),
         };
         foreach (var candidate in candidates)
         {
             try
             {
-                StartProcess(candidate.FileName, candidate.Arguments, path);
+                StartProcess(candidate.FileName, candidate.Arguments, fullPath);
                 return;
             }
             catch (Win32Exception)
@@ -70,6 +79,16 @@ public sealed class PlatformShell : IPlatformShell
         }
 
         throw new InvalidOperationException("No terminal emulator was found.");
+    }
+
+    private static string NormalizePath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new ArgumentException("Path is required.", nameof(path));
+        }
+
+        return Path.GetFullPath(path);
     }
 
     private static void StartShell(string fileName, string arguments, string workingDirectory)
