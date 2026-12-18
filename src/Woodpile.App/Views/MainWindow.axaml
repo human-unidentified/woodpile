@@ -1350,15 +1350,15 @@
                                     BorderThickness="0,0,0,1">
                                 <Grid x:Name="HistoryHeaderGrid" LayoutUpdated="OnHistoryHeaderLayoutUpdated">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="120" MinWidth="60" />
                                         <ColumnDefinition Width="4" />
                                         <ColumnDefinition Width="*" MinWidth="80" />
                                         <ColumnDefinition Width="4" />
-                                        <ColumnDefinition Width="180" />
+                                        <ColumnDefinition Width="180" MinWidth="40" />
                                         <ColumnDefinition Width="4" />
-                                        <ColumnDefinition Width="140" />
+                                        <ColumnDefinition Width="140" MinWidth="40" />
                                         <ColumnDefinition Width="4" />
-                                        <ColumnDefinition Width="80" />
+                                        <ColumnDefinition Width="80" MinWidth="40" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="Graph" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                     <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
@@ -1617,7 +1617,12 @@
                           ZIndex="10"
                           IsVisible="{Binding ActiveTab.IsChangesView}"
                           Background="{DynamicResource WpCardBrush}">
-                        <Grid x:Name="ChangesGrid" ColumnDefinitions="380,Auto,*">
+                        <Grid x:Name="ChangesGrid">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="380" MinWidth="260" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" MinWidth="280" />
+                            </Grid.ColumnDefinitions>
                             <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*,Auto,*">
                                 <Border Grid.Row="0"
                                         Padding="10,8"
@@ -1878,7 +1883,12 @@
                           ZIndex="11"
                           IsVisible="{Binding ActiveTab.IsFileHistoryView}"
                           Background="{DynamicResource WpCardBrush}">
-                        <Grid ColumnDefinitions="360,Auto,*">
+                        <Grid x:Name="FileHistoryGrid">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="360" MinWidth="220" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" MinWidth="260" />
+                            </Grid.ColumnDefinitions>
                             <Grid Margin="12" RowDefinitions="Auto,Auto,*">
                                 <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                                     <TextBlock Text="{Binding ActiveTab.FileHistoryHeader}"

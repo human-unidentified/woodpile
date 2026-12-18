@@ -378,13 +378,27 @@ public partial class MainWindowViewModel : ViewModelBase
                 FontSelection.ParseWeight(settings.Ui.DiffFontWeight)).Normalize();
             DiffTypefaceValue = DiffFontSelection.ToTypeface();
             DiffMode = ParseDiffMode(settings.Ui.DiffViewMode);
-            SidebarWidth = settings.Sidebar.Width > 80 ? settings.Sidebar.Width : 260;
-            HistoryHeight = settings.Layout.HistoryHeight > 80 ? settings.Layout.HistoryHeight : 220;
-            FilesWidth = settings.Layout.FilesWidth > 80 ? settings.Layout.FilesWidth : 320;
-            RightDetailsWidth = settings.Layout.RightDetailsWidth > 120 ? settings.Layout.RightDetailsWidth : 380;
-            RightFilesHeight = settings.Layout.RightFilesHeight > 60 ? settings.Layout.RightFilesHeight : 170;
-            OffFilesWidth = settings.Layout.OffFilesWidth > 80 ? settings.Layout.OffFilesWidth : 320;
-            ChangesListWidth = settings.Layout.ChangesListWidth > 200 ? settings.Layout.ChangesListWidth : 380;
+            SidebarWidth = settings.Sidebar.Width > 0
+                ? Math.Max(LayoutLimits.SidebarMinWidth, settings.Sidebar.Width)
+                : 260;
+            HistoryHeight = settings.Layout.HistoryHeight > 0
+                ? Math.Max(LayoutLimits.HistoryMinHeight, settings.Layout.HistoryHeight)
+                : 220;
+            FilesWidth = settings.Layout.FilesWidth > 0
+                ? Math.Max(LayoutLimits.FilesMinWidth, settings.Layout.FilesWidth)
+                : 320;
+            RightDetailsWidth = settings.Layout.RightDetailsWidth > 0
+                ? Math.Max(LayoutLimits.RightDetailsMinWidth, settings.Layout.RightDetailsWidth)
+                : 380;
+            RightFilesHeight = settings.Layout.RightFilesHeight > 0
+                ? Math.Max(LayoutLimits.RightFilesMinHeight, settings.Layout.RightFilesHeight)
+                : 170;
+            OffFilesWidth = settings.Layout.OffFilesWidth > 0
+                ? Math.Max(LayoutLimits.FilesMinWidth, settings.Layout.OffFilesWidth)
+                : 320;
+            ChangesListWidth = settings.Layout.ChangesListWidth > 0
+                ? Math.Max(LayoutLimits.ChangesListMinWidth, settings.Layout.ChangesListWidth)
+                : 380;
             HistoryGraphColumnWidth = settings.Layout.HistoryColumns.Graph > 40 ? settings.Layout.HistoryColumns.Graph : 120;
             HistoryAuthorColumnWidth = settings.Layout.HistoryColumns.Author > 40 ? settings.Layout.HistoryColumns.Author : 180;
             HistoryDateColumnWidth = settings.Layout.HistoryColumns.Date > 40 ? settings.Layout.HistoryColumns.Date : 140;
@@ -658,13 +672,13 @@ public partial class MainWindowViewModel : ViewModelBase
         double offFilesWidth,
         double changesListWidth)
     {
-        SidebarWidth = Math.Max(120, sidebarWidth);
-        HistoryHeight = Math.Max(80, historyHeight);
-        FilesWidth = Math.Max(120, filesWidth);
-        RightDetailsWidth = Math.Max(180, rightDetailsWidth);
-        RightFilesHeight = Math.Max(80, rightFilesHeight);
-        OffFilesWidth = Math.Max(120, offFilesWidth);
-        ChangesListWidth = Math.Max(200, changesListWidth);
+        SidebarWidth = Math.Max(LayoutLimits.SidebarMinWidth, sidebarWidth);
+        HistoryHeight = Math.Max(LayoutLimits.HistoryMinHeight, historyHeight);
+        FilesWidth = Math.Max(LayoutLimits.FilesMinWidth, filesWidth);
+        RightDetailsWidth = Math.Max(LayoutLimits.RightDetailsMinWidth, rightDetailsWidth);
+        RightFilesHeight = Math.Max(LayoutLimits.RightFilesMinHeight, rightFilesHeight);
+        OffFilesWidth = Math.Max(LayoutLimits.FilesMinWidth, offFilesWidth);
+        ChangesListWidth = Math.Max(LayoutLimits.ChangesListMinWidth, changesListWidth);
         if (!_suppressSave)
         {
             SaveSettings();

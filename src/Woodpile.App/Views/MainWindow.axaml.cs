@@ -29,6 +29,7 @@ public sealed partial class MainWindow : Window
     private bool _sidebarOverlayOpen;
     private bool _layoutApplied;
     private bool _settingsApplied;
+    private bool _enforcingConstraints;
     private string _currentSidebarMode = string.Empty;
     private bool _placementInitialized;
     private PixelPoint? _pendingPosition;
@@ -49,6 +50,16 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         _branchClickTimer.Tick += OnBranchClickTimerTick;
+        WorkspaceGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
+        MainContentGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
+        DetailsInnerGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
+        ChangesGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
+        FileHistoryGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
+        WorkspaceGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
+        MainContentGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
+        DetailsInnerGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
+        ChangesGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
+        FileHistoryGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         Opened += OnWindowOpened;
         Closing += (_, _) => SaveSessionState();
         SidebarScrollViewer.LayoutUpdated += (_, _) => TryRestoreSidebarScroll();
@@ -322,15 +333,16 @@ public sealed partial class MainWindow : Window
     {
         if (viewModel is not null && ChangesGrid.ColumnDefinitions.Count >= 3)
         {
-            ChangesGrid.ColumnDefinitions[0].Width = new GridLength(Math.Max(200, viewModel.ChangesListWidth));
+            ChangesGrid.ColumnDefinitions[0].Width = new GridLength(
+                Math.Max(LayoutLimits.ChangesListMinWidth, viewModel.ChangesListWidth));
         }
     }
 
     private static void CapturePinnedSidebarWidth(MainWindowViewModel viewModel, Border sidebarBorder)
     {
-        if (viewModel.SidebarMode == "Pinned" && sidebarBorder.IsVisible && sidebarBorder.Bounds.Width > 80)
+        if (viewModel.SidebarMode == "Pinned" && sidebarBorder.IsVisible && sidebarBorder.Bounds.Width > 0)
         {
-            viewModel.SidebarWidth = Math.Max(120, sidebarBorder.Bounds.Width);
+            viewModel.SidebarWidth = Math.Max(LayoutLimits.SidebarMinWidth, sidebarBorder.Bounds.Width);
         }
     }
 
@@ -702,11 +714,27 @@ public sealed partial class MainWindow : Window
     private void ApplySidebarMode(string mode)
     {
         _currentSidebarMode = mode;
+        var mainMinWidth = GetMainContentMinWidth();
         if (mode == "Pinned")
         {
             _sidebarOverlayOpen = false;
-            var sidebarWidth = (DataContext as MainWindowViewModel)?.SidebarWidth ?? 260;
-            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions($"{sidebarWidth.ToString(System.Globalization.CultureInfo.InvariantCulture)},Auto,*");
+            var sidebarWidth = Math.Max(
+                LayoutLimits.SidebarMinWidth,
+                (DataContext as MainWindowViewModel)?.SidebarWidth ?? 260);
+            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions
+            {
+                new ColumnDefinition
+                {
+                    Width = new GridLength(sidebarWidth),
+                    MinWidth = LayoutLimits.SidebarMinWidth,
+                },
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition
+                {
+                    Width = new GridLength(1, GridUnitType.Star),
+                    MinWidth = mainMinWidth,
+                },
+            };
             SidebarBorder.IsVisible = true;
             SidebarBorder.Width = double.NaN;
             SidebarBorder.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -719,17 +747,34 @@ public sealed partial class MainWindow : Window
             SidebarRevealButton.IsVisible = false;
             SidebarHoverEdge.IsVisible = false;
             SidebarOverlayBackdrop.IsVisible = false;
+            EnforceLayoutConstraints();
             return;
         }
 
         if (mode == "Collapsed")
         {
-            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions("48,Auto,*");
+            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions
+            {
+                new ColumnDefinition { Width = new GridLength(48), MinWidth = 48 },
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition
+                {
+                    Width = new GridLength(1, GridUnitType.Star),
+                    MinWidth = mainMinWidth,
+                },
+            };
             Grid.SetColumn(MainContentGrid, 2);
         }
         else
         {
-            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions("*");
+            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions
+            {
+                new ColumnDefinition
+                {
+                    Width = new GridLength(1, GridUnitType.Star),
+                    MinWidth = mainMinWidth,
+                },
+            };
             Grid.SetColumn(MainContentGrid, 0);
         }
 
@@ -740,9 +785,11 @@ public sealed partial class MainWindow : Window
 
         if (_sidebarOverlayOpen)
         {
-            var sidebarWidth = (DataContext as MainWindowViewModel)?.SidebarWidth ?? 260;
+            var sidebarWidth = Math.Max(
+                LayoutLimits.SidebarMinWidth,
+                (DataContext as MainWindowViewModel)?.SidebarWidth ?? 260);
             SidebarBorder.IsVisible = true;
-            SidebarBorder.Width = Math.Max(120, sidebarWidth);
+            SidebarBorder.Width = sidebarWidth;
             SidebarBorder.HorizontalAlignment = HorizontalAlignment.Left;
             SidebarBorder.ZIndex = 5;
             Grid.SetColumn(SidebarBorder, 0);
@@ -755,6 +802,8 @@ public sealed partial class MainWindow : Window
             SidebarBorder.ZIndex = 0;
             SidebarOverlayBackdrop.IsVisible = false;
         }
+
+        EnforceLayoutConstraints();
     }
 
     private async void OnSearchViaGitClick(object? sender, RoutedEventArgs e)
@@ -1012,13 +1061,31 @@ public sealed partial class MainWindow : Window
 
         var sizes = DataContext as MainWindowViewModel;
 
-        var historyHeight = (sizes?.HistoryHeight ?? 220).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var rightDetailsWidth = (sizes?.RightDetailsWidth ?? 380).ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (layout == "Bottom")
         {
             _offDetailsOpen = false;
-            MainContentGrid.RowDefinitions = new RowDefinitions($"*,Auto,{historyHeight}");
-            MainContentGrid.ColumnDefinitions = new ColumnDefinitions("*");
+            MainContentGrid.RowDefinitions = new RowDefinitions
+            {
+                new RowDefinition
+                {
+                    Height = new GridLength(1, GridUnitType.Star),
+                    MinHeight = LayoutLimits.DetailsMinHeight,
+                },
+                new RowDefinition { Height = GridLength.Auto },
+                new RowDefinition
+                {
+                    Height = new GridLength(Math.Max(LayoutLimits.HistoryMinHeight, sizes?.HistoryHeight ?? 220)),
+                    MinHeight = LayoutLimits.HistoryMinHeight,
+                },
+            };
+            MainContentGrid.ColumnDefinitions = new ColumnDefinitions
+            {
+                new ColumnDefinition
+                {
+                    Width = new GridLength(1, GridUnitType.Star),
+                    MinWidth = LayoutLimits.HistoryMinWidth,
+                },
+            };
             Grid.SetRow(HistoryGrid, 0);
             Grid.SetColumn(HistoryGrid, 0);
             HistoryDetailsSplitter.IsVisible = true;
@@ -1035,8 +1102,24 @@ public sealed partial class MainWindow : Window
         else if (layout == "Right")
         {
             _offDetailsOpen = false;
-            MainContentGrid.RowDefinitions = new RowDefinitions("*");
-            MainContentGrid.ColumnDefinitions = new ColumnDefinitions($"*,Auto,{rightDetailsWidth}");
+            MainContentGrid.RowDefinitions = new RowDefinitions
+            {
+                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
+            };
+            MainContentGrid.ColumnDefinitions = new ColumnDefinitions
+            {
+                new ColumnDefinition
+                {
+                    Width = new GridLength(1, GridUnitType.Star),
+                    MinWidth = LayoutLimits.HistoryMinWidth,
+                },
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition
+                {
+                    Width = new GridLength(Math.Max(LayoutLimits.RightDetailsMinWidth, sizes?.RightDetailsWidth ?? 380)),
+                    MinWidth = LayoutLimits.RightDetailsMinWidth,
+                },
+            };
             Grid.SetRow(HistoryGrid, 0);
             Grid.SetColumn(HistoryGrid, 0);
             HistoryDetailsSplitter.IsVisible = true;
@@ -1052,8 +1135,18 @@ public sealed partial class MainWindow : Window
         }
         else
         {
-            MainContentGrid.RowDefinitions = new RowDefinitions("*");
-            MainContentGrid.ColumnDefinitions = new ColumnDefinitions("*");
+            MainContentGrid.RowDefinitions = new RowDefinitions
+            {
+                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
+            };
+            MainContentGrid.ColumnDefinitions = new ColumnDefinitions
+            {
+                new ColumnDefinition
+                {
+                    Width = new GridLength(1, GridUnitType.Star),
+                    MinWidth = LayoutLimits.HistoryMinWidth,
+                },
+            };
             Grid.SetRow(HistoryGrid, 0);
             Grid.SetColumn(HistoryGrid, 0);
             HistoryDetailsSplitter.IsVisible = false;
@@ -1075,6 +1168,7 @@ public sealed partial class MainWindow : Window
         OffDetailsBackButton.IsVisible = layout == "Off" && _offDetailsOpen;
         ApplyChangesLayout(sizes);
         _layoutApplied = true;
+        EnforceLayoutConstraints();
     }
 
     private void OnOffDetailsBackClick(object? sender, RoutedEventArgs e)
@@ -1097,9 +1191,24 @@ public sealed partial class MainWindow : Window
         var sizes = DataContext as MainWindowViewModel;
         if (horizontalSplit)
         {
-            var rightFilesHeight = (sizes?.RightFilesHeight ?? 170).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            DetailsInnerGrid.RowDefinitions = new RowDefinitions($"{rightFilesHeight},Auto,*");
-            DetailsInnerGrid.ColumnDefinitions = new ColumnDefinitions("*");
+            DetailsInnerGrid.RowDefinitions = new RowDefinitions
+            {
+                new RowDefinition
+                {
+                    Height = new GridLength(Math.Max(LayoutLimits.RightFilesMinHeight, sizes?.RightFilesHeight ?? 170)),
+                    MinHeight = LayoutLimits.RightFilesMinHeight,
+                },
+                new RowDefinition { Height = GridLength.Auto },
+                new RowDefinition
+                {
+                    Height = new GridLength(1, GridUnitType.Star),
+                    MinHeight = LayoutLimits.DiffMinHeight,
+                },
+            };
+            DetailsInnerGrid.ColumnDefinitions = new ColumnDefinitions
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            };
             Grid.SetRow(FilesBorder, 0);
             Grid.SetColumn(FilesBorder, 0);
             FilesBorder.BorderThickness = new Thickness(0, 0, 0, 1);
@@ -1113,10 +1222,27 @@ public sealed partial class MainWindow : Window
         }
         else
         {
-            var filesWidth = ((_currentLayout == "Off" ? sizes?.OffFilesWidth : sizes?.FilesWidth) ?? 320)
-                .ToString(System.Globalization.CultureInfo.InvariantCulture);
-            DetailsInnerGrid.RowDefinitions = new RowDefinitions("*");
-            DetailsInnerGrid.ColumnDefinitions = new ColumnDefinitions($"{filesWidth},Auto,*");
+            var filesWidth = Math.Max(
+                LayoutLimits.FilesMinWidth,
+                (_currentLayout == "Off" ? sizes?.OffFilesWidth : sizes?.FilesWidth) ?? 320);
+            DetailsInnerGrid.RowDefinitions = new RowDefinitions
+            {
+                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
+            };
+            DetailsInnerGrid.ColumnDefinitions = new ColumnDefinitions
+            {
+                new ColumnDefinition
+                {
+                    Width = new GridLength(filesWidth),
+                    MinWidth = LayoutLimits.FilesMinWidth,
+                },
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition
+                {
+                    Width = new GridLength(1, GridUnitType.Star),
+                    MinWidth = LayoutLimits.DiffMinWidth,
+                },
+            };
             Grid.SetRow(FilesBorder, 0);
             Grid.SetColumn(FilesBorder, 0);
             FilesBorder.BorderThickness = new Thickness(0, 0, 1, 0);
@@ -1131,6 +1257,261 @@ public sealed partial class MainWindow : Window
 
         FilesDiffSplitter.HorizontalAlignment = HorizontalAlignment.Stretch;
         FilesDiffSplitter.VerticalAlignment = VerticalAlignment.Stretch;
+    }
+
+    private double GetMainContentMinWidth() =>
+        _currentLayout == "Right" ? LayoutLimits.RightLayoutMinWidth : LayoutLimits.HistoryMinWidth;
+
+    private void EnforceLayoutConstraints()
+    {
+        if (_enforcingConstraints || !_layoutApplied)
+        {
+            return;
+        }
+
+        _enforcingConstraints = true;
+        try
+        {
+            ClampWorkspaceColumns();
+            ClampMainContent();
+            ClampDetails();
+            ClampChanges();
+            ClampFileHistory();
+        }
+        finally
+        {
+            _enforcingConstraints = false;
+        }
+    }
+
+    private void ClampWorkspaceColumns()
+    {
+        var columns = WorkspaceGrid.ColumnDefinitions;
+        if (columns.Count == 0)
+        {
+            return;
+        }
+
+        var mainMinWidth = GetMainContentMinWidth();
+        if (columns.Count == 1)
+        {
+            columns[0].MinWidth = mainMinWidth;
+            return;
+        }
+
+        if (columns.Count < 3)
+        {
+            return;
+        }
+
+        columns[2].MinWidth = mainMinWidth;
+        if (_currentSidebarMode != "Pinned")
+        {
+            return;
+        }
+
+        columns[0].MinWidth = LayoutLimits.SidebarMinWidth;
+        if (!columns[0].Width.IsAbsolute)
+        {
+            return;
+        }
+
+        var available = WorkspaceGrid.Bounds.Width;
+        var splitter = columns[1].ActualWidth > 0 ? columns[1].ActualWidth : LayoutLimits.SplitterSize;
+        var maxSidebar = available > 0
+            ? Math.Max(LayoutLimits.SidebarMinWidth, available - mainMinWidth - splitter)
+            : double.PositiveInfinity;
+        var current = columns[0].Width.Value;
+        var clamped = Math.Clamp(current, LayoutLimits.SidebarMinWidth, maxSidebar);
+        if (Math.Abs(current - clamped) > 0.5)
+        {
+            columns[0].Width = new GridLength(clamped);
+        }
+    }
+
+    private void ClampMainContent()
+    {
+        if (_currentLayout == "Right" && MainContentGrid.ColumnDefinitions.Count >= 3)
+        {
+            var columns = MainContentGrid.ColumnDefinitions;
+            columns[0].MinWidth = LayoutLimits.HistoryMinWidth;
+            columns[2].MinWidth = LayoutLimits.RightDetailsMinWidth;
+            if (!columns[2].Width.IsAbsolute)
+            {
+                return;
+            }
+
+            var available = MainContentGrid.Bounds.Width;
+            if (available <= 0)
+            {
+                return;
+            }
+
+            var splitter = columns[1].ActualWidth > 0 ? columns[1].ActualWidth : LayoutLimits.SplitterSize;
+            var maxRight = Math.Max(
+                LayoutLimits.RightDetailsMinWidth,
+                available - LayoutLimits.HistoryMinWidth - splitter);
+            var current = columns[2].Width.Value;
+            var clamped = Math.Clamp(current, LayoutLimits.RightDetailsMinWidth, maxRight);
+            if (Math.Abs(current - clamped) > 0.5)
+            {
+                columns[2].Width = new GridLength(clamped);
+            }
+        }
+        else if (_currentLayout == "Bottom" && MainContentGrid.RowDefinitions.Count >= 3)
+        {
+            var rows = MainContentGrid.RowDefinitions;
+            rows[0].MinHeight = LayoutLimits.DetailsMinHeight;
+            rows[2].MinHeight = LayoutLimits.HistoryMinHeight;
+            if (!rows[2].Height.IsAbsolute)
+            {
+                return;
+            }
+
+            var available = MainContentGrid.Bounds.Height;
+            if (available <= 0)
+            {
+                return;
+            }
+
+            var splitter = rows[1].ActualHeight > 0 ? rows[1].ActualHeight : LayoutLimits.SplitterSize;
+            var maxHistory = Math.Max(
+                LayoutLimits.HistoryMinHeight,
+                available - LayoutLimits.DetailsMinHeight - splitter);
+            var current = rows[2].Height.Value;
+            var clamped = Math.Clamp(current, LayoutLimits.HistoryMinHeight, maxHistory);
+            if (Math.Abs(current - clamped) > 0.5)
+            {
+                rows[2].Height = new GridLength(clamped);
+            }
+        }
+    }
+
+    private void ClampDetails()
+    {
+        var rows = DetailsInnerGrid.RowDefinitions;
+        var columns = DetailsInnerGrid.ColumnDefinitions;
+        if (rows.Count >= 3 && columns.Count == 1)
+        {
+            rows[0].MinHeight = LayoutLimits.RightFilesMinHeight;
+            rows[2].MinHeight = LayoutLimits.DiffMinHeight;
+            if (!rows[0].Height.IsAbsolute)
+            {
+                return;
+            }
+
+            var available = DetailsInnerGrid.Bounds.Height;
+            if (available <= 0)
+            {
+                return;
+            }
+
+            var splitter = rows[1].ActualHeight > 0 ? rows[1].ActualHeight : LayoutLimits.SplitterSize;
+            var maxFiles = Math.Max(
+                LayoutLimits.RightFilesMinHeight,
+                available - LayoutLimits.DiffMinHeight - splitter);
+            var current = rows[0].Height.Value;
+            var clamped = Math.Clamp(current, LayoutLimits.RightFilesMinHeight, maxFiles);
+            if (Math.Abs(current - clamped) > 0.5)
+            {
+                rows[0].Height = new GridLength(clamped);
+            }
+
+            return;
+        }
+
+        if (columns.Count >= 3 && rows.Count == 1)
+        {
+            columns[0].MinWidth = LayoutLimits.FilesMinWidth;
+            columns[2].MinWidth = LayoutLimits.DiffMinWidth;
+            if (!columns[0].Width.IsAbsolute)
+            {
+                return;
+            }
+
+            var available = DetailsInnerGrid.Bounds.Width;
+            if (available <= 0)
+            {
+                return;
+            }
+
+            var splitter = columns[1].ActualWidth > 0 ? columns[1].ActualWidth : LayoutLimits.SplitterSize;
+            var maxFiles = Math.Max(
+                LayoutLimits.FilesMinWidth,
+                available - LayoutLimits.DiffMinWidth - splitter);
+            var current = columns[0].Width.Value;
+            var clamped = Math.Clamp(current, LayoutLimits.FilesMinWidth, maxFiles);
+            if (Math.Abs(current - clamped) > 0.5)
+            {
+                columns[0].Width = new GridLength(clamped);
+            }
+        }
+    }
+
+    private void ClampChanges()
+    {
+        if (ChangesGrid.ColumnDefinitions.Count < 3)
+        {
+            return;
+        }
+
+        var columns = ChangesGrid.ColumnDefinitions;
+        columns[0].MinWidth = LayoutLimits.ChangesListMinWidth;
+        columns[2].MinWidth = LayoutLimits.ChangesDiffMinWidth;
+        if (!columns[0].Width.IsAbsolute)
+        {
+            return;
+        }
+
+        var available = ChangesGrid.Bounds.Width;
+        if (available <= 0)
+        {
+            return;
+        }
+
+        var splitter = columns[1].ActualWidth > 0 ? columns[1].ActualWidth : LayoutLimits.SplitterSize;
+        var maxList = Math.Max(
+            LayoutLimits.ChangesListMinWidth,
+            available - LayoutLimits.ChangesDiffMinWidth - splitter);
+        var current = columns[0].Width.Value;
+        var clamped = Math.Clamp(current, LayoutLimits.ChangesListMinWidth, maxList);
+        if (Math.Abs(current - clamped) > 0.5)
+        {
+            columns[0].Width = new GridLength(clamped);
+        }
+    }
+
+    private void ClampFileHistory()
+    {
+        if (FileHistoryGrid.ColumnDefinitions.Count < 3)
+        {
+            return;
+        }
+
+        var columns = FileHistoryGrid.ColumnDefinitions;
+        columns[0].MinWidth = LayoutLimits.FileHistoryListMinWidth;
+        columns[2].MinWidth = LayoutLimits.FileHistoryDiffMinWidth;
+        if (!columns[0].Width.IsAbsolute)
+        {
+            return;
+        }
+
+        var available = FileHistoryGrid.Bounds.Width;
+        if (available <= 0)
+        {
+            return;
+        }
+
+        var splitter = columns[1].ActualWidth > 0 ? columns[1].ActualWidth : LayoutLimits.SplitterSize;
+        var maxList = Math.Max(
+            LayoutLimits.FileHistoryListMinWidth,
+            available - LayoutLimits.FileHistoryDiffMinWidth - splitter);
+        var current = columns[0].Width.Value;
+        var clamped = Math.Clamp(current, LayoutLimits.FileHistoryListMinWidth, maxList);
+        if (Math.Abs(current - clamped) > 0.5)
+        {
+            columns[0].Width = new GridLength(clamped);
+        }
     }
 
     private async void OnOpenRepositoryClick(object? sender, RoutedEventArgs e)
