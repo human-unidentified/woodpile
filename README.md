@@ -20,14 +20,14 @@ Woodpile is designed for speed and simplicity without Electron or heavy wrapper 
 - **Branches & Remotes**: create, checkout, rename, delete, and merge branches; fetch, pull, and push; open the remote repository in the browser (`Remote` button).
 - **Merge Conflicts**: conflict banner with `Abort` / `Continue` and per-file actions (`VS Code`, `Ours`, `Theirs`, `Resolve`).
 - **Worktrees**: sidebar list with dirty counts, branch usage badges, history `wt` markers, agent/task labels, and activity status; open worktrees as grouped tabs; create worktrees with a step-by-step dialog, `.worktrees` exclude entry, submodule init, and VS Code launch; delete, lock/unlock, prune, merge, diff, open in Explorer/VS Code/terminal; CLI `Woodpile.exe status "<text>"` for agents.
+- **History Rewrite**: reword, fixup, and drop unpublished local commits with automatic backup refs, undo notification, and a history-edits backup manager.
+- **Search & File History**: toolbar search with `author:`, `msg:`, `sha:`, and `file:` prefixes, background commit-body search, cached file path index with git fallback, and a file history panel with commit diff and comparison.
 - **UI & Customization**: three layouts (`Bottom`, `Right`, `Off`), collapsible/resizable sidebar (`Changes` / `History`, `Branches` / `Remotes` / `Tags` with search filter and flat/tree modes), `System` / `Light` / `Dark` themes, and command progress/error dialogs.
 
 ## Roadmap
 
 Planned features and improvements:
 
-- **Local History Rewrite**: safe editing of local history (`reword`, `squash`, `fixup`, `drop`, and `undo` backed by backup refs).
-- **Search & File History**: commit search (`author:`, `file:`, `msg:`, `sha:` prefixes) with a cached path index, plus per-file history.
 - **Additional Git Workflows**: stash, blame, cherry-pick, commit amend, toolbar merge, interactive rebase UI, pickaxe search, and Git LFS UI.
 - **Productivity & Platform Support**: command palette, repository health checks (`fsmonitor`, `untrackedCache`, `commit-graph`), CLI mode (`woodpile open`), update checks, and Linux/macOS release packages.
 
