@@ -29,8 +29,8 @@ public sealed partial class MainWindow : Window
     private const double HistoryAuthorMinWidth = 40;
     private const double HistoryDateMinWidth = 40;
     private const double HistoryCommitMinWidth = 40;
-    // Border padding, the Files label, and one file row stay visible below the commit header.
-    private const double CommitHeaderChromeHeight = 74;
+    // The Files label and one file row stay visible below the commit header.
+    private const double FilesChromeHeight = 56;
 
     private string _currentLayout = "Bottom";
     private bool _offDetailsOpen;
@@ -68,7 +68,7 @@ public sealed partial class MainWindow : Window
         DetailsInnerGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         ChangesGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         FileHistoryGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
-        FilesBorder.SizeChanged += (_, _) => UpdateCommitHeaderMaxHeight();
+        CommitHeaderBorder.SizeChanged += (_, _) => EnforceLayoutConstraints();
         Opened += OnWindowOpened;
         Closing += (_, _) => SaveSessionState();
         SidebarScrollViewer.LayoutUpdated += (_, _) => TryRestoreSidebarScroll();
@@ -953,16 +953,6 @@ public sealed partial class MainWindow : Window
         return result;
     }
 
-    private void UpdateCommitHeaderMaxHeight()
-    {
-        var available = FilesBorder.Bounds.Height;
-        if (double.IsNaN(available) || available <= 0)
-        {
-            return;
-        }
-
-        CommitHeaderScroll.MaxHeight = Math.Max(0, available - CommitHeaderChromeHeight);
-    }
 
     private void OnSetLayoutClick(object? sender, RoutedEventArgs e)
     {
@@ -1491,13 +1481,30 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private double GetRequiredRightFilesHeight()
+    {
+        if (_currentLayout != "Right")
+        {
+            return LayoutLimits.RightFilesMinHeight;
+        }
+
+        var headerHeight = CommitHeaderBorder.Bounds.Height;
+        if (double.IsNaN(headerHeight) || headerHeight <= 28)
+        {
+            return LayoutLimits.RightFilesMinHeight;
+        }
+
+        return Math.Max(LayoutLimits.RightFilesMinHeight, headerHeight + FilesChromeHeight);
+    }
+
     private void ClampDetails()
     {
         var rows = DetailsInnerGrid.RowDefinitions;
         var columns = DetailsInnerGrid.ColumnDefinitions;
         if (rows.Count >= 3 && columns.Count == 1)
         {
-            rows[0].MinHeight = LayoutLimits.RightFilesMinHeight;
+            var filesMinHeight = GetRequiredRightFilesHeight();
+            rows[0].MinHeight = filesMinHeight;
             rows[2].MinHeight = LayoutLimits.DiffMinHeight;
             if (!rows[0].Height.IsAbsolute)
             {
@@ -1512,10 +1519,10 @@ public sealed partial class MainWindow : Window
 
             var splitter = rows[1].ActualHeight > 0 ? rows[1].ActualHeight : LayoutLimits.SplitterSize;
             var maxFiles = Math.Max(
-                LayoutLimits.RightFilesMinHeight,
+                filesMinHeight,
                 available - LayoutLimits.DiffMinHeight - splitter);
             var current = rows[0].Height.Value;
-            var clamped = Math.Clamp(current, LayoutLimits.RightFilesMinHeight, maxFiles);
+            var clamped = Math.Clamp(current, filesMinHeight, maxFiles);
             if (Math.Abs(current - clamped) > 0.5)
             {
                 rows[0].Height = new GridLength(clamped);

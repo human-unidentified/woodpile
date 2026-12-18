@@ -1408,6 +1408,7 @@
 
                         <Border x:Name="DetailsBorder"
                                 Grid.Row="2"
+                                ClipToBounds="True"
                                 Background="{DynamicResource WpCardBrush}"
                                 BorderBrush="{DynamicResource WpBorderBrush}"
                                 BorderThickness="0,1,0,0">
@@ -1439,13 +1440,11 @@
                                         BorderThickness="0,0,1,0"
                                         Padding="0">
                                     <Grid RowDefinitions="Auto,Auto,*">
-                                        <Border Grid.Row="0"
+                                        <Border x:Name="CommitHeaderBorder"
+                                                Grid.Row="0"
                                                 Padding="12,10"
                                                 BorderBrush="{DynamicResource WpBorderBrush}"
                                                 BorderThickness="0,0,0,1">
-                                            <ScrollViewer x:Name="CommitHeaderScroll"
-                                                          VerticalScrollBarVisibility="Auto"
-                                                          HorizontalScrollBarVisibility="Disabled">
                                             <StackPanel Spacing="4">
                                                 <TextBlock Text="{Binding ActiveTab.CommitSubject}"
                                                            FontSize="{DynamicResource UiFont14}"
@@ -1535,7 +1534,6 @@
                                                                TextWrapping="Wrap" />
                                                 </StackPanel>
                                             </StackPanel>
-                                            </ScrollViewer>
                                         </Border>
                                         <TextBlock Grid.Row="1"
                                                    Text="Files"
