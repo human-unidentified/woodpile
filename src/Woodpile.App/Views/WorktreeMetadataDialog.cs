@@ -1,20 +1,18 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Woodpile.Core.Model;
 
 namespace Woodpile.App.Views;
 
-public sealed class WorktreeMetadataDialog : Window
+public sealed class WorktreeMetadataDialog : DialogBase
 {
     public WorktreeMetadataDialog(WorktreeMetadata current)
+        : base("Worktree labels")
     {
-        Title = "Worktree labels";
         Width = 460;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var agentBox = new TextBox { Text = current.Agent, PlaceholderText = "Agent name" };
         var taskBox = new TextBox { Text = current.Task, PlaceholderText = "Task description" };
@@ -28,9 +26,23 @@ public sealed class WorktreeMetadataDialog : Window
         };
         var statusBox = new TextBox { Text = current.Status, PlaceholderText = "Agent status message" };
 
-        var saveButton = new Button { Content = "Save", IsDefault = true };
-        var cancelButton = new Button { Content = "Cancel", IsCancel = true };
-        saveButton.Click += (_, _) =>
+        SetBody(new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                new TextBlock { Text = "Agent" },
+                agentBox,
+                new TextBlock { Text = "Task" },
+                taskBox,
+                new TextBlock { Text = "Note" },
+                noteBox,
+                new TextBlock { Text = "Status" },
+                statusBox,
+            },
+        });
+        AddCancelButton("Cancel", () => Close(null));
+        AddPrimaryButton("Save", () =>
         {
             var status = statusBox.Text?.Trim() ?? string.Empty;
             var previousStatus = current.Status.Trim();
@@ -48,32 +60,6 @@ public sealed class WorktreeMetadataDialog : Window
                 StatusAt = statusAt,
                 CreatedAt = current.CreatedAt,
             });
-        };
-        cancelButton.Click += (_, _) => Close(null);
-
-        Content = new StackPanel
-        {
-            Margin = new Thickness(16),
-            Spacing = 8,
-            Children =
-            {
-                new TextBlock { Text = "Agent" },
-                agentBox,
-                new TextBlock { Text = "Task" },
-                taskBox,
-                new TextBlock { Text = "Note" },
-                noteBox,
-                new TextBlock { Text = "Status" },
-                statusBox,
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Spacing = 8,
-                    Margin = new Thickness(0, 8, 0, 0),
-                    Children = { cancelButton, saveButton },
-                },
-            },
-        };
+        });
     }
 }

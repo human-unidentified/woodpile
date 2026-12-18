@@ -1,12 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
-public sealed class PushDialog : Window
+public sealed class PushDialog : DialogBase
 {
     public PushDialog(
         string repoTitle,
@@ -17,13 +16,12 @@ public sealed class PushDialog : Window
         bool track,
         bool pushAllTags,
         bool forcePush)
+        : base($"Push : {repoTitle}")
     {
-        Title = $"Push : {repoTitle}";
         Width = 860;
         Height = 460;
         MinWidth = 700;
         MinHeight = 360;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var remoteNames = remotes.Select(remote => remote.Name).ToList();
         var remoteCombo = new ComboBox { ItemsSource = remoteNames, MinWidth = 180 };
@@ -49,17 +47,6 @@ public sealed class PushDialog : Window
 
         var allTagsCheck = new CheckBox { Content = "Push all tags", IsChecked = pushAllTags };
         var forceCheck = new CheckBox { Content = "Force Push", IsChecked = forcePush };
-        var pushButton = new Button { Content = "Push", IsDefault = true };
-        var cancelButton = new Button { Content = "Cancel", IsCancel = true };
-        pushCheck.IsCheckedChanged += (_, _) => pushButton.IsEnabled = pushCheck.IsChecked == true;
-        pushButton.Click += (_, _) => Close(new PushDialogResult(
-            remoteCombo.SelectedItem as string ?? string.Empty,
-            localBranch,
-            string.IsNullOrWhiteSpace(remoteBranchBox.Text) ? localBranch : remoteBranchBox.Text!.Trim(),
-            trackCheck.IsChecked == true,
-            allTagsCheck.IsChecked == true,
-            forceCheck.IsChecked == true));
-        cancelButton.Click += (_, _) => Close(null);
 
         var branchesGrid = new Grid
         {
@@ -86,55 +73,47 @@ public sealed class PushDialog : Window
         Grid.SetRow(selectRow, 2);
         branchesGrid.Children.Add(selectRow);
 
-        var root = new Grid { Margin = new Thickness(12), RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
-        var header = new Border
-        {
-            Background = new SolidColorBrush(Color.Parse("#808080")),
-            CornerRadius = new CornerRadius(4),
-            Padding = new Thickness(8),
-            Child = new TextBlock
-            {
-                Text = $"Push : {repoTitle}",
-                Foreground = Brushes.White,
-                FontWeight = FontWeight.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            },
-        };
-        root.Children.Add(header);
-
-        var remoteGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,200,*"), Margin = new Thickness(0, 10, 0, 10) };
+        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 10 };
+        var remoteGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,200,*") };
         remoteGrid.Children.Add(new TextBlock { Text = "Push to repository:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         Grid.SetColumn(remoteCombo, 1);
         remoteGrid.Children.Add(remoteCombo);
         Grid.SetColumn(urlBox, 2);
         remoteGrid.Children.Add(urlBox);
-        Grid.SetRow(remoteGrid, 1);
+        Grid.SetRow(remoteGrid, 0);
         root.Children.Add(remoteGrid);
 
         var branchesBox = new Border
         {
-            BorderBrush = Brushes.Gray,
+            BorderBrush = ResourceBrush("WpBorderBrush"),
             BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
             Padding = new Thickness(8),
             Child = branchesGrid,
         };
-        Grid.SetRow(branchesBox, 2);
+        Grid.SetRow(branchesBox, 1);
         root.Children.Add(branchesBox);
 
-        var buttonsRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto,Auto"), Margin = new Thickness(0, 10, 0, 0) };
-        buttonsRow.Children.Add(allTagsCheck);
-        Grid.SetColumn(forceCheck, 1);
-        forceCheck.Margin = new Thickness(12, 0, 0, 0);
-        buttonsRow.Children.Add(forceCheck);
-        Grid.SetColumn(pushButton, 3);
-        buttonsRow.Children.Add(pushButton);
-        Grid.SetColumn(cancelButton, 4);
-        cancelButton.Margin = new Thickness(8, 0, 0, 0);
-        buttonsRow.Children.Add(cancelButton);
-        Grid.SetRow(buttonsRow, 3);
-        root.Children.Add(buttonsRow);
+        var optionsRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 20,
+            Children = { allTagsCheck, forceCheck },
+        };
+        Grid.SetRow(optionsRow, 2);
+        root.Children.Add(optionsRow);
 
-        Content = root;
+        SetBody(root);
+        AddCancelButton("Cancel", () => Close(null));
+        var pushButton = AddPrimaryButton("Push", () => Close(new PushDialogResult(
+            remoteCombo.SelectedItem as string ?? string.Empty,
+            localBranch,
+            string.IsNullOrWhiteSpace(remoteBranchBox.Text) ? localBranch : remoteBranchBox.Text!.Trim(),
+            trackCheck.IsChecked == true,
+            allTagsCheck.IsChecked == true,
+            forceCheck.IsChecked == true)));
+        pushCheck.IsCheckedChanged += (_, _) => pushButton.IsEnabled = pushCheck.IsChecked == true;
+        pushButton.IsEnabled = pushCheck.IsChecked == true;
     }
 
     private static Control Place(Control control, int column, int row)
@@ -143,5 +122,4 @@ public sealed class PushDialog : Window
         Grid.SetRow(control, row);
         return control;
     }
-
 }

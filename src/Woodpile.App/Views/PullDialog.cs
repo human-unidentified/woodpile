@@ -1,12 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
-public sealed class PullDialog : Window
+public sealed class PullDialog : DialogBase
 {
     public PullDialog(
         IReadOnlyList<RemoteItem> remotes,
@@ -19,12 +18,11 @@ public sealed class PullDialog : Window
         bool noFastForward,
         bool rebase,
         Func<string, Task<IReadOnlyList<string>>> loadRemoteBranches)
+        : base("Pull")
     {
-        Title = "Pull";
         Width = 760;
         SizeToContent = SizeToContent.Height;
         MinWidth = 620;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var remoteNames = remotes.Select(remote => remote.Name).ToList();
         var remoteCombo = new ComboBox { ItemsSource = remoteNames, HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -32,6 +30,7 @@ public sealed class PullDialog : Window
         var branches = remoteBranches.ToList();
         var branchCombo = new ComboBox { ItemsSource = branches, HorizontalAlignment = HorizontalAlignment.Stretch };
         var refreshButton = new Button { Content = "Refresh" };
+        refreshButton.Classes.Add("outline");
 
         void UpdateUrl()
         {
@@ -97,9 +96,37 @@ public sealed class PullDialog : Window
         messagesBox.IsEnabled = merging;
         noFfBox.IsEnabled = merging;
 
-        var pullButton = new Button { Content = "Pull", IsDefault = true };
-        var cancelButton = new Button { Content = "Cancel", IsCancel = true };
-        pullButton.Click += (_, _) =>
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("150,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto"), RowSpacing = 8, ColumnSpacing = 8 };
+        AddRow(grid, 0, "Pull from remote:", remoteCombo);
+        AddRow(grid, 1, string.Empty, urlBox);
+        var branchRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        branchRow.Children.Add(branchCombo);
+        Grid.SetColumn(refreshButton, 1);
+        refreshButton.Margin = new Thickness(8, 0, 0, 0);
+        branchRow.Children.Add(refreshButton);
+        AddRow(grid, 2, "Remote branch to pull:", branchRow);
+        AddRow(grid, 3, "Pull into local branch:", new TextBlock { Text = localBranch, VerticalAlignment = VerticalAlignment.Center });
+
+        var optionsPanel = new StackPanel { Margin = new Thickness(8), Spacing = 6, Children = { commitBox, messagesBox, noFfBox, rebaseBox } };
+        var optionsBox = new Border
+        {
+            BorderBrush = ResourceBrush("WpBorderBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Child = optionsPanel,
+        };
+        Grid.SetColumn(optionsBox, 0);
+        Grid.SetColumnSpan(optionsBox, 2);
+        Grid.SetRow(optionsBox, 4);
+        grid.Children.Add(optionsBox);
+
+        SetBody(new StackPanel
+        {
+            Spacing = 10,
+            Children = { grid },
+        });
+        AddCancelButton("Cancel", () => Close(null));
+        AddPrimaryButton("Pull", () =>
         {
             var remote = remoteCombo.SelectedItem as string ?? string.Empty;
             var branch = branchCombo.SelectedItem as string ?? string.Empty;
@@ -115,59 +142,7 @@ public sealed class PullDialog : Window
                 messagesBox.IsChecked == true,
                 noFfBox.IsChecked == true,
                 rebaseBox.IsChecked == true));
-        };
-        cancelButton.Click += (_, _) => Close(null);
-
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("150,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto"), RowSpacing = 8, ColumnSpacing = 8 };
-        AddRow(grid, 0, "Pull from remote:", remoteCombo);
-        AddRow(grid, 1, string.Empty, urlBox);
-        var branchRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        branchRow.Children.Add(branchCombo);
-        Grid.SetColumn(refreshButton, 1);
-        refreshButton.Margin = new Thickness(8, 0, 0, 0);
-        branchRow.Children.Add(refreshButton);
-        AddRow(grid, 2, "Remote branch to pull:", branchRow);
-        AddRow(grid, 3, "Pull into local branch:", new TextBlock { Text = localBranch, VerticalAlignment = VerticalAlignment.Center });
-
-        var optionsPanel = new StackPanel { Margin = new Thickness(8), Spacing = 6, Children = { commitBox, messagesBox, noFfBox, rebaseBox } };
-        var optionsBox = new Border { BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), Child = optionsPanel };
-        Grid.SetColumn(optionsBox, 0);
-        Grid.SetColumnSpan(optionsBox, 2);
-        Grid.SetRow(optionsBox, 4);
-        grid.Children.Add(optionsBox);
-
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 8,
-            Margin = new Thickness(0, 10, 0, 0),
-            Children = { pullButton, cancelButton },
-        };
-
-        Content = new StackPanel
-        {
-            Margin = new Thickness(12),
-            Spacing = 10,
-            Children =
-            {
-                new Border
-                {
-                    Background = new SolidColorBrush(Color.Parse("#808080")),
-                    CornerRadius = new CornerRadius(4),
-                    Padding = new Thickness(8),
-                    Child = new TextBlock
-                    {
-                        Text = "Pull",
-                        Foreground = Brushes.White,
-                        FontWeight = FontWeight.SemiBold,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                    },
-                },
-                grid,
-                buttons,
-            },
-        };
+        });
     }
 
     private static void AddRow(Grid grid, int row, string label, Control control)

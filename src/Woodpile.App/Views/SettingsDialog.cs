@@ -9,7 +9,7 @@ using Woodpile.Core.Git;
 
 namespace Woodpile.App.Views;
 
-public sealed class SettingsDialog : Window
+public sealed class SettingsDialog : DialogBase
 {
     private readonly Action<SettingsDialogResult> _onChanged;
     private readonly TextBox _gitPathBox;
@@ -38,15 +38,14 @@ public sealed class SettingsDialog : Window
         SettingsDialogResult initial,
         string? activeRepoPath,
         Action<SettingsDialogResult> onChanged)
+        : base("Settings")
     {
         _onChanged = onChanged;
         _initializing = true;
-        Title = "Settings";
         Width = 720;
         Height = 620;
         MinWidth = 580;
         MinHeight = 460;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         _gitPathBox = new TextBox
         {
@@ -58,8 +57,8 @@ public sealed class SettingsDialog : Window
         _gitPathBox.LostFocus += async (_, _) => await UpdateGitVersionAsync(_gitPathBox.Text);
         _gitVersionText = new TextBlock
         {
-            FontSize = 11,
-            Foreground = Avalonia.Media.Brushes.Gray,
+            FontSize = ResourceDouble("UiFont11", 11),
+            Foreground = ResourceBrush("WpMutedBrush"),
             Text = "Checking git...",
         };
         _editorBox = new TextBox { Text = initial.EditorCommand, PlaceholderText = "code" };
@@ -168,7 +167,7 @@ public sealed class SettingsDialog : Window
             ("Repository", new TextBlock
             {
                 Text = hasRepository ? activeRepoPath! : "No active repository.",
-                Foreground = Avalonia.Media.Brushes.Gray,
+                Foreground = ResourceBrush("WpMutedBrush"),
                 TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             }),
             ("Base branch", _baseBranchBox),
@@ -190,22 +189,8 @@ public sealed class SettingsDialog : Window
                 new TabItem { Header = "Worktree", Content = Scroll(worktree) },
             },
         };
-        var closeButton = new Button
-        {
-            Content = "Close",
-            IsCancel = true,
-            IsDefault = true,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            MinWidth = 80,
-            Margin = new Thickness(12, 0, 12, 12),
-        };
-        closeButton.Click += (_, _) => Close();
-
-        var root = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
-        root.Children.Add(tabs);
-        Grid.SetRow(closeButton, 1);
-        root.Children.Add(closeButton);
-        Content = root;
+        SetBody(tabs);
+        AddPrimaryButton("Close", () => Close(), isDefault: true, isCancel: true);
 
         foreach (var box in new[]
                  {

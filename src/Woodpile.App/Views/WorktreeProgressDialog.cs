@@ -7,7 +7,7 @@ using Avalonia.Threading;
 
 namespace Woodpile.App.Views;
 
-public sealed class WorktreeProgressDialog : Window
+public sealed class WorktreeProgressDialog : DialogBase
 {
     private readonly int _stepCount;
     private readonly ProgressBar _progressBar;
@@ -18,13 +18,12 @@ public sealed class WorktreeProgressDialog : Window
     private readonly StringBuilder _buffer = new();
 
     public WorktreeProgressDialog(string title, int stepCount)
+        : base(title)
     {
         _stepCount = Math.Max(1, stepCount);
-        Title = title;
         Width = 620;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
         _progressBar = new ProgressBar
@@ -35,46 +34,38 @@ public sealed class WorktreeProgressDialog : Window
             Height = 18,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        _stepText = new TextBlock { FontSize = 12 };
+        _stepText = new TextBlock { FontSize = ResourceDouble("UiFont12", 12) };
         _logBox = new TextBox
         {
             IsReadOnly = true,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.NoWrap,
             FontFamily = new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"),
-            FontSize = 11,
+            FontSize = ResourceDouble("UiFont11", 11),
             Height = 140,
             HorizontalContentAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
         };
-        _cancelButton = new Button { Content = "Cancel", MinWidth = 80 };
+
+        SetBody(new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                _progressBar,
+                _stepText,
+                _logBox,
+            },
+        });
+
+        _cancelButton = AddButton("Cancel", () => Cancellation.Cancel(), DialogButtonKind.Outline);
         _cancelButton.Click += (_, _) =>
         {
-            Cancellation.Cancel();
             _cancelButton.IsEnabled = false;
             _cancelButton.Content = "Cancelling...";
         };
-        _closeButton = new Button
-        {
-            Content = "Close",
-            HorizontalAlignment = HorizontalAlignment.Right,
-            IsVisible = false,
-            MinWidth = 80,
-        };
-        _closeButton.Click += (_, _) => Close();
-
-        var topRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        topRow.Children.Add(_progressBar);
-        Grid.SetColumn(_cancelButton, 1);
-        _cancelButton.Margin = new Thickness(8, 0, 0, 0);
-        topRow.Children.Add(_cancelButton);
-
-        var root = new StackPanel { Margin = new Thickness(12), Spacing = 8 };
-        root.Children.Add(topRow);
-        root.Children.Add(_stepText);
-        root.Children.Add(_logBox);
-        root.Children.Add(_closeButton);
-        Content = root;
+        _closeButton = AddPrimaryButton("Close", () => Close());
+        _closeButton.IsVisible = false;
 
         Closed += (_, _) => Cancellation.Cancel();
     }
@@ -121,7 +112,7 @@ public sealed class WorktreeProgressDialog : Window
         }
 
         _progressBar.Value = success ? _stepCount : _progressBar.Value;
-        _progressBar.Foreground = new SolidColorBrush(success ? Color.Parse("#4CAF50") : Color.Parse("#D32F2F"));
+        _progressBar.Foreground = ResourceBrush(success ? "WpOkBrush" : "WpDangerBrush");
         _stepText.Text = message ?? (success ? "Completed." : "Failed.");
         _cancelButton.IsVisible = false;
         _closeButton.IsVisible = true;

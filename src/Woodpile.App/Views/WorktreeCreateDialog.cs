@@ -6,7 +6,7 @@ using Woodpile.Core.Ops;
 
 namespace Woodpile.App.Views;
 
-public sealed class WorktreeCreateDialog : Window
+public sealed class WorktreeCreateDialog : DialogBase
 {
     private readonly string _mainPath;
     private readonly string? _pathTemplate;
@@ -32,14 +32,13 @@ public sealed class WorktreeCreateDialog : Window
         string? pathTemplate = null,
         bool defaultInitSubmodules = true,
         bool defaultOpenInVsCode = false)
+        : base("New worktree")
     {
         _mainPath = mainPath;
         _pathTemplate = pathTemplate;
-        Title = "New worktree";
         Width = 500;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var basePoints = new List<(string Display, string Value)>();
         var effectiveCurrent = string.IsNullOrWhiteSpace(currentBranch) ? "HEAD" : currentBranch;
@@ -101,7 +100,7 @@ public sealed class WorktreeCreateDialog : Window
         };
         _errorText = new TextBlock
         {
-            Foreground = Brushes.Red,
+            Foreground = ResourceBrush("WpDangerBrush"),
             TextWrapping = TextWrapping.Wrap,
             IsVisible = false,
         };
@@ -115,14 +114,8 @@ public sealed class WorktreeCreateDialog : Window
         _newBranchRadio.IsCheckedChanged += (_, _) => UpdateMode();
         _existingBranchRadio.IsCheckedChanged += (_, _) => UpdateMode();
 
-        var createButton = new Button { Content = "Create", IsDefault = true };
-        var cancelButton = new Button { Content = "Cancel", IsCancel = true };
-        createButton.Click += (_, _) => Submit();
-        cancelButton.Click += (_, _) => Close(null);
-
-        Content = new StackPanel
+        SetBody(new StackPanel
         {
-            Margin = new Thickness(16),
             Spacing = 8,
             Children =
             {
@@ -142,16 +135,10 @@ public sealed class WorktreeCreateDialog : Window
                 _initSubmodulesBox,
                 _openVsCodeBox,
                 _errorText,
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Spacing = 8,
-                    Margin = new Thickness(0, 8, 0, 0),
-                    Children = { cancelButton, createButton },
-                },
             },
-        };
+        });
+        AddCancelButton("Cancel", () => Close(null));
+        AddPrimaryButton("Create", Submit);
 
         UpdateMode();
         UpdatePathPreview();

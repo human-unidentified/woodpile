@@ -7,7 +7,7 @@ using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
-public sealed class FontPickerDialog : Window
+public sealed class FontPickerDialog : DialogBase
 {
     private const string SystemDefaultLabel = "System default";
 
@@ -23,15 +23,14 @@ public sealed class FontPickerDialog : Window
     private bool _syncing;
 
     public FontPickerDialog(string title, FontSelection initial)
+        : base(title)
     {
         var normalized = initial.Normalize();
         _currentSize = normalized.Size;
-        Title = title;
         Width = 900;
         Height = 540;
         MinWidth = 760;
         MinHeight = 440;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         _families = [new FamilyEntry(SystemDefaultLabel, null)];
         try
@@ -53,6 +52,8 @@ public sealed class FontPickerDialog : Window
         };
         _familyList = new ListBox { Background = Avalonia.Media.Brushes.Transparent };
         _weightList = new ListBox { Background = Avalonia.Media.Brushes.Transparent };
+        _familyList.Classes.Add("flat");
+        _weightList.Classes.Add("flat");
         _sampleBox = new TextBox
         {
             IsReadOnly = true,
@@ -113,28 +114,9 @@ public sealed class FontPickerDialog : Window
         Grid.SetColumn(samplePanel, 4);
         contentGrid.Children.Add(samplePanel);
 
-        var okButton = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
-        var cancelButton = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
-        okButton.Click += (_, _) => Submit();
-        cancelButton.Click += (_, _) => Close(null);
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 8,
-            Children = { cancelButton, okButton },
-        };
-
-        var root = new Grid
-        {
-            RowDefinitions = new RowDefinitions("*,Auto"),
-            Margin = new Thickness(14),
-            RowSpacing = 12,
-        };
-        root.Children.Add(contentGrid);
-        Grid.SetRow(buttons, 1);
-        root.Children.Add(buttons);
-        Content = root;
+        SetBody(contentGrid);
+        AddCancelButton("Cancel", () => Close(null));
+        AddPrimaryButton("OK", Submit);
 
         var initialFamily = ResolveInitialFamily(normalized.Family);
         UpdateFamilyFilter(initialFamily);

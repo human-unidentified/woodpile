@@ -400,6 +400,8 @@ public sealed partial class MainWindow : Window
         FontSize = 14.0 * scale;
         if (Application.Current is { } app)
         {
+            app.Resources["UiFontFamily"] = FontFamily;
+            app.Resources["UiFontWeight"] = font.Weight;
             foreach (var size in new[] { 9, 10, 11, 12, 13, 14, 15, 16, 24 })
             {
                 app.Resources[$"UiFont{size}"] = Math.Round(size * scale, 2);
@@ -1775,7 +1777,8 @@ public sealed partial class MainWindow : Window
                 var force = await new ConfirmDialog(
                     "Force delete branch?",
                     $"Branch '{branch.Name}' is not fully merged. Delete it anyway?",
-                    "Force delete").ShowDialog<bool>(this);
+                    "Force delete",
+                    dangerous: true).ShowDialog<bool>(this);
                 if (force)
                 {
                     return await tab.DeleteBranchAsync(branch.Name, force: true, output, token);
@@ -1850,7 +1853,7 @@ public sealed partial class MainWindow : Window
         Add("Reset mixed", (_, token) => tab.ResetAsync(commit.Sha, ResetMode.Mixed, null, token));
         Add("Reset hard...", async (_, token) =>
         {
-            var ok = await new ConfirmDialog("Reset hard", $"Reset current branch and discard changes to {commit.ShortSha}?", "Reset hard")
+            var ok = await new ConfirmDialog("Reset hard", $"Reset current branch and discard changes to {commit.ShortSha}?", "Reset hard", dangerous: true)
                 .ShowDialog<bool>(this);
             return ok ? await tab.ResetAsync(commit.Sha, ResetMode.Hard, null, token) : null;
         });
@@ -2365,7 +2368,8 @@ public sealed partial class MainWindow : Window
         var confirm = await new ConfirmDialog(
             "Discard hunk",
             $"Discard changes in hunk {hunk.Index + 1}? This cannot be undone.",
-            "Discard").ShowDialog<bool>(this);
+            "Discard",
+            dangerous: true).ShowDialog<bool>(this);
         if (confirm)
         {
             await ExecuteCommandAsync("Discard hunk", (output, token) => tab.DiscardHunkAsync(hunk.Index, output, token));
@@ -2531,7 +2535,8 @@ public sealed partial class MainWindow : Window
             var confirm = await new ConfirmDialog(
                 "Restore backup",
                 $"Reset the current branch and working tree to backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})? Uncommitted changes will be lost.",
-                "Restore").ShowDialog<bool>(this);
+                "Restore",
+                dangerous: true).ShowDialog<bool>(this);
             if (!confirm)
             {
                 return;
@@ -2544,7 +2549,8 @@ public sealed partial class MainWindow : Window
             var confirm = await new ConfirmDialog(
                 "Delete backup",
                 $"Delete history backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
-                "Delete").ShowDialog<bool>(this);
+                "Delete",
+                dangerous: true).ShowDialog<bool>(this);
             if (confirm)
             {
                 await ExecuteCommandAsync("Delete backup", (output, token) => tab.DeleteRewriteBackupAsync(action.Backup.RefName, output, token));
@@ -2589,7 +2595,8 @@ public sealed partial class MainWindow : Window
                 var confirm = await new ConfirmDialog(
                     "Undo history edit",
                     "There are new commits or changes since the rewrite. Reset hard to the backup and discard them?",
-                    "Undo").ShowDialog<bool>(this);
+                    "Undo",
+                    dangerous: true).ShowDialog<bool>(this);
                 if (!confirm)
                 {
                     return;
@@ -2743,7 +2750,8 @@ public sealed partial class MainWindow : Window
         var confirm = await new ConfirmDialog(
             "Drop commit",
             $"Drop commit {commit.ShortSha} '{commit.Subject}'?{Environment.NewLine}{Environment.NewLine}Files:{Environment.NewLine}{fileList}",
-            "Drop").ShowDialog<bool>(this);
+            "Drop",
+            dangerous: true).ShowDialog<bool>(this);
         if (!confirm)
         {
             return;

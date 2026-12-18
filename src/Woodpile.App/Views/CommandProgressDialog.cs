@@ -7,7 +7,7 @@ using Avalonia.Threading;
 
 namespace Woodpile.App.Views;
 
-public sealed class CommandProgressDialog : Window
+public sealed class CommandProgressDialog : DialogBase
 {
     private readonly TextBox _logBox;
     private readonly ProgressBar _progressBar;
@@ -17,12 +17,11 @@ public sealed class CommandProgressDialog : Window
     private readonly StringBuilder _buffer = new();
 
     public CommandProgressDialog(string title, bool showFullOutput, Action<bool>? onShowFullOutputChanged = null)
+        : base(title)
     {
-        Title = title;
         Width = 900;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
         _progressBar = new ProgressBar
@@ -32,33 +31,18 @@ public sealed class CommandProgressDialog : Window
             Height = 22,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        _cancelButton = new Button { Content = "Cancel", MinWidth = 80 };
-        _cancelButton.Click += (_, _) =>
-        {
-            Cancellation.Cancel();
-            _cancelButton.IsEnabled = false;
-        };
         _logBox = new TextBox
         {
             IsReadOnly = true,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.NoWrap,
             FontFamily = new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"),
-            FontSize = 12,
+            FontSize = ResourceDouble("UiFont12", 12),
             Height = 220,
             HorizontalContentAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
             IsVisible = showFullOutput,
         };
-        _closeButton = new Button
-        {
-            Content = "Close",
-            HorizontalAlignment = HorizontalAlignment.Right,
-            IsVisible = false,
-            MinWidth = 80,
-        };
-        _closeButton.Click += (_, _) => Close();
-
         _showOutputCheck = new CheckBox { Content = "Show full output", IsChecked = showFullOutput };
         _showOutputCheck.IsCheckedChanged += (_, _) =>
         {
@@ -67,21 +51,21 @@ public sealed class CommandProgressDialog : Window
             onShowFullOutputChanged?.Invoke(enabled);
         };
 
-        var topRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        topRow.Children.Add(_progressBar);
-        Grid.SetColumn(_cancelButton, 1);
-        _cancelButton.Margin = new Thickness(8, 0, 0, 0);
-        topRow.Children.Add(_cancelButton);
+        SetBody(new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                _progressBar,
+                _showOutputCheck,
+                _logBox,
+            },
+        });
 
-        var root = new Grid { Margin = new Thickness(12), RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), RowSpacing = 8 };
-        root.Children.Add(topRow);
-        Grid.SetRow(_showOutputCheck, 1);
-        root.Children.Add(_showOutputCheck);
-        Grid.SetRow(_logBox, 2);
-        root.Children.Add(_logBox);
-        Grid.SetRow(_closeButton, 3);
-        root.Children.Add(_closeButton);
-        Content = root;
+        _cancelButton = AddButton("Cancel", () => Cancellation.Cancel(), DialogButtonKind.Outline);
+        _cancelButton.Click += (_, _) => _cancelButton.IsEnabled = false;
+        _closeButton = AddPrimaryButton("Close", () => Close());
+        _closeButton.IsVisible = false;
 
         Closed += (_, _) => Cancellation.Cancel();
     }
@@ -122,14 +106,13 @@ public sealed class CommandProgressDialog : Window
         _closeButton.IsVisible = true;
         if (string.IsNullOrEmpty(error))
         {
-            _progressBar.Foreground = new SolidColorBrush(Color.Parse("#4CAF50"));
+            _progressBar.Foreground = ResourceBrush("WpOkBrush");
             Append("\nCompleted successfully.\n");
         }
         else
         {
-            _progressBar.Foreground = new SolidColorBrush(Color.Parse("#D32F2F"));
+            _progressBar.Foreground = ResourceBrush("WpDangerBrush");
             Append($"\n{error}\n");
         }
     }
-
 }

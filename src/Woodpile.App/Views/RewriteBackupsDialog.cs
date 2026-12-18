@@ -5,16 +5,15 @@ using Woodpile.Core.Model;
 
 namespace Woodpile.App.Views;
 
-public sealed class RewriteBackupsDialog : Window
+public sealed class RewriteBackupsDialog : DialogBase
 {
     public RewriteBackupsDialog(IReadOnlyList<RewriteBackup> backups)
+        : base("History edits")
     {
-        Title = "History edits";
         Width = 720;
         Height = 420;
         MinWidth = 520;
         MinHeight = 300;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var entries = backups
             .Select(backup => new BackupEntry(backup, FormatBackup(backup)))
@@ -24,17 +23,38 @@ public sealed class RewriteBackupsDialog : Window
             ItemsSource = entries.Select(entry => entry.Display).ToList(),
             Background = Avalonia.Media.Brushes.Transparent,
         };
+        list.Classes.Add("flat");
         var emptyText = new TextBlock
         {
             Text = "No history backups found.",
             IsVisible = backups.Count == 0,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Avalonia.Media.Brushes.Gray,
+            Foreground = ResourceBrush("WpMutedBrush"),
         };
-        var restoreButton = new Button { Content = "Restore", IsEnabled = false, MinWidth = 80 };
-        var deleteButton = new Button { Content = "Delete", IsEnabled = false, MinWidth = 80 };
-        var closeButton = new Button { Content = "Close", IsCancel = true, IsDefault = true, MinWidth = 80 };
+
+        var listArea = new Grid();
+        listArea.Children.Add(list);
+        listArea.Children.Add(emptyText);
+        SetBody(listArea);
+
+        var restoreButton = AddButton("Restore", () =>
+        {
+            if (list.SelectedIndex >= 0 && list.SelectedIndex < entries.Count)
+            {
+                Close(new RewriteBackupAction(entries[list.SelectedIndex].Backup, Restore: true));
+            }
+        }, DialogButtonKind.Outline);
+        restoreButton.IsEnabled = false;
+        var deleteButton = AddDangerButton("Delete", () =>
+        {
+            if (list.SelectedIndex >= 0 && list.SelectedIndex < entries.Count)
+            {
+                Close(new RewriteBackupAction(entries[list.SelectedIndex].Backup, Restore: false));
+            }
+        });
+        deleteButton.IsEnabled = false;
+        AddPrimaryButton("Close", () => Close(null), isDefault: true, isCancel: true);
 
         list.SelectionChanged += (_, _) =>
         {
@@ -42,42 +62,6 @@ public sealed class RewriteBackupsDialog : Window
             restoreButton.IsEnabled = hasSelection;
             deleteButton.IsEnabled = hasSelection;
         };
-        restoreButton.Click += (_, _) =>
-        {
-            if (list.SelectedIndex >= 0 && list.SelectedIndex < entries.Count)
-            {
-                Close(new RewriteBackupAction(entries[list.SelectedIndex].Backup, Restore: true));
-            }
-        };
-        deleteButton.Click += (_, _) =>
-        {
-            if (list.SelectedIndex >= 0 && list.SelectedIndex < entries.Count)
-            {
-                Close(new RewriteBackupAction(entries[list.SelectedIndex].Backup, Restore: false));
-            }
-        };
-        closeButton.Click += (_, _) => Close(null);
-
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 8,
-            Children = { restoreButton, deleteButton, closeButton },
-        };
-        var grid = new Grid
-        {
-            RowDefinitions = new RowDefinitions("*,Auto"),
-            Margin = new Thickness(12),
-            RowSpacing = 10,
-        };
-        var listArea = new Grid();
-        listArea.Children.Add(list);
-        listArea.Children.Add(emptyText);
-        grid.Children.Add(listArea);
-        Grid.SetRow(buttons, 1);
-        grid.Children.Add(buttons);
-        Content = grid;
     }
 
     private static string FormatBackup(RewriteBackup backup) =>
