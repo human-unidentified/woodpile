@@ -33,10 +33,14 @@ public sealed partial class MainWindow : Window
     private bool _restoreSidebarScroll;
     private bool _sidebarReady;
     private readonly IPlatformShell _platformShell = new PlatformShell();
+    private readonly DispatcherTimer _branchClickTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    private BranchItem? _pendingBranchClick;
+    private RepoTabViewModel? _pendingBranchTab;
 
     public MainWindow()
     {
         InitializeComponent();
+        _branchClickTimer.Tick += OnBranchClickTimerTick;
         Opened += OnWindowOpened;
         Closing += (_, _) => SaveSessionState();
         SidebarScrollViewer.LayoutUpdated += (_, _) => TryRestoreSidebarScroll();
@@ -2003,14 +2007,58 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnBranchClick(object? sender, RoutedEventArgs e)
+    private void OnBranchClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel
             || viewModel.ActiveTab is not { } tab
             || sender is not Button { DataContext: BranchItem branch }
-            || branch.IsCurrent
             || string.IsNullOrEmpty(branch.Name))
         {
+            return;
+        }
+
+        _pendingBranchClick = branch;
+        _pendingBranchTab = tab;
+        _branchClickTimer.Stop();
+        _branchClickTimer.Start();
+    }
+
+    private async void OnBranchClickTimerTick(object? sender, EventArgs e)
+    {
+        _branchClickTimer.Stop();
+        var branch = _pendingBranchClick;
+        var tab = _pendingBranchTab;
+        _pendingBranchClick = null;
+        _pendingBranchTab = null;
+        if (branch is null
+            || tab is null
+            || DataContext is not MainWindowViewModel viewModel
+            || !ReferenceEquals(viewModel.ActiveTab, tab)
+            || !viewModel.Tabs.Contains(tab))
+        {
+            return;
+        }
+
+        await tab.FocusBranchAsync(branch.Name);
+    }
+
+    private async void OnBranchDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        _branchClickTimer.Stop();
+        _pendingBranchClick = null;
+        _pendingBranchTab = null;
+        if (DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab
+            || sender is not Button { DataContext: BranchItem branch }
+            || string.IsNullOrEmpty(branch.Name))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (branch.IsCurrent)
+        {
+            await tab.FocusBranchAsync(branch.Name);
             return;
         }
 

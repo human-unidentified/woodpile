@@ -5,7 +5,8 @@ public sealed record BranchItem(
     bool IsCurrent,
     string? DisplayLabel = null,
     string? WorktreePath = null,
-    string? WorktreeTooltip = null)
+    string? WorktreeTooltip = null,
+    string Sha = "")
 {
     public string Label => DisplayLabel ?? (IsCurrent ? $"✓  {Name}" : $"    {Name}");
 

@@ -553,7 +553,8 @@ public partial class RepoTabViewModel : ViewModelBase
             {
                 _allBranches.Add(new BranchItem(
                     reference.Name,
-                    reference.IsCurrent || string.Equals(reference.Name, status.Branch, StringComparison.Ordinal)));
+                    reference.IsCurrent || string.Equals(reference.Name, status.Branch, StringComparison.Ordinal),
+                    Sha: reference.TargetSha));
             }
             else if (reference.Kind == RefKind.RemoteBranch && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal))
             {
@@ -1529,6 +1530,37 @@ public partial class RepoTabViewModel : ViewModelBase
         ApplySidebarFilter();
     }
 
+    public async Task FocusBranchAsync(string branchName)
+    {
+        if (string.IsNullOrWhiteSpace(branchName))
+        {
+            return;
+        }
+
+        var sha = _allBranches
+            .FirstOrDefault(branch => string.Equals(branch.Name, branchName, StringComparison.Ordinal))
+            ?.Sha;
+        if (string.IsNullOrEmpty(sha))
+        {
+            try
+            {
+                var refs = await Session.ReadRefsAsync();
+                sha = refs
+                    .FirstOrDefault(reference => reference.Kind == RefKind.LocalBranch
+                        && string.Equals(reference.Name, branchName, StringComparison.Ordinal))
+                    ?.TargetSha;
+            }
+            catch (GitException)
+            {
+            }
+        }
+
+        if (!string.IsNullOrEmpty(sha))
+        {
+            await SelectCommitByShaAsync(sha);
+        }
+    }
+
     public async Task SelectCommitByShaAsync(string sha)
     {
         if (string.IsNullOrEmpty(sha) || _historySource is null)
@@ -1558,6 +1590,7 @@ public partial class RepoTabViewModel : ViewModelBase
         var filter = _sidebarFilter.Trim();
         bool Matches(string name) => filter.Length == 0 || name.Contains(filter, StringComparison.OrdinalIgnoreCase);
         var currentNames = _allBranches.Where(branch => branch.IsCurrent).Select(branch => branch.Name).ToHashSet(StringComparer.Ordinal);
+        var branchShas = _allBranches.ToDictionary(branch => branch.Name, branch => branch.Sha, StringComparer.Ordinal);
         var branchTree = _allBranches.Count > 15;
         var filteredBranches = _allBranches.Where(branch => Matches(branch.Name)).ToList();
 
@@ -1576,7 +1609,8 @@ public partial class RepoTabViewModel : ViewModelBase
                     isCurrent,
                     (isCurrent ? "✓  " : "    ") + item.Label.TrimStart(),
                     worktreePath,
-                    worktreePath is null ? null : $"Checked out in worktree: {worktreePath}"));
+                    worktreePath is null ? null : $"Checked out in worktree: {worktreePath}",
+                    branchShas.GetValueOrDefault(item.Name) ?? string.Empty));
             }
         }
 

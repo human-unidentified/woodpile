@@ -390,6 +390,7 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:BranchItem">
                                                 <Button Click="OnBranchClick"
+                                                        DoubleTapped="OnBranchDoubleTapped"
                                                         ContextRequested="OnBranchContextRequested"
                                                         HorizontalAlignment="Stretch"
                                                         HorizontalContentAlignment="Stretch"
