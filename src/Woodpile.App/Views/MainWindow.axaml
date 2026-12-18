@@ -9,7 +9,7 @@
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/woodpile.ico"
         Width="1400" Height="860"
-        MinWidth="900" MinHeight="560"
+        MinWidth="1200" MinHeight="640"
         Title="Woodpile"
         KeyDown="OnWindowKeyDown">
 
