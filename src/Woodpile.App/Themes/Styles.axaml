@@ -137,7 +137,8 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="MinHeight" Value="0" />
-        <Setter Property="Padding" Value="14,5" />
+        <Setter Property="Padding" Value="14,3" />
+        <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
         <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentForegroundBrush}" />
     </Style>
     <Style Selector="Button.primary /template/ ContentPresenter#PART_ContentPresenter">
@@ -166,7 +167,8 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="MinHeight" Value="0" />
-        <Setter Property="Padding" Value="14,5" />
+        <Setter Property="Padding" Value="14,3" />
+        <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
         <Setter Property="Foreground" Value="{DynamicResource WpDangerForegroundBrush}" />
     </Style>
     <Style Selector="Button.danger /template/ ContentPresenter#PART_ContentPresenter">
