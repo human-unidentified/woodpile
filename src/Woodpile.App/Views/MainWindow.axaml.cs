@@ -464,6 +464,20 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && sender is TextBox box)
+        {
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+            {
+                tab.SearchText = string.Empty;
+            }
+
+            box.Text = string.Empty;
+            e.Handled = true;
+        }
+    }
+
     private void OnHistoryHeaderLayoutUpdated(object? sender, EventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel
@@ -515,6 +529,14 @@ public sealed partial class MainWindow : Window
         var modifier = PlatformModifier;
         if (e.KeyModifiers.HasFlag(modifier))
         {
+            if (e.Key == Key.F)
+            {
+                SearchBox.Focus();
+                SearchBox.SelectAll();
+                e.Handled = true;
+                return;
+            }
+
             if (e.Key == Key.B && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
             {
                 ShowBranchPicker(BranchButton);

@@ -218,11 +218,14 @@
                     <Button Content="Stash" Padding="10,4" FontSize="12" />
                 </StackPanel>
 
-                <TextBox Grid.Column="1"
+                <TextBox x:Name="SearchBox"
+                         Grid.Column="1"
                          Width="260"
                          Margin="16,0"
                          HorizontalAlignment="Center"
-                         PlaceholderText="Search: text, sha, author, file"
+                         PlaceholderText="Search: text, sha, author:, msg:, file:"
+                         Text="{Binding ActiveTab.SearchText, Mode=TwoWay}"
+                         KeyDown="OnSearchBoxKeyDown"
                          FontSize="12" />
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">

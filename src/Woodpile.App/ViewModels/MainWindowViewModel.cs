@@ -436,6 +436,13 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
             };
+            tab.SearchStatusChanged += text =>
+            {
+                if (ReferenceEquals(ActiveTab, tab))
+                {
+                    StatusMessage = string.IsNullOrEmpty(text) ? DefaultStatusMessage : text;
+                }
+            };
             tab.HistoryColumns.GraphWidth = new GridLength(HistoryGraphColumnWidth);
             tab.HistoryColumns.AuthorWidth = new GridLength(HistoryAuthorColumnWidth);
             tab.HistoryColumns.DateWidth = new GridLength(HistoryDateColumnWidth);

@@ -2,13 +2,13 @@ using System.Collections;
 using System.Collections.Specialized;
 using Woodpile.Core.Graph;
 using Woodpile.Core.Model;
-using Woodpile.Core.Spike;
+using Woodpile.Core.Search;
 
 namespace Woodpile.App.ViewModels;
 
 public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
 {
-    private readonly CompactCommitStore _store;
+    private readonly HistoryIndex _index;
     private readonly List<GraphRow> _graphRows = new();
     private readonly string? _headSha;
     private readonly IReadOnlyDictionary<string, IReadOnlyList<RefBadge>> _labelsBySha;
@@ -16,22 +16,32 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
     private readonly IReadOnlySet<string> _unpushedShas;
 
     public HistoryItemsSource(
-        CompactCommitStore store,
+        HistoryIndex index,
         string? headSha,
         IReadOnlyDictionary<string, IReadOnlyList<RefBadge>> labelsBySha,
         HistoryColumnWidths columns,
         IReadOnlySet<string> unpushedShas)
     {
-        _store = store;
+        _index = index;
         _headSha = headSha;
         _labelsBySha = labelsBySha;
         _columns = columns;
         _unpushedShas = unpushedShas;
     }
 
+    public HistoryIndex Index => _index;
+
+    public string? HeadSha => _headSha;
+
+    public IReadOnlyDictionary<string, IReadOnlyList<RefBadge>> LabelsBySha => _labelsBySha;
+
+    public HistoryColumnWidths Columns => _columns;
+
+    public IReadOnlySet<string> UnpushedShas => _unpushedShas;
+
     public event NotifyCollectionChangedEventHandler? CollectionChanged;
 
-    public int Count => _store.Count;
+    public int Count => _index.Count;
 
     public bool IsFixedSize => true;
 
@@ -45,43 +55,42 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
     {
         get
         {
-            if ((uint)index >= (uint)_store.Count)
+            if ((uint)index >= (uint)_index.Count)
             {
                 throw new ArgumentOutOfRangeException(nameof(index));
             }
 
-            var graph = index < _graphRows.Count ? _graphRows[index] : null;
-            var sha = _store.GetSha(index);
-            var isHead = _headSha is not null && string.Equals(sha, _headSha, StringComparison.OrdinalIgnoreCase);
-            var labels = _labelsBySha.TryGetValue(sha, out var found) ? found : [];
-
-            return new HistoryRow(
-                _store.GetSubject(index),
-                _store.GetAuthor(index),
-                RelativeDateFormatter.Format(_store.GetDate(index), DateTimeOffset.Now),
-                sha,
-                _store.GetShortSha(index, 7),
-                graph,
-                isHead,
-                labels,
-                _columns,
-                _unpushedShas.Contains(sha));
+            return CreateRow(index, includeGraph: true);
         }
         set => throw new NotSupportedException();
     }
 
+    public HistoryRow CreateRow(int index, bool includeGraph)
+    {
+        var graph = includeGraph && index < _graphRows.Count ? _graphRows[index] : null;
+        var sha = _index.GetSha(index);
+        var isHead = _headSha is not null && string.Equals(sha, _headSha, StringComparison.OrdinalIgnoreCase);
+        var labels = _labelsBySha.TryGetValue(sha, out var found) ? found : [];
+        return new HistoryRow(
+            _index.GetSubject(index),
+            _index.GetAuthor(index),
+            RelativeDateFormatter.Format(_index.GetDate(index), DateTimeOffset.Now),
+            sha,
+            _index.GetShortSha(index, 7),
+            graph,
+            isHead,
+            labels,
+            _columns,
+            _unpushedShas.Contains(sha));
+    }
+
     public void AddBatch(IReadOnlyList<Commit> commits, IReadOnlyList<GraphRow> graphRows)
     {
-        var startIndex = _store.Count;
-        for (var i = 0; i < commits.Count; i++)
-        {
-            var commit = commits[i];
-            _store.Add(commit.Sha, commit.AuthorName, commit.AuthorDate.ToUnixTimeSeconds(), commit.Subject);
-        }
-
+        var startIndex = _index.Count;
+        _index.AddBatch(commits);
         _graphRows.AddRange(graphRows);
 
-        var addedCount = _store.Count - startIndex;
+        var addedCount = _index.Count - startIndex;
         if (addedCount > 0)
         {
             CollectionChanged?.Invoke(
@@ -93,11 +102,11 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
         }
     }
 
-    public int IndexOfSha(string sha) => _store.IndexOfSha(sha);
+    public int IndexOfSha(string sha) => _index.IndexOfSha(sha);
 
     public IEnumerator GetEnumerator()
     {
-        for (var i = 0; i < _store.Count; i++)
+        for (var i = 0; i < _index.Count; i++)
         {
             yield return this[i];
         }
@@ -112,20 +121,13 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
             return -1;
         }
 
-        for (var i = 0; i < _store.Count; i++)
-        {
-            if (Equals(this[i], row))
-            {
-                return i;
-            }
-        }
-
-        return -1;
+        var index = _index.IndexOfSha(row.Sha);
+        return index >= 0 && Equals(this[index], row) ? index : -1;
     }
 
     public void CopyTo(Array array, int index)
     {
-        for (var i = 0; i < _store.Count; i++)
+        for (var i = 0; i < _index.Count; i++)
         {
             array.SetValue(this[i], index + i);
         }
