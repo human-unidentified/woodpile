@@ -54,6 +54,12 @@ public sealed class SubmoduleParser
 
             var sha = rest[..separator];
             var path = rest[(separator + 1)..];
+            var suffixIndex = path.LastIndexOf(" (", StringComparison.Ordinal);
+            if (suffixIndex > 0 && path.EndsWith(')'))
+            {
+                path = path[..suffixIndex];
+            }
+
             submodules.Add(new SubmoduleInfo(path, sha, state));
         }
 

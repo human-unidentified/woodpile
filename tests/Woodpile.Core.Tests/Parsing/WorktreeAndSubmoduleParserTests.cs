@@ -86,6 +86,19 @@ public sealed class WorktreeAndSubmoduleParserTests
     }
 
     [Fact]
+    public void SubmoduleParser_StripsDescribeSuffixFromPath()
+    {
+        const string sha = "3333333333333333333333333333333333333333";
+        var output = $" {sha} libs/sub (heads/main)\n+{sha} libs/other path (v1.2-3-gabc)\n";
+
+        var submodules = SubmoduleParser.Parse(output);
+
+        Assert.Equal(2, submodules.Count);
+        Assert.Equal("libs/sub", submodules[0].Path);
+        Assert.Equal("libs/other path", submodules[1].Path);
+    }
+
+    [Fact]
     public void SubmoduleParser_EmptyOutput_ReturnsEmptyList()
     {
         Assert.Empty(SubmoduleParser.Parse(string.Empty));
