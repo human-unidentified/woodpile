@@ -95,6 +95,10 @@ public sealed class RemoteOps
         {
             arguments.Add("--rebase");
         }
+        else if (options.FastForwardOnly)
+        {
+            arguments.Add("--ff-only");
+        }
         else
         {
             if (!options.CommitMerged)

@@ -477,6 +477,24 @@ public sealed partial class MainWindow : Window
                 tab.BaseBranch = baseBranch;
                 _ = tab.LoadHistoryAsync();
             }
+
+            var ignoreDirtySubmodules = viewModel.GetRepositorySettings(tab.RepoPath).IgnoreDirtySubmodules;
+            if (tab.IgnoreDirtySubmodules != ignoreDirtySubmodules)
+            {
+                tab.IgnoreDirtySubmodules = ignoreDirtySubmodules;
+                _ = RefreshTabInfoSafeAsync(tab);
+            }
+        }
+    }
+
+    private static async Task RefreshTabInfoSafeAsync(RepoTabViewModel tab)
+    {
+        try
+        {
+            await tab.RefreshInfoAsync();
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
         }
     }
 
@@ -1548,6 +1566,22 @@ public sealed partial class MainWindow : Window
         }
 
         var defaultBranch = branches.Contains(tab.BranchName, StringComparer.Ordinal) ? tab.BranchName : branches[0];
+        var repositoryBehavior = viewModel.GetRepositorySettings(tab.RepoPath).PullBehavior;
+        var rebase = false;
+        var fastForwardOnly = false;
+        if (string.Equals(repositoryBehavior, "rebase", StringComparison.OrdinalIgnoreCase))
+        {
+            rebase = true;
+        }
+        else if (string.Equals(repositoryBehavior, "merge", StringComparison.OrdinalIgnoreCase))
+        {
+            rebase = false;
+        }
+        else
+        {
+            fastForwardOnly = true;
+        }
+
         var dialog = new PullDialog(
             remotes,
             branches,
@@ -1557,7 +1591,8 @@ public sealed partial class MainWindow : Window
             viewModel.PullCommitMerged,
             viewModel.PullIncludeMessages,
             viewModel.PullNoFastForward,
-            viewModel.PullRebase,
+            rebase,
+            fastForwardOnly,
             remote => tab.ListRemoteHeadsAsync(remote));
         var result = await dialog.ShowDialog<PullDialogResult?>(this);
         if (result is null)
@@ -1577,7 +1612,8 @@ public sealed partial class MainWindow : Window
             result.CommitMerged,
             result.IncludeMessages,
             result.NoFastForward,
-            result.Rebase);
+            result.Rebase,
+            result.FastForwardOnly);
         await ExecuteCommandAsync("Pulling", (output, token) => tab.PullAsync(options, output, token));
     }
 

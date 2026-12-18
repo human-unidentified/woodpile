@@ -1,3 +1,4 @@
+using Woodpile.Core.Git;
 using Woodpile.Core.Model;
 using Woodpile.Core.Parsing;
 using Woodpile.Core.Tests.Fixtures;
@@ -108,5 +109,26 @@ public sealed class StatusParserTests
 
         var untracked = await parser.ReadUntrackedFilesAsync(repo.RepoPath, "новая папка/");
         Assert.Equal(["новая папка/файл.txt"], untracked);
+    }
+
+    [Fact]
+    public async Task ReadStatusAsync_IgnoreDirtySubmodules_AddsArgument()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base commit");
+        var log = new MemoryGitLog();
+        var runner = new GitRunner(repo.Runner.ExecutablePath, log);
+        var parser = new StatusParser(runner);
+
+        await parser.ReadStatusAsync(repo.RepoPath, ignoreDirtySubmodules: true);
+
+        var ignoredEntry = log.Entries.Last(entry => entry.Arguments.Contains("status"));
+        Assert.Contains("--ignore-submodules=dirty", ignoredEntry.Arguments);
+
+        await parser.ReadStatusAsync(repo.RepoPath);
+
+        var defaultEntry = log.Entries.Last(entry => entry.Arguments.Contains("status"));
+        Assert.DoesNotContain("--ignore-submodules=dirty", defaultEntry.Arguments);
     }
 }

@@ -6,4 +6,5 @@ public sealed record PullDialogResult(
     bool CommitMerged,
     bool IncludeMessages,
     bool NoFastForward,
-    bool Rebase);
+    bool Rebase,
+    bool FastForwardOnly);

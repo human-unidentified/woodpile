@@ -152,8 +152,8 @@ public sealed class RepoSession
     public Task<HeadInfo> ReadHeadAsync(CancellationToken cancellationToken = default) =>
         _refParser.ReadHeadAsync(RepoPath, cancellationToken);
 
-    public Task<RepoStatus> ReadStatusAsync(CancellationToken cancellationToken = default) =>
-        _statusParser.ReadStatusAsync(RepoPath, cancellationToken);
+    public Task<RepoStatus> ReadStatusAsync(CancellationToken cancellationToken = default, bool ignoreDirtySubmodules = false) =>
+        _statusParser.ReadStatusAsync(RepoPath, cancellationToken, ignoreDirtySubmodules);
 
     public Task<IReadOnlyList<string>> ReadUntrackedFilesAsync(string folderPath, CancellationToken cancellationToken = default) =>
         _statusParser.ReadUntrackedFilesAsync(RepoPath, folderPath, cancellationToken);

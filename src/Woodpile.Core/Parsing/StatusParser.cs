@@ -13,11 +13,20 @@ public sealed class StatusParser
         _runner = runner;
     }
 
-    public async Task<RepoStatus> ReadStatusAsync(string repoPath, CancellationToken cancellationToken = default)
+    public async Task<RepoStatus> ReadStatusAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default,
+        bool ignoreDirtySubmodules = false)
     {
+        var arguments = new List<string> { "status", "--porcelain=v2", "-z", "--branch" };
+        if (ignoreDirtySubmodules)
+        {
+            arguments.Add("--ignore-submodules=dirty");
+        }
+
         var result = await _runner.RunAsync(
             repoPath,
-            ["status", "--porcelain=v2", "-z", "--branch"],
+            arguments,
             new GitOptions { BackgroundRead = true },
             cancellationToken).ConfigureAwait(false);
 

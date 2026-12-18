@@ -713,6 +713,7 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
                 BaseBranch = GetRepositoryBaseBranch(fullPath),
+                IgnoreDirtySubmodules = GetRepositorySettings(fullPath).IgnoreDirtySubmodules,
             };
             tab.SetAutoFetchMinutes(AutoFetchMinutes);
             tab.SearchStatusChanged += text =>

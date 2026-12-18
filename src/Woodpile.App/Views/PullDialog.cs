@@ -17,6 +17,7 @@ public sealed class PullDialog : DialogBase
         bool includeMessages,
         bool noFastForward,
         bool rebase,
+        bool fastForwardOnly,
         Func<string, Task<IReadOnlyList<string>>> loadRemoteBranches)
         : base("Pull")
     {
@@ -84,17 +85,49 @@ public sealed class PullDialog : DialogBase
         var messagesBox = new CheckBox { Content = "Include messages from commits being merged in merge commit", IsChecked = includeMessages };
         var noFfBox = new CheckBox { Content = "Create a new commit even if fast-forward is possible", IsChecked = noFastForward };
         var rebaseBox = new CheckBox { Content = "Rebase instead of merge (WARNING: make sure you haven't pushed your changes)", IsChecked = rebase };
-        rebaseBox.IsCheckedChanged += (_, _) =>
+        var ffOnlyBox = new CheckBox { Content = "Fast-forward only (--ff-only)", IsChecked = fastForwardOnly };
+        var updatingOptions = false;
+        void UpdateOptions()
         {
-            var merging = rebaseBox.IsChecked != true;
+            var merging = rebaseBox.IsChecked != true && ffOnlyBox.IsChecked != true;
             commitBox.IsEnabled = merging;
             messagesBox.IsEnabled = merging;
             noFfBox.IsEnabled = merging;
+        }
+
+        rebaseBox.IsCheckedChanged += (_, _) =>
+        {
+            if (updatingOptions)
+            {
+                return;
+            }
+
+            updatingOptions = true;
+            if (rebaseBox.IsChecked == true)
+            {
+                ffOnlyBox.IsChecked = false;
+            }
+
+            updatingOptions = false;
+            UpdateOptions();
         };
-        var merging = rebaseBox.IsChecked != true;
-        commitBox.IsEnabled = merging;
-        messagesBox.IsEnabled = merging;
-        noFfBox.IsEnabled = merging;
+        ffOnlyBox.IsCheckedChanged += (_, _) =>
+        {
+            if (updatingOptions)
+            {
+                return;
+            }
+
+            updatingOptions = true;
+            if (ffOnlyBox.IsChecked == true)
+            {
+                rebaseBox.IsChecked = false;
+            }
+
+            updatingOptions = false;
+            UpdateOptions();
+        };
+        UpdateOptions();
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("150,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto"), RowSpacing = 8, ColumnSpacing = 8 };
         AddRow(grid, 0, "Pull from remote:", remoteCombo);
@@ -107,7 +140,7 @@ public sealed class PullDialog : DialogBase
         AddRow(grid, 2, "Remote branch to pull:", branchRow);
         AddRow(grid, 3, "Pull into local branch:", new TextBlock { Text = localBranch, VerticalAlignment = VerticalAlignment.Center });
 
-        var optionsPanel = new StackPanel { Margin = new Thickness(8), Spacing = 6, Children = { commitBox, messagesBox, noFfBox, rebaseBox } };
+        var optionsPanel = new StackPanel { Margin = new Thickness(8), Spacing = 6, Children = { commitBox, messagesBox, noFfBox, rebaseBox, ffOnlyBox } };
         var optionsBox = new Border
         {
             BorderBrush = ResourceBrush("WpBorderBrush"),
@@ -141,7 +174,8 @@ public sealed class PullDialog : DialogBase
                 commitBox.IsChecked == true,
                 messagesBox.IsChecked == true,
                 noFfBox.IsChecked == true,
-                rebaseBox.IsChecked == true));
+                rebaseBox.IsChecked == true,
+                ffOnlyBox.IsChecked == true));
         });
     }
 

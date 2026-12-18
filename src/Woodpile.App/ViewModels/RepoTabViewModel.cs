@@ -157,6 +157,8 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public string BaseBranch { get; set; } = string.Empty;
 
+    public bool IgnoreDirtySubmodules { get; set; }
+
     private static StringComparer PathComparer => OperatingSystem.IsWindows()
         ? StringComparer.OrdinalIgnoreCase
         : StringComparer.Ordinal;
@@ -679,7 +681,7 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public async Task RefreshInfoAsync(CancellationToken cancellationToken = default)
     {
-        var status = await Session.ReadStatusAsync(cancellationToken);
+        var status = await Session.ReadStatusAsync(cancellationToken, IgnoreDirtySubmodules);
         BranchName = status.Branch ?? "detached HEAD";
         Upstream = status.Upstream ?? string.Empty;
         Ahead = status.Ahead;
