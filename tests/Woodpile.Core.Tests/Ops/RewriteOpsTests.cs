@@ -82,6 +82,43 @@ public sealed class RewriteOpsTests
         Assert.True(afterMerge.CanRewrite);
     }
 
+    [Fact]
+    public async Task BackupUndoAndPrune_RestoresOriginalHeadAndDeletesOldBackups()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("First");
+        var originalHead = Head(repo);
+        repo.Run("branch", "-M", "feature/demo");
+        var operations = new RewriteOps(repo.Runner);
+
+        var backup = await operations.CreateBackupAsync(repo.RepoPath);
+        Assert.StartsWith("refs/woodpile/backup/", backup.RefName);
+        Assert.Contains("feature-demo", backup.RefName);
+        Assert.Equal(originalHead, backup.Sha);
+
+        repo.WriteFile("file.txt", "two\n");
+        repo.Commit("Second");
+        var backups = await operations.ListBackupsAsync(repo.RepoPath);
+        Assert.Contains(backups, item => item.RefName == backup.RefName && item.Branch == "feature-demo");
+
+        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName);
+        Assert.Equal(originalHead, Head(repo));
+        Assert.Equal("one\n", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")).Replace("\r\n", "\n"));
+
+        await operations.DeleteBackupAsync(repo.RepoPath, backup.RefName);
+        Assert.DoesNotContain(await operations.ListBackupsAsync(repo.RepoPath), item => item.RefName == backup.RefName);
+
+        var oldRef = $"refs/woodpile/backup/{DateTime.Now.AddDays(-31):yyyyMMdd-HHmmss}-main";
+        repo.Run("update-ref", oldRef, originalHead);
+        var current = await operations.CreateBackupAsync(repo.RepoPath);
+        var deleted = await operations.PruneOldBackupsAsync(repo.RepoPath);
+        Assert.Equal(1, deleted);
+        var remaining = await operations.ListBackupsAsync(repo.RepoPath);
+        Assert.DoesNotContain(remaining, item => item.RefName == oldRef);
+        Assert.Contains(remaining, item => item.RefName == current.RefName);
+    }
+
     private static string Head(TempRepo repo) =>
         repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 }

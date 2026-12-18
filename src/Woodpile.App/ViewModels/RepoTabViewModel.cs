@@ -1092,6 +1092,37 @@ public partial class RepoTabViewModel : ViewModelBase
     public Task<string?> UpdateSubmodulesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new SubmoduleOps(Session.Runner).UpdateAsync(RepoPath, token, onOutput), cancellationToken);
 
+    public RewriteOperationResult? LastRewriteResult { get; protected set; }
+
+    public async Task PruneOldRewriteBackupsAsync()
+    {
+        try
+        {
+            await new RewriteOps(Session.Runner).PruneOldBackupsAsync(RepoPath).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    public async Task<IReadOnlyList<RewriteBackup>> GetRewriteBackupsAsync()
+    {
+        try
+        {
+            return await new RewriteOps(Session.Runner).ListBackupsAsync(RepoPath).ConfigureAwait(false);
+        }
+        catch (GitException)
+        {
+            return [];
+        }
+    }
+
+    public Task<string?> UndoRewriteAsync(string backupRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new RewriteOps(Session.Runner).UndoBackupAsync(RepoPath, backupRef, token, onOutput), cancellationToken);
+
+    public Task<string?> DeleteRewriteBackupAsync(string backupRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new RewriteOps(Session.Runner).DeleteBackupAsync(RepoPath, backupRef, token), cancellationToken);
+
     public Task<string?> SetWorktreeLockedAsync(string path, bool locked, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
             token => locked

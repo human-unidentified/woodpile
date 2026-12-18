@@ -214,6 +214,7 @@
                     <Button Content="Branch" Click="OnCreateBranchClick" Padding="10,4" FontSize="12" />
                     <Button Content="Merge" Padding="10,4" FontSize="12" />
                     <Button Content="Worktree" Click="OnCreateWorktreeClick" Padding="10,4" FontSize="12" ToolTip.Tip="Create a new worktree" />
+                    <Button Content="History edits" Click="OnHistoryEditsClick" Padding="10,4" FontSize="12" ToolTip.Tip="History rewrite backups" />
                     <Button Content="Stash" Padding="10,4" FontSize="12" />
                 </StackPanel>
 

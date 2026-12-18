@@ -451,6 +451,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
             Tabs.Insert(Math.Min(insertIndex, Tabs.Count), tab);
             _ = tab.LoadHistoryAsync();
+            _ = tab.PruneOldRewriteBackupsAsync();
             await RefreshTabInfoAsync(tab);
             StatusMessage = DefaultStatusMessage;
             return tab;

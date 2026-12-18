@@ -1468,6 +1468,11 @@ public sealed partial class MainWindow : Window
                 .ShowDialog<bool>(this);
             return ok ? await tab.ResetAsync(commit.Sha, ResetMode.Hard, null, token) : null;
         });
+        Add("History edits...", async (_, _) =>
+        {
+            await OpenHistoryEditsAsync(viewModel, tab);
+            return null;
+        });
         flyout.ShowAt(control, showAtPointer: true);
     }
 
@@ -2063,6 +2068,95 @@ public sealed partial class MainWindow : Window
         }
 
         await ExecuteCommandAsync("Checkout", (_, _) => viewModel.CheckoutBranchAsync(tab, branch.Name));
+    }
+
+    private async void OnHistoryEditsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            await OpenHistoryEditsAsync(viewModel, tab);
+        }
+    }
+
+    private async Task OpenHistoryEditsAsync(MainWindowViewModel viewModel, RepoTabViewModel tab)
+    {
+        await tab.PruneOldRewriteBackupsAsync();
+        var backups = await tab.GetRewriteBackupsAsync();
+        var action = await new RewriteBackupsDialog(backups).ShowDialog<RewriteBackupAction?>(this);
+        if (action is null)
+        {
+            return;
+        }
+
+        if (action.Restore)
+        {
+            var confirm = await new ConfirmDialog(
+                "Restore backup",
+                $"Reset the current branch and working tree to backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})? Uncommitted changes will be lost.",
+                "Restore").ShowDialog<bool>(this);
+            if (!confirm)
+            {
+                return;
+            }
+
+            await ExecuteCommandAsync("Restore backup", (output, token) => tab.UndoRewriteAsync(action.Backup.RefName, output, token));
+        }
+        else
+        {
+            var confirm = await new ConfirmDialog(
+                "Delete backup",
+                $"Delete history backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
+                "Delete").ShowDialog<bool>(this);
+            if (confirm)
+            {
+                await ExecuteCommandAsync("Delete backup", (output, token) => tab.DeleteRewriteBackupAsync(action.Backup.RefName, output, token));
+            }
+        }
+    }
+
+    private async Task ShowRewriteUndoAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, string operation, RewriteOperationResult result)
+    {
+        if (result.HasConflicts)
+        {
+            await new ErrorDialog(
+                "History rewrite conflict",
+                "The rebase stopped with conflicts. Resolve them and press Continue or Abort in the banner.").ShowDialog(this);
+            return;
+        }
+
+        var undo = await new ConfirmDialog(
+            operation,
+            $"{operation} completed. Undo the rewrite and return to {result.Backup.ShortSha}?",
+            "Undo").ShowDialog<bool>(this);
+        if (!undo)
+        {
+            viewModel.StatusMessage = $"{operation} completed. Backup: {result.Backup.RefName}";
+            return;
+        }
+
+        try
+        {
+            var head = await tab.Session.ReadHeadAsync();
+            var status = await tab.Session.ReadStatusAsync();
+            var changed = !string.Equals(head.Sha, result.HeadSha, StringComparison.OrdinalIgnoreCase)
+                || status.Changes.Count > 0;
+            if (changed)
+            {
+                var confirm = await new ConfirmDialog(
+                    "Undo history edit",
+                    "There are new commits or changes since the rewrite. Reset hard to the backup and discard them?",
+                    "Undo").ShowDialog<bool>(this);
+                if (!confirm)
+                {
+                    return;
+                }
+            }
+        }
+        catch (GitException)
+        {
+        }
+
+        await ExecuteCommandAsync("Undo history edit", (output, token) => tab.UndoRewriteAsync(result.Backup.RefName, output, token));
     }
 
     private void OnRewordCommitClick(object? sender, RoutedEventArgs e)
