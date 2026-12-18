@@ -2458,6 +2458,7 @@ public sealed partial class MainWindow : Window
                 .OfType<FileChangeItem>()
                 .ToList() ?? [];
             tab.SelectedChangeCount = selected.Count;
+            tab.SelectedChangesAllUntracked = selected.Count > 0 && selected.All(item => item.Status == '?');
             var added = e.AddedItems.OfType<FileChangeItem>().LastOrDefault();
             if (added is not null)
             {
@@ -2480,9 +2481,26 @@ public sealed partial class MainWindow : Window
 
     private async void OnChangesListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Space
-            || e.KeyModifiers != KeyModifiers.None
+        if (e.KeyModifiers != KeyModifiers.None
             || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+        {
+            return;
+        }
+
+        if (e.Key == Key.Delete)
+        {
+            var selected = GetSelectedChangeItems();
+            if (selected.Count == 0)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            await DiscardSelectedChangeAsync(tab, selected);
+            return;
+        }
+
+        if (e.Key != Key.Space)
         {
             return;
         }

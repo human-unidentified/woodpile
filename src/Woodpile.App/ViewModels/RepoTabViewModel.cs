@@ -255,6 +255,11 @@ public partial class RepoTabViewModel : ViewModelBase
     partial void OnSelectedChangeCountChanged(int value) => OnPropertyChanged(nameof(SelectedChangeActionLabel));
 
     [ObservableProperty]
+    private bool _selectedChangesAllUntracked;
+
+    public string SelectedDiscardActionLabel => SelectedChangesAllUntracked ? "Delete" : "Discard";
+
+    [ObservableProperty]
     private bool _hasSubmoduleChanges;
 
     [ObservableProperty]

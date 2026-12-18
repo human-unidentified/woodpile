@@ -1713,7 +1713,7 @@
                                                     Click="OnStageSelectedChangeClick"
                                                     IsEnabled="{Binding ActiveTab.HasSelectedChange}" />
                                             <Button Classes="outline"
-                                                    Content="Discard"
+                                                    Content="{Binding ActiveTab.SelectedDiscardActionLabel}"
                                                     Click="OnDiscardChangeClick"
                                                     IsEnabled="{Binding ActiveTab.HasSelectedChange}" />
                                             <Button Classes="outline"
