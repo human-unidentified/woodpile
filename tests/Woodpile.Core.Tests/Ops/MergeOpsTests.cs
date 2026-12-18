@@ -25,6 +25,28 @@ public sealed class MergeOpsTests
     }
 
     [Fact]
+    public async Task MergeAsync_NoFastForward_CreatesMergeCommit()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.Branch("feature");
+        repo.Checkout("feature");
+        repo.WriteFile("feature.txt", "feature");
+        repo.Commit("Feature change");
+        repo.Checkout("main");
+
+        var result = await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", noFastForward: true);
+
+        Assert.Equal(0, result.ExitCode);
+        var parents = repo.Run("show", "-s", "--format=%P", "HEAD").StandardOutput.Trim();
+        Assert.Equal(2, parents.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
+        var status = await new Woodpile.Core.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Core.Model.RepoState.Clean, status.State);
+        Assert.Empty(status.Changes);
+    }
+
+    [Fact]
     public async Task MergeConflict_CanResolveAndContinue()
     {
         using var repo = new TempRepo();

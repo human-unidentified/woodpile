@@ -1936,10 +1936,78 @@ public sealed partial class MainWindow : Window
 
         entries.Add(new BranchPickEntry("New branch...", async () => await OpenCreateBranchDialogAsync(viewModel, tab)));
         entries.Add(new BranchPickEntry("New worktree...", async () => await OpenCreateWorktreeDialogAsync(viewModel, tab, null, null)));
+        ShowPickerFlyout(button, entries, "Search branches...");
+    }
+
+    private async void OnMergeClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        var anchor = sender as Button ?? BranchButton;
+        try
+        {
+            var refs = await tab.Session.ReadRefsAsync();
+            var entries = new List<BranchPickEntry>();
+            foreach (var reference in refs
+                         .Where(reference => reference.Kind == RefKind.LocalBranch
+                             && !reference.IsCurrent
+                             && !string.Equals(reference.Name, tab.BranchName, StringComparison.Ordinal))
+                         .OrderBy(reference => reference.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                var name = reference.Name;
+                entries.Add(new BranchPickEntry(name, () => ConfirmAndMergeBranchAsync(tab, name)));
+            }
+
+            foreach (var reference in refs
+                         .Where(reference => reference.Kind == RefKind.RemoteBranch
+                             && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal))
+                         .OrderBy(reference => reference.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                var name = reference.Name;
+                entries.Add(new BranchPickEntry($"Remote: {name}", () => ConfirmAndMergeBranchAsync(tab, name)));
+            }
+
+            if (entries.Count == 0)
+            {
+                await new ErrorDialog("Merge", "No branches available to merge.").ShowDialog(this);
+                return;
+            }
+
+            ShowPickerFlyout(anchor, entries, "Search branches...");
+        }
+        catch (GitException exception)
+        {
+            await new ErrorDialog("Merge", FormatError(exception)).ShowDialog(this);
+        }
+    }
+
+    private async Task ConfirmAndMergeBranchAsync(RepoTabViewModel tab, string branchName)
+    {
+        var dialog = new MergeDialog(branchName, tab.BranchName);
+        var result = await dialog.ShowDialog<MergeDialogResult?>(this);
+        if (result is null)
+        {
+            return;
+        }
+
+        await ExecuteCommandAsync(
+            "Merging",
+            (output, token) => tab.MergeBranchAsync(branchName, result.NoFastForward, output, token));
+    }
+
+    private void ShowPickerFlyout(Button? button, IReadOnlyList<BranchPickEntry> entries, string placeholder)
+    {
+        if (button is null)
+        {
+            return;
+        }
 
         var searchBox = new TextBox
         {
-            PlaceholderText = "Search branches...",
+            PlaceholderText = placeholder,
             Margin = new Thickness(0, 0, 0, 6),
         };
         var listBox = new ListBox { MaxHeight = 300, MinWidth = 320 };

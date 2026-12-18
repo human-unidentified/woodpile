@@ -186,7 +186,7 @@
                 <MenuItem Header="Discard…" IsEnabled="{Binding HasActiveTab}" Click="OnDiscardToolbarClick" />
                 <Separator />
                 <MenuItem Header="New branch…" IsEnabled="{Binding HasActiveTab}" Click="OnCreateBranchClick" />
-                <MenuItem Header="Merge…" IsEnabled="False" />
+                <MenuItem Header="Merge…" IsEnabled="{Binding HasActiveTab}" Click="OnMergeClick" />
                 <MenuItem Header="Stash…" IsEnabled="{Binding HasActiveTab}" Click="OnStashClick" />
                 <MenuItem Header="New tag…" IsEnabled="False" />
                 <MenuItem Header="New worktree…" IsEnabled="{Binding HasActiveTab}" Click="OnCreateWorktreeClick" />
@@ -380,7 +380,7 @@
                                 <TextBlock Text="Branch" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="tbig" IsEnabled="False" ToolTip.Tip="Merge a branch">
+                        <Button Classes="tbig" Click="OnMergeClick" ToolTip.Tip="Merge a branch">
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <controls:StrokeIcon Data="{StaticResource IconMerge}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="Merge" HorizontalAlignment="Center" />
