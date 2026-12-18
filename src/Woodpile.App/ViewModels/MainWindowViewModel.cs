@@ -161,47 +161,47 @@ public partial class MainWindowViewModel : ViewModelBase
         _suppressSave = true;
         try
         {
-            Layout = NormalizeLayout(settings.Layout);
-            SidebarMode = NormalizeSidebarMode(settings.SidebarMode);
-            SidebarWorkingCopyExpanded = settings.SidebarWorkingCopyExpanded;
-            SidebarBranchesExpanded = settings.SidebarBranchesExpanded;
-            SidebarWorktreesExpanded = settings.SidebarWorktreesExpanded;
-            SidebarRemotesExpanded = settings.SidebarRemotesExpanded;
-            SidebarTagsExpanded = settings.SidebarTagsExpanded;
-            SidebarStashExpanded = settings.SidebarStashExpanded;
-            SidebarSubmodulesExpanded = settings.SidebarSubmodulesExpanded;
-            SidebarScrollOffset = settings.SidebarScrollOffset is > 0 and < 100000 ? settings.SidebarScrollOffset : 0;
-            Theme = NormalizeTheme(settings.Theme);
+            Layout = NormalizeLayout(settings.Layout.Mode);
+            SidebarMode = NormalizeSidebarMode(settings.Sidebar.Mode);
+            SidebarWorkingCopyExpanded = settings.Sidebar.Sections.WorkingCopy;
+            SidebarBranchesExpanded = settings.Sidebar.Sections.Branches;
+            SidebarWorktreesExpanded = settings.Sidebar.Sections.Worktrees;
+            SidebarRemotesExpanded = settings.Sidebar.Sections.Remotes;
+            SidebarTagsExpanded = settings.Sidebar.Sections.Tags;
+            SidebarStashExpanded = settings.Sidebar.Sections.Stash;
+            SidebarSubmodulesExpanded = settings.Sidebar.Sections.Submodules;
+            SidebarScrollOffset = settings.Sidebar.ScrollOffset is > 0 and < 100000 ? settings.Sidebar.ScrollOffset : 0;
+            Theme = NormalizeTheme(settings.Ui.Theme);
             ThemeStatus = $"Theme: {Theme}";
-            SidebarWidth = settings.SidebarWidth > 80 ? settings.SidebarWidth : 260;
-            HistoryHeight = settings.HistoryHeight > 80 ? settings.HistoryHeight : 220;
-            FilesWidth = settings.FilesWidth > 80 ? settings.FilesWidth : 320;
-            RightDetailsWidth = settings.RightDetailsWidth > 120 ? settings.RightDetailsWidth : 380;
-            RightFilesHeight = settings.RightFilesHeight > 60 ? settings.RightFilesHeight : 170;
-            ChangesListWidth = settings.ChangesListWidth > 200 ? settings.ChangesListWidth : 380;
-            HistoryGraphColumnWidth = settings.HistoryGraphWidth > 40 ? settings.HistoryGraphWidth : 120;
-            HistoryAuthorColumnWidth = settings.HistoryAuthorWidth > 40 ? settings.HistoryAuthorWidth : 180;
-            HistoryDateColumnWidth = settings.HistoryDateWidth > 40 ? settings.HistoryDateWidth : 140;
-            HistoryCommitColumnWidth = settings.HistoryCommitWidth > 40 ? settings.HistoryCommitWidth : 80;
-            WindowX = settings.WindowX;
-            WindowY = settings.WindowY;
-            WindowWidth = settings.WindowWidth is > 200 and < 100000 ? settings.WindowWidth : null;
-            WindowHeight = settings.WindowHeight is > 150 and < 100000 ? settings.WindowHeight : null;
-            WindowMaximized = settings.WindowMaximized;
-            FetchFromAllRemotes = settings.FetchFromAllRemotes;
-            FetchPrune = settings.FetchPrune;
-            FetchAllTags = settings.FetchAllTags;
-            FetchOverwriteTags = settings.FetchOverwriteTags;
-            PullRemote = settings.PullRemote;
-            PullCommitMerged = settings.PullCommitMerged;
-            PullIncludeMessages = settings.PullIncludeMessages;
-            PullNoFastForward = settings.PullNoFastForward;
-            PullRebase = settings.PullRebase;
-            PushRemote = settings.PushRemote;
-            PushTrack = settings.PushTrack;
-            PushAllTags = settings.PushAllTags;
-            PushForce = settings.PushForce;
-            ShowFullOutput = settings.ShowFullOutput;
+            SidebarWidth = settings.Sidebar.Width > 80 ? settings.Sidebar.Width : 260;
+            HistoryHeight = settings.Layout.HistoryHeight > 80 ? settings.Layout.HistoryHeight : 220;
+            FilesWidth = settings.Layout.FilesWidth > 80 ? settings.Layout.FilesWidth : 320;
+            RightDetailsWidth = settings.Layout.RightDetailsWidth > 120 ? settings.Layout.RightDetailsWidth : 380;
+            RightFilesHeight = settings.Layout.RightFilesHeight > 60 ? settings.Layout.RightFilesHeight : 170;
+            ChangesListWidth = settings.Layout.ChangesListWidth > 200 ? settings.Layout.ChangesListWidth : 380;
+            HistoryGraphColumnWidth = settings.Layout.HistoryColumns.Graph > 40 ? settings.Layout.HistoryColumns.Graph : 120;
+            HistoryAuthorColumnWidth = settings.Layout.HistoryColumns.Author > 40 ? settings.Layout.HistoryColumns.Author : 180;
+            HistoryDateColumnWidth = settings.Layout.HistoryColumns.Date > 40 ? settings.Layout.HistoryColumns.Date : 140;
+            HistoryCommitColumnWidth = settings.Layout.HistoryColumns.Commit > 40 ? settings.Layout.HistoryColumns.Commit : 80;
+            WindowX = settings.Window.X;
+            WindowY = settings.Window.Y;
+            WindowWidth = settings.Window.Width is > 200 and < 100000 ? settings.Window.Width : null;
+            WindowHeight = settings.Window.Height is > 150 and < 100000 ? settings.Window.Height : null;
+            WindowMaximized = settings.Window.Maximized;
+            FetchFromAllRemotes = settings.Fetch.FromAllRemotes;
+            FetchPrune = settings.Fetch.Prune;
+            FetchAllTags = settings.Fetch.AllTags;
+            FetchOverwriteTags = settings.Fetch.OverwriteTags;
+            PullRemote = settings.Pull.Remote;
+            PullCommitMerged = settings.Pull.CommitMerged;
+            PullIncludeMessages = settings.Pull.IncludeMessages;
+            PullNoFastForward = settings.Pull.NoFastForward;
+            PullRebase = settings.Pull.Rebase;
+            PushRemote = settings.Push.Remote;
+            PushTrack = settings.Push.Track;
+            PushAllTags = settings.Push.AllTags;
+            PushForce = settings.Push.Force;
+            ShowFullOutput = settings.Ui.ShowFullOutput;
         }
         finally
         {
@@ -525,46 +525,73 @@ public partial class MainWindowViewModel : ViewModelBase
                 OpenRepositories = Tabs.Select(tab => tab.RepoPath).ToList(),
                 ActiveRepository = ActiveTab?.RepoPath,
                 RecentRepositories = RecentRepositories.ToList(),
-                Layout = Layout,
-                SidebarMode = SidebarMode,
-                SidebarWorkingCopyExpanded = SidebarWorkingCopyExpanded,
-                SidebarBranchesExpanded = SidebarBranchesExpanded,
-                SidebarWorktreesExpanded = SidebarWorktreesExpanded,
-                SidebarRemotesExpanded = SidebarRemotesExpanded,
-                SidebarTagsExpanded = SidebarTagsExpanded,
-                SidebarStashExpanded = SidebarStashExpanded,
-                SidebarSubmodulesExpanded = SidebarSubmodulesExpanded,
-                SidebarScrollOffset = SidebarScrollOffset,
-                Theme = Theme,
-                SidebarWidth = SidebarWidth,
-                HistoryHeight = HistoryHeight,
-                FilesWidth = FilesWidth,
-                RightDetailsWidth = RightDetailsWidth,
-                RightFilesHeight = RightFilesHeight,
-                ChangesListWidth = ChangesListWidth,
-                HistoryGraphWidth = HistoryGraphColumnWidth,
-                HistoryAuthorWidth = HistoryAuthorColumnWidth,
-                HistoryDateWidth = HistoryDateColumnWidth,
-                HistoryCommitWidth = HistoryCommitColumnWidth,
-                WindowX = WindowX,
-                WindowY = WindowY,
-                WindowWidth = WindowWidth,
-                WindowHeight = WindowHeight,
-                WindowMaximized = WindowMaximized,
-                FetchFromAllRemotes = FetchFromAllRemotes,
-                FetchPrune = FetchPrune,
-                FetchAllTags = FetchAllTags,
-                FetchOverwriteTags = FetchOverwriteTags,
-                PullRemote = PullRemote,
-                PullCommitMerged = PullCommitMerged,
-                PullIncludeMessages = PullIncludeMessages,
-                PullNoFastForward = PullNoFastForward,
-                PullRebase = PullRebase,
-                PushRemote = PushRemote,
-                PushTrack = PushTrack,
-                PushAllTags = PushAllTags,
-                PushForce = PushForce,
-                ShowFullOutput = ShowFullOutput,
+                Window = new()
+                {
+                    X = WindowX,
+                    Y = WindowY,
+                    Width = WindowWidth,
+                    Height = WindowHeight,
+                    Maximized = WindowMaximized,
+                },
+                Layout = new()
+                {
+                    Mode = Layout,
+                    HistoryHeight = HistoryHeight,
+                    FilesWidth = FilesWidth,
+                    RightDetailsWidth = RightDetailsWidth,
+                    RightFilesHeight = RightFilesHeight,
+                    ChangesListWidth = ChangesListWidth,
+                    HistoryColumns = new()
+                    {
+                        Graph = HistoryGraphColumnWidth,
+                        Author = HistoryAuthorColumnWidth,
+                        Date = HistoryDateColumnWidth,
+                        Commit = HistoryCommitColumnWidth,
+                    },
+                },
+                Sidebar = new()
+                {
+                    Mode = SidebarMode,
+                    Width = SidebarWidth,
+                    ScrollOffset = SidebarScrollOffset,
+                    Sections = new()
+                    {
+                        WorkingCopy = SidebarWorkingCopyExpanded,
+                        Branches = SidebarBranchesExpanded,
+                        Worktrees = SidebarWorktreesExpanded,
+                        Remotes = SidebarRemotesExpanded,
+                        Tags = SidebarTagsExpanded,
+                        Stash = SidebarStashExpanded,
+                        Submodules = SidebarSubmodulesExpanded,
+                    },
+                },
+                Ui = new()
+                {
+                    Theme = Theme,
+                    ShowFullOutput = ShowFullOutput,
+                },
+                Fetch = new()
+                {
+                    FromAllRemotes = FetchFromAllRemotes,
+                    Prune = FetchPrune,
+                    AllTags = FetchAllTags,
+                    OverwriteTags = FetchOverwriteTags,
+                },
+                Pull = new()
+                {
+                    Remote = PullRemote,
+                    CommitMerged = PullCommitMerged,
+                    IncludeMessages = PullIncludeMessages,
+                    NoFastForward = PullNoFastForward,
+                    Rebase = PullRebase,
+                },
+                Push = new()
+                {
+                    Remote = PushRemote,
+                    Track = PushTrack,
+                    AllTags = PushAllTags,
+                    Force = PushForce,
+                },
             };
             _settingsStore.Save(settings);
         }

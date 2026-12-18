@@ -8,83 +8,128 @@ public sealed class Settings
 
     public List<string> RecentRepositories { get; set; } = [];
 
-    public string Layout { get; set; } = "Bottom";
+    public WindowSettings Window { get; set; } = new();
 
-    public string SidebarMode { get; set; } = "Pinned";
+    public LayoutSettings Layout { get; set; } = new();
 
-    public bool SidebarWorkingCopyExpanded { get; set; } = true;
+    public SidebarSettings Sidebar { get; set; } = new();
 
-    public bool SidebarBranchesExpanded { get; set; } = true;
+    public UiSettings Ui { get; set; } = new();
 
-    public bool SidebarWorktreesExpanded { get; set; } = true;
+    public FetchSettings Fetch { get; set; } = new();
 
-    public bool SidebarRemotesExpanded { get; set; }
+    public PullSettings Pull { get; set; } = new();
 
-    public bool SidebarTagsExpanded { get; set; }
+    public PushSettings Push { get; set; } = new();
 
-    public bool SidebarStashExpanded { get; set; }
+    public sealed class WindowSettings
+    {
+        public int? X { get; set; }
 
-    public bool SidebarSubmodulesExpanded { get; set; }
+        public int? Y { get; set; }
 
-    public double SidebarScrollOffset { get; set; }
+        public double? Width { get; set; }
 
-    public string Theme { get; set; } = "System";
+        public double? Height { get; set; }
 
-    public double SidebarWidth { get; set; } = 260;
+        public bool Maximized { get; set; }
+    }
 
-    public double HistoryHeight { get; set; } = 220;
+    public sealed class LayoutSettings
+    {
+        public string Mode { get; set; } = "Bottom";
 
-    public double FilesWidth { get; set; } = 320;
+        public double HistoryHeight { get; set; } = 220;
 
-    public double RightDetailsWidth { get; set; } = 380;
+        public double FilesWidth { get; set; } = 320;
 
-    public double RightFilesHeight { get; set; } = 170;
+        public double RightDetailsWidth { get; set; } = 380;
 
-    public double ChangesListWidth { get; set; } = 380;
+        public double RightFilesHeight { get; set; } = 170;
 
-    public double HistoryGraphWidth { get; set; } = 120;
+        public double ChangesListWidth { get; set; } = 380;
 
-    public double HistoryAuthorWidth { get; set; } = 180;
+        public HistoryColumnSettings HistoryColumns { get; set; } = new();
 
-    public double HistoryDateWidth { get; set; } = 140;
+        public sealed class HistoryColumnSettings
+        {
+            public double Graph { get; set; } = 120;
 
-    public double HistoryCommitWidth { get; set; } = 80;
+            public double Author { get; set; } = 180;
 
-    public int? WindowX { get; set; }
+            public double Date { get; set; } = 140;
 
-    public int? WindowY { get; set; }
+            public double Commit { get; set; } = 80;
+        }
+    }
 
-    public double? WindowWidth { get; set; }
+    public sealed class SidebarSettings
+    {
+        public string Mode { get; set; } = "Pinned";
 
-    public double? WindowHeight { get; set; }
+        public double Width { get; set; } = 260;
 
-    public bool WindowMaximized { get; set; }
+        public double ScrollOffset { get; set; }
 
-    public bool FetchFromAllRemotes { get; set; } = true;
+        public SidebarSectionSettings Sections { get; set; } = new();
 
-    public bool FetchPrune { get; set; } = true;
+        public sealed class SidebarSectionSettings
+        {
+            public bool WorkingCopy { get; set; } = true;
 
-    public bool FetchAllTags { get; set; } = true;
+            public bool Branches { get; set; } = true;
 
-    public bool FetchOverwriteTags { get; set; }
+            public bool Worktrees { get; set; } = true;
 
-    public string PullRemote { get; set; } = "origin";
+            public bool Remotes { get; set; }
 
-    public bool PullCommitMerged { get; set; } = true;
+            public bool Tags { get; set; }
 
-    public bool PullIncludeMessages { get; set; }
+            public bool Stash { get; set; }
 
-    public bool PullNoFastForward { get; set; }
+            public bool Submodules { get; set; }
+        }
+    }
 
-    public bool PullRebase { get; set; }
+    public sealed class UiSettings
+    {
+        public string Theme { get; set; } = "System";
 
-    public string PushRemote { get; set; } = "origin";
+        public bool ShowFullOutput { get; set; }
+    }
 
-    public bool PushTrack { get; set; } = true;
+    public sealed class FetchSettings
+    {
+        public bool FromAllRemotes { get; set; } = true;
 
-    public bool PushAllTags { get; set; }
+        public bool Prune { get; set; } = true;
 
-    public bool PushForce { get; set; }
+        public bool AllTags { get; set; } = true;
 
-    public bool ShowFullOutput { get; set; }
+        public bool OverwriteTags { get; set; }
+    }
+
+    public sealed class PullSettings
+    {
+        public string Remote { get; set; } = "origin";
+
+        public bool CommitMerged { get; set; } = true;
+
+        public bool IncludeMessages { get; set; }
+
+        public bool NoFastForward { get; set; }
+
+        public bool Rebase { get; set; }
+    }
+
+    public sealed class PushSettings
+    {
+        public string Remote { get; set; } = "origin";
+
+        public bool Track { get; set; } = true;
+
+        public bool AllTags { get; set; }
+
+        public bool Force { get; set; }
+    }
 }
