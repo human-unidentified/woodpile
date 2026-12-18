@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Woodpile.App.Controls;
 using Woodpile.Core.Git;
 using Woodpile.Core.Infra;
 using Woodpile.Core.Ops;
@@ -211,6 +212,29 @@ public partial class MainWindowViewModel : ViewModelBase
         FontWeight.Normal,
         FontStretch.Normal);
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDiffInline))]
+    [NotifyPropertyChangedFor(nameof(IsDiffSideBySide))]
+    private DiffViewMode _diffMode = DiffViewMode.Inline;
+
+    public bool IsDiffInline => DiffMode == DiffViewMode.Inline;
+
+    public bool IsDiffSideBySide => DiffMode == DiffViewMode.SideBySide;
+
+    public void SetDiffMode(DiffViewMode mode)
+    {
+        if (DiffMode == mode)
+        {
+            return;
+        }
+
+        DiffMode = mode;
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
     public string WorktreePathTemplate { get; private set; } = ".worktrees/{branch}";
 
     public bool WorktreeInitSubmodules { get; private set; } = true;
@@ -353,6 +377,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 settings.Ui.DiffFontSize is >= 8 and <= 32 ? settings.Ui.DiffFontSize : 13,
                 FontSelection.ParseWeight(settings.Ui.DiffFontWeight)).Normalize();
             DiffTypefaceValue = DiffFontSelection.ToTypeface();
+            DiffMode = ParseDiffMode(settings.Ui.DiffViewMode);
             SidebarWidth = settings.Sidebar.Width > 80 ? settings.Sidebar.Width : 260;
             HistoryHeight = settings.Layout.HistoryHeight > 80 ? settings.Layout.HistoryHeight : 220;
             FilesWidth = settings.Layout.FilesWidth > 80 ? settings.Layout.FilesWidth : 320;
@@ -936,6 +961,7 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.DiffFontFamily = DiffFontSelection.Family;
             settings.Ui.DiffFontSize = DiffFontSelection.Size;
             settings.Ui.DiffFontWeight = DiffFontSelection.Weight.ToString();
+            settings.Ui.DiffViewMode = DiffMode == DiffViewMode.SideBySide ? "SideBySide" : "Inline";
             settings.Ui.ShowFullOutput = ShowFullOutput;
             settings.Fetch ??= new();
             settings.Fetch.FromAllRemotes = FetchFromAllRemotes;
@@ -985,6 +1011,11 @@ public partial class MainWindowViewModel : ViewModelBase
         "Dark" => "Dark",
         _ => "System",
     };
+
+    private static DiffViewMode ParseDiffMode(string? mode) =>
+        string.Equals(mode, "SideBySide", StringComparison.OrdinalIgnoreCase)
+            ? DiffViewMode.SideBySide
+            : DiffViewMode.Inline;
 
     private static string NormalizeSidebarMode(string? mode) => mode switch
     {

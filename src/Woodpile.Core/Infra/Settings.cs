@@ -167,6 +167,8 @@ public sealed class Settings
 
         public string DiffFontWeight { get; set; } = "Normal";
 
+        public string DiffViewMode { get; set; } = "Inline";
+
         public bool ShowFullOutput { get; set; }
     }
 

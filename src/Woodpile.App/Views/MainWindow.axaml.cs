@@ -13,6 +13,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
 using Woodpile.Core.Git;
 using Woodpile.Core.Infra;
@@ -1189,6 +1190,32 @@ public sealed partial class MainWindow : Window
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
             await tab.SetHistoryScopeAsync(true);
+        }
+    }
+
+    private void OnDiffModeInlineClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton toggle)
+        {
+            toggle.IsChecked = true;
+        }
+
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.SetDiffMode(DiffViewMode.Inline);
+        }
+    }
+
+    private void OnDiffModeSideBySideClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton toggle)
+        {
+            toggle.IsChecked = true;
+        }
+
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.SetDiffMode(DiffViewMode.SideBySide);
         }
     }
 

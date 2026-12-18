@@ -106,6 +106,7 @@ public sealed class SettingsStore
         settings.Ui.UiFontWeight ??= "Normal";
         settings.Ui.DiffFontFamily ??= "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono";
         settings.Ui.DiffFontWeight ??= "Normal";
+        settings.Ui.DiffViewMode ??= "Inline";
         settings.Fetch ??= new();
         settings.Pull ??= new();
         settings.Push ??= new();

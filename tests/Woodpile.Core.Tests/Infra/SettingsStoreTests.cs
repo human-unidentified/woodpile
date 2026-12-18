@@ -109,6 +109,7 @@ public sealed class SettingsStoreTests : IDisposable
                 DiffFontFamily = "Consolas",
                 DiffFontSize = 16,
                 DiffFontWeight = "Bold",
+                DiffViewMode = "SideBySide",
                 ShowFullOutput = true,
             },
             Fetch = new()
@@ -206,6 +207,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal("Consolas", loaded.Ui.DiffFontFamily);
         Assert.Equal(16, loaded.Ui.DiffFontSize);
         Assert.Equal("Bold", loaded.Ui.DiffFontWeight);
+        Assert.Equal("SideBySide", loaded.Ui.DiffViewMode);
         Assert.Equal(".wt/{branch}", loaded.Worktree.PathTemplate);
         Assert.False(loaded.Worktree.InitSubmodules);
         Assert.True(loaded.Worktree.OpenInVsCode);
