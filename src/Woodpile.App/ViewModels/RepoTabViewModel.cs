@@ -1024,8 +1024,9 @@ public partial class RepoTabViewModel : ViewModelBase
         bool Matches(string name) => filter.Length == 0 || name.Contains(filter, StringComparison.OrdinalIgnoreCase);
         var currentNames = _allBranches.Where(branch => branch.IsCurrent).Select(branch => branch.Name).ToHashSet(StringComparer.Ordinal);
         var branchTree = _allBranches.Count > 15;
+        var filteredBranches = _allBranches.Where(branch => Matches(branch.Name)).ToList();
 
-        foreach (var item in BuildTree(_allBranches.Select(branch => branch.Name).Where(Matches), branchTree))
+        foreach (var item in BuildTree(filteredBranches.Select(branch => branch.Name), branchTree))
         {
             if (item.Name.Length == 0)
             {
@@ -1038,23 +1039,25 @@ public partial class RepoTabViewModel : ViewModelBase
             }
         }
 
-        var remoteShas = _allRemoteRefs.ToDictionary(pair => pair.Name, pair => pair.Sha, StringComparer.Ordinal);
-        foreach (var item in BuildTree(_allRemoteRefs.Select(pair => pair.Name).Where(Matches), forceTree: true))
+        var filteredRemoteRefs = _allRemoteRefs.Where(pair => Matches(pair.Name)).ToList();
+        var remoteShas = filteredRemoteRefs.ToDictionary(pair => pair.Name, pair => pair.Sha, StringComparer.Ordinal);
+        foreach (var item in BuildTree(filteredRemoteRefs.Select(pair => pair.Name), forceTree: true))
         {
             var sha = item.Name.Length == 0 ? string.Empty : remoteShas[item.Name];
             RemoteBranches.Add(new SidebarRefItem(item.Label, sha));
         }
 
-        var tagShas = _allTags.ToDictionary(pair => pair.Name, pair => pair.Sha, StringComparer.Ordinal);
-        foreach (var item in BuildTree(_allTags.Select(pair => pair.Name).Where(Matches), forceTree: true))
+        var filteredTags = _allTags.Where(pair => Matches(pair.Name)).ToList();
+        var tagShas = filteredTags.ToDictionary(pair => pair.Name, pair => pair.Sha, StringComparer.Ordinal);
+        foreach (var item in BuildTree(filteredTags.Select(pair => pair.Name), forceTree: true))
         {
             var sha = item.Name.Length == 0 ? string.Empty : tagShas[item.Name];
             Tags.Add(new SidebarRefItem(item.Label, sha));
         }
 
-        BranchesHeader = $"LOCAL BRANCHES ({Branches.Count})";
-        RemotesHeader = $"REMOTES ({RemoteBranches.Count})";
-        TagsHeader = $"TAGS ({Tags.Count})";
+        BranchesHeader = $"LOCAL BRANCHES ({filteredBranches.Count})";
+        RemotesHeader = $"REMOTES ({filteredRemoteRefs.Count})";
+        TagsHeader = $"TAGS ({filteredTags.Count})";
     }
 
     private static List<(string Label, string Name)> BuildTree(IEnumerable<string> names, bool forceTree)
