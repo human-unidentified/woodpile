@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Woodpile.App.ViewModels"
         xmlns:controls="using:Woodpile.App.Controls"
+        xmlns:model="using:Woodpile.Core.Model"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="860"
@@ -186,7 +187,7 @@
                 <Separator />
                 <MenuItem Header="New branch…" IsEnabled="{Binding HasActiveTab}" Click="OnCreateBranchClick" />
                 <MenuItem Header="Merge…" IsEnabled="False" />
-                <MenuItem Header="Stash…" IsEnabled="False" />
+                <MenuItem Header="Stash…" IsEnabled="{Binding HasActiveTab}" Click="OnStashClick" />
                 <MenuItem Header="New tag…" IsEnabled="False" />
                 <MenuItem Header="New worktree…" IsEnabled="{Binding HasActiveTab}" Click="OnCreateWorktreeClick" />
                 <Separator />
@@ -385,7 +386,7 @@
                                 <TextBlock Text="Merge" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="tbig" IsEnabled="False" ToolTip.Tip="Stash changes">
+                        <Button Classes="tbig" Click="OnStashClick" ToolTip.Tip="Stash changes">
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <controls:StrokeIcon Data="{StaticResource IconStash}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="Stash" HorizontalAlignment="Center" />
@@ -1121,7 +1122,7 @@
                                         HorizontalAlignment="Stretch"
                                         HorizontalContentAlignment="Stretch"
                                         Padding="12,10,8,4">
-                                    <Grid ColumnDefinitions="Auto,*">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
                                         <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
                                                              Size="10"
                                                              IsVisible="{Binding SidebarStashExpanded}"
@@ -1135,8 +1136,29 @@
                                                    Classes="sh"
                                                    Margin="6,0,0,0"
                                                    VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding ActiveTab.StashCount}"
+                                                   FontSize="{DynamicResource UiFont11}"
+                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                   VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
+                                <ItemsControl IsVisible="{Binding SidebarStashExpanded}"
+                                              ItemsSource="{Binding ActiveTab.Stashes}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="model:StashEntry">
+                                            <Button Classes="it"
+                                                    Click="OnStashClick"
+                                                    ContextRequested="OnStashContextRequested"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="32,4"
+                                                    FontSize="{DynamicResource UiFont12}">
+                                                <TextBlock Text="{Binding Display}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
 
                                 <Button Classes="flat"
                                         Click="OnSidebarSectionClick"

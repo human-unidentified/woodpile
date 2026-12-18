@@ -358,6 +358,8 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public ObservableCollection<SidebarRefItem> Tags { get; } = [];
 
+    public ObservableCollection<StashEntry> Stashes { get; } = [];
+
     public ObservableCollection<WorktreeItem> Worktrees { get; } = [];
 
     public ObservableCollection<string> Submodules { get; } = [];
@@ -409,6 +411,9 @@ public partial class RepoTabViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _stashHeader = "STASH";
+
+    [ObservableProperty]
+    private int _stashCount;
 
     [ObservableProperty]
     private string _branchName = string.Empty;
@@ -759,6 +764,25 @@ public partial class RepoTabViewModel : ViewModelBase
         _allRemoteRefs.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         _allTags.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         ApplySidebarFilter();
+
+        try
+        {
+            var stashes = await new StashOps(Session.Runner).ListAsync(RepoPath, cancellationToken);
+            Stashes.Clear();
+            foreach (var stash in stashes)
+            {
+                Stashes.Add(stash);
+            }
+
+            StashHeader = $"STASH ({Stashes.Count})";
+            StashCount = Stashes.Count;
+        }
+        catch (GitException)
+        {
+            Stashes.Clear();
+            StashHeader = "STASH";
+            StashCount = 0;
+        }
 
         try
         {
@@ -1269,6 +1293,32 @@ public partial class RepoTabViewModel : ViewModelBase
         ExecuteAndRefreshAsync(token => new SubmoduleOps(Session.Runner).UpdateAsync(RepoPath, token, onOutput), cancellationToken);
 
     public RewriteOperationResult? LastRewriteResult { get; private set; }
+
+    public Task<string?> CreateStashAsync(string? message, bool includeUntracked, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            token => new StashOps(Session.Runner).CreateAsync(RepoPath, message, includeUntracked, token, onOutput),
+            cancellationToken);
+
+    public Task<string?> ApplyStashAsync(string stashRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            async token =>
+            {
+                await new StashOps(Session.Runner).ApplyAsync(RepoPath, stashRef, token, onOutput);
+            },
+            cancellationToken);
+
+    public Task<string?> PopStashAsync(string stashRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            async token =>
+            {
+                await new StashOps(Session.Runner).PopAsync(RepoPath, stashRef, token, onOutput);
+            },
+            cancellationToken);
+
+    public Task<string?> DropStashAsync(string stashRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            token => new StashOps(Session.Runner).DropAsync(RepoPath, stashRef, token, onOutput),
+            cancellationToken);
 
     public Task<string?> StashBeforeRewriteAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(

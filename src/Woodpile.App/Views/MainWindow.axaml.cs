@@ -2446,6 +2446,103 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnStashClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        if (sender is Button { DataContext: StashEntry entry })
+        {
+            await ShowStashDiffAsync(tab, entry);
+            return;
+        }
+
+        var dialog = new StashDialog();
+        var result = await dialog.ShowDialog<StashDialogResult?>(this);
+        if (result is null)
+        {
+            return;
+        }
+
+        await ExecuteCommandAsync(
+            "Stashing",
+            (output, token) => tab.CreateStashAsync(result.Message, result.IncludeUntracked, output, token));
+    }
+
+    private async Task ShowStashDiffAsync(RepoTabViewModel tab, StashEntry entry)
+    {
+        try
+        {
+            var files = await new StashOps(tab.Session.Runner).ReadDiffAsync(tab.RepoPath, entry.RefName);
+            var lines = new List<DiffLine>();
+            foreach (var file in files)
+            {
+                if (file.IsBinary)
+                {
+                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"{file.NewPath} (binary file)"));
+                    continue;
+                }
+
+                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"--- {file.OldPath}"));
+                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"+++ {file.NewPath}"));
+                foreach (var hunk in file.Hunks)
+                {
+                    lines.AddRange(hunk.Lines);
+                }
+            }
+
+            if (lines.Count == 0)
+            {
+                lines.Add(new DiffLine(DiffLineKind.Context, null, null, "No changes."));
+            }
+
+            await new DiffPreviewDialog("Stash diff", entry.Display, lines).ShowDialog(this);
+        }
+        catch (GitException exception)
+        {
+            await new ErrorDialog("Stash diff", FormatError(exception)).ShowDialog(this);
+        }
+    }
+
+    private void OnStashContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Button { DataContext: StashEntry entry } button
+            || DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var flyout = new MenuFlyout();
+        void AddCommand(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += async (_, _) => await ExecuteCommandAsync(header, action);
+            flyout.Items.Add(item);
+        }
+
+        AddCommand("Apply", (output, token) => tab.ApplyStashAsync(entry.RefName, output, token));
+        AddCommand("Pop", (output, token) => tab.PopStashAsync(entry.RefName, output, token));
+        var dropItem = new MenuItem { Header = "Drop..." };
+        dropItem.Click += async (_, _) =>
+        {
+            var confirm = await new ConfirmDialog(
+                "Drop stash",
+                $"Drop {entry.RefName}: {entry.Message}? This cannot be undone.",
+                "Drop",
+                dangerous: true).ShowDialog<bool>(this);
+            if (confirm)
+            {
+                await ExecuteCommandAsync("Drop stash", (output, token) => tab.DropStashAsync(entry.RefName, output, token));
+            }
+        };
+        flyout.Items.Add(dropItem);
+        flyout.ShowAt(button, showAtPointer: true);
+    }
+
     private async void OnWorktreeClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel

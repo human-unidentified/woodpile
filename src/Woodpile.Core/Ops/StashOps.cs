@@ -1,0 +1,119 @@
+using Woodpile.Core.Git;
+using Woodpile.Core.Model;
+using Woodpile.Core.Parsing;
+
+namespace Woodpile.Core.Ops;
+
+public sealed class StashOps
+{
+    private readonly GitRunner _runner;
+
+    public StashOps(GitRunner runner)
+    {
+        _runner = runner;
+    }
+
+    public async Task<IReadOnlyList<StashEntry>> ListAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["stash", "list", "-z", "--format=%gd%x1f%gs%x1f%at"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+        return StashParser.ParseList(result.StandardOutput);
+    }
+
+    public async Task CreateAsync(
+        string repoPath,
+        string? message = null,
+        bool includeUntracked = false,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        var arguments = new List<string> { "stash", "push" };
+        if (includeUntracked)
+        {
+            arguments.Add("-u");
+        }
+
+        if (!string.IsNullOrWhiteSpace(message))
+        {
+            arguments.Add("-m");
+            arguments.Add(message.Trim());
+        }
+
+        await _runner.RunAsync(
+            repoPath,
+            arguments,
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<DiffFile>> ReadDiffAsync(
+        string repoPath,
+        string stashRef,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["stash", "show", "-p", stashRef],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+        return DiffParser.Parse(result.StandardOutput);
+    }
+
+    public Task<GitResult> ApplyAsync(
+        string repoPath,
+        string stashRef,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null) =>
+        RunApplyCommandAsync(repoPath, ["stash", "apply", stashRef], cancellationToken, onOutput);
+
+    public Task<GitResult> PopAsync(
+        string repoPath,
+        string stashRef,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null) =>
+        RunApplyCommandAsync(repoPath, ["stash", "pop", stashRef], cancellationToken, onOutput);
+
+    public async Task DropAsync(
+        string repoPath,
+        string stashRef,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["stash", "drop", stashRef],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    private async Task<GitResult> RunApplyCommandAsync(
+        string repoPath,
+        IReadOnlyList<string> arguments,
+        CancellationToken cancellationToken,
+        Action<string>? onOutput)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { ThrowOnError = false },
+            cancellationToken,
+            onOutput).ConfigureAwait(false);
+        if (result.ExitCode == 0)
+        {
+            return result;
+        }
+
+        var output = result.StandardOutput + "\n" + result.StandardError;
+        if (result.ExitCode == 1 && output.Contains("CONFLICT", StringComparison.OrdinalIgnoreCase))
+        {
+            return result;
+        }
+
+        throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
+    }
+}
