@@ -26,9 +26,10 @@ public sealed partial class MainWindow : Window
 {
     private const double HistoryDescriptionMinWidth = 96;
     private const double HistoryGraphMinWidth = 60;
-    private const double HistoryAuthorMinWidth = 40;
-    private const double HistoryDateMinWidth = 40;
-    private const double HistoryCommitMinWidth = 40;
+    private const double HistoryGraphMaxWidth = 272;
+    private const double HistoryAuthorMinWidth = 60;
+    private const double HistoryDateMinWidth = 48;
+    private const double HistoryCommitMinWidth = 60;
     // The Files label and one file row stay visible below the commit header.
     private const double FilesChromeHeight = 56;
 
@@ -121,6 +122,7 @@ public sealed partial class MainWindow : Window
         if (tab is not null)
         {
             tab.PropertyChanged += OnActiveTabPropertyChanged;
+            ApplyAdaptiveGraphWidth(tab);
         }
 
         Dispatcher.UIThread.Post(SyncHistorySelectionFromViewModel);
@@ -135,6 +137,30 @@ public sealed partial class MainWindow : Window
         else if (e.PropertyName == nameof(RepoTabViewModel.HistoryItems))
         {
             Dispatcher.UIThread.Post(SyncHistorySelectionFromViewModel);
+        }
+        else if (e.PropertyName == nameof(RepoTabViewModel.MaxGraphLane))
+        {
+            ApplyAdaptiveGraphWidth(sender as RepoTabViewModel);
+        }
+    }
+
+    private void ApplyAdaptiveGraphWidth(RepoTabViewModel? tab)
+    {
+        if (tab is null
+            || tab.MaxGraphLane < 0
+            || HistoryHeaderGrid.ColumnDefinitions.Count < 9)
+        {
+            return;
+        }
+
+        var width = Math.Clamp(
+            CommitGraphControl.RequiredWidthForMaxLane(tab.MaxGraphLane),
+            HistoryGraphMinWidth,
+            HistoryGraphMaxWidth);
+        var column = HistoryHeaderGrid.ColumnDefinitions[0];
+        if (Math.Abs(column.Width.Value - width) > 0.5)
+        {
+            column.Width = new GridLength(width);
         }
     }
 
@@ -215,6 +241,7 @@ public sealed partial class MainWindow : Window
         ApplyLayout(viewModel.Layout);
         ApplySidebarMode(viewModel.SidebarMode);
         ApplyHistoryColumnWidths(viewModel);
+        ApplyAdaptiveGraphWidth(viewModel.ActiveTab);
         ApplyWindowPlacement(viewModel);
         _pendingSidebarScrollOffset = Math.Max(0, viewModel.SidebarScrollOffset);
         _restoreSidebarScroll = _pendingSidebarScrollOffset > 0;
@@ -928,26 +955,40 @@ public sealed partial class MainWindow : Window
             return minimums;
         }
 
-        var scale = available / total;
         var result = new double[current.Length];
-        var resultTotal = 0.0;
-        for (var i = 0; i < current.Length; i++)
+        var otherMinimumTotal = minimumTotal - minimums[0];
+        var maxGraphWidth = Math.Max(minimums[0], available - otherMinimumTotal);
+        result[0] = Math.Clamp(current[0], minimums[0], maxGraphWidth);
+
+        var otherAvailable = Math.Max(otherMinimumTotal, available - result[0]);
+        var otherTotal = 0.0;
+        for (var i = 1; i < current.Length; i++)
         {
-            result[i] = Math.Max(minimums[i], current[i] * scale);
-            resultTotal += result[i];
+            otherTotal += current[i];
         }
 
-        if (resultTotal <= available)
+        if (otherTotal <= otherAvailable)
         {
             return result;
         }
 
-        var headroom = resultTotal - minimumTotal;
-        var excess = resultTotal - available;
-        var factor = headroom > 0 ? Math.Max(0, 1 - (excess / headroom)) : 0;
-        for (var i = 0; i < result.Length; i++)
+        var scale = otherAvailable / otherTotal;
+        var scaledTotal = 0.0;
+        for (var i = 1; i < current.Length; i++)
         {
-            result[i] = minimums[i] + (result[i] - minimums[i]) * factor;
+            result[i] = Math.Max(minimums[i], current[i] * scale);
+            scaledTotal += result[i];
+        }
+
+        if (scaledTotal > otherAvailable)
+        {
+            var headroom = scaledTotal - otherMinimumTotal;
+            var excess = scaledTotal - otherAvailable;
+            var factor = headroom > 0 ? Math.Max(0, 1 - (excess / headroom)) : 0;
+            for (var i = 1; i < result.Length; i++)
+            {
+                result[i] = minimums[i] + (result[i] - minimums[i]) * factor;
+            }
         }
 
         return result;

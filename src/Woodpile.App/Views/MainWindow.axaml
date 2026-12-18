@@ -93,7 +93,11 @@
         </DataTemplate>
 
         <DataTemplate x:Key="HistoryRowCompactTemplate" x:DataType="vm:HistoryRow">
-            <Grid ColumnDefinitions="96,*" Height="48">
+            <Grid Height="48">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{Binding Columns.GraphWidth}" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
                 <controls:CommitGraphControl Grid.Column="0"
                                              Graph="{Binding Graph}"
                                              IsHead="{Binding IsHead}" />

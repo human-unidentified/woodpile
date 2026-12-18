@@ -17,6 +17,7 @@ public sealed class CommitGraphControl : Control
     private const double FirstLaneX = 12.0;
     private const double LaneSpacing = 14.0;
     private const double CircleRadius = 5.0;
+    private const double TrailingGap = 10.0;
     private const int LaneCount = 6;
 
     private readonly IBrush[] _laneBrushes = new IBrush[LaneCount];
@@ -44,6 +45,12 @@ public sealed class CommitGraphControl : Control
     {
         get => GetValue(IsHeadProperty);
         set => SetValue(IsHeadProperty, value);
+    }
+
+    public static double RequiredWidthForMaxLane(int maxLane)
+    {
+        var lane = Math.Max(0, maxLane);
+        return FirstLaneX + (lane * LaneSpacing) + CircleRadius + TrailingGap;
     }
 
     public override void Render(DrawingContext context)

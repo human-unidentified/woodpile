@@ -376,6 +376,9 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public HistoryColumnWidths HistoryColumns { get; } = new();
 
+    [ObservableProperty]
+    private int _maxGraphLane = -1;
+
     public ObservableCollection<BranchItem> Branches { get; } = [];
 
     public ObservableCollection<SidebarRefItem> RemoteBranches { get; } = [];
@@ -617,6 +620,7 @@ public partial class RepoTabViewModel : ViewModelBase
                     SearchStatusChanged?.Invoke(null);
                     ResetCommitComparison();
                     SelectedCommit = null;
+                    MaxGraphLane = -1;
                     HistoryItems = source;
                     HistorySummary = "Loading history...";
                 }
@@ -632,19 +636,24 @@ public partial class RepoTabViewModel : ViewModelBase
             var layout = new GraphLayout();
             var batchCommits = new List<Commit>(BatchSize);
             var batchRows = new List<GraphRow>(BatchSize);
+            var batchMaxLane = -1;
 
             await foreach (var commit in Session.ReadHistoryAsync(scope, token).ConfigureAwait(false))
             {
                 token.ThrowIfCancellationRequested();
                 batchCommits.Add(commit);
-                batchRows.Add(layout.AddCommit(commit));
+                var graphRow = layout.AddCommit(commit);
+                batchRows.Add(graphRow);
+                batchMaxLane = Math.Max(batchMaxLane, MaxLaneOf(graphRow));
 
                 if (batchCommits.Count >= BatchSize)
                 {
                     var commitsToAdd = batchCommits;
                     var rowsToAdd = batchRows;
+                    var maxLaneToAdd = batchMaxLane;
                     batchCommits = new List<Commit>(BatchSize);
                     batchRows = new List<GraphRow>(BatchSize);
+                    batchMaxLane = -1;
                     await Dispatcher.UIThread.InvokeAsync(() =>
                     {
                         if (token.IsCancellationRequested)
@@ -653,6 +662,11 @@ public partial class RepoTabViewModel : ViewModelBase
                         }
 
                         source.AddBatch(commitsToAdd, rowsToAdd);
+                        if (maxLaneToAdd > MaxGraphLane)
+                        {
+                            MaxGraphLane = maxLaneToAdd;
+                        }
+
                         HistorySummary = $"{source.Count:N0} commits";
                     });
                 }
@@ -660,6 +674,9 @@ public partial class RepoTabViewModel : ViewModelBase
 
             if (batchCommits.Count > 0)
             {
+                var commitsToAdd = batchCommits;
+                var rowsToAdd = batchRows;
+                var maxLaneToAdd = batchMaxLane;
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     if (token.IsCancellationRequested)
@@ -667,7 +684,12 @@ public partial class RepoTabViewModel : ViewModelBase
                         return;
                     }
 
-                    source.AddBatch(batchCommits, batchRows);
+                    source.AddBatch(commitsToAdd, rowsToAdd);
+                    if (maxLaneToAdd > MaxGraphLane)
+                    {
+                        MaxGraphLane = maxLaneToAdd;
+                    }
+
                     HistorySummary = $"{source.Count:N0} commits";
                 });
             }
@@ -3110,6 +3132,20 @@ public partial class RepoTabViewModel : ViewModelBase
         {
             return [];
         }
+    }
+
+    private static int MaxLaneOf(GraphRow row)
+    {
+        var max = row.Lane;
+        for (var i = 0; i < row.ActiveLanes.Count; i++)
+        {
+            if (row.ActiveLanes[i] > max)
+            {
+                max = row.ActiveLanes[i];
+            }
+        }
+
+        return max;
     }
 
     private static HistoryScope BuildScope(
