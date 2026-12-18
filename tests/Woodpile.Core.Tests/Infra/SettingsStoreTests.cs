@@ -148,6 +148,7 @@ public sealed class SettingsStoreTests : IDisposable
                     BaseBranch = "develop",
                     PullBehavior = "rebase",
                     IgnoreDirtySubmodules = true,
+                    HealthSuggestionDismissed = true,
                 },
             },
         };
@@ -215,6 +216,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal("develop", repository.BaseBranch);
         Assert.Equal("rebase", repository.PullBehavior);
         Assert.True(repository.IgnoreDirtySubmodules);
+        Assert.True(repository.HealthSuggestionDismissed);
         var json = File.ReadAllText(_settingsPath);
         Assert.False(File.Exists(_settingsPath + ".tmp"));
         Assert.Contains("\"general\"", json);

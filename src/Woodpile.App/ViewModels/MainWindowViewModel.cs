@@ -629,11 +629,14 @@ public partial class MainWindowViewModel : ViewModelBase
     public string GetRepositoryBaseBranch(string repoPath) =>
         GetRepositorySettings(repoPath).BaseBranch;
 
-    private void UpdateRepositorySettings(
-        string repoPath,
-        string baseBranch,
-        string pullBehavior,
-        bool ignoreDirtySubmodules)
+    public void DismissRepositoryHealthSuggestion(string repoPath)
+    {
+        var repository = GetOrCreateRepositorySettings(repoPath);
+        repository.HealthSuggestionDismissed = true;
+        SaveSettings();
+    }
+
+    private Settings.RepositorySettings GetOrCreateRepositorySettings(string repoPath)
     {
         var fullPath = TryGetFullPath(repoPath);
         var key = _repositorySettings.Keys.FirstOrDefault(existing => PathsEqual(existing, fullPath));
@@ -648,6 +651,16 @@ public partial class MainWindowViewModel : ViewModelBase
             _repositorySettings[key] = repository;
         }
 
+        return repository;
+    }
+
+    private void UpdateRepositorySettings(
+        string repoPath,
+        string baseBranch,
+        string pullBehavior,
+        bool ignoreDirtySubmodules)
+    {
+        var repository = GetOrCreateRepositorySettings(repoPath);
         repository.BaseBranch = baseBranch;
         repository.PullBehavior = pullBehavior;
         repository.IgnoreDirtySubmodules = ignoreDirtySubmodules;
@@ -760,6 +773,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
                 BaseBranch = GetRepositoryBaseBranch(fullPath),
                 IgnoreDirtySubmodules = GetRepositorySettings(fullPath).IgnoreDirtySubmodules,
+                HealthSuggestionDismissed = GetRepositorySettings(fullPath).HealthSuggestionDismissed,
             };
             tab.SetAutoFetchMinutes(AutoFetchMinutes);
             tab.SearchStatusChanged += text =>

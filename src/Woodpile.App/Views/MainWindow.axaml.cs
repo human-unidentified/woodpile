@@ -578,6 +578,52 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnOptimizeRepositoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        var error = await ExecuteCommandAsync(
+            "Optimizing repository",
+            (output, token) => tab.OptimizeRepositoryAsync(output, token));
+        if (error is not null)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(tab.LastHealthReport))
+        {
+            viewModel.StatusMessage = tab.LastHealthReport;
+        }
+
+        if (tab.LastOptimizationRevertedFsmonitor)
+        {
+            tab.HealthSuggestionDismissed = true;
+            viewModel.DismissRepositoryHealthSuggestion(tab.RepoPath);
+        }
+    }
+
+    private void OnDismissHealthSuggestionClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        tab.DismissHealthSuggestion();
+        viewModel.DismissRepositoryHealthSuggestion(tab.RepoPath);
+    }
+
+    private void OnCloseHealthBannerClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        {
+            tab.CloseHealthBanner();
+        }
+    }
+
     private async void OnSettingsClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel)

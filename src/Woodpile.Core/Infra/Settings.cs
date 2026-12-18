@@ -58,6 +58,8 @@ public sealed class Settings
         public string PullBehavior { get; set; } = "ff-only";
 
         public bool IgnoreDirtySubmodules { get; set; }
+
+        public bool HealthSuggestionDismissed { get; set; }
     }
 
     public sealed class WindowSettings
