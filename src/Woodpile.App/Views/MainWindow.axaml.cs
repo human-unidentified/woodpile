@@ -858,11 +858,12 @@ public sealed partial class MainWindow : Window
             layout == "Right" ? "HistoryRowCompactTemplate" : "HistoryRowSingleTemplate"];
 
         var sizes = DataContext as MainWindowViewModel;
-        if (Math.Max(MainContentGrid.RowDefinitions.Count, 1) > 0)
-        {
-            Grid.SetRowSpan(ChangesOverlay, Math.Max(MainContentGrid.RowDefinitions.Count, 1));
-            Grid.SetColumnSpan(ChangesOverlay, Math.Max(MainContentGrid.ColumnDefinitions.Count, 1));
-        }
+        var mainRows = Math.Max(MainContentGrid.RowDefinitions.Count, 1);
+        var mainColumns = Math.Max(MainContentGrid.ColumnDefinitions.Count, 1);
+        Grid.SetRowSpan(ChangesOverlay, mainRows);
+        Grid.SetColumnSpan(ChangesOverlay, mainColumns);
+        Grid.SetRowSpan(FileHistoryOverlay, mainRows);
+        Grid.SetColumnSpan(FileHistoryOverlay, mainColumns);
 
         var historyHeight = (sizes?.HistoryHeight ?? 220).ToString(System.Globalization.CultureInfo.InvariantCulture);
         var rightDetailsWidth = (sizes?.RightDetailsWidth ?? 380).ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -2254,14 +2255,27 @@ public sealed partial class MainWindow : Window
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
             && sender is CheckBox { DataContext: FileChangeItem item })
         {
-            if (item.IsStaged)
-            {
-                await ExecuteCommandAsync("Unstage file", (output, token) => tab.UnstageFilesAsync([item.Path], output, token));
-            }
-            else
-            {
-                await ExecuteCommandAsync("Stage file", (output, token) => tab.StageFilesAsync([item.Path], output, token));
-            }
+            await ToggleStageFileAsync(tab, item);
+        }
+    }
+
+    private async void OnStageSelectedChangeClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && tab.SelectedChange is { } item)
+        {
+            await ToggleStageFileAsync(tab, item);
+        }
+    }
+
+    private async Task ToggleStageFileAsync(RepoTabViewModel tab, FileChangeItem item)
+    {
+        if (item.IsStaged)
+        {
+            await ExecuteCommandAsync("Unstage file", (output, token) => tab.UnstageFilesAsync([item.Path], output, token));
+        }
+        else
+        {
+            await ExecuteCommandAsync("Stage file", (output, token) => tab.StageFilesAsync([item.Path], output, token));
         }
     }
 

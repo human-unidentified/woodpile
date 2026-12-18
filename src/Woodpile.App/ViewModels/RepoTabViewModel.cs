@@ -205,10 +205,20 @@ public partial class RepoTabViewModel : ViewModelBase
     private bool _isChangesView;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStagedEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsWorkingCopyClean))]
     private bool _hasStagedChanges;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsUnstagedEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsWorkingCopyClean))]
     private bool _hasUnstagedChanges;
+
+    public bool IsStagedEmpty => !HasStagedChanges;
+
+    public bool IsUnstagedEmpty => !HasUnstagedChanges;
+
+    public bool IsWorkingCopyClean => !HasStagedChanges && !HasUnstagedChanges;
 
     [ObservableProperty]
     private string _stagedHeader = "STAGED";
@@ -217,7 +227,16 @@ public partial class RepoTabViewModel : ViewModelBase
     private string _unstagedHeader = "UNSTAGED";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedChange))]
+    [NotifyPropertyChangedFor(nameof(SelectedChangeActionLabel))]
     private FileChangeItem? _selectedChange;
+
+    public bool HasSelectedChange => SelectedChange is not null;
+
+    public string SelectedChangeActionLabel => SelectedChange?.IsStaged == true ? "Unstage file" : "Stage file";
+
+    [ObservableProperty]
+    private bool _hasSubmoduleChanges;
 
     [ObservableProperty]
     private string _changesDiffHeader = "Select a file";
@@ -752,9 +771,12 @@ public partial class RepoTabViewModel : ViewModelBase
 
             SubmodulesHeader = $"SUBMODULES ({Submodules.Count})";
             SubmodulesCount = Submodules.Count;
+            HasSubmoduleChanges = submodules.Any(submodule =>
+                submodule.State is SubmoduleState.Modified or SubmoduleState.Conflict);
         }
         catch (GitException)
         {
+            HasSubmoduleChanges = false;
         }
 
         UpdateRewriteState();

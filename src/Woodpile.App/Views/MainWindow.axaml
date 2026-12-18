@@ -1520,7 +1520,6 @@
                             </Grid>
                             </Grid>
                         </Border>
-                    </Grid>
 
                     <Grid x:Name="ChangesOverlay"
                           Grid.Row="0"
@@ -1531,98 +1530,158 @@
                           IsVisible="{Binding ActiveTab.IsChangesView}"
                           Background="{DynamicResource WpCardBrush}">
                         <Grid x:Name="ChangesGrid" ColumnDefinitions="380,Auto,*">
-                            <Grid Margin="12" RowDefinitions="Auto,Auto,*,Auto,*,Auto,Auto">
-                                <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,0,0,8">
-                                    <TextBlock Text="Changes" FontSize="{DynamicResource UiFont16}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    <Button Grid.Column="1" Content="Stage all" Click="OnStageAllClick" Padding="4,3" FontSize="{DynamicResource UiFont10}" Margin="0,0,3,0" />
-                                    <Button Grid.Column="2" Content="Unstage all" Click="OnUnstageAllClick" Padding="4,3" FontSize="{DynamicResource UiFont10}" Margin="0,0,3,0" />
-                                    <Button Grid.Column="3" Content="Discard" Click="OnDiscardChangeClick" Padding="4,3" FontSize="{DynamicResource UiFont10}" Margin="0,0,3,0" />
-                                    <Button Grid.Column="4" Content="Update submodules" Click="OnUpdateSubmodulesClick" Padding="4,3" FontSize="{DynamicResource UiFont10}" />
-                                </Grid>
-                                <TextBlock Grid.Row="1" Text="{Binding ActiveTab.StagedHeader}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource WpMutedBrush}" Margin="0,0,0,4" />
-                                <ListBox Grid.Row="2"
-                                         ItemsSource="{Binding ActiveTab.StagedChanges}"
-                                         SelectedItem="{Binding ActiveTab.SelectedChange, Mode=TwoWay}"
-                                         ContextRequested="OnChangeFileContextRequested"
-                                         Background="Transparent">
-                                    <ListBox.Styles>
-                                        <Style Selector="ListBoxItem">
-                                            <Setter Property="Padding" Value="4,2" />
-                                            <Setter Property="MinHeight" Value="0" />
-                                        </Style>
-                                    </ListBox.Styles>
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:FileChangeItem">
-                                            <Grid ColumnDefinitions="Auto,*">
-                                                <CheckBox IsChecked="True" Click="OnChangeToggleStageClick" Margin="0,0,6,0" MinHeight="0" VerticalAlignment="Center" />
-                                                <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="{DynamicResource UiFont12}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
-                                <TextBlock Grid.Row="3" Text="{Binding ActiveTab.UnstagedHeader}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource WpMutedBrush}" Margin="0,8,0,4" />
-                                <ListBox Grid.Row="4"
-                                         ItemsSource="{Binding ActiveTab.UnstagedChanges}"
-                                         SelectedItem="{Binding ActiveTab.SelectedChange, Mode=TwoWay}"
-                                         ContextRequested="OnChangeFileContextRequested"
-                                         Background="Transparent">
-                                    <ListBox.Styles>
-                                        <Style Selector="ListBoxItem">
-                                            <Setter Property="Padding" Value="4,2" />
-                                            <Setter Property="MinHeight" Value="0" />
-                                        </Style>
-                                    </ListBox.Styles>
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:FileChangeItem">
-                                            <Grid ColumnDefinitions="Auto,*">
-                                                <CheckBox IsChecked="False" Click="OnChangeToggleStageClick" Margin="0,0,6,0" MinHeight="0" VerticalAlignment="Center" />
-                                                <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="{DynamicResource UiFont12}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
-                                <StackPanel Grid.Row="5" Margin="0,10,0,0" Spacing="4">
-                                    <TextBox x:Name="CommitMessageBox"
-                                             Text="{Binding ActiveTab.CommitMessage, Mode=TwoWay}"
-                                             AcceptsReturn="True"
-                                             Height="70"
-                                             PlaceholderText="Commit message"
-                                             FontSize="{DynamicResource UiFont12}"
-                                             KeyDown="OnCommitMessageKeyDown" />
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Text="{Binding ActiveTab.AmendWarning}"
-                                                   Foreground="{DynamicResource WpWarnBrush}"
-                                                   FontSize="{DynamicResource UiFont11}"
-                                                   TextWrapping="Wrap"
+                            <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*,Auto,*">
+                                <Border Grid.Row="0"
+                                        Padding="10,8"
+                                        BorderBrush="{DynamicResource WpBorderBrush}"
+                                        BorderThickness="0,0,0,1">
+                                    <Grid ColumnDefinitions="Auto,*">
+                                        <TextBlock Text="Changes"
+                                                   FontSize="{DynamicResource UiFont13}"
+                                                   FontWeight="SemiBold"
                                                    VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="1"
-                                                   Text="{Binding ActiveTab.SubjectLengthText}"
-                                                   Foreground="{Binding ActiveTab.SubjectLengthBrush}"
-                                                   FontSize="{DynamicResource UiFont11}"
-                                                   VerticalAlignment="Center" />
+                                                   Text="{Binding ActiveTab.RepoPath}"
+                                                   Classes="muted"
+                                                   FontSize="{DynamicResource UiFont12}"
+                                                   Margin="10,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
                                     </Grid>
-                                </StackPanel>
-                                <Grid Grid.Row="6" ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,0">
-                                    <CheckBox Content="Amend"
-                                              IsChecked="{Binding ActiveTab.Amend, Mode=TwoWay}"
-                                              FontSize="{DynamicResource UiFont12}"
-                                              MinHeight="0" />
-                                    <Button Grid.Column="2"
-                                            Content="{Binding ActiveTab.CommitButtonText}"
-                                            IsEnabled="{Binding ActiveTab.CanCommit}"
-                                            Click="OnCommitClick"
-                                            Padding="10,4"
+                                </Border>
+                                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="10,8,10,4">
+                                    <TextBlock Text="{Binding ActiveTab.StagedHeader}"
+                                               Classes="sh"
+                                               VerticalAlignment="Center" />
+                                    <Button Grid.Column="1"
+                                            Classes="flat"
+                                            Content="Unstage all"
+                                            Click="OnUnstageAllClick"
+                                            Padding="2,8"
                                             FontSize="{DynamicResource UiFont12}" />
+                                </Grid>
+                                <Grid Grid.Row="2">
+                                    <ListBox Classes="flat"
+                                             ItemsSource="{Binding ActiveTab.StagedChanges}"
+                                             SelectedItem="{Binding ActiveTab.SelectedChange, Mode=TwoWay}"
+                                             ContextRequested="OnChangeFileContextRequested"
+                                             Background="Transparent">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:FileChangeItem">
+                                                <Grid ColumnDefinitions="Auto,16,*">
+                                                    <CheckBox IsChecked="True"
+                                                              Click="OnChangeToggleStageClick"
+                                                              Margin="0,0,4,0"
+                                                              MinHeight="0"
+                                                              VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding StatusText}"
+                                                               Classes="mono"
+                                                               Classes.statusA="{Binding IsAdded}"
+                                                               Classes.statusM="{Binding IsModified}"
+                                                               Classes.statusD="{Binding IsDeleted}"
+                                                               Classes.statusR="{Binding IsRenamed}"
+                                                               FontWeight="Bold"
+                                                               VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{Binding Path}"
+                                                               FontSize="{DynamicResource UiFont12}"
+                                                               VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <TextBlock Text="Empty — check files below"
+                                               IsVisible="{Binding ActiveTab.IsStagedEmpty}"
+                                               Classes="muted"
+                                               FontSize="{DynamicResource UiFont12}"
+                                               Margin="16,4,16,8"
+                                               VerticalAlignment="Top" />
+                                </Grid>
+                                <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="10,12,10,4">
+                                    <TextBlock Text="{Binding ActiveTab.UnstagedHeader}"
+                                               Classes="sh"
+                                               VerticalAlignment="Center" />
+                                    <Button Grid.Column="1"
+                                            Classes="flat"
+                                            Content="Stage all"
+                                            Click="OnStageAllClick"
+                                            Padding="2,8"
+                                            FontSize="{DynamicResource UiFont12}" />
+                                </Grid>
+                                <Grid Grid.Row="4">
+                                    <ListBox Classes="flat"
+                                             ItemsSource="{Binding ActiveTab.UnstagedChanges}"
+                                             SelectedItem="{Binding ActiveTab.SelectedChange, Mode=TwoWay}"
+                                             ContextRequested="OnChangeFileContextRequested"
+                                             Background="Transparent">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:FileChangeItem">
+                                                <Grid ColumnDefinitions="Auto,16,*">
+                                                    <CheckBox IsChecked="False"
+                                                              Click="OnChangeToggleStageClick"
+                                                              Margin="0,0,4,0"
+                                                              MinHeight="0"
+                                                              VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding StatusText}"
+                                                               Classes="mono"
+                                                               Classes.statusA="{Binding IsAdded}"
+                                                               Classes.statusM="{Binding IsModified}"
+                                                               Classes.statusD="{Binding IsDeleted}"
+                                                               Classes.statusR="{Binding IsRenamed}"
+                                                               FontWeight="Bold"
+                                                               VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{Binding Path}"
+                                                               FontSize="{DynamicResource UiFont12}"
+                                                               VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <TextBlock Text="Working copy is clean"
+                                               IsVisible="{Binding ActiveTab.IsWorkingCopyClean}"
+                                               Classes="muted"
+                                               FontSize="{DynamicResource UiFont12}"
+                                               Margin="16,24,16,24"
+                                               VerticalAlignment="Top" />
                                 </Grid>
                             </Grid>
                             <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
-                            <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*">
-                                <TextBlock Grid.Row="0"
-                                           Text="{Binding ActiveTab.ChangesDiffHeader}"
-                                           Padding="10,6"
-                                           FontSize="{DynamicResource UiFont12}"
-                                           Foreground="{DynamicResource WpMutedBrush}" />
-                                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" MaxHeight="70" Margin="10,0,10,4">
+                            <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*,Auto">
+                                <Border Grid.Row="0"
+                                        Padding="12,6"
+                                        BorderBrush="{DynamicResource WpBorderBrush}"
+                                        BorderThickness="0,0,0,1">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{Binding ActiveTab.ChangesDiffHeader}"
+                                                   Classes="mono muted"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <StackPanel Grid.Column="1"
+                                                    Orientation="Horizontal"
+                                                    Spacing="6"
+                                                    Margin="8,0,0,0">
+                                            <Button Classes="outline"
+                                                    Content="{Binding ActiveTab.SelectedChangeActionLabel}"
+                                                    Click="OnStageSelectedChangeClick"
+                                                    IsEnabled="{Binding ActiveTab.HasSelectedChange}" />
+                                            <Button Classes="outline"
+                                                    Content="Discard"
+                                                    Click="OnDiscardChangeClick"
+                                                    IsEnabled="{Binding ActiveTab.HasSelectedChange}" />
+                                            <Button Classes="outline"
+                                                    Content="Update submodules"
+                                                    Click="OnUpdateSubmodulesClick"
+                                                    IsVisible="{Binding ActiveTab.HasSubmoduleChanges}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" MaxHeight="70" Margin="10,6,10,4">
                                     <StackPanel Spacing="4">
                                         <ItemsControl ItemsSource="{Binding ActiveTab.WorkingDiffHunks}">
                                             <ItemsControl.ItemsPanel>
@@ -1633,8 +1692,8 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:HunkItem">
                                                     <StackPanel Orientation="Horizontal" Margin="0,0,6,4" Spacing="2">
-                                                        <Button Content="{Binding Label}" Click="OnStageHunkClick" Padding="6,2" FontSize="{DynamicResource UiFont11}" MinHeight="0" />
-                                                        <Button Content="Discard hunk" Click="OnDiscardHunkClick" Padding="6,2" FontSize="{DynamicResource UiFont11}" MinHeight="0" />
+                                                        <Button Classes="outline" Content="{Binding Label}" Click="OnStageHunkClick" />
+                                                        <Button Classes="outline" Content="Discard hunk" Click="OnDiscardHunkClick" />
                                                     </StackPanel>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -1654,7 +1713,9 @@
                                                         </ItemsControl.ItemTemplate>
                                                     </ItemsControl>
                                                 </ScrollViewer>
-                                                <Button Content="{Binding ActiveTab.PartialStagingActionLabel}" Click="OnApplySelectedLinesClick" Padding="8,2" FontSize="{DynamicResource UiFont11}" MinHeight="0" />
+                                                <Button Classes="outline"
+                                                        Content="{Binding ActiveTab.PartialStagingActionLabel}"
+                                                        Click="OnApplySelectedLinesClick" />
                                             </StackPanel>
                                         </Expander>
                                     </StackPanel>
@@ -1663,6 +1724,54 @@
                                                            Lines="{Binding ActiveTab.ChangesDiffLines}"
                                                            DiffTypeface="{Binding DiffTypefaceValue}"
                                                            DiffFontSize="{Binding DiffFontSelection.Size}" />
+                                <Border Grid.Row="3"
+                                        Background="{DynamicResource WpPaneBrush}"
+                                        BorderBrush="{DynamicResource WpBorderBrush}"
+                                        BorderThickness="0,1,0,0"
+                                        Padding="12,10">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel Grid.Column="0" Spacing="4">
+                                            <TextBlock Text="Commit message"
+                                                       Classes="muted"
+                                                       FontSize="{DynamicResource UiFont12}" />
+                                            <TextBox x:Name="CommitMessageBox"
+                                                     Text="{Binding ActiveTab.CommitMessage, Mode=TwoWay}"
+                                                     AcceptsReturn="True"
+                                                     Height="70"
+                                                     PlaceholderText="Subject: ..."
+                                                     FontSize="{DynamicResource UiFont12}"
+                                                     KeyDown="OnCommitMessageKeyDown" />
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{Binding ActiveTab.AmendWarning}"
+                                                           Foreground="{DynamicResource WpWarnBrush}"
+                                                           FontSize="{DynamicResource UiFont12}"
+                                                           TextWrapping="Wrap"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding ActiveTab.SubjectLengthText}"
+                                                           Foreground="{Binding ActiveTab.SubjectLengthBrush}"
+                                                           FontSize="{DynamicResource UiFont12}"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1"
+                                                    Margin="12,0,0,0"
+                                                    Spacing="8"
+                                                    VerticalAlignment="Bottom"
+                                                    HorizontalAlignment="Right">
+                                            <CheckBox Content="Amend"
+                                                      IsChecked="{Binding ActiveTab.Amend, Mode=TwoWay}"
+                                                      FontSize="{DynamicResource UiFont12}"
+                                                      MinHeight="0"
+                                                      HorizontalAlignment="Right" />
+                                            <Button Classes="primary"
+                                                    Content="{Binding ActiveTab.CommitButtonText}"
+                                                    IsEnabled="{Binding ActiveTab.CanCommit}"
+                                                    Click="OnCommitClick"
+                                                    HorizontalAlignment="Right" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
                             </Grid>
                         </Grid>
                     </Grid>
@@ -1731,6 +1840,7 @@
                                                            DiffFontSize="{Binding DiffFontSelection.Size}" />
                             </Grid>
                         </Grid>
+                    </Grid>
                     </Grid>
                 </Grid>
 
