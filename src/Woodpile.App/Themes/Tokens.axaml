@@ -1,0 +1,53 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="WpBgBrush" Color="#F3F3F3" />
+            <SolidColorBrush x:Key="WpPaneBrush" Color="#F9F9F9" />
+            <SolidColorBrush x:Key="WpCardBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="WpTextBrush" Color="#1B1B1B" />
+            <SolidColorBrush x:Key="WpMutedBrush" Color="#5C5C5C" />
+            <SolidColorBrush x:Key="WpBorderBrush" Color="#E0E0E0" />
+            <SolidColorBrush x:Key="WpHoverBrush" Color="#EDEDED" />
+            <SolidColorBrush x:Key="WpSelBrush" Color="#DCEBFA" />
+            <SolidColorBrush x:Key="WpSelTextBrush" Color="#1B1B1B" />
+            <SolidColorBrush x:Key="WpAddBgBrush" Color="#E3F4E6" />
+            <SolidColorBrush x:Key="WpDelBgBrush" Color="#FBE7E8" />
+            <SolidColorBrush x:Key="WpHunkBrush" Color="#EEF1F6" />
+            <SolidColorBrush x:Key="WpOkBrush" Color="#0F7B0F" />
+            <SolidColorBrush x:Key="WpWarnBrush" Color="#8A5300" />
+            <SolidColorBrush x:Key="WpDangerBrush" Color="#C42B1C" />
+            <SolidColorBrush x:Key="WpWtBgBrush" Color="#EEE6FA" />
+            <SolidColorBrush x:Key="WpLane0Brush" Color="#005FB8" />
+            <SolidColorBrush x:Key="WpLane1Brush" Color="#C15700" />
+            <SolidColorBrush x:Key="WpLane2Brush" Color="#7A4FB5" />
+            <SolidColorBrush x:Key="WpLane3Brush" Color="#0F7B0F" />
+            <SolidColorBrush x:Key="WpLane4Brush" Color="#0E7C86" />
+            <SolidColorBrush x:Key="WpLane5Brush" Color="#B4267A" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="WpBgBrush" Color="#1F1F1F" />
+            <SolidColorBrush x:Key="WpPaneBrush" Color="#262626" />
+            <SolidColorBrush x:Key="WpCardBrush" Color="#2B2B2B" />
+            <SolidColorBrush x:Key="WpTextBrush" Color="#F3F3F3" />
+            <SolidColorBrush x:Key="WpMutedBrush" Color="#B4B4B4" />
+            <SolidColorBrush x:Key="WpBorderBrush" Color="#3B3B3B" />
+            <SolidColorBrush x:Key="WpHoverBrush" Color="#353535" />
+            <SolidColorBrush x:Key="WpSelBrush" Color="#0E3A5C" />
+            <SolidColorBrush x:Key="WpSelTextBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="WpAddBgBrush" Color="#183A25" />
+            <SolidColorBrush x:Key="WpDelBgBrush" Color="#47201F" />
+            <SolidColorBrush x:Key="WpHunkBrush" Color="#2F3642" />
+            <SolidColorBrush x:Key="WpOkBrush" Color="#6CCB5F" />
+            <SolidColorBrush x:Key="WpWarnBrush" Color="#FCE100" />
+            <SolidColorBrush x:Key="WpDangerBrush" Color="#FF99A4" />
+            <SolidColorBrush x:Key="WpWtBgBrush" Color="#3C2F55" />
+            <SolidColorBrush x:Key="WpLane0Brush" Color="#60CDFF" />
+            <SolidColorBrush x:Key="WpLane1Brush" Color="#FF9A4D" />
+            <SolidColorBrush x:Key="WpLane2Brush" Color="#B9A3F5" />
+            <SolidColorBrush x:Key="WpLane3Brush" Color="#6CCB5F" />
+            <SolidColorBrush x:Key="WpLane4Brush" Color="#4CC2D0" />
+            <SolidColorBrush x:Key="WpLane5Brush" Color="#F27DB8" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>
