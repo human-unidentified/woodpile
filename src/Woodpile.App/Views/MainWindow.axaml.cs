@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -1006,6 +1007,11 @@ public sealed partial class MainWindow : Window
 
     private async void OnShowCurrentBranchClick(object? sender, RoutedEventArgs e)
     {
+        if (sender is ToggleButton toggle)
+        {
+            toggle.IsChecked = true;
+        }
+
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
             await tab.SetHistoryScopeAsync(false);
@@ -1014,6 +1020,11 @@ public sealed partial class MainWindow : Window
 
     private async void OnShowAllBranchesClick(object? sender, RoutedEventArgs e)
     {
+        if (sender is ToggleButton toggle)
+        {
+            toggle.IsChecked = true;
+        }
+
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
             await tab.SetHistoryScopeAsync(true);

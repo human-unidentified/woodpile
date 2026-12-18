@@ -174,7 +174,14 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public string RepoPath => Session.RepoPath;
 
-    public bool ShowAllBranches { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAllBranches))]
+    [NotifyPropertyChangedFor(nameof(IsCurrentBranchScope))]
+    private bool _showAllBranches;
+
+    public bool IsAllBranches => ShowAllBranches;
+
+    public bool IsCurrentBranchScope => !ShowAllBranches;
 
     public Task SetHistoryScopeAsync(bool showAllBranches)
     {
@@ -410,6 +417,12 @@ public partial class RepoTabViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _historySummary = "Loading history...";
+
+    public bool IsHistoryEmpty => HistorySummary is not "Loading history..." && HistoryItems is not { Count: > 0 };
+
+    partial void OnHistorySummaryChanged(string value) => OnPropertyChanged(nameof(IsHistoryEmpty));
+
+    partial void OnHistoryItemsChanged(System.Collections.IList? value) => OnPropertyChanged(nameof(IsHistoryEmpty));
 
     [ObservableProperty]
     private string _searchText = string.Empty;

@@ -31,7 +31,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="HistoryRowSingleTemplate" x:DataType="vm:HistoryRow">
-            <Grid Height="26">
+            <Grid Height="28">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{Binding Columns.GraphWidth}" />
                     <ColumnDefinition Width="*" />
@@ -71,6 +71,7 @@
                            Text="{Binding Author}"
                            FontSize="{DynamicResource UiFont12}"
                            VerticalAlignment="Center"
+                           Foreground="{DynamicResource WpMutedBrush}"
                            TextTrimming="CharacterEllipsis" />
                 <TextBlock Grid.Column="3"
                            Text="{Binding Date}"
@@ -79,14 +80,19 @@
                            Foreground="{DynamicResource WpMutedBrush}" />
                 <TextBlock Grid.Column="4"
                            Text="{Binding ShortSha}"
-                           FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
-                           FontSize="{DynamicResource UiFont12}"
-                           VerticalAlignment="Center" />
+                           Classes="mono"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource WpMutedBrush}" />
+                <Border Grid.Column="1"
+                        Grid.ColumnSpan="4"
+                        Height="1"
+                        VerticalAlignment="Bottom"
+                        Background="{DynamicResource WpBorderBrush}" />
             </Grid>
         </DataTemplate>
 
         <DataTemplate x:Key="HistoryRowCompactTemplate" x:DataType="vm:HistoryRow">
-            <Grid ColumnDefinitions="96,*" Height="42">
+            <Grid ColumnDefinitions="96,*" Height="48">
                 <controls:CommitGraphControl Grid.Column="0"
                                              Graph="{Binding Graph}"
                                              IsHead="{Binding IsHead}" />
@@ -117,11 +123,16 @@
                         <TextBlock Text="{Binding Author}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource WpMutedBrush}" />
                         <TextBlock Text="{Binding Date}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource WpMutedBrush}" />
                         <TextBlock Text="{Binding ShortSha}"
-                                   FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
+                                   Classes="mono"
                                    FontSize="{DynamicResource UiFont11}"
                                    Foreground="{DynamicResource WpMutedBrush}" />
                     </StackPanel>
                 </StackPanel>
+                <Border Grid.Column="1"
+                        Grid.ColumnSpan="2"
+                        Height="1"
+                        VerticalAlignment="Bottom"
+                        Background="{DynamicResource WpBorderBrush}" />
             </Grid>
         </DataTemplate>
     </Window.Resources>
@@ -1166,36 +1177,77 @@
 
                     <!-- Main content -->
                     <Grid x:Name="MainContentGrid" Grid.Column="2" RowDefinitions="*,Auto,220">
-                        <Grid x:Name="HistoryGrid" RowDefinitions="Auto,Auto,Auto,*" Margin="12,12,12,8">
-                            <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBlock Text="History" FontSize="{DynamicResource UiFont14}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    <Button Content="Current branch" Click="OnShowCurrentBranchClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
-                                    <Button Content="All branches" Click="OnShowAllBranchesClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1"
-                                            Orientation="Horizontal"
-                                            Margin="0,0,12,0"
-                                            Spacing="4">
-                                    <TextBox x:Name="SearchBox"
-                                             Width="260"
-                                             PlaceholderText="Search: text, sha, author:, msg:, file:"
-                                             Text="{Binding ActiveTab.SearchText, Mode=TwoWay}"
-                                             KeyDown="OnSearchBoxKeyDown"
-                                             FontSize="{DynamicResource UiFont12}" />
-                                    <Button Content="Search via git"
-                                            Click="OnSearchViaGitClick"
-                                            IsVisible="{Binding ActiveTab.IsFileSearch}"
-                                            Padding="8,4"
-                                            FontSize="{DynamicResource UiFont11}"
-                                            ToolTip.Tip="Search file names through git (slow fallback)" />
-                                </StackPanel>
-                                <TextBlock Grid.Column="2"
-                                           Text="{Binding ActiveTab.HistorySummary}"
-                                           FontSize="{DynamicResource UiFont12}"
-                                           VerticalAlignment="Center"
-                                           Foreground="{DynamicResource WpMutedBrush}" />
-                            </Grid>
+                        <Grid x:Name="HistoryGrid"
+                              RowDefinitions="Auto,Auto,Auto,*"
+                              Background="{DynamicResource WpCardBrush}">
+                            <Border Padding="10,6"
+                                    BorderBrush="{DynamicResource WpBorderBrush}"
+                                    BorderThickness="0,0,0,1">
+                                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                                    <TextBlock Text="History"
+                                               FontSize="{DynamicResource UiFont13}"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center" />
+                                    <Border Grid.Column="1"
+                                            Classes="seg"
+                                            Margin="10,0,0,0"
+                                            VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="2">
+                                            <ToggleButton Classes="seg"
+                                                          Content="Current branch"
+                                                          IsChecked="{Binding ActiveTab.IsCurrentBranchScope, Mode=OneWay}"
+                                                          Click="OnShowCurrentBranchClick" />
+                                            <ToggleButton Classes="seg"
+                                                          Content="All branches"
+                                                          IsChecked="{Binding ActiveTab.IsAllBranches, Mode=OneWay}"
+                                                          Click="OnShowAllBranchesClick" />
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding ActiveTab.HistorySummary}"
+                                               Classes="muted"
+                                               FontSize="{DynamicResource UiFont12}"
+                                               Margin="10,0,0,0"
+                                               VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="4"
+                                                Orientation="Horizontal"
+                                                Spacing="6"
+                                                VerticalAlignment="Center">
+                                        <Border Width="260"
+                                                Height="30"
+                                                Background="{DynamicResource WpBgBrush}"
+                                                BorderBrush="{DynamicResource WpBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="6"
+                                                Padding="8,0">
+                                            <Grid ColumnDefinitions="Auto,*">
+                                                <controls:StrokeIcon Data="{StaticResource IconSearch}"
+                                                                     Size="14"
+                                                                     StrokeThickness="1.4"
+                                                                     Foreground="{DynamicResource WpMutedBrush}"
+                                                                     VerticalAlignment="Center" />
+                                                <TextBox x:Name="SearchBox"
+                                                         Grid.Column="1"
+                                                         Margin="6,0,0,0"
+                                                         PlaceholderText="Search: text, sha, author:, msg:, file:"
+                                                         Text="{Binding ActiveTab.SearchText, Mode=TwoWay}"
+                                                         KeyDown="OnSearchBoxKeyDown"
+                                                         FontSize="{DynamicResource UiFont12}"
+                                                         BorderThickness="0"
+                                                         Background="Transparent"
+                                                         MinHeight="0"
+                                                         Padding="0"
+                                                         VerticalContentAlignment="Center" />
+                                            </Grid>
+                                        </Border>
+                                        <Button Classes="outline"
+                                                Content="Search via git"
+                                                Click="OnSearchViaGitClick"
+                                                IsVisible="{Binding ActiveTab.IsFileSearch}"
+                                                ToolTip.Tip="Search file names through git (slow fallback)" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
 
                             <Border Grid.Row="1"
                                     Background="{DynamicResource WpHunkBrush}"
@@ -1203,7 +1255,7 @@
                                     BorderThickness="1"
                                     CornerRadius="4"
                                     Padding="8"
-                                    Margin="0,0,0,8"
+                                    Margin="10,8"
                                     IsVisible="{Binding ActiveTab.HasOperationBanner}">
                                 <StackPanel Spacing="6">
                                     <Grid ColumnDefinitions="*,Auto,Auto">
@@ -1234,7 +1286,7 @@
                             </Border>
 
                             <Border Grid.Row="2"
-                                    Padding="8,4"
+                                    Padding="0"
                                     BorderBrush="{DynamicResource WpBorderBrush}"
                                     BorderThickness="0,0,0,1">
                                 <Grid x:Name="HistoryHeaderGrid" LayoutUpdated="OnHistoryHeaderLayoutUpdated">
@@ -1249,20 +1301,21 @@
                                         <ColumnDefinition Width="4" />
                                         <ColumnDefinition Width="80" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="Graph" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
+                                    <TextBlock Grid.Column="0" Text="Graph" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                     <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
-                                    <TextBlock Grid.Column="2" Text="Description" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
+                                    <TextBlock Grid.Column="2" Text="Description" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                     <GridSplitter Grid.Column="3" Width="4" ResizeDirection="Columns" Background="Transparent" />
-                                    <TextBlock Grid.Column="4" Text="Author" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
+                                    <TextBlock Grid.Column="4" Text="Author" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                     <GridSplitter Grid.Column="5" Width="4" ResizeDirection="Columns" Background="Transparent" />
-                                    <TextBlock Grid.Column="6" Text="Date" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
+                                    <TextBlock Grid.Column="6" Text="Date" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                     <GridSplitter Grid.Column="7" Width="4" ResizeDirection="Columns" Background="Transparent" />
-                                    <TextBlock Grid.Column="8" Text="Commit" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
+                                    <TextBlock Grid.Column="8" Text="Commit" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                 </Grid>
                             </Border>
 
                             <ListBox x:Name="HistoryList"
                                      Grid.Row="3"
+                                     Classes="flat"
                                      ContextRequested="OnHistoryContextRequested"
                                      ItemsSource="{Binding ActiveTab.HistoryItems}"
                                      SelectedItem="{Binding ActiveTab.SelectedCommit, Mode=TwoWay}"
@@ -1271,19 +1324,20 @@
                                      DoubleTapped="OnHistoryListDoubleTapped"
                                      Background="Transparent"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                                <ListBox.Styles>
-                                    <Style Selector="ListBoxItem">
-                                        <Setter Property="Padding" Value="8,0" />
-                                        <Setter Property="Margin" Value="0" />
-                                        <Setter Property="MinHeight" Value="0" />
-                                    </Style>
-                                </ListBox.Styles>
                                 <ListBox.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <VirtualizingStackPanel />
                                     </ItemsPanelTemplate>
                                 </ListBox.ItemsPanel>
                             </ListBox>
+                            <TextBlock Grid.Row="3"
+                                       Text="Nothing found. Try All branches or another query."
+                                       IsVisible="{Binding ActiveTab.IsHistoryEmpty}"
+                                       Foreground="{DynamicResource WpMutedBrush}"
+                                       FontSize="{DynamicResource UiFont12}"
+                                       Margin="24"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Top" />
                         </Grid>
 
                         <GridSplitter x:Name="HistoryDetailsSplitter"

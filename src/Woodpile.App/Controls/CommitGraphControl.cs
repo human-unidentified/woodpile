@@ -14,9 +14,9 @@ public sealed class CommitGraphControl : Control
     public static readonly StyledProperty<bool> IsHeadProperty =
         AvaloniaProperty.Register<CommitGraphControl, bool>(nameof(IsHead));
 
-    private const double FirstLaneX = 18.0;
-    private const double LaneSpacing = 18.0;
-    private const double CircleRadius = 4.0;
+    private const double FirstLaneX = 12.0;
+    private const double LaneSpacing = 14.0;
+    private const double CircleRadius = 5.0;
     private const int LaneCount = 6;
 
     private readonly IBrush[] _laneBrushes = new IBrush[LaneCount];
@@ -119,15 +119,9 @@ public sealed class CommitGraphControl : Control
 
         if (IsVisibleLane(commitLane))
         {
-            var brush = _laneBrushes[LaneColor(commitLane)];
-            if (IsHead)
-            {
-                context.DrawEllipse(_headBackground, _lanePens[LaneColor(commitLane)], commitPoint, CircleRadius, CircleRadius);
-            }
-            else
-            {
-                context.DrawEllipse(brush, null, commitPoint, CircleRadius, CircleRadius);
-            }
+            var lane = LaneColor(commitLane);
+            var fill = IsHead ? _headBackground : _laneBrushes[lane];
+            context.DrawEllipse(fill, _lanePens[lane], commitPoint, CircleRadius, CircleRadius);
         }
     }
 
