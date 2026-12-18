@@ -1,3 +1,4 @@
+using Woodpile.Core.Git;
 using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
 using Woodpile.Core.Tests.Fixtures;
@@ -87,5 +88,77 @@ public sealed class RepoSessionTests
         var missing = Path.Combine(repo.RepoPath, "does-not-exist");
 
         await Assert.ThrowsAsync<DirectoryNotFoundException>(() => RepoSession.OpenAsync(repo.Runner, missing));
+    }
+
+    [Fact]
+    public async Task RunMutatingAsync_SerializesConcurrentOperations()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("base.txt", "base");
+        repo.Commit("Base commit");
+        repo.WriteFile("a.txt", "a");
+        repo.WriteFile("b.txt", "b");
+        var log = new MemoryGitLog();
+        var runner = new GitRunner(repo.Runner.ExecutablePath, log);
+        var session = await RepoSession.OpenAsync(runner, repo.RepoPath);
+        var active = 0;
+        var maxActive = 0;
+
+        async Task MutateAsync(string path)
+        {
+            await session.RunMutatingAsync(async token =>
+            {
+                var current = Interlocked.Increment(ref active);
+                if (current > maxActive)
+                {
+                    maxActive = current;
+                }
+
+                try
+                {
+                    await new IndexOps(runner).StageAsync(repo.RepoPath, [path], token);
+                    await Task.Delay(50, token);
+                }
+                finally
+                {
+                    Interlocked.Decrement(ref active);
+                }
+            });
+        }
+
+        await Task.WhenAll(MutateAsync("a.txt"), MutateAsync("b.txt"));
+
+        Assert.Equal(1, maxActive);
+        var stageEntries = log.Entries
+            .Where(entry => entry.Arguments.Contains("add"))
+            .ToList();
+        Assert.Equal(2, stageEntries.Count);
+        Assert.Contains("a.txt", stageEntries[0].Arguments);
+        Assert.Contains("b.txt", stageEntries[1].Arguments);
+    }
+
+    [Fact]
+    public async Task TryRunMutatingAsync_ReturnsFalseWhileBusy()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = session.RunMutatingAsync(async _ =>
+        {
+            started.SetResult();
+            await release.Task;
+        });
+
+        await started.Task;
+        var skipped = await session.TryRunMutatingAsync(_ => Task.CompletedTask);
+        release.SetResult();
+        await first;
+        var ran = await session.TryRunMutatingAsync(_ => Task.CompletedTask);
+
+        Assert.False(skipped);
+        Assert.True(ran);
     }
 }

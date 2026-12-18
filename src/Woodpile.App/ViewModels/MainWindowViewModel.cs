@@ -17,6 +17,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private readonly SettingsStore _settingsStore;
     private readonly FileLog? _fileLog;
+    private readonly Dictionary<string, SemaphoreSlim> _mutatingGates = new(
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     private readonly List<CommandLogItem> _allCommands = [];
     private GitRunner? _gitRunner;
     private bool _suppressSave;
@@ -706,7 +708,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var tabRunner = _fileLog is null
                 ? runner
                 : new GitRunner(runner.ExecutablePath, new TabGitLog(_fileLog, string.IsNullOrEmpty(tabFolder) ? fullPath : tabFolder));
-            var session = await RepoSession.OpenAsync(tabRunner, fullPath);
+            var session = await RepoSession.OpenAsync(tabRunner, fullPath, mutatingGateFactory: GetOrCreateMutatingGate);
             var tab = new RepoTabViewModel(session)
             {
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
@@ -771,6 +773,18 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private static Task RefreshTabInfoAsync(RepoTabViewModel tab) => tab.RefreshInfoAsync();
 
+    private SemaphoreSlim GetOrCreateMutatingGate(string commonDir)
+    {
+        var key = Path.GetFullPath(commonDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (!_mutatingGates.TryGetValue(key, out var gate))
+        {
+            gate = new SemaphoreSlim(1, 1);
+            _mutatingGates[key] = gate;
+        }
+
+        return gate;
+    }
+
     public async Task<string?> CreateBranchAsync(
         RepoTabViewModel tab,
         string branchName,
@@ -779,14 +793,17 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         try
         {
-            var operations = new BranchOps(tab.Session.Runner);
-            await operations.CreateAsync(tab.RepoPath, branchName, startPoint);
-            if (checkout)
+            await tab.RunMutatingAsync(async token =>
             {
-                await operations.CheckoutAsync(tab.RepoPath, branchName);
-            }
+                var operations = new BranchOps(tab.Session.Runner);
+                await operations.CreateAsync(tab.RepoPath, branchName, startPoint, token);
+                if (checkout)
+                {
+                    await operations.CheckoutAsync(tab.RepoPath, branchName, token);
+                }
 
-            await RefreshTabInfoAsync(tab);
+                await RefreshTabInfoAsync(tab);
+            }, CancellationToken.None);
             tab.CancelHistoryLoad();
             _ = tab.LoadHistoryAsync();
             StatusMessage = DefaultStatusMessage;
@@ -803,9 +820,12 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         try
         {
-            var operations = new BranchOps(tab.Session.Runner);
-            await operations.CheckoutAsync(tab.RepoPath, branchName);
-            await RefreshTabInfoAsync(tab);
+            await tab.RunMutatingAsync(async token =>
+            {
+                var operations = new BranchOps(tab.Session.Runner);
+                await operations.CheckoutAsync(tab.RepoPath, branchName, token);
+                await RefreshTabInfoAsync(tab);
+            }, CancellationToken.None);
             tab.CancelHistoryLoad();
             _ = tab.LoadHistoryAsync();
             StatusMessage = DefaultStatusMessage;

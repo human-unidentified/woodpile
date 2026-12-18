@@ -1244,11 +1244,14 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            await operations.WriteMetadataAsync(item.Path, result);
-            if (!string.IsNullOrEmpty(item.BranchName))
+            await tab.RunMutatingAsync(async token =>
             {
-                await operations.SetBranchDescriptionAsync(item.Path, item.BranchName, result.Task);
-            }
+                await operations.WriteMetadataAsync(item.Path, result, token);
+                if (!string.IsNullOrEmpty(item.BranchName))
+                {
+                    await operations.SetBranchDescriptionAsync(item.Path, item.BranchName, result.Task, token);
+                }
+            }, CancellationToken.None);
 
             await tab.RefreshInfoAsync();
             tab.CancelHistoryLoad();
@@ -1336,11 +1339,14 @@ public sealed partial class MainWindow : Window
 
             sourceTab.StopWorktreeMonitor(item.Path);
             viewModel.CloseTabsForPath(item.Path);
-            await operations.RemoveAsync(mainPath, item.Path, request.Force, token, output);
-            if (request.DeleteBranch && !string.IsNullOrWhiteSpace(item.BranchName))
+            await sourceTab.RunMutatingAsync(async queuedToken =>
             {
-                await new BranchOps(sourceTab.Session.Runner).DeleteAsync(mainPath, item.BranchName, force: false, token, output);
-            }
+                await operations.RemoveAsync(mainPath, item.Path, request.Force, queuedToken, output);
+                if (request.DeleteBranch && !string.IsNullOrWhiteSpace(item.BranchName))
+                {
+                    await new BranchOps(sourceTab.Session.Runner).DeleteAsync(mainPath, item.BranchName, force: false, queuedToken, output);
+                }
+            }, token);
 
             var remainingTabs = viewModel.Tabs
                 .Where(tab => PathsEqual(tab.Session.CommonDir, sourceTab.Session.CommonDir)
@@ -2132,15 +2138,18 @@ public sealed partial class MainWindow : Window
                 $"Creating worktree at {worktreePath}",
                 async token =>
                 {
-                    await operations.AddAsync(
-                        tab.RepoPath,
-                        request.BranchName,
-                        worktreePath,
-                        request.BasePoint,
-                        request.ExistingBranch,
-                        token,
-                        text => progress?.Append(text));
-                    created = true;
+                    await tab.RunMutatingAsync(async queuedToken =>
+                    {
+                        await operations.AddAsync(
+                            tab.RepoPath,
+                            request.BranchName,
+                            worktreePath,
+                            request.BasePoint,
+                            request.ExistingBranch,
+                            queuedToken,
+                            text => progress?.Append(text));
+                        created = true;
+                    }, token);
                 },
                 Optional: false),
         };
@@ -2149,8 +2158,11 @@ public sealed partial class MainWindow : Window
         {
             steps.Add(new WorktreeStep(
                 "Initializing submodules",
-                token => new SubmoduleOps(tab.Session.Runner)
-                    .UpdateAsync(worktreePath, token, text => progress?.Append(text)),
+                token => tab.RunMutatingAsync(async queuedToken =>
+                {
+                    await new SubmoduleOps(tab.Session.Runner)
+                        .UpdateAsync(worktreePath, queuedToken, text => progress?.Append(text));
+                }, token),
                 Optional: true));
         }
 
@@ -2164,11 +2176,14 @@ public sealed partial class MainWindow : Window
                     Task = request.Task,
                     CreatedAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                 };
-                await operations.WriteMetadataAsync(worktreePath, metadata, token);
-                if (!string.IsNullOrEmpty(request.Task))
+                await tab.RunMutatingAsync(async queuedToken =>
                 {
-                    await operations.SetBranchDescriptionAsync(worktreePath, request.BranchName, request.Task, token);
-                }
+                    await operations.WriteMetadataAsync(worktreePath, metadata, queuedToken);
+                    if (!string.IsNullOrEmpty(request.Task))
+                    {
+                        await operations.SetBranchDescriptionAsync(worktreePath, request.BranchName, request.Task, queuedToken);
+                    }
+                }, token);
             },
             Optional: true));
 

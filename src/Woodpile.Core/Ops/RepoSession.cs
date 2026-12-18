@@ -12,17 +12,20 @@ public sealed class RepoSession
     private readonly DiffParser _diffParser;
     private readonly WorktreeParser _worktreeParser;
     private readonly SubmoduleParser _submoduleParser;
+    private readonly SemaphoreSlim _mutatingGate;
 
     private RepoSession(
         string repoPath,
         string gitDir,
         string commonDir,
-        GitRunner runner)
+        GitRunner runner,
+        SemaphoreSlim mutatingGate)
     {
         RepoPath = repoPath;
         GitDir = gitDir;
         CommonDir = commonDir;
         Runner = runner;
+        _mutatingGate = mutatingGate;
         _logParser = new LogParser(runner);
         _refParser = new RefParser(runner);
         _statusParser = new StatusParser(runner);
@@ -44,7 +47,8 @@ public sealed class RepoSession
     public static async Task<RepoSession> OpenAsync(
         GitRunner runner,
         string path,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<string, SemaphoreSlim>? mutatingGateFactory = null)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
@@ -76,11 +80,65 @@ public sealed class RepoSession
         var gitDir = ResolvePath(fullPath, lines[0]);
         var commonDir = ResolvePath(fullPath, lines[1]);
         var repoPath = ResolvePath(fullPath, lines[2]);
+        var mutatingGate = mutatingGateFactory?.Invoke(commonDir) ?? new SemaphoreSlim(1, 1);
 
-        return new RepoSession(repoPath, gitDir, commonDir, runner);
+        return new RepoSession(repoPath, gitDir, commonDir, runner, mutatingGate);
     }
 
     public void NotifyChanged(RepoChangeKind kind) => Changed?.Invoke(this, kind);
+
+    public async Task<T> RunMutatingAsync<T>(
+        Func<CancellationToken, Task<T>> action,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        await _mutatingGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await action(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _mutatingGate.Release();
+        }
+    }
+
+    public async Task RunMutatingAsync(
+        Func<CancellationToken, Task> action,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        await _mutatingGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await action(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _mutatingGate.Release();
+        }
+    }
+
+    public async Task<bool> TryRunMutatingAsync(
+        Func<CancellationToken, Task> action,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (!await _mutatingGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        try
+        {
+            await action(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        finally
+        {
+            _mutatingGate.Release();
+        }
+    }
 
     public IAsyncEnumerable<Commit> ReadHistoryAsync(HistoryScope scope, CancellationToken cancellationToken = default) =>
         _logParser.ReadHistoryAsync(RepoPath, scope, cancellationToken);

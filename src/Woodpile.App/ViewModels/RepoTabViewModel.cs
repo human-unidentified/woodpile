@@ -95,7 +95,9 @@ public partial class RepoTabViewModel : ViewModelBase
 
         try
         {
-            await new RemoteOps(Session.Runner).FetchAsync(RepoPath, CancellationToken.None).ConfigureAwait(false);
+            await Session.TryRunMutatingAsync(
+                token => new RemoteOps(Session.Runner).FetchAsync(RepoPath, token),
+                CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
         {
@@ -1356,7 +1358,12 @@ public partial class RepoTabViewModel : ViewModelBase
     {
         try
         {
-            await new RewriteOps(Session.Runner).PruneOldBackupsAsync(RepoPath).ConfigureAwait(false);
+            await Session.RunMutatingAsync(
+                async token =>
+                {
+                    await new RewriteOps(Session.Runner).PruneOldBackupsAsync(RepoPath, cancellationToken: token);
+                },
+                CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
         {
@@ -1507,12 +1514,23 @@ public partial class RepoTabViewModel : ViewModelBase
             SelectedChange = null;
         }, cancellationToken);
 
+    public Task RunMutatingAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default) =>
+        Session.RunMutatingAsync(
+            token => Dispatcher.UIThread.InvokeAsync(async () =>
+            {
+                await action(token);
+            }),
+            cancellationToken);
+
     private async Task<string?> ExecuteIndexOperationAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
     {
         try
         {
-            await action(cancellationToken);
-            await RefreshInfoAsync(cancellationToken);
+            await RunMutatingAsync(async token =>
+            {
+                await action(token);
+                await RefreshInfoAsync(token);
+            }, cancellationToken);
             return null;
         }
         catch (OperationCanceledException)
@@ -1882,8 +1900,11 @@ public partial class RepoTabViewModel : ViewModelBase
     {
         try
         {
-            await action(cancellationToken);
-            await RefreshInfoAsync(cancellationToken);
+            await RunMutatingAsync(async token =>
+            {
+                await action(token);
+                await RefreshInfoAsync(token);
+            }, cancellationToken);
             CancelHistoryLoad();
             _ = LoadHistoryAsync();
             return null;
