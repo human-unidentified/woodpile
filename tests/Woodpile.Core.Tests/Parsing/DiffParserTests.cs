@@ -32,13 +32,38 @@ public sealed class DiffParserTests
         Assert.False(file.IsDeletedFile);
         var hunk = Assert.Single(file.Hunks);
         Assert.StartsWith("@@ -10,5 +10,6 @@", hunk.Header);
-        Assert.Equal(5, hunk.Lines.Count);
+        Assert.Equal(6, hunk.Lines.Count);
+        Assert.Equal(DiffLineKind.HunkHeader, hunk.Lines[0].Kind);
+        Assert.Equal(hunk.Header, hunk.Lines[0].Text);
 
-        Assert.Equal(new DiffLine(DiffLineKind.Context, 10, 10, "context line"), hunk.Lines[0]);
-        Assert.Equal(new DiffLine(DiffLineKind.Removed, 11, null, "old line"), hunk.Lines[1]);
-        Assert.Equal(new DiffLine(DiffLineKind.Added, null, 11, "new line"), hunk.Lines[2]);
-        Assert.Equal(new DiffLine(DiffLineKind.Added, null, 12, "another line"), hunk.Lines[3]);
-        Assert.Equal(new DiffLine(DiffLineKind.Context, 12, 13, "final context"), hunk.Lines[4]);
+        Assert.Equal(new DiffLine(DiffLineKind.Context, 10, 10, "context line"), hunk.Lines[1]);
+        Assert.Equal(new DiffLine(DiffLineKind.Removed, 11, null, "old line"), hunk.Lines[2]);
+        Assert.Equal(new DiffLine(DiffLineKind.Added, null, 11, "new line"), hunk.Lines[3]);
+        Assert.Equal(new DiffLine(DiffLineKind.Added, null, 12, "another line"), hunk.Lines[4]);
+        Assert.Equal(new DiffLine(DiffLineKind.Context, 12, 13, "final context"), hunk.Lines[5]);
+    }
+
+    [Fact]
+    public void Parse_HunkHeader_IsFirstLineOfEveryHunk()
+    {
+        const string patch = """
+            diff --git a/file.txt b/file.txt
+            --- a/file.txt
+            +++ b/file.txt
+            @@ -1,2 +1,2 @@
+            -old
+            +new
+            @@ -10 +10 @@
+            -a
+            +b
+            """;
+
+        var lines = Assert.Single(DiffParser.Parse(patch)).Hunks;
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(DiffLineKind.HunkHeader, lines[0].Lines[0].Kind);
+        Assert.Equal("@@ -1,2 +1,2 @@", lines[0].Lines[0].Text);
+        Assert.Equal(DiffLineKind.HunkHeader, lines[1].Lines[0].Kind);
+        Assert.Equal("@@ -10 +10 @@", lines[1].Lines[0].Text);
     }
 
     [Fact]
@@ -68,13 +93,13 @@ public sealed class DiffParserTests
         Assert.True(files[0].IsNewFile);
         Assert.Equal(string.Empty, files[0].OldPath);
         Assert.Equal("new file.txt", files[0].NewPath);
-        Assert.Equal(2, files[0].Hunks[0].Lines.Count);
-        Assert.Equal(1, files[0].Hunks[0].Lines[0].NewNo);
+        Assert.Equal(3, files[0].Hunks[0].Lines.Count);
+        Assert.Equal(1, files[0].Hunks[0].Lines[1].NewNo);
 
         Assert.True(files[1].IsDeletedFile);
         Assert.Equal("удалённый файл.txt", files[1].OldPath);
         Assert.Equal(string.Empty, files[1].NewPath);
-        Assert.Equal(1, files[1].Hunks[0].Lines[0].OldNo);
+        Assert.Equal(1, files[1].Hunks[0].Lines[1].OldNo);
     }
 
     [Fact]
@@ -98,7 +123,7 @@ public sealed class DiffParserTests
         Assert.True(file.IsRenamed);
         Assert.Equal("old name.txt", file.OldPath);
         Assert.Equal("new name.txt", file.NewPath);
-        Assert.Equal(2, file.Hunks[0].Lines.Count);
+        Assert.Equal(3, file.Hunks[0].Lines.Count);
     }
 
     [Fact]
@@ -132,9 +157,10 @@ public sealed class DiffParserTests
         var files = DiffParser.Parse(patch);
 
         var lines = Assert.Single(files).Hunks[0].Lines;
-        Assert.Equal(2, lines.Count);
-        Assert.Equal("old", lines[0].Text);
-        Assert.Equal("new", lines[1].Text);
+        Assert.Equal(3, lines.Count);
+        Assert.Equal(DiffLineKind.HunkHeader, lines[0].Kind);
+        Assert.Equal("old", lines[1].Text);
+        Assert.Equal("new", lines[2].Text);
     }
 
     [Fact]

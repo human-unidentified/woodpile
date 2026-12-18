@@ -82,6 +82,7 @@ public sealed class DiffViewControl : Decorator
         private IBrush _muted = Brushes.Gray;
         private IBrush _addedBackground = Brushes.Transparent;
         private IBrush _removedBackground = Brushes.Transparent;
+        private IBrush _hunkBackground = Brushes.Transparent;
         private Typeface _typeface = new(DefaultMonoFamily);
         private double _fontSize = 13.0;
         private double _rowHeight = 18.0;
@@ -110,8 +111,8 @@ public sealed class DiffViewControl : Decorator
             var size = Math.Clamp(fontSize is > 0 and < 100 ? fontSize : 13.0, 6.0, 48.0);
             _typeface = typeface ?? new Typeface(DefaultMonoFamily);
             _fontSize = size;
-            _rowHeight = Math.Max(10.0, Math.Ceiling(size * 1.38));
-            _gutterWidth = Math.Max(30.0, Math.Round(size * 3.7));
+            _rowHeight = Math.Max(10.0, Math.Ceiling(size * 1.55));
+            _gutterWidth = Math.Max(30.0, Math.Round(size * (40.0 / 12.0)));
             _textLeft = (_gutterWidth * 2) + 8.0;
             _textCache.Clear();
             InvalidateMeasure();
@@ -148,12 +149,14 @@ public sealed class DiffViewControl : Decorator
                 _muted = FindBrush("WpMutedBrush", Brushes.Gray);
                 _addedBackground = FindBrush("WpAddBgBrush", Brushes.Transparent);
                 _removedBackground = FindBrush("WpDelBgBrush", Brushes.Transparent);
+                _hunkBackground = FindBrush("WpHunkBrush", Brushes.Transparent);
             }
 
             var foreground = _foreground;
             var muted = _muted;
             var addedBackground = _addedBackground;
             var removedBackground = _removedBackground;
+            var hunkBackground = _hunkBackground;
 
             var offsetY = _scrollViewer?.Offset.Y ?? 0;
             var viewportHeight = _scrollViewer?.Viewport.Height ?? Bounds.Height;
@@ -179,6 +182,10 @@ public sealed class DiffViewControl : Decorator
                 {
                     context.DrawRectangle(removedBackground, null, new Rect(0, y, width, _rowHeight));
                 }
+                else if (line.Kind == DiffLineKind.HunkHeader)
+                {
+                    context.DrawRectangle(hunkBackground, null, new Rect(0, y, width, _rowHeight));
+                }
 
                 if (!_textCache.TryGetValue(i, out var texts))
                 {
@@ -187,10 +194,11 @@ public sealed class DiffViewControl : Decorator
                         _textCache.Clear();
                     }
 
+                    var bodyBrush = line.Kind == DiffLineKind.HunkHeader ? muted : foreground;
                     texts = new CachedLineTexts(
                         line.OldNo is { } oldNumber ? CreateText(oldNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
                         line.NewNo is { } newNumber ? CreateText(newNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
-                        CreateText(line.Text, foreground));
+                        CreateText(line.Text, bodyBrush));
                     _textCache.Add(i, texts);
                 }
 

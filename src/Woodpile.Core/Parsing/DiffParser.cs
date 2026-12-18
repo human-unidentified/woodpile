@@ -325,6 +325,7 @@ public sealed class DiffParser
             _oldLine = 0;
             _newLine = 0;
             ParseHunkStarts(header, out _oldLine, out _newLine);
+            _hunkLines.Add(new DiffLine(DiffLineKind.HunkHeader, null, null, header));
         }
 
         public void AddContext(string text)

@@ -917,8 +917,15 @@ public sealed partial class MainWindow : Window
             ConfigureDetails(horizontalSplit: false);
         }
 
+        OffDetailsBackButton.IsVisible = layout == "Off" && _offDetailsOpen;
         ApplyChangesLayout(sizes);
         _layoutApplied = true;
+    }
+
+    private void OnOffDetailsBackClick(object? sender, RoutedEventArgs e)
+    {
+        _offDetailsOpen = false;
+        ApplyLayout(_currentLayout);
     }
 
     private void ConfigureMainSplitter(bool columns)
@@ -1392,7 +1399,6 @@ public sealed partial class MainWindow : Window
                 lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"+++ {file.NewPath}"));
                 foreach (var hunk in file.Hunks)
                 {
-                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, hunk.Header));
                     lines.AddRange(hunk.Lines);
                 }
             }

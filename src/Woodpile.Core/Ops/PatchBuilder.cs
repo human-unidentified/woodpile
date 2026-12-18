@@ -117,7 +117,7 @@ public static class PatchBuilder
         var selected = new HashSet<int>();
         for (var i = 0; i < hunk.Lines.Count; i++)
         {
-            if (hunk.Lines[i].Kind != DiffLineKind.Context)
+            if (hunk.Lines[i].Kind is DiffLineKind.Added or DiffLineKind.Removed)
             {
                 selected.Add(i);
             }

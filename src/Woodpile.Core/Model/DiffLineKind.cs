@@ -5,4 +5,5 @@ public enum DiffLineKind
     Context,
     Added,
     Removed,
+    HunkHeader,
 }

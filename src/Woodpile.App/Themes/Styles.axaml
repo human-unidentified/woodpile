@@ -286,6 +286,20 @@
         <Setter Property="Foreground" Value="{DynamicResource WpOkBrush}" />
     </Style>
 
+    <!-- File status letters -->
+    <Style Selector="TextBlock.statusA">
+        <Setter Property="Foreground" Value="{DynamicResource WpOkBrush}" />
+    </Style>
+    <Style Selector="TextBlock.statusM">
+        <Setter Property="Foreground" Value="{DynamicResource WpWarnBrush}" />
+    </Style>
+    <Style Selector="TextBlock.statusD">
+        <Setter Property="Foreground" Value="{DynamicResource WpDangerBrush}" />
+    </Style>
+    <Style Selector="TextBlock.statusR">
+        <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentTextBrush}" />
+    </Style>
+
     <!-- Text classes -->
     <Style Selector="TextBlock.sh">
         <Setter Property="FontSize" Value="{DynamicResource UiFont11}" />

@@ -1579,7 +1579,7 @@ public partial class RepoTabViewModel : ViewModelBase
                 {
                     var line = hunk.Lines[lineIndex];
                     diffLines.Add(line);
-                    if (line.Kind != DiffLineKind.Context)
+                    if (line.Kind is DiffLineKind.Added or DiffLineKind.Removed)
                     {
                         var prefix = line.Kind == DiffLineKind.Added ? "+" : "-";
                         WorkingDiffChangedLines.Add(new SelectableDiffLine(
@@ -2482,7 +2482,7 @@ public partial class RepoTabViewModel : ViewModelBase
         }
 
         CommitSubject = row.Subject;
-        CommitMeta = $"{row.Author}  |  {row.Date}";
+        CommitMeta = $"{row.Author} · {row.Date}";
         CommitBody = string.Empty;
         _selectedRewriteEligibility = null;
         UpdateRewriteState();
@@ -2678,7 +2678,6 @@ public partial class RepoTabViewModel : ViewModelBase
                 lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"+++ {file.NewPath}"));
                 foreach (var hunk in file.Hunks)
                 {
-                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, hunk.Header));
                     lines.AddRange(hunk.Lines);
                 }
             }
