@@ -22,7 +22,7 @@ Woodpile is designed for speed and simplicity without Electron or heavy wrapper 
 - **Worktrees**: sidebar list with dirty counts, branch usage badges, history `wt` markers, agent/task labels, and activity status; open worktrees as grouped tabs; create worktrees with a step-by-step dialog, `.worktrees` exclude entry, submodule init, and VS Code launch; delete, lock/unlock, prune, merge, diff, open in Explorer/VS Code/terminal; CLI `Woodpile.exe status "<text>"` for agents.
 - **History Rewrite**: reword, fixup, and drop unpublished local commits with automatic backup refs, undo notification, and a history-edits backup manager.
 - **Search & File History**: toolbar search with `author:`, `msg:`, `sha:`, and `file:` prefixes, background commit-body search, cached file path index with git fallback, and a file history panel with commit diff and comparison.
-- **Settings, Fonts & Logs**: live settings dialog (git/editor/terminal, auto-fetch, theme and accent, UI and diff font picker with family/style/weight/stretch/size, layouts, repository and worktree defaults), daily logs with 14-day retention and credential masking, crash dialog with log opening, and command log panel.
+- **Settings, Fonts & Logs**: live settings dialog (git/editor/terminal, auto-fetch, theme and accent, UI and diff font picker with family/weight/size, layouts, repository and worktree defaults), daily logs with 14-day retention and credential masking, crash dialog with log opening, and command log panel.
 - **UI & Customization**: three layouts (`Bottom`, `Right`, `Off`), collapsible/resizable sidebar (`Changes` / `History`, `Branches` / `Remotes` / `Tags` with search filter and flat/tree modes), `System` / `Light` / `Dark` themes, and command progress/error dialogs.
 
 ## Roadmap
