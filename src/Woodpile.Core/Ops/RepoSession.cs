@@ -167,6 +167,19 @@ public sealed class RepoSession
     public Task<IReadOnlyList<FileChange>> ReadCommitFileChangesAsync(string sha, CancellationToken cancellationToken = default) =>
         _diffParser.ReadCommitFileChangesAsync(RepoPath, sha, cancellationToken);
 
+    public Task<IReadOnlyList<FileChange>> ReadComparisonFileChangesAsync(
+        string fromSha,
+        string toSha,
+        CancellationToken cancellationToken = default) =>
+        _diffParser.ReadComparisonFileChangesAsync(RepoPath, fromSha, toSha, cancellationToken);
+
+    public Task<IReadOnlyList<DiffFile>> ReadComparisonDiffAsync(
+        string fromSha,
+        string toSha,
+        string? path = null,
+        CancellationToken cancellationToken = default) =>
+        _diffParser.ReadComparisonDiffAsync(RepoPath, fromSha, toSha, path, cancellationToken);
+
     public Task<IReadOnlyList<WorktreeInfo>> ReadWorktreesAsync(CancellationToken cancellationToken = default) =>
         _worktreeParser.ReadAsync(RepoPath, cancellationToken);
 

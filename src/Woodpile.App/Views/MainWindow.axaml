@@ -1375,6 +1375,8 @@
                                      ContextRequested="OnHistoryContextRequested"
                                      ItemsSource="{Binding ActiveTab.HistoryItems}"
                                      SelectedItem="{Binding ActiveTab.SelectedCommit, Mode=TwoWay}"
+                                     SelectionMode="Multiple"
+                                     SelectionChanged="OnHistorySelectionChanged"
                                      ItemTemplate="{StaticResource HistoryRowSingleTemplate}"
                                      AutoScrollToSelectedItem="True"
                                      DoubleTapped="OnHistoryListDoubleTapped"
@@ -1443,7 +1445,8 @@
                                                            FontSize="{DynamicResource UiFont14}"
                                                            FontWeight="SemiBold"
                                                            TextWrapping="Wrap" />
-                                                <Grid ColumnDefinitions="*,Auto">
+                                                <Grid ColumnDefinitions="*,Auto"
+                                                      IsVisible="{Binding ActiveTab.IsNormalCommitDetails}">
                                                     <StackPanel Grid.Column="0"
                                                                 Orientation="Horizontal"
                                                                 Spacing="6"
@@ -1464,7 +1467,10 @@
                                                             Content="Copy SHA"
                                                             Click="OnCopyShaClick" />
                                                 </Grid>
-                                                <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,4,0,0">
+                                                <StackPanel Orientation="Horizontal"
+                                                            Spacing="4"
+                                                            Margin="0,4,0,0"
+                                                            IsVisible="{Binding ActiveTab.IsNormalCommitDetails}">
                                                     <TextBlock Text="Parents:"
                                                                FontSize="{DynamicResource UiFont12}"
                                                                VerticalAlignment="Center"
@@ -1486,13 +1492,17 @@
                                                         </ItemsControl.ItemTemplate>
                                                     </ItemsControl>
                                                 </StackPanel>
-                                                <ScrollViewer MaxHeight="50" Margin="0,4,0,0">
+                                                <ScrollViewer MaxHeight="50"
+                                                              Margin="0,4,0,0"
+                                                              IsVisible="{Binding ActiveTab.IsNormalCommitDetails}">
                                                     <TextBlock Text="{Binding ActiveTab.CommitBody}"
                                                                FontSize="{DynamicResource UiFont12}"
                                                                TextWrapping="Wrap"
                                                                Foreground="{DynamicResource WpMutedBrush}" />
                                                 </ScrollViewer>
-                                                <StackPanel Margin="0,6,0,0" Spacing="4">
+                                                <StackPanel Margin="0,6,0,0"
+                                                            Spacing="4"
+                                                            IsVisible="{Binding ActiveTab.IsNormalCommitDetails}">
                                                     <StackPanel Orientation="Horizontal"
                                                                 Spacing="4"
                                                                 IsVisible="{Binding ActiveTab.CanRewriteSelectedCommit}">

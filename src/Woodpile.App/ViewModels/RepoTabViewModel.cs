@@ -489,6 +489,15 @@ public partial class RepoTabViewModel : ViewModelBase
     private HistoryRow? _selectedCommit;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNormalCommitDetails))]
+    private bool _isComparingCommits;
+
+    public bool IsNormalCommitDetails => !IsComparingCommits;
+
+    private string? _comparisonFromSha;
+    private string? _comparisonToSha;
+
+    [ObservableProperty]
     private CommitFileItem? _selectedCommitFile;
 
     [ObservableProperty]
@@ -546,6 +555,11 @@ public partial class RepoTabViewModel : ViewModelBase
     partial void OnSelectedCommitChanged(HistoryRow? value)
     {
         UpdateBranchSelection(value?.Sha);
+        if (IsComparingCommits)
+        {
+            return;
+        }
+
         _ = LoadCommitDetailsAsync(value);
     }
 
@@ -601,6 +615,7 @@ public partial class RepoTabViewModel : ViewModelBase
                     _selectedBeforeSearch = null;
                     _hadSelectionBeforeSearch = false;
                     SearchStatusChanged?.Invoke(null);
+                    ResetCommitComparison();
                     SelectedCommit = null;
                     HistoryItems = source;
                     HistorySummary = "Loading history...";
@@ -2034,6 +2049,7 @@ public partial class RepoTabViewModel : ViewModelBase
                 var index = _historySource.IndexOfSha(_selectedBeforeSearch.Sha);
                 if (index >= 0 && index < _historySource.Count)
                 {
+                    ResetCommitComparison();
                     SelectedCommit = _historySource[index] as HistoryRow;
                 }
             }
@@ -2071,6 +2087,7 @@ public partial class RepoTabViewModel : ViewModelBase
             var resultSource = new SearchResultsSource(source);
             _activeSearchSource = resultSource;
             HistoryItems = resultSource;
+            ResetCommitComparison();
             SelectedCommit = null;
             HistorySummary = "Found 0";
             IsFileSearch = query.Field == SearchField.File;
@@ -2610,11 +2627,112 @@ public partial class RepoTabViewModel : ViewModelBase
         _fileDiffCancellation = null;
     }
 
+    private void ResetCommitComparison()
+    {
+        if (!IsComparingCommits && _comparisonFromSha is null && _comparisonToSha is null)
+        {
+            return;
+        }
+
+        IsComparingCommits = false;
+        _comparisonFromSha = null;
+        _comparisonToSha = null;
+        _detailsCancellation?.Cancel();
+        _fileDiffCancellation?.Cancel();
+        _selectedRewriteEligibility = null;
+        UpdateRewriteState();
+        CommitFiles.Clear();
+        CommitParents.Clear();
+        SelectedCommitFile = null;
+        DiffLines = null;
+        DiffHeader = "Select a file";
+        CommitMeta = string.Empty;
+        CommitBody = string.Empty;
+        CommitSubject = "Select a commit";
+    }
+
+    public async Task ShowCommitComparisonAsync(HistoryRow older, HistoryRow newer)
+    {
+        _detailsCancellation?.Cancel();
+        _detailsCancellation?.Dispose();
+        _detailsCancellation = null;
+        _fileDiffCancellation?.Cancel();
+        _fileDiffCancellation?.Dispose();
+        _fileDiffCancellation = null;
+
+        IsComparingCommits = true;
+        _comparisonFromSha = older.Sha;
+        _comparisonToSha = newer.Sha;
+        _selectedRewriteEligibility = null;
+        UpdateRewriteState();
+        CommitFiles.Clear();
+        CommitParents.Clear();
+        SelectedCommitFile = null;
+        DiffLines = null;
+        DiffHeader = "Select a file";
+        CommitMeta = string.Empty;
+        CommitBody = string.Empty;
+        CommitSubject = $"Comparing {older.ShortSha} → {newer.ShortSha}";
+
+        var cancellation = new CancellationTokenSource();
+        _detailsCancellation = cancellation;
+        var token = cancellation.Token;
+        try
+        {
+            var files = await Session.ReadComparisonFileChangesAsync(older.Sha, newer.Sha, token);
+            token.ThrowIfCancellationRequested();
+            foreach (var change in files)
+            {
+                CommitFiles.Add(new CommitFileItem(
+                    change.Path,
+                    $"{StatusLetter(change.Status)}  {change.Path}",
+                    change.Status));
+            }
+
+            if (CommitFiles.Count > 0)
+            {
+                SelectedCommitFile = CommitFiles[0];
+            }
+            else
+            {
+                DiffHeader = "No file changes";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException exception)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                DiffHeader = $"Failed to load comparison: {exception.Message}";
+            }
+        }
+    }
+
+    public Task ShowSingleCommitAsync(HistoryRow? row)
+    {
+        var wasComparing = IsComparingCommits;
+        IsComparingCommits = false;
+        _comparisonFromSha = null;
+        _comparisonToSha = null;
+        if (!ReferenceEquals(SelectedCommit, row))
+        {
+            SelectedCommit = row;
+            return Task.CompletedTask;
+        }
+
+        return wasComparing ? LoadCommitDetailsAsync(row) : Task.CompletedTask;
+    }
+
     private async Task LoadCommitDetailsAsync(HistoryRow? row)
     {
         _detailsCancellation?.Cancel();
         _detailsCancellation?.Dispose();
         _detailsCancellation = null;
+        IsComparingCommits = false;
+        _comparisonFromSha = null;
+        _comparisonToSha = null;
         _selectedSha = row?.Sha;
 
         CommitFiles.Clear();
@@ -2889,7 +3007,9 @@ public partial class RepoTabViewModel : ViewModelBase
 
         DiffLines = null;
         var sha = _selectedSha;
-        if (file is null || sha is null)
+        var comparisonFrom = IsComparingCommits ? _comparisonFromSha : null;
+        var comparisonTo = IsComparingCommits ? _comparisonToSha : null;
+        if (file is null || (sha is null && (comparisonFrom is null || comparisonTo is null)))
         {
             DiffHeader = "Select a file";
             return;
@@ -2902,7 +3022,9 @@ public partial class RepoTabViewModel : ViewModelBase
 
         try
         {
-            var files = await Session.ReadCommitDiffAsync(sha, file.Path, token);
+            var files = comparisonFrom is not null && comparisonTo is not null
+                ? await Session.ReadComparisonDiffAsync(comparisonFrom, comparisonTo, file.Path, token)
+                : await Session.ReadCommitDiffAsync(sha!, file.Path, token);
             token.ThrowIfCancellationRequested();
 
             var diffFile = files.FirstOrDefault();

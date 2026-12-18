@@ -93,6 +93,53 @@ public sealed class DiffParser
         return ParseNameStatus(result.StandardOutput);
     }
 
+    public async Task<IReadOnlyList<FileChange>> ReadComparisonFileChangesAsync(
+        string repoPath,
+        string fromSha,
+        string toSha,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["diff", "--name-status", "-z", "-M", fromSha, toSha],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+
+        return ParseNameStatus(result.StandardOutput);
+    }
+
+    public async Task<IReadOnlyList<DiffFile>> ReadComparisonDiffAsync(
+        string repoPath,
+        string fromSha,
+        string toSha,
+        string? path = null,
+        CancellationToken cancellationToken = default)
+    {
+        var arguments = new List<string>
+        {
+            "diff",
+            "--no-color",
+            "--no-ext-diff",
+            "-M",
+            fromSha,
+            toSha,
+        };
+
+        if (!string.IsNullOrEmpty(path))
+        {
+            arguments.Add("--");
+            arguments.Add(path);
+        }
+
+        var result = await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+
+        return Parse(result.StandardOutput);
+    }
+
     public static IReadOnlyList<FileChange> ParseNameStatus(string output)
     {
         var changes = new List<FileChange>();

@@ -847,6 +847,42 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnHistorySelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ListBox list
+            || DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        var selected = new List<HistoryRow>();
+        if (list.SelectedItems is not null)
+        {
+            foreach (var item in list.Items)
+            {
+                if (item is HistoryRow row && list.SelectedItems.Contains(row))
+                {
+                    selected.Add(row);
+                }
+            }
+        }
+
+        if (selected.Count == 2)
+        {
+            await tab.ShowCommitComparisonAsync(selected[1], selected[0]);
+            return;
+        }
+
+        HistoryRow? target = selected.Count switch
+        {
+            0 => null,
+            1 => selected[0],
+            _ => tab.SelectedCommit is { } current && selected.Contains(current) ? current : selected[0],
+        };
+        await tab.ShowSingleCommitAsync(target);
+    }
+
     private void OnHistoryListDoubleTapped(object? sender, TappedEventArgs e)
     {
         if (_currentLayout == "Off"
@@ -1076,7 +1112,7 @@ public sealed partial class MainWindow : Window
         }
 
         e.Handled = true;
-        ShowFileContextMenu(anchor, tab, file.Path, viewModel);
+        ShowFileContextMenu(anchor, tab, file.Path, viewModel, comparison: tab.IsComparingCommits);
     }
 
     private void OnChangeFileContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -1119,7 +1155,8 @@ public sealed partial class MainWindow : Window
         RepoTabViewModel tab,
         string path,
         MainWindowViewModel viewModel,
-        FileChangeItem? change = null)
+        FileChangeItem? change = null,
+        bool comparison = false)
     {
         var flyout = new MenuFlyout();
         void AddAction(string header, Func<Task> action)
@@ -1134,13 +1171,16 @@ public sealed partial class MainWindow : Window
             path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
         AddAction("File history", () => tab.OpenFileHistoryAsync(path));
         AddAction("Open in VS Code", () => RunShellActionAsync("Open in VS Code", () => _platformShell.OpenInEditor(viewModel.EditorCommand, fullPath)));
-        AddAction("Show in Explorer", () => RunShellActionAsync("Show in Explorer", () =>
+        if (!comparison)
         {
-            var folder = Directory.Exists(fullPath)
-                ? fullPath
-                : Path.GetDirectoryName(fullPath) ?? tab.RepoPath;
-            _platformShell.OpenFolder(folder);
-        }));
+            AddAction("Show in Explorer", () => RunShellActionAsync("Show in Explorer", () =>
+            {
+                var folder = Directory.Exists(fullPath)
+                    ? fullPath
+                    : Path.GetDirectoryName(fullPath) ?? tab.RepoPath;
+                _platformShell.OpenFolder(folder);
+            }));
+        }
         AddAction("Copy path", async () =>
         {
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
