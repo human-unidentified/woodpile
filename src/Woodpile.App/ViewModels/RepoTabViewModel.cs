@@ -22,6 +22,9 @@ public partial class RepoTabViewModel : ViewModelBase
     private CancellationTokenSource? _historyCancellation;
     private CancellationTokenSource? _detailsCancellation;
     private CancellationTokenSource? _fileDiffCancellation;
+    private CancellationTokenSource? _fileHistoryCancellation;
+    private CancellationTokenSource? _fileHistoryDiffCancellation;
+    private string _fileHistoryPath = string.Empty;
     private string? _selectedSha;
     private HistoryItemsSource? _historySource;
     private SearchResultsSource? _activeSearchSource;
@@ -108,6 +111,8 @@ public partial class RepoTabViewModel : ViewModelBase
     {
         _activityTimer.Stop();
         _pathIndexCancellation?.Cancel();
+        _fileHistoryCancellation?.Cancel();
+        _fileHistoryDiffCancellation?.Cancel();
         _watcher.Dispose();
         foreach (var monitor in _worktreeMonitors.Values)
         {
@@ -384,6 +389,26 @@ public partial class RepoTabViewModel : ViewModelBase
 
     [ObservableProperty]
     private IReadOnlyList<DiffLine>? _diffLines;
+
+    public ObservableCollection<FileHistoryEntry> FileHistoryEntries { get; } = [];
+
+    [ObservableProperty]
+    private bool _isFileHistoryView;
+
+    [ObservableProperty]
+    private string _fileHistoryHeader = "History";
+
+    [ObservableProperty]
+    private string _fileHistorySummary = string.Empty;
+
+    [ObservableProperty]
+    private string _fileHistoryDiffHeader = "Select a commit";
+
+    [ObservableProperty]
+    private IReadOnlyList<DiffLine>? _fileHistoryDiffLines;
+
+    [ObservableProperty]
+    private FileHistoryEntry? _selectedFileHistoryEntry;
 
     private RewriteEligibility? _selectedRewriteEligibility;
 
@@ -2416,6 +2441,190 @@ public partial class RepoTabViewModel : ViewModelBase
         {
             DiffHeader = $"Failed to load commit: {exception.Message}";
         }
+    }
+
+    public async Task OpenFileHistoryAsync(string path)
+    {
+        _fileHistoryCancellation?.Cancel();
+        _fileHistoryCancellation?.Dispose();
+        _fileHistoryDiffCancellation?.Cancel();
+        _fileHistoryDiffCancellation?.Dispose();
+        _fileHistoryDiffCancellation = null;
+
+        _fileHistoryPath = path;
+        FileHistoryHeader = $"History: {path}";
+        FileHistorySummary = "Loading...";
+        FileHistoryDiffHeader = "Select a commit";
+        FileHistoryDiffLines = null;
+        FileHistoryEntries.Clear();
+        SelectedFileHistoryEntry = null;
+        IsFileHistoryView = true;
+
+        var cancellation = new CancellationTokenSource();
+        _fileHistoryCancellation = cancellation;
+        var token = cancellation.Token;
+        try
+        {
+            var entries = new List<FileHistoryEntry>();
+            await foreach (var commit in new FileHistoryOps(Session.Runner)
+                               .ReadHistoryAsync(RepoPath, path, token)
+                               .ConfigureAwait(false))
+            {
+                token.ThrowIfCancellationRequested();
+                var shortSha = commit.Sha.Length > 7 ? commit.Sha[..7] : commit.Sha;
+                entries.Add(new FileHistoryEntry(
+                    commit.Sha,
+                    shortSha,
+                    commit.Subject,
+                    commit.AuthorName,
+                    RelativeDateFormatter.Format(commit.AuthorDate, DateTimeOffset.Now),
+                    commit.AuthorDate));
+            }
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (token.IsCancellationRequested || !IsFileHistoryView || !string.Equals(_fileHistoryPath, path, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                FileHistoryEntries.Clear();
+                foreach (var entry in entries)
+                {
+                    FileHistoryEntries.Add(entry);
+                }
+
+                FileHistorySummary = entries.Count == 1 ? "1 commit" : $"{entries.Count:N0} commits";
+                if (FileHistoryEntries.Count > 0)
+                {
+                    SelectedFileHistoryEntry = FileHistoryEntries[0];
+                }
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException exception)
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (!token.IsCancellationRequested)
+                {
+                    FileHistorySummary = $"History unavailable: {exception.Message}";
+                }
+            });
+        }
+    }
+
+    public async Task ShowFileHistorySelectionAsync(IReadOnlyList<FileHistoryEntry> selected)
+    {
+        _fileHistoryDiffCancellation?.Cancel();
+        _fileHistoryDiffCancellation?.Dispose();
+        _fileHistoryDiffCancellation = null;
+        FileHistoryDiffLines = null;
+        if (!IsFileHistoryView)
+        {
+            return;
+        }
+
+        if (selected.Count == 0)
+        {
+            FileHistoryDiffHeader = "Select a commit";
+            return;
+        }
+
+        if (selected.Count > 2)
+        {
+            FileHistoryDiffHeader = "Select one commit for diff or two commits to compare";
+            return;
+        }
+
+        var cancellation = new CancellationTokenSource();
+        _fileHistoryDiffCancellation = cancellation;
+        var token = cancellation.Token;
+        try
+        {
+            var operations = new FileHistoryOps(Session.Runner);
+            string header;
+            IReadOnlyList<DiffFile> files;
+            if (selected.Count == 1)
+            {
+                var entry = selected[0];
+                header = $"{entry.ShortSha}  {entry.Subject}";
+                files = await operations.ReadCommitDiffAsync(RepoPath, entry.Sha, _fileHistoryPath, token);
+            }
+            else
+            {
+                var ordered = selected.OrderBy(entry => entry.Date).ToList();
+                header = $"{ordered[0].ShortSha} → {ordered[1].ShortSha}";
+                files = await operations.ReadComparisonDiffAsync(RepoPath, ordered[0].Sha, ordered[1].Sha, _fileHistoryPath, token);
+            }
+
+            token.ThrowIfCancellationRequested();
+            var lines = new List<DiffLine>();
+            var isBinary = false;
+            foreach (var file in files)
+            {
+                if (file.IsBinary)
+                {
+                    isBinary = true;
+                    break;
+                }
+
+                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"--- {file.OldPath}"));
+                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"+++ {file.NewPath}"));
+                foreach (var hunk in file.Hunks)
+                {
+                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, hunk.Header));
+                    lines.AddRange(hunk.Lines);
+                }
+            }
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                if (isBinary)
+                {
+                    FileHistoryDiffHeader = $"{header} (binary file)";
+                    FileHistoryDiffLines = [];
+                    return;
+                }
+
+                FileHistoryDiffHeader = header;
+                FileHistoryDiffLines = lines.Count > 0
+                    ? lines
+                    : [new DiffLine(DiffLineKind.Context, null, null, "No changes for this file.")];
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException exception)
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (!token.IsCancellationRequested)
+                {
+                    FileHistoryDiffHeader = $"Failed to load diff: {exception.Message}";
+                    FileHistoryDiffLines = [];
+                }
+            });
+        }
+    }
+
+    public void CloseFileHistory()
+    {
+        _fileHistoryCancellation?.Cancel();
+        _fileHistoryDiffCancellation?.Cancel();
+        FileHistoryEntries.Clear();
+        SelectedFileHistoryEntry = null;
+        FileHistoryDiffLines = null;
+        FileHistoryDiffHeader = "Select a commit";
+        IsFileHistoryView = false;
     }
 
     private async Task LoadFileDiffAsync(CommitFileItem? file)

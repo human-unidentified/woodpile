@@ -53,6 +53,32 @@ public sealed class LogParser
         }
     }
 
+    public async IAsyncEnumerable<Commit> ReadFileHistoryAsync(
+        string repoPath,
+        string path,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        var arguments = new List<string>
+        {
+            "log",
+            "--follow",
+            "-z",
+            FormatArgument,
+            "--",
+            path,
+        };
+        var options = new GitOptions { BackgroundRead = true };
+        await foreach (var record in _runner.StreamAsync(repoPath, arguments, '\0', options, cancellationToken).ConfigureAwait(false))
+        {
+            if (record.Length == 0)
+            {
+                continue;
+            }
+
+            yield return ParseCommit(record);
+        }
+    }
+
     public async Task<string> ReadBodyAsync(
         string repoPath,
         string sha,

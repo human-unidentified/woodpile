@@ -797,6 +797,7 @@
                                         <ListBox Grid.Row="6"
                                                  ItemsSource="{Binding ActiveTab.CommitFiles}"
                                                  SelectedItem="{Binding ActiveTab.SelectedCommitFile, Mode=TwoWay}"
+                                                 ContextRequested="OnCommitFileContextRequested"
                                                  Background="Transparent">
                                             <ListBox.Styles>
                                                 <Style Selector="ListBoxItem">
@@ -854,6 +855,7 @@
                                 <ListBox Grid.Row="2"
                                          ItemsSource="{Binding ActiveTab.StagedChanges}"
                                          SelectedItem="{Binding ActiveTab.SelectedChange, Mode=TwoWay}"
+                                         ContextRequested="OnChangeFileContextRequested"
                                          Background="Transparent">
                                     <ListBox.Styles>
                                         <Style Selector="ListBoxItem">
@@ -874,6 +876,7 @@
                                 <ListBox Grid.Row="4"
                                          ItemsSource="{Binding ActiveTab.UnstagedChanges}"
                                          SelectedItem="{Binding ActiveTab.SelectedChange, Mode=TwoWay}"
+                                         ContextRequested="OnChangeFileContextRequested"
                                          Background="Transparent">
                                     <ListBox.Styles>
                                         <Style Selector="ListBoxItem">
@@ -969,6 +972,69 @@
                                     </StackPanel>
                                 </ScrollViewer>
                                 <controls:DiffViewControl Grid.Row="2" Lines="{Binding ActiveTab.ChangesDiffLines}" />
+                            </Grid>
+                        </Grid>
+                    </Grid>
+
+                    <Grid x:Name="FileHistoryOverlay"
+                          Grid.Row="0"
+                          Grid.Column="0"
+                          Grid.RowSpan="3"
+                          Grid.ColumnSpan="3"
+                          ZIndex="11"
+                          IsVisible="{Binding ActiveTab.IsFileHistoryView}"
+                          Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+                        <Grid ColumnDefinitions="360,Auto,*">
+                            <Grid Margin="12" RowDefinitions="Auto,Auto,*">
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                                    <TextBlock Text="{Binding ActiveTab.FileHistoryHeader}"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <Button Grid.Column="1"
+                                            Content="Close"
+                                            Click="OnCloseFileHistoryClick"
+                                            Padding="10,3"
+                                            FontSize="11" />
+                                </Grid>
+                                <TextBlock Grid.Row="1"
+                                           Text="{Binding ActiveTab.FileHistorySummary}"
+                                           Margin="0,0,0,6"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                <ListBox Grid.Row="2"
+                                         ItemsSource="{Binding ActiveTab.FileHistoryEntries}"
+                                         SelectedItem="{Binding ActiveTab.SelectedFileHistoryEntry, Mode=TwoWay}"
+                                         SelectionMode="Multiple"
+                                         SelectionChanged="OnFileHistorySelectionChanged"
+                                         Background="Transparent">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:FileHistoryEntry">
+                                            <StackPanel Margin="0,2" Spacing="1">
+                                                <TextBlock Text="{Binding Label}"
+                                                           FontSize="12"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Meta}"
+                                                           FontSize="10"
+                                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                            <GridSplitter Grid.Column="1"
+                                          Width="4"
+                                          ResizeDirection="Columns"
+                                          Background="Transparent" />
+                            <Grid Grid.Column="2" RowDefinitions="Auto,*">
+                                <TextBlock Grid.Row="0"
+                                           Text="{Binding ActiveTab.FileHistoryDiffHeader}"
+                                           Padding="10,6"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                <controls:DiffViewControl Grid.Row="1" Lines="{Binding ActiveTab.FileHistoryDiffLines}" />
                             </Grid>
                         </Grid>
                     </Grid>

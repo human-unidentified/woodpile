@@ -10,6 +10,7 @@ using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 using Woodpile.Core.Git;
 using Woodpile.Core.Infra;
@@ -584,6 +585,13 @@ public sealed partial class MainWindow : Window
             }
         }
 
+        if (e.Key == Key.Escape && viewModel.ActiveTab is { IsFileHistoryView: true } fileHistoryTab)
+        {
+            fileHistoryTab.CloseFileHistory();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Escape && _sidebarOverlayOpen)
         {
             _sidebarOverlayOpen = false;
@@ -798,6 +806,123 @@ public sealed partial class MainWindow : Window
         {
             await tab.SetHistoryScopeAsync(true);
         }
+    }
+
+    private void OnCommitFileContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Control anchor
+            || DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        var file = FindContextItem(e.Source, tab.SelectedCommitFile);
+        if (file is null)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        ShowFileContextMenu(anchor, tab, file.Path);
+    }
+
+    private void OnChangeFileContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Control anchor
+            || DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        var file = FindContextItem(e.Source, tab.SelectedChange);
+        if (file is null)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        ShowFileContextMenu(anchor, tab, file.Path);
+    }
+
+    private static T? FindContextItem<T>(object? source, T? fallback) where T : class
+    {
+        if (source is Visual visual)
+        {
+            for (var current = visual; current is not null; current = current.GetVisualParent())
+            {
+                if (current.DataContext is T item)
+                {
+                    return item;
+                }
+            }
+        }
+
+        return fallback;
+    }
+
+    private void ShowFileContextMenu(Control anchor, RepoTabViewModel tab, string path)
+    {
+        var flyout = new MenuFlyout();
+        void AddAction(string header, Func<Task> action)
+        {
+            var menuItem = new MenuItem { Header = header };
+            menuItem.Click += async (_, _) => await action();
+            flyout.Items.Add(menuItem);
+        }
+
+        var fullPath = Path.Combine(
+            tab.RepoPath,
+            path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
+        AddAction("File history", () => tab.OpenFileHistoryAsync(path));
+        AddAction("Open in VS Code", () => RunShellActionAsync("Open in VS Code", () => _platformShell.OpenInVsCode(fullPath)));
+        AddAction("Show in Explorer", () => RunShellActionAsync("Show in Explorer", () =>
+        {
+            var folder = Directory.Exists(fullPath)
+                ? fullPath
+                : Path.GetDirectoryName(fullPath) ?? tab.RepoPath;
+            _platformShell.OpenFolder(folder);
+        }));
+        AddAction("Copy path", async () =>
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is not null)
+            {
+                await clipboard.SetTextAsync(path);
+            }
+        });
+        flyout.ShowAt(anchor, showAtPointer: true);
+    }
+
+    private void OnCloseFileHistoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            tab.CloseFileHistory();
+        }
+    }
+
+    private async void OnFileHistorySelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ListBox list || DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        var selected = new List<FileHistoryEntry>();
+        if (list.SelectedItems is not null)
+        {
+            foreach (var item in list.SelectedItems)
+            {
+                if (item is FileHistoryEntry entry)
+                {
+                    selected.Add(entry);
+                }
+            }
+        }
+
+        await tab.ShowFileHistorySelectionAsync(selected);
     }
 
     private void OnWorktreeContextRequested(object? sender, ContextRequestedEventArgs e)
