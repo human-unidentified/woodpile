@@ -21,6 +21,7 @@ public sealed class RefParserTests
         repo.Commit("Ahead commit");
         repo.Branch("feature/no-upstream");
         repo.Run("tag", "v1.0");
+        repo.Run("tag", "-a", "v2.0", "-m", "Annotated tag");
 
         var parser = new RefParser(repo.Runner);
         var refs = await parser.ReadRefsAsync(repo.RepoPath);
@@ -40,6 +41,8 @@ public sealed class RefParserTests
 
         var tag = Assert.Single(refs, r => r.Kind == RefKind.Tag && r.Name == "v1.0");
         Assert.Equal(main.TargetSha, tag.TargetSha);
+        var annotated = Assert.Single(refs, r => r.Kind == RefKind.Tag && r.Name == "v2.0");
+        Assert.Equal(main.TargetSha, annotated.TargetSha);
     }
 
     [Fact]
@@ -78,14 +81,16 @@ public sealed class RefParserTests
     public void ParseRefs_ParsesAheadBehindAndTag()
     {
         const string sha = "0123456789abcdef0123456789abcdef01234567";
+        const string tagObject = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         var output =
-            $"refs/heads/main\0{sha}\0refs/remotes/origin/main\0ahead 2, behind 5\0*\n" +
-            $"refs/heads/other\0{sha}\0\0behind 3\0 \n" +
-            $"refs/tags/v1\0{sha}\0\0\0 \n";
+            $"refs/heads/main\0{sha}\0\0refs/remotes/origin/main\0ahead 2, behind 5\0*\n" +
+            $"refs/heads/other\0{sha}\0\0\0behind 3\0 \n" +
+            $"refs/tags/v1\0{sha}\0\0\0\0 \n" +
+            $"refs/tags/v2\0{tagObject}\0{sha}\0\0\0 \n";
 
         var refs = RefParser.ParseRefs(output);
 
-        Assert.Equal(3, refs.Count);
+        Assert.Equal(4, refs.Count);
         Assert.Equal(2, refs[0].Ahead);
         Assert.Equal(5, refs[0].Behind);
         Assert.Equal("origin/main", refs[0].Upstream);
@@ -95,5 +100,8 @@ public sealed class RefParserTests
         Assert.Null(refs[1].Upstream);
         Assert.Equal(RefKind.Tag, refs[2].Kind);
         Assert.Equal("v1", refs[2].Name);
+        Assert.Equal(sha, refs[2].TargetSha);
+        Assert.Equal(RefKind.Tag, refs[3].Kind);
+        Assert.Equal(sha, refs[3].TargetSha);
     }
 }

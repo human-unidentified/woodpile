@@ -188,7 +188,7 @@
                 <MenuItem Header="New branch…" IsEnabled="{Binding HasActiveTab}" Click="OnCreateBranchClick" />
                 <MenuItem Header="Merge…" IsEnabled="{Binding HasActiveTab}" Click="OnMergeClick" />
                 <MenuItem Header="Stash…" IsEnabled="{Binding HasActiveTab}" Click="OnStashClick" />
-                <MenuItem Header="New tag…" IsEnabled="False" />
+                <MenuItem Header="New tag…" IsEnabled="{Binding HasActiveTab}" Click="OnCreateTagClick" />
                 <MenuItem Header="New worktree…" IsEnabled="{Binding HasActiveTab}" Click="OnCreateWorktreeClick" />
                 <Separator />
                 <MenuItem Header="History edits…" IsEnabled="{Binding HasActiveTab}" Click="OnHistoryEditsClick" />
@@ -406,7 +406,7 @@
                                 <TextBlock Text="Discard" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="tbig" IsEnabled="False" ToolTip.Tip="Create a tag">
+                        <Button Classes="tbig" Click="OnCreateTagClick" ToolTip.Tip="Create a tag">
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <controls:StrokeIcon Data="{StaticResource IconTag}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="Tag" HorizontalAlignment="Center" />
@@ -1108,6 +1108,7 @@
                                         <DataTemplate x:DataType="vm:SidebarRefItem">
                                             <Button Classes="it"
                                                     Click="OnSidebarRefClick"
+                                                    ContextRequested="OnTagContextRequested"
                                                     Content="{Binding Label}"
                                                     HorizontalContentAlignment="Left"
                                                     Padding="32,4"

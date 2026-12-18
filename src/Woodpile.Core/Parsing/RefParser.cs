@@ -7,7 +7,7 @@ namespace Woodpile.Core.Parsing;
 public sealed class RefParser
 {
     private const string FormatArgument =
-        "--format=%(refname)%00%(objectname)%00%(upstream)%00%(upstream:track,nobracket)%00%(HEAD)";
+        "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(upstream)%00%(upstream:track,nobracket)%00%(HEAD)";
 
     private readonly GitRunner _runner;
 
@@ -66,7 +66,7 @@ public sealed class RefParser
             }
 
             var fields = line.Split('\0');
-            if (fields.Length < 5)
+            if (fields.Length < 6)
             {
                 continue;
             }
@@ -95,10 +95,11 @@ public sealed class RefParser
                 continue;
             }
 
-            var targetSha = fields[1];
-            var upstream = NormalizeUpstream(fields[2]);
-            var (ahead, behind) = ParseTrack(fields[3]);
-            var isCurrent = fields[4].Trim() == "*";
+            var peeledSha = fields[2];
+            var targetSha = peeledSha.Length > 0 ? peeledSha : fields[1];
+            var upstream = NormalizeUpstream(fields[3]);
+            var (ahead, behind) = ParseTrack(fields[4]);
+            var isCurrent = fields[5].Trim() == "*";
 
             refs.Add(new RefInfo(name, kind, targetSha, upstream, ahead, behind, isCurrent));
         }

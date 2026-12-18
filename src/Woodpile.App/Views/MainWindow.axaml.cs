@@ -1837,6 +1837,11 @@ public sealed partial class MainWindow : Window
             await OpenCreateBranchDialogAsync(viewModel, tab);
             return null;
         });
+        Add("Create tag...", async (_, _) =>
+        {
+            await OpenCreateTagDialogAsync(viewModel, tab, commit.Sha, commit.ShortSha, commit.Subject);
+            return null;
+        });
         Add("Create worktree...", async (_, _) =>
         {
             await OpenCreateWorktreeDialogAsync(viewModel, tab, commit.Sha, null);
@@ -2512,6 +2517,116 @@ public sealed partial class MainWindow : Window
         {
             await tab.SelectCommitByShaAsync(item.Sha);
         }
+    }
+
+    private async void OnCreateTagClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        var selected = tab.SelectedCommit;
+        if (selected is not null)
+        {
+            await OpenCreateTagDialogAsync(viewModel, tab, selected.Sha, selected.ShortSha, selected.Subject);
+            return;
+        }
+
+        try
+        {
+            var head = await tab.Session.ReadHeadAsync();
+            if (string.IsNullOrEmpty(head.Sha))
+            {
+                await new ErrorDialog("New tag", "Repository has no commits.").ShowDialog(this);
+                return;
+            }
+
+            var body = await tab.Session.ReadBodyAsync(head.Sha);
+            var subject = body.Split('\n')[0].TrimEnd('\r');
+            var shortSha = head.Sha.Length > 7 ? head.Sha[..7] : head.Sha;
+            await OpenCreateTagDialogAsync(viewModel, tab, head.Sha, shortSha, subject);
+        }
+        catch (GitException exception)
+        {
+            await new ErrorDialog("New tag", FormatError(exception)).ShowDialog(this);
+        }
+    }
+
+    private async Task OpenCreateTagDialogAsync(
+        MainWindowViewModel viewModel,
+        RepoTabViewModel tab,
+        string sha,
+        string shortSha,
+        string subject)
+    {
+        var dialog = new NewTagDialog(shortSha, subject);
+        var result = await dialog.ShowDialog<NewTagDialogResult?>(this);
+        if (result is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(result.Name))
+        {
+            await new ErrorDialog("New tag", "Tag name is required.").ShowDialog(this);
+            return;
+        }
+
+        await ExecuteCommandAsync(
+            "Create tag",
+            (output, token) => tab.CreateTagAsync(result.Name, sha, result.Message, result.PushToOrigin, output, token));
+    }
+
+    private void OnTagContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Button { DataContext: SidebarRefItem item } button
+            || DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab
+            || string.IsNullOrEmpty(item.Name))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var tagName = item.Name;
+        var flyout = new MenuFlyout();
+        void AddAction(string header, Func<Task> action)
+        {
+            var menuItem = new MenuItem { Header = header };
+            menuItem.Click += async (_, _) => await action();
+            flyout.Items.Add(menuItem);
+        }
+
+        void AddCommand(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
+        {
+            var menuItem = new MenuItem { Header = header };
+            menuItem.Click += async (_, _) => await ExecuteCommandAsync(header, action);
+            flyout.Items.Add(menuItem);
+        }
+
+        AddAction("Copy name", async () =>
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is not null)
+            {
+                await clipboard.SetTextAsync(tagName);
+            }
+        });
+        AddCommand("Push to origin", (output, token) => tab.PushTagAsync(tagName, output, token));
+        AddAction("Delete...", async () =>
+        {
+            var result = await new DeleteTagDialog(tagName).ShowDialog<DeleteTagDialogResult?>(this);
+            if (result is null)
+            {
+                return;
+            }
+
+            await ExecuteCommandAsync(
+                "Delete tag",
+                (output, token) => tab.DeleteTagAsync(tagName, result.DeleteOnOrigin, output, token));
+        });
+        flyout.ShowAt(button, showAtPointer: true);
     }
 
     private async void OnStashClick(object? sender, RoutedEventArgs e)

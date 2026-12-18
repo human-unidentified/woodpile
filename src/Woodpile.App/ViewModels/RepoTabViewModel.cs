@@ -1801,6 +1801,47 @@ public partial class RepoTabViewModel : ViewModelBase
             await RefreshInfoAsync(token);
         }, cancellationToken);
 
+    public Task<string?> CreateTagAsync(
+        string tagName,
+        string? sha,
+        string? message,
+        bool pushToOrigin,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            async token =>
+            {
+                var operations = new TagOps(Session.Runner);
+                await operations.CreateAsync(RepoPath, tagName, sha, message, token, onOutput);
+                if (pushToOrigin)
+                {
+                    await operations.PushAsync(RepoPath, "origin", tagName, token, onOutput);
+                }
+            },
+            cancellationToken);
+
+    public Task<string?> PushTagAsync(string tagName, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            token => new TagOps(Session.Runner).PushAsync(RepoPath, "origin", tagName, token, onOutput),
+            cancellationToken);
+
+    public Task<string?> DeleteTagAsync(
+        string tagName,
+        bool alsoDeleteOnOrigin,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            async token =>
+            {
+                var operations = new TagOps(Session.Runner);
+                await operations.DeleteAsync(RepoPath, tagName, token, onOutput);
+                if (alsoDeleteOnOrigin)
+                {
+                    await operations.DeleteRemoteAsync(RepoPath, "origin", tagName, token, onOutput);
+                }
+            },
+            cancellationToken);
+
     public Task<string?> DeleteBranchAsync(string branchName, bool force = false, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new BranchOps(Session.Runner).DeleteAsync(RepoPath, branchName, force, token, onOutput), cancellationToken);
 
@@ -2475,7 +2516,7 @@ public partial class RepoTabViewModel : ViewModelBase
         {
             var sha = item.Name.Length == 0 ? string.Empty : tagShas[item.Name];
             var label = item.Depth > 0 ? new string(' ', item.Depth * 2) + item.Label : item.Label;
-            Tags.Add(new SidebarRefItem(label, sha));
+            Tags.Add(new SidebarRefItem(label, sha, item.Name));
         }
 
         BranchesHeader = $"LOCAL BRANCHES ({filteredBranches.Count})";
