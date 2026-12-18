@@ -11,8 +11,7 @@ namespace Woodpile.App.ViewModels;
 
 public partial class MainWindowViewModel : ViewModelBase
 {
-    private const string DefaultStatusMessage =
-        "fsmonitor: off   commit-graph: off   Layout: Bottom | Ctrl+1/2/3   Sidebar: pinned | Ctrl+B";
+    private const string DefaultStatusMessage = "";
 
     private const string DefaultDiffFontFamily = "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono";
 
@@ -46,12 +45,14 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsLayoutBottom))]
     [NotifyPropertyChangedFor(nameof(IsLayoutRight))]
     [NotifyPropertyChangedFor(nameof(IsLayoutOff))]
+    [NotifyPropertyChangedFor(nameof(LayoutStatus))]
     private string _layout = "Bottom";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSidebarPinned))]
     [NotifyPropertyChangedFor(nameof(IsSidebarCollapsed))]
     [NotifyPropertyChangedFor(nameof(IsSidebarAutoHide))]
+    [NotifyPropertyChangedFor(nameof(SidebarStatus))]
     private string _sidebarMode = "Pinned";
 
     [ObservableProperty]
@@ -93,11 +94,16 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool IsLayoutOff => Layout == "Off";
 
+    public string LayoutStatus => $"Layout: {Layout} · Ctrl+1/2/3";
+
     public bool IsSidebarPinned => SidebarMode == "Pinned";
 
     public bool IsSidebarCollapsed => SidebarMode == "Collapsed";
 
     public bool IsSidebarAutoHide => SidebarMode == "AutoHide";
+
+    public string SidebarStatus =>
+        $"Sidebar: {(SidebarMode == "AutoHide" ? "Auto-hide" : SidebarMode)} · Ctrl+B";
 
     public bool IsThemeSystem => Theme == "System";
 
@@ -244,7 +250,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public ObservableCollection<RepoTabViewModel> Tabs { get; } = [];
 
-    public ObservableCollection<string> RecentRepositories { get; } = [];
+    public ObservableCollection<RecentRepoItem> RecentRepositories { get; } = [];
 
     partial void OnCommandLogErrorsOnlyChanged(bool value) => RefreshCommandLog();
 
@@ -393,9 +399,9 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             foreach (var path in settings.RecentRepositories)
             {
-                if (!string.IsNullOrWhiteSpace(path) && !RecentRepositories.Any(existing => PathsEqual(existing, path)))
+                if (!string.IsNullOrWhiteSpace(path) && !RecentRepositories.Any(existing => PathsEqual(existing.Path, path)))
                 {
-                    RecentRepositories.Add(path);
+                    RecentRepositories.Add(new RecentRepoItem(path, GetFolderName(path)));
                 }
             }
 
@@ -814,19 +820,26 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void AddRecent(string path)
     {
-        var existing = RecentRepositories.FirstOrDefault(item => PathsEqual(item, path));
+        var existing = RecentRepositories.FirstOrDefault(item => PathsEqual(item.Path, path));
         if (existing is not null)
         {
             RecentRepositories.Remove(existing);
         }
 
-        RecentRepositories.Insert(0, path);
+        RecentRepositories.Insert(0, new RecentRepoItem(path, GetFolderName(path)));
         while (RecentRepositories.Count > 10)
         {
             RecentRepositories.RemoveAt(RecentRepositories.Count - 1);
         }
 
         UpdateRecentState();
+    }
+
+    private static string GetFolderName(string path)
+    {
+        var trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var name = Path.GetFileName(trimmed);
+        return string.IsNullOrEmpty(name) ? path : name;
     }
 
     private void UpdateState()
@@ -849,7 +862,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var settings = _loadedSettings ??= new Settings();
             settings.OpenRepositories = Tabs.Select(tab => tab.RepoPath).ToList();
             settings.ActiveRepository = ActiveTab?.RepoPath;
-            settings.RecentRepositories = RecentRepositories.ToList();
+            settings.RecentRepositories = RecentRepositories.Select(item => item.Path).ToList();
             settings.General ??= new();
             settings.General.GitPath = GitPath;
             settings.General.EditorCommand = EditorCommand;

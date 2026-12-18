@@ -2775,7 +2775,7 @@ public sealed partial class MainWindow : Window
 
     private async void OnRecentRepositorySelected(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is not ListBox { SelectedItem: string path } listBox)
+        if (sender is not ListBox { SelectedItem: RecentRepoItem item } listBox)
         {
             return;
         }
@@ -2783,7 +2783,7 @@ public sealed partial class MainWindow : Window
         listBox.SelectedItem = null;
         if (DataContext is MainWindowViewModel viewModel)
         {
-            await viewModel.OpenRepositoryAsync(path);
+            await viewModel.OpenRepositoryAsync(item.Path);
         }
     }
 }
