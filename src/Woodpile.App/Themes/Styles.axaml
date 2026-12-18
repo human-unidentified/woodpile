@@ -143,14 +143,17 @@
     <Style Selector="Button.primary /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WoodpileAccentBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource WoodpileAccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentForegroundBrush}" />
     </Style>
     <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WoodpileAccentBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource WoodpileAccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentForegroundBrush}" />
     </Style>
     <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WoodpileAccentBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource WoodpileAccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentForegroundBrush}" />
     </Style>
     <Style Selector="Button.primary:disabled">
         <Setter Property="Opacity" Value="0.45" />
@@ -169,14 +172,17 @@
     <Style Selector="Button.danger /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WpDangerBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpDangerForegroundBrush}" />
     </Style>
     <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WpDangerBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpDangerForegroundBrush}" />
     </Style>
     <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WpDangerBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpDangerForegroundBrush}" />
     </Style>
     <Style Selector="Button.danger:disabled">
         <Setter Property="Opacity" Value="0.45" />
