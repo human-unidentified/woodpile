@@ -19,17 +19,31 @@ Woodpile is designed for speed and simplicity without Electron or heavy wrapper 
 - **Working Copy & Partial Staging**: stage/unstage all, discard changes, submodule update, hunk-level stage/discard, line-level partial staging/unstaging, and commit.
 - **Branches & Remotes**: create, checkout, rename, delete, and merge branches; fetch, pull, and push; open the remote repository in the browser (`Remote` button).
 - **Merge Conflicts**: conflict banner with `Abort` / `Continue` and per-file actions (`VS Code`, `Ours`, `Theirs`, `Resolve`).
+- **Worktrees**: sidebar list with dirty counts, branch usage badges, history `wt` markers, agent/task labels, and activity status; open worktrees as grouped tabs; create worktrees with a step-by-step dialog, `.worktrees` exclude entry, submodule init, and VS Code launch; delete, lock/unlock, prune, merge, diff, open in Explorer/VS Code/terminal; CLI `Woodpile.exe status "<text>"` for agents.
 - **UI & Customization**: three layouts (`Bottom`, `Right`, `Off`), collapsible/resizable sidebar (`Changes` / `History`, `Branches` / `Remotes` / `Tags` with search filter and flat/tree modes), `System` / `Light` / `Dark` themes, and command progress/error dialogs.
 
 ## Roadmap
 
 Planned features and improvements:
 
-- **Worktrees**: create worktrees from templates (with submodule init and file copying), delete worktrees, open in VS Code/terminal, and show worktree `HEAD` markers in the commit graph.
 - **Local History Rewrite**: safe editing of local history (`reword`, `squash`, `fixup`, `drop`, and `undo` backed by backup refs).
 - **Search & File History**: commit search (`author:`, `file:`, `msg:`, `sha:` prefixes) with a cached path index, plus per-file history.
 - **Additional Git Workflows**: stash, blame, cherry-pick, commit amend, toolbar merge, interactive rebase UI, pickaxe search, and Git LFS UI.
 - **Productivity & Platform Support**: command palette, repository health checks (`fsmonitor`, `untrackedCache`, `commit-graph`), CLI mode (`woodpile open`), update checks, and Linux/macOS release packages.
+
+## Agent Worktree Status
+
+Inside a Woodpile worktree, agents can report their current activity to the open Woodpile window:
+
+```powershell
+Woodpile.exe status "running tests"
+```
+
+The command runs without opening a window, finds the worktree from the current folder, writes `status` and `statusAt` to `woodpile.json` in the worktree's Git directory, and exits with code `0`. Outside a Git repository it prints an error to stderr and exits with code `1`.
+
+Add this paragraph to the `CLAUDE.md` or `AGENTS.md` of an agent working in Woodpile worktrees:
+
+> When working inside a Woodpile worktree, report your current activity with `Woodpile.exe status "<short description>"` (for example, `Woodpile.exe status "running tests"`) when you start a major step and when you finish it. The command writes to the worktree's `woodpile.json` and updates the Woodpile UI. If `Woodpile.exe` is not on `PATH`, use its full path.
 
 ## Requirements
 

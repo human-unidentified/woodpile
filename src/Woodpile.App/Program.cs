@@ -12,10 +12,16 @@ sealed class Program
     // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
     // yet and stuff might break.
     [STAThread]
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
         StartupWatch = Stopwatch.StartNew();
+        if (CliMode.TryRun(args, out var cliExitCode))
+        {
+            return cliExitCode;
+        }
+
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        return 0;
     }
 
     // Avalonia configuration, don't remove; also used by visual designer.
