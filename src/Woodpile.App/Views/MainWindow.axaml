@@ -213,7 +213,7 @@
                     <Border Width="1" Margin="6,2" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
                     <Button Content="Branch" Click="OnCreateBranchClick" Padding="10,4" FontSize="12" />
                     <Button Content="Merge" Padding="10,4" FontSize="12" />
-                    <Button Content="Worktree" Padding="10,4" FontSize="12" />
+                    <Button Content="Worktree" Click="OnCreateWorktreeClick" Padding="10,4" FontSize="12" ToolTip.Tip="Create a new worktree" />
                     <Button Content="Stash" Padding="10,4" FontSize="12" />
                 </StackPanel>
 
@@ -409,38 +409,48 @@
                                 </Expander>
 
                                 <Expander Header="{Binding ActiveTab.WorktreesHeader}" IsExpanded="{Binding SidebarWorktreesExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">
-                                    <ItemsControl ItemsSource="{Binding ActiveTab.Worktrees}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:WorktreeItem">
-                                                <Button Click="OnWorktreeClick"
-                                                        HorizontalAlignment="Stretch"
-                                                        HorizontalContentAlignment="Stretch"
-                                                        Padding="8,4"
-                                                        FontSize="12"
-                                                        Background="Transparent"
-                                                        BorderThickness="0"
-                                                        ToolTip.Tip="{Binding Path}">
-                                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-                                                        <TextBlock Text="{Binding Name}"
-                                                                   FontWeight="SemiBold"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Grid.Column="1"
-                                                                   Text="{Binding ChangesText}"
-                                                                   FontSize="10"
-                                                                   Margin="6,0,0,0"
-                                                                   VerticalAlignment="Center"
-                                                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                                        <TextBlock Grid.Row="1"
-                                                                   Grid.ColumnSpan="2"
-                                                                   Text="{Binding BranchText}"
-                                                                   FontSize="10"
-                                                                   TextTrimming="CharacterEllipsis"
-                                                                   Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                                    </Grid>
-                                                </Button>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                    <StackPanel Margin="8,0,0,4" Spacing="4">
+                                        <Button Content="New worktree..."
+                                                Click="OnCreateWorktreeClick"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="4,2"
+                                                FontSize="11"
+                                                Background="Transparent"
+                                                BorderThickness="0" />
+                                        <ItemsControl ItemsSource="{Binding ActiveTab.Worktrees}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:WorktreeItem">
+                                                    <Button Click="OnWorktreeClick"
+                                                            HorizontalAlignment="Stretch"
+                                                            HorizontalContentAlignment="Stretch"
+                                                            Padding="8,4"
+                                                            FontSize="12"
+                                                            Background="Transparent"
+                                                            BorderThickness="0"
+                                                            ToolTip.Tip="{Binding Path}">
+                                                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                                                            <TextBlock Text="{Binding Name}"
+                                                                       FontWeight="SemiBold"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Grid.Column="1"
+                                                                       Text="{Binding ChangesText}"
+                                                                       FontSize="10"
+                                                                       Margin="6,0,0,0"
+                                                                       VerticalAlignment="Center"
+                                                                       Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                                            <TextBlock Grid.Row="1"
+                                                                       Grid.ColumnSpan="2"
+                                                                       Text="{Binding BranchText}"
+                                                                       FontSize="10"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+                                                        </Grid>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
                                 </Expander>
 
                                 <Expander Header="{Binding ActiveTab.RemotesHeader}" IsExpanded="{Binding SidebarRemotesExpanded, Mode=TwoWay}" HorizontalAlignment="Stretch">

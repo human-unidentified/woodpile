@@ -1,4 +1,8 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
 using Woodpile.Core.Git;
+using Woodpile.Core.Infra;
 using Woodpile.Core.Model;
 using Woodpile.Core.Parsing;
 
@@ -6,6 +10,8 @@ namespace Woodpile.Core.Ops;
 
 public sealed class WorktreeOps
 {
+    private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
     private readonly GitRunner _runner;
     private readonly WorktreeParser _worktreeParser;
     private readonly StatusParser _statusParser;
@@ -17,6 +23,12 @@ public sealed class WorktreeOps
         _statusParser = new StatusParser(runner);
     }
 
+    public static string BuildWorktreePath(string mainPath, string branchName)
+    {
+        var folder = branchName.Trim().Replace('/', '-').Replace('\\', '-');
+        return Path.Combine(mainPath, ".worktrees", folder);
+    }
+
     public Task<IReadOnlyList<WorktreeInfo>> ListAsync(
         string repoPath,
         CancellationToken cancellationToken = default) =>
@@ -26,4 +38,172 @@ public sealed class WorktreeOps
         string worktreePath,
         CancellationToken cancellationToken = default) =>
         _statusParser.ReadStatusAsync(worktreePath, cancellationToken);
+
+    public async Task<bool> EnsureExcludeAsync(
+        string commonDir,
+        CancellationToken cancellationToken = default)
+    {
+        var infoDirectory = Path.Combine(commonDir, "info");
+        Directory.CreateDirectory(infoDirectory);
+        var excludePath = Path.Combine(infoDirectory, "exclude");
+        const string entry = "/.worktrees/";
+        if (File.Exists(excludePath))
+        {
+            var existing = await File.ReadAllTextAsync(excludePath, cancellationToken).ConfigureAwait(false);
+            if (existing
+                .Split('\n')
+                .Any(line => string.Equals(line.Trim(), entry, StringComparison.Ordinal)))
+            {
+                return false;
+            }
+
+            var separator = existing.Length > 0 && !existing.EndsWith('\n') ? Environment.NewLine : string.Empty;
+            await File.AppendAllTextAsync(
+                excludePath,
+                separator + entry + Environment.NewLine,
+                Utf8NoBom,
+                cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+
+        await File.WriteAllTextAsync(excludePath, entry + Environment.NewLine, Utf8NoBom, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    public async Task AddAsync(
+        string repoPath,
+        string branchName,
+        string worktreePath,
+        string? basePoint,
+        bool existingBranch,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        if (string.IsNullOrWhiteSpace(branchName))
+        {
+            throw new ArgumentException("Branch name is required.", nameof(branchName));
+        }
+
+        if (string.IsNullOrWhiteSpace(worktreePath))
+        {
+            throw new ArgumentException("Worktree path is required.", nameof(worktreePath));
+        }
+
+        var arguments = new List<string> { "worktree", "add" };
+        if (existingBranch)
+        {
+            arguments.Add(worktreePath);
+            arguments.Add(branchName);
+        }
+        else
+        {
+            arguments.Add("-b");
+            arguments.Add(branchName);
+            arguments.Add(worktreePath);
+            arguments.Add(string.IsNullOrWhiteSpace(basePoint) ? "HEAD" : basePoint);
+        }
+
+        await _runner.RunAsync(
+            repoPath,
+            arguments,
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task<string> GetGitDirAsync(string worktreePath, CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            worktreePath,
+            ["rev-parse", "--git-dir"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+        var value = result.StandardOutput.Trim();
+        return Path.IsPathRooted(value)
+            ? Path.GetFullPath(value)
+            : Path.GetFullPath(Path.Combine(worktreePath, value));
+    }
+
+    public Task<string> GetMetadataPathAsync(string worktreePath, CancellationToken cancellationToken = default) =>
+        GetMetadataPathCoreAsync(worktreePath, cancellationToken);
+
+    private async Task<string> GetMetadataPathCoreAsync(string worktreePath, CancellationToken cancellationToken)
+    {
+        var gitDir = await GetGitDirAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+        return Path.Combine(gitDir, "woodpile.json");
+    }
+
+    public async Task<WorktreeMetadata> ReadMetadataAsync(
+        string worktreePath,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var path = await GetMetadataPathAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+            if (!File.Exists(path))
+            {
+                return new WorktreeMetadata();
+            }
+
+            var json = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+            var metadata = JsonSerializer.Deserialize(json, WorktreeMetadataJsonContext.Default.WorktreeMetadata)
+                ?? new WorktreeMetadata();
+            metadata.Agent ??= string.Empty;
+            metadata.Task ??= string.Empty;
+            metadata.Note ??= string.Empty;
+            metadata.Status ??= string.Empty;
+            metadata.StatusAt ??= string.Empty;
+            metadata.CreatedAt ??= string.Empty;
+            return metadata;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or GitException or ArgumentException or NotSupportedException)
+        {
+            return new WorktreeMetadata();
+        }
+    }
+
+    public async Task WriteMetadataAsync(
+        string worktreePath,
+        WorktreeMetadata metadata,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+        var path = await GetMetadataPathAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+        var directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var json = JsonSerializer.Serialize(metadata, WorktreeMetadataJsonContext.Default.WorktreeMetadata);
+        await File.WriteAllTextAsync(path, json + Environment.NewLine, Utf8NoBom, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<WorktreeMetadata> UpdateStatusAsync(
+        string worktreePath,
+        string status,
+        CancellationToken cancellationToken = default)
+    {
+        var metadata = await ReadMetadataAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+        metadata.Status = status;
+        metadata.StatusAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        await WriteMetadataAsync(worktreePath, metadata, cancellationToken).ConfigureAwait(false);
+        return metadata;
+    }
+
+    public async Task SetBranchDescriptionAsync(
+        string worktreePath,
+        string? branchName,
+        string description,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(branchName))
+        {
+            return;
+        }
+
+        await _runner.RunAsync(
+            worktreePath,
+            ["config", $"branch.{branchName}.description", description],
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
 }

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -10,6 +11,8 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Woodpile.App.ViewModels;
+using Woodpile.Core.Git;
+using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
 
 namespace Woodpile.App.Views;
@@ -1082,6 +1085,11 @@ public sealed partial class MainWindow : Window
                 .ShowDialog<string?>(this);
             return string.IsNullOrWhiteSpace(newName) ? null : await tab.RenameBranchAsync(branch.Name, newName, output, token);
         });
+        Add("Create worktree...", async (_, _) =>
+        {
+            await OpenCreateWorktreeDialogAsync(viewModel, tab, null, branch.Name);
+            return null;
+        });
         Add("Delete", async (output, token) =>
         {
             if (branch.IsCurrent)
@@ -1151,6 +1159,11 @@ public sealed partial class MainWindow : Window
         Add("Create branch...", async (_, _) =>
         {
             await OpenCreateBranchDialogAsync(viewModel, tab);
+            return null;
+        });
+        Add("Create worktree...", async (_, _) =>
+        {
+            await OpenCreateWorktreeDialogAsync(viewModel, tab, commit.Sha, null);
             return null;
         });
         Add("Checkout detached", async (output, token) =>
@@ -1241,11 +1254,7 @@ public sealed partial class MainWindow : Window
         }
 
         entries.Add(new BranchPickEntry("New branch...", async () => await OpenCreateBranchDialogAsync(viewModel, tab)));
-        entries.Add(new BranchPickEntry("New worktree...", () =>
-        {
-            viewModel.StatusMessage = "Worktree creation arrives in M5.";
-            return Task.CompletedTask;
-        }));
+        entries.Add(new BranchPickEntry("New worktree...", async () => await OpenCreateWorktreeDialogAsync(viewModel, tab, null, null)));
 
         var searchBox = new TextBox
         {
@@ -1308,6 +1317,241 @@ public sealed partial class MainWindow : Window
         await ExecuteCommandAsync("Create branch", (_, _) =>
             viewModel.CreateBranchAsync(tab, result.Name, result.Checkout, startPoint));
     }
+
+    private async void OnCreateWorktreeClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            await OpenCreateWorktreeDialogAsync(viewModel, tab, null, null);
+        }
+    }
+
+    private async Task OpenCreateWorktreeDialogAsync(
+        MainWindowViewModel viewModel,
+        RepoTabViewModel tab,
+        string? selectedCommitSha,
+        string? preselectedBranch)
+    {
+        var operations = new WorktreeOps(tab.Session.Runner);
+        string mainPath;
+        try
+        {
+            var worktrees = await operations.ListAsync(tab.RepoPath);
+            mainPath = worktrees.FirstOrDefault(worktree => worktree.IsMain)?.Path ?? tab.RepoPath;
+        }
+        catch (GitException)
+        {
+            mainPath = tab.RepoPath;
+        }
+
+        var branches = await tab.GetLocalBranchNamesAsync();
+        var currentBranch = tab.BranchName == "detached HEAD" ? null : tab.BranchName;
+        var dialog = new WorktreeCreateDialog(mainPath, currentBranch, branches, selectedCommitSha, preselectedBranch);
+        var result = await dialog.ShowDialog<WorktreeCreateDialogResult?>(this);
+        if (result is null)
+        {
+            return;
+        }
+
+        await CreateWorktreeAsync(viewModel, tab, operations, mainPath, result);
+    }
+
+    private async Task CreateWorktreeAsync(
+        MainWindowViewModel viewModel,
+        RepoTabViewModel tab,
+        WorktreeOps operations,
+        string mainPath,
+        WorktreeCreateDialogResult request)
+    {
+        var worktreePath = WorktreeOps.BuildWorktreePath(mainPath, request.BranchName);
+        WorktreeProgressDialog? progress = null;
+        var created = false;
+        var steps = new List<WorktreeStep>
+        {
+            new(
+                "Updating .git/info/exclude",
+                token => operations.EnsureExcludeAsync(tab.Session.CommonDir, token),
+                Optional: false),
+            new(
+                $"Creating worktree at {worktreePath}",
+                async token =>
+                {
+                    await operations.AddAsync(
+                        tab.RepoPath,
+                        request.BranchName,
+                        worktreePath,
+                        request.BasePoint,
+                        request.ExistingBranch,
+                        token,
+                        text => progress?.Append(text));
+                    created = true;
+                },
+                Optional: false),
+        };
+
+        if (request.InitializeSubmodules)
+        {
+            steps.Add(new WorktreeStep(
+                "Initializing submodules",
+                token => new SubmoduleOps(tab.Session.Runner)
+                    .UpdateAsync(worktreePath, token, text => progress?.Append(text)),
+                Optional: true));
+        }
+
+        steps.Add(new WorktreeStep(
+            "Writing worktree labels",
+            async token =>
+            {
+                var metadata = new WorktreeMetadata
+                {
+                    Agent = request.Agent,
+                    Task = request.Task,
+                    CreatedAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+                };
+                await operations.WriteMetadataAsync(worktreePath, metadata, token);
+                if (!string.IsNullOrEmpty(request.Task))
+                {
+                    await operations.SetBranchDescriptionAsync(worktreePath, request.BranchName, request.Task, token);
+                }
+            },
+            Optional: true));
+
+        if (request.OpenInVsCode)
+        {
+            steps.Add(new WorktreeStep(
+                "Opening in VS Code",
+                _ =>
+                {
+                    Process.Start(new ProcessStartInfo("code", $"\"{worktreePath}\"")
+                    {
+                        UseShellExecute = true,
+                        WorkingDirectory = worktreePath,
+                    });
+                    return Task.CompletedTask;
+                },
+                Optional: true));
+        }
+
+        steps.Add(new WorktreeStep(
+            "Opening worktree tab",
+            async token =>
+            {
+                await viewModel.OpenWorktreeTabAsync(worktreePath);
+                await tab.RefreshInfoAsync();
+                tab.CancelHistoryLoad();
+                _ = tab.LoadHistoryAsync();
+            },
+            Optional: true));
+
+        var activeProgress = new WorktreeProgressDialog("Creating worktree", steps.Count);
+        progress = activeProgress;
+        activeProgress.Show(this);
+        var token = activeProgress.Cancellation.Token;
+        var warnings = new List<string>();
+        string? error = null;
+        try
+        {
+            for (var i = 0; i < steps.Count; i++)
+            {
+                var step = steps[i];
+                if (token.IsCancellationRequested)
+                {
+                    if (created)
+                    {
+                        warnings.Add("Cancelled: worktree was created, remaining steps were skipped.");
+                    }
+                    else
+                    {
+                        error = "Operation cancelled.";
+                    }
+
+                    break;
+                }
+
+                activeProgress.SetStep(i + 1, step.Label);
+                try
+                {
+                    await step.Execute(token);
+                }
+                catch (OperationCanceledException)
+                {
+                    if (created)
+                    {
+                        warnings.Add("Cancelled: worktree was created, remaining steps were skipped.");
+                    }
+                    else
+                    {
+                        error = "Operation cancelled.";
+                    }
+
+                    break;
+                }
+                catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    var message = FormatError(exception);
+                    if (created && step.Optional)
+                    {
+                        warnings.Add($"{step.Label} failed: {message}");
+                        activeProgress.Append($"{message}\n");
+                        continue;
+                    }
+
+                    error = message;
+                    break;
+                }
+            }
+
+            activeProgress.Complete(error is null && warnings.Count == 0, error ?? warnings.FirstOrDefault());
+        }
+        finally
+        {
+            activeProgress.Close();
+        }
+
+        if (!created)
+        {
+            if (!string.IsNullOrEmpty(error) && error != "Operation cancelled.")
+            {
+                await new ErrorDialog("Create worktree failed", error).ShowDialog(this);
+            }
+
+            return;
+        }
+
+        try
+        {
+            await tab.RefreshInfoAsync();
+        }
+        catch (GitException)
+        {
+        }
+
+        if (!string.IsNullOrEmpty(error))
+        {
+            await new ErrorDialog("Create worktree failed", error).ShowDialog(this);
+        }
+        else if (warnings.Count > 0)
+        {
+            await new ErrorDialog("Worktree created with warnings", string.Join(Environment.NewLine, warnings)).ShowDialog(this);
+        }
+        else
+        {
+            viewModel.StatusMessage = $"Worktree created: {worktreePath}";
+        }
+    }
+
+    private static string FormatError(Exception exception)
+    {
+        if (exception is GitException gitException)
+        {
+            var error = gitException.StandardError.Trim();
+            return error.Length > 0 ? error : gitException.Message;
+        }
+
+        return exception.Message;
+    }
+
+    private sealed record WorktreeStep(string Label, Func<CancellationToken, Task> Execute, bool Optional);
 
     private void OnShowChangesClick(object? sender, RoutedEventArgs e)
     {

@@ -1136,6 +1136,24 @@ public partial class RepoTabViewModel : ViewModelBase
         }
     }
 
+    public async Task<IReadOnlyList<string>> GetLocalBranchNamesAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var refs = await Session.ReadRefsAsync(cancellationToken).ConfigureAwait(false);
+            return refs
+                .Where(reference => reference.Kind == RefKind.LocalBranch)
+                .Select(reference => reference.Name)
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+        catch (GitException)
+        {
+            return [];
+        }
+    }
+
     public async Task<IReadOnlyList<RemoteItem>> GetRemotesAsync(CancellationToken cancellationToken = default)
     {
         try
