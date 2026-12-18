@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Core.Git;
@@ -14,8 +15,8 @@ public partial class RepoTabViewModel : ViewModelBase
 {
     private const int BatchSize = 500;
 
-    private static readonly IBrush ActiveWorktreeBrush = new SolidColorBrush(Color.Parse("#16A34A"));
-    private static readonly IBrush IdleWorktreeBrush = new SolidColorBrush(Color.Parse("#D97706"));
+    private static readonly IBrush ActiveWorktreeBrush = new ImmutableSolidColorBrush(Color.Parse("#16A34A"));
+    private static readonly IBrush IdleWorktreeBrush = new ImmutableSolidColorBrush(Color.Parse("#D97706"));
     private readonly DispatcherTimer _activityTimer;
     private CancellationTokenSource? _historyCancellation;
     private CancellationTokenSource? _detailsCancellation;
@@ -652,8 +653,7 @@ public partial class RepoTabViewModel : ViewModelBase
                     try
                     {
                         var status = await operations
-                            .ReadStatusAsync(worktree.Path, cancellationToken)
-                            .ConfigureAwait(false);
+                            .ReadStatusAsync(worktree.Path, cancellationToken);
                         changesCount = status.Changes.Count;
                         changes = status.Changes;
                         monitor.LastChangesCount = changesCount;
@@ -681,7 +681,7 @@ public partial class RepoTabViewModel : ViewModelBase
             {
                 try
                 {
-                    monitor.LastActivity = await operations.GetInitialActivityAsync(worktree.Path, changes, cancellationToken).ConfigureAwait(false);
+                    monitor.LastActivity = await operations.GetInitialActivityAsync(worktree.Path, changes, cancellationToken);
                 }
                 catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or OperationCanceledException)
                 {
@@ -695,7 +695,7 @@ public partial class RepoTabViewModel : ViewModelBase
             var metadata = new WorktreeMetadata();
             if (!worktree.IsMain && Directory.Exists(worktree.Path))
             {
-                metadata = await operations.ReadMetadataAsync(worktree.Path, cancellationToken).ConfigureAwait(false);
+                metadata = await operations.ReadMetadataAsync(worktree.Path, cancellationToken);
             }
 
             if (!_worktreeItemsByPath.TryGetValue(path, out var item))
@@ -916,7 +916,7 @@ public partial class RepoTabViewModel : ViewModelBase
                     return;
                 }
 
-                await RefreshWorktreeStatusAsync(path).ConfigureAwait(false);
+                await RefreshWorktreeStatusAsync(path);
             });
         });
     }
@@ -931,12 +931,12 @@ public partial class RepoTabViewModel : ViewModelBase
         try
         {
             var operations = new WorktreeOps(Session.Runner);
-            var status = await operations.ReadStatusAsync(path).ConfigureAwait(false);
+            var status = await operations.ReadStatusAsync(path);
             monitor.LastChangesCount = status.Changes.Count;
             monitor.LastStatusUtc = DateTime.UtcNow;
             if (monitor.LastActivity is null)
             {
-                monitor.LastActivity = await operations.GetInitialActivityAsync(path, status.Changes).ConfigureAwait(false);
+                monitor.LastActivity = await operations.GetInitialActivityAsync(path, status.Changes);
             }
 
             if (_worktreeItemsByPath.TryGetValue(path, out var item))
