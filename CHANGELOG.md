@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-18
+
+### Added
+- Working Copy screen with staged/unstaged lists, working tree diffs, discard for files and hunks, hunk and line-level staging, commit/amend with subject counter, and submodule change details/update.
+- Branch management and remote workflows: create/checkout/rename/delete/merge, SourceTree-style fetch/pull/push dialogs, conflict banner with `Abort`/`Continue` and per-file resolution actions, and branch/commit context menus.
+- Worktrees: sidebar list with dirty counts, branch usage badges and history markers; open worktrees as grouped tabs; creation dialog with `.worktrees` exclude entry, submodule initialization and VS Code launch; agent/task labels in `woodpile.json` with branch descriptions; activity status; delete/lock/unlock/prune; merge/diff/open in Explorer, VS Code and terminal.
+- CLI mode `Woodpile.exe status "<text>"` for agents working in worktrees, plus README instructions for `CLAUDE.md`/`AGENTS.md`.
+- Critical error logging to `logs/critical.log` for unhandled exceptions.
+- File-system watcher updates for working tree and ref changes; window placement, per-layout panel sizes, sidebar expander/scroll state, and nested settings persistence.
+
+### Fixed
+- Worktree paths are normalized so Explorer opens the correct folder and deleting a worktree closes its tab safely.
+- Progress dialog sizing and commit context menu pointer placement.
+- Sidebar section counters count only real refs, and panel sizes are preserved independently per layout mode.
+
 ## [0.0.1] - 2026-12-17
 
 Initial release.
