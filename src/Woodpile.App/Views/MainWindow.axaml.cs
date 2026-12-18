@@ -1097,11 +1097,11 @@ public sealed partial class MainWindow : Window
         return error;
     }
 
-    private async Task ExecuteCommandAsync(
+    private async Task<string?> ExecuteCommandAsync(
         string title,
         Func<Action<string>, CancellationToken, Task<string?>> action)
     {
-        await RunProgressCommandAsync(title, action);
+        return await RunProgressCommandAsync(title, action);
     }
 
     private async void OnFetchClick(object? sender, RoutedEventArgs e)
@@ -2114,8 +2114,14 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task ShowRewriteUndoAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, string operation, RewriteOperationResult result)
+    private async Task ShowRewriteUndoAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, string operation)
     {
+        var result = tab.LastRewriteResult;
+        if (result is null)
+        {
+            return;
+        }
+
         if (result.HasConflicts)
         {
             await new ErrorDialog(
@@ -2159,27 +2165,158 @@ public sealed partial class MainWindow : Window
         await ExecuteCommandAsync("Undo history edit", (output, token) => tab.UndoRewriteAsync(result.Backup.RefName, output, token));
     }
 
-    private void OnRewordCommitClick(object? sender, RoutedEventArgs e)
+    private static string GetWoodpileExecutablePath()
     {
-        if (DataContext is MainWindowViewModel viewModel)
+        var processPath = Environment.ProcessPath;
+        if (!string.IsNullOrEmpty(processPath)
+            && !string.Equals(Path.GetFileNameWithoutExtension(processPath), "dotnet", StringComparison.OrdinalIgnoreCase))
         {
-            viewModel.StatusMessage = "Rewording arrives in M6-04.";
+            return processPath;
+        }
+
+        var fileName = OperatingSystem.IsWindows() ? "Woodpile.exe" : "Woodpile";
+        return Path.Combine(AppContext.BaseDirectory, fileName);
+    }
+
+    private async Task<bool> EnsureRewriteReadyAsync(RepoTabViewModel tab)
+    {
+        if (tab.HasOperationBanner)
+        {
+            await new ErrorDialog(
+                "Rewrite history",
+                "Finish or abort the current merge/rebase before rewriting history.").ShowDialog(this);
+            return false;
+        }
+
+        if (tab.ChangesCount <= 0)
+        {
+            return true;
+        }
+
+        var stash = await new ConfirmDialog(
+            "Uncommitted changes",
+            "There are uncommitted changes. Stash them and continue? The stash is not restored automatically.",
+            "Stash and continue").ShowDialog<bool>(this);
+        if (!stash)
+        {
+            return false;
+        }
+
+        var error = await ExecuteCommandAsync("Stash changes", (output, token) => tab.StashBeforeRewriteAsync(output, token));
+        return string.IsNullOrEmpty(error);
+    }
+
+    private async void OnRewordCommitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab
+            || tab.SelectedCommit is not { } commit)
+        {
+            return;
+        }
+
+        if (!await EnsureRewriteReadyAsync(tab))
+        {
+            return;
+        }
+
+        var message = string.Empty;
+        try
+        {
+            message = await tab.Session.ReadBodyAsync(commit.Sha);
+        }
+        catch (GitException exception)
+        {
+            await new ErrorDialog("Reword commit", FormatError(exception)).ShowDialog(this);
+            return;
+        }
+
+        var result = await new CommitMessageDialog("Reword commit", message).ShowDialog<string?>(this);
+        if (result is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(result))
+        {
+            await new ErrorDialog("Reword commit", "Commit message is required.").ShowDialog(this);
+            return;
+        }
+
+        var error = await ExecuteCommandAsync(
+            "Reword commit",
+            (output, token) => tab.RewordCommitAsync(commit.Sha, result.TrimEnd(), GetWoodpileExecutablePath(), output, token));
+        if (string.IsNullOrEmpty(error))
+        {
+            await ShowRewriteUndoAsync(viewModel, tab, "Reword commit");
         }
     }
 
-    private void OnFixupCommitClick(object? sender, RoutedEventArgs e)
+    private async void OnFixupCommitClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel)
+        if (DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab
+            || tab.SelectedCommit is not { } commit)
         {
-            viewModel.StatusMessage = "Fixup arrives in M6-04.";
+            return;
+        }
+
+        if (!await EnsureRewriteReadyAsync(tab))
+        {
+            return;
+        }
+
+        var confirm = await new ConfirmDialog(
+            "Fixup with previous",
+            $"Squash commit {commit.ShortSha} '{commit.Subject}' into its previous commit and keep the previous message?",
+            "Fixup").ShowDialog<bool>(this);
+        if (!confirm)
+        {
+            return;
+        }
+
+        var error = await ExecuteCommandAsync(
+            "Fixup commit",
+            (output, token) => tab.FixupCommitAsync(commit.Sha, GetWoodpileExecutablePath(), output, token));
+        if (string.IsNullOrEmpty(error))
+        {
+            await ShowRewriteUndoAsync(viewModel, tab, "Fixup commit");
         }
     }
 
-    private void OnDropCommitClick(object? sender, RoutedEventArgs e)
+    private async void OnDropCommitClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel)
+        if (DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab
+            || tab.SelectedCommit is not { } commit)
         {
-            viewModel.StatusMessage = "Drop arrives in M6-04.";
+            return;
+        }
+
+        if (!await EnsureRewriteReadyAsync(tab))
+        {
+            return;
+        }
+
+        var files = tab.CommitFiles.Select(file => file.Path).ToList();
+        var fileList = files.Count == 0
+            ? "No file changes"
+            : string.Join(Environment.NewLine, files.Take(20)) + (files.Count > 20 ? Environment.NewLine + "..." : string.Empty);
+        var confirm = await new ConfirmDialog(
+            "Drop commit",
+            $"Drop commit {commit.ShortSha} '{commit.Subject}'?{Environment.NewLine}{Environment.NewLine}Files:{Environment.NewLine}{fileList}",
+            "Drop").ShowDialog<bool>(this);
+        if (!confirm)
+        {
+            return;
+        }
+
+        var error = await ExecuteCommandAsync(
+            "Drop commit",
+            (output, token) => tab.DropCommitAsync(commit.Sha, GetWoodpileExecutablePath(), output, token));
+        if (string.IsNullOrEmpty(error))
+        {
+            await ShowRewriteUndoAsync(viewModel, tab, "Drop commit");
         }
     }
 

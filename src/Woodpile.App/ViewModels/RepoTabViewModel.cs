@@ -624,8 +624,8 @@ public partial class RepoTabViewModel : ViewModelBase
                 ? "Commit or stash uncommitted changes before rewriting history."
                 : null;
         CanRewriteSelectedCommit = eligibility.CanRewrite;
-        CanExecuteRewriteOperations = eligibility.CanRewrite && repositoryReason is null;
-        CanExecuteFixupSelectedCommit = eligibility.CanRewrite && !eligibility.IsRoot && repositoryReason is null;
+        CanExecuteRewriteOperations = eligibility.CanRewrite;
+        CanExecuteFixupSelectedCommit = eligibility.CanRewrite && !eligibility.IsRoot;
         RewriteBlockedReason = eligibility.CanRewrite
             ? repositoryReason ?? string.Empty
             : eligibility.Reason ?? string.Empty;
@@ -1092,7 +1092,39 @@ public partial class RepoTabViewModel : ViewModelBase
     public Task<string?> UpdateSubmodulesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new SubmoduleOps(Session.Runner).UpdateAsync(RepoPath, token, onOutput), cancellationToken);
 
-    public RewriteOperationResult? LastRewriteResult { get; protected set; }
+    public RewriteOperationResult? LastRewriteResult { get; private set; }
+
+    public Task<string?> StashBeforeRewriteAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            async token =>
+            {
+                await Session.Runner.RunAsync(
+                    RepoPath,
+                    ["stash", "push", "-u", "-m", "Woodpile: before history rewrite"],
+                    cancellationToken: token,
+                    onOutput: onOutput);
+            },
+            cancellationToken);
+
+    public Task<string?> RewordCommitAsync(string sha, string message, string executablePath, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteRewriteOperationAsync(token => new RewriteOps(Session.Runner).RewordAsync(RepoPath, sha, message, executablePath, token, onOutput), cancellationToken);
+
+    public Task<string?> FixupCommitAsync(string sha, string executablePath, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteRewriteOperationAsync(token => new RewriteOps(Session.Runner).FixupAsync(RepoPath, sha, executablePath, token, onOutput), cancellationToken);
+
+    public Task<string?> DropCommitAsync(string sha, string executablePath, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteRewriteOperationAsync(token => new RewriteOps(Session.Runner).DropAsync(RepoPath, sha, executablePath, token, onOutput), cancellationToken);
+
+    private async Task<string?> ExecuteRewriteOperationAsync(
+        Func<CancellationToken, Task<RewriteOperationResult>> action,
+        CancellationToken cancellationToken)
+    {
+        LastRewriteResult = null;
+        var error = await ExecuteAndRefreshAsync(
+            async token => LastRewriteResult = await action(token),
+            cancellationToken);
+        return error;
+    }
 
     public async Task PruneOldRewriteBackupsAsync()
     {

@@ -85,6 +85,181 @@ public sealed class RewriteOps
         File.WriteAllText(targetPath, content, Utf8NoBom);
     }
 
+    public async Task<RewriteOperationResult> RewordAsync(
+        string repoPath,
+        string sha,
+        string newMessage,
+        string executablePath,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        if (string.IsNullOrWhiteSpace(newMessage))
+        {
+            throw new ArgumentException("Commit message is required.", nameof(newMessage));
+        }
+
+        return await ExecuteRebaseAsync(
+            repoPath,
+            sha,
+            "reword",
+            newMessage,
+            executablePath,
+            cancellationToken,
+            onOutput).ConfigureAwait(false);
+    }
+
+    public async Task<RewriteOperationResult> FixupAsync(
+        string repoPath,
+        string sha,
+        string executablePath,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        var eligibility = await CheckEligibilityAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
+        if (eligibility.IsRoot)
+        {
+            throw new InvalidOperationException("Cannot fixup the first commit of the repository.");
+        }
+
+        return await ExecuteRebaseAsync(
+            repoPath,
+            sha,
+            "fixup",
+            await ReadCommitMessageAsync(repoPath, sha, cancellationToken).ConfigureAwait(false),
+            executablePath,
+            cancellationToken,
+            onOutput).ConfigureAwait(false);
+    }
+
+    public async Task<RewriteOperationResult> DropAsync(
+        string repoPath,
+        string sha,
+        string executablePath,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        return await ExecuteRebaseAsync(
+            repoPath,
+            sha,
+            "drop",
+            await ReadCommitMessageAsync(repoPath, sha, cancellationToken).ConfigureAwait(false),
+            executablePath,
+            cancellationToken,
+            onOutput).ConfigureAwait(false);
+    }
+
+    private async Task<RewriteOperationResult> ExecuteRebaseAsync(
+        string repoPath,
+        string sha,
+        string action,
+        string editorMessage,
+        string executablePath,
+        CancellationToken cancellationToken,
+        Action<string>? onOutput)
+    {
+        var backup = await CreateBackupAsync(repoPath, null, cancellationToken).ConfigureAwait(false);
+        var headSha = await ReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        if (action == "reword" && string.Equals(headSha, sha, StringComparison.OrdinalIgnoreCase))
+        {
+            await _runner.RunAsync(
+                repoPath,
+                ["commit", "--amend", "-F", "-"],
+                new GitOptions { StandardInput = editorMessage },
+                cancellationToken,
+                onOutput).ConfigureAwait(false);
+            return new RewriteOperationResult(backup, await ReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false), false);
+        }
+
+        var isRoot = await IsRootCommitAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
+        var messageFile = Path.Combine(Path.GetTempPath(), $"woodpile-rebase-msg-{Guid.NewGuid():N}.txt");
+        await File.WriteAllTextAsync(messageFile, editorMessage, Utf8NoBom, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var environment = new Dictionary<string, string>
+            {
+                ["GIT_SEQUENCE_EDITOR"] = FormatEditorCommand(executablePath, "--seq-edit"),
+                ["GIT_EDITOR"] = FormatEditorCommand(executablePath, "--msg-edit"),
+                ["WOODPILE_REBASE_PLAN"] = SerializePlan(new RewritePlan(sha, action)),
+                ["WOODPILE_REBASE_MSG_FILE"] = messageFile,
+            };
+            var arguments = new List<string> { "rebase", "-i", "--rebase-merges" };
+            if (isRoot)
+            {
+                arguments.Add("--root");
+            }
+            else
+            {
+                arguments.Add($"{sha}^");
+            }
+
+            var result = await _runner.RunAsync(
+                repoPath,
+                arguments,
+                new GitOptions { ThrowOnError = false, AdditionalEnvironment = environment },
+                cancellationToken,
+                onOutput).ConfigureAwait(false);
+            if (result.ExitCode != 0)
+            {
+                var state = await new Parsing.StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken).ConfigureAwait(false);
+                if (result.ExitCode == 1 && state == RepoState.Rebasing)
+                {
+                    return new RewriteOperationResult(
+                        backup,
+                        await ReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false),
+                        true);
+                }
+
+                throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
+            }
+
+            return new RewriteOperationResult(
+                backup,
+                await ReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false),
+                false);
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(messageFile);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    private async Task<string> ReadHeadShaAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["rev-parse", "HEAD"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+        return result.StandardOutput.Trim();
+    }
+
+    private async Task<bool> IsRootCommitAsync(string repoPath, string sha, CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["rev-list", "--parents", "-n", "1", sha],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+        var line = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim();
+        return !string.IsNullOrEmpty(line) && line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length == 1;
+    }
+
+    private async Task<string> ReadCommitMessageAsync(string repoPath, string sha, CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["show", "-s", "--format=%B", sha],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+        return result.StandardOutput.TrimEnd('\r', '\n') + "\n";
+    }
+
     public async Task<RewriteBackup> CreateBackupAsync(
         string repoPath,
         string? branchName = null,

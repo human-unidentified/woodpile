@@ -171,6 +171,109 @@ public sealed class RewriteOpsTests
         }
     }
 
+    [Fact]
+    public async Task RewordAsync_ThirdFromEnd_ChangesMessageAndUndoRestoresHead()
+    {
+        using var repo = new TempRepo();
+        await CreateFourCommitsAsync(repo);
+        var originalHead = Head(repo);
+        var target = repo.Run("rev-parse", "HEAD~2").StandardOutput.Trim();
+        var operations = new RewriteOps(repo.Runner);
+
+        var result = await operations.RewordAsync(
+            repo.RepoPath,
+            target,
+            "Second rewritten\n",
+            AppExecutableLocator.Locate());
+
+        Assert.False(result.HasConflicts);
+        Assert.Equal(["First", "Second rewritten", "Third", "Fourth"], Subjects(repo));
+        Assert.Equal("four\n", ReadText(repo, "file.txt"));
+        await operations.UndoBackupAsync(repo.RepoPath, result.Backup.RefName);
+        Assert.Equal(originalHead, Head(repo));
+    }
+
+    [Fact]
+    public async Task RewordAsync_Head_UsesAmend()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("First");
+        var operations = new RewriteOps(repo.Runner);
+
+        await operations.RewordAsync(
+            repo.RepoPath,
+            Head(repo),
+            "First amended\n",
+            AppExecutableLocator.Locate());
+
+        Assert.Equal(["First amended"], Subjects(repo));
+        Assert.Equal("one\n", ReadText(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task FixupAsync_SquashesIntoPreviousKeepingPreviousMessage()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("one.txt", "one\n");
+        repo.Commit("First");
+        repo.WriteFile("two.txt", "two\n");
+        repo.Commit("Second");
+        repo.WriteFile("three.txt", "three\n");
+        repo.Commit("Third");
+        var target = Head(repo);
+        var operations = new RewriteOps(repo.Runner);
+
+        var result = await operations.FixupAsync(repo.RepoPath, target, AppExecutableLocator.Locate());
+
+        Assert.False(result.HasConflicts);
+        Assert.Equal(["First", "Second"], Subjects(repo));
+        Assert.Equal("two\n", ReadText(repo, "two.txt"));
+        Assert.Equal("three\n", ReadText(repo, "three.txt"));
+    }
+
+    [Fact]
+    public async Task DropAsync_RemovesCommitAndItsChanges()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("First");
+        repo.WriteFile("drop.txt", "drop\n");
+        repo.Commit("Second");
+        repo.WriteFile("file.txt", "three\n");
+        repo.Commit("Third");
+        var target = repo.Run("rev-parse", "HEAD~1").StandardOutput.Trim();
+        var operations = new RewriteOps(repo.Runner);
+
+        var result = await operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate());
+
+        Assert.False(result.HasConflicts);
+        Assert.Equal(["First", "Third"], Subjects(repo));
+        Assert.False(File.Exists(Path.Combine(repo.RepoPath, "drop.txt")));
+        Assert.Equal("three\n", ReadText(repo, "file.txt"));
+    }
+
+    private static async Task CreateFourCommitsAsync(TempRepo repo)
+    {
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("First");
+        repo.WriteFile("file.txt", "two\n");
+        repo.Commit("Second");
+        repo.WriteFile("file.txt", "three\n");
+        repo.Commit("Third");
+        repo.WriteFile("file.txt", "four\n");
+        repo.Commit("Fourth");
+        await Task.CompletedTask;
+    }
+
+    private static string[] Subjects(TempRepo repo) =>
+        repo.Run("log", "--reverse", "--format=%s")
+            .StandardOutput
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+
+    private static string ReadText(TempRepo repo, string relativePath) =>
+        File.ReadAllText(Path.Combine(repo.RepoPath, relativePath)).Replace("\r\n", "\n");
+
     private static string Head(TempRepo repo) =>
         repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 }
