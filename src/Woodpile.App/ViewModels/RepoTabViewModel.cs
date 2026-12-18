@@ -25,6 +25,9 @@ public partial class RepoTabViewModel : ViewModelBase
     private string _sidebarFilter = string.Empty;
     private RepoState _repoState = RepoState.Clean;
     private readonly RepoWatcher _watcher;
+    private readonly Dictionary<string, WorktreeItem> _worktreeItemsByPath = new(PathComparer);
+    private readonly Dictionary<string, WorktreeMonitor> _worktreeMonitors = new(PathComparer);
+    private readonly Dictionary<string, string> _branchWorktrees = new(StringComparer.Ordinal);
     private bool _refreshQueued;
 
     public RepoTabViewModel(RepoSession session)
@@ -63,7 +66,25 @@ public partial class RepoTabViewModel : ViewModelBase
         });
     }
 
-    public void DisposeWatcher() => _watcher.Dispose();
+    public void DisposeWatcher()
+    {
+        _watcher.Dispose();
+        foreach (var monitor in _worktreeMonitors.Values)
+        {
+            monitor.Dispose();
+        }
+
+        _worktreeMonitors.Clear();
+    }
+
+    private static StringComparer PathComparer => OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase
+        : StringComparer.Ordinal;
+
+    private static bool PathsEqual(string first, string second) => string.Equals(
+        first,
+        second,
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     public RepoSession Session { get; }
 
@@ -229,7 +250,7 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public ObservableCollection<SidebarRefItem> Tags { get; } = [];
 
-    public ObservableCollection<string> Worktrees { get; } = [];
+    public ObservableCollection<WorktreeItem> Worktrees { get; } = [];
 
     public ObservableCollection<string> Submodules { get; } = [];
 
@@ -314,10 +335,12 @@ public partial class RepoTabViewModel : ViewModelBase
             var headTask = TryReadHeadAsync(token);
             var refsTask = TryReadRefsAsync(token);
             var unpushedTask = TryReadUnpushedAsync(token);
+            var worktreesTask = TryReadWorktreesAsync(token);
             var head = await headTask.ConfigureAwait(false);
             var refs = await refsTask.ConfigureAwait(false);
             var unpushed = await unpushedTask.ConfigureAwait(false);
-            var labelsBySha = BuildRefLabels(refs, head);
+            var worktrees = await worktreesTask.ConfigureAwait(false);
+            var labelsBySha = BuildRefLabels(refs, head, worktrees, RepoPath);
             var source = new HistoryItemsSource(store, head?.Sha, labelsBySha, HistoryColumns, unpushed);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -471,6 +494,10 @@ public partial class RepoTabViewModel : ViewModelBase
             _ => HasConflicts ? $"Conflicts: {ConflictFiles.Count}" : string.Empty,
         };
 
+        var worktrees = await TryReadWorktreesAsync(cancellationToken);
+        await UpdateWorktreeItemsAsync(worktrees, status.Changes.Count, cancellationToken);
+        UpdateBranchWorktreeMap(worktrees);
+
         var refs = await Session.ReadRefsAsync(cancellationToken);
         _allBranches.Clear();
         _allRemoteRefs.Clear();
@@ -500,27 +527,6 @@ public partial class RepoTabViewModel : ViewModelBase
 
         try
         {
-            var worktrees = await Session.ReadWorktreesAsync(cancellationToken);
-            Worktrees.Clear();
-            foreach (var worktree in worktrees)
-            {
-                // Only linked worktrees are "real" worktrees; the main checkout is the repository itself.
-                if (worktree.IsMain)
-                {
-                    continue;
-                }
-
-                Worktrees.Add(worktree.Path);
-            }
-
-            WorktreesHeader = $"WORKTREES ({Worktrees.Count})";
-        }
-        catch (GitException)
-        {
-        }
-
-        try
-        {
             var submodules = await Session.ReadSubmodulesAsync(cancellationToken);
             Submodules.Clear();
             foreach (var submodule in submodules)
@@ -532,6 +538,303 @@ public partial class RepoTabViewModel : ViewModelBase
         }
         catch (GitException)
         {
+        }
+    }
+
+    private async Task<IReadOnlyList<WorktreeInfo>> TryReadWorktreesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await Session.ReadWorktreesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (GitException)
+        {
+            return [];
+        }
+    }
+
+    private async Task UpdateWorktreeItemsAsync(
+        IReadOnlyList<WorktreeInfo> worktrees,
+        int currentChangesCount,
+        CancellationToken cancellationToken)
+    {
+        var desiredPaths = worktrees.Select(worktree => NormalizePath(worktree.Path)).ToHashSet(PathComparer);
+        foreach (var path in _worktreeMonitors.Keys.Where(path => !desiredPaths.Contains(path)).ToList())
+        {
+            _worktreeMonitors[path].Dispose();
+            _worktreeMonitors.Remove(path);
+        }
+
+        foreach (var path in _worktreeItemsByPath.Keys.Where(path => !desiredPaths.Contains(path)).ToList())
+        {
+            _worktreeItemsByPath.Remove(path);
+        }
+
+        var desiredItems = new List<WorktreeItem>(worktrees.Count);
+        foreach (var worktree in worktrees)
+        {
+            var path = NormalizePath(worktree.Path);
+            var isCurrent = PathsEqual(worktree.Path, RepoPath);
+            var changesCount = currentChangesCount;
+            if (!isCurrent && Directory.Exists(worktree.Path))
+            {
+                var monitor = GetOrCreateWorktreeMonitor(path);
+                if (monitor.LastChangesCount is { } cached
+                    && DateTime.UtcNow - monitor.LastStatusUtc < TimeSpan.FromSeconds(5))
+                {
+                    changesCount = cached;
+                }
+                else
+                {
+                    try
+                    {
+                        var status = await new WorktreeOps(Session.Runner)
+                            .ReadStatusAsync(worktree.Path, cancellationToken)
+                            .ConfigureAwait(false);
+                        changesCount = status.Changes.Count;
+                        monitor.LastChangesCount = changesCount;
+                        monitor.LastStatusUtc = DateTime.UtcNow;
+                    }
+                    catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or OperationCanceledException)
+                    {
+                        if (exception is OperationCanceledException)
+                        {
+                            throw;
+                        }
+
+                        changesCount = monitor.LastChangesCount ?? 0;
+                    }
+                }
+            }
+
+            if (!_worktreeItemsByPath.TryGetValue(path, out var item))
+            {
+                item = new WorktreeItem(worktree.Path, worktree.IsMain, FolderName(worktree.Path));
+                _worktreeItemsByPath[path] = item;
+            }
+
+            item.IsCurrent = isCurrent;
+            item.Name = worktree.IsMain ? "Main folder" : FolderName(worktree.Path);
+            item.BranchText = FormatWorktreeBranch(worktree);
+            item.IsLocked = worktree.IsLocked;
+            item.IsPrunable = worktree.IsPrunable;
+            item.ChangesCount = changesCount;
+            item.ChangesText = FormatChangesCount(changesCount);
+            desiredItems.Add(item);
+        }
+
+        for (var i = Worktrees.Count - 1; i >= 0; i--)
+        {
+            if (!desiredItems.Contains(Worktrees[i]))
+            {
+                Worktrees.RemoveAt(i);
+            }
+        }
+
+        for (var i = 0; i < desiredItems.Count; i++)
+        {
+            var item = desiredItems[i];
+            if (i < Worktrees.Count && ReferenceEquals(Worktrees[i], item))
+            {
+                continue;
+            }
+
+            var existingIndex = -1;
+            for (var j = i; j < Worktrees.Count; j++)
+            {
+                if (ReferenceEquals(Worktrees[j], item))
+                {
+                    existingIndex = j;
+                    break;
+                }
+            }
+
+            if (existingIndex >= 0)
+            {
+                Worktrees.Move(existingIndex, i);
+            }
+            else
+            {
+                Worktrees.Insert(i, item);
+            }
+        }
+
+        WorktreesHeader = $"WORKTREES ({Worktrees.Count})";
+    }
+
+    private WorktreeMonitor GetOrCreateWorktreeMonitor(string path)
+    {
+        if (_worktreeMonitors.TryGetValue(path, out var existing))
+        {
+            return existing;
+        }
+
+        var watcher = new WorktreeWatcher(path);
+        watcher.Activity += (_, _) => OnWorktreeActivity(path);
+        var monitor = new WorktreeMonitor(path, watcher);
+        _worktreeMonitors[path] = monitor;
+        return monitor;
+    }
+
+    private void OnWorktreeActivity(string path)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_worktreeMonitors.TryGetValue(path, out var monitor))
+            {
+                return;
+            }
+
+            monitor.LastActivity = DateTimeOffset.UtcNow;
+            QueueWorktreeStatusRefresh(path);
+        });
+    }
+
+    private void QueueWorktreeStatusRefresh(string path)
+    {
+        if (!_worktreeMonitors.TryGetValue(path, out var monitor) || monitor.StatusScheduled)
+        {
+            return;
+        }
+
+        var elapsed = DateTime.UtcNow - monitor.LastStatusUtc;
+        var delay = elapsed >= TimeSpan.FromSeconds(5) ? TimeSpan.Zero : TimeSpan.FromSeconds(5) - elapsed;
+        monitor.StatusScheduled = true;
+        monitor.DelayCancellation?.Cancel();
+        monitor.DelayCancellation?.Dispose();
+        var cancellation = new CancellationTokenSource();
+        monitor.DelayCancellation = cancellation;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (delay > TimeSpan.Zero)
+                {
+                    await Task.Delay(delay, cancellation.Token).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            await Dispatcher.UIThread.InvokeAsync(async () =>
+            {
+                monitor.StatusScheduled = false;
+                if (!_worktreeMonitors.TryGetValue(path, out var current) || !ReferenceEquals(current, monitor))
+                {
+                    return;
+                }
+
+                await RefreshWorktreeStatusAsync(path).ConfigureAwait(false);
+            });
+        });
+    }
+
+    private async Task RefreshWorktreeStatusAsync(string path)
+    {
+        if (!_worktreeMonitors.TryGetValue(path, out var monitor))
+        {
+            return;
+        }
+
+        try
+        {
+            var status = await new WorktreeOps(Session.Runner).ReadStatusAsync(path).ConfigureAwait(false);
+            monitor.LastChangesCount = status.Changes.Count;
+            monitor.LastStatusUtc = DateTime.UtcNow;
+            if (_worktreeItemsByPath.TryGetValue(path, out var item))
+            {
+                item.ChangesCount = status.Changes.Count;
+                item.ChangesText = FormatChangesCount(status.Changes.Count);
+            }
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private void UpdateBranchWorktreeMap(IReadOnlyList<WorktreeInfo> worktrees)
+    {
+        _branchWorktrees.Clear();
+        foreach (var worktree in worktrees)
+        {
+            if (!string.IsNullOrEmpty(worktree.Branch) && !PathsEqual(worktree.Path, RepoPath))
+            {
+                _branchWorktrees[worktree.Branch] = worktree.Path;
+            }
+        }
+    }
+
+    private static string FormatWorktreeBranch(WorktreeInfo worktree)
+    {
+        var branch = string.IsNullOrEmpty(worktree.Branch) ? "detached HEAD" : worktree.Branch;
+        if (worktree.IsLocked)
+        {
+            branch += " · locked";
+        }
+
+        if (worktree.IsPrunable)
+        {
+            branch += " · missing";
+        }
+
+        return branch;
+    }
+
+    private static string FormatChangesCount(int count) => count switch
+    {
+        0 => "0 changes",
+        1 => "1 change",
+        _ => $"{count} changes",
+    };
+
+    private static string FolderName(string path)
+    {
+        var trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var name = Path.GetFileName(trimmed);
+        return string.IsNullOrEmpty(name) ? path : name;
+    }
+
+    private static string NormalizePath(string path)
+    {
+        try
+        {
+            return Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return path;
+        }
+    }
+
+    private sealed class WorktreeMonitor : IDisposable
+    {
+        public WorktreeMonitor(string path, WorktreeWatcher watcher)
+        {
+            Path = path;
+            Watcher = watcher;
+        }
+
+        public string Path { get; }
+
+        public WorktreeWatcher Watcher { get; }
+
+        public DateTime LastStatusUtc { get; set; } = DateTime.MinValue;
+
+        public int? LastChangesCount { get; set; }
+
+        public DateTimeOffset? LastActivity { get; set; }
+
+        public bool StatusScheduled { get; set; }
+
+        public CancellationTokenSource? DelayCancellation { get; set; }
+
+        public void Dispose()
+        {
+            DelayCancellation?.Cancel();
+            DelayCancellation?.Dispose();
+            Watcher.Dispose();
         }
     }
 
@@ -1035,7 +1338,13 @@ public partial class RepoTabViewModel : ViewModelBase
             else
             {
                 var isCurrent = currentNames.Contains(item.Name);
-                Branches.Add(new BranchItem(item.Name, isCurrent, (isCurrent ? "✓  " : "    ") + item.Label.TrimStart()));
+                var worktreePath = _branchWorktrees.TryGetValue(item.Name, out var occupiedPath) ? occupiedPath : null;
+                Branches.Add(new BranchItem(
+                    item.Name,
+                    isCurrent,
+                    (isCurrent ? "✓  " : "    ") + item.Label.TrimStart(),
+                    worktreePath,
+                    worktreePath is null ? null : $"Checked out in worktree: {worktreePath}"));
             }
         }
 
@@ -1326,7 +1635,9 @@ public partial class RepoTabViewModel : ViewModelBase
 
     private static IReadOnlyDictionary<string, IReadOnlyList<RefBadge>> BuildRefLabels(
         IReadOnlyList<RefInfo> refs,
-        HeadInfo? head)
+        HeadInfo? head,
+        IReadOnlyList<WorktreeInfo> worktrees,
+        string currentRepoPath)
     {
         var map = new Dictionary<string, List<RefBadge>>(StringComparer.OrdinalIgnoreCase);
 
@@ -1372,6 +1683,16 @@ public partial class RepoTabViewModel : ViewModelBase
             {
                 Add(reference.TargetSha, new RefBadge(reference.Name, RefBadgeKind.Tag));
             }
+        }
+
+        foreach (var worktree in worktrees)
+        {
+            if (string.IsNullOrEmpty(worktree.HeadSha) || PathsEqual(worktree.Path, currentRepoPath))
+            {
+                continue;
+            }
+
+            Add(worktree.HeadSha, new RefBadge($"wt · {FolderName(worktree.Path)}", RefBadgeKind.Worktree));
         }
 
         var result = new Dictionary<string, IReadOnlyList<RefBadge>>(StringComparer.OrdinalIgnoreCase);

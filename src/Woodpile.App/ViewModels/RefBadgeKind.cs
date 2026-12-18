@@ -6,4 +6,5 @@ public enum RefBadgeKind
     LocalBranch,
     RemoteBranch,
     Tag,
+    Worktree,
 }
