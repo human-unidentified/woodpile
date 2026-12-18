@@ -159,21 +159,13 @@ public sealed class Settings
 
         public double UiFontSize { get; set; } = 12;
 
-        public string UiFontStyle { get; set; } = "Normal";
-
         public string UiFontWeight { get; set; } = "Normal";
-
-        public string UiFontStretch { get; set; } = "Normal";
 
         public string DiffFontFamily { get; set; } = "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono";
 
         public double DiffFontSize { get; set; } = 13;
 
-        public string DiffFontStyle { get; set; } = "Normal";
-
         public string DiffFontWeight { get; set; } = "Normal";
-
-        public string DiffFontStretch { get; set; } = "Normal";
 
         public bool ShowFullOutput { get; set; }
     }

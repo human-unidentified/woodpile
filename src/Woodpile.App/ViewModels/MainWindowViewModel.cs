@@ -160,17 +160,13 @@ public partial class MainWindowViewModel : ViewModelBase
     public FontSelection UiFontSelection { get; private set; } = new(
         string.Empty,
         12,
-        FontStyle.Normal,
-        FontWeight.Normal,
-        FontStretch.Normal);
+        FontWeight.Normal);
 
     [ObservableProperty]
     private FontSelection _diffFontSelection = new(
         DefaultDiffFontFamily,
         13,
-        FontStyle.Normal,
-        FontWeight.Normal,
-        FontStretch.Normal);
+        FontWeight.Normal);
 
     [ObservableProperty]
     private Typeface _diffTypefaceValue = new(
@@ -309,15 +305,11 @@ public partial class MainWindowViewModel : ViewModelBase
             UiFontSelection = new FontSelection(
                 settings.Ui.UiFontFamily.Trim(),
                 settings.Ui.UiFontSize is >= 8 and <= 32 ? settings.Ui.UiFontSize : 12,
-                FontSelection.ParseStyle(settings.Ui.UiFontStyle),
-                FontSelection.ParseWeight(settings.Ui.UiFontWeight),
-                FontSelection.ParseStretch(settings.Ui.UiFontStretch)).Normalize();
+                FontSelection.ParseWeight(settings.Ui.UiFontWeight)).Normalize();
             DiffFontSelection = new FontSelection(
                 string.IsNullOrWhiteSpace(settings.Ui.DiffFontFamily) ? DefaultDiffFontFamily : settings.Ui.DiffFontFamily.Trim(),
                 settings.Ui.DiffFontSize is >= 8 and <= 32 ? settings.Ui.DiffFontSize : 13,
-                FontSelection.ParseStyle(settings.Ui.DiffFontStyle),
-                FontSelection.ParseWeight(settings.Ui.DiffFontWeight),
-                FontSelection.ParseStretch(settings.Ui.DiffFontStretch)).Normalize();
+                FontSelection.ParseWeight(settings.Ui.DiffFontWeight)).Normalize();
             DiffTypefaceValue = DiffFontSelection.ToTypeface();
             SidebarWidth = settings.Sidebar.Width > 80 ? settings.Sidebar.Width : 260;
             HistoryHeight = settings.Layout.HistoryHeight > 80 ? settings.Layout.HistoryHeight : 220;
@@ -872,14 +864,10 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.Accent = Accent;
             settings.Ui.UiFontFamily = UiFontSelection.Family;
             settings.Ui.UiFontSize = UiFontSelection.Size;
-            settings.Ui.UiFontStyle = UiFontSelection.Style.ToString();
             settings.Ui.UiFontWeight = UiFontSelection.Weight.ToString();
-            settings.Ui.UiFontStretch = UiFontSelection.Stretch.ToString();
             settings.Ui.DiffFontFamily = DiffFontSelection.Family;
             settings.Ui.DiffFontSize = DiffFontSelection.Size;
-            settings.Ui.DiffFontStyle = DiffFontSelection.Style.ToString();
             settings.Ui.DiffFontWeight = DiffFontSelection.Weight.ToString();
-            settings.Ui.DiffFontStretch = DiffFontSelection.Stretch.ToString();
             settings.Ui.ShowFullOutput = ShowFullOutput;
             settings.Fetch ??= new();
             settings.Fetch.FromAllRemotes = FetchFromAllRemotes;

@@ -103,13 +103,9 @@ public sealed class SettingsStore
         settings.Ui.Theme ??= "System";
         settings.Ui.Accent ??= "System";
         settings.Ui.UiFontFamily ??= string.Empty;
-        settings.Ui.UiFontStyle ??= "Normal";
         settings.Ui.UiFontWeight ??= "Normal";
-        settings.Ui.UiFontStretch ??= "Normal";
         settings.Ui.DiffFontFamily ??= "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono";
-        settings.Ui.DiffFontStyle ??= "Normal";
         settings.Ui.DiffFontWeight ??= "Normal";
-        settings.Ui.DiffFontStretch ??= "Normal";
         settings.Fetch ??= new();
         settings.Pull ??= new();
         settings.Push ??= new();

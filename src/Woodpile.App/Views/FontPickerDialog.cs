@@ -13,12 +13,12 @@ public sealed class FontPickerDialog : Window
 
     private readonly ListBox _familyList;
     private readonly TextBox _filterBox;
-    private readonly ListBox _styleList;
+    private readonly ListBox _weightList;
     private readonly TextBox _sampleBox;
     private readonly Slider _sizeSlider;
     private readonly TextBox _sizeBox;
     private readonly List<FamilyEntry> _families;
-    private readonly List<FaceEntry> _faces = [];
+    private readonly List<FontWeight> _weights = [];
     private double _currentSize;
     private bool _syncing;
 
@@ -27,9 +27,9 @@ public sealed class FontPickerDialog : Window
         var normalized = initial.Normalize();
         _currentSize = normalized.Size;
         Title = title;
-        Width = 860;
-        Height = 560;
-        MinWidth = 700;
+        Width = 900;
+        Height = 540;
+        MinWidth = 760;
         MinHeight = 440;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
@@ -52,13 +52,13 @@ public sealed class FontPickerDialog : Window
             Margin = new Thickness(0, 0, 0, 6),
         };
         _familyList = new ListBox { Background = Avalonia.Media.Brushes.Transparent };
-        _styleList = new ListBox { Background = Avalonia.Media.Brushes.Transparent };
+        _weightList = new ListBox { Background = Avalonia.Media.Brushes.Transparent };
         _sampleBox = new TextBox
         {
             IsReadOnly = true,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
-            Height = 230,
+            Height = 220,
             HorizontalContentAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
             Text = "The quick brown fox jumped over the lazy dog\nThe quick brown fox jumped over the lazy dog\nThe quick brown fox jumped over the lazy dog",
@@ -70,7 +70,7 @@ public sealed class FontPickerDialog : Window
             TickFrequency = 1,
             IsSnapToTickEnabled = false,
             Value = _currentSize,
-            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
         };
         _sizeBox = new TextBox
@@ -84,33 +84,32 @@ public sealed class FontPickerDialog : Window
         familyPanel.Children.Add(_filterBox);
         familyPanel.Children.Add(_familyList);
 
-        var stylePanel = new StackPanel { Spacing = 6 };
-        stylePanel.Children.Add(new TextBlock { Text = "Style / Weight / Stretch", FontWeight = FontWeight.SemiBold });
-        stylePanel.Children.Add(_styleList);
+        var weightPanel = new StackPanel { Spacing = 6 };
+        weightPanel.Children.Add(new TextBlock { Text = "Weight", FontWeight = FontWeight.SemiBold });
+        weightPanel.Children.Add(_weightList);
 
         var samplePanel = new StackPanel { Spacing = 6 };
         samplePanel.Children.Add(new TextBlock { Text = "Sample Text", FontWeight = FontWeight.SemiBold });
         samplePanel.Children.Add(_sampleBox);
-        var sizeRow = new StackPanel
+        var sizeRow = new Grid
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            Children =
-            {
-                new TextBlock { Text = "Size:", VerticalAlignment = VerticalAlignment.Center },
-                _sizeSlider,
-                _sizeBox,
-            },
+            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
+            ColumnSpacing = 8,
         };
+        sizeRow.Children.Add(new TextBlock { Text = "Size:", VerticalAlignment = VerticalAlignment.Center });
+        Grid.SetColumn(_sizeSlider, 1);
+        sizeRow.Children.Add(_sizeSlider);
+        Grid.SetColumn(_sizeBox, 2);
+        sizeRow.Children.Add(_sizeBox);
         samplePanel.Children.Add(sizeRow);
 
         var contentGrid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("280,12,280,12,*"),
+            ColumnDefinitions = new ColumnDefinitions("260,16,240,16,*"),
         };
         contentGrid.Children.Add(familyPanel);
-        Grid.SetColumn(stylePanel, 2);
-        contentGrid.Children.Add(stylePanel);
+        Grid.SetColumn(weightPanel, 2);
+        contentGrid.Children.Add(weightPanel);
         Grid.SetColumn(samplePanel, 4);
         contentGrid.Children.Add(samplePanel);
 
@@ -139,11 +138,11 @@ public sealed class FontPickerDialog : Window
 
         var initialFamily = ResolveInitialFamily(normalized.Family);
         UpdateFamilyFilter(initialFamily);
-        PopulateFaces(normalized.Style, normalized.Weight, normalized.Stretch);
+        PopulateWeights(normalized.Weight);
 
         _filterBox.TextChanged += (_, _) => UpdateFamilyFilter(_familyList.SelectedItem as string);
         _familyList.SelectionChanged += (_, _) => OnFamilyChanged();
-        _styleList.SelectionChanged += (_, _) => UpdateSample();
+        _weightList.SelectionChanged += (_, _) => UpdateSample();
         _sizeSlider.ValueChanged += (_, e) =>
         {
             if (_syncing)
@@ -190,6 +189,7 @@ public sealed class FontPickerDialog : Window
             .Select(part => part.Trim().Trim('\'', '"'))
             .Where(part => part.Length > 0)
             .ToList();
+
         foreach (var candidate in candidates)
         {
             var match = _families.FirstOrDefault(entry =>
@@ -234,27 +234,22 @@ public sealed class FontPickerDialog : Window
             return;
         }
 
-        var selectedFace = GetSelectedFace();
-        PopulateFaces(
-            selectedFace?.Style ?? FontStyle.Normal,
-            selectedFace?.Weight ?? FontWeight.Normal,
-            selectedFace?.Stretch ?? FontStretch.Normal);
+        PopulateWeights(GetSelectedWeight() ?? FontWeight.Normal);
     }
 
-    private void PopulateFaces(FontStyle preferredStyle, FontWeight preferredWeight, FontStretch preferredStretch)
+    private void PopulateWeights(FontWeight preferredWeight)
     {
         var family = GetSelectedFamily()?.Family;
-        var faces = new List<FaceEntry>();
+        var weights = new List<FontWeight>();
         if (family is not null)
         {
             try
             {
-                var seen = new HashSet<(FontStyle, FontWeight, FontStretch)>();
                 foreach (var typeface in family.FamilyTypefaces)
                 {
-                    if (seen.Add((typeface.Style, typeface.Weight, typeface.Stretch)))
+                    if (!weights.Contains(typeface.Weight))
                     {
-                        faces.Add(new FaceEntry(typeface.Style, typeface.Weight, typeface.Stretch));
+                        weights.Add(typeface.Weight);
                     }
                 }
             }
@@ -263,30 +258,23 @@ public sealed class FontPickerDialog : Window
             }
         }
 
-        if (faces.Count == 0)
+        if (weights.Count == 0)
         {
-            faces.Add(new FaceEntry(FontStyle.Normal, FontWeight.Normal, FontStretch.Normal));
+            weights.Add(FontWeight.Normal);
         }
 
-        faces = faces
-            .OrderBy(face => face.Style)
-            .ThenBy(face => face.Weight)
-            .ThenBy(face => face.Stretch)
-            .ToList();
-        _faces.Clear();
-        _faces.AddRange(faces);
+        weights = weights.OrderBy(weight => (int)weight).ToList();
+        _weights.Clear();
+        _weights.AddRange(weights);
         _syncing = true;
-        _styleList.ItemsSource = _faces.Select(face => face.Display).ToList();
-        var selectedIndex = _faces.FindIndex(face =>
-            face.Style == preferredStyle
-            && face.Weight == preferredWeight
-            && face.Stretch == preferredStretch);
+        _weightList.ItemsSource = _weights.Select(weight => weight.ToString()).ToList();
+        var selectedIndex = _weights.IndexOf(preferredWeight);
         if (selectedIndex < 0)
         {
-            selectedIndex = _faces.FindIndex(face => face.Style == preferredStyle && face.Weight == preferredWeight);
+            selectedIndex = _weights.IndexOf(FontWeight.Normal);
         }
 
-        _styleList.SelectedIndex = selectedIndex >= 0 ? selectedIndex : 0;
+        _weightList.SelectedIndex = selectedIndex >= 0 ? selectedIndex : 0;
         _syncing = false;
         UpdateSample();
     }
@@ -299,39 +287,32 @@ public sealed class FontPickerDialog : Window
             : _families.FirstOrDefault(entry => string.Equals(entry.Name, name, StringComparison.Ordinal));
     }
 
-    private FaceEntry? GetSelectedFace()
+    private FontWeight? GetSelectedWeight()
     {
-        var index = _styleList.SelectedIndex;
-        return index >= 0 && index < _faces.Count ? _faces[index] : null;
+        var index = _weightList.SelectedIndex;
+        return index >= 0 && index < _weights.Count ? _weights[index] : null;
     }
 
     private void UpdateSample()
     {
         var family = GetSelectedFamily()?.Family ?? FontFamily.Default;
-        var face = GetSelectedFace() ?? new FaceEntry(FontStyle.Normal, FontWeight.Normal, FontStretch.Normal);
+        var weight = GetSelectedWeight() ?? FontWeight.Normal;
         _sampleBox.FontFamily = family;
-        _sampleBox.FontStyle = face.Style;
-        _sampleBox.FontWeight = face.Weight;
-        _sampleBox.FontStretch = face.Stretch;
+        _sampleBox.FontStyle = FontStyle.Normal;
+        _sampleBox.FontWeight = weight;
+        _sampleBox.FontStretch = FontStretch.Normal;
         _sampleBox.FontSize = _currentSize;
     }
 
     private void Submit()
     {
         var selectedFamily = GetSelectedFamily();
-        var face = GetSelectedFace() ?? new FaceEntry(FontStyle.Normal, FontWeight.Normal, FontStretch.Normal);
+        var weight = GetSelectedWeight() ?? FontWeight.Normal;
         Close(new FontSelection(
             selectedFamily?.Family?.Name ?? string.Empty,
             _currentSize,
-            face.Style,
-            face.Weight,
-            face.Stretch));
+            weight));
     }
 
     private sealed record FamilyEntry(string Name, FontFamily? Family);
-
-    private sealed record FaceEntry(FontStyle Style, FontWeight Weight, FontStretch Stretch)
-    {
-        public string Display => $"{Style} / {Weight} / {Stretch}";
-    }
 }

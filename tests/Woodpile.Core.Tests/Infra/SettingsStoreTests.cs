@@ -105,14 +105,10 @@ public sealed class SettingsStoreTests : IDisposable
                 Accent = "#123456",
                 UiFontFamily = "Segoe UI",
                 UiFontSize = 14,
-                UiFontStyle = "Italic",
                 UiFontWeight = "Medium",
-                UiFontStretch = "Condensed",
                 DiffFontFamily = "Consolas",
                 DiffFontSize = 16,
-                DiffFontStyle = "Normal",
                 DiffFontWeight = "Bold",
-                DiffFontStretch = "Normal",
                 ShowFullOutput = true,
             },
             Fetch = new()
@@ -206,14 +202,10 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal("#123456", loaded.Ui.Accent);
         Assert.Equal("Segoe UI", loaded.Ui.UiFontFamily);
         Assert.Equal(14, loaded.Ui.UiFontSize);
-        Assert.Equal("Italic", loaded.Ui.UiFontStyle);
         Assert.Equal("Medium", loaded.Ui.UiFontWeight);
-        Assert.Equal("Condensed", loaded.Ui.UiFontStretch);
         Assert.Equal("Consolas", loaded.Ui.DiffFontFamily);
         Assert.Equal(16, loaded.Ui.DiffFontSize);
-        Assert.Equal("Normal", loaded.Ui.DiffFontStyle);
         Assert.Equal("Bold", loaded.Ui.DiffFontWeight);
-        Assert.Equal("Normal", loaded.Ui.DiffFontStretch);
         Assert.Equal(".wt/{branch}", loaded.Worktree.PathTemplate);
         Assert.False(loaded.Worktree.InitSubmodules);
         Assert.True(loaded.Worktree.OpenInVsCode);

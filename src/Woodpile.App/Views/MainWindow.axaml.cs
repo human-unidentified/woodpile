@@ -379,9 +379,9 @@ public sealed partial class MainWindow : Window
         FontFamily = string.IsNullOrWhiteSpace(font.Family)
             ? FontFamily.Default
             : new FontFamily(font.Family);
-        FontStyle = font.Style;
+        FontStyle = FontStyle.Normal;
         FontWeight = font.Weight;
-        FontStretch = font.Stretch;
+        FontStretch = FontStretch.Normal;
         var scale = Math.Clamp(font.Size, 8, 32) / 12.0;
         FontSize = 14.0 * scale;
         if (Application.Current is { } app)
