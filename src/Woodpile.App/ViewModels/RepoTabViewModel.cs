@@ -361,6 +361,23 @@ public partial class RepoTabViewModel : ViewModelBase
     [ObservableProperty]
     private IReadOnlyList<DiffLine>? _diffLines;
 
+    private RewriteEligibility? _selectedRewriteEligibility;
+
+    [ObservableProperty]
+    private bool _canRewriteSelectedCommit;
+
+    [ObservableProperty]
+    private bool _canExecuteRewriteOperations;
+
+    [ObservableProperty]
+    private bool _canExecuteFixupSelectedCommit;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRewriteBlockedReason))]
+    private string _rewriteBlockedReason = string.Empty;
+
+    public bool HasRewriteBlockedReason => RewriteBlockedReason.Length > 0;
+
     partial void OnSelectedCommitChanged(HistoryRow? value) => _ = LoadCommitDetailsAsync(value);
 
     partial void OnSelectedCommitFileChanged(CommitFileItem? value) => _ = LoadFileDiffAsync(value);
@@ -585,6 +602,33 @@ public partial class RepoTabViewModel : ViewModelBase
         catch (GitException)
         {
         }
+
+        UpdateRewriteState();
+    }
+
+    private void UpdateRewriteState()
+    {
+        var eligibility = _selectedRewriteEligibility;
+        if (eligibility is null)
+        {
+            CanRewriteSelectedCommit = false;
+            CanExecuteRewriteOperations = false;
+            CanExecuteFixupSelectedCommit = false;
+            RewriteBlockedReason = string.Empty;
+            return;
+        }
+
+        var repositoryReason = _repoState != RepoState.Clean
+            ? "Finish or abort the current merge/rebase before rewriting history."
+            : ChangesCount > 0
+                ? "Commit or stash uncommitted changes before rewriting history."
+                : null;
+        CanRewriteSelectedCommit = eligibility.CanRewrite;
+        CanExecuteRewriteOperations = eligibility.CanRewrite && repositoryReason is null;
+        CanExecuteFixupSelectedCommit = eligibility.CanRewrite && !eligibility.IsRoot && repositoryReason is null;
+        RewriteBlockedReason = eligibility.CanRewrite
+            ? repositoryReason ?? string.Empty
+            : eligibility.Reason ?? string.Empty;
     }
 
     private async Task<IReadOnlyList<WorktreeInfo>> TryReadWorktreesAsync(CancellationToken cancellationToken)
@@ -1699,12 +1743,16 @@ public partial class RepoTabViewModel : ViewModelBase
             CommitSubject = "Select a commit";
             CommitMeta = string.Empty;
             CommitBody = string.Empty;
+            _selectedRewriteEligibility = null;
+            UpdateRewriteState();
             return;
         }
 
         CommitSubject = row.Subject;
         CommitMeta = $"{row.Author}  |  {row.Date}";
         CommitBody = string.Empty;
+        _selectedRewriteEligibility = null;
+        UpdateRewriteState();
 
         var cancellation = new CancellationTokenSource();
         _detailsCancellation = cancellation;
@@ -1719,10 +1767,14 @@ public partial class RepoTabViewModel : ViewModelBase
                 ["show", "-s", "--format=%P", row.Sha],
                 new GitOptions { BackgroundRead = true },
                 token);
+            var eligibilityTask = new RewriteOps(Session.Runner).CheckEligibilityAsync(RepoPath, row.Sha, token);
             var body = await bodyTask;
             var files = await filesTask;
             var parentsResult = await parentsTask;
+            var eligibility = await eligibilityTask;
             token.ThrowIfCancellationRequested();
+            _selectedRewriteEligibility = eligibility;
+            UpdateRewriteState();
 
             foreach (var parentSha in parentsResult.StandardOutput.Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
             {

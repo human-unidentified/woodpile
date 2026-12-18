@@ -2065,6 +2065,30 @@ public sealed partial class MainWindow : Window
         await ExecuteCommandAsync("Checkout", (_, _) => viewModel.CheckoutBranchAsync(tab, branch.Name));
     }
 
+    private void OnRewordCommitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.StatusMessage = "Rewording arrives in M6-04.";
+        }
+    }
+
+    private void OnFixupCommitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.StatusMessage = "Fixup arrives in M6-04.";
+        }
+    }
+
+    private void OnDropCommitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.StatusMessage = "Drop arrives in M6-04.";
+        }
+    }
+
     private async void OnCopyShaClick(object? sender, RoutedEventArgs e)
     {
         var sha = (DataContext as MainWindowViewModel)?.ActiveTab?.SelectedCommit?.Sha;

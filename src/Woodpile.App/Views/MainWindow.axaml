@@ -698,7 +698,7 @@
                                         BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
                                         BorderThickness="0,0,1,0"
                                         Padding="10">
-                                    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*">
+                                    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*">
                                         <TextBlock Grid.Row="0"
                                                    Text="{Binding ActiveTab.CommitSubject}"
                                                    FontSize="13"
@@ -744,12 +744,44 @@
                                                        TextWrapping="Wrap"
                                                        Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                                         </ScrollViewer>
-                                        <TextBlock Grid.Row="4"
+                                        <StackPanel Grid.Row="4" Margin="0,6,0,0" Spacing="4">
+                                            <StackPanel Orientation="Horizontal"
+                                                        Spacing="4"
+                                                        IsVisible="{Binding ActiveTab.CanRewriteSelectedCommit}">
+                                                <Button Content="Reword..."
+                                                        Click="OnRewordCommitClick"
+                                                        IsEnabled="{Binding ActiveTab.CanExecuteRewriteOperations}"
+                                                        Padding="6,1"
+                                                        FontSize="10"
+                                                        MinHeight="0"
+                                                        ToolTip.Tip="Change the commit message" />
+                                                <Button Content="Fixup with previous"
+                                                        Click="OnFixupCommitClick"
+                                                        IsEnabled="{Binding ActiveTab.CanExecuteFixupSelectedCommit}"
+                                                        Padding="6,1"
+                                                        FontSize="10"
+                                                        MinHeight="0"
+                                                        ToolTip.Tip="Squash this commit into the previous one" />
+                                                <Button Content="Drop..."
+                                                        Click="OnDropCommitClick"
+                                                        IsEnabled="{Binding ActiveTab.CanExecuteRewriteOperations}"
+                                                        Padding="6,1"
+                                                        FontSize="10"
+                                                        MinHeight="0"
+                                                        ToolTip.Tip="Delete this commit from the local history" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding ActiveTab.RewriteBlockedReason}"
+                                                       IsVisible="{Binding ActiveTab.HasRewriteBlockedReason}"
+                                                       FontSize="10"
+                                                       Foreground="#B45309"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Row="5"
                                                    Text="Files"
                                                    Margin="0,6,0,2"
                                                    FontSize="11"
                                                    Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                                        <ListBox Grid.Row="5"
+                                        <ListBox Grid.Row="6"
                                                  ItemsSource="{Binding ActiveTab.CommitFiles}"
                                                  SelectedItem="{Binding ActiveTab.SelectedCommitFile, Mode=TwoWay}"
                                                  Background="Transparent">
