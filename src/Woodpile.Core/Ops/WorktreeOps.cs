@@ -23,10 +23,17 @@ public sealed class WorktreeOps
         _statusParser = new StatusParser(runner);
     }
 
-    public static string BuildWorktreePath(string mainPath, string branchName)
+    public static string BuildWorktreePath(string mainPath, string branchName, string? template = null)
     {
         var folder = branchName.Trim().Replace('/', '-').Replace('\\', '-');
-        return Path.Combine(mainPath, ".worktrees", folder);
+        var pattern = string.IsNullOrWhiteSpace(template) ? ".worktrees/{branch}" : template.Trim();
+        var relative = pattern
+            .Replace("{branch}", folder)
+            .Replace('/', Path.DirectorySeparatorChar)
+            .Replace('\\', Path.DirectorySeparatorChar);
+        return Path.IsPathRooted(relative)
+            ? Path.GetFullPath(relative)
+            : Path.GetFullPath(Path.Combine(mainPath, relative));
     }
 
     public Task<IReadOnlyList<WorktreeInfo>> ListAsync(

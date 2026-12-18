@@ -30,15 +30,22 @@ public sealed class PlatformShell : IPlatformShell
         StartProcess("xdg-open", [fullPath], fullPath);
     }
 
-    public void OpenInVsCode(string path)
+    public void OpenInVsCode(string path, string? command = null)
     {
         var fullPath = NormalizePath(path);
-        StartShell("code", $"\"{fullPath}\"", fullPath);
+        var executable = string.IsNullOrWhiteSpace(command) ? "code" : command.Trim();
+        StartShell(executable, $"\"{fullPath}\"", fullPath);
     }
 
-    public void OpenTerminal(string path)
+    public void OpenTerminal(string path, string? command = null)
     {
         var fullPath = NormalizePath(path);
+        if (!string.IsNullOrWhiteSpace(command))
+        {
+            StartShell(command.Trim(), $"\"{fullPath}\"", fullPath);
+            return;
+        }
+
         if (OperatingSystem.IsWindows())
         {
             try

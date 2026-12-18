@@ -51,6 +51,13 @@ public sealed class SettingsStoreTests : IDisposable
         var store = new SettingsStore(_settingsPath);
         var settings = new Settings
         {
+            General = new()
+            {
+                GitPath = @"C:\tools\git.exe",
+                EditorCommand = "code",
+                TerminalCommand = "wt",
+                AutoFetchMinutes = 15,
+            },
             Window = new()
             {
                 X = 40,
@@ -95,6 +102,11 @@ public sealed class SettingsStoreTests : IDisposable
             Ui = new()
             {
                 Theme = "Dark",
+                Accent = "#123456",
+                UiFontFamily = "Segoe UI",
+                UiFontSize = 14,
+                DiffFontFamily = "Consolas",
+                DiffFontSize = 16,
                 ShowFullOutput = true,
             },
             Fetch = new()
@@ -122,6 +134,18 @@ public sealed class SettingsStoreTests : IDisposable
             Worktree = new()
             {
                 ActiveThresholdMinutes = 25,
+                PathTemplate = ".wt/{branch}",
+                InitSubmodules = false,
+                OpenInVsCode = true,
+            },
+            Repositories = new()
+            {
+                [@"C:\repos\one"] = new Settings.RepositorySettings
+                {
+                    BaseBranch = "develop",
+                    PullBehavior = "rebase",
+                    IgnoreDirtySubmodules = true,
+                },
             },
         };
 
@@ -170,7 +194,25 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.True(loaded.Push.AllTags);
         Assert.True(loaded.Push.Force);
         Assert.Equal(25, loaded.Worktree.ActiveThresholdMinutes);
+        Assert.Equal(@"C:\tools\git.exe", loaded.General.GitPath);
+        Assert.Equal("wt", loaded.General.TerminalCommand);
+        Assert.Equal(15, loaded.General.AutoFetchMinutes);
+        Assert.Equal("#123456", loaded.Ui.Accent);
+        Assert.Equal("Segoe UI", loaded.Ui.UiFontFamily);
+        Assert.Equal(14, loaded.Ui.UiFontSize);
+        Assert.Equal("Consolas", loaded.Ui.DiffFontFamily);
+        Assert.Equal(16, loaded.Ui.DiffFontSize);
+        Assert.Equal(".wt/{branch}", loaded.Worktree.PathTemplate);
+        Assert.False(loaded.Worktree.InitSubmodules);
+        Assert.True(loaded.Worktree.OpenInVsCode);
+        var repository = loaded.Repositories[@"C:\repos\one"];
+        Assert.Equal("develop", repository.BaseBranch);
+        Assert.Equal("rebase", repository.PullBehavior);
+        Assert.True(repository.IgnoreDirtySubmodules);
         var json = File.ReadAllText(_settingsPath);
+        Assert.False(File.Exists(_settingsPath + ".tmp"));
+        Assert.Contains("\"general\"", json);
+        Assert.Contains("\"repositories\"", json);
         Assert.Contains("\"window\"", json);
         Assert.Contains("\"layout\"", json);
         Assert.Contains("\"sidebar\"", json);
@@ -180,7 +222,7 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
-    public void Load_InvalidJson_ReturnsDefaults()
+    public void Load_InvalidJson_BacksUpFileAndReturnsDefaults()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
         File.WriteAllText(_settingsPath, "{ not valid json");
@@ -190,6 +232,37 @@ public sealed class SettingsStoreTests : IDisposable
 
         Assert.Empty(settings.OpenRepositories);
         Assert.Null(settings.ActiveRepository);
+        Assert.False(File.Exists(_settingsPath));
+        Assert.True(File.Exists(_settingsPath + ".bak"));
+    }
+
+    [Fact]
+    public void SaveAndLoad_PreservesUnknownFields()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
+        File.WriteAllText(_settingsPath, """
+            {
+              "unknownTopLevel": 42,
+              "ui": {
+                "theme": "Dark",
+                "unknownUiField": "keep-me"
+              },
+              "general": {
+                "editorCommand": "code",
+                "unknownGeneralField": true
+              }
+            }
+            """);
+        var store = new SettingsStore(_settingsPath);
+
+        var loaded = store.Load();
+        store.Save(loaded);
+        var json = File.ReadAllText(_settingsPath);
+
+        Assert.Equal("Dark", loaded.Ui.Theme);
+        Assert.Contains("\"unknownTopLevel\": 42", json);
+        Assert.Contains("\"unknownUiField\": \"keep-me\"", json);
+        Assert.Contains("\"unknownGeneralField\": true", json);
     }
 
     [Fact]

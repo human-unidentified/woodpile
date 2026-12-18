@@ -4,7 +4,7 @@ public interface IPlatformShell
 {
     void OpenFolder(string path);
 
-    void OpenInVsCode(string path);
+    void OpenInVsCode(string path, string? command = null);
 
-    void OpenTerminal(string path);
+    void OpenTerminal(string path, string? command = null);
 }

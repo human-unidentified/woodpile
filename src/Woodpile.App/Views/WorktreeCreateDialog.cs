@@ -9,6 +9,7 @@ namespace Woodpile.App.Views;
 public sealed class WorktreeCreateDialog : Window
 {
     private readonly string _mainPath;
+    private readonly string? _pathTemplate;
     private readonly RadioButton _newBranchRadio;
     private readonly RadioButton _existingBranchRadio;
     private readonly TextBox _newBranchBox;
@@ -27,9 +28,13 @@ public sealed class WorktreeCreateDialog : Window
         string? currentBranch,
         IReadOnlyList<string> localBranches,
         string? selectedCommitSha = null,
-        string? preselectedExistingBranch = null)
+        string? preselectedExistingBranch = null,
+        string? pathTemplate = null,
+        bool defaultInitSubmodules = true,
+        bool defaultOpenInVsCode = false)
     {
         _mainPath = mainPath;
+        _pathTemplate = pathTemplate;
         Title = "New worktree";
         Width = 500;
         SizeToContent = SizeToContent.Height;
@@ -102,8 +107,8 @@ public sealed class WorktreeCreateDialog : Window
         };
         _agentBox = new TextBox { PlaceholderText = "Agent name (optional)" };
         _taskBox = new TextBox { PlaceholderText = "Task description (optional)" };
-        _initSubmodulesBox = new CheckBox { Content = "Initialize submodules", IsChecked = true };
-        _openVsCodeBox = new CheckBox { Content = "Open in VS Code", IsChecked = false };
+        _initSubmodulesBox = new CheckBox { Content = "Initialize submodules", IsChecked = defaultInitSubmodules };
+        _openVsCodeBox = new CheckBox { Content = "Open in VS Code", IsChecked = defaultOpenInVsCode };
 
         _newBranchBox.TextChanged += (_, _) => UpdatePathPreview();
         _existingBranchBox.SelectionChanged += (_, _) => UpdatePathPreview();
@@ -168,8 +173,8 @@ public sealed class WorktreeCreateDialog : Window
             ? _existingBranchBox.SelectedItem as string ?? string.Empty
             : _newBranchBox.Text?.Trim() ?? string.Empty;
         _pathPreview.Text = branch.Length > 0
-            ? WorktreeOps.BuildWorktreePath(_mainPath, branch)
-            : Path.Combine(_mainPath, ".worktrees", "<branch>");
+            ? WorktreeOps.BuildWorktreePath(_mainPath, branch, _pathTemplate)
+            : WorktreeOps.BuildWorktreePath(_mainPath, "<branch>", _pathTemplate);
     }
 
     private void Submit()
@@ -184,7 +189,7 @@ public sealed class WorktreeCreateDialog : Window
             return;
         }
 
-        var path = WorktreeOps.BuildWorktreePath(_mainPath, branch);
+        var path = WorktreeOps.BuildWorktreePath(_mainPath, branch, _pathTemplate);
         if (Directory.Exists(path))
         {
             ShowError($"Folder already exists: {path}");

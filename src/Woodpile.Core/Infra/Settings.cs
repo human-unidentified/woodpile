@@ -1,12 +1,20 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace Woodpile.Core.Infra;
 
 public sealed class Settings
 {
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
     public List<string> OpenRepositories { get; set; } = [];
 
     public string? ActiveRepository { get; set; }
 
     public List<string> RecentRepositories { get; set; } = [];
+
+    public GeneralSettings General { get; set; } = new();
 
     public WindowSettings Window { get; set; } = new();
 
@@ -24,8 +32,39 @@ public sealed class Settings
 
     public WorktreeSettings Worktree { get; set; } = new();
 
+    public Dictionary<string, RepositorySettings> Repositories { get; set; } = new();
+
+    public sealed class GeneralSettings
+    {
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
+        public string GitPath { get; set; } = string.Empty;
+
+        public string EditorCommand { get; set; } = "code";
+
+        public string TerminalCommand { get; set; } = string.Empty;
+
+        public int AutoFetchMinutes { get; set; } = 10;
+    }
+
+    public sealed class RepositorySettings
+    {
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
+        public string BaseBranch { get; set; } = string.Empty;
+
+        public string PullBehavior { get; set; } = "ff-only";
+
+        public bool IgnoreDirtySubmodules { get; set; }
+    }
+
     public sealed class WindowSettings
     {
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
         public int? X { get; set; }
 
         public int? Y { get; set; }
@@ -39,6 +78,9 @@ public sealed class Settings
 
     public sealed class LayoutSettings
     {
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
         public string Mode { get; set; } = "Bottom";
 
         public double HistoryHeight { get; set; } = 220;
@@ -57,6 +99,9 @@ public sealed class Settings
 
         public sealed class HistoryColumnSettings
         {
+            [JsonExtensionData]
+            public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
             public double Graph { get; set; } = 120;
 
             public double Author { get; set; } = 180;
@@ -69,6 +114,9 @@ public sealed class Settings
 
     public sealed class SidebarSettings
     {
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
         public string Mode { get; set; } = "Pinned";
 
         public double Width { get; set; } = 260;
@@ -79,6 +127,9 @@ public sealed class Settings
 
         public sealed class SidebarSectionSettings
         {
+            [JsonExtensionData]
+            public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
             public bool WorkingCopy { get; set; } = true;
 
             public bool Branches { get; set; } = true;
@@ -97,13 +148,29 @@ public sealed class Settings
 
     public sealed class UiSettings
     {
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
         public string Theme { get; set; } = "System";
+
+        public string Accent { get; set; } = "System";
+
+        public string UiFontFamily { get; set; } = string.Empty;
+
+        public double UiFontSize { get; set; } = 12;
+
+        public string DiffFontFamily { get; set; } = "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono";
+
+        public double DiffFontSize { get; set; } = 13;
 
         public bool ShowFullOutput { get; set; }
     }
 
     public sealed class FetchSettings
     {
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
         public bool FromAllRemotes { get; set; } = true;
 
         public bool Prune { get; set; } = true;
@@ -115,6 +182,9 @@ public sealed class Settings
 
     public sealed class PullSettings
     {
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
         public string Remote { get; set; } = "origin";
 
         public bool CommitMerged { get; set; } = true;
@@ -128,6 +198,9 @@ public sealed class Settings
 
     public sealed class PushSettings
     {
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
         public string Remote { get; set; } = "origin";
 
         public bool Track { get; set; } = true;
@@ -139,6 +212,15 @@ public sealed class Settings
 
     public sealed class WorktreeSettings
     {
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
         public int ActiveThresholdMinutes { get; set; } = 10;
+
+        public string PathTemplate { get; set; } = ".worktrees/{branch}";
+
+        public bool InitSubmodules { get; set; } = true;
+
+        public bool OpenInVsCode { get; set; }
     }
 }

@@ -16,6 +16,7 @@ public sealed partial class App : Application
     public const string AccentForegroundBrushKey = "WoodpileAccentForegroundBrush";
 
     private AppLog? _criticalLog;
+    private string _accentOverride = "System";
 
     public override void Initialize()
     {
@@ -63,6 +64,32 @@ public sealed partial class App : Application
         RequestedThemeVariant = variant;
     }
 
+    public void SetAccentOverride(string? accent)
+    {
+        var value = accent?.Trim() ?? string.Empty;
+        if (value.Length == 0 || string.Equals(value, "System", StringComparison.OrdinalIgnoreCase))
+        {
+            _accentOverride = "System";
+        }
+        else if (Color.TryParse(value, out var parsed))
+        {
+            _accentOverride = $"#{parsed.R:X2}{parsed.G:X2}{parsed.B:X2}";
+        }
+        else
+        {
+            _accentOverride = "System";
+        }
+
+        if (_accentOverride != "System" && Color.TryParse(_accentOverride, out var custom))
+        {
+            ApplyAccentColor(custom);
+        }
+        else if (PlatformSettings is { } platformSettings)
+        {
+            ApplyAccentColor(platformSettings.GetColorValues().AccentColor1);
+        }
+    }
+
     public void LogCritical(string context, Exception exception) =>
         _criticalLog?.WriteCritical(context, exception);
 
@@ -70,9 +97,18 @@ public sealed partial class App : Application
 
     private void ApplyAccent(PlatformColorValues colors)
     {
-        var accent = colors.AccentColor1;
-        var luminance = (0.299 * accent.R) + (0.587 * accent.G) + (0.114 * accent.B);
+        if (_accentOverride != "System" && Color.TryParse(_accentOverride, out var custom))
+        {
+            ApplyAccentColor(custom);
+            return;
+        }
 
+        ApplyAccentColor(colors.AccentColor1);
+    }
+
+    private void ApplyAccentColor(Color accent)
+    {
+        var luminance = (0.299 * accent.R) + (0.587 * accent.G) + (0.114 * accent.B);
         Resources[AccentBrushKey] = new SolidColorBrush(accent);
         Resources[AccentForegroundBrushKey] = new SolidColorBrush(luminance > 140 ? Colors.Black : Colors.White);
     }

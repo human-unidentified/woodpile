@@ -19,6 +19,8 @@ public partial class RepoTabViewModel : ViewModelBase
     private static readonly IBrush ActiveWorktreeBrush = new ImmutableSolidColorBrush(Color.Parse("#16A34A"));
     private static readonly IBrush IdleWorktreeBrush = new ImmutableSolidColorBrush(Color.Parse("#D97706"));
     private readonly DispatcherTimer _activityTimer;
+    private readonly DispatcherTimer _autoFetchTimer;
+    private int _autoFetchMinutes;
     private CancellationTokenSource? _historyCancellation;
     private CancellationTokenSource? _detailsCancellation;
     private CancellationTokenSource? _fileDiffCancellation;
@@ -72,6 +74,35 @@ public partial class RepoTabViewModel : ViewModelBase
         _activityTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         _activityTimer.Tick += (_, _) => UpdateAllWorktreeActivityDisplay();
         _activityTimer.Start();
+        _autoFetchTimer = new DispatcherTimer();
+        _autoFetchTimer.Tick += (_, _) => _ = AutoFetchAsync();
+    }
+
+    public void SetAutoFetchMinutes(int minutes)
+    {
+        _autoFetchMinutes = Math.Clamp(minutes, 0, 1440);
+        _autoFetchTimer.Stop();
+        if (_autoFetchMinutes > 0)
+        {
+            _autoFetchTimer.Interval = TimeSpan.FromMinutes(_autoFetchMinutes);
+            _autoFetchTimer.Start();
+        }
+    }
+
+    private async Task AutoFetchAsync()
+    {
+        if (_autoFetchMinutes <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await new RemoteOps(Session.Runner).FetchAsync(RepoPath, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     private void OnRepositoryChanged(object? sender, RepoChangeKind kind)
@@ -110,6 +141,7 @@ public partial class RepoTabViewModel : ViewModelBase
     public void DisposeWatcher()
     {
         _activityTimer.Stop();
+        _autoFetchTimer.Stop();
         _pathIndexCancellation?.Cancel();
         _fileHistoryCancellation?.Cancel();
         _fileHistoryDiffCancellation?.Cancel();
@@ -123,6 +155,8 @@ public partial class RepoTabViewModel : ViewModelBase
     }
 
     public int WorktreeActiveThresholdMinutes { get; set; } = 10;
+
+    public string BaseBranch { get; set; } = string.Empty;
 
     private static StringComparer PathComparer => OperatingSystem.IsWindows()
         ? StringComparer.OrdinalIgnoreCase
@@ -479,7 +513,7 @@ public partial class RepoTabViewModel : ViewModelBase
                 return;
             }
 
-            var scope = BuildScope(refs, head, ShowAllBranches);
+            var scope = BuildScope(refs, head, ShowAllBranches, BaseBranch);
             var layout = new GraphLayout();
             var batchCommits = new List<Commit>(BatchSize);
             var batchRows = new List<GraphRow>(BatchSize);
@@ -2733,7 +2767,11 @@ public partial class RepoTabViewModel : ViewModelBase
         }
     }
 
-    private static HistoryScope BuildScope(IReadOnlyList<RefInfo> refs, HeadInfo? head, bool showAllBranches)
+    private static HistoryScope BuildScope(
+        IReadOnlyList<RefInfo> refs,
+        HeadInfo? head,
+        bool showAllBranches,
+        string configuredBaseBranch)
     {
         if (showAllBranches)
         {
@@ -2751,17 +2789,17 @@ public partial class RepoTabViewModel : ViewModelBase
             revisions.Add(upstream);
         }
 
-        foreach (var baseName in new[] { "develop", "main", "master" })
+        var baseName = !string.IsNullOrWhiteSpace(configuredBaseBranch)
+            ? configuredBaseBranch.Trim()
+            : new[] { "develop", "main", "master" }.FirstOrDefault(candidate =>
+                refs.Any(reference => reference.Kind == RefKind.LocalBranch
+                    && string.Equals(reference.Name, candidate, StringComparison.Ordinal)));
+        if (!string.IsNullOrEmpty(baseName)
+            && refs.Any(reference => reference.Kind == RefKind.LocalBranch
+                && string.Equals(reference.Name, baseName, StringComparison.Ordinal))
+            && !revisions.Contains(baseName))
         {
-            if (refs.Any(reference => reference.Kind == RefKind.LocalBranch && string.Equals(reference.Name, baseName, StringComparison.Ordinal)))
-            {
-                if (!revisions.Contains(baseName))
-                {
-                    revisions.Add(baseName);
-                }
-
-                break;
-            }
+            revisions.Add(baseName);
         }
 
         return HistoryScope.ForRevisions(revisions.ToArray());

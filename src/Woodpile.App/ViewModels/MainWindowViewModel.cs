@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using Avalonia.Controls;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Core.Git;
 using Woodpile.Core.Infra;
@@ -12,10 +13,13 @@ public partial class MainWindowViewModel : ViewModelBase
     private const string DefaultStatusMessage =
         "fsmonitor: off   commit-graph: off   Layout: Bottom | Ctrl+1/2/3   Sidebar: pinned | Ctrl+B";
 
+    private const string DefaultDiffFontFamily = "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono";
+
     private readonly SettingsStore _settingsStore;
     private GitRunner? _gitRunner;
     private bool _suppressSave;
     private Settings? _loadedSettings;
+    private Dictionary<string, Settings.RepositorySettings> _repositorySettings = new();
 
     [ObservableProperty]
     private RepoTabViewModel? _activeTab;
@@ -140,6 +144,34 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public int WorktreeActiveThresholdMinutes { get; private set; } = 10;
 
+    public string GitPath { get; private set; } = string.Empty;
+
+    public string EditorCommand { get; set; } = "code";
+
+    public string TerminalCommand { get; set; } = string.Empty;
+
+    public int AutoFetchMinutes { get; set; } = 10;
+
+    public string Accent { get; private set; } = "System";
+
+    public string UiFontFamily { get; private set; } = string.Empty;
+
+    public double UiFontSize { get; private set; } = 12;
+
+    public string DiffFontFamily { get; private set; } = DefaultDiffFontFamily;
+
+    [ObservableProperty]
+    private FontFamily _diffFontFamilyValue = new(DefaultDiffFontFamily);
+
+    [ObservableProperty]
+    private double _diffFontSize = 13;
+
+    public string WorktreePathTemplate { get; private set; } = ".worktrees/{branch}";
+
+    public bool WorktreeInitSubmodules { get; private set; } = true;
+
+    public bool WorktreeOpenInVsCode { get; private set; }
+
     public MainWindowViewModel()
         : this(new SettingsStore(AppPaths.ForCurrentProcess().SettingsPath))
     {
@@ -166,6 +198,10 @@ public partial class MainWindowViewModel : ViewModelBase
         _suppressSave = true;
         try
         {
+            GitPath = settings.General.GitPath.Trim();
+            EditorCommand = string.IsNullOrWhiteSpace(settings.General.EditorCommand) ? "code" : settings.General.EditorCommand.Trim();
+            TerminalCommand = settings.General.TerminalCommand.Trim();
+            AutoFetchMinutes = Math.Clamp(settings.General.AutoFetchMinutes, 0, 1440);
             Layout = NormalizeLayout(settings.Layout.Mode);
             SidebarMode = NormalizeSidebarMode(settings.Sidebar.Mode);
             SidebarWorkingCopyExpanded = settings.Sidebar.Sections.WorkingCopy;
@@ -178,6 +214,14 @@ public partial class MainWindowViewModel : ViewModelBase
             SidebarScrollOffset = settings.Sidebar.ScrollOffset is > 0 and < 100000 ? settings.Sidebar.ScrollOffset : 0;
             Theme = NormalizeTheme(settings.Ui.Theme);
             ThemeStatus = $"Theme: {Theme}";
+            Accent = NormalizeAccent(settings.Ui.Accent);
+            UiFontFamily = settings.Ui.UiFontFamily.Trim();
+            UiFontSize = settings.Ui.UiFontSize is >= 8 and <= 32 ? settings.Ui.UiFontSize : 12;
+            DiffFontFamily = string.IsNullOrWhiteSpace(settings.Ui.DiffFontFamily)
+                ? DefaultDiffFontFamily
+                : settings.Ui.DiffFontFamily.Trim();
+            DiffFontFamilyValue = new FontFamily(DiffFontFamily);
+            DiffFontSize = settings.Ui.DiffFontSize is >= 8 and <= 32 ? settings.Ui.DiffFontSize : 13;
             SidebarWidth = settings.Sidebar.Width > 80 ? settings.Sidebar.Width : 260;
             HistoryHeight = settings.Layout.HistoryHeight > 80 ? settings.Layout.HistoryHeight : 220;
             FilesWidth = settings.Layout.FilesWidth > 80 ? settings.Layout.FilesWidth : 320;
@@ -211,6 +255,12 @@ public partial class MainWindowViewModel : ViewModelBase
             WorktreeActiveThresholdMinutes = settings.Worktree.ActiveThresholdMinutes is > 0 and <= 1440
                 ? settings.Worktree.ActiveThresholdMinutes
                 : 10;
+            WorktreePathTemplate = string.IsNullOrWhiteSpace(settings.Worktree.PathTemplate)
+                ? ".worktrees/{branch}"
+                : settings.Worktree.PathTemplate.Trim();
+            WorktreeInitSubmodules = settings.Worktree.InitSubmodules;
+            WorktreeOpenInVsCode = settings.Worktree.OpenInVsCode;
+            _repositorySettings = settings.Repositories ?? new Dictionary<string, Settings.RepositorySettings>();
         }
         finally
         {
@@ -334,6 +384,111 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    public SettingsDialogResult CreateSettingsDialogResult(string? repoPath)
+    {
+        var repository = GetRepositorySettings(repoPath);
+        return new SettingsDialogResult(
+            GitPath,
+            EditorCommand,
+            TerminalCommand,
+            AutoFetchMinutes,
+            Theme,
+            Accent,
+            UiFontFamily,
+            UiFontSize,
+            DiffFontFamily,
+            DiffFontSize,
+            Layout,
+            SidebarMode,
+            repository.BaseBranch,
+            repository.PullBehavior,
+            repository.IgnoreDirtySubmodules,
+            WorktreePathTemplate,
+            WorktreeActiveThresholdMinutes,
+            WorktreeInitSubmodules,
+            WorktreeOpenInVsCode);
+    }
+
+    public void ApplySettingsDialogResult(SettingsDialogResult result, string? repoPath)
+    {
+        var gitPath = result.GitPath?.Trim() ?? string.Empty;
+        if (!string.Equals(GitPath, gitPath, StringComparison.Ordinal))
+        {
+            GitPath = gitPath;
+            _gitRunner = null;
+        }
+
+        EditorCommand = string.IsNullOrWhiteSpace(result.EditorCommand) ? "code" : result.EditorCommand.Trim();
+        TerminalCommand = result.TerminalCommand?.Trim() ?? string.Empty;
+        AutoFetchMinutes = Math.Clamp(result.AutoFetchMinutes, 0, 1440);
+        Theme = NormalizeTheme(result.Theme);
+        ThemeStatus = $"Theme: {Theme}";
+        Accent = NormalizeAccent(result.Accent);
+        UiFontFamily = result.UiFontFamily?.Trim() ?? string.Empty;
+        UiFontSize = double.IsFinite(result.UiFontSize) ? Math.Clamp(result.UiFontSize, 8, 32) : 12;
+        DiffFontFamily = string.IsNullOrWhiteSpace(result.DiffFontFamily)
+            ? DefaultDiffFontFamily
+            : result.DiffFontFamily.Trim();
+        DiffFontFamilyValue = new FontFamily(DiffFontFamily);
+        DiffFontSize = double.IsFinite(result.DiffFontSize) ? Math.Clamp(result.DiffFontSize, 8, 32) : 13;
+        Layout = NormalizeLayout(result.LayoutMode);
+        SidebarMode = NormalizeSidebarMode(result.SidebarMode);
+        WorktreePathTemplate = string.IsNullOrWhiteSpace(result.WorktreePathTemplate)
+            ? ".worktrees/{branch}"
+            : result.WorktreePathTemplate.Trim();
+        WorktreeActiveThresholdMinutes = Math.Clamp(result.WorktreeActiveThresholdMinutes, 1, 1440);
+        WorktreeInitSubmodules = result.WorktreeInitSubmodules;
+        WorktreeOpenInVsCode = result.WorktreeOpenInVsCode;
+        if (!string.IsNullOrWhiteSpace(repoPath))
+        {
+            UpdateRepositorySettings(
+                repoPath,
+                result.RepositoryBaseBranch?.Trim() ?? string.Empty,
+                NormalizePullBehavior(result.RepositoryPullBehavior),
+                result.RepositoryIgnoreDirtySubmodules);
+        }
+
+        SaveSettings();
+    }
+
+    public Settings.RepositorySettings GetRepositorySettings(string? repoPath)
+    {
+        if (string.IsNullOrWhiteSpace(repoPath))
+        {
+            return new Settings.RepositorySettings();
+        }
+
+        var key = _repositorySettings.Keys.FirstOrDefault(existing => PathsEqual(existing, repoPath));
+        return key is not null ? _repositorySettings[key] : new Settings.RepositorySettings();
+    }
+
+    public string GetRepositoryBaseBranch(string repoPath) =>
+        GetRepositorySettings(repoPath).BaseBranch;
+
+    private void UpdateRepositorySettings(
+        string repoPath,
+        string baseBranch,
+        string pullBehavior,
+        bool ignoreDirtySubmodules)
+    {
+        var fullPath = TryGetFullPath(repoPath);
+        var key = _repositorySettings.Keys.FirstOrDefault(existing => PathsEqual(existing, fullPath));
+        if (key is null)
+        {
+            key = fullPath;
+        }
+
+        if (!_repositorySettings.TryGetValue(key, out var repository))
+        {
+            repository = new Settings.RepositorySettings();
+            _repositorySettings[key] = repository;
+        }
+
+        repository.BaseBranch = baseBranch;
+        repository.PullBehavior = pullBehavior;
+        repository.IgnoreDirtySubmodules = ignoreDirtySubmodules;
+    }
+
     public void PersistPreferences() => SaveSettings();
 
     public void UpdateHistoryColumnWidths(HistoryColumnWidths widths)
@@ -435,7 +590,9 @@ public partial class MainWindowViewModel : ViewModelBase
             var tab = new RepoTabViewModel(session)
             {
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
+                BaseBranch = GetRepositoryBaseBranch(fullPath),
             };
+            tab.SetAutoFetchMinutes(AutoFetchMinutes);
             tab.SearchStatusChanged += text =>
             {
                 if (ReferenceEquals(ActiveTab, tab))
@@ -487,7 +644,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return _gitRunner;
         }
 
-        var location = await new GitLocator().LocateAsync();
+        var location = await new GitLocator().LocateAsync(string.IsNullOrWhiteSpace(GitPath) ? null : GitPath);
         _gitRunner = new GitRunner(location.ExecutablePath);
         return _gitRunner;
     }
@@ -575,84 +732,76 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         try
         {
-            var settings = new Settings
-            {
-                OpenRepositories = Tabs.Select(tab => tab.RepoPath).ToList(),
-                ActiveRepository = ActiveTab?.RepoPath,
-                RecentRepositories = RecentRepositories.ToList(),
-                Window = new()
-                {
-                    X = WindowX,
-                    Y = WindowY,
-                    Width = WindowWidth,
-                    Height = WindowHeight,
-                    Maximized = WindowMaximized,
-                },
-                Layout = new()
-                {
-                    Mode = Layout,
-                    HistoryHeight = HistoryHeight,
-                    FilesWidth = FilesWidth,
-                    RightDetailsWidth = RightDetailsWidth,
-                    RightFilesHeight = RightFilesHeight,
-                    OffFilesWidth = OffFilesWidth,
-                    ChangesListWidth = ChangesListWidth,
-                    HistoryColumns = new()
-                    {
-                        Graph = HistoryGraphColumnWidth,
-                        Author = HistoryAuthorColumnWidth,
-                        Date = HistoryDateColumnWidth,
-                        Commit = HistoryCommitColumnWidth,
-                    },
-                },
-                Sidebar = new()
-                {
-                    Mode = SidebarMode,
-                    Width = SidebarWidth,
-                    ScrollOffset = SidebarScrollOffset,
-                    Sections = new()
-                    {
-                        WorkingCopy = SidebarWorkingCopyExpanded,
-                        Branches = SidebarBranchesExpanded,
-                        Worktrees = SidebarWorktreesExpanded,
-                        Remotes = SidebarRemotesExpanded,
-                        Tags = SidebarTagsExpanded,
-                        Stash = SidebarStashExpanded,
-                        Submodules = SidebarSubmodulesExpanded,
-                    },
-                },
-                Ui = new()
-                {
-                    Theme = Theme,
-                    ShowFullOutput = ShowFullOutput,
-                },
-                Fetch = new()
-                {
-                    FromAllRemotes = FetchFromAllRemotes,
-                    Prune = FetchPrune,
-                    AllTags = FetchAllTags,
-                    OverwriteTags = FetchOverwriteTags,
-                },
-                Pull = new()
-                {
-                    Remote = PullRemote,
-                    CommitMerged = PullCommitMerged,
-                    IncludeMessages = PullIncludeMessages,
-                    NoFastForward = PullNoFastForward,
-                    Rebase = PullRebase,
-                },
-                Push = new()
-                {
-                    Remote = PushRemote,
-                    Track = PushTrack,
-                    AllTags = PushAllTags,
-                    Force = PushForce,
-                },
-                Worktree = new()
-                {
-                    ActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
-                },
-            };
+            var settings = _loadedSettings ??= new Settings();
+            settings.OpenRepositories = Tabs.Select(tab => tab.RepoPath).ToList();
+            settings.ActiveRepository = ActiveTab?.RepoPath;
+            settings.RecentRepositories = RecentRepositories.ToList();
+            settings.General ??= new();
+            settings.General.GitPath = GitPath;
+            settings.General.EditorCommand = EditorCommand;
+            settings.General.TerminalCommand = TerminalCommand;
+            settings.General.AutoFetchMinutes = AutoFetchMinutes;
+            settings.Window ??= new();
+            settings.Window.X = WindowX;
+            settings.Window.Y = WindowY;
+            settings.Window.Width = WindowWidth;
+            settings.Window.Height = WindowHeight;
+            settings.Window.Maximized = WindowMaximized;
+            settings.Layout ??= new();
+            settings.Layout.Mode = Layout;
+            settings.Layout.HistoryHeight = HistoryHeight;
+            settings.Layout.FilesWidth = FilesWidth;
+            settings.Layout.RightDetailsWidth = RightDetailsWidth;
+            settings.Layout.RightFilesHeight = RightFilesHeight;
+            settings.Layout.OffFilesWidth = OffFilesWidth;
+            settings.Layout.ChangesListWidth = ChangesListWidth;
+            settings.Layout.HistoryColumns ??= new();
+            settings.Layout.HistoryColumns.Graph = HistoryGraphColumnWidth;
+            settings.Layout.HistoryColumns.Author = HistoryAuthorColumnWidth;
+            settings.Layout.HistoryColumns.Date = HistoryDateColumnWidth;
+            settings.Layout.HistoryColumns.Commit = HistoryCommitColumnWidth;
+            settings.Sidebar ??= new();
+            settings.Sidebar.Mode = SidebarMode;
+            settings.Sidebar.Width = SidebarWidth;
+            settings.Sidebar.ScrollOffset = SidebarScrollOffset;
+            settings.Sidebar.Sections ??= new();
+            settings.Sidebar.Sections.WorkingCopy = SidebarWorkingCopyExpanded;
+            settings.Sidebar.Sections.Branches = SidebarBranchesExpanded;
+            settings.Sidebar.Sections.Worktrees = SidebarWorktreesExpanded;
+            settings.Sidebar.Sections.Remotes = SidebarRemotesExpanded;
+            settings.Sidebar.Sections.Tags = SidebarTagsExpanded;
+            settings.Sidebar.Sections.Stash = SidebarStashExpanded;
+            settings.Sidebar.Sections.Submodules = SidebarSubmodulesExpanded;
+            settings.Ui ??= new();
+            settings.Ui.Theme = Theme;
+            settings.Ui.Accent = Accent;
+            settings.Ui.UiFontFamily = UiFontFamily;
+            settings.Ui.UiFontSize = UiFontSize;
+            settings.Ui.DiffFontFamily = DiffFontFamily;
+            settings.Ui.DiffFontSize = DiffFontSize;
+            settings.Ui.ShowFullOutput = ShowFullOutput;
+            settings.Fetch ??= new();
+            settings.Fetch.FromAllRemotes = FetchFromAllRemotes;
+            settings.Fetch.Prune = FetchPrune;
+            settings.Fetch.AllTags = FetchAllTags;
+            settings.Fetch.OverwriteTags = FetchOverwriteTags;
+            settings.Pull ??= new();
+            settings.Pull.Remote = PullRemote;
+            settings.Pull.CommitMerged = PullCommitMerged;
+            settings.Pull.IncludeMessages = PullIncludeMessages;
+            settings.Pull.NoFastForward = PullNoFastForward;
+            settings.Pull.Rebase = PullRebase;
+            settings.Push ??= new();
+            settings.Push.Remote = PushRemote;
+            settings.Push.Track = PushTrack;
+            settings.Push.AllTags = PushAllTags;
+            settings.Push.Force = PushForce;
+            settings.Worktree ??= new();
+            settings.Worktree.ActiveThresholdMinutes = WorktreeActiveThresholdMinutes;
+            settings.Worktree.PathTemplate = WorktreePathTemplate;
+            settings.Worktree.InitSubmodules = WorktreeInitSubmodules;
+            settings.Worktree.OpenInVsCode = WorktreeOpenInVsCode;
+            settings.Repositories = _repositorySettings;
             _settingsStore.Save(settings);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -692,6 +841,26 @@ public partial class MainWindowViewModel : ViewModelBase
         "Right" => "Right",
         "Off" => "Off",
         _ => "Bottom",
+    };
+
+    private static string NormalizeAccent(string? accent)
+    {
+        var value = accent?.Trim() ?? string.Empty;
+        if (value.Length == 0 || string.Equals(value, "System", StringComparison.OrdinalIgnoreCase))
+        {
+            return "System";
+        }
+
+        return Color.TryParse(value, out var color)
+            ? $"#{color.R:X2}{color.G:X2}{color.B:X2}"
+            : "System";
+    }
+
+    private static string NormalizePullBehavior(string? behavior) => behavior switch
+    {
+        "merge" => "merge",
+        "rebase" => "rebase",
+        _ => "ff-only",
     };
 
     private static bool PathsEqual(string first, string second) => string.Equals(

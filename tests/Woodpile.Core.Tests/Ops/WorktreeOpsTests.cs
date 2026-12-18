@@ -45,6 +45,9 @@ public sealed class WorktreeOpsTests
 
         var path = WorktreeOps.BuildWorktreePath(repo.RepoPath, "feature/demo");
         Assert.Equal(Path.Combine(repo.RepoPath, ".worktrees", "feature-demo"), path);
+        Assert.Equal(
+            Path.Combine(repo.RepoPath, "custom", "feature-demo"),
+            WorktreeOps.BuildWorktreePath(repo.RepoPath, "feature/demo", "custom/{branch}"));
 
         Assert.True(await operations.EnsureExcludeAsync(session.CommonDir));
         Assert.False(await operations.EnsureExcludeAsync(session.CommonDir));

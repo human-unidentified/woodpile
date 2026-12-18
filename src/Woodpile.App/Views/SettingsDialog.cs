@@ -1,0 +1,328 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Platform.Storage;
+using Woodpile.App.ViewModels;
+using Woodpile.Core.Git;
+
+namespace Woodpile.App.Views;
+
+public sealed class SettingsDialog : Window
+{
+    private readonly Action<SettingsDialogResult> _onChanged;
+    private readonly TextBox _gitPathBox;
+    private readonly TextBlock _gitVersionText;
+    private readonly TextBox _editorBox;
+    private readonly TextBox _terminalBox;
+    private readonly TextBox _autoFetchBox;
+    private readonly ComboBox _themeBox;
+    private readonly TextBox _accentBox;
+    private readonly TextBox _uiFontFamilyBox;
+    private readonly TextBox _uiFontSizeBox;
+    private readonly TextBox _diffFontFamilyBox;
+    private readonly TextBox _diffFontSizeBox;
+    private readonly ComboBox _layoutBox;
+    private readonly ComboBox _sidebarModeBox;
+    private readonly TextBox _baseBranchBox;
+    private readonly ComboBox _pullBehaviorBox;
+    private readonly CheckBox _ignoreDirtySubmodulesBox;
+    private readonly TextBox _worktreeTemplateBox;
+    private readonly TextBox _worktreeThresholdBox;
+    private readonly CheckBox _worktreeInitSubmodulesBox;
+    private readonly CheckBox _worktreeOpenVsCodeBox;
+    private bool _initializing = true;
+
+    public SettingsDialog(
+        SettingsDialogResult initial,
+        string? activeRepoPath,
+        Action<SettingsDialogResult> onChanged)
+    {
+        _onChanged = onChanged;
+        _initializing = true;
+        Title = "Settings";
+        Width = 720;
+        Height = 620;
+        MinWidth = 580;
+        MinHeight = 460;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+
+        _gitPathBox = new TextBox
+        {
+            Text = initial.GitPath,
+            PlaceholderText = "Auto-detect git from PATH",
+        };
+        var findGitButton = new Button { Content = "Find..." };
+        findGitButton.Click += async (_, _) => await BrowseForGitAsync();
+        _gitPathBox.LostFocus += async (_, _) => await UpdateGitVersionAsync(_gitPathBox.Text);
+        _gitVersionText = new TextBlock
+        {
+            FontSize = 11,
+            Foreground = Avalonia.Media.Brushes.Gray,
+            Text = "Checking git...",
+        };
+        _editorBox = new TextBox { Text = initial.EditorCommand, PlaceholderText = "code" };
+        _terminalBox = new TextBox { Text = initial.TerminalCommand, PlaceholderText = "Auto" };
+        _autoFetchBox = new TextBox
+        {
+            Text = initial.AutoFetchMinutes.ToString(CultureInfo.InvariantCulture),
+            PlaceholderText = "Minutes (0 = disabled)",
+        };
+
+        _themeBox = Combo(["System", "Light", "Dark"], initial.Theme);
+        _accentBox = new TextBox { Text = initial.Accent, PlaceholderText = "System or #RRGGBB" };
+        _uiFontFamilyBox = new TextBox
+        {
+            Text = initial.UiFontFamily,
+            PlaceholderText = "System default font family",
+        };
+        _uiFontSizeBox = new TextBox { Text = initial.UiFontSize.ToString(CultureInfo.InvariantCulture) };
+        _diffFontFamilyBox = new TextBox { Text = initial.DiffFontFamily };
+        _diffFontSizeBox = new TextBox { Text = initial.DiffFontSize.ToString(CultureInfo.InvariantCulture) };
+        _layoutBox = Combo(["Bottom", "Right", "Off"], initial.LayoutMode);
+        _sidebarModeBox = Combo(["Pinned", "Collapsed", "AutoHide"], initial.SidebarMode);
+
+        var hasRepository = !string.IsNullOrWhiteSpace(activeRepoPath);
+        _baseBranchBox = new TextBox
+        {
+            Text = initial.RepositoryBaseBranch,
+            PlaceholderText = "Auto (develop / main / master)",
+            IsEnabled = hasRepository,
+        };
+        _pullBehaviorBox = Combo(["ff-only", "merge", "rebase"], initial.RepositoryPullBehavior);
+        _pullBehaviorBox.IsEnabled = hasRepository;
+        _ignoreDirtySubmodulesBox = new CheckBox
+        {
+            Content = "Ignore dirty submodules in status",
+            IsChecked = initial.RepositoryIgnoreDirtySubmodules,
+            IsEnabled = hasRepository,
+        };
+
+        _worktreeTemplateBox = new TextBox
+        {
+            Text = initial.WorktreePathTemplate,
+            PlaceholderText = ".worktrees/{branch}",
+        };
+        _worktreeThresholdBox = new TextBox
+        {
+            Text = initial.WorktreeActiveThresholdMinutes.ToString(CultureInfo.InvariantCulture),
+        };
+        _worktreeInitSubmodulesBox = new CheckBox
+        {
+            Content = "Initialize submodules by default",
+            IsChecked = initial.WorktreeInitSubmodules,
+        };
+        _worktreeOpenVsCodeBox = new CheckBox
+        {
+            Content = "Open in VS Code by default",
+            IsChecked = initial.WorktreeOpenInVsCode,
+        };
+
+        var gitRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        gitRow.Children.Add(_gitPathBox);
+        Grid.SetColumn(findGitButton, 1);
+        findGitButton.Margin = new Thickness(6, 0, 0, 0);
+        gitRow.Children.Add(findGitButton);
+
+        var general = Panel(
+            ("Git executable", gitRow),
+            (string.Empty, _gitVersionText),
+            ("Editor command", _editorBox),
+            ("Terminal command", _terminalBox),
+            ("Auto-fetch interval (minutes)", _autoFetchBox));
+        var appearance = Panel(
+            ("Theme", _themeBox),
+            ("Accent (System or #RRGGBB)", _accentBox),
+            ("UI font family", _uiFontFamilyBox),
+            ("UI font size", _uiFontSizeBox),
+            ("Diff font family", _diffFontFamilyBox),
+            ("Diff font size", _diffFontSizeBox),
+            ("Default layout", _layoutBox),
+            ("Sidebar mode", _sidebarModeBox));
+        var repository = Panel(
+            ("Repository", new TextBlock
+            {
+                Text = hasRepository ? activeRepoPath! : "No active repository.",
+                Foreground = Avalonia.Media.Brushes.Gray,
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            }),
+            ("Base branch", _baseBranchBox),
+            ("Pull behavior", _pullBehaviorBox),
+            (string.Empty, _ignoreDirtySubmodulesBox));
+        var worktree = Panel(
+            ("Path template", _worktreeTemplateBox),
+            ("Active threshold (minutes)", _worktreeThresholdBox),
+            (string.Empty, _worktreeInitSubmodulesBox),
+            (string.Empty, _worktreeOpenVsCodeBox));
+
+        var tabs = new TabControl
+        {
+            ItemsSource = new[]
+            {
+                new TabItem { Header = "General", Content = Scroll(general) },
+                new TabItem { Header = "Appearance", Content = Scroll(appearance) },
+                new TabItem { Header = "Repository", Content = Scroll(repository) },
+                new TabItem { Header = "Worktree", Content = Scroll(worktree) },
+            },
+        };
+        var closeButton = new Button
+        {
+            Content = "Close",
+            IsCancel = true,
+            IsDefault = true,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            MinWidth = 80,
+            Margin = new Thickness(12, 0, 12, 12),
+        };
+        closeButton.Click += (_, _) => Close();
+
+        var root = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
+        root.Children.Add(tabs);
+        Grid.SetRow(closeButton, 1);
+        root.Children.Add(closeButton);
+        Content = root;
+
+        foreach (var box in new[]
+                 {
+                     _gitPathBox, _editorBox, _terminalBox, _autoFetchBox, _accentBox,
+                     _uiFontFamilyBox, _uiFontSizeBox, _diffFontFamilyBox, _diffFontSizeBox,
+                     _baseBranchBox, _worktreeTemplateBox, _worktreeThresholdBox,
+                 })
+        {
+            box.TextChanged += (_, _) => NotifyChanged();
+        }
+
+        foreach (var combo in new[]
+                 {
+                     _themeBox, _layoutBox, _sidebarModeBox, _pullBehaviorBox,
+                 })
+        {
+            combo.SelectionChanged += (_, _) => NotifyChanged();
+        }
+
+        foreach (var check in new[]
+                 {
+                     _ignoreDirtySubmodulesBox, _worktreeInitSubmodulesBox, _worktreeOpenVsCodeBox,
+                 })
+        {
+            check.IsCheckedChanged += (_, _) => NotifyChanged();
+        }
+
+        _initializing = false;
+        _ = UpdateGitVersionAsync(initial.GitPath);
+    }
+
+    private async Task BrowseForGitAsync()
+    {
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage is null)
+        {
+            return;
+        }
+
+        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Select git executable",
+            AllowMultiple = false,
+        });
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        _gitPathBox.Text = files[0].Path.LocalPath;
+        await UpdateGitVersionAsync(_gitPathBox.Text);
+    }
+
+    private async Task UpdateGitVersionAsync(string? configuredPath)
+    {
+        _gitVersionText.Text = "Checking git...";
+        try
+        {
+            var location = await new GitLocator().LocateAsync(
+                string.IsNullOrWhiteSpace(configuredPath) ? null : configuredPath.Trim());
+            _gitVersionText.Text = $"Git {location.Version}";
+        }
+        catch (Exception exception) when (exception is GitNotFoundException or ArgumentException)
+        {
+            _gitVersionText.Text = $"Git not found: {exception.Message}";
+        }
+    }
+
+    private void NotifyChanged()
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        _onChanged(BuildResult());
+    }
+
+    private SettingsDialogResult BuildResult() =>
+        new(
+            _gitPathBox.Text?.Trim() ?? string.Empty,
+            _editorBox.Text?.Trim() ?? string.Empty,
+            _terminalBox.Text?.Trim() ?? string.Empty,
+            ParseInt(_autoFetchBox.Text, 10, 0, 1440),
+            _themeBox.SelectedItem as string ?? "System",
+            _accentBox.Text?.Trim() ?? "System",
+            _uiFontFamilyBox.Text?.Trim() ?? string.Empty,
+            ParseDouble(_uiFontSizeBox.Text, 12, 8, 32),
+            _diffFontFamilyBox.Text?.Trim() ?? "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono",
+            ParseDouble(_diffFontSizeBox.Text, 13, 8, 32),
+            _layoutBox.SelectedItem as string ?? "Bottom",
+            _sidebarModeBox.SelectedItem as string ?? "Pinned",
+            _baseBranchBox.Text?.Trim() ?? string.Empty,
+            _pullBehaviorBox.SelectedItem as string ?? "ff-only",
+            _ignoreDirtySubmodulesBox.IsChecked == true,
+            _worktreeTemplateBox.Text?.Trim() ?? ".worktrees/{branch}",
+            ParseInt(_worktreeThresholdBox.Text, 10, 1, 1440),
+            _worktreeInitSubmodulesBox.IsChecked == true,
+            _worktreeOpenVsCodeBox.IsChecked == true);
+
+    private static ComboBox Combo(IReadOnlyList<string> items, string selected) =>
+        new()
+        {
+            ItemsSource = items,
+            SelectedItem = items.Contains(selected, StringComparer.OrdinalIgnoreCase)
+                ? items.First(item => string.Equals(item, selected, StringComparison.OrdinalIgnoreCase))
+                : items.FirstOrDefault(),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+
+    private static StackPanel Panel(params (string Label, Control Control)[] rows)
+    {
+        var panel = new StackPanel { Spacing = 4 };
+        foreach (var (label, control) in rows)
+        {
+            if (label.Length > 0)
+            {
+                panel.Children.Add(new TextBlock { Text = label, FontSize = 12, Margin = new Thickness(0, 6, 0, 0) });
+            }
+
+            panel.Children.Add(control);
+        }
+
+        return panel;
+    }
+
+    private static ScrollViewer Scroll(Control content) =>
+        new()
+        {
+            Content = new Border { Padding = new Thickness(14), Child = content },
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        };
+
+    private static double ParseDouble(string? text, double fallback, double min, double max) =>
+        double.TryParse(text?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+        && double.IsFinite(value)
+            ? Math.Clamp(value, min, max)
+            : fallback;
+
+    private static int ParseInt(string? text, int fallback, int min, int max) =>
+        int.TryParse(text?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
+            ? Math.Clamp(value, min, max)
+            : fallback;
+}

@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -26,6 +27,7 @@ public sealed partial class MainWindow : Window
     private bool _sidebarOverlayOpen;
     private bool _layoutApplied;
     private bool _settingsApplied;
+    private string _currentSidebarMode = string.Empty;
     private bool _placementInitialized;
     private PixelPoint? _pendingPosition;
     private PixelPoint _normalPosition;
@@ -91,6 +93,8 @@ public sealed partial class MainWindow : Window
     private void ApplyLoadedSettings(MainWindowViewModel viewModel)
     {
         ApplyTheme(viewModel.Theme);
+        ApplyAccent(viewModel.Accent);
+        ApplyFontSettings(viewModel);
         ApplyLayout(viewModel.Layout);
         ApplySidebarMode(viewModel.SidebarMode);
         ApplyHistoryColumnWidths(viewModel);
@@ -361,6 +365,77 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private static void ApplyAccent(string accent)
+    {
+        if (Application.Current is App app)
+        {
+            app.SetAccentOverride(accent);
+        }
+    }
+
+    private void ApplyFontSettings(MainWindowViewModel viewModel)
+    {
+        FontFamily = string.IsNullOrWhiteSpace(viewModel.UiFontFamily)
+            ? FontFamily.Default
+            : new FontFamily(viewModel.UiFontFamily);
+        var scale = Math.Clamp(viewModel.UiFontSize, 8, 32) / 12.0;
+        FontSize = 14.0 * scale;
+        if (Application.Current is { } app)
+        {
+            foreach (var size in new[] { 9, 10, 11, 12, 13, 14, 15, 16, 24 })
+            {
+                app.Resources[$"UiFont{size}"] = Math.Round(size * scale, 2);
+            }
+        }
+    }
+
+    private async void OnSettingsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var repoPath = viewModel.ActiveTab?.RepoPath;
+        var dialog = new SettingsDialog(
+            viewModel.CreateSettingsDialogResult(repoPath),
+            repoPath,
+            result =>
+            {
+                viewModel.ApplySettingsDialogResult(result, repoPath);
+                ApplyLiveSettings(viewModel);
+            });
+        await dialog.ShowDialog(this);
+    }
+
+    private void ApplyLiveSettings(MainWindowViewModel viewModel)
+    {
+        ApplyTheme(viewModel.Theme);
+        ApplyAccent(viewModel.Accent);
+        ApplyFontSettings(viewModel);
+        if (!string.Equals(_currentLayout, viewModel.Layout, StringComparison.Ordinal))
+        {
+            ApplyLayout(viewModel.Layout);
+        }
+
+        if (!string.Equals(_currentSidebarMode, viewModel.SidebarMode, StringComparison.Ordinal))
+        {
+            ApplySidebarMode(viewModel.SidebarMode);
+        }
+
+        foreach (var tab in viewModel.Tabs)
+        {
+            tab.WorktreeActiveThresholdMinutes = viewModel.WorktreeActiveThresholdMinutes;
+            tab.SetAutoFetchMinutes(viewModel.AutoFetchMinutes);
+            var baseBranch = viewModel.GetRepositoryBaseBranch(tab.RepoPath);
+            if (!string.Equals(tab.BaseBranch, baseBranch, StringComparison.Ordinal))
+            {
+                tab.BaseBranch = baseBranch;
+                _ = tab.LoadHistoryAsync();
+            }
+        }
+    }
+
     private void OnSidebarModeClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel)
@@ -410,6 +485,7 @@ public sealed partial class MainWindow : Window
 
     private void ApplySidebarMode(string mode)
     {
+        _currentSidebarMode = mode;
         if (mode == "Pinned")
         {
             _sidebarOverlayOpen = false;
@@ -824,7 +900,7 @@ public sealed partial class MainWindow : Window
         }
 
         e.Handled = true;
-        ShowFileContextMenu(anchor, tab, file.Path);
+        ShowFileContextMenu(anchor, tab, file.Path, viewModel);
     }
 
     private void OnChangeFileContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -843,7 +919,7 @@ public sealed partial class MainWindow : Window
         }
 
         e.Handled = true;
-        ShowFileContextMenu(anchor, tab, file.Path);
+        ShowFileContextMenu(anchor, tab, file.Path, viewModel);
     }
 
     private static T? FindContextItem<T>(object? source, T? fallback) where T : class
@@ -862,7 +938,7 @@ public sealed partial class MainWindow : Window
         return fallback;
     }
 
-    private void ShowFileContextMenu(Control anchor, RepoTabViewModel tab, string path)
+    private void ShowFileContextMenu(Control anchor, RepoTabViewModel tab, string path, MainWindowViewModel viewModel)
     {
         var flyout = new MenuFlyout();
         void AddAction(string header, Func<Task> action)
@@ -876,7 +952,7 @@ public sealed partial class MainWindow : Window
             tab.RepoPath,
             path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
         AddAction("File history", () => tab.OpenFileHistoryAsync(path));
-        AddAction("Open in VS Code", () => RunShellActionAsync("Open in VS Code", () => _platformShell.OpenInVsCode(fullPath)));
+        AddAction("Open in VS Code", () => RunShellActionAsync("Open in VS Code", () => _platformShell.OpenInVsCode(fullPath, viewModel.EditorCommand)));
         AddAction("Show in Explorer", () => RunShellActionAsync("Show in Explorer", () =>
         {
             var folder = Directory.Exists(fullPath)
@@ -952,8 +1028,8 @@ public sealed partial class MainWindow : Window
 
         AddAction("Open tab", () => viewModel.OpenWorktreeTabAsync(item.Path));
         AddAction("Open in Explorer", () => RunShellActionAsync("Open in Explorer", () => _platformShell.OpenFolder(item.Path)));
-        AddAction("Open in VS Code", () => RunShellActionAsync("Open in VS Code", () => _platformShell.OpenInVsCode(item.Path)));
-        AddAction("Open terminal", () => RunShellActionAsync("Open terminal", () => _platformShell.OpenTerminal(item.Path)));
+        AddAction("Open in VS Code", () => RunShellActionAsync("Open in VS Code", () => _platformShell.OpenInVsCode(item.Path, viewModel.EditorCommand)));
+        AddAction("Open terminal", () => RunShellActionAsync("Open terminal", () => _platformShell.OpenTerminal(item.Path, viewModel.TerminalCommand)));
         if (!string.IsNullOrEmpty(item.BranchName) && !string.Equals(item.BranchName, tab.BranchName, StringComparison.Ordinal))
         {
             AddCommand(
@@ -1477,7 +1553,8 @@ public sealed partial class MainWindow : Window
         {
             try
             {
-                Process.Start(new ProcessStartInfo("code", $"\"{item.Path}\"")
+                var executable = string.IsNullOrWhiteSpace(viewModel.EditorCommand) ? "code" : viewModel.EditorCommand.Trim();
+                Process.Start(new ProcessStartInfo(executable, $"\"{item.Path}\"")
                 {
                     UseShellExecute = true,
                     WorkingDirectory = tab.RepoPath,
@@ -1792,7 +1869,15 @@ public sealed partial class MainWindow : Window
 
         var branches = await tab.GetLocalBranchNamesAsync();
         var currentBranch = tab.BranchName == "detached HEAD" ? null : tab.BranchName;
-        var dialog = new WorktreeCreateDialog(mainPath, currentBranch, branches, selectedCommitSha, preselectedBranch);
+        var dialog = new WorktreeCreateDialog(
+            mainPath,
+            currentBranch,
+            branches,
+            selectedCommitSha,
+            preselectedBranch,
+            viewModel.WorktreePathTemplate,
+            viewModel.WorktreeInitSubmodules,
+            viewModel.WorktreeOpenInVsCode);
         var result = await dialog.ShowDialog<WorktreeCreateDialogResult?>(this);
         if (result is null)
         {
@@ -1809,7 +1894,7 @@ public sealed partial class MainWindow : Window
         string mainPath,
         WorktreeCreateDialogResult request)
     {
-        var worktreePath = WorktreeOps.BuildWorktreePath(mainPath, request.BranchName);
+        var worktreePath = WorktreeOps.BuildWorktreePath(mainPath, request.BranchName, viewModel.WorktreePathTemplate);
         WorktreeProgressDialog? progress = null;
         var created = false;
         var steps = new List<WorktreeStep>
@@ -1868,11 +1953,7 @@ public sealed partial class MainWindow : Window
                 "Opening in VS Code",
                 _ =>
                 {
-                    Process.Start(new ProcessStartInfo("code", $"\"{worktreePath}\"")
-                    {
-                        UseShellExecute = true,
-                        WorkingDirectory = worktreePath,
-                    });
+                    _platformShell.OpenInVsCode(worktreePath, viewModel.EditorCommand);
                     return Task.CompletedTask;
                 },
                 Optional: true));
