@@ -43,6 +43,33 @@
         <Setter Property="Opacity" Value="0.45" />
     </Style>
 
+    <!-- Main toolbar big button -->
+    <Style Selector="Button.tbig">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="MinWidth" Value="56" />
+        <Setter Property="Padding" Value="8,6" />
+        <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
+    </Style>
+    <Style Selector="Button.tbig:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpHoverBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tbig:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpHoverBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tbig:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Button.tbig TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
+    </Style>
+
     <!-- Sidebar and list row button -->
     <Style Selector="Button.it">
         <Setter Property="Background" Value="Transparent" />
@@ -126,6 +153,32 @@
         <Setter Property="BorderBrush" Value="{DynamicResource WoodpileAccentBrush}" />
     </Style>
     <Style Selector="Button.primary:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+
+    <!-- Dangerous action button -->
+    <Style Selector="Button.danger">
+        <Setter Property="Background" Value="{DynamicResource WpDangerBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="14,5" />
+        <Setter Property="Foreground" Value="{DynamicResource WpDangerForegroundBrush}" />
+    </Style>
+    <Style Selector="Button.danger /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpDangerBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpDangerBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
+    </Style>
+    <Style Selector="Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpDangerBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
+    </Style>
+    <Style Selector="Button.danger:disabled">
         <Setter Property="Opacity" Value="0.45" />
     </Style>
 

@@ -42,6 +42,27 @@ public sealed class IndexOpsTests
     }
 
     [Fact]
+    public async Task RestoreAllWorktree_DiscardsTrackedChangesAndKeepsUntracked()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "changed");
+        repo.WriteFile("new.txt", "untracked");
+        var index = new IndexOps(repo.Runner);
+        await index.StageAsync(repo.RepoPath, ["file.txt"]);
+        repo.WriteFile("file.txt", "changed again");
+
+        await index.RestoreAllWorktreeAsync(repo.RepoPath);
+
+        Assert.Equal("base", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
+        Assert.Equal("untracked", File.ReadAllText(Path.Combine(repo.RepoPath, "new.txt")));
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.DoesNotContain(status.Changes, change => change.Path == "file.txt");
+        Assert.Contains(status.Changes, change => change.Path == "new.txt" && change.Status == Woodpile.Core.Model.FileChangeStatus.Untracked);
+    }
+
+    [Fact]
     public async Task UnstageInRepoWithoutCommits_UsesRmCachedFallback()
     {
         using var repo = new TempRepo();

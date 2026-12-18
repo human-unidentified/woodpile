@@ -150,4 +150,16 @@ public sealed class IndexOps
         arguments.AddRange(paths);
         await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
     }
+
+    public async Task RestoreAllWorktreeAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["restore", "--staged", "--worktree", "--", "."],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
 }

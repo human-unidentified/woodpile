@@ -128,6 +128,66 @@
 
     <DockPanel Background="{DynamicResource WpBgBrush}">
 
+        <Menu DockPanel.Dock="Top" Background="{DynamicResource WpBgBrush}">
+            <MenuItem Header="File">
+                <MenuItem Header="Open repository…" InputGesture="Ctrl+T" Click="OnOpenRepositoryClick" />
+                <MenuItem Header="Close tab" InputGesture="Ctrl+W" IsEnabled="False" />
+                <Separator />
+                <MenuItem Header="Settings…" Click="OnSettingsClick" />
+                <Separator />
+                <MenuItem Header="Exit" Click="OnExitClick" />
+            </MenuItem>
+            <MenuItem Header="View">
+                <MenuItem Header="Layout">
+                    <MenuItem Header="Bottom" Tag="Bottom" InputGesture="Ctrl+1" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutBottom, Mode=OneWay}" Click="OnMenuLayoutClick" />
+                    <MenuItem Header="Right" Tag="Right" InputGesture="Ctrl+2" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutRight, Mode=OneWay}" Click="OnMenuLayoutClick" />
+                    <MenuItem Header="Off" Tag="Off" InputGesture="Ctrl+3" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutOff, Mode=OneWay}" Click="OnMenuLayoutClick" />
+                </MenuItem>
+                <MenuItem Header="Sidebar">
+                    <MenuItem Header="Pinned" Tag="Pinned" ToggleType="Radio" GroupName="ViewSidebar" IsChecked="{Binding IsSidebarPinned, Mode=OneWay}" Click="OnMenuSidebarClick" />
+                    <MenuItem Header="Collapsed" Tag="Collapsed" ToggleType="Radio" GroupName="ViewSidebar" IsChecked="{Binding IsSidebarCollapsed, Mode=OneWay}" Click="OnMenuSidebarClick" />
+                    <MenuItem Header="Auto-hide" Tag="AutoHide" InputGesture="Ctrl+B" ToggleType="Radio" GroupName="ViewSidebar" IsChecked="{Binding IsSidebarAutoHide, Mode=OneWay}" Click="OnMenuSidebarClick" />
+                </MenuItem>
+                <MenuItem Header="Theme">
+                    <MenuItem Header="System" Tag="System" ToggleType="Radio" GroupName="ViewTheme" IsChecked="{Binding IsThemeSystem, Mode=OneWay}" Click="OnMenuThemeClick" />
+                    <MenuItem Header="Light" Tag="Light" ToggleType="Radio" GroupName="ViewTheme" IsChecked="{Binding IsThemeLight, Mode=OneWay}" Click="OnMenuThemeClick" />
+                    <MenuItem Header="Dark" Tag="Dark" ToggleType="Radio" GroupName="ViewTheme" IsChecked="{Binding IsThemeDark, Mode=OneWay}" Click="OnMenuThemeClick" />
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="Changes" IsEnabled="{Binding HasActiveTab}" Click="OnShowChangesClick" />
+                <MenuItem Header="History" IsEnabled="{Binding HasActiveTab}" Click="OnShowHistoryClick" />
+                <Separator />
+                <MenuItem Header="Command log" Click="OnToggleCommandLogClick" />
+                <MenuItem Header="Refresh" InputGesture="F5" IsEnabled="False" />
+            </MenuItem>
+            <MenuItem Header="Repository">
+                <MenuItem Header="Fetch…" IsEnabled="{Binding HasActiveTab}" Click="OnFetchClick" />
+                <MenuItem Header="Pull…" IsEnabled="{Binding HasActiveTab}" Click="OnPullClick" />
+                <MenuItem Header="Push…" IsEnabled="{Binding HasActiveTab}" Click="OnPushClick" />
+                <Separator />
+                <MenuItem Header="Open remote in browser" IsEnabled="{Binding HasActiveTab}" Click="OnRemoteClick" />
+                <MenuItem Header="Open in terminal" IsEnabled="{Binding HasActiveTab}" Click="OnOpenTerminalClick" />
+                <MenuItem Header="Open in Explorer" IsEnabled="{Binding HasActiveTab}" Click="OnOpenExplorerClick" />
+            </MenuItem>
+            <MenuItem Header="Actions">
+                <MenuItem Header="Commit…" IsEnabled="{Binding HasActiveTab}" Click="OnShowChangesClick" />
+                <MenuItem Header="Discard…" IsEnabled="{Binding HasActiveTab}" Click="OnDiscardToolbarClick" />
+                <Separator />
+                <MenuItem Header="New branch…" IsEnabled="{Binding HasActiveTab}" Click="OnCreateBranchClick" />
+                <MenuItem Header="Merge…" IsEnabled="False" />
+                <MenuItem Header="Stash…" IsEnabled="False" />
+                <MenuItem Header="New tag…" IsEnabled="False" />
+                <MenuItem Header="New worktree…" IsEnabled="{Binding HasActiveTab}" Click="OnCreateWorktreeClick" />
+                <Separator />
+                <MenuItem Header="History edits…" IsEnabled="{Binding HasActiveTab}" Click="OnHistoryEditsClick" />
+            </MenuItem>
+            <MenuItem Header="Help">
+                <MenuItem Header="Keyboard shortcuts" IsEnabled="False" />
+                <MenuItem Header="Open log folder" Click="OnOpenLogFolderClick" />
+                <MenuItem Header="About" IsEnabled="False" />
+            </MenuItem>
+        </Menu>
+
         <!-- Repository tabs -->
         <Border DockPanel.Dock="Top"
                 Padding="8,6,8,0"
@@ -229,46 +289,144 @@
                 BorderBrush="{DynamicResource WpBorderBrush}"
                 BorderThickness="0,1,0,1">
             <Grid ColumnDefinitions="Auto,*,Auto">
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                    <Button Content="Remote" Click="OnRemoteClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" ToolTip.Tip="Open remote repository in browser" />
-                    <Button Content="Fetch" Click="OnFetchClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
-                    <Button Content="Pull" Click="OnPullClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
-                    <Button Content="Push" Click="OnPushClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
-                    <Border Width="1" Margin="6,2" Background="{DynamicResource WpBorderBrush}" />
-                    <Button Content="Branch" Click="OnCreateBranchClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
-                    <Button Content="Merge" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
-                    <Button Content="Worktree" Click="OnCreateWorktreeClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" ToolTip.Tip="Create a new worktree" />
-                    <Button Content="History edits" Click="OnHistoryEditsClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" ToolTip.Tip="History rewrite backups" />
-                    <Button Content="Stash" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="16">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button Classes="tbig" Click="OnShowChangesClick" ToolTip.Tip="Show changes">
+                            <StackPanel Spacing="2" HorizontalAlignment="Center">
+                                <Panel HorizontalAlignment="Center">
+                                    <controls:StrokeIcon Data="{StaticResource IconCommit}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
+                                    <Border IsVisible="{Binding ActiveTab.HasChanges}"
+                                            Background="{DynamicResource WoodpileAccentBrush}"
+                                            CornerRadius="8"
+                                            Padding="4,0"
+                                            MinWidth="14"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Top"
+                                            Margin="0,-4,-10,0">
+                                        <TextBlock Text="{Binding ActiveTab.ChangesCount}"
+                                                   Foreground="{DynamicResource WoodpileAccentForegroundBrush}"
+                                                   FontSize="{DynamicResource UiFont10}"
+                                                   HorizontalAlignment="Center" />
+                                    </Border>
+                                </Panel>
+                                <TextBlock Text="Commit" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="tbig" Click="OnPullClick" ToolTip.Tip="Pull from remote">
+                            <StackPanel Spacing="2" HorizontalAlignment="Center">
+                                <Panel HorizontalAlignment="Center">
+                                    <controls:StrokeIcon Data="{StaticResource IconPull}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
+                                    <Border IsVisible="{Binding ActiveTab.HasBehind}"
+                                            Background="{DynamicResource WoodpileAccentBrush}"
+                                            CornerRadius="8"
+                                            Padding="4,0"
+                                            MinWidth="14"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Top"
+                                            Margin="0,-4,-10,0">
+                                        <TextBlock Text="{Binding ActiveTab.Behind}"
+                                                   Foreground="{DynamicResource WoodpileAccentForegroundBrush}"
+                                                   FontSize="{DynamicResource UiFont10}"
+                                                   HorizontalAlignment="Center" />
+                                    </Border>
+                                </Panel>
+                                <TextBlock Text="Pull" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="tbig" Click="OnPushClick" ToolTip.Tip="Push to remote">
+                            <StackPanel Spacing="2" HorizontalAlignment="Center">
+                                <Panel HorizontalAlignment="Center">
+                                    <controls:StrokeIcon Data="{StaticResource IconPush}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
+                                    <Border IsVisible="{Binding ActiveTab.HasAhead}"
+                                            Background="{DynamicResource WoodpileAccentBrush}"
+                                            CornerRadius="8"
+                                            Padding="4,0"
+                                            MinWidth="14"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Top"
+                                            Margin="0,-4,-10,0">
+                                        <TextBlock Text="{Binding ActiveTab.Ahead}"
+                                                   Foreground="{DynamicResource WoodpileAccentForegroundBrush}"
+                                                   FontSize="{DynamicResource UiFont10}"
+                                                   HorizontalAlignment="Center" />
+                                    </Border>
+                                </Panel>
+                                <TextBlock Text="Push" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="tbig" Click="OnFetchClick" ToolTip.Tip="Fetch from remote">
+                            <StackPanel Spacing="2" HorizontalAlignment="Center">
+                                <controls:StrokeIcon Data="{StaticResource IconFetch}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
+                                <TextBlock Text="Fetch" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button Classes="tbig" Click="OnCreateBranchClick" ToolTip.Tip="Create a new branch">
+                            <StackPanel Spacing="2" HorizontalAlignment="Center">
+                                <controls:StrokeIcon Data="{StaticResource IconBranch}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
+                                <TextBlock Text="Branch" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="tbig" IsEnabled="False" ToolTip.Tip="Merge a branch">
+                            <StackPanel Spacing="2" HorizontalAlignment="Center">
+                                <controls:StrokeIcon Data="{StaticResource IconMerge}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
+                                <TextBlock Text="Merge" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="tbig" IsEnabled="False" ToolTip.Tip="Stash changes">
+                            <StackPanel Spacing="2" HorizontalAlignment="Center">
+                                <controls:StrokeIcon Data="{StaticResource IconStash}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
+                                <TextBlock Text="Stash" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="tbig" Click="OnCreateWorktreeClick" ToolTip.Tip="Create a new worktree">
+                            <StackPanel Spacing="2" HorizontalAlignment="Center">
+                                <controls:StrokeIcon Data="{StaticResource IconWorktreeAdd}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
+                                <TextBlock Text="Worktree" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button Classes="tbig" Click="OnDiscardToolbarClick" ToolTip.Tip="Discard changes">
+                            <StackPanel Spacing="2" HorizontalAlignment="Center">
+                                <controls:StrokeIcon Data="{StaticResource IconDiscard}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
+                                <TextBlock Text="Discard" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="tbig" IsEnabled="False" ToolTip.Tip="Create a tag">
+                            <StackPanel Spacing="2" HorizontalAlignment="Center">
+                                <controls:StrokeIcon Data="{StaticResource IconTag}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
+                                <TextBlock Text="Tag" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </StackPanel>
-
-                <StackPanel Grid.Column="1"
-                            Orientation="Horizontal"
-                            Margin="16,0"
-                            HorizontalAlignment="Center"
-                            Spacing="4">
-                    <TextBox x:Name="SearchBox"
-                             Width="260"
-                             PlaceholderText="Search: text, sha, author:, msg:, file:"
-                             Text="{Binding ActiveTab.SearchText, Mode=TwoWay}"
-                             KeyDown="OnSearchBoxKeyDown"
-                             FontSize="{DynamicResource UiFont12}" />
-                    <Button Content="Search via git"
-                            Click="OnSearchViaGitClick"
-                            IsVisible="{Binding ActiveTab.IsFileSearch}"
-                            Padding="8,4"
-                            FontSize="{DynamicResource UiFont11}"
-                            ToolTip.Tip="Search file names through git (slow fallback)" />
-                </StackPanel>
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                    <Button Content="Bottom" Tag="Bottom" Click="OnSetLayoutClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
-                    <Button Content="Right" Tag="Right" Click="OnSetLayoutClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
-                    <Button Content="Off" Tag="Off" Click="OnSetLayoutClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
-                    <Border Width="1" Margin="6,2" Background="{DynamicResource WpBorderBrush}" />
-                    <Button Content="Sidebar" Click="OnSidebarModeClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
-                    <Button Content="Theme" Click="OnCycleThemeClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
-                    <Button Content="Settings" Click="OnSettingsClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+                    <Button Classes="tbig" Click="OnRemoteClick" ToolTip.Tip="Open remote repository in browser">
+                        <StackPanel Spacing="2" HorizontalAlignment="Center">
+                            <controls:StrokeIcon Data="{StaticResource IconGlobe}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
+                            <TextBlock Text="Remote" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="tbig" Click="OnOpenTerminalClick" ToolTip.Tip="Open repository in terminal">
+                        <StackPanel Spacing="2" HorizontalAlignment="Center">
+                            <controls:StrokeIcon Data="{StaticResource IconTerminal}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
+                            <TextBlock Text="Terminal" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="tbig" Click="OnOpenExplorerClick" ToolTip.Tip="Open repository folder">
+                        <StackPanel Spacing="2" HorizontalAlignment="Center">
+                            <controls:StrokeIcon Data="{StaticResource IconFolder}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
+                            <TextBlock Text="Explorer" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="tbig" Click="OnSettingsClick" ToolTip.Tip="Open settings">
+                        <StackPanel Spacing="2" HorizontalAlignment="Center">
+                            <controls:StrokeIcon Data="{StaticResource IconGear}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
+                            <TextBlock Text="Settings" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
@@ -680,13 +838,30 @@
                     <!-- Main content -->
                     <Grid x:Name="MainContentGrid" Grid.Column="2" RowDefinitions="*,Auto,220">
                         <Grid x:Name="HistoryGrid" RowDefinitions="Auto,Auto,Auto,*" Margin="12,12,12,8">
-                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                            <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <TextBlock Text="History" FontSize="{DynamicResource UiFont14}" FontWeight="SemiBold" VerticalAlignment="Center" />
                                     <Button Content="Current branch" Click="OnShowCurrentBranchClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
                                     <Button Content="All branches" Click="OnShowAllBranchesClick" Padding="10,4" FontSize="{DynamicResource UiFont12}" />
                                 </StackPanel>
-                                <TextBlock Grid.Column="1"
+                                <StackPanel Grid.Column="1"
+                                            Orientation="Horizontal"
+                                            Margin="0,0,12,0"
+                                            Spacing="4">
+                                    <TextBox x:Name="SearchBox"
+                                             Width="260"
+                                             PlaceholderText="Search: text, sha, author:, msg:, file:"
+                                             Text="{Binding ActiveTab.SearchText, Mode=TwoWay}"
+                                             KeyDown="OnSearchBoxKeyDown"
+                                             FontSize="{DynamicResource UiFont12}" />
+                                    <Button Content="Search via git"
+                                            Click="OnSearchViaGitClick"
+                                            IsVisible="{Binding ActiveTab.IsFileSearch}"
+                                            Padding="8,4"
+                                            FontSize="{DynamicResource UiFont11}"
+                                            ToolTip.Tip="Search file names through git (slow fallback)" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2"
                                            Text="{Binding ActiveTab.HistorySummary}"
                                            FontSize="{DynamicResource UiFont12}"
                                            VerticalAlignment="Center"

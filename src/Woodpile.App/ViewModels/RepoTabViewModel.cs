@@ -337,7 +337,10 @@ public partial class RepoTabViewModel : ViewModelBase
     public ObservableCollection<string> Submodules { get; } = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChanges))]
     private int _changesCount;
+
+    public bool HasChanges => ChangesCount > 0;
 
     [ObservableProperty]
     private string _branchesHeader = "LOCAL BRANCHES";
@@ -373,10 +376,16 @@ public partial class RepoTabViewModel : ViewModelBase
     private string _upstream = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAhead))]
     private int _ahead;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBehind))]
     private int _behind;
+
+    public bool HasAhead => Ahead > 0;
+
+    public bool HasBehind => Behind > 0;
 
     [ObservableProperty]
     private string _changesSummary = "0 changed files";
@@ -1294,6 +1303,13 @@ public partial class RepoTabViewModel : ViewModelBase
                 }
             }
 
+            SelectedChange = null;
+        }, cancellationToken);
+
+    public Task<string?> DiscardAllChangesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(async token =>
+        {
+            await new IndexOps(Session.Runner).RestoreAllWorktreeAsync(RepoPath, token, onOutput);
             SelectedChange = null;
         }, cancellationToken);
 

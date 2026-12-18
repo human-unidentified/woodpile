@@ -6,7 +6,7 @@ namespace Woodpile.App.Views;
 
 public sealed class ConfirmDialog : Window
 {
-    public ConfirmDialog(string title, string message, string confirmText = "OK")
+    public ConfirmDialog(string title, string message, string confirmText = "OK", bool dangerous = false)
     {
         Title = title;
         Width = 440;
@@ -15,6 +15,11 @@ public sealed class ConfirmDialog : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var ok = new Button { Content = confirmText, IsDefault = true };
+        if (dangerous)
+        {
+            ok.Classes.Add("danger");
+        }
+
         var cancel = new Button { Content = "Cancel", IsCancel = true };
         ok.Click += (_, _) => Close(true);
         cancel.Click += (_, _) => Close(false);

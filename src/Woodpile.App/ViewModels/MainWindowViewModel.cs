@@ -43,9 +43,15 @@ public partial class MainWindowViewModel : ViewModelBase
     private string _statusMessage = DefaultStatusMessage;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLayoutBottom))]
+    [NotifyPropertyChangedFor(nameof(IsLayoutRight))]
+    [NotifyPropertyChangedFor(nameof(IsLayoutOff))]
     private string _layout = "Bottom";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSidebarPinned))]
+    [NotifyPropertyChangedFor(nameof(IsSidebarCollapsed))]
+    [NotifyPropertyChangedFor(nameof(IsSidebarAutoHide))]
     private string _sidebarMode = "Pinned";
 
     [ObservableProperty]
@@ -73,10 +79,31 @@ public partial class MainWindowViewModel : ViewModelBase
     private double _sidebarScrollOffset;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsThemeSystem))]
+    [NotifyPropertyChangedFor(nameof(IsThemeLight))]
+    [NotifyPropertyChangedFor(nameof(IsThemeDark))]
     private string _theme = "System";
 
     [ObservableProperty]
     private string _themeStatus = "Theme: System";
+
+    public bool IsLayoutBottom => Layout == "Bottom";
+
+    public bool IsLayoutRight => Layout == "Right";
+
+    public bool IsLayoutOff => Layout == "Off";
+
+    public bool IsSidebarPinned => SidebarMode == "Pinned";
+
+    public bool IsSidebarCollapsed => SidebarMode == "Collapsed";
+
+    public bool IsSidebarAutoHide => SidebarMode == "AutoHide";
+
+    public bool IsThemeSystem => Theme == "System";
+
+    public bool IsThemeLight => Theme == "Light";
+
+    public bool IsThemeDark => Theme == "Dark";
 
     [ObservableProperty]
     private double _sidebarWidth = 260;

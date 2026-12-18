@@ -348,7 +348,20 @@ public sealed partial class MainWindow : Window
             "Light" => "Dark",
             _ => "System",
         };
-        viewModel.SetTheme(next);
+        SwitchTheme(viewModel, next);
+    }
+
+    private void OnMenuThemeClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string theme } && DataContext is MainWindowViewModel viewModel)
+        {
+            SwitchTheme(viewModel, theme);
+        }
+    }
+
+    private void SwitchTheme(MainWindowViewModel viewModel, string theme)
+    {
+        viewModel.SetTheme(theme);
         ApplyTheme(viewModel.Theme);
     }
 
@@ -478,8 +491,21 @@ public sealed partial class MainWindow : Window
             "Collapsed" => "AutoHide",
             _ => "Pinned",
         };
+        SwitchSidebarMode(viewModel, next);
+    }
+
+    private void OnMenuSidebarClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string mode } && DataContext is MainWindowViewModel viewModel)
+        {
+            SwitchSidebarMode(viewModel, mode);
+        }
+    }
+
+    private void SwitchSidebarMode(MainWindowViewModel viewModel, string mode)
+    {
         CapturePinnedSidebarWidth(viewModel, SidebarBorder);
-        viewModel.SetSidebarMode(next);
+        viewModel.SetSidebarMode(mode);
         ApplySidebarMode(viewModel.SidebarMode);
     }
 
@@ -628,9 +654,48 @@ public sealed partial class MainWindow : Window
     {
         if (sender is Button { Tag: string layout } && DataContext is MainWindowViewModel viewModel)
         {
-            viewModel.SetLayout(layout);
-            ApplyLayout(viewModel.Layout);
+            SwitchLayout(viewModel, layout);
         }
+    }
+
+    private void OnMenuLayoutClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string layout } && DataContext is MainWindowViewModel viewModel)
+        {
+            SwitchLayout(viewModel, layout);
+        }
+    }
+
+    private void OnExitClick(object? sender, RoutedEventArgs e) => Close();
+
+    private async void OnOpenLogFolderClick(object? sender, RoutedEventArgs e)
+    {
+        var logsDirectory = AppPaths.ForCurrentProcess().LogsDirectory;
+        await RunShellActionAsync("Open log folder", () =>
+        {
+            Directory.CreateDirectory(logsDirectory);
+            _platformShell.OpenFolder(logsDirectory);
+        });
+    }
+
+    private async void OnOpenTerminalClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        await RunShellActionAsync("Open terminal", () => _platformShell.OpenTerminal(tab.RepoPath, viewModel.TerminalCommand));
+    }
+
+    private async void OnOpenExplorerClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        await RunShellActionAsync("Open in Explorer", () => _platformShell.OpenFolder(tab.RepoPath));
     }
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
@@ -661,9 +726,7 @@ public sealed partial class MainWindow : Window
             if (e.Key == Key.B && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
             {
                 var next = viewModel.SidebarMode == "Pinned" ? "AutoHide" : "Pinned";
-                CapturePinnedSidebarWidth(viewModel, SidebarBorder);
-                viewModel.SetSidebarMode(next);
-                ApplySidebarMode(viewModel.SidebarMode);
+                SwitchSidebarMode(viewModel, next);
                 e.Handled = true;
                 return;
             }
@@ -2165,6 +2228,11 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        await DiscardSelectedChangeAsync(tab, item);
+    }
+
+    private async Task DiscardSelectedChangeAsync(RepoTabViewModel tab, FileChangeItem item)
+    {
         if (item.IsStaged)
         {
             await new ErrorDialog("Discard", "Unstage the file before discarding it.").ShowDialog(this);
@@ -2174,10 +2242,40 @@ public sealed partial class MainWindow : Window
         var confirm = await new ConfirmDialog(
             "Discard changes",
             $"Discard changes to '{item.Path}'? This cannot be undone.",
-            "Discard").ShowDialog<bool>(this);
+            "Discard",
+            dangerous: true).ShowDialog<bool>(this);
         if (confirm)
         {
             await ExecuteCommandAsync("Discard", (output, token) => tab.DiscardChangesAsync([item], output, token));
+        }
+    }
+
+    private async void OnDiscardToolbarClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+        {
+            return;
+        }
+
+        if (tab.IsChangesView && tab.SelectedChange is { } selected)
+        {
+            await DiscardSelectedChangeAsync(tab, selected);
+            return;
+        }
+
+        if (tab.ChangesCount <= 0)
+        {
+            return;
+        }
+
+        var confirm = await new ConfirmDialog(
+            "Discard all changes",
+            $"Discard ALL changes in the working copy? {tab.ChangesSummary}. Untracked files are kept. This cannot be undone.",
+            "Discard all",
+            dangerous: true).ShowDialog<bool>(this);
+        if (confirm)
+        {
+            await ExecuteCommandAsync("Discard all", (output, token) => tab.DiscardAllChangesAsync(output, token));
         }
     }
 
