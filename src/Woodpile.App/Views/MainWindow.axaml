@@ -255,15 +255,76 @@
                 Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
                 BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
                 BorderThickness="0,1,0,0">
-            <Grid ColumnDefinitions="*,Auto">
+            <Grid ColumnDefinitions="*,Auto,Auto">
                 <TextBlock Text="{Binding StatusMessage}"
                            FontSize="{DynamicResource UiFont11}"
                            TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
-                <TextBlock Grid.Column="1"
+                <Button Grid.Column="1"
+                        Content="{Binding CommandLogButtonText}"
+                        Click="OnToggleCommandLogClick"
+                        Padding="8,1"
+                        FontSize="{DynamicResource UiFont11}"
+                        MinHeight="0"
+                        Margin="0,0,10,0" />
+                <TextBlock Grid.Column="2"
                            Text="{Binding ThemeStatus}"
                            FontSize="{DynamicResource UiFont11}"
                            Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
+            </Grid>
+        </Border>
+
+        <!-- Command log panel -->
+        <Border DockPanel.Dock="Bottom"
+                Height="230"
+                IsVisible="{Binding IsCommandLogVisible}"
+                Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+                BorderThickness="0,1,0,0">
+            <Grid RowDefinitions="Auto,*">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="10,6">
+                    <TextBlock Text="Command log"
+                               FontSize="{DynamicResource UiFont12}"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+                    <CheckBox Grid.Column="1"
+                              Content="Errors only"
+                              IsChecked="{Binding CommandLogErrorsOnly, Mode=TwoWay}"
+                              FontSize="{DynamicResource UiFont11}"
+                              MinHeight="0"
+                              Margin="0,0,10,0" />
+                    <Button Grid.Column="2"
+                            Content="Copy command"
+                            Click="OnCopyCommandClick"
+                            Padding="8,2"
+                            FontSize="{DynamicResource UiFont11}"
+                            MinHeight="0"
+                            Margin="0,0,6,0" />
+                    <Button Grid.Column="3"
+                            Content="Close"
+                            Click="OnCloseCommandLogClick"
+                            Padding="8,2"
+                            FontSize="{DynamicResource UiFont11}"
+                            MinHeight="0" />
+                </Grid>
+                <ListBox Grid.Row="1"
+                         ItemsSource="{Binding CommandLogItems}"
+                         SelectedItem="{Binding SelectedCommand, Mode=TwoWay}"
+                         Background="Transparent">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CommandLogItem">
+                            <StackPanel Margin="0,2" Spacing="1">
+                                <TextBlock Text="{Binding Summary}"
+                                           FontSize="{DynamicResource UiFont11}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Detail}"
+                                           FontSize="{DynamicResource UiFont10}"
+                                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
             </Grid>
         </Border>
 

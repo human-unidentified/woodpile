@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Core.Git;
 using Woodpile.Core.Infra;
@@ -16,6 +17,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private const string DefaultDiffFontFamily = "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono";
 
     private readonly SettingsStore _settingsStore;
+    private readonly FileLog? _fileLog;
+    private readonly List<CommandLogItem> _allCommands = [];
     private GitRunner? _gitRunner;
     private bool _suppressSave;
     private Settings? _loadedSettings;
@@ -172,19 +175,97 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool WorktreeOpenInVsCode { get; private set; }
 
+    [ObservableProperty]
+    private bool _isCommandLogVisible;
+
+    [ObservableProperty]
+    private bool _commandLogErrorsOnly;
+
+    [ObservableProperty]
+    private CommandLogItem? _selectedCommand;
+
+    [ObservableProperty]
+    private string _commandLogButtonText = "Commands";
+
+    public ObservableCollection<CommandLogItem> CommandLogItems { get; } = [];
+
     public MainWindowViewModel()
-        : this(new SettingsStore(AppPaths.ForCurrentProcess().SettingsPath))
+        : this(new SettingsStore(AppPaths.ForCurrentProcess().SettingsPath), null)
     {
     }
 
     public MainWindowViewModel(SettingsStore settingsStore)
+        : this(settingsStore, null)
+    {
+    }
+
+    public MainWindowViewModel(SettingsStore settingsStore, FileLog? fileLog)
     {
         _settingsStore = settingsStore;
+        _fileLog = fileLog;
+        if (_fileLog is not null)
+        {
+            _fileLog.CommandLogged += OnGitCommandLogged;
+        }
     }
 
     public ObservableCollection<RepoTabViewModel> Tabs { get; } = [];
 
     public ObservableCollection<string> RecentRepositories { get; } = [];
+
+    partial void OnCommandLogErrorsOnlyChanged(bool value) => RefreshCommandLog();
+
+    public void CloseCommandLog() => IsCommandLogVisible = false;
+
+    public void ToggleCommandLog()
+    {
+        IsCommandLogVisible = !IsCommandLogVisible;
+        if (IsCommandLogVisible)
+        {
+            RefreshCommandLog();
+        }
+    }
+
+    private void OnGitCommandLogged(GitLogEntry entry)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            _allCommands.Add(CommandLogItem.FromEntry(entry));
+            while (_allCommands.Count > 200)
+            {
+                _allCommands.RemoveAt(0);
+            }
+
+            RefreshCommandLog();
+        });
+    }
+
+    private void RefreshCommandLog()
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(RefreshCommandLog);
+            return;
+        }
+
+        CommandLogItems.Clear();
+        for (var i = _allCommands.Count - 1; i >= 0; i--)
+        {
+            var item = _allCommands[i];
+            if (!CommandLogErrorsOnly || item.IsError)
+            {
+                CommandLogItems.Add(item);
+            }
+        }
+
+        CommandLogButtonText = _allCommands.Count == 0
+            ? "Commands"
+            : $"Commands ({_allCommands.Count})";
+        if (SelectedCommand is not null && !CommandLogItems.Contains(SelectedCommand))
+        {
+            SelectedCommand = null;
+        }
+    }
 
     public void LoadPreferences()
     {
@@ -586,7 +667,11 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             var runner = await GetRunnerAsync();
-            var session = await RepoSession.OpenAsync(runner, fullPath);
+            var tabFolder = Path.GetFileName(fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            var tabRunner = _fileLog is null
+                ? runner
+                : new GitRunner(runner.ExecutablePath, new TabGitLog(_fileLog, string.IsNullOrEmpty(tabFolder) ? fullPath : tabFolder));
+            var session = await RepoSession.OpenAsync(tabRunner, fullPath);
             var tab = new RepoTabViewModel(session)
             {
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
@@ -645,7 +730,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         var location = await new GitLocator().LocateAsync(string.IsNullOrWhiteSpace(GitPath) ? null : GitPath);
-        _gitRunner = new GitRunner(location.ExecutablePath);
+        _gitRunner = new GitRunner(location.ExecutablePath, _fileLog);
         return _gitRunner;
     }
 

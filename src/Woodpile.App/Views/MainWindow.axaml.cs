@@ -389,6 +389,31 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnToggleCommandLogClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.ToggleCommandLog();
+        }
+    }
+
+    private void OnCloseCommandLogClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.CloseCommandLog();
+        }
+    }
+
+    private async void OnCopyCommandClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { SelectedCommand: { } command }
+            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(command.CopyText);
+        }
+    }
+
     private async void OnSettingsClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel)

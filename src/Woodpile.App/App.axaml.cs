@@ -4,6 +4,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
 using Woodpile.Core.Infra;
@@ -15,7 +16,8 @@ public sealed partial class App : Application
     public const string AccentBrushKey = "WoodpileAccentBrush";
     public const string AccentForegroundBrushKey = "WoodpileAccentForegroundBrush";
 
-    private AppLog? _criticalLog;
+    private FileLog? _fileLog;
+    private bool _showingCrashDialog;
     private string _accentOverride = "System";
 
     public override void Initialize()
@@ -25,22 +27,30 @@ public sealed partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        _criticalLog = new AppLog(AppPaths.ForCurrentProcess().LogsDirectory);
+        var paths = AppPaths.ForCurrentProcess();
+        _fileLog = new FileLog(paths.LogsDirectory);
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
             if (e.ExceptionObject is Exception exception)
             {
-                _criticalLog?.WriteCritical("UnhandledException", exception);
+                _fileLog?.Error("app", exception);
             }
             else
             {
-                _criticalLog?.WriteCritical("UnhandledException", e.ExceptionObject?.ToString() ?? "Unknown error");
+                _fileLog?.Error("app", e.ExceptionObject?.ToString() ?? "Unknown error");
             }
+        };
+        Dispatcher.UIThread.UnhandledException += (_, e) =>
+        {
+            _fileLog?.Error("ui", e.Exception);
+            e.Handled = true;
+            ScheduleCrashDialog(e.Exception);
         };
         TaskScheduler.UnobservedTaskException += (_, e) =>
         {
-            _criticalLog?.WriteCritical("UnobservedTaskException", e.Exception);
+            _fileLog?.Error("task", e.Exception);
             e.SetObserved();
+            ScheduleCrashDialog(e.Exception);
         };
 
         if (PlatformSettings is { } platformSettings)
@@ -51,12 +61,44 @@ public sealed partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var viewModel = new MainWindowViewModel();
+            var viewModel = new MainWindowViewModel(new SettingsStore(paths.SettingsPath), _fileLog);
             viewModel.LoadPreferences();
             desktop.MainWindow = new MainWindow(viewModel);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private void ScheduleCrashDialog(Exception exception)
+    {
+        Dispatcher.UIThread.Post(() => _ = ShowCrashDialogAsync(exception));
+    }
+
+    private async Task ShowCrashDialogAsync(Exception exception)
+    {
+        if (_showingCrashDialog
+            || ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop
+            || desktop.MainWindow is not { IsVisible: true } owner)
+        {
+            return;
+        }
+
+        _showingCrashDialog = true;
+        try
+        {
+            var dialog = new CrashDialog(
+                exception.Message,
+                _fileLog?.CurrentLogPath ?? string.Empty);
+            await dialog.ShowDialog(owner);
+        }
+        catch (Exception dialogException)
+        {
+            _fileLog?.Error("ui", dialogException);
+        }
+        finally
+        {
+            _showingCrashDialog = false;
+        }
     }
 
     public void SetTheme(ThemeVariant variant)
@@ -91,7 +133,7 @@ public sealed partial class App : Application
     }
 
     public void LogCritical(string context, Exception exception) =>
-        _criticalLog?.WriteCritical(context, exception);
+        _fileLog?.Error("app", $"{context}: {exception}");
 
     private void OnColorValuesChanged(object? sender, PlatformColorValues e) => ApplyAccent(e);
 

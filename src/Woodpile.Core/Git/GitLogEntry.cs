@@ -6,4 +6,5 @@ public sealed record GitLogEntry(
     string WorkingDirectory,
     TimeSpan Duration,
     int? ExitCode,
-    string? Error);
+    string? Error,
+    string? Tab = null);
