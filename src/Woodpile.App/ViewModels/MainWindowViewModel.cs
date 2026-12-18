@@ -138,6 +138,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool ShowFullOutput { get; set; }
 
+    public int WorktreeActiveThresholdMinutes { get; private set; } = 10;
+
     public MainWindowViewModel()
         : this(new SettingsStore(AppPaths.ForCurrentProcess().SettingsPath))
     {
@@ -206,6 +208,9 @@ public partial class MainWindowViewModel : ViewModelBase
             PushAllTags = settings.Push.AllTags;
             PushForce = settings.Push.Force;
             ShowFullOutput = settings.Ui.ShowFullOutput;
+            WorktreeActiveThresholdMinutes = settings.Worktree.ActiveThresholdMinutes is > 0 and <= 1440
+                ? settings.Worktree.ActiveThresholdMinutes
+                : 10;
         }
         finally
         {
@@ -416,7 +421,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
             var runner = await GetRunnerAsync();
             var session = await RepoSession.OpenAsync(runner, fullPath);
-            var tab = new RepoTabViewModel(session);
+            var tab = new RepoTabViewModel(session)
+            {
+                WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
+            };
             tab.HistoryColumns.GraphWidth = new GridLength(HistoryGraphColumnWidth);
             tab.HistoryColumns.AuthorWidth = new GridLength(HistoryAuthorColumnWidth);
             tab.HistoryColumns.DateWidth = new GridLength(HistoryDateColumnWidth);
@@ -620,6 +628,10 @@ public partial class MainWindowViewModel : ViewModelBase
                     Track = PushTrack,
                     AllTags = PushAllTags,
                     Force = PushForce,
+                },
+                Worktree = new()
+                {
+                    ActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
                 },
             };
             _settingsStore.Save(settings);

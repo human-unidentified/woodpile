@@ -119,6 +119,10 @@ public sealed class SettingsStoreTests : IDisposable
                 AllTags = true,
                 Force = true,
             },
+            Worktree = new()
+            {
+                ActiveThresholdMinutes = 25,
+            },
         };
 
         store.Save(settings);
@@ -165,6 +169,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.False(loaded.Push.Track);
         Assert.True(loaded.Push.AllTags);
         Assert.True(loaded.Push.Force);
+        Assert.Equal(25, loaded.Worktree.ActiveThresholdMinutes);
         var json = File.ReadAllText(_settingsPath);
         Assert.Contains("\"window\"", json);
         Assert.Contains("\"layout\"", json);

@@ -316,15 +316,30 @@
                             PointerEntered="OnSidebarHoverEdgeEntered" />
                     <Button x:Name="SidebarRevealButton"
                             Grid.Column="0"
-                            Content="☰"
-                            Width="32"
-                            Height="32"
+                            Width="36"
+                            Height="52"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Top"
                             Margin="0,8,0,0"
                             ZIndex="3"
                             IsVisible="False"
-                            Click="OnSidebarRevealClick" />
+                            Click="OnSidebarRevealClick"
+                            ToolTip.Tip="Toggle sidebar">
+                        <StackPanel Spacing="2" HorizontalAlignment="Center">
+                            <TextBlock Text="☰" FontSize="14" HorizontalAlignment="Center" />
+                            <Border IsVisible="{Binding ActiveTab.HasActiveWorktrees}"
+                                    Background="#16A34A"
+                                    CornerRadius="3"
+                                    Padding="3,0"
+                                    HorizontalAlignment="Center"
+                                    ToolTip.Tip="Active worktrees">
+                                <TextBlock Text="{Binding ActiveTab.ActiveWorktreesCount}"
+                                           Foreground="White"
+                                           FontSize="9"
+                                           FontWeight="SemiBold" />
+                            </Border>
+                        </StackPanel>
+                    </Button>
                     <Border x:Name="SidebarOverlayBackdrop"
                             Grid.Column="0"
                             Grid.ColumnSpan="3"
@@ -471,13 +486,23 @@
                                                                            VerticalAlignment="Center"
                                                                            Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                                                             </Grid>
-                                                            <TextBlock Grid.Row="3"
-                                                                       Grid.ColumnSpan="2"
-                                                                       Text="{Binding Status}"
-                                                                       IsVisible="{Binding HasStatus}"
-                                                                       FontSize="10"
-                                                                       TextTrimming="CharacterEllipsis"
-                                                                       Foreground="#2563EB" />
+                                                            <Grid Grid.Row="3"
+                                                                  Grid.ColumnSpan="2"
+                                                                  ColumnDefinitions="Auto,*"
+                                                                  IsVisible="{Binding HasActivityText}"
+                                                                  Margin="0,1,0,0">
+                                                                <TextBlock Text="{Binding ActivityGlyph}"
+                                                                           Foreground="{Binding ActivityBrush}"
+                                                                           FontSize="10"
+                                                                           Margin="0,0,3,0"
+                                                                           VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="1"
+                                                                           Text="{Binding ActivityText}"
+                                                                           Foreground="{Binding ActivityBrush}"
+                                                                           FontSize="10"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           VerticalAlignment="Center" />
+                                                            </Grid>
                                                         </Grid>
                                                     </Button>
                                                 </DataTemplate>

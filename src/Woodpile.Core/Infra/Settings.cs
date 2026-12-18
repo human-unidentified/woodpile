@@ -22,6 +22,8 @@ public sealed class Settings
 
     public PushSettings Push { get; set; } = new();
 
+    public WorktreeSettings Worktree { get; set; } = new();
+
     public sealed class WindowSettings
     {
         public int? X { get; set; }
@@ -133,5 +135,10 @@ public sealed class Settings
         public bool AllTags { get; set; }
 
         public bool Force { get; set; }
+    }
+
+    public sealed class WorktreeSettings
+    {
+        public int ActiveThresholdMinutes { get; set; } = 10;
     }
 }

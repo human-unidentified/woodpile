@@ -14,6 +14,9 @@ public partial class RepoTabViewModel : ViewModelBase
 {
     private const int BatchSize = 500;
 
+    private static readonly IBrush ActiveWorktreeBrush = new SolidColorBrush(Color.Parse("#16A34A"));
+    private static readonly IBrush IdleWorktreeBrush = new SolidColorBrush(Color.Parse("#D97706"));
+    private readonly DispatcherTimer _activityTimer;
     private CancellationTokenSource? _historyCancellation;
     private CancellationTokenSource? _detailsCancellation;
     private CancellationTokenSource? _fileDiffCancellation;
@@ -52,6 +55,9 @@ public partial class RepoTabViewModel : ViewModelBase
 
         _watcher = new RepoWatcher(session.RepoPath, session.GitDir);
         _watcher.Changed += OnRepositoryChanged;
+        _activityTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _activityTimer.Tick += (_, _) => UpdateAllWorktreeActivityDisplay();
+        _activityTimer.Start();
     }
 
     private void OnRepositoryChanged(object? sender, RepoChangeKind kind)
@@ -82,6 +88,7 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public void DisposeWatcher()
     {
+        _activityTimer.Stop();
         _watcher.Dispose();
         foreach (var monitor in _worktreeMonitors.Values)
         {
@@ -90,6 +97,8 @@ public partial class RepoTabViewModel : ViewModelBase
 
         _worktreeMonitors.Clear();
     }
+
+    public int WorktreeActiveThresholdMinutes { get; set; } = 10;
 
     private static StringComparer PathComparer => OperatingSystem.IsWindows()
         ? StringComparer.OrdinalIgnoreCase
@@ -286,6 +295,12 @@ public partial class RepoTabViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _worktreesHeader = "WORKTREES";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActiveWorktrees))]
+    private int _activeWorktreesCount;
+
+    public bool HasActiveWorktrees => ActiveWorktreesCount > 0;
 
     [ObservableProperty]
     private string _submodulesHeader = "SUBMODULES";
@@ -514,7 +529,7 @@ public partial class RepoTabViewModel : ViewModelBase
         };
 
         var worktrees = await TryReadWorktreesAsync(cancellationToken);
-        await UpdateWorktreeItemsAsync(worktrees, status.Changes.Count, cancellationToken);
+        await UpdateWorktreeItemsAsync(worktrees, status, cancellationToken);
         UpdateBranchWorktreeMap(worktrees);
 
         var refs = await Session.ReadRefsAsync(cancellationToken);
@@ -597,7 +612,7 @@ public partial class RepoTabViewModel : ViewModelBase
 
     private async Task UpdateWorktreeItemsAsync(
         IReadOnlyList<WorktreeInfo> worktrees,
-        int currentChangesCount,
+        RepoStatus currentStatus,
         CancellationToken cancellationToken)
     {
         var desiredPaths = worktrees.Select(worktree => NormalizePath(worktree.Path)).ToHashSet(PathComparer);
@@ -618,14 +633,16 @@ public partial class RepoTabViewModel : ViewModelBase
         {
             var path = NormalizePath(worktree.Path);
             var isCurrent = PathsEqual(worktree.Path, RepoPath);
-            var changesCount = currentChangesCount;
-            if (!isCurrent && Directory.Exists(worktree.Path))
+            var changesCount = currentStatus.Changes.Count;
+            IReadOnlyList<FileChange> changes = currentStatus.Changes;
+            var monitor = Directory.Exists(worktree.Path) ? GetOrCreateWorktreeMonitor(path) : null;
+            if (!isCurrent && monitor is not null)
             {
-                var monitor = GetOrCreateWorktreeMonitor(path);
                 if (monitor.LastChangesCount is { } cached
                     && DateTime.UtcNow - monitor.LastStatusUtc < TimeSpan.FromSeconds(5))
                 {
                     changesCount = cached;
+                    changes = [];
                 }
                 else
                 {
@@ -635,6 +652,7 @@ public partial class RepoTabViewModel : ViewModelBase
                             .ReadStatusAsync(worktree.Path, cancellationToken)
                             .ConfigureAwait(false);
                         changesCount = status.Changes.Count;
+                        changes = status.Changes;
                         monitor.LastChangesCount = changesCount;
                         monitor.LastStatusUtc = DateTime.UtcNow;
                     }
@@ -646,6 +664,27 @@ public partial class RepoTabViewModel : ViewModelBase
                         }
 
                         changesCount = monitor.LastChangesCount ?? 0;
+                        changes = [];
+                    }
+                }
+            }
+            else if (isCurrent && monitor is not null)
+            {
+                monitor.LastChangesCount = changesCount;
+                monitor.LastStatusUtc = DateTime.UtcNow;
+            }
+
+            if (monitor is not null && monitor.LastActivity is null)
+            {
+                try
+                {
+                    monitor.LastActivity = await operations.GetInitialActivityAsync(worktree.Path, changes, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or OperationCanceledException)
+                {
+                    if (exception is OperationCanceledException)
+                    {
+                        throw;
                     }
                 }
             }
@@ -713,6 +752,77 @@ public partial class RepoTabViewModel : ViewModelBase
         }
 
         WorktreesHeader = $"WORKTREES ({Worktrees.Count})";
+        UpdateAllWorktreeActivityDisplay();
+    }
+
+    private void UpdateAllWorktreeActivityDisplay()
+    {
+        foreach (var item in Worktrees)
+        {
+            _worktreeMonitors.TryGetValue(NormalizePath(item.Path), out var monitor);
+            UpdateWorktreeActivityDisplay(item, monitor);
+        }
+
+        ActiveWorktreesCount = Worktrees.Count(item => !item.IsMain && item.IsActive);
+    }
+
+    private void UpdateWorktreeActivityDisplay(WorktreeItem item, WorktreeMonitor? monitor)
+    {
+        var status = item.Status.Trim();
+        var lastActivity = monitor?.LastActivity;
+        if (lastActivity is null)
+        {
+            item.IsActive = false;
+            item.ActivityGlyph = string.Empty;
+            item.ActivityBrush = Brushes.Gray;
+            item.ActivityText = status;
+            return;
+        }
+
+        var age = DateTimeOffset.UtcNow - lastActivity.Value;
+        if (age < TimeSpan.Zero)
+        {
+            age = TimeSpan.Zero;
+        }
+
+        var threshold = TimeSpan.FromMinutes(Math.Max(1, WorktreeActiveThresholdMinutes));
+        var isActive = age < threshold;
+        item.IsActive = isActive;
+        item.ActivityGlyph = isActive ? "●" : "■";
+        item.ActivityBrush = isActive ? ActiveWorktreeBrush : IdleWorktreeBrush;
+        var ageText = isActive ? FormatActiveAge(age) : FormatIdleAge(age);
+        var text = $"{(isActive ? "active" : "idle")} · {ageText}";
+        if (status.Length > 0)
+        {
+            text += $" · {status}";
+        }
+
+        item.ActivityText = text;
+    }
+
+    private static string FormatActiveAge(TimeSpan age)
+    {
+        if (age.TotalMinutes < 1)
+        {
+            return "<1 min ago";
+        }
+
+        if (age.TotalMinutes < 60)
+        {
+            return $"{(int)age.TotalMinutes} min ago";
+        }
+
+        return $"{(int)age.TotalHours} h ago";
+    }
+
+    private static string FormatIdleAge(TimeSpan age)
+    {
+        if (age.TotalHours < 1)
+        {
+            return $"{(int)age.TotalMinutes} min";
+        }
+
+        return $"{(int)age.TotalHours} h";
     }
 
     private WorktreeMonitor GetOrCreateWorktreeMonitor(string path)
@@ -739,6 +849,11 @@ public partial class RepoTabViewModel : ViewModelBase
             }
 
             monitor.LastActivity = DateTimeOffset.UtcNow;
+            if (_worktreeItemsByPath.TryGetValue(path, out var item))
+            {
+                UpdateWorktreeActivityDisplay(item, monitor);
+            }
+
             QueueWorktreeStatusRefresh(path);
         });
     }
@@ -793,13 +908,20 @@ public partial class RepoTabViewModel : ViewModelBase
 
         try
         {
-            var status = await new WorktreeOps(Session.Runner).ReadStatusAsync(path).ConfigureAwait(false);
+            var operations = new WorktreeOps(Session.Runner);
+            var status = await operations.ReadStatusAsync(path).ConfigureAwait(false);
             monitor.LastChangesCount = status.Changes.Count;
             monitor.LastStatusUtc = DateTime.UtcNow;
+            if (monitor.LastActivity is null)
+            {
+                monitor.LastActivity = await operations.GetInitialActivityAsync(path, status.Changes).ConfigureAwait(false);
+            }
+
             if (_worktreeItemsByPath.TryGetValue(path, out var item))
             {
                 item.ChangesCount = status.Changes.Count;
                 item.ChangesText = FormatChangesCount(status.Changes.Count);
+                UpdateWorktreeActivityDisplay(item, monitor);
             }
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)

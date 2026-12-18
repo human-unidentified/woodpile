@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Woodpile.App.ViewModels;
@@ -51,9 +52,24 @@ public sealed partial class WorktreeItem : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasStatus))]
     private string _status = string.Empty;
 
+    [ObservableProperty]
+    private bool _isActive;
+
+    [ObservableProperty]
+    private string _activityGlyph = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActivityText))]
+    private string _activityText = string.Empty;
+
+    [ObservableProperty]
+    private IBrush _activityBrush = Brushes.Gray;
+
     public bool HasAgent => !string.IsNullOrEmpty(Agent);
 
     public bool HasTask => !string.IsNullOrEmpty(Task);
 
     public bool HasStatus => !string.IsNullOrEmpty(Status);
+
+    public bool HasActivityText => !string.IsNullOrEmpty(ActivityText);
 }

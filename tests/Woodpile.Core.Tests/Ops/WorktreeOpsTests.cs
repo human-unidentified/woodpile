@@ -124,4 +124,25 @@ public sealed class WorktreeOpsTests
         var description = repo.Run("-C", path, "config", "branch.feature/meta.description").StandardOutput.Trim();
         Assert.Equal("Add feature", description);
     }
+
+    [Fact]
+    public async Task GetInitialActivityAsync_UsesNewestChangedFileOrLastCommit()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("First commit");
+        var operations = new WorktreeOps(repo.Runner);
+
+        var cleanStatus = await operations.ReadStatusAsync(repo.RepoPath);
+        var commitTime = await operations.GetInitialActivityAsync(repo.RepoPath, cleanStatus.Changes);
+        Assert.NotNull(commitTime);
+        Assert.True(Math.Abs((DateTimeOffset.UtcNow - commitTime!.Value).TotalMinutes) < 5);
+
+        var timestamp = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        repo.WriteFile("file.txt", "two");
+        File.SetLastWriteTimeUtc(Path.Combine(repo.RepoPath, "file.txt"), timestamp);
+        var dirtyStatus = await operations.ReadStatusAsync(repo.RepoPath);
+        var fileTime = await operations.GetInitialActivityAsync(repo.RepoPath, dirtyStatus.Changes);
+        Assert.Equal(new DateTimeOffset(timestamp, TimeSpan.Zero), fileTime);
+    }
 }

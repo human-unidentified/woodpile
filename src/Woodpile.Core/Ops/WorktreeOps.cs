@@ -190,6 +190,64 @@ public sealed class WorktreeOps
         return metadata;
     }
 
+    public async Task<DateTimeOffset?> GetInitialActivityAsync(
+        string worktreePath,
+        IReadOnlyList<FileChange> changes,
+        CancellationToken cancellationToken = default)
+    {
+        DateTime? newest = null;
+        foreach (var change in changes)
+        {
+            var relative = change.Path
+                .Replace('/', Path.DirectorySeparatorChar)
+                .Replace('\\', Path.DirectorySeparatorChar);
+            var fullPath = Path.Combine(worktreePath, relative);
+            try
+            {
+                if (File.Exists(fullPath))
+                {
+                    var writeTime = File.GetLastWriteTimeUtc(fullPath);
+                    if (newest is null || writeTime > newest)
+                    {
+                        newest = writeTime;
+                    }
+                }
+                else if (Directory.Exists(fullPath))
+                {
+                    foreach (var file in Directory.EnumerateFiles(fullPath, "*", SearchOption.AllDirectories))
+                    {
+                        var writeTime = File.GetLastWriteTimeUtc(file);
+                        if (newest is null || writeTime > newest)
+                        {
+                            newest = writeTime;
+                        }
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+            }
+        }
+
+        if (newest is not null)
+        {
+            return new DateTimeOffset(newest.Value, TimeSpan.Zero);
+        }
+
+        var result = await _runner.RunAsync(
+            worktreePath,
+            ["log", "-1", "--format=%ct"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode == 0
+            && long.TryParse(result.StandardOutput.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds))
+        {
+            return DateTimeOffset.FromUnixTimeSeconds(seconds);
+        }
+
+        return null;
+    }
+
     public async Task SetBranchDescriptionAsync(
         string worktreePath,
         string? branchName,

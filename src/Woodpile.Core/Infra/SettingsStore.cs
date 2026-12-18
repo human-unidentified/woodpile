@@ -73,5 +73,6 @@ public sealed class SettingsStore
         settings.Fetch ??= new();
         settings.Pull ??= new();
         settings.Push ??= new();
+        settings.Worktree ??= new();
     }
 }
