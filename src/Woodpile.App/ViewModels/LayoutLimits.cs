@@ -4,7 +4,7 @@ public static class LayoutLimits
 {
     public const double SplitterSize = 4;
     public const double SidebarMinWidth = 180;
-    public const double HistoryMinWidth = 620;
+    public const double HistoryMinWidth = 500;
     public const double RightDetailsMinWidth = 300;
     public const double RightLayoutMinWidth = HistoryMinWidth + SplitterSize + RightDetailsMinWidth;
     public const double HistoryMinHeight = 140;

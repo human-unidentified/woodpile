@@ -24,6 +24,14 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow : Window
 {
+    private const double HistoryDescriptionMinWidth = 96;
+    private const double HistoryGraphMinWidth = 60;
+    private const double HistoryAuthorMinWidth = 40;
+    private const double HistoryDateMinWidth = 40;
+    private const double HistoryCommitMinWidth = 40;
+    // Border padding, the Files label, and one file row stay visible below the commit header.
+    private const double CommitHeaderChromeHeight = 74;
+
     private string _currentLayout = "Bottom";
     private bool _offDetailsOpen;
     private bool _sidebarOverlayOpen;
@@ -60,6 +68,7 @@ public sealed partial class MainWindow : Window
         DetailsInnerGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         ChangesGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         FileHistoryGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
+        FilesBorder.SizeChanged += (_, _) => UpdateCommitHeaderMaxHeight();
         Opened += OnWindowOpened;
         Closing += (_, _) => SaveSessionState();
         SidebarScrollViewer.LayoutUpdated += (_, _) => TryRestoreSidebarScroll();
@@ -839,25 +848,120 @@ public sealed partial class MainWindow : Window
 
         var columns = HistoryHeaderGrid.ColumnDefinitions;
         var widths = tab.HistoryColumns;
-        UpdateColumnWidth(columns[0].ActualWidth, widths.GraphWidth, value => widths.GraphWidth = value, 60);
-        UpdateColumnWidth(columns[4].ActualWidth, widths.AuthorWidth, value => widths.AuthorWidth = value, 40);
-        UpdateColumnWidth(columns[6].ActualWidth, widths.DateWidth, value => widths.DateWidth = value, 40);
-        UpdateColumnWidth(columns[8].ActualWidth, widths.CommitWidth, value => widths.CommitWidth = value, 40);
-        viewModel.UpdateHistoryColumnWidths(widths);
-    }
-
-    private static void UpdateColumnWidth(double actualWidth, GridLength current, Action<GridLength> setter, double minimum)
-    {
-        if (double.IsNaN(actualWidth) || actualWidth <= 0)
+        var actual = new[]
+        {
+            columns[0].ActualWidth,
+            columns[4].ActualWidth,
+            columns[6].ActualWidth,
+            columns[8].ActualWidth,
+        };
+        if (actual.Any(width => double.IsNaN(width) || width <= 0))
         {
             return;
         }
 
-        var value = Math.Max(minimum, actualWidth);
+        var fixedWidths = actual;
+        if (HistoryHeaderGrid.Bounds.Width > 9)
+        {
+            var splittersWidth = 0.0;
+            foreach (var index in new[] { 1, 3, 5, 7 })
+            {
+                var splitter = columns[index].ActualWidth;
+                splittersWidth += splitter > 0 ? splitter : LayoutLimits.SplitterSize;
+            }
+
+            fixedWidths = FitHistoryColumnWidths(
+                HistoryHeaderGrid.Bounds.Width - splittersWidth - HistoryDescriptionMinWidth,
+                actual);
+        }
+
+        ApplyHistoryColumnWidth(columns[0], fixedWidths[0], widths.GraphWidth, value => widths.GraphWidth = value, HistoryGraphMinWidth);
+        ApplyHistoryColumnWidth(columns[4], fixedWidths[1], widths.AuthorWidth, value => widths.AuthorWidth = value, HistoryAuthorMinWidth);
+        ApplyHistoryColumnWidth(columns[6], fixedWidths[2], widths.DateWidth, value => widths.DateWidth = value, HistoryDateMinWidth);
+        ApplyHistoryColumnWidth(columns[8], fixedWidths[3], widths.CommitWidth, value => widths.CommitWidth = value, HistoryCommitMinWidth);
+        viewModel.UpdateHistoryColumnWidths(widths);
+    }
+
+    private static void ApplyHistoryColumnWidth(
+        ColumnDefinition column,
+        double targetWidth,
+        GridLength current,
+        Action<GridLength> setter,
+        double minimum)
+    {
+        var value = Math.Max(minimum, targetWidth);
+        if (Math.Abs(column.Width.Value - value) > 0.5)
+        {
+            column.Width = new GridLength(value);
+        }
+
         if (Math.Abs(current.Value - value) > 0.5)
         {
             setter(new GridLength(value));
         }
+    }
+
+    private static double[] FitHistoryColumnWidths(double available, double[] current)
+    {
+        var minimums = new[]
+        {
+            HistoryGraphMinWidth,
+            HistoryAuthorMinWidth,
+            HistoryDateMinWidth,
+            HistoryCommitMinWidth,
+        };
+        var total = 0.0;
+        var minimumTotal = 0.0;
+        for (var i = 0; i < current.Length; i++)
+        {
+            total += current[i];
+            minimumTotal += minimums[i];
+        }
+
+        if (available <= 0 || total <= available)
+        {
+            return current;
+        }
+
+        if (available <= minimumTotal)
+        {
+            return minimums;
+        }
+
+        var scale = available / total;
+        var result = new double[current.Length];
+        var resultTotal = 0.0;
+        for (var i = 0; i < current.Length; i++)
+        {
+            result[i] = Math.Max(minimums[i], current[i] * scale);
+            resultTotal += result[i];
+        }
+
+        if (resultTotal <= available)
+        {
+            return result;
+        }
+
+        var headroom = resultTotal - minimumTotal;
+        var excess = resultTotal - available;
+        var factor = headroom > 0 ? Math.Max(0, 1 - (excess / headroom)) : 0;
+        for (var i = 0; i < result.Length; i++)
+        {
+            result[i] = minimums[i] + (result[i] - minimums[i]) * factor;
+        }
+
+        return result;
+    }
+
+    private void UpdateCommitHeaderMaxHeight()
+    {
+        var available = FilesBorder.Bounds.Height;
+        if (double.IsNaN(available) || available <= 0)
+        {
+            return;
+        }
+
+        CommitHeaderScroll.MaxHeight = Math.Max(0, available - CommitHeaderChromeHeight);
     }
 
     private void OnSetLayoutClick(object? sender, RoutedEventArgs e)
