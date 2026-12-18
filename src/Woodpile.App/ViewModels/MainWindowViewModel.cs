@@ -157,17 +157,27 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string Accent { get; private set; } = "System";
 
-    public string UiFontFamily { get; private set; } = string.Empty;
-
-    public double UiFontSize { get; private set; } = 12;
-
-    public string DiffFontFamily { get; private set; } = DefaultDiffFontFamily;
-
-    [ObservableProperty]
-    private FontFamily _diffFontFamilyValue = new(DefaultDiffFontFamily);
+    public FontSelection UiFontSelection { get; private set; } = new(
+        string.Empty,
+        12,
+        FontStyle.Normal,
+        FontWeight.Normal,
+        FontStretch.Normal);
 
     [ObservableProperty]
-    private double _diffFontSize = 13;
+    private FontSelection _diffFontSelection = new(
+        DefaultDiffFontFamily,
+        13,
+        FontStyle.Normal,
+        FontWeight.Normal,
+        FontStretch.Normal);
+
+    [ObservableProperty]
+    private Typeface _diffTypefaceValue = new(
+        new FontFamily(DefaultDiffFontFamily),
+        FontStyle.Normal,
+        FontWeight.Normal,
+        FontStretch.Normal);
 
     public string WorktreePathTemplate { get; private set; } = ".worktrees/{branch}";
 
@@ -296,13 +306,19 @@ public partial class MainWindowViewModel : ViewModelBase
             Theme = NormalizeTheme(settings.Ui.Theme);
             ThemeStatus = $"Theme: {Theme}";
             Accent = NormalizeAccent(settings.Ui.Accent);
-            UiFontFamily = settings.Ui.UiFontFamily.Trim();
-            UiFontSize = settings.Ui.UiFontSize is >= 8 and <= 32 ? settings.Ui.UiFontSize : 12;
-            DiffFontFamily = string.IsNullOrWhiteSpace(settings.Ui.DiffFontFamily)
-                ? DefaultDiffFontFamily
-                : settings.Ui.DiffFontFamily.Trim();
-            DiffFontFamilyValue = new FontFamily(DiffFontFamily);
-            DiffFontSize = settings.Ui.DiffFontSize is >= 8 and <= 32 ? settings.Ui.DiffFontSize : 13;
+            UiFontSelection = new FontSelection(
+                settings.Ui.UiFontFamily.Trim(),
+                settings.Ui.UiFontSize is >= 8 and <= 32 ? settings.Ui.UiFontSize : 12,
+                FontSelection.ParseStyle(settings.Ui.UiFontStyle),
+                FontSelection.ParseWeight(settings.Ui.UiFontWeight),
+                FontSelection.ParseStretch(settings.Ui.UiFontStretch)).Normalize();
+            DiffFontSelection = new FontSelection(
+                string.IsNullOrWhiteSpace(settings.Ui.DiffFontFamily) ? DefaultDiffFontFamily : settings.Ui.DiffFontFamily.Trim(),
+                settings.Ui.DiffFontSize is >= 8 and <= 32 ? settings.Ui.DiffFontSize : 13,
+                FontSelection.ParseStyle(settings.Ui.DiffFontStyle),
+                FontSelection.ParseWeight(settings.Ui.DiffFontWeight),
+                FontSelection.ParseStretch(settings.Ui.DiffFontStretch)).Normalize();
+            DiffTypefaceValue = DiffFontSelection.ToTypeface();
             SidebarWidth = settings.Sidebar.Width > 80 ? settings.Sidebar.Width : 260;
             HistoryHeight = settings.Layout.HistoryHeight > 80 ? settings.Layout.HistoryHeight : 220;
             FilesWidth = settings.Layout.FilesWidth > 80 ? settings.Layout.FilesWidth : 320;
@@ -475,10 +491,8 @@ public partial class MainWindowViewModel : ViewModelBase
             AutoFetchMinutes,
             Theme,
             Accent,
-            UiFontFamily,
-            UiFontSize,
-            DiffFontFamily,
-            DiffFontSize,
+            UiFontSelection,
+            DiffFontSelection,
             Layout,
             SidebarMode,
             repository.BaseBranch,
@@ -505,13 +519,9 @@ public partial class MainWindowViewModel : ViewModelBase
         Theme = NormalizeTheme(result.Theme);
         ThemeStatus = $"Theme: {Theme}";
         Accent = NormalizeAccent(result.Accent);
-        UiFontFamily = result.UiFontFamily?.Trim() ?? string.Empty;
-        UiFontSize = double.IsFinite(result.UiFontSize) ? Math.Clamp(result.UiFontSize, 8, 32) : 12;
-        DiffFontFamily = string.IsNullOrWhiteSpace(result.DiffFontFamily)
-            ? DefaultDiffFontFamily
-            : result.DiffFontFamily.Trim();
-        DiffFontFamilyValue = new FontFamily(DiffFontFamily);
-        DiffFontSize = double.IsFinite(result.DiffFontSize) ? Math.Clamp(result.DiffFontSize, 8, 32) : 13;
+        UiFontSelection = result.UiFont.Normalize();
+        DiffFontSelection = result.DiffFont.Normalize();
+        DiffTypefaceValue = DiffFontSelection.ToTypeface();
         Layout = NormalizeLayout(result.LayoutMode);
         SidebarMode = NormalizeSidebarMode(result.SidebarMode);
         WorktreePathTemplate = string.IsNullOrWhiteSpace(result.WorktreePathTemplate)
@@ -860,10 +870,16 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui ??= new();
             settings.Ui.Theme = Theme;
             settings.Ui.Accent = Accent;
-            settings.Ui.UiFontFamily = UiFontFamily;
-            settings.Ui.UiFontSize = UiFontSize;
-            settings.Ui.DiffFontFamily = DiffFontFamily;
-            settings.Ui.DiffFontSize = DiffFontSize;
+            settings.Ui.UiFontFamily = UiFontSelection.Family;
+            settings.Ui.UiFontSize = UiFontSelection.Size;
+            settings.Ui.UiFontStyle = UiFontSelection.Style.ToString();
+            settings.Ui.UiFontWeight = UiFontSelection.Weight.ToString();
+            settings.Ui.UiFontStretch = UiFontSelection.Stretch.ToString();
+            settings.Ui.DiffFontFamily = DiffFontSelection.Family;
+            settings.Ui.DiffFontSize = DiffFontSelection.Size;
+            settings.Ui.DiffFontStyle = DiffFontSelection.Style.ToString();
+            settings.Ui.DiffFontWeight = DiffFontSelection.Weight.ToString();
+            settings.Ui.DiffFontStretch = DiffFontSelection.Stretch.ToString();
             settings.Ui.ShowFullOutput = ShowFullOutput;
             settings.Fetch ??= new();
             settings.Fetch.FromAllRemotes = FetchFromAllRemotes;

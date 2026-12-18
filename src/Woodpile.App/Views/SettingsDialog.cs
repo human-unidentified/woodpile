@@ -19,10 +19,10 @@ public sealed class SettingsDialog : Window
     private readonly TextBox _autoFetchBox;
     private readonly ComboBox _themeBox;
     private readonly TextBox _accentBox;
-    private readonly TextBox _uiFontFamilyBox;
-    private readonly TextBox _uiFontSizeBox;
-    private readonly TextBox _diffFontFamilyBox;
-    private readonly TextBox _diffFontSizeBox;
+    private readonly TextBox _uiFontBox;
+    private readonly TextBox _diffFontBox;
+    private FontSelection _uiFontSelection;
+    private FontSelection _diffFontSelection;
     private readonly ComboBox _layoutBox;
     private readonly ComboBox _sidebarModeBox;
     private readonly TextBox _baseBranchBox;
@@ -72,14 +72,40 @@ public sealed class SettingsDialog : Window
 
         _themeBox = Combo(["System", "Light", "Dark"], initial.Theme);
         _accentBox = new TextBox { Text = initial.Accent, PlaceholderText = "System or #RRGGBB" };
-        _uiFontFamilyBox = new TextBox
+        _uiFontSelection = initial.UiFont.Normalize();
+        _diffFontSelection = initial.DiffFont.Normalize();
+        _uiFontBox = new TextBox { Text = _uiFontSelection.DisplayName, IsReadOnly = true };
+        _diffFontBox = new TextBox { Text = _diffFontSelection.DisplayName, IsReadOnly = true };
+        var changeUiFontButton = new Button { Content = "Change Font..." };
+        changeUiFontButton.Click += async (_, _) =>
         {
-            Text = initial.UiFontFamily,
-            PlaceholderText = "System default font family",
+            var selected = await new FontPickerDialog("Choose UI Font", _uiFontSelection)
+                .ShowDialog<FontSelection?>(this);
+            if (selected is null)
+            {
+                return;
+            }
+
+            _uiFontSelection = selected.Normalize();
+            _uiFontBox.Text = _uiFontSelection.DisplayName;
+            NotifyChanged();
         };
-        _uiFontSizeBox = new TextBox { Text = initial.UiFontSize.ToString(CultureInfo.InvariantCulture) };
-        _diffFontFamilyBox = new TextBox { Text = initial.DiffFontFamily };
-        _diffFontSizeBox = new TextBox { Text = initial.DiffFontSize.ToString(CultureInfo.InvariantCulture) };
+        var changeDiffFontButton = new Button { Content = "Change Font..." };
+        changeDiffFontButton.Click += async (_, _) =>
+        {
+            var selected = await new FontPickerDialog("Choose Diff Font", _diffFontSelection)
+                .ShowDialog<FontSelection?>(this);
+            if (selected is null)
+            {
+                return;
+            }
+
+            _diffFontSelection = selected.Normalize();
+            _diffFontBox.Text = _diffFontSelection.DisplayName;
+            NotifyChanged();
+        };
+        var uiFontRow = FontRow(_uiFontBox, changeUiFontButton);
+        var diffFontRow = FontRow(_diffFontBox, changeDiffFontButton);
         _layoutBox = Combo(["Bottom", "Right", "Off"], initial.LayoutMode);
         _sidebarModeBox = Combo(["Pinned", "Collapsed", "AutoHide"], initial.SidebarMode);
 
@@ -134,10 +160,8 @@ public sealed class SettingsDialog : Window
         var appearance = Panel(
             ("Theme", _themeBox),
             ("Accent (System or #RRGGBB)", _accentBox),
-            ("UI font family", _uiFontFamilyBox),
-            ("UI font size", _uiFontSizeBox),
-            ("Diff font family", _diffFontFamilyBox),
-            ("Diff font size", _diffFontSizeBox),
+            ("UI font", uiFontRow),
+            ("Diff font", diffFontRow),
             ("Default layout", _layoutBox),
             ("Sidebar mode", _sidebarModeBox));
         var repository = Panel(
@@ -186,7 +210,6 @@ public sealed class SettingsDialog : Window
         foreach (var box in new[]
                  {
                      _gitPathBox, _editorBox, _terminalBox, _autoFetchBox, _accentBox,
-                     _uiFontFamilyBox, _uiFontSizeBox, _diffFontFamilyBox, _diffFontSizeBox,
                      _baseBranchBox, _worktreeTemplateBox, _worktreeThresholdBox,
                  })
         {
@@ -268,10 +291,8 @@ public sealed class SettingsDialog : Window
             ParseInt(_autoFetchBox.Text, 10, 0, 1440),
             _themeBox.SelectedItem as string ?? "System",
             _accentBox.Text?.Trim() ?? "System",
-            _uiFontFamilyBox.Text?.Trim() ?? string.Empty,
-            ParseDouble(_uiFontSizeBox.Text, 12, 8, 32),
-            _diffFontFamilyBox.Text?.Trim() ?? "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono",
-            ParseDouble(_diffFontSizeBox.Text, 13, 8, 32),
+            _uiFontSelection,
+            _diffFontSelection,
             _layoutBox.SelectedItem as string ?? "Bottom",
             _sidebarModeBox.SelectedItem as string ?? "Pinned",
             _baseBranchBox.Text?.Trim() ?? string.Empty,
@@ -281,6 +302,16 @@ public sealed class SettingsDialog : Window
             ParseInt(_worktreeThresholdBox.Text, 10, 1, 1440),
             _worktreeInitSubmodulesBox.IsChecked == true,
             _worktreeOpenVsCodeBox.IsChecked == true);
+
+    private static Grid FontRow(TextBox box, Button button)
+    {
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        grid.Children.Add(box);
+        Grid.SetColumn(button, 1);
+        button.Margin = new Thickness(6, 0, 0, 0);
+        grid.Children.Add(button);
+        return grid;
+    }
 
     private static ComboBox Combo(IReadOnlyList<string> items, string selected) =>
         new()

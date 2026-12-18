@@ -892,8 +892,8 @@
                                                Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                                     <controls:DiffViewControl Grid.Row="1"
                                                                Lines="{Binding ActiveTab.DiffLines}"
-                                                               DiffFontFamily="{Binding DiffFontFamilyValue}"
-                                                               DiffFontSize="{Binding DiffFontSize}" />
+                                                               DiffTypeface="{Binding DiffTypefaceValue}"
+                                                               DiffFontSize="{Binding DiffFontSelection.Size}" />
                                 </Grid>
                             </Grid>
                         </Border>
@@ -1038,8 +1038,8 @@
                                 </ScrollViewer>
                                 <controls:DiffViewControl Grid.Row="2"
                                                            Lines="{Binding ActiveTab.ChangesDiffLines}"
-                                                           DiffFontFamily="{Binding DiffFontFamilyValue}"
-                                                           DiffFontSize="{Binding DiffFontSize}" />
+                                                           DiffTypeface="{Binding DiffTypefaceValue}"
+                                                           DiffFontSize="{Binding DiffFontSelection.Size}" />
                             </Grid>
                         </Grid>
                     </Grid>
@@ -1104,8 +1104,8 @@
                                            Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" />
                                 <controls:DiffViewControl Grid.Row="1"
                                                            Lines="{Binding ActiveTab.FileHistoryDiffLines}"
-                                                           DiffFontFamily="{Binding DiffFontFamilyValue}"
-                                                           DiffFontSize="{Binding DiffFontSize}" />
+                                                           DiffTypeface="{Binding DiffTypefaceValue}"
+                                                           DiffFontSize="{Binding DiffFontSelection.Size}" />
                             </Grid>
                         </Grid>
                     </Grid>

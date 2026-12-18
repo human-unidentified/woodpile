@@ -13,8 +13,8 @@ public sealed class DiffViewControl : Decorator
     public static readonly StyledProperty<IReadOnlyList<DiffLine>?> LinesProperty =
         AvaloniaProperty.Register<DiffViewControl, IReadOnlyList<DiffLine>?>(nameof(Lines));
 
-    public static readonly StyledProperty<FontFamily?> DiffFontFamilyProperty =
-        AvaloniaProperty.Register<DiffViewControl, FontFamily?>(nameof(DiffFontFamily));
+    public static readonly StyledProperty<Typeface?> DiffTypefaceProperty =
+        AvaloniaProperty.Register<DiffViewControl, Typeface?>(nameof(DiffTypeface));
 
     public static readonly StyledProperty<double> DiffFontSizeProperty =
         AvaloniaProperty.Register<DiffViewControl, double>(nameof(DiffFontSize), 13.0);
@@ -42,10 +42,10 @@ public sealed class DiffViewControl : Decorator
         set => SetValue(LinesProperty, value);
     }
 
-    public FontFamily? DiffFontFamily
+    public Typeface? DiffTypeface
     {
-        get => GetValue(DiffFontFamilyProperty);
-        set => SetValue(DiffFontFamilyProperty, value);
+        get => GetValue(DiffTypefaceProperty);
+        set => SetValue(DiffTypefaceProperty, value);
     }
 
     public double DiffFontSize
@@ -62,9 +62,9 @@ public sealed class DiffViewControl : Decorator
         {
             _canvas.Lines = Lines ?? [];
         }
-        else if (change.Property == DiffFontFamilyProperty || change.Property == DiffFontSizeProperty)
+        else if (change.Property == DiffTypefaceProperty || change.Property == DiffFontSizeProperty)
         {
-            _canvas.SetFont(DiffFontFamily, DiffFontSize);
+            _canvas.SetFont(DiffTypeface, DiffFontSize);
         }
     }
 
@@ -104,10 +104,10 @@ public sealed class DiffViewControl : Decorator
             }
         }
 
-        public void SetFont(FontFamily? family, double fontSize)
+        public void SetFont(Typeface? typeface, double fontSize)
         {
             var size = Math.Clamp(fontSize is > 0 and < 100 ? fontSize : 13.0, 6.0, 48.0);
-            _typeface = new Typeface(family ?? DefaultMonoFamily);
+            _typeface = typeface ?? new Typeface(DefaultMonoFamily);
             _fontSize = size;
             _rowHeight = Math.Max(10.0, Math.Ceiling(size * 1.38));
             _gutterWidth = Math.Max(30.0, Math.Round(size * 3.7));

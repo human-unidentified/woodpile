@@ -375,10 +375,14 @@ public sealed partial class MainWindow : Window
 
     private void ApplyFontSettings(MainWindowViewModel viewModel)
     {
-        FontFamily = string.IsNullOrWhiteSpace(viewModel.UiFontFamily)
+        var font = viewModel.UiFontSelection;
+        FontFamily = string.IsNullOrWhiteSpace(font.Family)
             ? FontFamily.Default
-            : new FontFamily(viewModel.UiFontFamily);
-        var scale = Math.Clamp(viewModel.UiFontSize, 8, 32) / 12.0;
+            : new FontFamily(font.Family);
+        FontStyle = font.Style;
+        FontWeight = font.Weight;
+        FontStretch = font.Stretch;
+        var scale = Math.Clamp(font.Size, 8, 32) / 12.0;
         FontSize = 14.0 * scale;
         if (Application.Current is { } app)
         {
