@@ -1191,12 +1191,32 @@
                                 <ItemsControl IsVisible="{Binding SidebarSubmodulesExpanded}"
                                               ItemsSource="{Binding ActiveTab.Submodules}">
                                     <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
+                                        <DataTemplate x:DataType="vm:SubmoduleItem">
                                             <Button Classes="it"
+                                                    DoubleTapped="OnSubmoduleDoubleTapped"
+                                                    ContextRequested="OnSubmoduleContextRequested"
                                                     Padding="32,4"
-                                                    HorizontalContentAlignment="Left"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    ToolTip.Tip="{Binding Path}"
                                                     FontSize="{DynamicResource UiFont12}">
-                                                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Grid.Column="0"
+                                                               Text="{Binding Path}"
+                                                               VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding ShortSha}"
+                                                               Margin="8,0,0,0"
+                                                               Foreground="{DynamicResource WpMutedBrush}"
+                                                               IsVisible="{Binding IsClean}"
+                                                               VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="pointer changed"
+                                                               Margin="8,0,0,0"
+                                                               Foreground="{DynamicResource WpWarnBrush}"
+                                                               IsVisible="{Binding !IsClean}"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
                                             </Button>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>

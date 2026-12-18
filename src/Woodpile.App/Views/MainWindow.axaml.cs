@@ -2953,6 +2953,75 @@ public sealed partial class MainWindow : Window
         flyout.ShowAt(button, showAtPointer: true);
     }
 
+    private async void OnSubmoduleDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab
+            || sender is not Button { DataContext: SubmoduleItem item })
+        {
+            return;
+        }
+
+        e.Handled = true;
+        await OpenSubmoduleAsync(viewModel, tab, item);
+    }
+
+    private void OnSubmoduleContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Button { DataContext: SubmoduleItem item } button
+            || DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var flyout = new MenuFlyout();
+        void AddAction(string header, Func<Task> action)
+        {
+            var menuItem = new MenuItem { Header = header };
+            menuItem.Click += async (_, _) => await action();
+            flyout.Items.Add(menuItem);
+        }
+
+        var fullPath = GetSubmoduleFullPath(tab, item);
+        AddAction("Open", () => OpenSubmoduleAsync(viewModel, tab, item));
+        AddAction("Open in Explorer", () => RunShellActionAsync("Open in Explorer", () => _platformShell.OpenFolder(fullPath)));
+        AddAction("Copy path", async () =>
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is not null)
+            {
+                await clipboard.SetTextAsync(fullPath);
+            }
+        });
+        flyout.ShowAt(button, showAtPointer: true);
+    }
+
+    private async Task OpenSubmoduleAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, SubmoduleItem item)
+    {
+        if (item.IsUninitialized)
+        {
+            var confirm = await new ConfirmDialog(
+                "Submodule not initialized",
+                $"Submodule '{item.Path}' is not initialized. Run Update submodules to initialize it?",
+                "Update submodules").ShowDialog<bool>(this);
+            if (confirm)
+            {
+                await ExecuteCommandAsync("Updating submodules", (output, token) => tab.UpdateSubmodulesAsync(output, token));
+            }
+
+            return;
+        }
+
+        await viewModel.OpenWorktreeTabAsync(GetSubmoduleFullPath(tab, item));
+    }
+
+    private static string GetSubmoduleFullPath(RepoTabViewModel tab, SubmoduleItem item) =>
+        Path.Combine(
+            tab.RepoPath,
+            item.Path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
+
     private async void OnWorktreeClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel

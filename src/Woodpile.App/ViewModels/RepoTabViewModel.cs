@@ -386,7 +386,7 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public ObservableCollection<WorktreeItem> Worktrees { get; } = [];
 
-    public ObservableCollection<string> Submodules { get; } = [];
+    public ObservableCollection<SubmoduleItem> Submodules { get; } = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasChanges))]
@@ -814,7 +814,7 @@ public partial class RepoTabViewModel : ViewModelBase
             Submodules.Clear();
             foreach (var submodule in submodules)
             {
-                Submodules.Add($"{submodule.Path} ({submodule.State})");
+                Submodules.Add(new SubmoduleItem(submodule.Path, submodule.Sha, submodule.State));
             }
 
             SubmodulesHeader = $"SUBMODULES ({Submodules.Count})";
