@@ -73,24 +73,25 @@ public sealed class DiffViewControl : Decorator
         private const int MaxCachedLineSets = 1024;
 
         private static readonly FontFamily DefaultMonoFamily = new("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono");
-        private static readonly IBrush LightForeground = new SolidColorBrush(Color.Parse("#1F2937"));
-        private static readonly IBrush DarkForeground = new SolidColorBrush(Color.Parse("#E5E7EB"));
-        private static readonly IBrush LightMuted = new SolidColorBrush(Color.Parse("#6B7280"));
-        private static readonly IBrush DarkMuted = new SolidColorBrush(Color.Parse("#9CA3AF"));
-        private static readonly IBrush LightAddedBackground = new SolidColorBrush(Color.Parse("#E8F8EC"));
-        private static readonly IBrush DarkAddedBackground = new SolidColorBrush(Color.Parse("#163B23"));
-        private static readonly IBrush LightRemovedBackground = new SolidColorBrush(Color.Parse("#FDEBEC"));
-        private static readonly IBrush DarkRemovedBackground = new SolidColorBrush(Color.Parse("#4A1D22"));
 
         private readonly Dictionary<int, CachedLineTexts> _textCache = new();
         private IReadOnlyList<DiffLine> _lines = [];
         private ScrollViewer? _scrollViewer;
         private bool? _cachedDarkTheme;
+        private IBrush _foreground = Brushes.Black;
+        private IBrush _muted = Brushes.Gray;
+        private IBrush _addedBackground = Brushes.Transparent;
+        private IBrush _removedBackground = Brushes.Transparent;
         private Typeface _typeface = new(DefaultMonoFamily);
         private double _fontSize = 13.0;
         private double _rowHeight = 18.0;
         private double _gutterWidth = 48.0;
         private double _textLeft = 104.0;
+
+        public DiffCanvas()
+        {
+            ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+        }
 
         public IReadOnlyList<DiffLine> Lines
         {
@@ -143,12 +144,16 @@ public sealed class DiffViewControl : Decorator
             {
                 _cachedDarkTheme = dark;
                 _textCache.Clear();
+                _foreground = FindBrush("WpTextBrush", Brushes.Black);
+                _muted = FindBrush("WpMutedBrush", Brushes.Gray);
+                _addedBackground = FindBrush("WpAddBgBrush", Brushes.Transparent);
+                _removedBackground = FindBrush("WpDelBgBrush", Brushes.Transparent);
             }
 
-            var foreground = dark ? DarkForeground : LightForeground;
-            var muted = dark ? DarkMuted : LightMuted;
-            var addedBackground = dark ? DarkAddedBackground : LightAddedBackground;
-            var removedBackground = dark ? DarkRemovedBackground : LightRemovedBackground;
+            var foreground = _foreground;
+            var muted = _muted;
+            var addedBackground = _addedBackground;
+            var removedBackground = _removedBackground;
 
             var offsetY = _scrollViewer?.Offset.Y ?? 0;
             var viewportHeight = _scrollViewer?.Viewport.Height ?? Bounds.Height;
@@ -218,6 +223,11 @@ public sealed class DiffViewControl : Decorator
                 _fontSize,
                 foreground);
         }
+
+        private IBrush FindBrush(string key, IBrush fallback) =>
+            this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush
+                ? brush
+                : fallback;
 
         private readonly record struct CachedLineTexts(FormattedText? OldLine, FormattedText? NewLine, FormattedText Body);
     }

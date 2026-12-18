@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Core.Git;
@@ -16,8 +15,6 @@ public partial class RepoTabViewModel : ViewModelBase
 {
     private const int BatchSize = 500;
 
-    private static readonly IBrush ActiveWorktreeBrush = new ImmutableSolidColorBrush(Color.Parse("#16A34A"));
-    private static readonly IBrush IdleWorktreeBrush = new ImmutableSolidColorBrush(Color.Parse("#D97706"));
     private readonly DispatcherTimer _activityTimer;
     private readonly DispatcherTimer _autoFetchTimer;
     private int _autoFetchMinutes;
@@ -950,7 +947,6 @@ public partial class RepoTabViewModel : ViewModelBase
         {
             item.IsActive = false;
             item.ActivityGlyph = string.Empty;
-            item.ActivityBrush = Brushes.Gray;
             item.ActivityText = status;
             return;
         }
@@ -965,7 +961,6 @@ public partial class RepoTabViewModel : ViewModelBase
         var isActive = age < threshold;
         item.IsActive = isActive;
         item.ActivityGlyph = isActive ? "●" : "■";
-        item.ActivityBrush = isActive ? ActiveWorktreeBrush : IdleWorktreeBrush;
         var ageText = isActive ? FormatActiveAge(age) : FormatIdleAge(age);
         var text = $"{(isActive ? "active" : "idle")} · {ageText}";
         if (status.Length > 0)

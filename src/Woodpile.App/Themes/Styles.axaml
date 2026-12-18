@@ -174,6 +174,65 @@
         <Setter Property="Opacity" Value="0.45" />
     </Style>
 
+    <!-- Reference badges -->
+    <Style Selector="Border.ref">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="6,0" />
+    </Style>
+    <Style Selector="Border.ref TextBlock">
+        <Setter Property="FontSize" Value="{DynamicResource UiFont11}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
+    </Style>
+    <Style Selector="Border.ref.head">
+        <Setter Property="Background" Value="{DynamicResource WoodpileAccentBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Border.ref.head TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentForegroundBrush}" />
+    </Style>
+    <Style Selector="Border.ref.local">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WoodpileAccentTextBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.ref.local TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
+    </Style>
+    <Style Selector="Border.ref.remote">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WpBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.ref.remote TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
+    </Style>
+    <Style Selector="Border.ref.tag">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WpMutedBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.ref.tag TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
+    </Style>
+    <Style Selector="Border.ref.wt">
+        <Setter Property="Background" Value="{DynamicResource WpWtBgBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Border.ref.wt TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
+    </Style>
+
+    <!-- Worktree activity -->
+    <Style Selector="TextBlock.activity">
+        <Setter Property="Foreground" Value="{DynamicResource WpWarnBrush}" />
+    </Style>
+    <Style Selector="TextBlock.activity.active">
+        <Setter Property="Foreground" Value="{DynamicResource WpOkBrush}" />
+    </Style>
+
     <!-- Text classes -->
     <Style Selector="TextBlock.sh">
         <Setter Property="FontSize" Value="{DynamicResource UiFont11}" />

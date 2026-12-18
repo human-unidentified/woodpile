@@ -18,6 +18,18 @@
     </Design.DataContext>
 
     <Window.Resources>
+        <DataTemplate x:Key="RefBadgeTemplate" x:DataType="vm:RefBadge">
+            <Border Classes="ref"
+                    Classes.head="{Binding IsHead}"
+                    Classes.local="{Binding IsLocal}"
+                    Classes.remote="{Binding IsRemote}"
+                    Classes.tag="{Binding IsTag}"
+                    Classes.wt="{Binding IsWorktree}"
+                    Margin="0,0,4,0">
+                <TextBlock Text="{Binding Text}" />
+            </Border>
+        </DataTemplate>
+
         <DataTemplate x:Key="HistoryRowSingleTemplate" x:DataType="vm:HistoryRow">
             <Grid Height="26">
                 <Grid.ColumnDefinitions>
@@ -35,26 +47,13 @@
                            LastChildFill="True">
                     <ItemsControl DockPanel.Dock="Left"
                                   ItemsSource="{Binding Labels}"
+                                  ItemTemplate="{StaticResource RefBadgeTemplate}"
                                   VerticalAlignment="Center">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Orientation="Horizontal" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:RefBadge">
-                                <Border Background="{Binding Background}"
-                                        BorderBrush="{Binding BorderBrush}"
-                                        BorderThickness="{Binding BorderThickness}"
-                                        CornerRadius="3"
-                                        Padding="4,1"
-                                        Margin="0,0,4,0">
-                                    <TextBlock Text="{Binding Text}"
-                                               Foreground="{Binding Foreground}"
-                                               FontSize="{DynamicResource UiFont10}" />
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock DockPanel.Dock="Left"
                                Text="●"
@@ -106,26 +105,14 @@
                                    TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <ItemsControl ItemsSource="{Binding Labels}" VerticalAlignment="Center">
+                        <ItemsControl ItemsSource="{Binding Labels}"
+                                      ItemTemplate="{StaticResource RefBadgeTemplate}"
+                                      VerticalAlignment="Center">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <StackPanel Orientation="Horizontal" />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:RefBadge">
-                                    <Border Background="{Binding Background}"
-                                            BorderBrush="{Binding BorderBrush}"
-                                            BorderThickness="{Binding BorderThickness}"
-                                            CornerRadius="3"
-                                            Padding="3,0"
-                                            Margin="0,0,3,0">
-                                        <TextBlock Text="{Binding Text}"
-                                                   Foreground="{Binding Foreground}"
-                                                   FontSize="{DynamicResource UiFont9}" />
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock Text="{Binding Author}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource WpMutedBrush}" />
                         <TextBlock Text="{Binding Date}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource WpMutedBrush}" />
@@ -578,13 +565,15 @@
                                                                   IsVisible="{Binding HasActivityText}"
                                                                   Margin="0,1,0,0">
                                                                 <TextBlock Text="{Binding ActivityGlyph}"
-                                                                           Foreground="{Binding ActivityBrush}"
+                                                                           Classes="activity"
+                                                                           Classes.active="{Binding IsActive}"
                                                                            FontSize="{DynamicResource UiFont10}"
                                                                            Margin="0,0,3,0"
                                                                            VerticalAlignment="Center" />
                                                                 <TextBlock Grid.Column="1"
                                                                            Text="{Binding ActivityText}"
-                                                                           Foreground="{Binding ActivityBrush}"
+                                                                           Classes="activity"
+                                                                           Classes.active="{Binding IsActive}"
                                                                            FontSize="{DynamicResource UiFont10}"
                                                                            TextTrimming="CharacterEllipsis"
                                                                            VerticalAlignment="Center" />

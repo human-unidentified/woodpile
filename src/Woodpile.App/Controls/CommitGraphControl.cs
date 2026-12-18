@@ -17,30 +17,21 @@ public sealed class CommitGraphControl : Control
     private const double FirstLaneX = 18.0;
     private const double LaneSpacing = 18.0;
     private const double CircleRadius = 4.0;
+    private const int LaneCount = 6;
 
-    private static readonly IBrush[] LaneBrushes =
-    [
-        new SolidColorBrush(Color.Parse("#2563EB")),
-        new SolidColorBrush(Color.Parse("#EA580C")),
-        new SolidColorBrush(Color.Parse("#16A34A")),
-        new SolidColorBrush(Color.Parse("#9333EA")),
-        new SolidColorBrush(Color.Parse("#0891B2")),
-        new SolidColorBrush(Color.Parse("#DB2777")),
-    ];
-
-    private static readonly IPen[] LanePens =
-    [
-        new Pen(LaneBrushes[0], 2.0),
-        new Pen(LaneBrushes[1], 2.0),
-        new Pen(LaneBrushes[2], 2.0),
-        new Pen(LaneBrushes[3], 2.0),
-        new Pen(LaneBrushes[4], 2.0),
-        new Pen(LaneBrushes[5], 2.0),
-    ];
+    private readonly IBrush[] _laneBrushes = new IBrush[LaneCount];
+    private readonly IPen[] _lanePens = new IPen[LaneCount];
+    private IBrush _headBackground = Brushes.Transparent;
+    private bool? _cachedDarkTheme;
 
     static CommitGraphControl()
     {
         AffectsRender<CommitGraphControl>(GraphProperty, IsHeadProperty);
+    }
+
+    public CommitGraphControl()
+    {
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
     }
 
     public GraphRow? Graph
@@ -63,6 +54,8 @@ public sealed class CommitGraphControl : Control
             return;
         }
 
+        RefreshTheme();
+
         using var clip = context.PushClip(new Rect(Bounds.Size));
         var height = Bounds.Height;
         var centerY = height / 2;
@@ -81,20 +74,20 @@ public sealed class CommitGraphControl : Control
             {
                 if (bottomContains(row, lane) is false)
                 {
-                    context.DrawLine(LanePens[LaneColor(lane)], top, commitPoint);
+                    context.DrawLine(_lanePens[LaneColor(lane)], top, commitPoint);
                 }
                 else
                 {
-                    context.DrawLine(LanePens[LaneColor(lane)], top, new Point(LaneX(lane), height));
+                    context.DrawLine(_lanePens[LaneColor(lane)], top, new Point(LaneX(lane), height));
                 }
             }
             else if (Contains(row.BottomLanes, lane))
             {
-                context.DrawLine(LanePens[LaneColor(lane)], top, new Point(LaneX(lane), height));
+                context.DrawLine(_lanePens[LaneColor(lane)], top, new Point(LaneX(lane), height));
             }
             else
             {
-                DrawCurve(context, LanePens[LaneColor(lane)], top, commitPoint);
+                DrawCurve(context, _lanePens[LaneColor(lane)], top, commitPoint);
             }
         }
 
@@ -115,24 +108,21 @@ public sealed class CommitGraphControl : Control
             {
                 if (Contains(row.TopLanes, lane) is false)
                 {
-                    context.DrawLine(LanePens[LaneColor(lane)], commitPoint, bottom);
+                    context.DrawLine(_lanePens[LaneColor(lane)], commitPoint, bottom);
                 }
             }
             else
             {
-                DrawCurve(context, LanePens[LaneColor(lane)], commitPoint, bottom);
+                DrawCurve(context, _lanePens[LaneColor(lane)], commitPoint, bottom);
             }
         }
 
         if (IsVisibleLane(commitLane))
         {
-            var brush = LaneBrushes[LaneColor(commitLane)];
+            var brush = _laneBrushes[LaneColor(commitLane)];
             if (IsHead)
             {
-                var background = ActualThemeVariant == ThemeVariant.Dark
-                    ? new SolidColorBrush(Color.Parse("#202020"))
-                    : new SolidColorBrush(Color.Parse("#F3F3F3"));
-                context.DrawEllipse(background, new Pen(brush, 2.0), commitPoint, CircleRadius, CircleRadius);
+                context.DrawEllipse(_headBackground, _lanePens[LaneColor(commitLane)], commitPoint, CircleRadius, CircleRadius);
             }
             else
             {
@@ -140,6 +130,30 @@ public sealed class CommitGraphControl : Control
             }
         }
     }
+
+    private void RefreshTheme()
+    {
+        var dark = ActualThemeVariant == ThemeVariant.Dark;
+        if (_cachedDarkTheme == dark)
+        {
+            return;
+        }
+
+        _cachedDarkTheme = dark;
+        for (var i = 0; i < LaneCount; i++)
+        {
+            var brush = FindBrush($"WpLane{i}Brush", Brushes.Gray);
+            _laneBrushes[i] = brush;
+            _lanePens[i] = new Pen(brush, 2.0);
+        }
+
+        _headBackground = FindBrush("WpCardBrush", Brushes.Transparent);
+    }
+
+    private IBrush FindBrush(string key, IBrush fallback) =>
+        this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush
+            ? brush
+            : fallback;
 
     private static bool bottomContains(GraphRow row, int lane) => Contains(row.BottomLanes, lane);
 
@@ -164,7 +178,7 @@ public sealed class CommitGraphControl : Control
 
     private static double LaneX(int lane) => FirstLaneX + (lane * LaneSpacing);
 
-    private static int LaneColor(int lane) => ((lane % LaneBrushes.Length) + LaneBrushes.Length) % LaneBrushes.Length;
+    private static int LaneColor(int lane) => ((lane % LaneCount) + LaneCount) % LaneCount;
 
     private static void DrawCurve(DrawingContext context, IPen pen, Point start, Point end)
     {
