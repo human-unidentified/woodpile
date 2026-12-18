@@ -18,6 +18,7 @@ public sealed partial class App : Application
     public const string AccentTextBrushKey = "WoodpileAccentTextBrush";
 
     private FileLog? _fileLog;
+    private readonly IPlatformShell _platformShell = new PlatformShell();
     private bool _showingCrashDialog;
     private string _accentOverride = "System";
     private Color? _accentColor;
@@ -98,7 +99,8 @@ public sealed partial class App : Application
         {
             var dialog = new CrashDialog(
                 exception.Message,
-                _fileLog?.CurrentLogPath ?? string.Empty);
+                _fileLog?.CurrentLogPath ?? string.Empty,
+                _platformShell);
             await dialog.ShowDialog(owner);
         }
         catch (Exception dialogException)

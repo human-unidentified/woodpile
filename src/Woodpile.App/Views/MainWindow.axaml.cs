@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -1110,7 +1109,7 @@ public sealed partial class MainWindow : Window
             tab.RepoPath,
             path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
         AddAction("File history", () => tab.OpenFileHistoryAsync(path));
-        AddAction("Open in VS Code", () => RunShellActionAsync("Open in VS Code", () => _platformShell.OpenInVsCode(fullPath, viewModel.EditorCommand)));
+        AddAction("Open in VS Code", () => RunShellActionAsync("Open in VS Code", () => _platformShell.OpenInEditor(viewModel.EditorCommand, fullPath)));
         AddAction("Show in Explorer", () => RunShellActionAsync("Show in Explorer", () =>
         {
             var folder = Directory.Exists(fullPath)
@@ -1186,7 +1185,7 @@ public sealed partial class MainWindow : Window
 
         AddAction("Open tab", () => viewModel.OpenWorktreeTabAsync(item.Path));
         AddAction("Open in Explorer", () => RunShellActionAsync("Open in Explorer", () => _platformShell.OpenFolder(item.Path)));
-        AddAction("Open in VS Code", () => RunShellActionAsync("Open in VS Code", () => _platformShell.OpenInVsCode(item.Path, viewModel.EditorCommand)));
+        AddAction("Open in VS Code", () => RunShellActionAsync("Open in VS Code", () => _platformShell.OpenInEditor(viewModel.EditorCommand, item.Path)));
         AddAction("Open terminal", () => RunShellActionAsync("Open terminal", () => _platformShell.OpenTerminal(item.Path, viewModel.TerminalCommand)));
         if (!string.IsNullOrEmpty(item.BranchName) && !string.Equals(item.BranchName, tab.BranchName, StringComparison.Ordinal))
         {
@@ -1710,12 +1709,7 @@ public sealed partial class MainWindow : Window
         {
             try
             {
-                var executable = string.IsNullOrWhiteSpace(viewModel.EditorCommand) ? "code" : viewModel.EditorCommand.Trim();
-                Process.Start(new ProcessStartInfo(executable, $"\"{item.Path}\"")
-                {
-                    UseShellExecute = true,
-                    WorkingDirectory = tab.RepoPath,
-                });
+                _platformShell.OpenInEditor(viewModel.EditorCommand, Path.Combine(tab.RepoPath, item.Path));
             }
             catch (Exception exception)
             {
@@ -1888,7 +1882,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            Process.Start(new ProcessStartInfo(webUrl) { UseShellExecute = true });
+            await RunShellActionAsync("Open remote", () => _platformShell.OpenUrl(webUrl));
         }
         catch (Woodpile.Core.Git.GitException exception)
         {
@@ -2184,7 +2178,7 @@ public sealed partial class MainWindow : Window
                 "Opening in VS Code",
                 _ =>
                 {
-                    _platformShell.OpenInVsCode(worktreePath, viewModel.EditorCommand);
+                    _platformShell.OpenInEditor(viewModel.EditorCommand, worktreePath);
                     return Task.CompletedTask;
                 },
                 Optional: true));

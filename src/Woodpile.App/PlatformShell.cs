@@ -30,11 +30,43 @@ public sealed class PlatformShell : IPlatformShell
         StartProcess("xdg-open", [fullPath], fullPath);
     }
 
-    public void OpenInVsCode(string path, string? command = null)
+    public void OpenFile(string path)
+    {
+        var fullPath = NormalizePath(path);
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+        {
+            Process.Start(new ProcessStartInfo(fullPath) { UseShellExecute = true });
+            return;
+        }
+
+        StartProcess("xdg-open", [fullPath], Path.GetDirectoryName(fullPath) ?? Environment.CurrentDirectory);
+    }
+
+    public void OpenUrl(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            throw new ArgumentException("URL is required.", nameof(url));
+        }
+
+        var target = url.Trim();
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+        {
+            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+            return;
+        }
+
+        StartProcess("xdg-open", [target], Environment.CurrentDirectory);
+    }
+
+    public void OpenInEditor(string? command, string path)
     {
         var fullPath = NormalizePath(path);
         var executable = string.IsNullOrWhiteSpace(command) ? "code" : command.Trim();
-        StartShell(executable, $"\"{fullPath}\"", fullPath);
+        var workingDirectory = Directory.Exists(fullPath)
+            ? fullPath
+            : Path.GetDirectoryName(fullPath) ?? Environment.CurrentDirectory;
+        StartShell(executable, [fullPath], workingDirectory);
     }
 
     public void OpenTerminal(string path, string? command = null)
@@ -42,7 +74,7 @@ public sealed class PlatformShell : IPlatformShell
         var fullPath = NormalizePath(path);
         if (!string.IsNullOrWhiteSpace(command))
         {
-            StartShell(command.Trim(), $"\"{fullPath}\"", fullPath);
+            StartShell(command.Trim(), [fullPath], fullPath);
             return;
         }
 
@@ -50,11 +82,11 @@ public sealed class PlatformShell : IPlatformShell
         {
             try
             {
-                StartShell("wt.exe", $"-d \"{fullPath}\"", fullPath);
+                StartShell("wt.exe", ["-d", fullPath], fullPath);
             }
             catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
             {
-                StartShell("cmd.exe", $"/K cd /d \"{fullPath}\"", fullPath);
+                StartShell("cmd.exe", ["/K", "cd", "/d", fullPath], fullPath);
             }
 
             return;
@@ -98,13 +130,19 @@ public sealed class PlatformShell : IPlatformShell
         return Path.GetFullPath(path);
     }
 
-    private static void StartShell(string fileName, string arguments, string workingDirectory)
+    private static void StartShell(string fileName, IReadOnlyList<string> arguments, string workingDirectory)
     {
-        Process.Start(new ProcessStartInfo(fileName, arguments)
+        var info = new ProcessStartInfo(fileName)
         {
             UseShellExecute = true,
             WorkingDirectory = workingDirectory,
-        });
+        };
+        foreach (var argument in arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+
+        Process.Start(info);
     }
 
     private static void StartProcess(string fileName, IReadOnlyList<string> arguments, string workingDirectory)

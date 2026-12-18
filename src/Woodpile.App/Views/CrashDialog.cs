@@ -1,16 +1,21 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Woodpile.Core.Infra;
 
 namespace Woodpile.App.Views;
 
 public sealed class CrashDialog : DialogBase
 {
-    public CrashDialog(string message, string logPath)
+    private readonly IPlatformShell _platformShell;
+    private readonly string _logPath;
+
+    public CrashDialog(string message, string logPath, IPlatformShell platformShell)
         : base("Something went wrong")
     {
+        _platformShell = platformShell;
+        _logPath = logPath;
         Width = 560;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
@@ -35,17 +40,25 @@ public sealed class CrashDialog : DialogBase
                 },
             },
         });
-        AddButton("Open log", () =>
+        AddButton("Open log", OpenLog, DialogButtonKind.Outline);
+        AddPrimaryButton("Close", () => Close(), isDefault: true, isCancel: true);
+    }
+
+    private void OpenLog()
+    {
+        try
+        {
+            _platformShell.OpenFile(_logPath);
+        }
+        catch (Exception)
         {
             try
             {
-                Process.Start(new ProcessStartInfo(logPath) { UseShellExecute = true });
+                _platformShell.OpenFolder(Path.GetDirectoryName(_logPath) ?? ".");
             }
             catch (Exception)
             {
-                Process.Start(new ProcessStartInfo(Path.GetDirectoryName(logPath) ?? ".") { UseShellExecute = true });
             }
-        }, DialogButtonKind.Outline);
-        AddPrimaryButton("Close", () => Close(), isDefault: true, isCancel: true);
+        }
     }
 }
