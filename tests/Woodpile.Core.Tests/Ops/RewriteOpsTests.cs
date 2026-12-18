@@ -1,3 +1,5 @@
+using Woodpile.Core.Git;
+using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
 using Woodpile.Core.Tests.Fixtures;
 
@@ -117,6 +119,56 @@ public sealed class RewriteOpsTests
         var remaining = await operations.ListBackupsAsync(repo.RepoPath);
         Assert.DoesNotContain(remaining, item => item.RefName == oldRef);
         Assert.Contains(remaining, item => item.RefName == current.RefName);
+    }
+
+    [Fact]
+    public async Task ServiceEditors_RewordCommitDuringInteractiveRebase()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("First");
+        repo.WriteFile("file.txt", "two\n");
+        repo.Commit("Second");
+        var target = Head(repo);
+        repo.WriteFile("file.txt", "three\n");
+        repo.Commit("Third");
+
+        var executable = AppExecutableLocator.Locate();
+        var planJson = RewriteOps.SerializePlan(new RewritePlan(target, "reword"));
+        var messageFile = Path.Combine(Path.GetTempPath(), $"woodpile-rebase-msg-{Guid.NewGuid():N}.txt");
+        await File.WriteAllTextAsync(messageFile, "Rewritten second\n");
+        try
+        {
+            var environment = new Dictionary<string, string>
+            {
+                ["GIT_SEQUENCE_EDITOR"] = RewriteOps.FormatEditorCommand(executable, "--seq-edit"),
+                ["GIT_EDITOR"] = RewriteOps.FormatEditorCommand(executable, "--msg-edit"),
+                ["WOODPILE_REBASE_PLAN"] = planJson,
+                ["WOODPILE_REBASE_MSG_FILE"] = messageFile,
+            };
+            var parent = repo.Run("rev-parse", $"{target}^").StandardOutput.Trim();
+
+            var result = await repo.Runner.RunAsync(
+                repo.RepoPath,
+                ["rebase", "-i", "--rebase-merges", parent],
+                new GitOptions { AdditionalEnvironment = environment });
+
+            Assert.Equal(0, result.ExitCode);
+            var subjects = repo.Run("log", "--reverse", "--format=%s")
+                .StandardOutput
+                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+            Assert.Equal(["First", "Rewritten second", "Third"], subjects);
+            Assert.Equal(
+                "three\n",
+                File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")).Replace("\r\n", "\n"));
+        }
+        finally
+        {
+            if (File.Exists(messageFile))
+            {
+                File.Delete(messageFile);
+            }
+        }
     }
 
     private static string Head(TempRepo repo) =>

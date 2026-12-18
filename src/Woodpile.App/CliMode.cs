@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using Woodpile.Core.Git;
+using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
 
 namespace Woodpile.App;
@@ -10,7 +12,25 @@ public static class CliMode
 
     public static bool TryRun(string[] args, out int exitCode)
     {
-        if (args.Length == 0 || !string.Equals(args[0], "status", StringComparison.OrdinalIgnoreCase))
+        if (args.Length == 0)
+        {
+            exitCode = 0;
+            return false;
+        }
+
+        if (string.Equals(args[0], "--seq-edit", StringComparison.Ordinal))
+        {
+            exitCode = RunSequenceEdit(args);
+            return true;
+        }
+
+        if (string.Equals(args[0], "--msg-edit", StringComparison.Ordinal))
+        {
+            exitCode = RunMessageEdit(args);
+            return true;
+        }
+
+        if (!string.Equals(args[0], "status", StringComparison.OrdinalIgnoreCase))
         {
             exitCode = 0;
             return false;
@@ -18,6 +38,66 @@ public static class CliMode
 
         exitCode = RunStatusAsync(args).GetAwaiter().GetResult();
         return true;
+    }
+
+    private static int RunSequenceEdit(string[] args)
+    {
+        try
+        {
+            if (args.Length < 2 || string.IsNullOrWhiteSpace(args[1]))
+            {
+                Console.Error.WriteLine("Usage: Woodpile --seq-edit <todo-file>");
+                return 1;
+            }
+
+            var planJson = Environment.GetEnvironmentVariable("WOODPILE_REBASE_PLAN");
+            if (string.IsNullOrWhiteSpace(planJson))
+            {
+                Console.Error.WriteLine("WOODPILE_REBASE_PLAN is not set.");
+                return 1;
+            }
+
+            var plan = RewriteOps.DeserializePlan(planJson);
+            if (plan is null || !RewriteOps.ApplySequencePlan(args[1], plan))
+            {
+                Console.Error.WriteLine("Could not apply the rebase plan to the todo file.");
+                return 1;
+            }
+
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or JsonException)
+        {
+            Console.Error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
+    private static int RunMessageEdit(string[] args)
+    {
+        try
+        {
+            if (args.Length < 2 || string.IsNullOrWhiteSpace(args[1]))
+            {
+                Console.Error.WriteLine("Usage: Woodpile --msg-edit <message-file>");
+                return 1;
+            }
+
+            var source = Environment.GetEnvironmentVariable("WOODPILE_REBASE_MSG_FILE");
+            if (string.IsNullOrWhiteSpace(source) || !File.Exists(source))
+            {
+                Console.Error.WriteLine("WOODPILE_REBASE_MSG_FILE is not set or missing.");
+                return 1;
+            }
+
+            RewriteOps.CopyMessageFile(args[1], source);
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Console.Error.WriteLine(exception.Message);
+            return 1;
+        }
     }
 
     private static async Task<int> RunStatusAsync(string[] args)

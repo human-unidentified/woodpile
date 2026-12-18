@@ -1,5 +1,8 @@
 using System.Globalization;
+using System.Text;
+using System.Text.Json;
 using Woodpile.Core.Git;
+using Woodpile.Core.Infra;
 using Woodpile.Core.Model;
 
 namespace Woodpile.Core.Ops;
@@ -8,11 +11,78 @@ public sealed class RewriteOps
 {
     public const string BackupPrefix = "refs/woodpile/backup/";
 
+    private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
     private readonly GitRunner _runner;
 
     public RewriteOps(GitRunner runner)
     {
         _runner = runner;
+    }
+
+    public static string FormatEditorCommand(string executablePath, string mode)
+    {
+        var normalized = executablePath.Replace('\\', '/');
+        return $"\"{normalized}\" {mode}";
+    }
+
+    public static string SerializePlan(RewritePlan plan) =>
+        JsonSerializer.Serialize(plan, RewritePlanJsonContext.Default.RewritePlan);
+
+    public static RewritePlan? DeserializePlan(string json) =>
+        JsonSerializer.Deserialize(json, RewritePlanJsonContext.Default.RewritePlan);
+
+    public static bool ApplySequencePlan(string todoPath, RewritePlan plan)
+    {
+        if (string.IsNullOrWhiteSpace(todoPath) || !File.Exists(todoPath))
+        {
+            return false;
+        }
+
+        if (plan.Action is not ("reword" or "fixup" or "drop"))
+        {
+            return false;
+        }
+
+        var text = File.ReadAllText(todoPath);
+        var lines = text.Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i];
+            var leading = line.Length - line.TrimStart().Length;
+            var trimmed = line[leading..];
+            if (!trimmed.StartsWith("pick ", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var rest = trimmed["pick ".Length..].TrimStart();
+            var separator = rest.IndexOfAny([' ', '\t', '\r']);
+            var shortSha = separator >= 0 ? rest[..separator] : rest.TrimEnd('\r');
+            if (shortSha.Length < 4 || !plan.Sha.StartsWith(shortSha, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var lineEnding = line.EndsWith('\r') ? "\r" : string.Empty;
+            var remainder = separator >= 0 ? rest[separator..].TrimEnd('\r') : string.Empty;
+            lines[i] = $"{line[..leading]}{plan.Action} {shortSha}{remainder}{lineEnding}";
+            File.WriteAllText(todoPath, string.Join('\n', lines), Utf8NoBom);
+            return true;
+        }
+
+        return false;
+    }
+
+    public static void CopyMessageFile(string targetPath, string sourcePath)
+    {
+        if (string.IsNullOrWhiteSpace(targetPath) || string.IsNullOrWhiteSpace(sourcePath))
+        {
+            throw new ArgumentException("Message paths are required.");
+        }
+
+        var content = File.ReadAllText(sourcePath);
+        File.WriteAllText(targetPath, content, Utf8NoBom);
     }
 
     public async Task<RewriteBackup> CreateBackupAsync(
