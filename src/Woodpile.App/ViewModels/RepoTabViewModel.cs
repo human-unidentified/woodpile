@@ -2712,17 +2712,20 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public Task ShowSingleCommitAsync(HistoryRow? row)
     {
-        var wasComparing = IsComparingCommits;
         IsComparingCommits = false;
         _comparisonFromSha = null;
         _comparisonToSha = null;
         if (!ReferenceEquals(SelectedCommit, row))
         {
+            var previous = SelectedCommit;
             SelectedCommit = row;
-            return Task.CompletedTask;
+            if (!Equals(previous, row))
+            {
+                return Task.CompletedTask;
+            }
         }
 
-        return wasComparing ? LoadCommitDetailsAsync(row) : Task.CompletedTask;
+        return LoadCommitDetailsAsync(row);
     }
 
     private async Task LoadCommitDetailsAsync(HistoryRow? row)

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -39,6 +40,8 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherTimer _branchClickTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private BranchItem? _pendingBranchClick;
     private RepoTabViewModel? _pendingBranchTab;
+    private RepoTabViewModel? _historySelectionTab;
+    private bool _syncingHistorySelection;
     private bool _syncingChangeSelection;
 
     public MainWindow()
@@ -67,7 +70,99 @@ public sealed partial class MainWindow : Window
     public MainWindow(MainWindowViewModel viewModel) : this()
     {
         DataContext = viewModel;
+        viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        AttachHistorySelectionSync(viewModel.ActiveTab);
         ApplyLoadedSettings(viewModel);
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainWindowViewModel.ActiveTab)
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            AttachHistorySelectionSync(viewModel.ActiveTab);
+        }
+    }
+
+    private void AttachHistorySelectionSync(RepoTabViewModel? tab)
+    {
+        if (ReferenceEquals(_historySelectionTab, tab))
+        {
+            return;
+        }
+
+        if (_historySelectionTab is not null)
+        {
+            _historySelectionTab.PropertyChanged -= OnActiveTabPropertyChanged;
+        }
+
+        _historySelectionTab = tab;
+        if (tab is not null)
+        {
+            tab.PropertyChanged += OnActiveTabPropertyChanged;
+        }
+
+        Dispatcher.UIThread.Post(SyncHistorySelectionFromViewModel);
+    }
+
+    private void OnActiveTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(RepoTabViewModel.SelectedCommit))
+        {
+            SyncHistorySelectionFromViewModel();
+        }
+        else if (e.PropertyName == nameof(RepoTabViewModel.HistoryItems))
+        {
+            Dispatcher.UIThread.Post(SyncHistorySelectionFromViewModel);
+        }
+    }
+
+    private void SyncHistorySelectionFromViewModel()
+    {
+        if (_syncingHistorySelection
+            || _historySelectionTab is not { } tab
+            || DataContext is not MainWindowViewModel viewModel
+            || !ReferenceEquals(viewModel.ActiveTab, tab)
+            || tab.IsComparingCommits)
+        {
+            return;
+        }
+
+        _syncingHistorySelection = true;
+        try
+        {
+            var selectedItems = HistoryList.SelectedItems;
+            if (selectedItems is null)
+            {
+                return;
+            }
+
+            var row = tab.SelectedCommit;
+            if (row is null)
+            {
+                if (selectedItems.Count > 0)
+                {
+                    selectedItems.Clear();
+                }
+
+                return;
+            }
+
+            if (selectedItems.Count == 1 && ReferenceEquals(selectedItems[0], row))
+            {
+                return;
+            }
+
+            selectedItems.Clear();
+            if (HistoryList.Items.OfType<HistoryRow>().Contains(row))
+            {
+                selectedItems.Add(row);
+            }
+        }
+        finally
+        {
+            _syncingHistorySelection = false;
+        }
     }
 
     private async void OnWindowOpened(object? sender, EventArgs e)
@@ -849,7 +944,8 @@ public sealed partial class MainWindow : Window
 
     private async void OnHistorySelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is not ListBox list
+        if (_syncingHistorySelection
+            || sender is not ListBox list
             || DataContext is not MainWindowViewModel viewModel
             || viewModel.ActiveTab is not { } tab)
         {
