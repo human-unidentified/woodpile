@@ -1095,7 +1095,7 @@ public sealed partial class MainWindow : Window
         }
 
         e.Handled = true;
-        ShowFileContextMenu(anchor, tab, file.Path, viewModel);
+        ShowFileContextMenu(anchor, tab, file.Path, viewModel, file);
     }
 
     private static T? FindContextItem<T>(object? source, T? fallback) where T : class
@@ -1114,7 +1114,12 @@ public sealed partial class MainWindow : Window
         return fallback;
     }
 
-    private void ShowFileContextMenu(Control anchor, RepoTabViewModel tab, string path, MainWindowViewModel viewModel)
+    private void ShowFileContextMenu(
+        Control anchor,
+        RepoTabViewModel tab,
+        string path,
+        MainWindowViewModel viewModel,
+        FileChangeItem? change = null)
     {
         var flyout = new MenuFlyout();
         void AddAction(string header, Func<Task> action)
@@ -1144,6 +1149,13 @@ public sealed partial class MainWindow : Window
                 await clipboard.SetTextAsync(path);
             }
         });
+        if (change is not null)
+        {
+            AddAction(
+                change.Status == '?' ? "Delete" : "Discard changes...",
+                () => DiscardSelectedChangeAsync(tab, [change]));
+        }
+
         flyout.ShowAt(anchor, showAtPointer: true);
     }
 
@@ -2558,13 +2570,31 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var message = items.Count == 1
-            ? $"Discard changes to '{items[0].Path}'? This cannot be undone."
-            : $"Discard changes to {items.Count} selected files? This cannot be undone.";
+        var allUntracked = items.All(item => item.Status == '?');
+        string title;
+        string message;
+        string confirmText;
+        if (allUntracked)
+        {
+            title = items.Count == 1 ? "Delete file" : "Delete files";
+            message = items.Count == 1
+                ? $"Delete '{items[0].Path}'? The file will be moved to the Recycle Bin."
+                : $"Delete {items.Count} selected files? They will be moved to the Recycle Bin.";
+            confirmText = "Delete";
+        }
+        else
+        {
+            title = "Discard changes";
+            message = items.Count == 1
+                ? $"Discard changes to '{items[0].Path}'? This cannot be undone."
+                : $"Discard changes to {items.Count} selected files? Untracked files will be moved to the Recycle Bin. This cannot be undone.";
+            confirmText = "Discard";
+        }
+
         var confirm = await new ConfirmDialog(
-            "Discard changes",
+            title,
             message,
-            "Discard",
+            confirmText,
             dangerous: true).ShowDialog<bool>(this);
         if (confirm)
         {
