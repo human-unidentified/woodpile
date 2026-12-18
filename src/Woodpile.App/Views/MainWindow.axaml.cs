@@ -1468,6 +1468,15 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnWorktreeClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel
+            && sender is Button { DataContext: WorktreeItem item })
+        {
+            await viewModel.OpenWorktreeTabAsync(item.Path);
+        }
+    }
+
     private async void OnBranchClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel

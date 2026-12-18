@@ -35,7 +35,21 @@ public partial class RepoTabViewModel : ViewModelBase
         Session = session;
         var trimmed = session.RepoPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var name = Path.GetFileName(trimmed);
-        Title = string.IsNullOrEmpty(name) ? session.RepoPath : name;
+        var folderName = string.IsNullOrEmpty(name) ? session.RepoPath : name;
+        IsWorktree = !PathsEqual(session.GitDir, session.CommonDir);
+        if (IsWorktree)
+        {
+            var commonTrimmed = session.CommonDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var mainFolder = Path.GetFileName(Path.GetDirectoryName(commonTrimmed));
+            var mainName = string.IsNullOrEmpty(mainFolder) ? commonTrimmed : mainFolder;
+            WorktreeName = folderName;
+            Title = $"{mainName} · {folderName}";
+        }
+        else
+        {
+            Title = folderName;
+        }
+
         _watcher = new RepoWatcher(session.RepoPath, session.GitDir);
         _watcher.Changed += OnRepositoryChanged;
     }
@@ -89,6 +103,10 @@ public partial class RepoTabViewModel : ViewModelBase
     public RepoSession Session { get; }
 
     public string Title { get; }
+
+    public bool IsWorktree { get; }
+
+    public string WorktreeName { get; } = string.Empty;
 
     public string RepoPath => Session.RepoPath;
 

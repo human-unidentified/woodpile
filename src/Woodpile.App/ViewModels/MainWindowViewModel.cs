@@ -270,6 +270,19 @@ public partial class MainWindowViewModel : ViewModelBase
         SaveSettings();
     }
 
+    public async Task OpenWorktreeTabAsync(string path)
+    {
+        var tab = await OpenTabInternalAsync(path);
+        if (tab is null)
+        {
+            return;
+        }
+
+        ActiveTab = tab;
+        UpdateState();
+        SaveSettings();
+    }
+
     public void SetLayout(string layout)
     {
         var normalized = NormalizeLayout(layout);
@@ -408,7 +421,16 @@ public partial class MainWindowViewModel : ViewModelBase
             tab.HistoryColumns.AuthorWidth = new GridLength(HistoryAuthorColumnWidth);
             tab.HistoryColumns.DateWidth = new GridLength(HistoryDateColumnWidth);
             tab.HistoryColumns.CommitWidth = new GridLength(HistoryCommitColumnWidth);
-            Tabs.Add(tab);
+            var insertIndex = Tabs.Count;
+            for (var i = 0; i < Tabs.Count; i++)
+            {
+                if (PathsEqual(Tabs[i].Session.CommonDir, session.CommonDir))
+                {
+                    insertIndex = i + 1;
+                }
+            }
+
+            Tabs.Insert(Math.Min(insertIndex, Tabs.Count), tab);
             _ = tab.LoadHistoryAsync();
             await RefreshTabInfoAsync(tab);
             StatusMessage = DefaultStatusMessage;
