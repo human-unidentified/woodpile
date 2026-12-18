@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Woodpile.Core.Git;
 
 public sealed record GitOptions
@@ -11,4 +13,6 @@ public sealed record GitOptions
     public string? StandardInput { get; init; }
 
     public IReadOnlyDictionary<string, string>? AdditionalEnvironment { get; init; }
+
+    public ProcessPriorityClass? PriorityClass { get; init; }
 }

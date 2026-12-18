@@ -464,6 +464,14 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnSearchViaGitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            await tab.SearchFilesViaGitAsync();
+        }
+    }
+
     private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && sender is TextBox box)

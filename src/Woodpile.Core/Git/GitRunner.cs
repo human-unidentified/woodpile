@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -43,6 +44,7 @@ public sealed class GitRunner
             throw new InvalidOperationException($"Failed to start git at '{_executablePath}'.");
         }
 
+        TryApplyPriority(process, options);
         using var cancellationRegistration = cancellationToken.Register(() => TryKill(process));
 
         try
@@ -128,6 +130,7 @@ public sealed class GitRunner
             throw new InvalidOperationException($"Failed to start git at '{_executablePath}'.");
         }
 
+        TryApplyPriority(process, options);
         using var cancellationRegistration = cancellationToken.Register(() => TryKill(process));
         var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
 
@@ -262,6 +265,22 @@ public sealed class GitRunner
         }
 
         return builder.ToString();
+    }
+
+    private static void TryApplyPriority(Process process, GitOptions options)
+    {
+        if (options.PriorityClass is not { } priority)
+        {
+            return;
+        }
+
+        try
+        {
+            process.PriorityClass = priority;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or PlatformNotSupportedException or Win32Exception or NotSupportedException)
+        {
+        }
     }
 
     private static void TryKill(Process process)

@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Core.Git;
 using Woodpile.Core.Graph;
+using Woodpile.Core.Infra;
 using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
 using Woodpile.Core.Search;
@@ -28,6 +29,10 @@ public partial class RepoTabViewModel : ViewModelBase
     private int _searchGeneration;
     private HistoryRow? _selectedBeforeSearch;
     private bool _hadSelectionBeforeSearch;
+    private PathIndex? _pathIndex;
+    private TaskCompletionSource<PathIndex?> _pathIndexReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private CancellationTokenSource? _pathIndexCancellation;
+    private Task? _pathIndexTask;
     private readonly List<BranchItem> _allBranches = [];
     private readonly List<(string Name, string Sha)> _allRemoteRefs = [];
     private readonly List<(string Name, string Sha)> _allTags = [];
@@ -102,6 +107,7 @@ public partial class RepoTabViewModel : ViewModelBase
     public void DisposeWatcher()
     {
         _activityTimer.Stop();
+        _pathIndexCancellation?.Cancel();
         _watcher.Dispose();
         foreach (var monitor in _worktreeMonitors.Values)
         {
@@ -351,6 +357,9 @@ public partial class RepoTabViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isSearchActive;
 
+    [ObservableProperty]
+    private bool _isFileSearch;
+
     public event Action<string?>? SearchStatusChanged;
 
     partial void OnSearchTextChanged(string value) => ScheduleSearch(value);
@@ -499,6 +508,11 @@ public partial class RepoTabViewModel : ViewModelBase
                         ScheduleSearch(SearchText);
                     }
                 });
+
+                if (!token.IsCancellationRequested)
+                {
+                    Dispatcher.UIThread.Post(StartPathIndexBuild);
+                }
             }
         }
         catch (OperationCanceledException)
@@ -1739,6 +1753,7 @@ public partial class RepoTabViewModel : ViewModelBase
 
         _activeSearchSource = null;
         IsSearchActive = false;
+        IsFileSearch = false;
         HistoryItems = _historySource;
         if (_historySource is not null)
         {
@@ -1787,9 +1802,10 @@ public partial class RepoTabViewModel : ViewModelBase
             HistoryItems = resultSource;
             SelectedCommit = null;
             HistorySummary = "Found 0";
+            IsFileSearch = query.Field == SearchField.File;
             if (query.Field == SearchField.File)
             {
-                await SearchFilesByPathIndexAsync(query, resultSource, generation, token).ConfigureAwait(false);
+                await SearchFilesByPathIndexAsync(query, resultSource, source.Index, generation, token).ConfigureAwait(false);
                 return;
             }
 
@@ -1934,11 +1950,262 @@ public partial class RepoTabViewModel : ViewModelBase
         }
     }
 
-    private Task SearchFilesByPathIndexAsync(
+    private void StartPathIndexBuild()
+    {
+        if (_pathIndexTask is not null || _pathIndexCancellation?.IsCancellationRequested == true)
+        {
+            return;
+        }
+
+        var cancellation = new CancellationTokenSource();
+        _pathIndexCancellation = cancellation;
+        _pathIndexTask = Task.Run(() => BuildPathIndexAsync(cancellation.Token));
+    }
+
+    private async Task BuildPathIndexAsync(CancellationToken token)
+    {
+        var cachePath = PathIndexCache.GetCachePath(AppPaths.ForCurrentProcess().CacheDirectory, Session.CommonDir);
+        try
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (!token.IsCancellationRequested)
+                {
+                    SearchStatusChanged?.Invoke("File index: loading cache...");
+                }
+            });
+
+            var cached = PathIndexCache.Load(cachePath);
+            var index = cached ?? new PathIndex();
+            _pathIndex = index;
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                _pathIndexReady.TrySetResult(index);
+                if (!token.IsCancellationRequested
+                    && SearchQuery.Parse(SearchText).Field == SearchField.File
+                    && !string.IsNullOrWhiteSpace(SearchText))
+                {
+                    ScheduleSearch(SearchText);
+                }
+            });
+
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            await new PathIndexBuilder(Session.Runner).BuildAsync(
+                RepoPath,
+                index,
+                cachePath,
+                (processed, total) =>
+                {
+                    var percent = total > 0 ? Math.Min(100, (int)(processed * 100L / total)) : 100;
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (!token.IsCancellationRequested)
+                        {
+                            SearchStatusChanged?.Invoke($"File index: {percent}%");
+                        }
+                    });
+                },
+                token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                _pathIndexReady.TrySetResult(_pathIndex);
+                SearchStatusChanged?.Invoke(null);
+            });
+        }
+        finally
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                SearchStatusChanged?.Invoke(null);
+                if (SearchQuery.Parse(SearchText).Field == SearchField.File
+                    && !string.IsNullOrWhiteSpace(SearchText))
+                {
+                    ScheduleSearch(SearchText);
+                }
+            });
+        }
+    }
+
+    private async Task SearchFilesByPathIndexAsync(
         SearchQuery query,
         SearchResultsSource resultSource,
+        HistoryIndex historyIndex,
         int generation,
-        CancellationToken token) => Task.CompletedTask;
+        CancellationToken token)
+    {
+        try
+        {
+            var index = _pathIndex ?? await _pathIndexReady.Task.WaitAsync(token).ConfigureAwait(false);
+            if (index is null)
+            {
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (generation == _searchGeneration && ReferenceEquals(_activeSearchSource, resultSource))
+                    {
+                        HistorySummary = "File index unavailable";
+                    }
+                });
+                return;
+            }
+
+            var shas = await Task.Run(() => index.Search(query.Text, token), token).ConfigureAwait(false);
+            var matches = new List<int>(shas.Count);
+            foreach (var sha in shas)
+            {
+                var position = historyIndex.TryGetIndex(sha);
+                if (position >= 0)
+                {
+                    matches.Add(position);
+                }
+            }
+
+            var complete = index.IsComplete;
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (token.IsCancellationRequested || generation != _searchGeneration || !ReferenceEquals(_activeSearchSource, resultSource))
+                {
+                    return;
+                }
+
+                foreach (var position in matches)
+                {
+                    resultSource.AddIndex(position);
+                }
+
+                HistorySummary = complete
+                    ? $"Found {resultSource.Count}"
+                    : $"Found {resultSource.Count} (incomplete)";
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    public async Task SearchFilesViaGitAsync()
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            await Dispatcher.UIThread.InvokeAsync(SearchFilesViaGitAsync);
+            return;
+        }
+
+        var source = _historySource;
+        var resultSource = _activeSearchSource;
+        var query = SearchQuery.Parse(SearchText);
+        if (source is null || resultSource is null || query.Field != SearchField.File || query.IsEmpty)
+        {
+            return;
+        }
+
+        var generation = _searchGeneration;
+        var token = _searchCancellation?.Token ?? CancellationToken.None;
+        try
+        {
+            SearchStatusChanged?.Invoke("Searching files via git...");
+            var arguments = new List<string>
+            {
+                "log",
+                "--all",
+                "--format=%H",
+                "--",
+                $"*{query.Text}*",
+            };
+            var batch = new List<int>();
+            await foreach (var rawLine in Session.Runner.StreamAsync(
+                               RepoPath,
+                               arguments,
+                               '\n',
+                               new GitOptions { BackgroundRead = true },
+                               token).ConfigureAwait(false))
+            {
+                token.ThrowIfCancellationRequested();
+                var sha = rawLine.Trim();
+                if (sha.Length != 40)
+                {
+                    continue;
+                }
+
+                var position = source.Index.TryGetIndex(sha);
+                if (position < 0)
+                {
+                    continue;
+                }
+
+                batch.Add(position);
+                if (batch.Count < 100)
+                {
+                    continue;
+                }
+
+                var toAdd = batch;
+                batch = [];
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (token.IsCancellationRequested || generation != _searchGeneration || !ReferenceEquals(_activeSearchSource, resultSource))
+                    {
+                        return;
+                    }
+
+                    foreach (var item in toAdd)
+                    {
+                        resultSource.AddIndex(item);
+                    }
+
+                    HistorySummary = $"Found {resultSource.Count}";
+                });
+            }
+
+            if (batch.Count > 0)
+            {
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (token.IsCancellationRequested || generation != _searchGeneration || !ReferenceEquals(_activeSearchSource, resultSource))
+                    {
+                        return;
+                    }
+
+                    foreach (var item in batch)
+                    {
+                        resultSource.AddIndex(item);
+                    }
+
+                    HistorySummary = $"Found {resultSource.Count}";
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException)
+        {
+        }
+        finally
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (generation == _searchGeneration)
+                {
+                    SearchStatusChanged?.Invoke(null);
+                }
+            });
+        }
+    }
 
     public async Task SelectCommitByShaAsync(string sha)
     {
