@@ -144,10 +144,10 @@
 
     <DockPanel Background="{DynamicResource WpBgBrush}">
 
-        <Menu DockPanel.Dock="Top" Background="{DynamicResource WpBgBrush}">
+        <Menu x:Name="MainMenu" DockPanel.Dock="Top" Background="{DynamicResource WpBgBrush}">
             <MenuItem Header="File">
                 <MenuItem Header="Open repository…" InputGesture="Ctrl+T" Click="OnOpenRepositoryClick" />
-                <MenuItem Header="Close tab" InputGesture="Ctrl+W" IsEnabled="False" />
+                <MenuItem Header="Close tab" InputGesture="Ctrl+W" IsEnabled="{Binding HasActiveTab}" Click="OnCloseTabMenuClick" />
                 <Separator />
                 <MenuItem Header="Settings…" Click="OnSettingsClick" />
                 <Separator />
@@ -174,7 +174,7 @@
                 <MenuItem Header="History" IsEnabled="{Binding HasActiveTab}" Click="OnShowHistoryClick" />
                 <Separator />
                 <MenuItem Header="Command log" Click="OnToggleCommandLogClick" />
-                <MenuItem Header="Refresh" InputGesture="F5" IsEnabled="False" />
+                <MenuItem Header="Refresh" InputGesture="F5" IsEnabled="{Binding HasActiveTab}" Click="OnRefreshClick" />
             </MenuItem>
             <MenuItem Header="Repository">
                 <MenuItem Header="Fetch…" IsEnabled="{Binding HasActiveTab}" Click="OnFetchClick" />
@@ -198,7 +198,7 @@
                 <MenuItem Header="History edits…" IsEnabled="{Binding HasActiveTab}" Click="OnHistoryEditsClick" />
             </MenuItem>
             <MenuItem Header="Help">
-                <MenuItem Header="Keyboard shortcuts" IsEnabled="False" />
+                <MenuItem Header="Keyboard shortcuts" Click="OnKeyboardShortcutsClick" />
                 <MenuItem Header="Open log folder" Click="OnOpenLogFolderClick" />
                 <MenuItem Header="About" IsEnabled="False" />
             </MenuItem>
@@ -763,7 +763,8 @@
                                                FontWeight="SemiBold"
                                                VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis" />
-                                    <Button Grid.Column="1"
+                                    <Button x:Name="SidebarPinButton"
+                                            Grid.Column="1"
                                             Classes="flat"
                                             Click="OnSidebarPinClick"
                                             Padding="4,6"
@@ -1243,7 +1244,7 @@
                         </ScrollViewer>
                     </Border>
 
-                    <GridSplitter x:Name="SidebarSplitter"
+                    <GridSplitter Focusable="False" x:Name="SidebarSplitter"
                                   Grid.Column="1"
                                   Width="4"
                                   ResizeDirection="Columns"
@@ -1419,13 +1420,13 @@
                                         <ColumnDefinition Width="80" MinWidth="40" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="Graph" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
-                                    <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
+                                    <GridSplitter Focusable="False" Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
                                     <TextBlock Grid.Column="2" Text="Description" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
-                                    <GridSplitter Grid.Column="3" Width="4" ResizeDirection="Columns" Background="Transparent" />
+                                    <GridSplitter Focusable="False" Grid.Column="3" Width="4" ResizeDirection="Columns" Background="Transparent" />
                                     <TextBlock Grid.Column="4" Text="Author" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
-                                    <GridSplitter Grid.Column="5" Width="4" ResizeDirection="Columns" Background="Transparent" />
+                                    <GridSplitter Focusable="False" Grid.Column="5" Width="4" ResizeDirection="Columns" Background="Transparent" />
                                     <TextBlock Grid.Column="6" Text="Date" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
-                                    <GridSplitter Grid.Column="7" Width="4" ResizeDirection="Columns" Background="Transparent" />
+                                    <GridSplitter Focusable="False" Grid.Column="7" Width="4" ResizeDirection="Columns" Background="Transparent" />
                                     <TextBlock Grid.Column="8" Text="Commit" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                 </Grid>
                             </Border>
@@ -1458,7 +1459,7 @@
                                        VerticalAlignment="Top" />
                         </Grid>
 
-                        <GridSplitter x:Name="HistoryDetailsSplitter"
+                        <GridSplitter Focusable="False" x:Name="HistoryDetailsSplitter"
                                       Grid.Row="1"
                                       Height="4"
                                       ResizeDirection="Rows"
@@ -1627,7 +1628,7 @@
                                         </ListBox>
                                     </Grid>
                                 </Border>
-                                <GridSplitter x:Name="FilesDiffSplitter"
+                                <GridSplitter Focusable="False" x:Name="FilesDiffSplitter"
                                               Grid.Column="1"
                                               Width="4"
                                               ResizeDirection="Columns"
@@ -1720,7 +1721,6 @@
                                              ItemsSource="{Binding ActiveTab.StagedChanges}"
                                              SelectionMode="Multiple"
                                              SelectionChanged="OnChangesListSelectionChanged"
-                                             KeyDown="OnChangesListKeyDown"
                                              ContextRequested="OnChangeFileContextRequested"
                                              Background="Transparent">
                                         <ListBox.ItemTemplate>
@@ -1773,7 +1773,6 @@
                                              ItemsSource="{Binding ActiveTab.UnstagedChanges}"
                                              SelectionMode="Multiple"
                                              SelectionChanged="OnChangesListSelectionChanged"
-                                             KeyDown="OnChangesListKeyDown"
                                              ContextRequested="OnChangeFileContextRequested"
                                              Background="Transparent">
                                         <ListBox.ItemTemplate>
@@ -1810,7 +1809,7 @@
                                                VerticalAlignment="Top" />
                                 </Grid>
                             </Grid>
-                            <GridSplitter Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
+                            <GridSplitter Focusable="False" Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
                             <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*,Auto">
                                 <Border Grid.Row="0"
                                         Padding="12,6"
@@ -1899,8 +1898,7 @@
                                                      AcceptsReturn="True"
                                                      Height="70"
                                                      PlaceholderText="Subject: ..."
-                                                     FontSize="{DynamicResource UiFont12}"
-                                                     KeyDown="OnCommitMessageKeyDown" />
+                                                     FontSize="{DynamicResource UiFont12}" />
                                             <Grid ColumnDefinitions="*,Auto">
                                                 <TextBlock Text="{Binding ActiveTab.AmendWarning}"
                                                            Foreground="{DynamicResource WpWarnBrush}"
@@ -1989,7 +1987,7 @@
                                     </ListBox.ItemTemplate>
                                 </ListBox>
                             </Grid>
-                            <GridSplitter Grid.Column="1"
+                            <GridSplitter Focusable="False" Grid.Column="1"
                                           Width="4"
                                           ResizeDirection="Columns"
                                           Background="Transparent" />

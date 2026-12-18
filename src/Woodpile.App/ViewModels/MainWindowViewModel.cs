@@ -98,7 +98,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool IsLayoutOff => Layout == "Off";
 
-    public string LayoutStatus => $"Layout: {Layout} · Ctrl+1/2/3";
+    public string LayoutStatus => $"Layout: {Layout} · {Shortcuts.Modifier}+1/2/3";
 
     public bool IsSidebarPinned => SidebarMode == "Pinned";
 
@@ -107,7 +107,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public bool IsSidebarAutoHide => SidebarMode == "AutoHide";
 
     public string SidebarStatus =>
-        $"Sidebar: {(SidebarMode == "AutoHide" ? "Auto-hide" : SidebarMode)} · Ctrl+B";
+        $"Sidebar: {(SidebarMode == "AutoHide" ? "Auto-hide" : SidebarMode)} · {Shortcuts.Modifier}+B";
 
     public bool IsThemeSystem => Theme == "System";
 

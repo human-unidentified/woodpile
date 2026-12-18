@@ -59,6 +59,18 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         _branchClickTimer.Tick += OnBranchClickTimerTick;
+        AddHandler(InputElement.KeyDownEvent, OnWindowTunnelKeyDown, RoutingStrategies.Tunnel);
+        SidebarBorder.AddHandler(InputElement.KeyDownEvent, OnSidebarKeyDown, RoutingStrategies.Tunnel);
+        StagedChangesList.AddHandler(InputElement.KeyDownEvent, OnChangesListKeyDown, RoutingStrategies.Tunnel);
+        UnstagedChangesList.AddHandler(InputElement.KeyDownEvent, OnChangesListKeyDown, RoutingStrategies.Tunnel);
+        CommitMessageBox.AddHandler(InputElement.KeyDownEvent, OnCommitMessageKeyDown, RoutingStrategies.Tunnel);
+        if (Shortcuts.IsMacOS)
+        {
+            ApplyPlatformMenuGestures(MainMenu.Items);
+        }
+
+        ToolTip.SetTip(BranchButton, Shortcuts.Format("Switch branch or create a new one (Ctrl+Shift+B)"));
+        ToolTip.SetTip(SidebarPinButton, Shortcuts.Format("Toggle sidebar pin (Ctrl+B)"));
         WorkspaceGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         MainContentGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         DetailsInnerGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
@@ -1089,7 +1101,22 @@ public sealed partial class MainWindow : Window
         await RunShellActionAsync("Open in Explorer", () => _platformShell.OpenFolder(tab.RepoPath));
     }
 
-    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    private void OnWindowTunnelKeyDown(object? sender, KeyEventArgs e)
+    {
+        // Tab navigation runs before the bubbling KeyDown handler, so tab switching must be intercepted here.
+        if (e.Key != Key.Tab
+            || e.KeyModifiers.HasFlag(KeyModifiers.Alt)
+            || !e.KeyModifiers.HasFlag(PlatformModifier)
+            || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        SwitchTab(viewModel, e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
+    }
+
+    private async void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel)
         {
@@ -1099,7 +1126,23 @@ public sealed partial class MainWindow : Window
         var modifier = PlatformModifier;
         if (e.KeyModifiers.HasFlag(modifier))
         {
-            if (e.Key == Key.F)
+            var hasShift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            var hasAlt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+            if (e.Key == Key.T && !hasShift && !hasAlt)
+            {
+                e.Handled = true;
+                await OpenRepositoryPickerAsync();
+                return;
+            }
+
+            if (e.Key == Key.W && !hasShift && !hasAlt)
+            {
+                e.Handled = true;
+                CloseActiveTab(viewModel);
+                return;
+            }
+
+            if (e.Key == Key.F && !hasShift && !hasAlt)
             {
                 SearchBox.Focus();
                 SearchBox.SelectAll();
@@ -1107,14 +1150,14 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            if (e.Key == Key.B && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            if (e.Key == Key.B && hasShift && !hasAlt)
             {
                 ShowBranchPicker(BranchButton);
                 e.Handled = true;
                 return;
             }
 
-            if (e.Key == Key.B && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            if (e.Key == Key.B && !hasShift && !hasAlt)
             {
                 var next = viewModel.SidebarMode == "Pinned" ? "AutoHide" : "Pinned";
                 SwitchSidebarMode(viewModel, next);
@@ -1122,26 +1165,33 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            if (e.Key is Key.D1 or Key.NumPad1)
+            if ((e.Key is Key.D1 or Key.NumPad1) && !hasShift && !hasAlt)
             {
                 SwitchLayout(viewModel, "Bottom");
                 e.Handled = true;
                 return;
             }
 
-            if (e.Key is Key.D2 or Key.NumPad2)
+            if ((e.Key is Key.D2 or Key.NumPad2) && !hasShift && !hasAlt)
             {
                 SwitchLayout(viewModel, "Right");
                 e.Handled = true;
                 return;
             }
 
-            if (e.Key is Key.D3 or Key.NumPad3)
+            if ((e.Key is Key.D3 or Key.NumPad3) && !hasShift && !hasAlt)
             {
                 SwitchLayout(viewModel, "Off");
                 e.Handled = true;
                 return;
             }
+        }
+
+        if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None)
+        {
+            e.Handled = true;
+            await RefreshActiveTabAsync(viewModel);
+            return;
         }
 
         if (e.Key == Key.Escape && viewModel.ActiveTab is { IsFileHistoryView: true } fileHistoryTab)
@@ -1221,7 +1271,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private static KeyModifiers PlatformModifier => OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+    private static KeyModifiers PlatformModifier => Shortcuts.PlatformModifier;
 
     private void SwitchLayout(MainWindowViewModel viewModel, string layout)
     {
@@ -1712,7 +1762,9 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnOpenRepositoryClick(object? sender, RoutedEventArgs e)
+    private async void OnOpenRepositoryClick(object? sender, RoutedEventArgs e) => await OpenRepositoryPickerAsync();
+
+    private async Task OpenRepositoryPickerAsync()
     {
         var storageProvider = TopLevel.GetTopLevel(this)?.StorageProvider;
         if (storageProvider is null)
@@ -1743,6 +1795,176 @@ public sealed partial class MainWindow : Window
         if (sender is Button { DataContext: RepoTabViewModel tab } && DataContext is MainWindowViewModel viewModel)
         {
             viewModel.CloseTab(tab);
+        }
+    }
+
+    private void OnCloseTabMenuClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            CloseActiveTab(viewModel);
+        }
+    }
+
+    private static void CloseActiveTab(MainWindowViewModel viewModel)
+    {
+        if (viewModel.ActiveTab is { } tab)
+        {
+            viewModel.CloseTab(tab);
+        }
+    }
+
+    private static void SwitchTab(MainWindowViewModel viewModel, int direction)
+    {
+        var count = viewModel.Tabs.Count;
+        if (count < 2)
+        {
+            return;
+        }
+
+        var index = viewModel.ActiveTab is { } active ? viewModel.Tabs.IndexOf(active) : -1;
+        var next = index < 0 ? (direction >= 0 ? 0 : count - 1) : (index + direction + count) % count;
+        viewModel.ActiveTab = viewModel.Tabs[next];
+    }
+
+    private async void OnRefreshClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            await RefreshActiveTabAsync(viewModel);
+        }
+    }
+
+    private async Task RefreshActiveTabAsync(MainWindowViewModel viewModel)
+    {
+        if (viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        try
+        {
+            await tab.RefreshInfoAsync();
+            tab.CancelHistoryLoad();
+            _ = tab.LoadHistoryAsync();
+            viewModel.StatusMessage = "Refreshed";
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception)
+        {
+            await new ErrorDialog("Refresh failed", FormatError(exception)).ShowDialog(this);
+        }
+    }
+
+    private async void OnKeyboardShortcutsClick(object? sender, RoutedEventArgs e)
+    {
+        await new KeyboardShortcutsDialog().ShowDialog(this);
+    }
+
+    private void OnSidebarKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        if (e.Key is not (Key.Up or Key.Down or Key.Enter))
+        {
+            return;
+        }
+
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+        if (focused is TextBox)
+        {
+            return;
+        }
+
+        var buttons = SidebarBorder.GetVisualDescendants()
+            .OfType<Button>()
+            .Where(button => button.IsEffectivelyVisible && button.IsEffectivelyEnabled)
+            .ToList();
+        if (buttons.Count == 0)
+        {
+            return;
+        }
+
+        var current = FindSidebarButton(focused);
+        if (e.Key == Key.Enter)
+        {
+            if (current is null || !current.IsEffectivelyEnabled)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            if (DataContext is MainWindowViewModel viewModel
+                && viewModel.ActiveTab is { } tab
+                && current.DataContext is SubmoduleItem submodule)
+            {
+                _ = OpenSubmoduleAsync(viewModel, tab, submodule);
+                return;
+            }
+
+            var wasChangesView = DataContext is MainWindowViewModel { ActiveTab.IsChangesView: true };
+            current.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, current));
+            if (!wasChangesView && DataContext is MainWindowViewModel { ActiveTab.IsChangesView: true })
+            {
+                DispatcherTimer.RunOnce(FocusChangesList, TimeSpan.FromMilliseconds(100));
+            }
+
+            return;
+        }
+
+        var index = current is null ? -1 : buttons.IndexOf(current);
+        var next = e.Key == Key.Down
+            ? (index < 0 ? 0 : Math.Min(index + 1, buttons.Count - 1))
+            : (index < 0 ? buttons.Count - 1 : Math.Max(index - 1, 0));
+        e.Handled = true;
+        var target = buttons[next];
+        target.Focus(NavigationMethod.Directional);
+        target.BringIntoView();
+    }
+
+    private static Button? FindSidebarButton(Control? focused)
+    {
+        if (focused is Button button)
+        {
+            return button;
+        }
+
+        if (focused is not null)
+        {
+            for (var visual = focused.GetVisualParent(); visual is not null; visual = visual.GetVisualParent())
+            {
+                if (visual is Button parentButton)
+                {
+                    return parentButton;
+                }
+            }
+
+            if (focused is ListBoxItem or ListBox)
+            {
+                return focused.GetVisualDescendants().OfType<Button>().FirstOrDefault();
+            }
+        }
+
+        return null;
+    }
+
+    private static void ApplyPlatformMenuGestures(ItemCollection items)
+    {
+        foreach (var item in items.OfType<MenuItem>())
+        {
+            if (item.InputGesture is { } gesture && gesture.KeyModifiers.HasFlag(KeyModifiers.Control))
+            {
+                item.InputGesture = new KeyGesture(
+                    gesture.Key,
+                    (gesture.KeyModifiers & ~KeyModifiers.Control) | KeyModifiers.Meta);
+            }
+
+            ApplyPlatformMenuGestures(item.Items);
         }
     }
 
@@ -3232,6 +3454,11 @@ public sealed partial class MainWindow : Window
         if (e.Key == Key.Delete)
         {
             var selected = GetSelectedChangeItems();
+            if (selected.Count == 0 && GetFocusedChangeItem() is { } focusedDeleteItem)
+            {
+                selected.Add(focusedDeleteItem);
+            }
+
             if (selected.Count == 0)
             {
                 return;
@@ -3248,13 +3475,69 @@ public sealed partial class MainWindow : Window
         }
 
         var items = GetSelectedChangeItems();
+        if (items.Count == 0 && GetFocusedChangeItem() is { } focusedItem)
+        {
+            items.Add(focusedItem);
+        }
+
         if (items.Count == 0)
         {
             return;
         }
 
         e.Handled = true;
+        var sourceList = sender as ListBox;
         await ToggleStageFilesAsync(tab, items);
+        if (sourceList is not null)
+        {
+            DispatcherTimer.RunOnce(
+                () =>
+                {
+                    if ((sourceList.IsEffectivelyVisible && FocusFirstChangeItem(sourceList))
+                        || !CommitMessageBox.IsEffectivelyVisible)
+                    {
+                        return;
+                    }
+
+                    CommitMessageBox.Focus(NavigationMethod.Tab);
+                },
+                TimeSpan.FromMilliseconds(100));
+        }
+    }
+
+    private void FocusChangesList()
+    {
+        if (!FocusFirstChangeItem(UnstagedChangesList) && !FocusFirstChangeItem(StagedChangesList))
+        {
+            CommitMessageBox.Focus(NavigationMethod.Tab);
+        }
+    }
+
+    private static bool FocusFirstChangeItem(ListBox list)
+    {
+        if (list.ItemCount == 0 || !list.IsEffectivelyVisible)
+        {
+            return false;
+        }
+
+        list.SelectedIndex = 0;
+        var container = list.GetVisualDescendants().OfType<ListBoxItem>().FirstOrDefault();
+        container?.Focus(NavigationMethod.Tab);
+        return container is not null;
+    }
+
+    private FileChangeItem? GetFocusedChangeItem()
+    {
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+        for (Visual? visual = focused; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is ListBoxItem { DataContext: FileChangeItem item })
+            {
+                return item;
+            }
+        }
+
+        return null;
     }
 
     private List<FileChangeItem> GetSelectedChangeItems()
