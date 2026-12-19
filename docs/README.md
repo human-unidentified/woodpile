@@ -6,5 +6,6 @@ All repository documentation is written in English.
 ## Repository documents
 
 - [AGENTS.md](../AGENTS.md) — rules for AI agents working on this repository.
+- [contributing.md](contributing.md) — how to work through branches and pull requests.
 - [remote-button.md](remote-button.md) — Remote toolbar button: opens the remote repository in the browser.
 - [release.md](release.md) — release process: tags, changelog, portable zip and versioning.
