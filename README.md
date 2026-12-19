@@ -103,5 +103,6 @@ AGENTS.md               rules for AI agents working on the repository
 
 - [CHANGELOG.md](CHANGELOG.md) — release notes and version history.
 - [docs/README.md](docs/README.md) — project documentation index.
+- [docs/contributing.md](docs/contributing.md) — how to work through branches and pull requests.
 - [AGENTS.md](AGENTS.md) — repository conventions and rules for AI agents.
 - [LICENSE](LICENSE) — MIT License.
