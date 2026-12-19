@@ -12,6 +12,19 @@
 - `dotnet run --project src/Woodpile.App` — run the app.
 - Releases, version bumps, and tags are created by the user only, following `docs/release.md`. Do not tag or publish on your own.
 
+## Git workflow
+
+- `main` is protected. Never commit to `main` and never push to it. All changes go through a pull request.
+- One task = one branch = one pull request. Start from a fresh `main`:
+  `git switch main && git pull --ff-only && git switch -c <type>/<short-name>`.
+- Branch names: `feat/…`, `fix/…`, `refactor/…`, `docs/…`, `ci/…`, `chore/…`. Lower case, words joined with `-`. Example: `fix/progress-sheet-per-tab`.
+- Commit messages: Conventional Commits, English, imperative, max 72 characters, no period. Example: `fix: keep Cancel as default in destructive dialogs`. Put the task ID in the body: `Task: M11-04`.
+- Before you push: `dotnet build Woodpile.sln` (no warnings) and `dotnet test Woodpile.sln` (green).
+- Push the branch and open a pull request: `git push -u origin HEAD`, then `gh pr create --fill`.
+- The pull request is merged with **Squash and merge** after the `build-windows` check is green. The pull request title becomes the commit subject in `main`, so write it as a Conventional Commit.
+- Do not force-push a branch after a review started; add commits instead. Do not rewrite `main`. Do not create tags or releases.
+- Keep the pull request small: one logical change, no unrelated refactoring or formatting.
+
 ## Layout
 
 - `src/Woodpile.Core/` — net10.0 library with no UI or OS-specific code: git, parsers, models, graph, operations, search, infra.
