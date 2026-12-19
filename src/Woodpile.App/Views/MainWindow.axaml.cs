@@ -54,6 +54,7 @@ public sealed partial class MainWindow : Window
     private RepoTabViewModel? _historySelectionTab;
     private bool _syncingHistorySelection;
     private bool _syncingChangeSelection;
+    private bool _historyGraphDragMoved;
 
     public MainWindow()
     {
@@ -134,7 +135,7 @@ public sealed partial class MainWindow : Window
         if (tab is not null)
         {
             tab.PropertyChanged += OnActiveTabPropertyChanged;
-            ApplyAdaptiveGraphWidth(tab);
+            ApplyGraphColumnWidth(tab);
         }
 
         Dispatcher.UIThread.Post(SyncHistorySelectionFromViewModel);
@@ -152,29 +153,37 @@ public sealed partial class MainWindow : Window
         }
         else if (e.PropertyName == nameof(RepoTabViewModel.MaxGraphLane))
         {
-            ApplyAdaptiveGraphWidth(sender as RepoTabViewModel);
+            ApplyGraphColumnWidth(sender as RepoTabViewModel);
         }
     }
 
-    private void ApplyAdaptiveGraphWidth(RepoTabViewModel? tab)
+    private void ApplyGraphColumnWidth(RepoTabViewModel? tab)
     {
-        if (tab is null
-            || tab.MaxGraphLane < 0
-            || HistoryHeaderGrid.ColumnDefinitions.Count < 9)
+        if (tab is null || HistoryHeaderGrid.ColumnDefinitions.Count < 9)
         {
             return;
         }
 
-        var width = Math.Clamp(
-            CommitGraphControl.RequiredWidthForMaxLane(tab.MaxGraphLane),
-            HistoryGraphMinWidth,
-            HistoryGraphMaxWidth);
+        var width = tab.HasCustomGraphWidth || tab.MaxGraphLane < 0
+            ? Math.Max(HistoryGraphMinWidth, tab.HistoryColumns.GraphWidth.Value)
+            : AutoFitHistoryGraphWidth(tab);
+        if (Math.Abs(tab.HistoryColumns.GraphWidth.Value - width) > 0.5)
+        {
+            tab.HistoryColumns.GraphWidth = new GridLength(width);
+        }
+
         var column = HistoryHeaderGrid.ColumnDefinitions[0];
         if (Math.Abs(column.Width.Value - width) > 0.5)
         {
             column.Width = new GridLength(width);
         }
     }
+
+    private static double AutoFitHistoryGraphWidth(RepoTabViewModel tab) =>
+        Math.Clamp(
+            CommitGraphControl.RequiredWidthForMaxLane(tab.MaxGraphLane),
+            HistoryGraphMinWidth,
+            HistoryGraphMaxWidth);
 
     private void SyncHistorySelectionFromViewModel()
     {
@@ -253,7 +262,7 @@ public sealed partial class MainWindow : Window
         ApplyLayout(viewModel.Layout);
         ApplySidebarMode(viewModel.SidebarMode);
         ApplyHistoryColumnWidths(viewModel);
-        ApplyAdaptiveGraphWidth(viewModel.ActiveTab);
+        ApplyGraphColumnWidth(viewModel.ActiveTab);
         ApplyWindowPlacement(viewModel);
         _pendingSidebarScrollOffset = Math.Max(0, viewModel.SidebarScrollOffset);
         _restoreSidebarScroll = _pendingSidebarScrollOffset > 0;
@@ -920,6 +929,51 @@ public sealed partial class MainWindow : Window
             box.Text = string.Empty;
             e.Handled = true;
         }
+    }
+
+    private void OnHistoryGraphSplitterDragDelta(object? sender, VectorEventArgs e)
+    {
+        _historyGraphDragMoved = true;
+    }
+
+    private void OnHistoryGraphSplitterDragCompleted(object? sender, VectorEventArgs e)
+    {
+        if (!_historyGraphDragMoved)
+        {
+            return;
+        }
+
+        _historyGraphDragMoved = false;
+        if (DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab
+            || HistoryHeaderGrid.ColumnDefinitions.Count < 9)
+        {
+            return;
+        }
+
+        var column = HistoryHeaderGrid.ColumnDefinitions[0];
+        var width = Math.Max(
+            HistoryGraphMinWidth,
+            column.Width.GridUnitType == GridUnitType.Pixel ? column.Width.Value : column.ActualWidth);
+        tab.HasCustomGraphWidth = true;
+        tab.HistoryColumns.GraphWidth = new GridLength(width);
+        viewModel.SaveRepositoryHistoryGraphWidth(tab.RepoPath, width);
+    }
+
+    private void OnHistoryGraphSplitterDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab
+            || HistoryHeaderGrid.ColumnDefinitions.Count < 9)
+        {
+            return;
+        }
+
+        _historyGraphDragMoved = false;
+        tab.HasCustomGraphWidth = false;
+        viewModel.ClearRepositoryHistoryGraphWidth(tab.RepoPath);
+        ApplyGraphColumnWidth(tab);
+        e.Handled = true;
     }
 
     private void OnHistoryHeaderLayoutUpdated(object? sender, EventArgs e)

@@ -1420,7 +1420,15 @@
                                         <ColumnDefinition Width="80" MinWidth="40" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="Graph" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
-                                    <GridSplitter Focusable="False" Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
+                                    <GridSplitter x:Name="HistoryGraphSplitter"
+                                                  Focusable="False"
+                                                  Grid.Column="1"
+                                                  Width="4"
+                                                  ResizeDirection="Columns"
+                                                  Background="Transparent"
+                                                  DragDelta="OnHistoryGraphSplitterDragDelta"
+                                                  DragCompleted="OnHistoryGraphSplitterDragCompleted"
+                                                  DoubleTapped="OnHistoryGraphSplitterDoubleTapped" />
                                     <TextBlock Grid.Column="2" Text="Description" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                     <GridSplitter Focusable="False" Grid.Column="3" Width="4" ResizeDirection="Columns" Background="Transparent" />
                                     <TextBlock Grid.Column="4" Text="Author" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />

@@ -149,6 +149,7 @@ public sealed class SettingsStoreTests : IDisposable
                     PullBehavior = "rebase",
                     IgnoreDirtySubmodules = true,
                     HealthSuggestionDismissed = true,
+                    HistoryGraphWidth = 170,
                 },
             },
         };
@@ -217,6 +218,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal("rebase", repository.PullBehavior);
         Assert.True(repository.IgnoreDirtySubmodules);
         Assert.True(repository.HealthSuggestionDismissed);
+        Assert.Equal(170, repository.HistoryGraphWidth);
         var json = File.ReadAllText(_settingsPath);
         Assert.False(File.Exists(_settingsPath + ".tmp"));
         Assert.Contains("\"general\"", json);

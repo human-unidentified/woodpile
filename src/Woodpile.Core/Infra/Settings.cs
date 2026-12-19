@@ -60,6 +60,8 @@ public sealed class Settings
         public bool IgnoreDirtySubmodules { get; set; }
 
         public bool HealthSuggestionDismissed { get; set; }
+
+        public double HistoryGraphWidth { get; set; }
     }
 
     public sealed class WindowSettings

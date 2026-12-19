@@ -636,6 +636,31 @@ public partial class MainWindowViewModel : ViewModelBase
         SaveSettings();
     }
 
+    public void SaveRepositoryHistoryGraphWidth(string repoPath, double width)
+    {
+        var repository = GetOrCreateRepositorySettings(repoPath);
+        repository.HistoryGraphWidth = Math.Max(60, width);
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
+    public void ClearRepositoryHistoryGraphWidth(string repoPath)
+    {
+        var key = _repositorySettings.Keys.FirstOrDefault(existing => PathsEqual(existing, repoPath));
+        if (key is null || _repositorySettings[key].HistoryGraphWidth <= 0)
+        {
+            return;
+        }
+
+        _repositorySettings[key].HistoryGraphWidth = 0;
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
     private Settings.RepositorySettings GetOrCreateRepositorySettings(string repoPath)
     {
         var fullPath = TryGetFullPath(repoPath);
@@ -670,7 +695,6 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public void UpdateHistoryColumnWidths(HistoryColumnWidths widths)
     {
-        HistoryGraphColumnWidth = Math.Max(60, widths.GraphWidth.Value);
         HistoryAuthorColumnWidth = Math.Max(40, widths.AuthorWidth.Value);
         HistoryDateColumnWidth = Math.Max(40, widths.DateWidth.Value);
         HistoryCommitColumnWidth = Math.Max(40, widths.CommitWidth.Value);
@@ -768,12 +792,17 @@ public partial class MainWindowViewModel : ViewModelBase
                 ? runner
                 : new GitRunner(runner.ExecutablePath, new TabGitLog(_fileLog, string.IsNullOrEmpty(tabFolder) ? fullPath : tabFolder));
             var session = await RepoSession.OpenAsync(tabRunner, fullPath, mutatingGateFactory: GetOrCreateMutatingGate);
+            var repository = GetRepositorySettings(fullPath);
+            var graphWidth = repository.HistoryGraphWidth > 0
+                ? Math.Max(60, repository.HistoryGraphWidth)
+                : HistoryGraphColumnWidth;
             var tab = new RepoTabViewModel(session, _platformShell)
             {
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
-                BaseBranch = GetRepositoryBaseBranch(fullPath),
-                IgnoreDirtySubmodules = GetRepositorySettings(fullPath).IgnoreDirtySubmodules,
-                HealthSuggestionDismissed = GetRepositorySettings(fullPath).HealthSuggestionDismissed,
+                BaseBranch = repository.BaseBranch,
+                IgnoreDirtySubmodules = repository.IgnoreDirtySubmodules,
+                HealthSuggestionDismissed = repository.HealthSuggestionDismissed,
+                HasCustomGraphWidth = repository.HistoryGraphWidth > 0,
             };
             tab.SetAutoFetchMinutes(AutoFetchMinutes);
             tab.SearchStatusChanged += text =>
@@ -783,7 +812,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     StatusMessage = string.IsNullOrEmpty(text) ? DefaultStatusMessage : text;
                 }
             };
-            tab.HistoryColumns.GraphWidth = new GridLength(HistoryGraphColumnWidth);
+            tab.HistoryColumns.GraphWidth = new GridLength(graphWidth);
             tab.HistoryColumns.AuthorWidth = new GridLength(HistoryAuthorColumnWidth);
             tab.HistoryColumns.DateWidth = new GridLength(HistoryDateColumnWidth);
             tab.HistoryColumns.CommitWidth = new GridLength(HistoryCommitColumnWidth);

@@ -402,6 +402,8 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public HistoryColumnWidths HistoryColumns { get; } = new();
 
+    public bool HasCustomGraphWidth { get; set; }
+
     [ObservableProperty]
     private int _maxGraphLane = -1;
 
