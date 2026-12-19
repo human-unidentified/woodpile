@@ -1402,7 +1402,7 @@ public partial class RepoTabViewModel : ViewModelBase
                 UpdateWorktreeActivityDisplay(item, monitor);
             }
         }
-        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
         }
     }

@@ -759,7 +759,15 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public void CloseTabsForPath(string path)
     {
-        foreach (var tab in Tabs.Where(tab => PathsEqual(tab.RepoPath, path)).ToList())
+        var root = TryGetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var rootWithSeparator = root + Path.DirectorySeparatorChar;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        foreach (var tab in Tabs.Where(tab =>
+        {
+            var candidate = TryGetFullPath(tab.RepoPath);
+            return string.Equals(candidate, root, comparison)
+                || candidate.StartsWith(rootWithSeparator, comparison);
+        }).ToList())
         {
             CloseTab(tab);
         }
@@ -842,7 +850,7 @@ public partial class MainWindowViewModel : ViewModelBase
             StatusMessage = exception.Message;
             return null;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or DirectoryNotFoundException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or DirectoryNotFoundException or System.ComponentModel.Win32Exception)
         {
             StatusMessage = $"Cannot open repository: {exception.Message}";
             return null;

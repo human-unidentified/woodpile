@@ -2546,7 +2546,7 @@ public sealed partial class MainWindow : Window
             var status = await operations.ReadStatusAsync(item.Path);
             changesCount = status.Changes.Count;
         }
-        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or DirectoryNotFoundException)
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or DirectoryNotFoundException or System.ComponentModel.Win32Exception)
         {
         }
 
@@ -2588,7 +2588,23 @@ public sealed partial class MainWindow : Window
             viewModel.CloseTabsForPath(item.Path);
             await sourceTab.RunMutatingAsync(async queuedToken =>
             {
-                await operations.RemoveAsync(mainPath, item.Path, request.Force, queuedToken, output);
+                try
+                {
+                    await operations.RemoveAsync(mainPath, item.Path, request.Force, queuedToken, output);
+                }
+                catch (GitException exception) when (!request.Force
+                    && exception.StandardError.Contains("working trees containing submodules cannot be moved or removed", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Git refuses to remove a worktree that has submodules unless --force is used, even when it is clean.
+                    var status = await operations.ReadStatusAsync(item.Path, queuedToken);
+                    if (status.Changes.Count > 0)
+                    {
+                        throw;
+                    }
+
+                    await operations.RemoveAsync(mainPath, item.Path, force: true, queuedToken, output);
+                }
+
                 if (request.DeleteBranch && !string.IsNullOrWhiteSpace(item.BranchName))
                 {
                     await new BranchOps(sourceTab.Session.Runner).DeleteAsync(mainPath, item.BranchName, force: false, queuedToken, output);
