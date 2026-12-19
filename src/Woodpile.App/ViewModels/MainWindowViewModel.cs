@@ -828,7 +828,7 @@ public partial class MainWindowViewModel : ViewModelBase
             Tabs.Insert(Math.Min(insertIndex, Tabs.Count), tab);
             _ = tab.LoadHistoryAsync();
             _ = tab.PruneOldRewriteBackupsAsync();
-            await RefreshTabInfoAsync(tab);
+            _ = RefreshTabInfoSafeAsync(tab);
             StatusMessage = DefaultStatusMessage;
             return tab;
         }
@@ -862,6 +862,20 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     private static Task RefreshTabInfoAsync(RepoTabViewModel tab) => tab.RefreshInfoAsync();
+
+    private static async Task RefreshTabInfoSafeAsync(RepoTabViewModel tab)
+    {
+        try
+        {
+            await tab.RefreshInfoAsync();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception)
+        {
+        }
+    }
 
     private SemaphoreSlim GetOrCreateMutatingGate(string commonDir)
     {
