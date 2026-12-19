@@ -25,6 +25,7 @@ namespace Woodpile.App.Views;
 public sealed partial class MainWindow : Window
 {
     private const double HistoryDescriptionMinWidth = 96;
+    private const double HistoryCellHorizontalPadding = 16;
     private const double HistoryGraphMinWidth = 60;
     private const double HistoryGraphMaxWidth = 272;
     private const double HistoryAuthorMinWidth = 60;
@@ -381,9 +382,56 @@ public sealed partial class MainWindow : Window
 
         var columns = HistoryHeaderGrid.ColumnDefinitions;
         columns[0].Width = new GridLength(viewModel.HistoryGraphColumnWidth);
+        if (_currentLayout == "Right")
+        {
+            return;
+        }
+
         columns[4].Width = new GridLength(viewModel.HistoryAuthorColumnWidth);
         columns[6].Width = new GridLength(viewModel.HistoryDateColumnWidth);
         columns[8].Width = new GridLength(viewModel.HistoryCommitColumnWidth);
+    }
+
+    private void ApplyHistoryHeaderMode(string layout)
+    {
+        if (HistoryHeaderGrid.ColumnDefinitions.Count < 9)
+        {
+            return;
+        }
+
+        var compact = layout == "Right";
+        HistoryDescriptionSplitter.IsVisible = !compact;
+        HistoryAuthorHeader.IsVisible = !compact;
+        HistoryAuthorSplitter.IsVisible = !compact;
+        HistoryDateHeader.IsVisible = !compact;
+        HistoryDateSplitter.IsVisible = !compact;
+        HistoryCommitHeader.IsVisible = !compact;
+
+        var columns = HistoryHeaderGrid.ColumnDefinitions;
+        if (compact)
+        {
+            for (var index = 3; index < columns.Count; index++)
+            {
+                columns[index].MinWidth = 0;
+                columns[index].Width = new GridLength(0);
+            }
+
+            return;
+        }
+
+        var viewModel = DataContext as MainWindowViewModel;
+        columns[3].MinWidth = 0;
+        columns[3].Width = new GridLength(LayoutLimits.SplitterSize);
+        columns[4].MinWidth = HistoryAuthorMinWidth;
+        columns[4].Width = new GridLength(viewModel?.HistoryAuthorColumnWidth ?? 180);
+        columns[5].MinWidth = 0;
+        columns[5].Width = new GridLength(LayoutLimits.SplitterSize);
+        columns[6].MinWidth = HistoryDateMinWidth;
+        columns[6].Width = new GridLength(viewModel?.HistoryDateColumnWidth ?? 140);
+        columns[7].MinWidth = 0;
+        columns[7].Width = new GridLength(LayoutLimits.SplitterSize);
+        columns[8].MinWidth = HistoryCommitMinWidth;
+        columns[8].Width = new GridLength(viewModel?.HistoryCommitColumnWidth ?? 80);
     }
 
     private void ApplyChangesLayout(MainWindowViewModel? viewModel)
@@ -976,6 +1024,53 @@ public sealed partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private void OnHistoryDescriptionSplitterDoubleTapped(object? sender, TappedEventArgs e) =>
+        AutoFitHistoryDetailColumns(e, author: true);
+
+    private void OnHistoryAuthorSplitterDoubleTapped(object? sender, TappedEventArgs e) =>
+        AutoFitHistoryDetailColumns(e, author: true, date: true);
+
+    private void OnHistoryDateSplitterDoubleTapped(object? sender, TappedEventArgs e) =>
+        AutoFitHistoryDetailColumns(e, date: true, commit: true);
+
+    private void AutoFitHistoryDetailColumns(TappedEventArgs e, bool author = false, bool date = false, bool commit = false)
+    {
+        if (_currentLayout == "Right"
+            || DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab
+            || HistoryHeaderGrid.ColumnDefinitions.Count < 9)
+        {
+            return;
+        }
+
+        var fontSize = HistoryAuthorHeader.FontSize > 0 ? HistoryAuthorHeader.FontSize : 12;
+        var columns = HistoryHeaderGrid.ColumnDefinitions;
+        if (author)
+        {
+            var width = Math.Max(HistoryAuthorMinWidth, MeasureHistoryAuthorWidth(tab, fontSize));
+            tab.HistoryColumns.AuthorWidth = new GridLength(width);
+            columns[4].Width = new GridLength(width);
+        }
+
+        if (date)
+        {
+            var width = Math.Max(HistoryDateMinWidth, MeasureHistoryDateWidth(fontSize));
+            tab.HistoryColumns.DateWidth = new GridLength(width);
+            columns[6].Width = new GridLength(width);
+        }
+
+        if (commit)
+        {
+            var width = Math.Max(HistoryCommitMinWidth, MeasureHistoryCommitWidth(fontSize));
+            tab.HistoryColumns.CommitWidth = new GridLength(width);
+            columns[8].Width = new GridLength(width);
+        }
+
+        viewModel.UpdateHistoryColumnWidths(tab.HistoryColumns);
+        viewModel.PersistPreferences();
+        e.Handled = true;
+    }
+
     private void OnHistoryHeaderLayoutUpdated(object? sender, EventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel
@@ -987,9 +1082,30 @@ public sealed partial class MainWindow : Window
 
         var columns = HistoryHeaderGrid.ColumnDefinitions;
         var widths = tab.HistoryColumns;
+        var graphWidth = columns[0].ActualWidth;
+        if (double.IsNaN(graphWidth) || graphWidth <= 0)
+        {
+            return;
+        }
+
+        if (_currentLayout == "Right")
+        {
+            var targetGraphWidth = graphWidth;
+            if (HistoryHeaderGrid.Bounds.Width > 9)
+            {
+                var maxGraphWidth = HistoryHeaderGrid.Bounds.Width
+                    - LayoutLimits.SplitterSize
+                    - HistoryDescriptionMinWidth;
+                targetGraphWidth = Math.Min(graphWidth, Math.Max(HistoryGraphMinWidth, maxGraphWidth));
+            }
+
+            ApplyHistoryColumnWidth(columns[0], targetGraphWidth, widths.GraphWidth, value => widths.GraphWidth = value, HistoryGraphMinWidth);
+            return;
+        }
+
         var actual = new[]
         {
-            columns[0].ActualWidth,
+            graphWidth,
             columns[4].ActualWidth,
             columns[6].ActualWidth,
             columns[8].ActualWidth,
@@ -1039,6 +1155,87 @@ public sealed partial class MainWindow : Window
             setter(new GridLength(value));
         }
     }
+
+    private double MeasureHistoryAuthorWidth(RepoTabViewModel tab, double fontSize)
+    {
+        var longest = string.Empty;
+        if (tab.HistoryItems is HistoryItemsSource source)
+        {
+            var index = source.Index;
+            for (var i = 0; i < source.Count; i++)
+            {
+                var author = index.GetAuthor(i);
+                if (author.Length > longest.Length)
+                {
+                    longest = author;
+                }
+            }
+        }
+        else if (tab.HistoryItems is { } items)
+        {
+            for (var i = 0; i < items.Count; i++)
+            {
+                if (items[i] is HistoryRow row && row.Author.Length > longest.Length)
+                {
+                    longest = row.Author;
+                }
+            }
+        }
+
+        var headerTypeface = new Typeface(
+            HistoryAuthorHeader.FontFamily,
+            HistoryAuthorHeader.FontStyle,
+            HistoryAuthorHeader.FontWeight);
+        var rowTypeface = new Typeface(FontFamily, FontStyle.Normal, FontWeight);
+        return Math.Max(
+            MeasureHistoryText(HistoryAuthorHeader.Text ?? "Author", headerTypeface, fontSize) + HistoryCellHorizontalPadding,
+            MeasureHistoryText(longest, rowTypeface, fontSize) + HistoryCellHorizontalPadding);
+    }
+
+    private double MeasureHistoryDateWidth(double fontSize)
+    {
+        var headerTypeface = new Typeface(
+            HistoryDateHeader.FontFamily,
+            HistoryDateHeader.FontStyle,
+            HistoryDateHeader.FontWeight);
+        var rowTypeface = new Typeface(FontFamily, FontStyle.Normal, FontWeight);
+        var width = MeasureHistoryText(HistoryDateHeader.Text ?? "Date", headerTypeface, fontSize)
+            + HistoryCellHorizontalPadding;
+        foreach (var sample in new[] { "just now", "59 min ago", "23 h ago", "yesterday", "6 days ago", "2024-12-31" })
+        {
+            width = Math.Max(
+                width,
+                MeasureHistoryText(sample, rowTypeface, fontSize) + HistoryCellHorizontalPadding);
+        }
+
+        return width;
+    }
+
+    private double MeasureHistoryCommitWidth(double fontSize)
+    {
+        var headerTypeface = new Typeface(
+            HistoryCommitHeader.FontFamily,
+            HistoryCommitHeader.FontStyle,
+            HistoryCommitHeader.FontWeight);
+        var rowTypeface = new Typeface(
+            new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"),
+            FontStyle.Normal,
+            FontWeight.Normal);
+        return Math.Max(
+            MeasureHistoryText(HistoryCommitHeader.Text ?? "Commit", headerTypeface, fontSize) + HistoryCellHorizontalPadding,
+            MeasureHistoryText("0000000", rowTypeface, fontSize) + HistoryCellHorizontalPadding);
+    }
+
+    private static double MeasureHistoryText(string text, Typeface typeface, double fontSize) =>
+        string.IsNullOrEmpty(text)
+            ? 0
+            : new FormattedText(
+                text,
+                CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight,
+                typeface,
+                fontSize,
+                Brushes.Black).Width;
 
     private static double[] FitHistoryColumnWidths(double available, double[] current)
     {
@@ -1341,6 +1538,7 @@ public sealed partial class MainWindow : Window
         }
 
         _currentLayout = layout;
+        ApplyHistoryHeaderMode(layout);
         HistoryList.ItemTemplate = (IDataTemplate?)Resources[
             layout == "Right" ? "HistoryRowCompactTemplate" : "HistoryRowSingleTemplate"];
 

@@ -1430,12 +1430,30 @@
                                                   DragCompleted="OnHistoryGraphSplitterDragCompleted"
                                                   DoubleTapped="OnHistoryGraphSplitterDoubleTapped" />
                                     <TextBlock Grid.Column="2" Text="Description" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
-                                    <GridSplitter Focusable="False" Grid.Column="3" Width="4" ResizeDirection="Columns" Background="Transparent" />
-                                    <TextBlock Grid.Column="4" Text="Author" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
-                                    <GridSplitter Focusable="False" Grid.Column="5" Width="4" ResizeDirection="Columns" Background="Transparent" />
-                                    <TextBlock Grid.Column="6" Text="Date" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
-                                    <GridSplitter Focusable="False" Grid.Column="7" Width="4" ResizeDirection="Columns" Background="Transparent" />
-                                    <TextBlock Grid.Column="8" Text="Commit" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
+                                    <GridSplitter x:Name="HistoryDescriptionSplitter"
+                                                  Focusable="False"
+                                                  Grid.Column="3"
+                                                  Width="4"
+                                                  ResizeDirection="Columns"
+                                                  Background="Transparent"
+                                                  DoubleTapped="OnHistoryDescriptionSplitterDoubleTapped" />
+                                    <TextBlock x:Name="HistoryAuthorHeader" Grid.Column="4" Text="Author" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
+                                    <GridSplitter x:Name="HistoryAuthorSplitter"
+                                                  Focusable="False"
+                                                  Grid.Column="5"
+                                                  Width="4"
+                                                  ResizeDirection="Columns"
+                                                  Background="Transparent"
+                                                  DoubleTapped="OnHistoryAuthorSplitterDoubleTapped" />
+                                    <TextBlock x:Name="HistoryDateHeader" Grid.Column="6" Text="Date" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
+                                    <GridSplitter x:Name="HistoryDateSplitter"
+                                                  Focusable="False"
+                                                  Grid.Column="7"
+                                                  Width="4"
+                                                  ResizeDirection="Columns"
+                                                  Background="Transparent"
+                                                  DoubleTapped="OnHistoryDateSplitterDoubleTapped" />
+                                    <TextBlock x:Name="HistoryCommitHeader" Grid.Column="8" Text="Commit" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                 </Grid>
                             </Border>
 
