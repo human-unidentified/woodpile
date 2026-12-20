@@ -223,6 +223,7 @@ public sealed class GitRunner
         };
 
         psi.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        psi.Environment["GIT_LITERAL_PATHSPECS"] = "1";
         psi.Environment["LC_ALL"] = "C";
         if (options.BackgroundRead)
         {
