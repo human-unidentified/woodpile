@@ -315,6 +315,14 @@
         <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentTextBrush}" />
     </Style>
 
+    <!-- Tab progress sheet -->
+    <Style Selector="ProgressBar.sheet.ok">
+        <Setter Property="Foreground" Value="{DynamicResource WpOkBrush}" />
+    </Style>
+    <Style Selector="ProgressBar.sheet.fail">
+        <Setter Property="Foreground" Value="{DynamicResource WpDangerBrush}" />
+    </Style>
+
     <!-- Text classes -->
     <Style Selector="TextBlock.sh">
         <Setter Property="FontSize" Value="{DynamicResource UiFont11}" />

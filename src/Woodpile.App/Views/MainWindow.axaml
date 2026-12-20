@@ -2223,6 +2223,100 @@
                 </Border>
 
             </Grid>
+
+            <Grid x:Name="ProgressOverlay"
+                  Grid.Row="0"
+                  Grid.RowSpan="2"
+                  ZIndex="20"
+                  IsVisible="{Binding ActiveTab.Progress.IsVisible}"
+                  SizeChanged="OnProgressOverlaySizeChanged">
+                <Border Background="#33000000" />
+                <Border x:Name="ProgressCard"
+                        Width="560"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Top"
+                        Background="{DynamicResource WpCardBrush}"
+                        BorderBrush="{DynamicResource WpBorderBrush}"
+                        BorderThickness="1,0,1,1"
+                        CornerRadius="0,0,8,8">
+                    <Grid Margin="14,12,16,12" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
+                        <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto">
+                            <TextBlock Text="{Binding ActiveTab.Progress.Title}"
+                                       FontSize="{DynamicResource UiFont13}"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding ActiveTab.Progress.Detail}"
+                                       Classes="mono"
+                                       Margin="8,0,0,0"
+                                       Foreground="{DynamicResource WpMutedBrush}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="3"
+                                       Text="{Binding ActiveTab.Progress.Elapsed}"
+                                       FontSize="{DynamicResource UiFont12}"
+                                       Foreground="{DynamicResource WpMutedBrush}"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                        <ProgressBar Grid.Row="1"
+                                     Classes="sheet"
+                                     Classes.ok="{Binding ActiveTab.Progress.Succeeded}"
+                                     Classes.fail="{Binding ActiveTab.Progress.HasError}"
+                                     Height="4"
+                                     MinHeight="4"
+                                     Minimum="0"
+                                     Maximum="100"
+                                     Value="100"
+                                     IsIndeterminate="{Binding ActiveTab.Progress.IsRunning}" />
+                        <TextBox Grid.Row="2"
+                                 Text="{Binding ActiveTab.Progress.Log, Mode=OneWay}"
+                                 IsVisible="{Binding ActiveTab.Progress.ShowLog}"
+                                 IsReadOnly="True"
+                                 AcceptsReturn="True"
+                                 TextWrapping="NoWrap"
+                                 FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
+                                 FontSize="{DynamicResource UiFont12}"
+                                 Height="110"
+                                 MinHeight="0"
+                                 Padding="8,6"
+                                 VerticalContentAlignment="Top"
+                                 HorizontalContentAlignment="Left"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                 Background="{DynamicResource WpPaneBrush}"
+                                 BorderBrush="{DynamicResource WpBorderBrush}"
+                                 BorderThickness="1"
+                                 CornerRadius="4" />
+                        <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                            <CheckBox Grid.Column="0"
+                                      Content="Show output"
+                                      IsChecked="{Binding ActiveTab.Progress.ShowOutput, Mode=OneWay}"
+                                      IsCheckedChanged="OnProgressShowOutputChanged"
+                                      MinHeight="0"
+                                      Padding="0"
+                                      FontSize="{DynamicResource UiFont12}"
+                                      VerticalAlignment="Center" />
+                            <Button Grid.Column="2"
+                                    Content="Cancel"
+                                    Classes="outline"
+                                    IsVisible="{Binding ActiveTab.Progress.IsRunning}"
+                                    Click="OnProgressCancelClick" />
+                            <Button Grid.Column="3"
+                                    Content="Copy output"
+                                    Classes="outline"
+                                    Margin="8,0,0,0"
+                                    IsVisible="{Binding !ActiveTab.Progress.IsRunning}"
+                                    Click="OnProgressCopyOutputClick" />
+                            <Button Grid.Column="4"
+                                    Content="Close"
+                                    Classes="primary"
+                                    Margin="8,0,0,0"
+                                    IsVisible="{Binding !ActiveTab.Progress.IsRunning}"
+                                    Click="OnProgressCloseClick" />
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
         </Grid>
     </DockPanel>
 
