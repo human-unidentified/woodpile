@@ -33,6 +33,13 @@
         <Setter Property="Opacity" Value="0.45" />
     </Style>
 
+    <Style Selector="Button.flat.link">
+        <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentTextBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="Padding" Value="10,4" />
+    </Style>
+
     <!-- Toolbar and panel-header button -->
     <Style Selector="Button.tb">
         <Setter Property="Background" Value="Transparent" />
@@ -411,6 +418,17 @@
     <Style Selector="ListBox.flat ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="Border.navStripe">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.navStripe.selected">
+        <Setter Property="Background" Value="{DynamicResource WoodpileAccentBrush}" />
     </Style>
     <Style Selector="ListBox.plain">
         <Setter Property="Background" Value="Transparent" />

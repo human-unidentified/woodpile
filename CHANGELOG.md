@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- Settings now uses a two-pane layout with page navigation, setting cards, links to the settings file and logs folder, and a repository context line; the selected page stays open for the session.
 - Dialogs share one frame: the title appears only in the window title bar, footers have a grey band with 28 px buttons, and forms use one shared layout.
 - Confirmation dialogs now show a clear question, verb button labels, affected files, and keep Cancel as the default for dangerous actions; error dialogs show git output in a scrollable box with a `Copy` button, and moving untracked files to the Recycle Bin uses the normal primary button.
 - The Pull dialog now uses a compact form with Remote and Branch selectors, a Fast-forward only / Merge / Rebase switch, merge-only options, and a `↓ N to pull` counter in the footer.
