@@ -24,6 +24,7 @@
 - After the `build-windows` check is green, a pull request is merged with **Rebase and merge** or **Squash and merge**. Merge commits are disabled and `main` requires a linear history. Rebase keeps the branch commits and their descriptions; squash creates one commit from the pull request title. Write the pull request title and every commit message as a Conventional Commit.
 - Do not force-push a branch after a review started; add commits instead. Do not rewrite `main`. Do not create tags or releases.
 - Keep the pull request small: one logical change, no unrelated refactoring or formatting.
+- A pull request with a change that the user can see adds one line to `CHANGELOG.md` under `[Unreleased]`.
 
 ## Layout
 
@@ -43,6 +44,9 @@
 - Every git call is async and takes a `CancellationToken`. The UI thread never waits for git: no `.Result`, `.Wait()`, `Thread.Sleep`.
 - Git is invoked only through `GitRunner` with `ProcessStartInfo.ArgumentList` (never one concatenated string).
 - No extra NuGet packages without user approval.
+- A `CancellationToken` parameter is always the last parameter of a method. Optional parameters go before it.
+- Fill a bound collection in one step. Build a `List<T>` first, then assign a new collection or call a batch add. Do not call `Clear()` and then `Add` in a loop on a collection that the UI shows.
+- A binding through `ActiveTab` must give a safe value when no tab is open. An overlay stays hidden and a command stays disabled.
 
 ## Git invocation
 
@@ -56,8 +60,18 @@
 
 ## Safety
 
-- Dangerous operations (`reset --hard`, discard, deleting a branch or worktree, drop) require user confirmation in a dialog.
+- A dangerous operation is one that can lose data with no way back: `reset --hard`, discard, delete of a file, branch, tag, stash, worktree or backup, drop of a commit, force push, abort of a merge or rebase.
+- Every dangerous operation asks in a dialog first. In that dialog `Cancel` is the default button and has the focus. Enter never confirms a dangerous action.
+- An operation that git itself refuses when data is at risk (`git switch` with local changes) needs no dialog.
 - Before rewriting history, create a backup ref `refs/woodpile/backup/<timestamp>`.
+
+## UI rules
+
+- Every `CheckBox` and `RadioButton` has its label in `Content`, so a click on the text toggles it. Do not set `Padding="0"` on them.
+- Every check box, radio button, combo box and editable text box in a dialog has a tooltip. The tooltip says what the option does and names the git option in brackets. Set it on the row container so it shows over the label too.
+- Text that can be longer than its column has `TextTrimming` or the shared fade mask. It never draws over the next column.
+- A tree node expands and collapses on a single click.
+- Do not hard-code colors, font sizes or a remote name.
 
 ## Cross-platform
 
@@ -70,7 +84,7 @@
 
 - Parsers: a test for every format with a sample git output, including empty output, paths with spaces and Cyrillic, renames.
 - Integration: `TempRepo` fixture creates a repository in a temp folder, makes commits through `GitRunner`, removes the folder on `Dispose`.
-- UI is not covered by automated tests; every UI task has a manual check.
+- UI is not covered by automated tests. Every pull request that changes a view has screenshots in light and dark theme, made with `tools/ui-shot.ps1` on the demo repository (see `docs/contributing.md`). "Manual check was not performed" is not an accepted result.
 
 ## Data and paths
 
