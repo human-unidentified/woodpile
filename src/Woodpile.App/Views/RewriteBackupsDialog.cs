@@ -8,7 +8,7 @@ namespace Woodpile.App.Views;
 public sealed class RewriteBackupsDialog : DialogBase
 {
     public RewriteBackupsDialog(IReadOnlyList<RewriteBackup> backups)
-        : base("History edits")
+        : base("Backups")
     {
         Width = 720;
         Height = 420;

@@ -218,7 +218,7 @@
                 <MenuItem Header="New _tag…" IsEnabled="{Binding CanRunCommands}" Click="OnCreateTagClick" />
                 <MenuItem Header="New _worktree…" IsEnabled="{Binding CanRunCommands}" Click="OnCreateWorktreeClick" />
                 <Separator />
-                <MenuItem Header="_History edits…" IsEnabled="{Binding CanRunCommands}" Click="OnHistoryEditsClick" />
+                <MenuItem Header="_Backups…" IsEnabled="{Binding CanRunCommands}" Click="OnHistoryEditsClick" />
             </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_Keyboard shortcuts" Click="OnKeyboardShortcutsClick" />

@@ -2667,7 +2667,7 @@ public sealed partial class MainWindow : Window
         return false;
     }
 
-    private void OnHistoryKeyDown(object? sender, KeyEventArgs e)
+    private async void OnHistoryKeyDown(object? sender, KeyEventArgs e)
     {
         if (!IsContextMenuKey(e)
             || DataContext is not MainWindowViewModel viewModel
@@ -2690,7 +2690,9 @@ public sealed partial class MainWindow : Window
         }
 
         e.Handled = true;
-        ShowHistoryContextMenu(focused ?? HistoryList, commit, viewModel, tab, showAtPointer: false);
+        await RunUiAsync(
+            () => ShowHistoryContextMenuAsync(focused ?? HistoryList, commit, viewModel, tab, showAtPointer: false),
+            "Commit actions");
     }
 
     private static Control? FindSidebarRow(Control? focused)
@@ -4211,38 +4213,64 @@ public sealed partial class MainWindow : Window
         return null;
     }
 
-    private void OnHistoryContextRequested(object? sender, ContextRequestedEventArgs e)
+    private async void OnHistoryContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel
-            || viewModel.ActiveTab is not { } tab
-            || sender is not Control control)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainWindowViewModel viewModel
+                || viewModel.ActiveTab is not { } tab
+                || sender is not Control control)
+            {
+                return;
+            }
 
-        var commit = FindContextItem<HistoryRow>(e.Source, tab.SelectedCommit);
-        if (commit is null)
-        {
-            return;
-        }
+            var commit = FindContextItem<HistoryRow>(e.Source, tab.SelectedCommit);
+            if (commit is null)
+            {
+                return;
+            }
 
-        e.Handled = true;
-        ShowHistoryContextMenu(control, commit, viewModel, tab, showAtPointer: true);
+            e.Handled = true;
+            await ShowHistoryContextMenuAsync(control, commit, viewModel, tab, showAtPointer: true);
+        }, "Commit actions");
     }
 
-    private void ShowHistoryContextMenu(
+    private async Task ShowHistoryContextMenuAsync(
         Control control,
         HistoryRow commit,
         MainWindowViewModel viewModel,
         RepoTabViewModel tab,
         bool showAtPointer)
     {
+        RewriteEligibility? eligibility = null;
+        try
+        {
+            eligibility = await tab.CheckRewriteEligibilityAsync(commit);
+        }
+        catch (GitException)
+        {
+        }
+
         var flyout = new MenuFlyout();
         void AddAction(string header, Func<Task> action)
         {
             var item = new MenuItem { Header = header };
             item.Click += async (_, _) => await action();
             flyout.Items.Add(item);
+        }
+
+        MenuItem AddSubmenu(string header)
+        {
+            var item = new MenuItem { Header = header };
+            flyout.Items.Add(item);
+            return item;
+        }
+
+        void AddChildAction(MenuItem parent, string header, Func<Task> action, bool isEnabled = true)
+        {
+            var item = new MenuItem { Header = header, IsEnabled = isEnabled };
+            item.Click += async (_, _) => await action();
+            parent.Items.Add(item);
         }
 
         AddAction("Copy SHA", () => CopyTextAsync(commit.Sha));
@@ -4292,7 +4320,19 @@ public sealed partial class MainWindow : Window
         AddAction("Reset soft", () => ConfirmAndResetAsync(tab, commit, ResetMode.Soft, "Changes stay staged."));
         AddAction("Reset mixed", () => ConfirmAndResetAsync(tab, commit, ResetMode.Mixed, "Changes stay in the working tree."));
         AddAction("Reset hard...", () => ConfirmAndResetAsync(tab, commit, ResetMode.Hard, "Changes are discarded."));
-        AddAction("History edits...", () => OpenHistoryEditsAsync(viewModel, tab));
+        if (eligibility is { CanRewrite: true })
+        {
+            var editHistory = AddSubmenu("Edit history");
+            AddChildAction(editHistory, "Reword...", () => RewordCommitAsync(viewModel, tab, commit));
+            AddChildAction(
+                editHistory,
+                "Fixup into previous",
+                () => FixupCommitAsync(viewModel, tab, commit),
+                isEnabled: !eligibility.IsRoot);
+            AddChildAction(editHistory, "Drop...", () => DropCommitAsync(viewModel, tab, commit));
+        }
+
+        AddAction("Backups...", () => OpenHistoryEditsAsync(viewModel, tab));
         flyout.ShowAt(control, showAtPointer: showAtPointer);
     }
 
@@ -5896,7 +5936,7 @@ public sealed partial class MainWindow : Window
                     await ExecuteCommandAsync(tab, "Delete backup", (output, token) => tab.DeleteRewriteBackupAsync(action.Backup.RefName, output, token));
                 }
             }
-        }, "History edits");
+        }, "Backups");
     }
 
     private async Task ShowRewriteUndoAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, string operation)
@@ -5992,15 +6032,18 @@ public sealed partial class MainWindow : Window
 
     private async void OnRewordCommitClick(object? sender, RoutedEventArgs e)
     {
+        if (DataContext is MainWindowViewModel viewModel
+            && viewModel.ActiveTab is { } tab
+            && tab.SelectedCommit is { } commit)
+        {
+            await RewordCommitAsync(viewModel, tab, commit);
+        }
+    }
+
+    private async Task RewordCommitAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, HistoryRow commit)
+    {
         await RunUiAsync(async () =>
         {
-            if (DataContext is not MainWindowViewModel viewModel
-                || viewModel.ActiveTab is not { } tab
-                || tab.SelectedCommit is not { } commit)
-            {
-                return;
-            }
-
             if (!await EnsureRewriteReadyAsync(tab))
             {
                 return;
@@ -6042,15 +6085,18 @@ public sealed partial class MainWindow : Window
 
     private async void OnFixupCommitClick(object? sender, RoutedEventArgs e)
     {
+        if (DataContext is MainWindowViewModel viewModel
+            && viewModel.ActiveTab is { } tab
+            && tab.SelectedCommit is { } commit)
+        {
+            await FixupCommitAsync(viewModel, tab, commit);
+        }
+    }
+
+    private async Task FixupCommitAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, HistoryRow commit)
+    {
         await RunUiAsync(async () =>
         {
-            if (DataContext is not MainWindowViewModel viewModel
-                || viewModel.ActiveTab is not { } tab
-                || tab.SelectedCommit is not { } commit)
-            {
-                return;
-            }
-
             if (!await EnsureRewriteReadyAsync(tab))
             {
                 return;
@@ -6078,21 +6124,26 @@ public sealed partial class MainWindow : Window
 
     private async void OnDropCommitClick(object? sender, RoutedEventArgs e)
     {
+        if (DataContext is MainWindowViewModel viewModel
+            && viewModel.ActiveTab is { } tab
+            && tab.SelectedCommit is { } commit)
+        {
+            await DropCommitAsync(viewModel, tab, commit);
+        }
+    }
+
+    private async Task DropCommitAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, HistoryRow commit)
+    {
         await RunUiAsync(async () =>
         {
-            if (DataContext is not MainWindowViewModel viewModel
-                || viewModel.ActiveTab is not { } tab
-                || tab.SelectedCommit is not { } commit)
-            {
-                return;
-            }
-
             if (!await EnsureRewriteReadyAsync(tab))
             {
                 return;
             }
 
-            var files = tab.CommitFiles.Select(file => file.Path).ToList();
+            var files = string.Equals(tab.SelectedCommit?.Sha, commit.Sha, StringComparison.OrdinalIgnoreCase)
+                ? tab.CommitFiles.Select(file => file.Path).ToList()
+                : (await tab.Session.ReadCommitFileChangesAsync(commit.Sha)).Select(change => change.Path).ToList();
             var fileList = files.Count == 0
                 ? "No file changes"
                 : string.Join(Environment.NewLine, files.Take(20)) + (files.Count > 20 ? Environment.NewLine + "..." : string.Empty);

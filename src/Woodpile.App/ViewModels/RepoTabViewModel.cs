@@ -1945,6 +1945,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     public Task<string?> DropCommitAsync(string sha, string executablePath, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteRewriteOperationAsync(token => new RewriteOps(Session.Runner).DropAsync(RepoPath, sha, executablePath, onOutput, cancellationToken: token), cancellationToken);
 
+    public Task<RewriteEligibility> CheckRewriteEligibilityAsync(HistoryRow row, CancellationToken cancellationToken = default) =>
+        new RewriteOps(Session.Runner).CheckEligibilityAsync(RepoPath, row.Sha, cancellationToken);
+
     private async Task<string?> ExecuteRewriteOperationAsync(
         Func<CancellationToken, Task<RewriteOperationResult>> action,
         CancellationToken cancellationToken)
@@ -3659,9 +3662,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         try
         {
             await Task.Delay(EligibilityDebounceMs, token).ConfigureAwait(false);
-            var eligibility = await new RewriteOps(Session.Runner)
-                .CheckEligibilityAsync(RepoPath, row.Sha, token)
-                .ConfigureAwait(false);
+            var eligibility = await CheckRewriteEligibilityAsync(row, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
