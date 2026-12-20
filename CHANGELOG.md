@@ -6,6 +6,7 @@
 - Commit context menu has an `Edit history` submenu with `Reword…`, `Fixup into previous` and `Drop…`, and the backup list is labelled `Backups…`.
 - History rewrites keep uncommitted changes: rebase uses `--autostash` and no longer creates a stash before the operation dialog.
 - Layout options in the View menu show `Ctrl+1`, `Ctrl+2` and `Ctrl+3` instead of `Ctrl+Cancel`, `Ctrl+Backspace` and `Ctrl+Tab`.
+- Status bar controls are clickable: layout, sidebar mode and theme open a choice list, and fsmonitor and commit-graph open the Repository settings tab.
 
 ## [0.1.2] - 2026-12-20
 
