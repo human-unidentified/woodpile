@@ -801,7 +801,7 @@
                                          Margin="8,0,8,6"
                                          FontSize="{DynamicResource UiFont12}"
                                          PlaceholderText="Filter branches, tags..."
-                                         TextChanged="OnSidebarFilterChanged" />
+                                         Text="{Binding ActiveTab.SidebarFilter, Mode=TwoWay}" />
                                 <Button Classes="flat"
                                         Click="OnSidebarSectionClick"
                                         Tag="WorkingCopy"

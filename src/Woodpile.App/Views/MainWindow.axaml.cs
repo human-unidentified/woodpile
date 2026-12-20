@@ -4827,14 +4827,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnSidebarFilterChanged(object? sender, TextChangedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && sender is TextBox box)
-        {
-            tab.SetSidebarFilter(box.Text);
-        }
-    }
-
     private async void OnParentClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
