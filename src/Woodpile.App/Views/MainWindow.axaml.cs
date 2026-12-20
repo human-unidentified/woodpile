@@ -5435,8 +5435,8 @@ public sealed partial class MainWindow : Window
         }
 
         AddAction("Show changes", () => ShowStashDiffAsync(tab, entry));
-        AddCommand("Apply", (output, token) => tab.ApplyStashAsync(entry.RefName, output, token));
-        AddCommand("Pop", (output, token) => tab.PopStashAsync(entry.RefName, output, token));
+        AddCommand("Apply", (output, token) => tab.ApplyStashAsync(entry.RefName, output, token, entry.Sha));
+        AddCommand("Pop", (output, token) => tab.PopStashAsync(entry.RefName, output, token, entry.Sha));
         AddAction("Drop...", async () =>
         {
             var confirm = await new ConfirmDialog(
@@ -5446,7 +5446,7 @@ public sealed partial class MainWindow : Window
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)
             {
-                await ExecuteCommandAsync(tab, "Drop stash", (output, token) => tab.DropStashAsync(entry.RefName, output, token));
+                await ExecuteCommandAsync(tab, "Drop stash", (output, token) => tab.DropStashAsync(entry.RefName, output, token, entry.Sha));
             }
         });
         flyout.ShowAt(button, showAtPointer: showAtPointer);

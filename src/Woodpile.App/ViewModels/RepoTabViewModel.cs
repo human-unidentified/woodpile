@@ -1672,25 +1672,25 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             token => new StashOps(Session.Runner).CreateAsync(RepoPath, message, includeUntracked, token, onOutput),
             cancellationToken);
 
-    public Task<string?> ApplyStashAsync(string stashRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+    public Task<string?> ApplyStashAsync(string stashRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default, string? expectedSha = null) =>
         ExecuteAndRefreshAsync(
             async token =>
             {
-                await new StashOps(Session.Runner).ApplyAsync(RepoPath, stashRef, token, onOutput);
+                await new StashOps(Session.Runner).ApplyAsync(RepoPath, stashRef, token, onOutput, expectedSha);
             },
             cancellationToken);
 
-    public Task<string?> PopStashAsync(string stashRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+    public Task<string?> PopStashAsync(string stashRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default, string? expectedSha = null) =>
         ExecuteAndRefreshAsync(
             async token =>
             {
-                await new StashOps(Session.Runner).PopAsync(RepoPath, stashRef, token, onOutput);
+                await new StashOps(Session.Runner).PopAsync(RepoPath, stashRef, token, onOutput, expectedSha);
             },
             cancellationToken);
 
-    public Task<string?> DropStashAsync(string stashRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+    public Task<string?> DropStashAsync(string stashRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default, string? expectedSha = null) =>
         ExecuteAndRefreshAsync(
-            token => new StashOps(Session.Runner).DropAsync(RepoPath, stashRef, token, onOutput),
+            token => new StashOps(Session.Runner).DropAsync(RepoPath, stashRef, token, onOutput, expectedSha),
             cancellationToken);
 
     public Task<string?> StashBeforeRewriteAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
