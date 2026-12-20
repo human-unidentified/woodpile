@@ -5,6 +5,9 @@
 ### Added
 - Woodpile now requires Git 2.32 or later and checks the Git version at startup, in Settings and in the `status` command; startup offers to choose another Git executable if the found one is too old.
 
+### Added
+- Double-clicking or pressing Enter on a remote branch opens a Checkout dialog with a local branch name and a `Track remote branch` option; an existing local branch is checked out directly.
+
 ### Fixed
 - Sidebar tree groups collapse and expand on a single click and with Left/Right/Enter/Space; a collapsed group shows a check mark when it contains the current branch, and filtering expands all groups.
 - A command that changes refs reloads history once: the watcher skips the duplicate reload when refs did not change or a reload just ran.

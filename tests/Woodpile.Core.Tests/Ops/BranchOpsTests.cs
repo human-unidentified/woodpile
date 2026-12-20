@@ -133,4 +133,45 @@ public sealed class BranchOpsTests
             }
         }
     }
+
+    [Fact]
+    public async Task CheckoutRemoteAsLocalAsync_NoTrack_LeavesNoUpstream()
+    {
+        using var repo = new TempRepo();
+        var barePath = Directory.CreateTempSubdirectory("woodpile-branchbare-").FullName;
+        try
+        {
+            await repo.Runner.RunAsync(barePath, ["init", "--bare", "--quiet"]);
+            repo.WriteFile("file.txt", "content");
+            repo.Commit("Base commit");
+            repo.Run("remote", "add", "origin", barePath);
+            repo.Run("push", "--quiet", "origin", "main");
+            repo.Branch("feature/demo");
+            repo.Run("push", "--quiet", "origin", "feature/demo");
+            repo.Run("branch", "-D", "feature/demo");
+            repo.Run("fetch", "--quiet", "origin");
+            var operations = new BranchOps(repo.Runner);
+
+            await operations.CheckoutRemoteAsLocalAsync(repo.RepoPath, "feature-local", "origin/feature/demo", track: false);
+
+            Assert.Equal("feature-local", repo.Run("rev-parse", "--abbrev-ref", "HEAD").StandardOutput.Trim());
+            var tracked = await repo.Runner.RunAsync(
+                repo.RepoPath,
+                ["rev-parse", "--abbrev-ref", "feature-local@{u}"],
+                new GitOptions { BackgroundRead = true, ThrowOnError = false });
+            Assert.NotEqual(0, tracked.ExitCode);
+        }
+        finally
+        {
+            if (Directory.Exists(barePath))
+            {
+                foreach (var file in Directory.EnumerateFiles(barePath, "*", SearchOption.AllDirectories))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
+
+                Directory.Delete(barePath, recursive: true);
+            }
+        }
+    }
 }

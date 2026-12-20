@@ -2942,7 +2942,7 @@ public sealed partial class MainWindow : Window
                 {
                     if (IsWithin(current, RemoteBranchesList))
                     {
-                        await CheckoutRemoteBranchWithPromptAsync(tab, enterRefLeaf.Name);
+                        await CheckoutRemoteBranchWithDialogAsync(tab, enterRefLeaf.Name);
                     }
                     else if (IsWithin(current, TagsList) && !string.IsNullOrEmpty(enterRefLeaf.Sha))
                     {
@@ -6352,7 +6352,7 @@ public sealed partial class MainWindow : Window
             flyout.Items.Add(menuItem);
         }
 
-        AddAction("Checkout as local branch...", () => CheckoutRemoteBranchWithPromptAsync(tab, remoteBranchName));
+        AddAction("Checkout as local branch...", () => CheckoutRemoteBranchWithDialogAsync(tab, remoteBranchName));
         AddAction(
             $"Merge into {currentBranch}...",
             () => ConfirmAndMergeBranchAsync(tab, remoteBranchName));
@@ -6372,21 +6372,52 @@ public sealed partial class MainWindow : Window
         flyout.ShowAt(anchor, showAtPointer: showAtPointer);
     }
 
-    private async Task CheckoutRemoteBranchWithPromptAsync(RepoTabViewModel tab, string remoteBranchName)
+    private async void OnRemoteBranchDoubleTapped(object? sender, TappedEventArgs e)
     {
-        var localName = await new TextPromptDialog(
-            "Checkout remote branch",
-            $"Local branch name for '{remoteBranchName}':",
-            GetShortRemoteBranchName(remoteBranchName)).ShowDialog<string?>(this);
-        if (string.IsNullOrWhiteSpace(localName))
+        await RunUiAsync(async () =>
         {
+            if (sender is not Control { DataContext: SidebarRefItem { IsGroup: false } item }
+                || string.IsNullOrEmpty(item.Name)
+                || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+            {
+                return;
+            }
+
+            e.Handled = true;
+            await CheckoutRemoteBranchWithDialogAsync(tab, item.Name);
+        }, "Checkout remote branch");
+    }
+
+    private async Task CheckoutRemoteBranchWithDialogAsync(RepoTabViewModel tab, string remoteBranchName)
+    {
+        var localBranches = await tab.GetLocalBranchNamesAsync();
+        var result = await new CheckoutRemoteDialog(
+            remoteBranchName,
+            GetShortRemoteBranchName(remoteBranchName),
+            localBranches).ShowDialog<CheckoutRemoteDialogResult?>(this);
+        if (result is null || string.IsNullOrWhiteSpace(result.LocalBranchName))
+        {
+            return;
+        }
+
+        if (result.CheckoutExisting && DataContext is MainWindowViewModel viewModel)
+        {
+            await ExecuteCommandAsync(
+                tab,
+                "Checkout remote branch",
+                (_, token) => viewModel.CheckoutBranchAsync(tab, result.LocalBranchName, token));
             return;
         }
 
         await ExecuteCommandAsync(
             tab,
             "Checkout remote branch",
-            (output, token) => tab.CheckoutRemoteAsLocalAsync(localName, remoteBranchName, output, token));
+            (output, token) => tab.CheckoutRemoteAsLocalAsync(
+                result.LocalBranchName,
+                remoteBranchName,
+                output,
+                result.Track,
+                token));
     }
 
     private async Task DeleteRemoteBranchWithConfirmationAsync(RepoTabViewModel tab, string remoteBranchName)
