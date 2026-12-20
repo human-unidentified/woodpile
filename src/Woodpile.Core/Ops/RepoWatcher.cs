@@ -118,12 +118,7 @@ public sealed class RepoWatcher : IDisposable
             return true;
         }
 
-        if (normalized.StartsWith(Path.Combine(_repoPath, ".worktrees") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        return normalized.EndsWith(".lock", StringComparison.OrdinalIgnoreCase);
+        return normalized.StartsWith(Path.Combine(_repoPath, ".worktrees") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
     private void OnGitChanged(object sender, FileSystemEventArgs e)

@@ -51,4 +51,23 @@ public sealed class RepoWatcherTests
         Assert.True(kind.HasFlag(RepoChangeKind.Refs));
         Assert.True(kind.HasFlag(RepoChangeKind.Status));
     }
+
+    [Fact]
+    public async Task LockFileInWorkingTree_RaisesStatusEvent()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base");
+        using var watcher = new RepoWatcher(repo.RepoPath, Path.Combine(repo.RepoPath, ".git"));
+        var changed = new TaskCompletionSource<RepoChangeKind>(TaskCreationOptions.RunContinuationsAsynchronously);
+        watcher.Changed += (_, kind) => changed.TrySetResult(kind);
+
+        await Task.Delay(100);
+        repo.WriteFile("yarn.lock", "lock");
+
+        var completed = await Task.WhenAny(changed.Task, Task.Delay(4000));
+        Assert.Same(changed.Task, completed);
+        Assert.True(changed.Task.IsCompletedSuccessfully);
+        Assert.Equal(RepoChangeKind.Status, await changed.Task);
+    }
 }
