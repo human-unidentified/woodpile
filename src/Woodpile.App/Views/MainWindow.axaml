@@ -195,11 +195,14 @@
                 <Separator />
                 <MenuItem Header="_Changes" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
                 <MenuItem Header="_History" IsEnabled="{Binding CanRunCommands}" Click="OnShowHistoryClick" />
+                <MenuItem Header="_Find in history" InputGesture="Ctrl+F" IsEnabled="{Binding CanRunCommands}" Click="OnFindInHistoryClick" />
                 <Separator />
                 <MenuItem Header="Co_mmand log" Click="OnToggleCommandLogClick" />
                 <MenuItem Header="_Refresh" InputGesture="F5" IsEnabled="{Binding CanRunCommands}" Click="OnRefreshClick" />
             </MenuItem>
             <MenuItem Header="_Repository">
+                <MenuItem Header="S_witch branch…" InputGesture="Ctrl+Shift+B" IsEnabled="{Binding CanRunCommands}" Click="OnSwitchBranchClick" />
+                <Separator />
                 <MenuItem Header="_Fetch…" IsEnabled="{Binding CanRunCommands}" Click="OnFetchClick" />
                 <MenuItem Header="_Pull…" IsEnabled="{Binding CanRunCommands}" Click="OnPullClick" />
                 <MenuItem Header="P_ush…" IsEnabled="{Binding CanRunCommands}" Click="OnPushClick" />
@@ -209,7 +212,7 @@
                 <MenuItem Header="{Binding OpenInFolderMenuHeader}" IsEnabled="{Binding CanRunCommands}" Click="OnOpenExplorerClick" />
             </MenuItem>
             <MenuItem Header="_Actions">
-                <MenuItem Header="_Commit…" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
+                <MenuItem Header="_Commit…" InputGesture="Ctrl+Enter" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
                 <MenuItem Header="_Discard…" IsEnabled="{Binding CanRunCommands}" Click="OnDiscardToolbarClick" />
                 <Separator />
                 <MenuItem Header="New _branch…" IsEnabled="{Binding CanRunCommands}" Click="OnCreateBranchClick" />
@@ -366,7 +369,7 @@
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <Panel HorizontalAlignment="Center">
                                     <controls:StrokeIcon Data="{StaticResource IconCommit}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
-                                    <Border IsVisible="{Binding ActiveTab.HasChanges}"
+                                    <Border IsVisible="{Binding HasChangesBadge}"
                                             Background="{DynamicResource WoodpileAccentBrush}"
                                             CornerRadius="8"
                                             Padding="4,0"
@@ -387,7 +390,7 @@
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <Panel HorizontalAlignment="Center">
                                     <controls:StrokeIcon Data="{StaticResource IconPull}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
-                                    <Border IsVisible="{Binding ActiveTab.HasBehind}"
+                                    <Border IsVisible="{Binding HasBehindBadge}"
                                             Background="{DynamicResource WoodpileAccentBrush}"
                                             CornerRadius="8"
                                             Padding="4,0"
@@ -408,7 +411,7 @@
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <Panel HorizontalAlignment="Center">
                                     <controls:StrokeIcon Data="{StaticResource IconPush}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
-                                    <Border IsVisible="{Binding ActiveTab.HasAhead}"
+                                    <Border IsVisible="{Binding HasAheadBadge}"
                                             Background="{DynamicResource WoodpileAccentBrush}"
                                             CornerRadius="8"
                                             Padding="4,0"

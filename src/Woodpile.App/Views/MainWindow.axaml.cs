@@ -4826,9 +4826,9 @@ public sealed partial class MainWindow : Window
         }
 
         var flyout = new MenuFlyout();
-        void AddAction(string header, Func<Task> action)
+        void AddAction(string header, Func<Task> action, bool isEnabled = true)
         {
-            var item = new MenuItem { Header = header };
+            var item = new MenuItem { Header = header, IsEnabled = isEnabled };
             item.Click += async (_, _) => await RunUiAsync(action, header);
             flyout.Items.Add(item);
         }
@@ -4864,7 +4864,7 @@ public sealed partial class MainWindow : Window
                 tab,
                 "Checkout detached",
                 (output, token) => tab.CheckoutDetachedAsync(commit.Sha, output, token));
-        });
+        }, isEnabled: !commit.IsHead);
         AddAction("Cherry-pick", async () =>
         {
             var ok = await new ConfirmDialog(
@@ -4877,7 +4877,7 @@ public sealed partial class MainWindow : Window
             }
 
             await ExecuteCommandAsync(tab, "Cherry-pick", (_, token) => tab.CherryPickAsync(commit.Sha, null, token));
-        });
+        }, isEnabled: !commit.IsHead);
         AddAction("Revert", async () =>
         {
             var ok = await new ConfirmDialog(
@@ -5451,6 +5451,20 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnFindInHistoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        {
+            tab.IsChangesView = false;
+            tab.CloseFileHistory();
+        }
+
+        SearchBox.Focus();
+        SearchBox.SelectAll();
+    }
+
+    private void OnSwitchBranchClick(object? sender, RoutedEventArgs e) => ShowBranchPicker(BranchButton);
+
     private void OnAmendLastCommitClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
@@ -5787,12 +5801,13 @@ public sealed partial class MainWindow : Window
         else
         {
             title = "Discard changes";
+            var discardCount = items.Count(item => item.Status != '?');
             var untrackedNote = untrackedFileCount > 0
-                ? $" {untrackedFileCount} untracked {(untrackedFileCount == 1 ? "file" : "files")} will be moved to the {trashName}."
+                ? $" {(untrackedFileCount == 1 ? "1 untracked file is kept." : $"{untrackedFileCount} untracked files are kept.")}"
                 : string.Empty;
-            message = items.Count == 1
+            message = items.Count == 1 && untrackedFileCount == 0
                 ? $"Discard changes to '{items[0].Path}'? This cannot be undone."
-                : $"Discard changes to {items.Count} selected files?{untrackedNote} This cannot be undone.";
+                : $"Discard changes to {discardCount} changed {(discardCount == 1 ? "file" : "files")}?{untrackedNote} This cannot be undone.";
             confirmText = "Discard";
         }
 

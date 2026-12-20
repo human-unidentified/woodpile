@@ -169,13 +169,19 @@ public sealed class SettingsDialog : DialogBase
             ("Diff font", diffFontRow),
             ("Default layout", _layoutBox),
             ("Sidebar mode", _sidebarModeBox));
+        var repositoryPath = new TextBlock
+        {
+            Text = hasRepository ? activeRepoPath! : "No active repository.",
+            Foreground = ResourceBrush("WpMutedBrush"),
+            TextTrimming = Avalonia.Media.TextTrimming.PrefixCharacterEllipsis,
+        };
+        if (hasRepository)
+        {
+            ToolTip.SetTip(repositoryPath, activeRepoPath!);
+        }
+
         var repository = Panel(
-            ("Repository", new TextBlock
-            {
-                Text = hasRepository ? activeRepoPath! : "No active repository.",
-                Foreground = ResourceBrush("WpMutedBrush"),
-                TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-            }),
+            ("Repository", repositoryPath),
             ("Base branch", _baseBranchBox),
             ("Pull behavior", _pullBehaviorBox),
             (string.Empty, _ignoreDirtySubmodulesBox));

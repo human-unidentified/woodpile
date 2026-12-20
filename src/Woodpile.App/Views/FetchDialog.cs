@@ -16,7 +16,7 @@ public sealed class FetchDialog : DialogBase
         var allRemotesBox = new CheckBox { Content = "Fetch from all remotes", IsChecked = fetchAllRemotes };
         var pruneBox = new CheckBox { Content = "Prune tracking branches no longer present on remote(s)", IsChecked = prune };
         var allTagsBox = new CheckBox { Content = "Fetch all tags", IsChecked = fetchAllTags };
-        var forceTagsBox = new CheckBox { Content = "Overwrite Local Tags (--force)", IsChecked = forceTags };
+        var forceTagsBox = new CheckBox { Content = "Overwrite local tags (--force)", IsChecked = forceTags };
 
         SetBody(new StackPanel
         {
