@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using Woodpile.Core.Infra;
 
 namespace Woodpile.App;
@@ -65,19 +66,20 @@ public sealed class PlatformShell : IPlatformShell
     public void OpenInEditor(string? command, string path)
     {
         var fullPath = NormalizePath(path);
-        var executable = string.IsNullOrWhiteSpace(command) ? "code" : command.Trim();
+        var parsed = ParseCommand(command, "code");
         var workingDirectory = Directory.Exists(fullPath)
             ? fullPath
             : Path.GetDirectoryName(fullPath) ?? Environment.CurrentDirectory;
-        StartShell(executable, [fullPath], workingDirectory);
+        StartShell(parsed.FileName, [.. parsed.Arguments, fullPath], workingDirectory);
     }
 
     public void OpenTerminal(string path, string? command = null)
     {
         var fullPath = NormalizePath(path);
-        if (!string.IsNullOrWhiteSpace(command))
+        var parsed = ParseCommand(command, string.Empty);
+        if (parsed.FileName.Length > 0)
         {
-            StartShell(command.Trim(), [fullPath], fullPath);
+            StartShell(parsed.FileName, [.. parsed.Arguments, fullPath], fullPath);
             return;
         }
 
@@ -225,6 +227,135 @@ public sealed class PlatformShell : IPlatformShell
         }
 
         return Path.GetFullPath(path);
+    }
+
+    private static (string FileName, IReadOnlyList<string> Arguments) ParseCommand(string? command, string fallbackFileName)
+    {
+        var tokens = SplitCommandLine(command);
+        if (tokens.Count == 0 || string.IsNullOrWhiteSpace(tokens[0]))
+        {
+            return (fallbackFileName, []);
+        }
+
+        return (tokens[0], tokens.GetRange(1, tokens.Count - 1));
+    }
+
+    private static List<string> SplitCommandLine(string? command)
+    {
+        var tokens = new List<string>();
+        if (string.IsNullOrEmpty(command))
+        {
+            return tokens;
+        }
+
+        var token = new StringBuilder();
+        var hasToken = false;
+        var inSingleQuotes = false;
+        var inDoubleQuotes = false;
+        for (var i = 0; i < command.Length; i++)
+        {
+            var ch = command[i];
+            if (inSingleQuotes)
+            {
+                if (ch == '\'')
+                {
+                    inSingleQuotes = false;
+                }
+                else
+                {
+                    token.Append(ch);
+                }
+
+                continue;
+            }
+
+            if (inDoubleQuotes)
+            {
+                if (ch == '"')
+                {
+                    inDoubleQuotes = false;
+                    continue;
+                }
+
+                if (ch == '\\')
+                {
+                    var start = i;
+                    while (i + 1 < command.Length && command[i + 1] == '\\')
+                    {
+                        i++;
+                    }
+
+                    var count = i - start + 1;
+                    if (i + 1 < command.Length && command[i + 1] == '"')
+                    {
+                        token.Append('\\', count / 2);
+                        if (count % 2 == 1)
+                        {
+                            token.Append('"');
+                        }
+                        else
+                        {
+                            inDoubleQuotes = false;
+                        }
+
+                        i++;
+                    }
+                    else
+                    {
+                        token.Append('\\', count);
+                    }
+
+                    continue;
+                }
+
+                token.Append(ch);
+                continue;
+            }
+
+            if (ch == '"')
+            {
+                inDoubleQuotes = true;
+                hasToken = true;
+                continue;
+            }
+
+            if (ch == '\'')
+            {
+                inSingleQuotes = true;
+                hasToken = true;
+                continue;
+            }
+
+            if (char.IsWhiteSpace(ch))
+            {
+                if (hasToken)
+                {
+                    tokens.Add(token.ToString());
+                    token.Clear();
+                    hasToken = false;
+                }
+
+                continue;
+            }
+
+            if (ch == '\\' && i + 1 < command.Length && (command[i + 1] == '"' || char.IsWhiteSpace(command[i + 1])))
+            {
+                token.Append(command[i + 1]);
+                hasToken = true;
+                i++;
+                continue;
+            }
+
+            token.Append(ch);
+            hasToken = true;
+        }
+
+        if (hasToken)
+        {
+            tokens.Add(token.ToString());
+        }
+
+        return tokens;
     }
 
     private static void StartShell(string fileName, IReadOnlyList<string> arguments, string workingDirectory)
