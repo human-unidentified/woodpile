@@ -170,32 +170,32 @@
                     <MenuItem Header="Dark" Tag="Dark" ToggleType="Radio" GroupName="ViewTheme" IsChecked="{Binding IsThemeDark, Mode=OneWay}" Click="OnMenuThemeClick" />
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="Changes" IsEnabled="{Binding HasActiveTab}" Click="OnShowChangesClick" />
-                <MenuItem Header="History" IsEnabled="{Binding HasActiveTab}" Click="OnShowHistoryClick" />
+                <MenuItem Header="Changes" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
+                <MenuItem Header="History" IsEnabled="{Binding CanRunCommands}" Click="OnShowHistoryClick" />
                 <Separator />
                 <MenuItem Header="Command log" Click="OnToggleCommandLogClick" />
-                <MenuItem Header="Refresh" InputGesture="F5" IsEnabled="{Binding HasActiveTab}" Click="OnRefreshClick" />
+                <MenuItem Header="Refresh" InputGesture="F5" IsEnabled="{Binding CanRunCommands}" Click="OnRefreshClick" />
             </MenuItem>
             <MenuItem Header="Repository">
-                <MenuItem Header="Fetch…" IsEnabled="{Binding HasActiveTab}" Click="OnFetchClick" />
-                <MenuItem Header="Pull…" IsEnabled="{Binding HasActiveTab}" Click="OnPullClick" />
-                <MenuItem Header="Push…" IsEnabled="{Binding HasActiveTab}" Click="OnPushClick" />
+                <MenuItem Header="Fetch…" IsEnabled="{Binding CanRunCommands}" Click="OnFetchClick" />
+                <MenuItem Header="Pull…" IsEnabled="{Binding CanRunCommands}" Click="OnPullClick" />
+                <MenuItem Header="Push…" IsEnabled="{Binding CanRunCommands}" Click="OnPushClick" />
                 <Separator />
-                <MenuItem Header="Open remote in browser" IsEnabled="{Binding HasActiveTab}" Click="OnRemoteClick" />
-                <MenuItem Header="Open in terminal" IsEnabled="{Binding HasActiveTab}" Click="OnOpenTerminalClick" />
-                <MenuItem Header="Open in Explorer" IsEnabled="{Binding HasActiveTab}" Click="OnOpenExplorerClick" />
+                <MenuItem Header="Open remote in browser" IsEnabled="{Binding CanRunCommands}" Click="OnRemoteClick" />
+                <MenuItem Header="Open in terminal" IsEnabled="{Binding CanRunCommands}" Click="OnOpenTerminalClick" />
+                <MenuItem Header="Open in Explorer" IsEnabled="{Binding CanRunCommands}" Click="OnOpenExplorerClick" />
             </MenuItem>
             <MenuItem Header="Actions">
-                <MenuItem Header="Commit…" IsEnabled="{Binding HasActiveTab}" Click="OnShowChangesClick" />
-                <MenuItem Header="Discard…" IsEnabled="{Binding HasActiveTab}" Click="OnDiscardToolbarClick" />
+                <MenuItem Header="Commit…" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
+                <MenuItem Header="Discard…" IsEnabled="{Binding CanRunCommands}" Click="OnDiscardToolbarClick" />
                 <Separator />
-                <MenuItem Header="New branch…" IsEnabled="{Binding HasActiveTab}" Click="OnCreateBranchClick" />
-                <MenuItem Header="Merge…" IsEnabled="{Binding HasActiveTab}" Click="OnMergeClick" />
-                <MenuItem Header="Stash…" IsEnabled="{Binding HasActiveTab}" Click="OnStashClick" />
-                <MenuItem Header="New tag…" IsEnabled="{Binding HasActiveTab}" Click="OnCreateTagClick" />
-                <MenuItem Header="New worktree…" IsEnabled="{Binding HasActiveTab}" Click="OnCreateWorktreeClick" />
+                <MenuItem Header="New branch…" IsEnabled="{Binding CanRunCommands}" Click="OnCreateBranchClick" />
+                <MenuItem Header="Merge…" IsEnabled="{Binding CanRunCommands}" Click="OnMergeClick" />
+                <MenuItem Header="Stash…" IsEnabled="{Binding CanRunCommands}" Click="OnStashClick" />
+                <MenuItem Header="New tag…" IsEnabled="{Binding CanRunCommands}" Click="OnCreateTagClick" />
+                <MenuItem Header="New worktree…" IsEnabled="{Binding CanRunCommands}" Click="OnCreateWorktreeClick" />
                 <Separator />
-                <MenuItem Header="History edits…" IsEnabled="{Binding HasActiveTab}" Click="OnHistoryEditsClick" />
+                <MenuItem Header="History edits…" IsEnabled="{Binding CanRunCommands}" Click="OnHistoryEditsClick" />
             </MenuItem>
             <MenuItem Header="Help">
                 <MenuItem Header="Keyboard shortcuts" Click="OnKeyboardShortcutsClick" />
@@ -270,6 +270,26 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:RepoTabViewModel">
                             <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Border Width="14"
+                                        Height="14"
+                                        VerticalAlignment="Center"
+                                        IsVisible="{Binding Progress.IsRunning}"
+                                        Classes="tabSpinner"
+                                        Classes.running="{Binding Progress.IsRunning}"
+                                        RenderTransformOrigin="0.5,0.5">
+                                    <Border.RenderTransform>
+                                        <RotateTransform />
+                                    </Border.RenderTransform>
+                                    <controls:StrokeIcon Data="{StaticResource IconSpinner}"
+                                                         Size="14"
+                                                         StrokeThickness="1.6"
+                                                         Foreground="{DynamicResource WoodpileAccentTextBrush}" />
+                                </Border>
+                                <Ellipse Width="8"
+                                         Height="8"
+                                         Fill="{DynamicResource WpDangerBrush}"
+                                         IsVisible="{Binding Progress.HasPendingError}"
+                                         VerticalAlignment="Center" />
                                 <controls:StrokeIcon Data="{StaticResource IconFolder}"
                                                      Size="14"
                                                      IsVisible="{Binding IsWorktree}"
@@ -307,7 +327,7 @@
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="16">
                     <StackPanel Orientation="Horizontal" Spacing="2">
-                        <Button Classes="tbig" Click="OnShowChangesClick" ToolTip.Tip="Show changes">
+                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" ToolTip.Tip="Show changes">
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <Panel HorizontalAlignment="Center">
                                     <controls:StrokeIcon Data="{StaticResource IconCommit}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
@@ -328,7 +348,7 @@
                                 <TextBlock Text="Commit" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="tbig" Click="OnPullClick" ToolTip.Tip="Pull from remote">
+                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnPullClick" ToolTip.Tip="Pull from remote">
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <Panel HorizontalAlignment="Center">
                                     <controls:StrokeIcon Data="{StaticResource IconPull}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
@@ -349,7 +369,7 @@
                                 <TextBlock Text="Pull" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="tbig" Click="OnPushClick" ToolTip.Tip="Push to remote">
+                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnPushClick" ToolTip.Tip="Push to remote">
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <Panel HorizontalAlignment="Center">
                                     <controls:StrokeIcon Data="{StaticResource IconPush}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
@@ -370,7 +390,7 @@
                                 <TextBlock Text="Push" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="tbig" Click="OnFetchClick" ToolTip.Tip="Fetch from remote">
+                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnFetchClick" ToolTip.Tip="Fetch from remote">
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <controls:StrokeIcon Data="{StaticResource IconFetch}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="Fetch" HorizontalAlignment="Center" />
@@ -378,25 +398,25 @@
                         </Button>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="2">
-                        <Button Classes="tbig" Click="OnCreateBranchClick" ToolTip.Tip="Create a new branch">
+                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnCreateBranchClick" ToolTip.Tip="Create a new branch">
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <controls:StrokeIcon Data="{StaticResource IconBranch}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="Branch" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="tbig" Click="OnMergeClick" ToolTip.Tip="Merge a branch">
+                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnMergeClick" ToolTip.Tip="Merge a branch">
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <controls:StrokeIcon Data="{StaticResource IconMerge}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="Merge" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="tbig" Click="OnStashClick" ToolTip.Tip="Stash changes">
+                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnStashClick" ToolTip.Tip="Stash changes">
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <controls:StrokeIcon Data="{StaticResource IconStash}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="Stash" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="tbig" Click="OnCreateWorktreeClick" ToolTip.Tip="Create a new worktree">
+                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnCreateWorktreeClick" ToolTip.Tip="Create a new worktree">
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <controls:StrokeIcon Data="{StaticResource IconWorktreeAdd}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="Worktree" HorizontalAlignment="Center" />
@@ -404,13 +424,13 @@
                         </Button>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="2">
-                        <Button Classes="tbig" Click="OnDiscardToolbarClick" ToolTip.Tip="Discard changes">
+                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnDiscardToolbarClick" ToolTip.Tip="Discard changes">
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <controls:StrokeIcon Data="{StaticResource IconDiscard}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="Discard" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="tbig" Click="OnCreateTagClick" ToolTip.Tip="Create a tag">
+                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnCreateTagClick" ToolTip.Tip="Create a tag">
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <controls:StrokeIcon Data="{StaticResource IconTag}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="Tag" HorizontalAlignment="Center" />
@@ -419,19 +439,19 @@
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
-                    <Button Classes="tbig" Click="OnRemoteClick" ToolTip.Tip="Open remote repository in browser">
+                    <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnRemoteClick" ToolTip.Tip="Open remote repository in browser">
                         <StackPanel Spacing="2" HorizontalAlignment="Center">
                             <controls:StrokeIcon Data="{StaticResource IconGlobe}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                             <TextBlock Text="Remote" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Classes="tbig" Click="OnOpenTerminalClick" ToolTip.Tip="Open repository in terminal">
+                    <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnOpenTerminalClick" ToolTip.Tip="Open repository in terminal">
                         <StackPanel Spacing="2" HorizontalAlignment="Center">
                             <controls:StrokeIcon Data="{StaticResource IconTerminal}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                             <TextBlock Text="Terminal" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Classes="tbig" Click="OnOpenExplorerClick" ToolTip.Tip="Open repository folder">
+                    <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnOpenExplorerClick" ToolTip.Tip="Open repository folder">
                         <StackPanel Spacing="2" HorizontalAlignment="Center">
                             <controls:StrokeIcon Data="{StaticResource IconFolder}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                             <TextBlock Text="Explorer" HorizontalAlignment="Center" />
@@ -561,6 +581,7 @@
                     Padding="10,6"
                     Background="{DynamicResource WpPaneBrush}"
                     IsVisible="{Binding HasActiveTab}"
+                    IsEnabled="{Binding !ActiveTab.Progress.IsVisible}"
                     BorderBrush="{DynamicResource WpBorderBrush}"
                     BorderThickness="0,0,0,1">
                 <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
@@ -649,7 +670,10 @@
             <Grid Grid.Row="1">
 
                 <!-- Workspace -->
-                <Grid x:Name="WorkspaceGrid" ColumnDefinitions="260,Auto,*" IsVisible="{Binding HasActiveTab}">
+                <Grid x:Name="WorkspaceGrid"
+                      ColumnDefinitions="260,Auto,*"
+                      IsVisible="{Binding HasActiveTab}"
+                      IsEnabled="{Binding !ActiveTab.Progress.IsVisible}">
                     <Border x:Name="SidebarHoverEdge"
                             Grid.Column="0"
                             Width="6"
