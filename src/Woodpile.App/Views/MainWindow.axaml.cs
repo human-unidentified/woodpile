@@ -3952,7 +3952,7 @@ public sealed partial class MainWindow : Window
             }
 
             var name = branch.Name;
-            entries.Add(new BranchPickEntry(branch.Label.Trim(), async () =>
+            entries.Add(new BranchPickEntry(name, async () =>
                 await ExecuteCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, name, token))));
         }
 
@@ -3964,7 +3964,8 @@ public sealed partial class MainWindow : Window
             }
 
             var sha = remote.Sha;
-            entries.Add(new BranchPickEntry($"Remote: {remote.Label.Trim()}", async () => await tab.SelectCommitByShaAsync(sha)));
+            var name = string.IsNullOrEmpty(remote.Name) ? remote.Label.Trim() : remote.Name;
+            entries.Add(new BranchPickEntry($"Remote: {name}", async () => await tab.SelectCommitByShaAsync(sha)));
         }
 
         entries.Add(new BranchPickEntry("New branch...", async () => await OpenCreateBranchDialogAsync(viewModel, tab)));
