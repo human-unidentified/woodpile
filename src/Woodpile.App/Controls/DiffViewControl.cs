@@ -318,7 +318,7 @@ public sealed class DiffViewControl : Decorator
                         _textCache.Clear();
                     }
 
-                    var bodyBrush = line.Kind == DiffLineKind.HunkHeader ? muted : foreground;
+                    var bodyBrush = line.Kind is DiffLineKind.HunkHeader or DiffLineKind.Message ? muted : foreground;
                     texts = new CachedLineTexts(
                         line.OldNo is { } oldNumber ? CreateText(oldNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
                         line.NewNo is { } newNumber ? CreateText(newNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
@@ -328,6 +328,13 @@ public sealed class DiffViewControl : Decorator
 
                 var textY = y + ((_rowHeight - _textHeight) / 2);
                 var headerTextRight = width;
+
+                if (line.Kind == DiffLineKind.Message)
+                {
+                    var messageX = Math.Max(0, (width - texts.Body.Width) / 2);
+                    context.DrawText(texts.Body, new Point(messageX, textY));
+                    continue;
+                }
 
                 if (line.Kind == DiffLineKind.HunkHeader)
                 {
@@ -466,6 +473,15 @@ public sealed class DiffViewControl : Decorator
                         context.DrawText(headerText, new Point(leftTextLeft, headerTextY));
                     }
 
+                    continue;
+                }
+
+                if (row.Left?.Kind == DiffLineKind.Message)
+                {
+                    var messageText = CreateText(row.Left.Text, muted);
+                    var messageX = Math.Max(0, (width - messageText.Width) / 2);
+                    var messageY = y + ((_rowHeight - messageText.Height) / 2);
+                    context.DrawText(messageText, new Point(messageX, messageY));
                     continue;
                 }
 

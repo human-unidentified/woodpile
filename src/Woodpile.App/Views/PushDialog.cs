@@ -45,7 +45,7 @@ public sealed class PushDialog : DialogBase
             e.Handled = true;
         };
         var remoteBranchBox = new TextBox { Text = remoteBranch };
-        var trackCheck = new CheckBox { IsChecked = track, Padding = new Thickness(0), MinHeight = 0 };
+        var trackCheck = new CheckBox { IsChecked = track, Padding = new Thickness(0), MinHeight = 0, Margin = new Thickness(8, 0, 0, 0) };
         var selectAllCheck = new CheckBox { Content = "Select All", IsChecked = true };
         selectAllCheck.IsCheckedChanged += (_, _) => pushCheck.IsChecked = selectAllCheck.IsChecked == true;
 

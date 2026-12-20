@@ -6,4 +6,5 @@ public enum DiffLineKind
     Added,
     Removed,
     HunkHeader,
+    Message,
 }

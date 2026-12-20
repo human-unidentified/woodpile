@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -483,7 +484,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
     private void UpdateCommitState()
     {
-        CommitButtonText = $"Commit ({StagedChanges.Count})";
+        CommitButtonText = Amend
+            ? StagedChanges.Count > 0 ? "Amend" : "Amend message"
+            : $"Commit ({StagedChanges.Count})";
         CanCommit = (StagedChanges.Count > 0 || Amend) && !string.IsNullOrWhiteSpace(CommitMessage);
     }
 
@@ -1009,10 +1012,11 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         Ahead = status.Ahead;
         Behind = status.Behind;
         _repoState = status.State;
-        ChangesCount = status.Changes.Count;
-        ChangesSummary = status.Changes.Count == 1
+        var changedFileCount = CountChangedFiles(status.Changes);
+        ChangesCount = changedFileCount;
+        ChangesSummary = changedFileCount == 1
             ? "1 changed file"
-            : $"{status.Changes.Count} changed files";
+            : $"{changedFileCount} changed files";
 
         var selectedPath = SelectedChange?.Path;
         IsApplyingStatus = true;
@@ -1147,7 +1151,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var changesCount = status.Changes.Count;
+        var changesCount = CountChangedFiles(status.Changes);
         item.ChangesCount = changesCount;
         item.ChangesText = FormatChangesCount(changesCount);
         if (_worktreeMonitors.TryGetValue(path, out var monitor))
@@ -1503,7 +1507,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             var isCurrent = PathsEqual(path, RepoPath);
             var pathExists = Directory.Exists(path);
             var effectiveStatus = isCurrent ? _lastStatus ?? currentStatus : currentStatus;
-            var changesCount = pathExists ? effectiveStatus.Changes.Count : 0;
+            var changesCount = pathExists ? CountChangedFiles(effectiveStatus.Changes) : 0;
             IReadOnlyList<FileChange> changes = pathExists ? effectiveStatus.Changes : [];
             var monitor = pathExists ? GetOrCreateWorktreeMonitor(path) : null;
             if (!isCurrent && monitor is not null)
@@ -1525,7 +1529,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                             return;
                         }
 
-                        changesCount = status.Changes.Count;
+                        changesCount = CountChangedFiles(status.Changes);
                         changes = status.Changes;
                         monitor.LastChangesCount = changesCount;
                         monitor.LastStatusUtc = DateTime.UtcNow;
@@ -1819,7 +1823,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         {
             var operations = new WorktreeOps(Session.Runner);
             var status = await operations.ReadStatusAsync(path);
-            monitor.LastChangesCount = status.Changes.Count;
+            var changedFileCount = CountChangedFiles(status.Changes);
+            monitor.LastChangesCount = changedFileCount;
             monitor.LastStatusUtc = DateTime.UtcNow;
             if (monitor.LastActivity is null)
             {
@@ -1828,8 +1833,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
             if (_worktreeItemsByPath.TryGetValue(path, out var item))
             {
-                item.ChangesCount = status.Changes.Count;
-                item.ChangesText = FormatChangesCount(status.Changes.Count);
+                item.ChangesCount = changedFileCount;
+                item.ChangesText = FormatChangesCount(changedFileCount);
                 UpdateWorktreeActivityDisplay(item, monitor);
             }
         }
@@ -1890,6 +1895,17 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         1 => "1 change",
         _ => $"{count} changes",
     };
+
+    private static int CountChangedFiles(IReadOnlyList<FileChange> changes)
+    {
+        var paths = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var change in changes)
+        {
+            paths.Add(change.Path);
+        }
+
+        return paths.Count;
+    }
 
     private static string FolderName(string path)
     {
@@ -2317,8 +2333,11 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
             if (diffFile.IsBinary)
             {
-                ChangesDiffHeader = $"{change.DisplayPath} (binary file)";
-                ChangesDiffLines = [];
+                ChangesDiffHeader = change.DisplayPath;
+                ChangesDiffLines =
+                [
+                    new DiffLine(DiffLineKind.Message, null, null, await FormatWorkingBinaryMessageAsync(change, diffFile, token)),
+                ];
                 return;
             }
 
@@ -2397,8 +2416,11 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         var bytes = await File.ReadAllBytesAsync(fullPath, token);
         if (bytes.AsSpan().IndexOf((byte)0) >= 0)
         {
-            ChangesDiffHeader = $"{path} (binary file)";
-            ChangesDiffLines = [];
+            ChangesDiffHeader = path;
+            ChangesDiffLines =
+            [
+                new DiffLine(DiffLineKind.Message, null, null, FormatBinarySize(info.Length)),
+            ];
             return;
         }
 
@@ -2426,6 +2448,101 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         {
             SelectedWorkingDiffLinesCount = WorkingDiffChangedLines.Count(line => line.IsSelected);
         }
+    }
+
+    private async Task<string> FormatWorkingBinaryMessageAsync(
+        FileChangeItem change,
+        DiffFile diffFile,
+        CancellationToken cancellationToken)
+    {
+        long? size = null;
+        var newPath = diffFile.NewPath.Length > 0 ? diffFile.NewPath : change.Path;
+        var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : change.OldPath ?? change.Path;
+        if (change.IsStaged)
+        {
+            size = await TryReadBlobSizeAsync($":{newPath}", cancellationToken);
+            if (size is null && diffFile.IsDeletedFile)
+            {
+                size = await TryReadBlobSizeAsync($"HEAD:{oldPath}", cancellationToken);
+            }
+        }
+        else
+        {
+            var fullPath = ToFullPath(change.Path);
+            if (File.Exists(fullPath))
+            {
+                size = new FileInfo(fullPath).Length;
+            }
+            else if (change.Status == 'D')
+            {
+                size = await TryReadBlobSizeAsync($":{oldPath}", cancellationToken);
+            }
+        }
+
+        return FormatBinarySize(size);
+    }
+
+    private async Task<string> FormatCommitBinaryMessageAsync(
+        string sha,
+        string? comparisonFrom,
+        string? comparisonTo,
+        CommitFileItem file,
+        DiffFile diffFile,
+        CancellationToken cancellationToken)
+    {
+        long? size = null;
+        var newPath = diffFile.NewPath.Length > 0 ? diffFile.NewPath : file.Path;
+        var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : file.OldPath ?? file.Path;
+        if (comparisonFrom is not null && comparisonTo is not null)
+        {
+            if (!diffFile.IsDeletedFile)
+            {
+                size = await TryReadBlobSizeAsync($"{comparisonTo}:{newPath}", cancellationToken);
+            }
+
+            if (size is null)
+            {
+                size = await TryReadBlobSizeAsync($"{comparisonFrom}:{oldPath}", cancellationToken);
+            }
+        }
+        else
+        {
+            if (!diffFile.IsDeletedFile)
+            {
+                size = await TryReadBlobSizeAsync($"{sha}:{newPath}", cancellationToken);
+            }
+
+            if (size is null)
+            {
+                size = await TryReadBlobSizeAsync($"{sha}^:{oldPath}", cancellationToken);
+            }
+        }
+
+        return FormatBinarySize(size);
+    }
+
+    private static string FormatBinarySize(long? size) =>
+        size is { } bytes ? $"Binary file, {bytes} bytes" : "Binary file";
+
+    private async Task<long?> TryReadBlobSizeAsync(string objectName, CancellationToken cancellationToken)
+    {
+        var result = await Session.Runner.RunAsync(
+            RepoPath,
+            ["cat-file", "-s", objectName],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken);
+        if (result.ExitCode != 0)
+        {
+            return null;
+        }
+
+        return long.TryParse(
+            result.StandardOutput.Trim(),
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out var size)
+            ? size
+            : null;
     }
 
     public async Task<IReadOnlyList<string>> GetLocalBranchNamesAsync(CancellationToken cancellationToken = default)
@@ -3973,8 +4090,21 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
             if (diffFile.IsBinary)
             {
-                DiffHeader = $"{file.DisplayPath} (binary file)";
-                DiffLines = [];
+                DiffHeader = file.DisplayPath;
+                DiffLines =
+                [
+                    new DiffLine(
+                        DiffLineKind.Message,
+                        null,
+                        null,
+                        await FormatCommitBinaryMessageAsync(
+                            sha ?? string.Empty,
+                            comparisonFrom,
+                            comparisonTo,
+                            file,
+                            diffFile,
+                            token)),
+                ];
                 return;
             }
 
