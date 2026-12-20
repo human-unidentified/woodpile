@@ -7,6 +7,7 @@ public sealed class RepoWatcher : IDisposable
     private readonly string _repoPath;
     private readonly string _gitDir;
     private readonly string _worktreesRoot;
+    private readonly string _modulesRoot;
     private readonly FileSystemWatcher? _workingWatcher;
     private readonly FileSystemWatcher? _gitWatcher;
     private readonly FileSystemWatcher? _commonWatcher;
@@ -33,6 +34,7 @@ public sealed class RepoWatcher : IDisposable
         }
 
         _worktreesRoot = Path.Combine(resolvedCommonDir, "worktrees");
+        _modulesRoot = Path.Combine(resolvedCommonDir, "modules");
         if (_workingWatcher is not null)
         {
             _workingWatcher.Changed += OnWorkingChanged;
@@ -119,7 +121,9 @@ public sealed class RepoWatcher : IDisposable
             return;
         }
 
-        Schedule(RepoChangeKind.Status);
+        Schedule(IsGitmodulesPath(e.FullPath)
+            ? RepoChangeKind.Status | RepoChangeKind.Submodules
+            : RepoChangeKind.Status);
     }
 
     private void OnWorkingRenamed(object sender, RenamedEventArgs e)
@@ -129,7 +133,18 @@ public sealed class RepoWatcher : IDisposable
             return;
         }
 
-        Schedule(RepoChangeKind.Status);
+        Schedule(IsGitmodulesPath(e.FullPath) || IsGitmodulesPath(e.OldFullPath)
+            ? RepoChangeKind.Status | RepoChangeKind.Submodules
+            : RepoChangeKind.Status);
+    }
+
+    private bool IsGitmodulesPath(string fullPath)
+    {
+        var normalized = Path.GetFullPath(fullPath);
+        return string.Equals(
+            normalized,
+            Path.Combine(_repoPath, ".gitmodules"),
+            StringComparison.OrdinalIgnoreCase);
     }
 
     private bool IsIgnoredWorkingPath(string fullPath)
@@ -161,6 +176,10 @@ public sealed class RepoWatcher : IDisposable
         {
             Schedule(RepoChangeKind.Status | RepoChangeKind.Worktrees);
         }
+        else if (IsSubmoduleHeadPath(e.FullPath))
+        {
+            Schedule(RepoChangeKind.Status | RepoChangeKind.Submodules);
+        }
         else if (IsRefPath(e.FullPath))
         {
             Schedule(RepoChangeKind.Status | RepoChangeKind.Refs);
@@ -184,8 +203,28 @@ public sealed class RepoWatcher : IDisposable
             return;
         }
 
+        if (IsSubmoduleHeadPath(e.FullPath) || IsSubmoduleHeadPath(e.OldFullPath))
+        {
+            Schedule(RepoChangeKind.Status | RepoChangeKind.Submodules);
+            return;
+        }
+
         var isRef = IsRefPath(e.FullPath) || IsRefPath(e.OldFullPath);
         Schedule(isRef ? RepoChangeKind.Status | RepoChangeKind.Refs : RepoChangeKind.Status);
+    }
+
+    private bool IsSubmoduleHeadPath(string fullPath)
+    {
+        var normalized = Path.GetFullPath(fullPath);
+        if (!normalized.StartsWith(_modulesRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return string.Equals(
+            Path.GetFileName(normalized),
+            "HEAD",
+            StringComparison.OrdinalIgnoreCase);
     }
 
     private bool IsWorktreesPath(string fullPath)

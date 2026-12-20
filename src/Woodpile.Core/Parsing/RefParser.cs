@@ -102,11 +102,12 @@ public sealed class RefParser
 
             var peeledSha = fields[2];
             var targetSha = peeledSha.Length > 0 ? peeledSha : fields[1];
+            var upstreamRef = string.IsNullOrEmpty(fields[3]) ? null : fields[3];
             var upstream = NormalizeUpstream(fields[3]);
             var (ahead, behind) = ParseTrack(fields[4]);
             var isCurrent = fields[5].Trim() == "*";
 
-            refs.Add(new RefInfo(name, kind, targetSha, upstream, ahead, behind, isCurrent));
+            refs.Add(new RefInfo(name, kind, targetSha, upstream, ahead, behind, isCurrent, upstreamRef));
         }
 
         return refs;

@@ -10,6 +10,7 @@
 - Double-clicking or pressing Enter on a remote branch opens a Checkout dialog with a local branch name and a `Track remote branch` option; an existing local branch is checked out directly.
 
 ### Fixed
+- Branches with a local upstream branch load history instead of failing on a bad revision; history rewrites keep their backup ref when a rebase fails or is cancelled; web and pull-request URLs strip credentials, and unknown hosts open the repository page; the watcher refreshes submodules on `.gitmodules` and submodule `HEAD` changes; worktree tabs share one auto-fetch per common Git directory and skip busy tabs.
 - The command log panel is capped at 40% of the window height and keeps its header controls visible; the Bottom layout caps the lower details panel at 45% of the available height; dialogs update their title and font size when the UI font changes, and remaining hard-coded dialog font sizes use UI font resources.
 - New worktrees use the worktree folder creation time as activity when it is newer than the last commit; stash rows show the message with `stash@{N}` on the right and a full tooltip; deleting an unmerged branch shows one `Force delete` confirmation; the tag menu has a header; filtering resets sidebar scroll; `Esc` clears the sidebar filter; and ref labels prefer `HEAD`, upstream, `main`/`master` and tags before other branches.
 - Sidebar tree groups collapse and expand on a single click and with Left/Right/Enter/Space; a collapsed group shows a check mark when it contains the current branch, and filtering expands all groups.

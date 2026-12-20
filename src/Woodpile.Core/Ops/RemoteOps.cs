@@ -379,7 +379,7 @@ public sealed class RemoteOps
         if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
             || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
-            return TrimGitSuffix(url);
+            return TrimGitSuffix(StripUserInfo(url));
         }
 
         if (url.StartsWith("ssh://", StringComparison.OrdinalIgnoreCase))
@@ -481,12 +481,29 @@ public sealed class RemoteOps
             return $"{web}/-/merge_requests/new?merge_request[source_branch]={source}&merge_request[target_branch]={target}";
         }
 
-        if (host.Equals("github.com", StringComparison.OrdinalIgnoreCase) || !hasGitPath)
+        if (host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
         {
             return $"{web}/compare/{target}...{source}?expand=1";
         }
 
         return web;
+    }
+
+    private static string StripUserInfo(string url)
+    {
+        var schemeEnd = url.IndexOf("://", StringComparison.Ordinal);
+        if (schemeEnd < 0)
+        {
+            return url;
+        }
+
+        var authorityStart = schemeEnd + 3;
+        var slash = url.IndexOf('/', authorityStart);
+        var authorityEnd = slash < 0 ? url.Length : slash;
+        var at = url.LastIndexOf('@', authorityEnd - 1);
+        return at < authorityStart
+            ? url
+            : url[..authorityStart] + url[(at + 1)..];
     }
 
     private static string TrimGitSuffix(string url)

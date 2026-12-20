@@ -66,7 +66,7 @@ public sealed class BackupSafetyTests
     }
 
     [Fact]
-    public async Task FailedRebase_RemovesBackupRef()
+    public async Task FailedRebase_KeepsBackupRef()
     {
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "one\n");
@@ -75,6 +75,7 @@ public sealed class BackupSafetyTests
         repo.Commit("Second");
         repo.WriteFile("file.txt", "three\n");
         repo.Commit("Third");
+        var originalHead = Head(repo);
         var target = repo.Run("rev-parse", "HEAD~1").StandardOutput.Trim();
         var missingEditor = Path.Combine(repo.RepoPath, "missing-editor");
 
@@ -85,7 +86,8 @@ public sealed class BackupSafetyTests
             "Rewritten second\n",
             missingEditor));
 
-        Assert.Empty(Backups(repo));
+        var backup = Assert.Single(Backups(repo));
+        Assert.Equal(originalHead, backup.Sha);
     }
 
     [Fact]

@@ -44,6 +44,11 @@ public sealed class ModelsTests
         Assert.False(scope.All);
         Assert.Equal(["HEAD", "refs/remotes/origin/feat/sync-engine"], scope.Revisions);
 
+        var localUpstream = HistoryScope.ForCurrentBranch(
+            [new("topic", RefKind.LocalBranch, "aaaa", Upstream: "main", IsCurrent: true, UpstreamRef: "refs/heads/main")],
+            new HeadInfo(false, "topic", "aaaa"));
+        Assert.Equal(["HEAD", "refs/heads/main"], localUpstream.Revisions);
+
         var detached = HistoryScope.ForCurrentBranch([new("main", RefKind.LocalBranch, "bbbb")], new HeadInfo(true, null, "cccc"));
         Assert.Equal(["HEAD"], detached.Revisions);
     }

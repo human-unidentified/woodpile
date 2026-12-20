@@ -9,6 +9,8 @@ public sealed class RemoteOpsTests
     [Theory]
     [InlineData("https://example.com/team/repo.git", "https://example.com/team/repo")]
     [InlineData("https://example.com/team/repo/", "https://example.com/team/repo")]
+    [InlineData("https://user:token@example.com/team/repo.git", "https://example.com/team/repo")]
+    [InlineData("http://user:secret@example.com/team/repo", "http://example.com/team/repo")]
     [InlineData("git@example.com:team/repo.git", "https://example.com/team/repo")]
     [InlineData("ssh://git@example.com/team/repo.git", "https://example.com/team/repo")]
     [InlineData("not a url", null)]
@@ -27,7 +29,7 @@ public sealed class RemoteOpsTests
         "https://code.example.com/team/repo",
         "feature/x",
         "main",
-        "https://code.example.com/team/repo/compare/main...feature%2Fx?expand=1")]
+        "https://code.example.com/team/repo")]
     [InlineData(
         "https://dev.azure.com/org/project/_git/repo",
         "feature/x",
