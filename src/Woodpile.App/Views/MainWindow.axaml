@@ -293,31 +293,42 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:RepoTabViewModel">
                             <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding RepoPath}">
-                                <Border Width="14"
-                                        Height="14"
-                                        VerticalAlignment="Center"
-                                        IsVisible="{Binding Progress.IsRunning}"
-                                        Classes="tabSpinner"
-                                        Classes.running="{Binding Progress.IsRunning}"
-                                        RenderTransformOrigin="0.5,0.5">
-                                    <Border.RenderTransform>
-                                        <RotateTransform />
-                                    </Border.RenderTransform>
-                                    <controls:StrokeIcon Data="{StaticResource IconSpinner}"
-                                                         Size="14"
-                                                         StrokeThickness="1.6"
-                                                         Foreground="{DynamicResource WoodpileAccentTextBrush}" />
-                                </Border>
-                                <Ellipse Width="8"
-                                         Height="8"
-                                         Fill="{DynamicResource WpDangerBrush}"
-                                         IsVisible="{Binding Progress.HasPendingError}"
-                                         VerticalAlignment="Center" />
+                                <Panel Width="14"
+                                       Height="14"
+                                       VerticalAlignment="Center">
+                                    <Border Width="14"
+                                            Height="14"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Classes="tabSpinner"
+                                            Classes.running="{Binding Progress.IsRunning}"
+                                            RenderTransformOrigin="0.5,0.5">
+                                        <Border.RenderTransform>
+                                            <RotateTransform />
+                                        </Border.RenderTransform>
+                                        <controls:StrokeIcon Data="{StaticResource IconSpinner}"
+                                                             Size="14"
+                                                             StrokeThickness="1.6"
+                                                             Foreground="{DynamicResource WoodpileAccentTextBrush}" />
+                                    </Border>
+                                    <Ellipse Width="8"
+                                             Height="8"
+                                             HorizontalAlignment="Center"
+                                             VerticalAlignment="Center"
+                                             Fill="{DynamicResource WpDangerBrush}"
+                                             Classes="tabError"
+                                             Classes.pending="{Binding Progress.HasPendingError}" />
+                                </Panel>
                                 <controls:StrokeIcon Data="{StaticResource IconFolder}"
                                                      Size="14"
                                                      IsVisible="{Binding IsWorktree}"
                                                      VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding Title}" FontSize="{DynamicResource UiFont13}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Title}"
+                                           FontSize="{DynamicResource UiFont13}"
+                                           VerticalAlignment="Center"
+                                           MaxWidth="220"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Title}" />
                                 <Button Classes="flat"
                                         Click="OnCloseTabClick"
                                         Padding="2"
@@ -962,6 +973,7 @@
                                 </Button>
                                 <ListBox x:Name="LocalBranchesList"
                                          Grid.Row="5"
+                                         Margin="8,0,0,0"
                                          Classes="plain"
                                          IsVisible="{Binding SidebarBranchesExpanded}"
                                          ItemsSource="{Binding ActiveTab.Branches}"
@@ -995,7 +1007,7 @@
                                                                              VerticalAlignment="Center" />
                                                         <TextBlock Grid.Column="1"
                                                                    Text="{Binding Label}"
-                                                                   Margin="6,0,0,0"
+                                                                   Margin="8,0,0,0"
                                                                    VerticalAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis" />
                                                         <StackPanel Grid.Column="2"
@@ -1038,7 +1050,7 @@
                                                                    Classes="group"
                                                                    Text="{Binding Label}"
                                                                    FontSize="{DynamicResource UiFont13}"
-                                                                   Margin="6,0,0,0"
+                                                                   Margin="8,0,0,0"
                                                                    VerticalAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis" />
                                                     </Grid>
@@ -1243,39 +1255,28 @@
                                     </ListBox.ItemsPanel>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:SidebarRefItem">
-                                            <Panel>
-                                                <Border IsVisible="{Binding !IsGroup}"
-                                                        Background="Transparent"
-                                                        Padding="32,4"
-                                                        MinHeight="28"
-                                                        Tapped="OnSidebarRefTapped"
-                                                        ContextRequested="OnRemoteBranchContextRequested">
-                                                    <TextBlock Text="{Binding Label}"
-                                                               Margin="{Binding IndentMargin}"
+                                            <Border Background="Transparent"
+                                                    Padding="32,4"
+                                                    MinHeight="28"
+                                                    Tapped="OnSidebarRefTapped"
+                                                    ContextRequested="OnRemoteBranchContextRequested">
+                                                <Grid ColumnDefinitions="14,*"
+                                                      Margin="{Binding IndentMargin}">
+                                                    <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
+                                                                         Size="10"
+                                                                         Foreground="{DynamicResource WpMutedBrush}"
+                                                                         IsVisible="{Binding IsGroup}"
+                                                                         HorizontalAlignment="Left"
+                                                                         VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Classes.group="{Binding IsGroup}"
+                                                               Text="{Binding Label}"
                                                                FontSize="{DynamicResource UiFont12}"
+                                                               Margin="6,0,0,0"
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis" />
-                                                </Border>
-                                                <Border IsVisible="{Binding IsGroup}"
-                                                        Padding="32,4"
-                                                        MinHeight="28">
-                                                    <Grid ColumnDefinitions="14,*"
-                                                          Margin="{Binding IndentMargin}">
-                                                        <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
-                                                                             Size="10"
-                                                                             Foreground="{DynamicResource WpMutedBrush}"
-                                                                             HorizontalAlignment="Left"
-                                                                             VerticalAlignment="Center" />
-                                                        <TextBlock Grid.Column="1"
-                                                                   Classes="group"
-                                                                   Text="{Binding Label}"
-                                                                   FontSize="{DynamicResource UiFont12}"
-                                                                   Margin="6,0,0,0"
-                                                                   VerticalAlignment="Center"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                    </Grid>
-                                                </Border>
-                                            </Panel>
+                                                </Grid>
+                                            </Border>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
@@ -1323,39 +1324,28 @@
                                     </ListBox.ItemsPanel>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:SidebarRefItem">
-                                            <Panel>
-                                                <Border IsVisible="{Binding !IsGroup}"
-                                                        Background="Transparent"
-                                                        Padding="32,4"
-                                                        MinHeight="28"
-                                                        Tapped="OnSidebarRefTapped"
-                                                        ContextRequested="OnTagContextRequested">
-                                                    <TextBlock Text="{Binding Label}"
-                                                               Margin="{Binding IndentMargin}"
+                                            <Border Background="Transparent"
+                                                    Padding="32,4"
+                                                    MinHeight="28"
+                                                    Tapped="OnSidebarRefTapped"
+                                                    ContextRequested="OnTagContextRequested">
+                                                <Grid ColumnDefinitions="14,*"
+                                                      Margin="{Binding IndentMargin}">
+                                                    <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
+                                                                         Size="10"
+                                                                         Foreground="{DynamicResource WpMutedBrush}"
+                                                                         IsVisible="{Binding IsGroup}"
+                                                                         HorizontalAlignment="Left"
+                                                                         VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Classes.group="{Binding IsGroup}"
+                                                               Text="{Binding Label}"
                                                                FontSize="{DynamicResource UiFont12}"
+                                                               Margin="6,0,0,0"
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis" />
-                                                </Border>
-                                                <Border IsVisible="{Binding IsGroup}"
-                                                        Padding="32,4"
-                                                        MinHeight="28">
-                                                    <Grid ColumnDefinitions="14,*"
-                                                          Margin="{Binding IndentMargin}">
-                                                        <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
-                                                                             Size="10"
-                                                                             Foreground="{DynamicResource WpMutedBrush}"
-                                                                             HorizontalAlignment="Left"
-                                                                             VerticalAlignment="Center" />
-                                                        <TextBlock Grid.Column="1"
-                                                                   Classes="group"
-                                                                   Text="{Binding Label}"
-                                                                   FontSize="{DynamicResource UiFont12}"
-                                                                   Margin="6,0,0,0"
-                                                                   VerticalAlignment="Center"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                    </Grid>
-                                                </Border>
-                                            </Panel>
+                                                </Grid>
+                                            </Border>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
@@ -2517,19 +2507,22 @@
                         BorderThickness="1,0,1,1"
                         CornerRadius="0,0,8,8">
                     <Grid Margin="14,12,16,12" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
-                        <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto">
-                            <TextBlock Text="{Binding ActiveTab.Progress.Title}"
-                                       FontSize="{DynamicResource UiFont13}"
-                                       FontWeight="SemiBold"
-                                       VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1"
-                                       Text="{Binding ActiveTab.Progress.Detail}"
-                                       Classes="mono"
-                                       Margin="8,0,0,0"
-                                       Foreground="{DynamicResource WpMutedBrush}"
+                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0"
                                        VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="3"
+                                       TextTrimming="CharacterEllipsis">
+                                <Run Text="{Binding ActiveTab.Progress.Title}"
+                                     FontSize="{DynamicResource UiFont13}"
+                                     FontWeight="SemiBold" />
+                                <InlineUIContainer>
+                                    <Border Width="8" Height="0" />
+                                </InlineUIContainer>
+                                <Run Text="{Binding ActiveTab.Progress.Detail}"
+                                     FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
+                                     FontSize="{DynamicResource UiFont12}"
+                                     Foreground="{DynamicResource WpMutedBrush}" />
+                            </TextBlock>
+                            <TextBlock Grid.Column="1"
                                        Text="{Binding ActiveTab.Progress.Elapsed}"
                                        FontSize="{DynamicResource UiFont12}"
                                        Foreground="{DynamicResource WpMutedBrush}"
