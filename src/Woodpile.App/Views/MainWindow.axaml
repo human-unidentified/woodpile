@@ -206,7 +206,7 @@
                 <Separator />
                 <MenuItem Header="_Open remote in browser" IsEnabled="{Binding CanRunCommands}" Click="OnRemoteClick" />
                 <MenuItem Header="Open in _terminal" IsEnabled="{Binding CanRunCommands}" Click="OnOpenTerminalClick" />
-                <MenuItem Header="Open in _Explorer" IsEnabled="{Binding CanRunCommands}" Click="OnOpenExplorerClick" />
+                <MenuItem Header="{Binding OpenInFolderMenuHeader}" IsEnabled="{Binding CanRunCommands}" Click="OnOpenExplorerClick" />
             </MenuItem>
             <MenuItem Header="_Actions">
                 <MenuItem Header="_Commit…" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
@@ -478,7 +478,7 @@
                     <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnOpenExplorerClick" ToolTip.Tip="Open repository folder">
                         <StackPanel Spacing="2" HorizontalAlignment="Center">
                             <controls:StrokeIcon Data="{StaticResource IconFolder}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
-                            <TextBlock Text="Explorer" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding FileManagerLabel}" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
                     <Button Classes="tbig" Click="OnSettingsClick" ToolTip.Tip="Open settings">
@@ -1466,7 +1466,7 @@
                                             <DataTemplate x:DataType="vm:ConflictFileItem">
                                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,2">
                                                     <TextBlock Text="{Binding Path}" FontSize="{DynamicResource UiFont12}" VerticalAlignment="Center" Foreground="{DynamicResource WpTextBrush}" TextTrimming="CharacterEllipsis" />
-                                                    <Button Grid.Column="1" Content="VS Code" Click="OnConflictOpenEditorClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" ToolTip.Tip="Open the conflicted file in the configured editor" />
+                                                    <Button Grid.Column="1" Content="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenInEditorLabel}" Click="OnConflictOpenEditorClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" ToolTip.Tip="Open the conflicted file in the configured editor" />
                                                     <Button Grid.Column="2" Content="Ours" Click="OnConflictOursClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" ToolTip.Tip="Keep our version of the file" />
                                                     <Button Grid.Column="3" Content="Theirs" Click="OnConflictTheirsClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" ToolTip.Tip="Keep their version of the file" />
                                                     <Button Grid.Column="4" Content="Resolve" Click="OnConflictResolveClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" ToolTip.Tip="Mark the conflict as resolved" />
@@ -2240,9 +2240,8 @@
                                         Content="Push"
                                         Click="OnPushClick"
                                         IsVisible="{Binding ActiveTab.HasAhead}" />
-                                <Button x:Name="OpenFolderPlaceholderButton"
-                                        Classes="outline"
-                                        Content="Open in Explorer"
+                                <Button Classes="outline"
+                                        Content="{Binding OpenInFolderLabel}"
                                         Click="OnOpenExplorerClick" />
                                 <Button Classes="outline"
                                         Content="Show history"
