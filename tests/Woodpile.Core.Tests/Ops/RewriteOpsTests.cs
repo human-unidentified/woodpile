@@ -194,6 +194,26 @@ public sealed class RewriteOpsTests
     }
 
     [Fact]
+    public async Task RewordAsync_PreservesHashLinesInBody()
+    {
+        using var repo = new TempRepo();
+        await CreateFourCommitsAsync(repo);
+        var target = repo.Run("rev-parse", "HEAD~2").StandardOutput.Trim();
+        var operations = new RewriteOps(repo.Runner);
+
+        var result = await operations.RewordAsync(
+            repo.RepoPath,
+            target,
+            "Second rewritten\n\n#123 fixes the bug\n",
+            AppExecutableLocator.Locate());
+
+        Assert.False(result.HasConflicts);
+        Assert.Equal(["First", "Second rewritten", "Third", "Fourth"], Subjects(repo));
+        var body = repo.Run("log", "-1", "--format=%B", "HEAD~2").StandardOutput;
+        Assert.Contains("#123 fixes the bug", body);
+    }
+
+    [Fact]
     public async Task RewordAsync_Head_UsesAmend()
     {
         using var repo = new TempRepo();

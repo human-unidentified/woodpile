@@ -182,7 +182,14 @@ public sealed class RewriteOps
                 ["WOODPILE_REBASE_PLAN"] = SerializePlan(new RewritePlan(sha, action)),
                 ["WOODPILE_REBASE_MSG_FILE"] = messageFile,
             };
-            var arguments = new List<string> { "rebase", "-i", "--rebase-merges" };
+            var arguments = new List<string>
+            {
+                "-c",
+                "commit.cleanup=whitespace",
+                "rebase",
+                "-i",
+                "--rebase-merges",
+            };
             if (isRoot)
             {
                 arguments.Add("--root");
