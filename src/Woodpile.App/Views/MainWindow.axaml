@@ -1749,7 +1749,7 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" MinWidth="280" />
                             </Grid.ColumnDefinitions>
-                            <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,*">
+                            <Grid Grid.Column="0" RowDefinitions="Auto,Auto,Auto,Auto,*">
                                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="10,8,10,4">
                                     <TextBlock Text="{Binding ActiveTab.StagedHeader}"
                                                Classes="sh"
@@ -1758,6 +1758,7 @@
                                             Classes="flat"
                                             Content="Unstage all"
                                             Click="OnUnstageAllClick"
+                                            IsEnabled="{Binding ActiveTab.HasStagedChanges}"
                                             Padding="2,8"
                                             FontSize="{DynamicResource UiFont12}" />
                                 </Grid>
@@ -1772,7 +1773,7 @@
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:FileChangeItem">
                                                 <Grid ColumnDefinitions="Auto,16,*">
-                                                    <CheckBox IsChecked="True"
+                                                    <CheckBox IsChecked="{Binding IsStaged, Mode=OneWay}"
                                                               Click="OnChangeToggleStageClick"
                                                               Margin="0,0,4,0"
                                                               MinHeight="0"
@@ -1795,12 +1796,6 @@
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
-                                    <TextBlock Text="Empty — check files below"
-                                               IsVisible="{Binding ActiveTab.IsStagedEmpty}"
-                                               Classes="muted"
-                                               FontSize="{DynamicResource UiFont12}"
-                                               Margin="16,4,16,8"
-                                               VerticalAlignment="Top" />
                                 </Grid>
                                 <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="10,12,10,4">
                                     <TextBlock Text="{Binding ActiveTab.UnstagedHeader}"
@@ -1810,6 +1805,7 @@
                                             Classes="flat"
                                             Content="Stage all"
                                             Click="OnStageAllClick"
+                                            IsEnabled="{Binding ActiveTab.HasUnstagedChanges}"
                                             Padding="2,8"
                                             FontSize="{DynamicResource UiFont12}" />
                                 </Grid>
@@ -1824,7 +1820,7 @@
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:FileChangeItem">
                                                 <Grid ColumnDefinitions="Auto,16,*">
-                                                    <CheckBox IsChecked="False"
+                                                    <CheckBox IsChecked="{Binding IsStaged, Mode=OneWay}"
                                                               Click="OnChangeToggleStageClick"
                                                               Margin="0,0,4,0"
                                                               MinHeight="0"
@@ -1847,12 +1843,6 @@
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
-                                    <TextBlock Text="Working copy is clean"
-                                               IsVisible="{Binding ActiveTab.IsWorkingCopyClean}"
-                                               Classes="muted"
-                                               FontSize="{DynamicResource UiFont12}"
-                                               Margin="16,24,16,24"
-                                               VerticalAlignment="Top" />
                                 </Grid>
                             </Grid>
                             <GridSplitter Focusable="False" Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
