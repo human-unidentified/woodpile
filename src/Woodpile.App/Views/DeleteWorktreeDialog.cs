@@ -14,12 +14,8 @@ public sealed class DeleteWorktreeDialog : DialogBase
         bool branchMerged,
         string baseBranch,
         bool isLocked = false)
-        : base("Delete worktree", path)
+        : base("Delete worktree", DialogSize.Medium, path)
     {
-        Width = 500;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-
         var dirty = changesCount > 0;
         var forceBox = new CheckBox
         {

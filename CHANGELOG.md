@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Dialogs share one frame: the title appears only in the window title bar, footers have a grey band with 28 px buttons, and forms use one shared layout.
+
 ### Added
 - Woodpile now requires Git 2.32 or later and checks the Git version at startup, in Settings and in the `status` command; startup offers to choose another Git executable if the found one is too old.
 

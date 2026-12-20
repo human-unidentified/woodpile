@@ -456,4 +456,11 @@
     <Style Selector="TextBox#SearchBox:pointerover /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="{DynamicResource WpBgBrush}" />
     </Style>
+
+    <!-- Dialog action buttons -->
+    <Style Selector="Button.dlg">
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="MinWidth" Value="80" />
+        <Setter Property="Padding" Value="14,0" />
+    </Style>
 </Styles>

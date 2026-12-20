@@ -8,12 +8,8 @@ namespace Woodpile.App.Views;
 public sealed class KeyboardShortcutsDialog : DialogBase
 {
     public KeyboardShortcutsDialog()
-        : base("Keyboard shortcuts")
+        : base("Keyboard shortcuts", DialogSize.Medium)
     {
-        Width = 600;
-        Height = 540;
-        MinWidth = 480;
-        MinHeight = 360;
 
         var modifier = Shortcuts.Modifier;
         var rows = new (string Shortcut, string Action)[]

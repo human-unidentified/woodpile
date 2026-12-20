@@ -7,11 +7,10 @@ namespace Woodpile.App.Views;
 public sealed class DiffPreviewDialog : DialogBase
 {
     public DiffPreviewDialog(string title, string header, IReadOnlyList<DiffLine> lines)
-        : base(title, header)
+        : base(title, DialogSize.Large, header)
     {
         Width = 1000;
         Height = 700;
-        MinWidth = 640;
         MinHeight = 400;
 
         SetBody(new DiffViewControl { Lines = lines });

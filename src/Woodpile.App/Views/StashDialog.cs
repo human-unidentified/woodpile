@@ -6,12 +6,8 @@ namespace Woodpile.App.Views;
 public sealed class StashDialog : DialogBase
 {
     public StashDialog()
-        : base("Stash changes")
+        : base("Stash changes", DialogSize.Small)
     {
-        Width = 460;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-
         var messageBox = new TextBox { PlaceholderText = "Message (optional)" };
         var untrackedBox = new CheckBox { Content = "Include untracked files", IsChecked = false };
         SetBody(new StackPanel

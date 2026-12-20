@@ -8,12 +8,9 @@ namespace Woodpile.App.Views;
 public sealed class RewriteBackupsDialog : DialogBase
 {
     public RewriteBackupsDialog(IReadOnlyList<RewriteBackup> backups)
-        : base("Backups")
+        : base("Backups", DialogSize.Large)
     {
-        Width = 720;
         Height = 420;
-        MinWidth = 520;
-        MinHeight = 300;
 
         var entries = backups
             .Select(backup => new BackupEntry(backup, FormatBackup(backup)))

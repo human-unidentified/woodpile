@@ -33,13 +33,10 @@ public sealed class WorktreeCreateDialog : DialogBase
         bool defaultInitSubmodules = true,
         bool defaultOpenInVsCode = false,
         string? editorCommand = null)
-        : base("New worktree")
+        : base("New worktree", DialogSize.Medium)
     {
         _mainPath = mainPath;
         _pathTemplate = pathTemplate;
-        Width = 500;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
 
         var basePoints = new List<(string Display, string Value)>();
         var effectiveCurrent = string.IsNullOrWhiteSpace(currentBranch) ? "HEAD" : currentBranch;
