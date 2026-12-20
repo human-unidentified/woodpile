@@ -7,4 +7,5 @@ public enum DiffLineKind
     Removed,
     HunkHeader,
     Message,
+    FileHeader,
 }

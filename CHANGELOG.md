@@ -10,6 +10,7 @@
 - Double-clicking or pressing Enter on a remote branch opens a Checkout dialog with a local branch name and a `Track remote branch` option; an existing local branch is checked out directly.
 
 ### Fixed
+- Commit files and Changes support multiple selection with `Ctrl+A`, `Ctrl+C`, multi-file diffs under per-file headers (up to 50 files and 20,000 lines), and context-menu actions for the whole selection; hunk and single-file controls stay hidden for multi-file diffs.
 - Opening a tab with many branches rebuilds the sidebar once after refs and status arrive, bound file and sidebar lists are filled in one assignment, worktree details load up to four at a time, and command log entries are batched every 100 ms.
 - History rows fade long text at the right edge instead of cutting it sharply; ref labels cap their width at 220 px with a full-name tooltip and take at most half of the description cell, leaving at least 120 px for the commit subject.
 - Branches with a local upstream branch load history instead of failing on a bad revision; history rewrites keep their backup ref when a rebase fails or is cancelled; web and pull-request URLs strip credentials, and unknown hosts open the repository page; the watcher refreshes submodules on `.gitmodules` and submodule `HEAD` changes; worktree tabs share one auto-fetch per common Git directory and skip busy tabs.

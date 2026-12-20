@@ -91,6 +91,7 @@ public sealed partial class MainWindow : Window
         HistoryList.AddHandler(InputElement.KeyDownEvent, OnHistoryKeyDown, RoutingStrategies.Tunnel);
         StagedChangesList.AddHandler(InputElement.KeyDownEvent, OnChangesListKeyDown, RoutingStrategies.Tunnel);
         UnstagedChangesList.AddHandler(InputElement.KeyDownEvent, OnChangesListKeyDown, RoutingStrategies.Tunnel);
+        CommitFilesList.AddHandler(InputElement.KeyDownEvent, OnCommitFilesKeyDown, RoutingStrategies.Tunnel);
         CommitMessageBox.AddHandler(InputElement.KeyDownEvent, OnCommitMessageKeyDown, RoutingStrategies.Tunnel);
         if (Shortcuts.IsMacOS)
         {
@@ -3486,7 +3487,21 @@ public sealed partial class MainWindow : Window
         }
 
         e.Handled = true;
-        ShowFileContextMenu(anchor, tab, file.Path, viewModel, comparison: tab.IsComparingCommits);
+        var selected = tab.SelectedCommitFiles;
+        if (selected.Count == 0 || !selected.Contains(file))
+        {
+            SelectSingleCommitFile(tab, file);
+            selected = [file];
+        }
+
+        if (selected.Count > 1)
+        {
+            ShowMultiCommitFileContextMenu(anchor, tab, selected, viewModel);
+        }
+        else
+        {
+            ShowFileContextMenu(anchor, tab, file.Path, viewModel, comparison: tab.IsComparingCommits);
+        }
     }
 
     private void OnChangeFileContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -3505,8 +3520,107 @@ public sealed partial class MainWindow : Window
         }
 
         e.Handled = true;
-        ShowFileContextMenu(anchor, tab, file.Path, viewModel, file);
+        var selected = tab.SelectedChanges;
+        if (selected.Count == 0 || !selected.Contains(file))
+        {
+            SelectSingleChangeItem(tab, file);
+            selected = [file];
+        }
+
+        if (selected.Count > 1)
+        {
+            ShowMultiChangeContextMenu(anchor, tab, selected);
+        }
+        else
+        {
+            ShowFileContextMenu(anchor, tab, file.Path, viewModel, file);
+        }
     }
+
+    private void SelectSingleCommitFile(RepoTabViewModel tab, CommitFileItem file)
+    {
+        CommitFilesList.UnselectAll();
+        CommitFilesList.SelectedItem = file;
+        tab.SetSelectedCommitFiles([file]);
+    }
+
+    private void SelectSingleChangeItem(RepoTabViewModel tab, FileChangeItem file)
+    {
+        StagedChangesList.UnselectAll();
+        UnstagedChangesList.UnselectAll();
+        var list = file.IsStaged ? StagedChangesList : UnstagedChangesList;
+        var target = list.Items.OfType<FileChangeItem>()
+            .FirstOrDefault(item => item.IsStaged == file.IsStaged && string.Equals(item.Path, file.Path, StringComparison.Ordinal))
+            ?? file;
+        list.SelectedItem = target;
+        tab.SetSelectedChanges([target], target);
+    }
+
+    private void ShowMultiCommitFileContextMenu(
+        Control anchor,
+        RepoTabViewModel tab,
+        IReadOnlyList<CommitFileItem> files,
+        MainWindowViewModel viewModel)
+    {
+        var flyout = new MenuFlyout();
+        void AddAction(string header, Func<Task> action, bool isEnabled = true)
+        {
+            var menuItem = new MenuItem { Header = header, IsEnabled = isEnabled };
+            menuItem.Click += async (_, _) => await RunUiAsync(action, header);
+            flyout.Items.Add(menuItem);
+        }
+
+        flyout.Items.Add(new MenuItem { Header = "File history", IsEnabled = false });
+        var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
+        AddAction(
+            openEditorLabel,
+            () => RunShellActionAsync(openEditorLabel, () =>
+            {
+                foreach (var file in files)
+                {
+                    _platformShell.OpenInEditor(viewModel.EditorCommand, ToRepoFullPath(tab, file.Path));
+                }
+            }),
+            files.Count <= 10);
+        AddAction(
+            "Copy paths",
+            () => CopyTextAsync(string.Join(Environment.NewLine, files.Select(file => file.Path))));
+        flyout.ShowAt(anchor, showAtPointer: true);
+    }
+
+    private void ShowMultiChangeContextMenu(
+        Control anchor,
+        RepoTabViewModel tab,
+        IReadOnlyList<FileChangeItem> items)
+    {
+        var flyout = new MenuFlyout();
+        void AddAction(string header, Func<Task> action)
+        {
+            var menuItem = new MenuItem { Header = header };
+            menuItem.Click += async (_, _) => await RunUiAsync(action, header);
+            flyout.Items.Add(menuItem);
+        }
+
+        AddAction(items.All(item => item.IsStaged) ? "Unstage" : "Stage", () => ToggleStageFilesAsync(tab, items));
+        if (items.All(item => item.Status == '?'))
+        {
+            AddAction($"Delete {items.Count} files\u2026", () => DiscardSelectedChangeAsync(tab, items));
+        }
+        else
+        {
+            AddAction($"Discard {items.Count} files\u2026", () => DiscardSelectedChangeAsync(tab, items));
+        }
+
+        AddAction(
+            "Copy paths",
+            () => CopyTextAsync(string.Join(Environment.NewLine, items.Select(item => item.Path))));
+        flyout.ShowAt(anchor, showAtPointer: true);
+    }
+
+    private static string ToRepoFullPath(RepoTabViewModel tab, string path) =>
+        Path.Combine(
+            tab.RepoPath,
+            path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
 
     private static T? FindContextItem<T>(object? source, T? fallback) where T : class
     {
@@ -3540,9 +3654,7 @@ public sealed partial class MainWindow : Window
             flyout.Items.Add(menuItem);
         }
 
-        var fullPath = Path.Combine(
-            tab.RepoPath,
-            path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
+        var fullPath = ToRepoFullPath(tab, path);
         AddAction("File history", () => tab.OpenFileHistoryAsync(path));
         var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
         AddAction(openEditorLabel, () => RunShellActionAsync(openEditorLabel, () => _platformShell.OpenInEditor(viewModel.EditorCommand, fullPath)));
@@ -5617,7 +5729,15 @@ public sealed partial class MainWindow : Window
             if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
                 && sender is CheckBox { DataContext: FileChangeItem item })
             {
-                await ToggleStageFileAsync(tab, item);
+                var selected = tab.SelectedChanges;
+                if (selected.Count > 1 && selected.Contains(item))
+                {
+                    await ToggleStageFilesAsync(tab, selected);
+                }
+                else
+                {
+                    await ToggleStageFileAsync(tab, item);
+                }
             }
         }, "Update staging");
     }
@@ -5667,6 +5787,29 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnCommitFilesSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ListBox list || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+        {
+            return;
+        }
+
+        var selected = new List<CommitFileItem>();
+        if (list.SelectedItems is { } selectedItems)
+        {
+            var set = selectedItems.OfType<CommitFileItem>().ToHashSet();
+            foreach (var item in tab.CommitFiles)
+            {
+                if (set.Contains(item))
+                {
+                    selected.Add(item);
+                }
+            }
+        }
+
+        tab.SetSelectedCommitFiles(selected);
+    }
+
     private void OnChangesListSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_syncingChangeSelection
@@ -5686,24 +5829,37 @@ public sealed partial class MainWindow : Window
                 other.UnselectAll();
             }
 
-            var selected = list.SelectedItems?
-                .OfType<FileChangeItem>()
-                .ToList() ?? [];
+            var selected = new List<FileChangeItem>();
+            if (list.SelectedItems is { } selectedItems)
+            {
+                var set = selectedItems.OfType<FileChangeItem>().ToHashSet();
+                foreach (var item in list.Items.OfType<FileChangeItem>())
+                {
+                    if (set.Contains(item))
+                    {
+                        selected.Add(item);
+                    }
+                }
+            }
+
             tab.SelectedChangeCount = selected.Count;
             tab.SelectedChangesAllUntracked = selected.Count > 0 && selected.All(item => item.Status == '?');
             var added = e.AddedItems.OfType<FileChangeItem>().LastOrDefault();
+            var primary = tab.SelectedChange;
             if (added is not null)
             {
-                tab.SelectedChange = added;
+                primary = added;
             }
             else if (selected.Count == 0)
             {
-                tab.SelectedChange = null;
+                primary = null;
             }
-            else if (tab.SelectedChange is not { } current || !selected.Contains(current))
+            else if (primary is null || !selected.Contains(primary))
             {
-                tab.SelectedChange = selected[^1];
+                primary = selected[^1];
             }
+
+            tab.SetSelectedChanges(selected, primary);
         }
         finally
         {
@@ -5711,12 +5867,75 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnCommitFilesKeyDown(object? sender, KeyEventArgs e)
+    {
+        await RunUiAsync(async () =>
+        {
+            if (sender is not ListBox list || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+            {
+                return;
+            }
+
+            if (!e.KeyModifiers.HasFlag(PlatformModifier)
+                || e.KeyModifiers.HasFlag(KeyModifiers.Shift)
+                || e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+            {
+                return;
+            }
+
+            if (e.Key == Key.A)
+            {
+                e.Handled = true;
+                list.SelectAll();
+                return;
+            }
+
+            if (e.Key == Key.C)
+            {
+                var paths = tab.SelectedCommitFiles.Select(file => file.Path).ToList();
+                if (paths.Count > 0)
+                {
+                    e.Handled = true;
+                    await CopyTextAsync(string.Join(Environment.NewLine, paths));
+                }
+            }
+        }, "Commit files");
+    }
+
     private async void OnChangesListKeyDown(object? sender, KeyEventArgs e)
     {
         await RunUiAsync(async () =>
         {
-            if (e.KeyModifiers != KeyModifiers.None
-                || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+            if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+            {
+                return;
+            }
+
+            if (e.KeyModifiers.HasFlag(PlatformModifier)
+                && !e.KeyModifiers.HasFlag(KeyModifiers.Shift)
+                && !e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+            {
+                if (e.Key == Key.A && sender is ListBox list)
+                {
+                    e.Handled = true;
+                    list.SelectAll();
+                    return;
+                }
+
+                if (e.Key == Key.C)
+                {
+                    var paths = tab.SelectedChanges.Select(item => item.Path).ToList();
+                    if (paths.Count > 0)
+                    {
+                        e.Handled = true;
+                        await CopyTextAsync(string.Join(Environment.NewLine, paths));
+                    }
+                }
+
+                return;
+            }
+
+            if (e.KeyModifiers != KeyModifiers.None)
             {
                 return;
             }

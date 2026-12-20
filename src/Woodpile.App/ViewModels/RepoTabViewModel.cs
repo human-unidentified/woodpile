@@ -18,6 +18,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     private const int BatchSize = 500;
     private const int EligibilityDebounceMs = 300;
     private const long HealthSuggestionThresholdMs = 500;
+    private const int MultiFileMaxFiles = 50;
+    private const int MultiFileMaxLines = 20000;
 
     private readonly DispatcherTimer _activityTimer;
     private readonly DispatcherTimer _autoFetchTimer;
@@ -441,10 +443,17 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     private IReadOnlyList<DiffLine>? _changesDiffLines;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanShowWorkingDiffActions))]
+    private bool _isMultiFileDiff;
+
+    public bool CanShowWorkingDiffActions => !IsMultiFileDiff;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasWorkingDiffHunks))]
     private IReadOnlyList<HunkItem> _workingDiffHunks = [];
 
-    public ObservableCollection<SelectableDiffLine> WorkingDiffChangedLines { get; } = [];
+    [ObservableProperty]
+    private ObservableCollection<SelectableDiffLine> _workingDiffChangedLines = [];
 
     public bool HasWorkingDiffHunks => WorkingDiffHunks.Count > 0;
 
@@ -548,8 +557,64 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
     private DiffFile? _workingDiffFile;
     private FileChangeItem? _workingChange;
+    private IReadOnlyList<FileChangeItem> _selectedChanges = [];
+    private IReadOnlyList<CommitFileItem> _selectedCommitFiles = [];
+    private bool _suppressSelectedChangeLoad;
 
-    partial void OnSelectedChangeChanged(FileChangeItem? value) => App.FireAndForget(LoadWorkingDiffAsync(value), "Load working diff");
+    public IReadOnlyList<FileChangeItem> SelectedChanges => _selectedChanges;
+
+    public IReadOnlyList<CommitFileItem> SelectedCommitFiles => _selectedCommitFiles;
+
+    public void SetSelectedChanges(IReadOnlyList<FileChangeItem> changes, FileChangeItem? selected)
+    {
+        var ordered = changes
+            .OrderByDescending(change => change.IsStaged)
+            .ToList();
+        if (ordered.Count == _selectedChanges.Count
+            && ordered.SequenceEqual(_selectedChanges)
+            && Equals(SelectedChange, selected))
+        {
+            return;
+        }
+
+        _selectedChanges = ordered;
+        if (!Equals(SelectedChange, selected))
+        {
+            _suppressSelectedChangeLoad = true;
+            try
+            {
+                SelectedChange = selected;
+            }
+            finally
+            {
+                _suppressSelectedChangeLoad = false;
+            }
+        }
+
+        App.FireAndForget(LoadWorkingDiffSelectionAsync(ordered), "Load working diff");
+    }
+
+    partial void OnSelectedChangeChanged(FileChangeItem? value)
+    {
+        if (_suppressSelectedChangeLoad)
+        {
+            return;
+        }
+
+        _selectedChanges = value is null ? [] : [value];
+        App.FireAndForget(LoadWorkingDiffSelectionAsync(_selectedChanges), "Load working diff");
+    }
+
+    public void SetSelectedCommitFiles(IReadOnlyList<CommitFileItem> files)
+    {
+        if (files.Count == _selectedCommitFiles.Count && files.SequenceEqual(_selectedCommitFiles))
+        {
+            return;
+        }
+
+        _selectedCommitFiles = files;
+        App.FireAndForget(LoadCommitFilesDiffAsync(files), "Load file diff");
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowChangesPlaceholder))]
@@ -813,8 +878,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             }
         }
     }
-
-    partial void OnSelectedCommitFileChanged(CommitFileItem? value) => App.FireAndForget(LoadFileDiffAsync(value), "Load file diff");
 
     public async Task LoadHistoryAsync()
     {
@@ -2440,7 +2503,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         return null;
     }
 
-    private async Task LoadWorkingDiffAsync(FileChangeItem? change)
+    private Task LoadWorkingDiffAsync(FileChangeItem? change) =>
+        LoadWorkingDiffSelectionAsync(change is null ? [] : [change]);
+
+    private async Task LoadWorkingDiffSelectionAsync(IReadOnlyList<FileChangeItem> changes)
     {
         if (_disposed)
         {
@@ -2450,17 +2516,90 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         CancelAndDispose(ref _changesDiffCancellation);
         ChangesDiffLines = null;
         WorkingDiffHunks = [];
-        WorkingDiffChangedLines.Clear();
+        WorkingDiffChangedLines = [];
         SelectedWorkingDiffLinesCount = 0;
         _workingDiffFile = null;
-        _workingChange = change;
-        OnPropertyChanged(nameof(PartialStagingActionLabel));
-        if (change is null)
+        IsMultiFileDiff = false;
+        if (changes.Count == 0)
         {
+            _workingChange = null;
+            OnPropertyChanged(nameof(PartialStagingActionLabel));
             ChangesDiffHeader = "Select a file";
             return;
         }
 
+        if (changes.Count == 1)
+        {
+            _workingChange = changes[0];
+            OnPropertyChanged(nameof(PartialStagingActionLabel));
+            await LoadSingleWorkingDiffAsync(changes[0]);
+            return;
+        }
+
+        _workingChange = null;
+        OnPropertyChanged(nameof(PartialStagingActionLabel));
+        IsMultiFileDiff = true;
+        ChangesDiffHeader = $"{changes.Count} files selected";
+        var cancellation = new CancellationTokenSource();
+        _changesDiffCancellation = cancellation;
+        var token = cancellation.Token;
+        try
+        {
+            var lines = new List<DiffLine>();
+            var totalLines = 0;
+            var notShown = 0;
+            for (var i = 0; i < changes.Count; i++)
+            {
+                if (i >= MultiFileMaxFiles || totalLines >= MultiFileMaxLines)
+                {
+                    notShown = changes.Count - i;
+                    break;
+                }
+
+                token.ThrowIfCancellationRequested();
+                var change = changes[i];
+                var fileLines = await BuildWorkingFileDiffLinesAsync(change, token);
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                lines.Add(new DiffLine(DiffLineKind.FileHeader, null, null, change.DisplayPath));
+                var available = MultiFileMaxLines - totalLines;
+                if (fileLines.Count > available)
+                {
+                    lines.AddRange(fileLines.Take(available));
+                    totalLines = MultiFileMaxLines;
+                    notShown = changes.Count - i - 1;
+                    break;
+                }
+
+                lines.AddRange(fileLines);
+                totalLines += fileLines.Count;
+            }
+
+            if (notShown > 0)
+            {
+                lines.Add(new DiffLine(DiffLineKind.Message, null, null, $"\u2026 {notShown} more files not shown"));
+            }
+
+            if (!token.IsCancellationRequested)
+            {
+                ChangesDiffLines = lines;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException exception)
+        {
+            ChangesDiffHeader = $"Failed to load diff: {exception.Message}";
+            ChangesDiffLines = [];
+        }
+    }
+
+    private async Task LoadSingleWorkingDiffAsync(FileChangeItem change)
+    {
         ChangesDiffHeader = change.DisplayPath;
         var cancellation = new CancellationTokenSource();
         _changesDiffCancellation = cancellation;
@@ -2545,6 +2684,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
             var diffLines = new List<DiffLine>();
             var hunkItems = new List<HunkItem>(diffFile.Hunks.Count);
+            var selectableLines = new List<SelectableDiffLine>();
             for (var hunkIndex = 0; hunkIndex < diffFile.Hunks.Count; hunkIndex++)
             {
                 var hunk = diffFile.Hunks[hunkIndex];
@@ -2562,12 +2702,13 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                             lineIndex,
                             $"{prefix} {line.Text.TrimEnd('\r')}");
                         selectableLine.PropertyChanged += OnWorkingDiffLinePropertyChanged;
-                        WorkingDiffChangedLines.Add(selectableLine);
+                        selectableLines.Add(selectableLine);
                     }
                 }
             }
 
             WorkingDiffHunks = hunkItems;
+            WorkingDiffChangedLines = new ObservableCollection<SelectableDiffLine>(selectableLines);
             ChangesDiffLines = diffLines;
         }
         catch (OperationCanceledException)
@@ -2578,6 +2719,142 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             ChangesDiffHeader = $"Failed to load diff: {exception.Message}";
             ChangesDiffLines = [];
         }
+    }
+
+    private async Task<List<DiffLine>> BuildWorkingFileDiffLinesAsync(FileChangeItem change, CancellationToken token)
+    {
+        var lines = new List<DiffLine>();
+        try
+        {
+            if (!change.IsStaged && change.Status == '?')
+            {
+                if (change.Path.EndsWith('/') || change.Path.EndsWith('\\'))
+                {
+                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, "Untracked folder"));
+                    return lines;
+                }
+
+                var fullPath = Path.Combine(RepoPath, change.Path);
+                if (!File.Exists(fullPath))
+                {
+                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, "Missing file"));
+                    return lines;
+                }
+
+                var info = new FileInfo(fullPath);
+                if (info.Length > 1024 * 1024)
+                {
+                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, "File larger than 1 MB"));
+                    return lines;
+                }
+
+                var bytes = await File.ReadAllBytesAsync(fullPath, token);
+                if (bytes.AsSpan().IndexOf((byte)0) >= 0)
+                {
+                    lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
+                    return lines;
+                }
+
+                var text = System.Text.Encoding.UTF8.GetString(bytes);
+                var textLines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+                for (var i = 0; i < textLines.Length; i++)
+                {
+                    if (i == textLines.Length - 1 && textLines[i].Length == 0)
+                    {
+                        continue;
+                    }
+
+                    lines.Add(new DiffLine(DiffLineKind.Added, null, i + 1, textLines[i]));
+                }
+
+                return lines;
+            }
+
+            if (change.Status == 'U')
+            {
+                var fullPath = Path.Combine(RepoPath, change.Path);
+                if (!File.Exists(fullPath))
+                {
+                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, "Conflict — resolve in editor (missing file)"));
+                    return lines;
+                }
+
+                var info = new FileInfo(fullPath);
+                if (info.Length > 1024 * 1024)
+                {
+                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, "Conflict — file larger than 1 MB"));
+                    return lines;
+                }
+
+                var bytes = await File.ReadAllBytesAsync(fullPath, token);
+                if (bytes.AsSpan().IndexOf((byte)0) >= 0)
+                {
+                    lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
+                    return lines;
+                }
+
+                var text = System.Text.Encoding.UTF8.GetString(bytes);
+                var textLines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+                for (var i = 0; i < textLines.Length; i++)
+                {
+                    if (i == textLines.Length - 1 && textLines[i].Length == 0)
+                    {
+                        continue;
+                    }
+
+                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, textLines[i]));
+                }
+
+                return lines;
+            }
+
+            var submoduleOps = new SubmoduleOps(Session.Runner);
+            if (await submoduleOps.IsSubmoduleAsync(RepoPath, change.Path, token))
+            {
+                var submoduleChange = await submoduleOps.ReadChangeAsync(RepoPath, change.Path, change.IsStaged, token);
+                token.ThrowIfCancellationRequested();
+                lines.Add(new DiffLine(DiffLineKind.Added, null, null, $"submodule pointer: {submoduleChange.OldSha} -> {submoduleChange.NewSha}"));
+                foreach (var commit in submoduleChange.Commits)
+                {
+                    lines.Add(new DiffLine(DiffLineKind.Added, null, null, $"  {commit}"));
+                }
+
+                return lines;
+            }
+
+            var files = await Session.ReadWorkingDiffAsync(change.Path, staged: change.IsStaged, oldPath: change.OldPath, cancellationToken: token);
+            token.ThrowIfCancellationRequested();
+            var diffFile = files.FirstOrDefault();
+            if (diffFile is null)
+            {
+                lines.Add(new DiffLine(DiffLineKind.Context, null, null, "No diff"));
+                return lines;
+            }
+
+            if (diffFile.IsBinary)
+            {
+                lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
+                return lines;
+            }
+
+            if (diffFile.IsRenamed && diffFile.Hunks.Count == 0)
+            {
+                var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : change.OldPath ?? string.Empty;
+                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {oldPath}. No content changes."));
+                return lines;
+            }
+
+            foreach (var hunk in diffFile.Hunks)
+            {
+                lines.AddRange(hunk.Lines);
+            }
+        }
+        catch (GitException exception)
+        {
+            lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"Failed to load diff: {exception.Message}"));
+        }
+
+        return lines;
     }
 
     private async Task LoadPlainTextFileAsync(
@@ -3884,6 +4161,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         UpdateRewriteState();
         CommitFiles = [];
         CommitParents = [];
+        _selectedCommitFiles = [];
         SelectedCommitFile = null;
         DiffLines = null;
         DiffHeader = "Select a file";
@@ -3910,6 +4188,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         UpdateRewriteState();
         CommitFiles = [];
         CommitParents = [];
+        _selectedCommitFiles = [];
         SelectedCommitFile = null;
         DiffLines = null;
         DiffHeader = "Select a file";
@@ -3935,7 +4214,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
             if (fileItems.Count > 0)
             {
-                SelectedCommitFile = fileItems[0];
+                SelectFirstCommitFile(fileItems[0]);
             }
             else
             {
@@ -3980,6 +4259,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
 
         CancelAndDispose(ref _detailsCancellation);
+        CancelAndDispose(ref _fileDiffCancellation);
         CancelEligibilityCheck();
         IsComparingCommits = false;
         _comparisonFromSha = null;
@@ -3988,6 +4268,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
         CommitFiles = [];
         CommitParents = [];
+        _selectedCommitFiles = [];
         SelectedCommitFile = null;
         DiffLines = null;
         DiffHeader = "Select a file";
@@ -4053,7 +4334,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
             if (fileItems.Count > 0)
             {
-                SelectedCommitFile = fileItems[0];
+                SelectFirstCommitFile(fileItems[0]);
             }
             else
             {
@@ -4295,7 +4576,14 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         IsFileHistoryView = false;
     }
 
-    private async Task LoadFileDiffAsync(CommitFileItem? file)
+    private void SelectFirstCommitFile(CommitFileItem first)
+    {
+        _selectedCommitFiles = [first];
+        SelectedCommitFile = first;
+        App.FireAndForget(LoadCommitFilesDiffAsync(_selectedCommitFiles), "Load file diff");
+    }
+
+    private async Task LoadCommitFilesDiffAsync(IReadOnlyList<CommitFileItem> files)
     {
         if (_disposed)
         {
@@ -4308,12 +4596,122 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         var sha = _selectedSha;
         var comparisonFrom = IsComparingCommits ? _comparisonFromSha : null;
         var comparisonTo = IsComparingCommits ? _comparisonToSha : null;
-        if (file is null || (sha is null && (comparisonFrom is null || comparisonTo is null)))
+        if (files.Count == 0 || (sha is null && (comparisonFrom is null || comparisonTo is null)))
         {
             DiffHeader = "Select a file";
             return;
         }
 
+        if (files.Count == 1)
+        {
+            await LoadSingleCommitFileDiffAsync(files[0], sha, comparisonFrom, comparisonTo);
+            return;
+        }
+
+        DiffHeader = $"{files.Count} files selected";
+        var cancellation = new CancellationTokenSource();
+        _fileDiffCancellation = cancellation;
+        var token = cancellation.Token;
+        try
+        {
+            var paths = new List<string>();
+            foreach (var file in files)
+            {
+                if (!string.IsNullOrEmpty(file.OldPath)
+                    && !string.Equals(file.OldPath, file.Path, StringComparison.Ordinal)
+                    && !paths.Contains(file.OldPath, StringComparer.Ordinal))
+                {
+                    paths.Add(file.OldPath);
+                }
+
+                if (!paths.Contains(file.Path, StringComparer.Ordinal))
+                {
+                    paths.Add(file.Path);
+                }
+            }
+
+            var diffFiles = comparisonFrom is not null && comparisonTo is not null
+                ? await Session.ReadComparisonDiffAsync(comparisonFrom, comparisonTo, paths, token)
+                : await Session.ReadCommitDiffAsync(sha!, paths, token);
+            token.ThrowIfCancellationRequested();
+            var lines = new List<DiffLine>();
+            var totalLines = 0;
+            var notShown = 0;
+            for (var i = 0; i < files.Count; i++)
+            {
+                if (i >= MultiFileMaxFiles || totalLines >= MultiFileMaxLines)
+                {
+                    notShown = files.Count - i;
+                    break;
+                }
+
+                var file = files[i];
+                lines.Add(new DiffLine(DiffLineKind.FileHeader, null, null, file.DisplayPath));
+                totalLines++;
+                var diffFile = diffFiles.FirstOrDefault(candidate =>
+                    string.Equals(candidate.NewPath, file.Path, StringComparison.Ordinal)
+                    || string.Equals(candidate.OldPath, file.Path, StringComparison.Ordinal)
+                    || (!string.IsNullOrEmpty(file.OldPath)
+                        && (string.Equals(candidate.NewPath, file.OldPath, StringComparison.Ordinal)
+                            || string.Equals(candidate.OldPath, file.OldPath, StringComparison.Ordinal))));
+                var fileLines = new List<DiffLine>();
+                if (diffFile is null)
+                {
+                    fileLines.Add(new DiffLine(DiffLineKind.Context, null, null, "No diff"));
+                }
+                else if (diffFile.IsBinary)
+                {
+                    fileLines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
+                }
+                else if (diffFile.IsRenamed && diffFile.Hunks.Count == 0)
+                {
+                    var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : file.OldPath ?? string.Empty;
+                    fileLines.Add(new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {oldPath}. No content changes."));
+                }
+                else
+                {
+                    foreach (var hunk in diffFile.Hunks)
+                    {
+                        fileLines.AddRange(hunk.Lines);
+                    }
+                }
+
+                var available = MultiFileMaxLines - totalLines;
+                if (fileLines.Count > available)
+                {
+                    lines.AddRange(fileLines.Take(available));
+                    totalLines = MultiFileMaxLines;
+                    notShown = files.Count - i - 1;
+                    break;
+                }
+
+                lines.AddRange(fileLines);
+                totalLines += fileLines.Count;
+            }
+
+            if (notShown > 0)
+            {
+                lines.Add(new DiffLine(DiffLineKind.Message, null, null, $"\u2026 {notShown} more files not shown"));
+            }
+
+            DiffLines = lines;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException exception)
+        {
+            DiffHeader = $"Failed to load diff: {exception.Message}";
+            DiffLines = [];
+        }
+    }
+
+    private async Task LoadSingleCommitFileDiffAsync(
+        CommitFileItem file,
+        string? sha,
+        string? comparisonFrom,
+        string? comparisonTo)
+    {
         DiffHeader = file.DisplayPath;
         var cancellation = new CancellationTokenSource();
         _fileDiffCancellation = cancellation;
