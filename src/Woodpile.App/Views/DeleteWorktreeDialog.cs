@@ -68,12 +68,13 @@ public sealed class DeleteWorktreeDialog : DialogBase
                 branchNote,
             },
         });
-        AddCancelButton("Cancel", () => Close(null));
+        var cancelButton = AddCancelButton("Cancel", () => Close(null), isDefault: true);
         var deleteButton = AddDangerButton("Delete", () => Close(new DeleteWorktreeDialogResult(
             forceBox.IsChecked == true,
             branchBox.IsChecked == true)));
         deleteButton.IsEnabled = !dirty;
         forceBox.IsCheckedChanged += (_, _) => deleteButton.IsEnabled = !dirty || forceBox.IsChecked == true;
+        Opened += (_, _) => cancelButton.Focus();
     }
 
     private static string FormatChanges(int count) => count == 1 ? "1 changed file" : $"{count} changed files";
