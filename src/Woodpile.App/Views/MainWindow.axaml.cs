@@ -2296,6 +2296,32 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnWorkingDiffHunksClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton toggle)
+        {
+            toggle.IsChecked = true;
+        }
+
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.SetWorkingDiffMode(lines: false);
+        }
+    }
+
+    private void OnWorkingDiffLinesClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton toggle)
+        {
+            toggle.IsChecked = true;
+        }
+
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.SetWorkingDiffMode(lines: true);
+        }
+    }
+
     private void OnCommitFileContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (sender is not Control anchor
