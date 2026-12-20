@@ -585,7 +585,7 @@
         <GridSplitter Focusable="False"
                       x:Name="CommandLogSplitter"
                       Grid.Row="4"
-                      Height="4"
+                      Height="6"
                       ResizeDirection="Rows"
                       Background="Transparent"
                       IsVisible="{Binding IsCommandLogVisible}" />
@@ -1475,7 +1475,7 @@
 
                     <GridSplitter Focusable="False" x:Name="SidebarSplitter"
                                   Grid.Column="1"
-                                  Width="4"
+                                  Width="6"
                                   ResizeDirection="Columns"
                                   Background="Transparent" />
 
@@ -1644,20 +1644,20 @@
                                 <Grid x:Name="HistoryHeaderGrid" LayoutUpdated="OnHistoryHeaderLayoutUpdated">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="120" MinWidth="60" />
-                                        <ColumnDefinition Width="4" />
+                                        <ColumnDefinition Width="6" />
                                         <ColumnDefinition Width="*" MinWidth="96" />
-                                        <ColumnDefinition Width="4" />
+                                        <ColumnDefinition Width="6" />
                                         <ColumnDefinition Width="180" MinWidth="40" />
-                                        <ColumnDefinition Width="4" />
+                                        <ColumnDefinition Width="6" />
                                         <ColumnDefinition Width="140" MinWidth="40" />
-                                        <ColumnDefinition Width="4" />
+                                        <ColumnDefinition Width="6" />
                                         <ColumnDefinition Width="80" MinWidth="40" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="Graph" Padding="8,6" FontWeight="SemiBold" FontSize="{DynamicResource UiFont12}" Foreground="{DynamicResource WpMutedBrush}" />
                                     <GridSplitter x:Name="HistoryGraphSplitter"
                                                   Focusable="False"
                                                   Grid.Column="1"
-                                                  Width="4"
+                                                  Width="6"
                                                   ResizeDirection="Columns"
                                                   Background="Transparent"
                                                   DragDelta="OnHistoryGraphSplitterDragDelta"
@@ -1667,7 +1667,7 @@
                                     <GridSplitter x:Name="HistoryDescriptionSplitter"
                                                   Focusable="False"
                                                   Grid.Column="3"
-                                                  Width="4"
+                                                  Width="6"
                                                   ResizeDirection="Columns"
                                                   Background="Transparent"
                                                   DoubleTapped="OnHistoryDescriptionSplitterDoubleTapped" />
@@ -1675,7 +1675,7 @@
                                     <GridSplitter x:Name="HistoryAuthorSplitter"
                                                   Focusable="False"
                                                   Grid.Column="5"
-                                                  Width="4"
+                                                  Width="6"
                                                   ResizeDirection="Columns"
                                                   Background="Transparent"
                                                   DoubleTapped="OnHistoryAuthorSplitterDoubleTapped" />
@@ -1683,7 +1683,7 @@
                                     <GridSplitter x:Name="HistoryDateSplitter"
                                                   Focusable="False"
                                                   Grid.Column="7"
-                                                  Width="4"
+                                                  Width="6"
                                                   ResizeDirection="Columns"
                                                   Background="Transparent"
                                                   DoubleTapped="OnHistoryDateSplitterDoubleTapped" />
@@ -1721,9 +1721,11 @@
 
                         <GridSplitter Focusable="False" x:Name="HistoryDetailsSplitter"
                                       Grid.Row="1"
-                                      Height="4"
+                                      Height="6"
                                       ResizeDirection="Rows"
-                                      Background="Transparent" />
+                                      ResizeBehavior="PreviousAndNext"
+                                      Background="Transparent"
+                                      DragCompleted="OnHistoryDetailsSplitterDragCompleted" />
 
                         <Border x:Name="DetailsBorder"
                                 Grid.Row="2"
@@ -1917,7 +1919,7 @@
                                 </Border>
                                 <GridSplitter Focusable="False" x:Name="FilesDiffSplitter"
                                               Grid.Column="1"
-                                              Width="4"
+                                              Width="6"
                                               ResizeDirection="Columns"
                                               Background="Transparent" />
 
@@ -2140,7 +2142,7 @@
                                     </Grid>
                                 </Border>
                             </Grid>
-                            <GridSplitter Focusable="False" Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
+                            <GridSplitter Focusable="False" Grid.Column="1" Width="6" ResizeDirection="Columns" Background="Transparent" />
                             <Grid Grid.Column="2">
                                 <Grid RowDefinitions="Auto,Auto,*"
                                       IsVisible="{Binding ActiveTab.HasSelectedChange}">
@@ -2352,7 +2354,7 @@
                                 </ListBox>
                             </Grid>
                             <GridSplitter Focusable="False" Grid.Column="1"
-                                          Width="4"
+                                          Width="6"
                                           ResizeDirection="Columns"
                                           Background="Transparent" />
                             <Grid Grid.Column="2" RowDefinitions="Auto,*">

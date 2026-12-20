@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- The history/details splitter now moves in both Bottom and Right layouts and saves its position after each drag; the Right layout no longer clips the details panel on the right.
 - Branch, remote branch and tag lists support keyboard navigation: arrows move the selection, `F2` renames the selected branch, `Enter` checks it out and `Delete` deletes it with confirmation.
 - Commit context menu has an `Edit history` submenu with `Reword…`, `Fixup into previous` and `Drop…`, and the backup list is labelled `Backups…`.
 - History rewrites keep uncommitted changes: rebase uses `--autostash` and no longer creates a stash before the operation dialog.

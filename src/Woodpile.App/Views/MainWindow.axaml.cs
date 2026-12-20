@@ -1905,13 +1905,13 @@ public sealed partial class MainWindow : Window
                 new RowDefinition
                 {
                     Height = new GridLength(1, GridUnitType.Star),
-                    MinHeight = LayoutLimits.DetailsMinHeight,
+                    MinHeight = LayoutLimits.HistoryMinHeight,
                 },
                 new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition
                 {
-                    Height = new GridLength(Math.Max(LayoutLimits.HistoryMinHeight, sizes?.HistoryHeight ?? 220)),
-                    MinHeight = LayoutLimits.HistoryMinHeight,
+                    Height = new GridLength(Math.Max(LayoutLimits.DetailsMinHeight, sizes?.HistoryHeight ?? 220)),
+                    MinHeight = LayoutLimits.DetailsMinHeight,
                 },
             };
             MainContentGrid.ColumnDefinitions = new ColumnDefinitions
@@ -1947,7 +1947,7 @@ public sealed partial class MainWindow : Window
                 new ColumnDefinition
                 {
                     Width = new GridLength(1, GridUnitType.Star),
-                    MinWidth = LayoutLimits.HistoryMinWidth,
+                    MinWidth = LayoutLimits.RightHistoryMinWidth,
                 },
                 new ColumnDefinition { Width = GridLength.Auto },
                 new ColumnDefinition
@@ -2018,10 +2018,15 @@ public sealed partial class MainWindow : Window
     private void ConfigureMainSplitter(bool columns)
     {
         HistoryDetailsSplitter.ResizeDirection = columns ? GridResizeDirection.Columns : GridResizeDirection.Rows;
-        HistoryDetailsSplitter.Width = columns ? 4 : double.NaN;
-        HistoryDetailsSplitter.Height = columns ? double.NaN : 4;
+        HistoryDetailsSplitter.Width = columns ? LayoutLimits.SplitterSize : double.NaN;
+        HistoryDetailsSplitter.Height = columns ? double.NaN : LayoutLimits.SplitterSize;
         HistoryDetailsSplitter.HorizontalAlignment = HorizontalAlignment.Stretch;
         HistoryDetailsSplitter.VerticalAlignment = VerticalAlignment.Stretch;
+    }
+
+    private void OnHistoryDetailsSplitterDragCompleted(object? sender, VectorEventArgs e)
+    {
+        SaveSessionState();
     }
 
     private void ConfigureDetails(bool horizontalSplit)
@@ -2054,7 +2059,7 @@ public sealed partial class MainWindow : Window
             Grid.SetColumn(FilesDiffSplitter, 0);
             FilesDiffSplitter.ResizeDirection = GridResizeDirection.Rows;
             FilesDiffSplitter.Width = double.NaN;
-            FilesDiffSplitter.Height = 4;
+            FilesDiffSplitter.Height = LayoutLimits.SplitterSize;
             Grid.SetRow(DiffGrid, 2);
             Grid.SetColumn(DiffGrid, 0);
         }
@@ -2087,7 +2092,7 @@ public sealed partial class MainWindow : Window
             Grid.SetRow(FilesDiffSplitter, 0);
             Grid.SetColumn(FilesDiffSplitter, 1);
             FilesDiffSplitter.ResizeDirection = GridResizeDirection.Columns;
-            FilesDiffSplitter.Width = 4;
+            FilesDiffSplitter.Width = LayoutLimits.SplitterSize;
             FilesDiffSplitter.Height = double.NaN;
             Grid.SetRow(DiffGrid, 0);
             Grid.SetColumn(DiffGrid, 2);
@@ -2172,7 +2177,7 @@ public sealed partial class MainWindow : Window
         if (_currentLayout == "Right" && MainContentGrid.ColumnDefinitions.Count >= 3)
         {
             var columns = MainContentGrid.ColumnDefinitions;
-            columns[0].MinWidth = LayoutLimits.HistoryMinWidth;
+            columns[0].MinWidth = LayoutLimits.RightHistoryMinWidth;
             columns[2].MinWidth = LayoutLimits.RightDetailsMinWidth;
             if (!columns[2].Width.IsAbsolute)
             {
@@ -2188,7 +2193,7 @@ public sealed partial class MainWindow : Window
             var splitter = columns[1].ActualWidth > 0 ? columns[1].ActualWidth : LayoutLimits.SplitterSize;
             var maxRight = Math.Max(
                 LayoutLimits.RightDetailsMinWidth,
-                available - LayoutLimits.HistoryMinWidth - splitter);
+                available - LayoutLimits.RightHistoryMinWidth - splitter);
             var current = columns[2].Width.Value;
             var clamped = Math.Clamp(current, LayoutLimits.RightDetailsMinWidth, maxRight);
             if (Math.Abs(current - clamped) > 0.5)
@@ -2199,8 +2204,8 @@ public sealed partial class MainWindow : Window
         else if (_currentLayout == "Bottom" && MainContentGrid.RowDefinitions.Count >= 3)
         {
             var rows = MainContentGrid.RowDefinitions;
-            rows[0].MinHeight = LayoutLimits.DetailsMinHeight;
-            rows[2].MinHeight = LayoutLimits.HistoryMinHeight;
+            rows[0].MinHeight = LayoutLimits.HistoryMinHeight;
+            rows[2].MinHeight = LayoutLimits.DetailsMinHeight;
             if (!rows[2].Height.IsAbsolute)
             {
                 return;
@@ -2213,11 +2218,11 @@ public sealed partial class MainWindow : Window
             }
 
             var splitter = rows[1].ActualHeight > 0 ? rows[1].ActualHeight : LayoutLimits.SplitterSize;
-            var maxHistory = Math.Max(
-                LayoutLimits.HistoryMinHeight,
-                available - LayoutLimits.DetailsMinHeight - splitter);
+            var maxDetails = Math.Max(
+                LayoutLimits.DetailsMinHeight,
+                available - LayoutLimits.HistoryMinHeight - splitter);
             var current = rows[2].Height.Value;
-            var clamped = Math.Clamp(current, LayoutLimits.HistoryMinHeight, maxHistory);
+            var clamped = Math.Clamp(current, LayoutLimits.DetailsMinHeight, maxDetails);
             if (Math.Abs(current - clamped) > 0.5)
             {
                 rows[2].Height = new GridLength(clamped);
