@@ -130,6 +130,15 @@ public sealed partial class MainWindow : Window
                 _normalPosition = Position;
             }
         });
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty
+                && e.GetOldValue<WindowState>() == WindowState.Maximized
+                && e.GetNewValue<WindowState>() == WindowState.Normal)
+            {
+                RestoreNormalWindowPlacement();
+            }
+        };
         Resized += (_, _) =>
         {
             if (WindowState != WindowState.Minimized)
@@ -447,6 +456,31 @@ public sealed partial class MainWindow : Window
         var offset = Math.Min(_pendingSidebarScrollOffset, maxOffset);
         _restoreSidebarScroll = false;
         SidebarScrollViewer.Offset = new Vector(0, offset);
+    }
+
+    private void RestoreNormalWindowPlacement()
+    {
+        var normalPosition = _normalPosition;
+        var normalSize = _normalSize;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_placementInitialized || WindowState != WindowState.Normal)
+            {
+                return;
+            }
+
+            var width = Math.Max(MinWidth, normalSize.Width);
+            var height = Math.Max(MinHeight, normalSize.Height);
+            Position = normalPosition;
+            Width = width;
+            Height = height;
+            _normalPosition = EnsureVisible(normalPosition, width, height);
+            _normalSize = new Size(width, height);
+            if (_normalPosition != Position)
+            {
+                Position = _normalPosition;
+            }
+        });
     }
 
     private void ApplyWindowPlacement(MainWindowViewModel viewModel)

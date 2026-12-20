@@ -6,6 +6,7 @@
 - Woodpile now requires Git 2.32 or later and checks the Git version at startup, in Settings and in the `status` command; startup offers to choose another Git executable if the found one is too old.
 
 ### Fixed
+- Restoring a maximized window returns it to its previous position and size, including after the app starts maximized.
 - Renamed files show both paths as `old → new` in file lists and show a rename diff instead of a whole-file addition; an unchanged rename shows `Renamed from <old>. No content changes.` without hunk buttons.
 - The Changes screen keeps the commit message box and `Commit` button visible with long file lists, and the staged and unstaged lists scroll independently.
 - Menu items and other async UI handlers now show an error dialog instead of the general crash dialog when an action fails.
