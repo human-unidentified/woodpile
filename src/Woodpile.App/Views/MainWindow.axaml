@@ -34,7 +34,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="HistoryRowSingleTemplate" x:DataType="vm:HistoryRow">
-            <Grid Height="28">
+            <Grid MinHeight="{DynamicResource HistoryRowHeight}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{Binding Columns.GraphWidth}" />
                     <ColumnDefinition Width="*" />
@@ -95,7 +95,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="HistoryRowCompactTemplate" x:DataType="vm:HistoryRow">
-            <Grid Height="48">
+            <Grid MinHeight="{DynamicResource HistoryRowCompactHeight}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{Binding Columns.GraphWidth}" />
                     <ColumnDefinition Width="*" />
@@ -156,9 +156,18 @@
         </DataTemplate>
     </Window.Resources>
 
-    <DockPanel Background="{DynamicResource WpBgBrush}">
+    <Grid x:Name="RootGrid" Background="{DynamicResource WpBgBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="0" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-        <Menu x:Name="MainMenu" DockPanel.Dock="Top" Background="{DynamicResource WpBgBrush}">
+        <Menu x:Name="MainMenu" Grid.Row="0" Background="{DynamicResource WpBgBrush}">
             <MenuItem Header="_File">
                 <MenuItem Header="_Open repository…" InputGesture="Ctrl+T" Click="OnOpenRepositoryClick" />
                 <MenuItem Header="_Close tab" InputGesture="Ctrl+W" IsEnabled="{Binding HasActiveTab}" Click="OnCloseTabMenuClick" />
@@ -219,7 +228,7 @@
         </Menu>
 
         <!-- Repository tabs -->
-        <Border DockPanel.Dock="Top"
+        <Border Grid.Row="1"
                 Padding="8,6,8,0"
                 Background="{DynamicResource WpBgBrush}"
                 BorderThickness="0">
@@ -333,7 +342,7 @@
         </Border>
 
         <!-- Toolbar -->
-        <Border DockPanel.Dock="Top"
+        <Border Grid.Row="2"
                 Padding="10,6"
                 Background="{DynamicResource WpCardBrush}"
                 BorderBrush="{DynamicResource WpBorderBrush}"
@@ -482,7 +491,7 @@
         </Border>
 
         <!-- Status bar -->
-        <Border DockPanel.Dock="Bottom"
+        <Border Grid.Row="6"
                 Padding="10,4"
                 Background="{DynamicResource WpPaneBrush}"
                 BorderBrush="{DynamicResource WpBorderBrush}"
@@ -537,8 +546,16 @@
         </Border>
 
         <!-- Command log panel -->
-        <Border DockPanel.Dock="Bottom"
-                Height="230"
+        <GridSplitter Focusable="False"
+                      x:Name="CommandLogSplitter"
+                      Grid.Row="4"
+                      Height="4"
+                      ResizeDirection="Rows"
+                      Background="Transparent"
+                      IsVisible="{Binding IsCommandLogVisible}" />
+
+        <Border Grid.Row="5"
+                MinHeight="230"
                 IsVisible="{Binding IsCommandLogVisible}"
                 Background="{DynamicResource WpCardBrush}"
                 BorderBrush="{DynamicResource WpBorderBrush}"
@@ -588,7 +605,7 @@
         </Border>
 
         <!-- Workspace -->
-        <Grid RowDefinitions="Auto,*">
+        <Grid Grid.Row="3" RowDefinitions="Auto,*">
 
             <!-- Current branch bar -->
             <Border Grid.Row="0"
@@ -1427,7 +1444,7 @@
                                     <Grid Grid.Row="1"
                                           ColumnDefinitions="*,Auto"
                                           Margin="0,6,0,0">
-                                        <Border Height="30"
+                                        <Border MinHeight="30"
                                                 Background="{DynamicResource WpBgBrush}"
                                                 BorderBrush="{DynamicResource WpBorderBrush}"
                                                 BorderThickness="1"
@@ -1927,7 +1944,7 @@
                                             <TextBox x:Name="CommitMessageBox"
                                                      Text="{Binding ActiveTab.CommitMessage, Mode=TwoWay}"
                                                      AcceptsReturn="True"
-                                                     Height="70"
+                                                     MinHeight="70"
                                                      PlaceholderText="Subject: ..."
                                                      FontSize="{DynamicResource UiFont12}" />
                                             <Grid ColumnDefinitions="*,Auto">
@@ -2413,6 +2430,6 @@
                 </Border>
             </Grid>
         </Grid>
-    </DockPanel>
+    </Grid>
 
 </Window>

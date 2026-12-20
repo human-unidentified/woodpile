@@ -32,6 +32,9 @@ public sealed partial class MainWindow : Window
     private const double HistoryDateMinWidth = 48;
     private const double HistoryCommitMinWidth = 60;
     private const double AutoCollapseSidebarWidth = 900;
+    private const double HistoryRowBaseHeight = 28;
+    private const double HistoryRowCompactBaseHeight = 48;
+    private const double CommandLogMinHeight = 230;
     // The Files label and one file row stay visible below the commit header.
     private const double FilesChromeHeight = 56;
     private const double BottomCommitHeaderMaxHeightRatio = 0.45;
@@ -59,6 +62,7 @@ public sealed partial class MainWindow : Window
     private bool _syncingChangeSelection;
     private bool _historyGraphDragMoved;
     private int _quietStatusVersion;
+    private double _commandLogHeight = CommandLogMinHeight;
 
     public MainWindow()
     {
@@ -151,6 +155,11 @@ public sealed partial class MainWindow : Window
         {
             AttachHistorySelectionSync(viewModel.ActiveTab);
             UpdateWindowTitle(viewModel);
+        }
+        else if (e.PropertyName == nameof(MainWindowViewModel.IsCommandLogVisible)
+            && DataContext is MainWindowViewModel logViewModel)
+        {
+            ApplyCommandLogRow(logViewModel.IsCommandLogVisible);
         }
     }
 
@@ -322,6 +331,7 @@ public sealed partial class MainWindow : Window
         ApplyTheme(viewModel.Theme);
         ApplyAccent(viewModel.Accent);
         ApplyFontSettings(viewModel);
+        ApplyCommandLogRow(viewModel.IsCommandLogVisible);
         ApplyLayout(viewModel.Layout);
         ApplySidebarMode(viewModel.SidebarMode);
         ApplyHistoryColumnWidths(viewModel);
@@ -705,6 +715,34 @@ public sealed partial class MainWindow : Window
             {
                 app.Resources[$"UiFont{size}"] = Math.Round(size * scale, 2);
             }
+
+            app.Resources["HistoryRowHeight"] = Math.Round(HistoryRowBaseHeight * scale, 2);
+            app.Resources["HistoryRowCompactHeight"] = Math.Round(HistoryRowCompactBaseHeight * scale, 2);
+        }
+    }
+
+    private void ApplyCommandLogRow(bool visible)
+    {
+        if (RootGrid.RowDefinitions.Count < 7)
+        {
+            return;
+        }
+
+        var row = RootGrid.RowDefinitions[5];
+        if (visible)
+        {
+            row.MinHeight = CommandLogMinHeight;
+            row.Height = new GridLength(Math.Max(CommandLogMinHeight, _commandLogHeight));
+        }
+        else
+        {
+            if (row.ActualHeight > CommandLogMinHeight)
+            {
+                _commandLogHeight = row.ActualHeight;
+            }
+
+            row.MinHeight = 0;
+            row.Height = new GridLength(0);
         }
     }
 
