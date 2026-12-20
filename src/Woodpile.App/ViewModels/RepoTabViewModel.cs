@@ -19,6 +19,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
     private readonly DispatcherTimer _activityTimer;
     private readonly DispatcherTimer _autoFetchTimer;
+    private readonly DispatcherTimer _sidebarFilterTimer;
     private int _autoFetchMinutes;
     private CancellationTokenSource? _historyCancellation;
     private CancellationTokenSource? _detailsCancellation;
@@ -85,6 +86,12 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         _activityTimer.Start();
         _autoFetchTimer = new DispatcherTimer();
         _autoFetchTimer.Tick += (_, _) => _ = AutoFetchAsync();
+        _sidebarFilterTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+        _sidebarFilterTimer.Tick += (_, _) =>
+        {
+            _sidebarFilterTimer.Stop();
+            ApplySidebarFilter();
+        };
     }
 
     public void SetAutoFetchMinutes(int minutes)
@@ -210,6 +217,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         CancelAndDispose(ref _changesDiffCancellation);
         CancelAndDispose(ref _searchCancellation);
         CancelAndDispose(ref _pathIndexCancellation);
+        _sidebarFilterTimer.Stop();
         _searchGeneration++;
         _watcher.Dispose();
         foreach (var monitor in _worktreeMonitors.Values)
@@ -522,11 +530,14 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private int _maxGraphLane = -1;
 
-    public ObservableCollection<BranchItem> Branches { get; } = [];
+    [ObservableProperty]
+    private ObservableCollection<BranchItem> _branches = [];
 
-    public ObservableCollection<SidebarRefItem> RemoteBranches { get; } = [];
+    [ObservableProperty]
+    private ObservableCollection<SidebarRefItem> _remoteBranches = [];
 
-    public ObservableCollection<SidebarRefItem> Tags { get; } = [];
+    [ObservableProperty]
+    private ObservableCollection<SidebarRefItem> _tags = [];
 
     public ObservableCollection<StashEntry> Stashes { get; } = [];
 
@@ -2401,7 +2412,11 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
     }
 
-    partial void OnSidebarFilterChanged(string value) => ApplySidebarFilter();
+    partial void OnSidebarFilterChanged(string value)
+    {
+        _sidebarFilterTimer.Stop();
+        _sidebarFilterTimer.Start();
+    }
 
     public async Task FocusBranchAsync(string branchName)
     {
@@ -2966,9 +2981,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
     private void ApplySidebarFilter()
     {
-        Branches.Clear();
-        RemoteBranches.Clear();
-        Tags.Clear();
+        _sidebarFilterTimer.Stop();
         var filter = SidebarFilter.Trim();
         bool Matches(string name) => filter.Length == 0 || name.Contains(filter, StringComparison.OrdinalIgnoreCase);
         var currentNames = _allBranches.Where(branch => branch.IsCurrent).Select(branch => branch.Name).ToHashSet(StringComparer.Ordinal);
@@ -2977,11 +2990,12 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         var filteredBranches = _allBranches.Where(branch => Matches(branch.Name)).ToList();
 
         var selectedSha = SelectedCommit?.Sha;
+        var branchItems = new List<BranchItem>();
         foreach (var item in BuildTree(filteredBranches.Select(branch => branch.Name), branchTree))
         {
             if (item.Name.Length == 0)
             {
-                Branches.Add(new BranchItem(string.Empty, false, item.Label, Depth: item.Depth));
+                branchItems.Add(new BranchItem(string.Empty, false, item.Label, Depth: item.Depth));
             }
             else
             {
@@ -2990,7 +3004,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 var branch = branchByName[item.Name];
                 var sha = branch.Sha;
                 var upstream = branch.Upstream;
-                Branches.Add(new BranchItem(
+                branchItems.Add(new BranchItem(
                     item.Name,
                     isCurrent,
                     item.Label,
@@ -3007,21 +3021,27 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
         var filteredRemoteRefs = _allRemoteRefs.Where(pair => Matches(pair.Name)).ToList();
         var remoteShas = filteredRemoteRefs.ToDictionary(pair => pair.Name, pair => pair.Sha, StringComparer.Ordinal);
+        var remoteItems = new List<SidebarRefItem>();
         foreach (var item in BuildTree(filteredRemoteRefs.Select(pair => pair.Name), forceTree: true))
         {
             var sha = item.Name.Length == 0 ? string.Empty : remoteShas[item.Name];
             var label = item.Depth > 0 ? new string(' ', item.Depth * 2) + item.Label : item.Label;
-            RemoteBranches.Add(new SidebarRefItem(label, sha, item.Name));
+            remoteItems.Add(new SidebarRefItem(label, sha, item.Name));
         }
 
         var filteredTags = _allTags.Where(pair => Matches(pair.Name)).ToList();
         var tagShas = filteredTags.ToDictionary(pair => pair.Name, pair => pair.Sha, StringComparer.Ordinal);
+        var tagItems = new List<SidebarRefItem>();
         foreach (var item in BuildTree(filteredTags.Select(pair => pair.Name), forceTree: true))
         {
             var sha = item.Name.Length == 0 ? string.Empty : tagShas[item.Name];
             var label = item.Depth > 0 ? new string(' ', item.Depth * 2) + item.Label : item.Label;
-            Tags.Add(new SidebarRefItem(label, sha, item.Name));
+            tagItems.Add(new SidebarRefItem(label, sha, item.Name));
         }
+
+        Branches = new ObservableCollection<BranchItem>(branchItems);
+        RemoteBranches = new ObservableCollection<SidebarRefItem>(remoteItems);
+        Tags = new ObservableCollection<SidebarRefItem>(tagItems);
 
         BranchesHeader = $"LOCAL BRANCHES ({filteredBranches.Count})";
         BranchesCount = filteredBranches.Count;
