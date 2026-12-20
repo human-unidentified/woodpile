@@ -10,6 +10,7 @@
 - Double-clicking or pressing Enter on a remote branch opens a Checkout dialog with a local branch name and a `Track remote branch` option; an existing local branch is checked out directly.
 
 ### Fixed
+- Opening a tab with many branches rebuilds the sidebar once after refs and status arrive, bound file and sidebar lists are filled in one assignment, worktree details load up to four at a time, and command log entries are batched every 100 ms.
 - History rows fade long text at the right edge instead of cutting it sharply; ref labels cap their width at 220 px with a full-name tooltip and take at most half of the description cell, leaving at least 120 px for the commit subject.
 - Branches with a local upstream branch load history instead of failing on a bad revision; history rewrites keep their backup ref when a rebase fails or is cancelled; web and pull-request URLs strip credentials, and unknown hosts open the repository page; the watcher refreshes submodules on `.gitmodules` and submodule `HEAD` changes; worktree tabs share one auto-fetch per common Git directory and skip busy tabs.
 - The command log panel is capped at 40% of the window height and keeps its header controls visible; the Bottom layout caps the lower details panel at 45% of the available height; dialogs update their title and font size when the UI font changes, and remaining hard-coded dialog font sizes use UI font resources.
