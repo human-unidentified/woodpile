@@ -103,6 +103,42 @@ public sealed class DiffParserTests
     }
 
     [Fact]
+    public void Parse_ModifiedFilePathWithSpace_TrimsTrailingTabFromHeaderPaths()
+    {
+        const string patch = "diff --git a/sub dir/a b.txt b/sub dir/a b.txt\n"
+            + "index 3367afd..3e75765 100644\n"
+            + "--- a/sub dir/a b.txt\t\n"
+            + "+++ b/sub dir/a b.txt\t\n"
+            + "@@ -1 +1 @@\n"
+            + "-old\n"
+            + "+\tnew\t\n";
+
+        var file = Assert.Single(DiffParser.Parse(patch));
+
+        Assert.Equal("sub dir/a b.txt", file.OldPath);
+        Assert.Equal("sub dir/a b.txt", file.NewPath);
+        Assert.Equal("\tnew\t", file.Hunks[0].Lines[2].Text);
+    }
+
+    [Fact]
+    public void Parse_NewFilePathWithSpace_TrimsTrailingTabFromHeaderPath()
+    {
+        const string patch = "diff --git a/new file.txt b/new file.txt\n"
+            + "new file mode 100644\n"
+            + "index 0000000..1111111\n"
+            + "--- /dev/null\n"
+            + "+++ b/new file.txt\t\n"
+            + "@@ -0,0 +1 @@\n"
+            + "+content\n";
+
+        var file = Assert.Single(DiffParser.Parse(patch));
+
+        Assert.True(file.IsNewFile);
+        Assert.Equal(string.Empty, file.OldPath);
+        Assert.Equal("new file.txt", file.NewPath);
+    }
+
+    [Fact]
     public void Parse_RenamedFile_KeepsOldAndNewPaths()
     {
         const string patch = """
