@@ -543,7 +543,7 @@ public sealed class RewriteOps
 
         var remote = await _runner.RunAsync(
             repoPath,
-            ["branch", "-r", "--contains", sha],
+            ["for-each-ref", "--count=1", "--contains", sha, "refs/remotes"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken).ConfigureAwait(false);
         if (remote.ExitCode == 0 && remote.StandardOutput.Trim().Length > 0)
@@ -553,7 +553,7 @@ public sealed class RewriteOps
 
         var merges = await _runner.RunAsync(
             repoPath,
-            ["rev-list", "--merges", $"{sha}..HEAD"],
+            ["rev-list", "--merges", "--max-count=1", $"{sha}..HEAD"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken).ConfigureAwait(false);
         if (merges.ExitCode != 0)
