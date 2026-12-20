@@ -48,4 +48,30 @@ public sealed class BranchOpsTests
 
         await Assert.ThrowsAsync<GitException>(() => operations.CreateAsync(repo.RepoPath, "bad..name"));
     }
+
+    [Fact]
+    public async Task TrackAndUntrack_ChangesUpstreamRef()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        repo.Run("remote", "add", "origin", "https://example.invalid/repo.git");
+        repo.Run("update-ref", "refs/remotes/origin/main", "HEAD");
+        var operations = new BranchOps(repo.Runner);
+
+        await operations.TrackAsync(repo.RepoPath, "main", "origin/main");
+        var tracked = await repo.Runner.RunAsync(
+            repo.RepoPath,
+            ["rev-parse", "--abbrev-ref", "main@{u}"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false });
+        Assert.Equal(0, tracked.ExitCode);
+        Assert.Equal("origin/main", tracked.StandardOutput.Trim());
+
+        await operations.UntrackAsync(repo.RepoPath, "main");
+        var untracked = await repo.Runner.RunAsync(
+            repo.RepoPath,
+            ["rev-parse", "--abbrev-ref", "main@{u}"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false });
+        Assert.NotEqual(0, untracked.ExitCode);
+    }
 }

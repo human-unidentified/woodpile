@@ -2074,6 +2074,38 @@ public partial class RepoTabViewModel : ViewModelBase
             await RefreshInfoAsync(token);
         }, cancellationToken);
 
+    public Task<string?> RebaseBranchAsync(string branchName, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            token => new MergeOps(Session.Runner).RebaseAsync(RepoPath, branchName, token, onOutput),
+            cancellationToken);
+
+    public Task<string?> FastForwardBranchAsync(
+        string remote,
+        string remoteBranch,
+        string localBranch,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            token => new RemoteOps(Session.Runner).FastForwardAsync(RepoPath, remote, remoteBranch, localBranch, token, onOutput),
+            cancellationToken);
+
+    public Task<string?> TrackBranchAsync(
+        string branchName,
+        string upstream,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            token => new BranchOps(Session.Runner).TrackAsync(RepoPath, branchName, upstream, token, onOutput),
+            cancellationToken);
+
+    public Task<string?> UntrackBranchAsync(
+        string branchName,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            token => new BranchOps(Session.Runner).UntrackAsync(RepoPath, branchName, token, onOutput),
+            cancellationToken);
+
     public Task<string?> CreateTagAsync(
         string tagName,
         string? sha,

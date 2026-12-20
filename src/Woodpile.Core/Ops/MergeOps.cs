@@ -1,5 +1,6 @@
 using Woodpile.Core.Git;
 using Woodpile.Core.Model;
+using Woodpile.Core.Parsing;
 
 namespace Woodpile.Core.Ops;
 
@@ -42,6 +43,38 @@ public sealed class MergeOps
         }
 
         return result;
+    }
+
+    public async Task RebaseAsync(
+        string repoPath,
+        string branchName,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        if (string.IsNullOrWhiteSpace(branchName))
+        {
+            throw new ArgumentException("Branch name is required.", nameof(branchName));
+        }
+
+        var arguments = new List<string> { "rebase", branchName };
+        var result = await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { ThrowOnError = false },
+            cancellationToken,
+            onOutput).ConfigureAwait(false);
+        if (result.ExitCode == 0)
+        {
+            return;
+        }
+
+        var state = await new StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode == 1 && state == RepoState.Rebasing)
+        {
+            return;
+        }
+
+        throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
     }
 
     public async Task AbortAsync(string repoPath, RepoState state, CancellationToken cancellationToken = default, Action<string>? onOutput = null)

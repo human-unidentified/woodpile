@@ -117,4 +117,50 @@ public sealed class MergeOpsTests
             new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "file.txt"));
         Assert.Contains("conflict markers", error.Message);
     }
+
+    [Fact]
+    public async Task RebaseAsync_ReplaysCurrentBranchOntoTarget()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.Branch("feature");
+        repo.WriteFile("main.txt", "main");
+        repo.Commit("Main change");
+        repo.Checkout("feature");
+        repo.WriteFile("feature.txt", "feature");
+        repo.Commit("Feature change");
+        var mainSha = repo.Run("rev-parse", "main").StandardOutput.Trim();
+
+        await new MergeOps(repo.Runner).RebaseAsync(repo.RepoPath, "main");
+
+        Assert.Equal(mainSha, repo.Run("rev-parse", "feature~1").StandardOutput.Trim());
+        Assert.Equal("Feature change", repo.Run("log", "-1", "--format=%s").StandardOutput.Trim());
+    }
+
+    [Fact]
+    public async Task RebaseConflict_StopsInRebasingStateAndCanAbort()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.Branch("feature");
+        repo.WriteFile("file.txt", "main");
+        repo.Commit("Main change");
+        repo.Checkout("feature");
+        repo.WriteFile("file.txt", "feature");
+        repo.Commit("Feature change");
+        var featureSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+
+        var operations = new MergeOps(repo.Runner);
+        await operations.RebaseAsync(repo.RepoPath, "main");
+        var status = await new Woodpile.Core.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Core.Model.RepoState.Rebasing, status.State);
+        Assert.Contains(status.Changes, change => change.Path == "file.txt" && change.Status == Woodpile.Core.Model.FileChangeStatus.Unmerged);
+
+        await operations.AbortAsync(repo.RepoPath, Woodpile.Core.Model.RepoState.Rebasing);
+        var after = await new Woodpile.Core.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Core.Model.RepoState.Clean, after.State);
+        Assert.Equal(featureSha, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
+    }
 }

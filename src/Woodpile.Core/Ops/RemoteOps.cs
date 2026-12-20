@@ -45,6 +45,36 @@ public sealed class RemoteOps
         return result.StandardOutput.Trim();
     }
 
+    public async Task FastForwardAsync(
+        string repoPath,
+        string remote,
+        string remoteBranch,
+        string localBranch,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        if (string.IsNullOrWhiteSpace(remote))
+        {
+            throw new ArgumentException("Remote name is required.", nameof(remote));
+        }
+
+        if (string.IsNullOrWhiteSpace(remoteBranch))
+        {
+            throw new ArgumentException("Remote branch name is required.", nameof(remoteBranch));
+        }
+
+        if (string.IsNullOrWhiteSpace(localBranch))
+        {
+            throw new ArgumentException("Local branch name is required.", nameof(localBranch));
+        }
+
+        await _runner.RunAsync(
+            repoPath,
+            ["fetch", remote, $"{remoteBranch}:{localBranch}"],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
     public async Task FetchWithOptionsAsync(
         string repoPath,
         FetchOptions options,
@@ -299,6 +329,46 @@ public sealed class RemoteOps
         }
 
         return null;
+    }
+
+    public static string ToPullRequestUrl(string webUrl, string sourceBranch, string baseBranch)
+    {
+        if (string.IsNullOrWhiteSpace(webUrl))
+        {
+            return string.Empty;
+        }
+
+        var web = TrimGitSuffix(webUrl.Trim());
+        var source = Uri.EscapeDataString(sourceBranch);
+        var target = Uri.EscapeDataString(baseBranch);
+        if (!Uri.TryCreate(web, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return web;
+        }
+
+        var host = uri.Host;
+        var path = uri.AbsolutePath;
+        var hasGitPath = path.Contains("/_git/", StringComparison.OrdinalIgnoreCase);
+        var isAzureHost = host.Equals("dev.azure.com", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("visualstudio.com", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".visualstudio.com", StringComparison.OrdinalIgnoreCase);
+        if (isAzureHost || hasGitPath)
+        {
+            return $"{web}/pullrequestcreate?sourceRef={source}&targetRef={target}";
+        }
+
+        if (host.Contains("gitlab.", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"{web}/-/merge_requests/new?merge_request[source_branch]={source}&merge_request[target_branch]={target}";
+        }
+
+        if (host.Equals("github.com", StringComparison.OrdinalIgnoreCase) || !hasGitPath)
+        {
+            return $"{web}/compare/{target}...{source}?expand=1";
+        }
+
+        return web;
     }
 
     private static string TrimGitSuffix(string url)

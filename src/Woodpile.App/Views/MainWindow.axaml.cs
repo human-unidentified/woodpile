@@ -2139,20 +2139,65 @@ public sealed partial class MainWindow : Window
         await new KeyboardShortcutsDialog().ShowDialog(this);
     }
 
-    private void OnSidebarKeyDown(object? sender, KeyEventArgs e)
+    private async void OnSidebarKeyDown(object? sender, KeyEventArgs e)
     {
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+        if (focused is TextBox)
+        {
+            return;
+        }
+
+        if ((e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
+            || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift))
+        {
+            var branchButton = FindSidebarButton(focused);
+            if (branchButton?.DataContext is BranchItem menuBranch
+                && !string.IsNullOrEmpty(menuBranch.Name)
+                && DataContext is MainWindowViewModel menuViewModel
+                && menuViewModel.ActiveTab is { } menuTab)
+            {
+                e.Handled = true;
+                await ShowBranchContextMenuAsync(
+                    branchButton,
+                    menuBranch,
+                    menuViewModel,
+                    menuTab,
+                    showAtPointer: false);
+            }
+
+            return;
+        }
+
         if (e.KeyModifiers != KeyModifiers.None)
         {
             return;
         }
 
-        if (e.Key is not (Key.Up or Key.Down or Key.Enter))
+        if (e.Key is Key.F2 or Key.Delete)
         {
+            if (FindSidebarButton(focused)?.DataContext is not BranchItem branch
+                || string.IsNullOrEmpty(branch.Name)
+                || DataContext is not MainWindowViewModel viewModel
+                || viewModel.ActiveTab is not { } tab)
+            {
+                return;
+            }
+
+            if (e.Key == Key.F2)
+            {
+                e.Handled = true;
+                await RenameBranchWithPromptAsync(tab, branch);
+            }
+            else if (!branch.IsCurrent)
+            {
+                e.Handled = true;
+                await DeleteBranchWithConfirmationAsync(tab, branch);
+            }
+
             return;
         }
 
-        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
-        if (focused is TextBox)
+        if (e.Key is not (Key.Up or Key.Down or Key.Enter))
         {
             return;
         }
@@ -2707,7 +2752,30 @@ public sealed partial class MainWindow : Window
                 baseBranch = "HEAD";
             }
 
-            var files = await operations.ReadBranchDiffAsync(tab.RepoPath, baseBranch, item.BranchName);
+            await ShowBranchDiffAsync(
+                tab,
+                baseBranch,
+                item.BranchName,
+                "Worktree branch diff",
+                "Worktree diff");
+        }
+        catch (GitException exception)
+        {
+            await new ErrorDialog("Worktree diff", FormatError(exception)).ShowDialog(this);
+        }
+    }
+
+    private async Task ShowBranchDiffAsync(
+        RepoTabViewModel tab,
+        string baseBranch,
+        string branchName,
+        string title,
+        string errorTitle)
+    {
+        try
+        {
+            var files = await new WorktreeOps(tab.Session.Runner)
+                .ReadBranchDiffAsync(tab.RepoPath, baseBranch, branchName);
             var lines = new List<DiffLine>();
             foreach (var file in files)
             {
@@ -2730,12 +2798,12 @@ public sealed partial class MainWindow : Window
                 lines.Add(new DiffLine(DiffLineKind.Context, null, null, "No differences against base."));
             }
 
-            var header = $"{baseBranch}...{item.BranchName} · {files.Count} file(s)";
-            await new DiffPreviewDialog("Worktree branch diff", header, lines).ShowDialog(this);
+            var header = $"{baseBranch}...{branchName} · {files.Count} file(s)";
+            await new DiffPreviewDialog(title, header, lines).ShowDialog(this);
         }
         catch (GitException exception)
         {
-            await new ErrorDialog("Worktree diff", FormatError(exception)).ShowDialog(this);
+            await new ErrorDialog(errorTitle, FormatError(exception)).ShowDialog(this);
         }
     }
 
@@ -2920,7 +2988,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task ShowPushDialogAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, string localBranch)
+    private async Task ShowPushDialogAsync(
+        MainWindowViewModel viewModel,
+        RepoTabViewModel tab,
+        string localBranch,
+        string? selectedRemote = null)
     {
         var remotes = await tab.GetRemotesAsync();
         if (remotes.Count == 0)
@@ -2929,8 +3001,9 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var defaultRemote = remotes.Any(remote => remote.Name == viewModel.PushRemote)
-            ? viewModel.PushRemote
+        var preferredRemote = string.IsNullOrWhiteSpace(selectedRemote) ? viewModel.PushRemote : selectedRemote;
+        var defaultRemote = remotes.Any(remote => remote.Name == preferredRemote)
+            ? preferredRemote
             : remotes[0].Name;
         var defaultRemoteBranch = localBranch == tab.BranchName
             ? ResolveRemoteBranch(tab.Upstream, defaultRemote, localBranch)
@@ -3055,7 +3128,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnBranchContextRequested(object? sender, ContextRequestedEventArgs e)
+    private async void OnBranchContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (sender is not Button { DataContext: BranchItem branch } button
             || string.IsNullOrEmpty(branch.Name)
@@ -3066,82 +3139,220 @@ public sealed partial class MainWindow : Window
         }
 
         e.Handled = true;
-        var flyout = new MenuFlyout();
-        void AddAction(string header, Func<Task> action)
+        await ShowBranchContextMenuAsync(button, branch, viewModel, tab, showAtPointer: true);
+    }
+
+    private async Task ShowBranchContextMenuAsync(
+        Button button,
+        BranchItem branch,
+        MainWindowViewModel viewModel,
+        RepoTabViewModel tab,
+        bool showAtPointer)
+    {
+        IReadOnlyList<RefInfo> refs;
+        try
         {
-            var item = new MenuItem { Header = header };
+            refs = await tab.Session.ReadRefsAsync();
+        }
+        catch (GitException)
+        {
+            refs = [];
+        }
+
+        var remotes = await tab.GetRemotesAsync();
+        var currentBranch = tab.BranchName;
+        var hasUpstream = !string.IsNullOrWhiteSpace(branch.Upstream);
+        var upstream = branch.Upstream ?? string.Empty;
+        var remote = string.Empty;
+        var remoteBranch = string.Empty;
+        var hasRemoteParts = hasUpstream && TrySplitUpstream(upstream, out remote, out remoteBranch);
+        var flyout = new MenuFlyout();
+
+        void AddAction(
+            string header,
+            Func<Task> action,
+            bool isEnabled = true,
+            IBrush? foreground = null,
+            KeyGesture? gesture = null)
+        {
+            var item = new MenuItem { Header = header, IsEnabled = isEnabled };
+            if (foreground is not null)
+            {
+                item.Foreground = foreground;
+            }
+
+            if (gesture is not null)
+            {
+                item.InputGesture = gesture;
+            }
+
             item.Click += async (_, _) => await action();
             flyout.Items.Add(item);
         }
 
-        void AddCommand(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
+        void AddCommand(
+            string header,
+            Func<Action<string>, CancellationToken, Task<string?>> action,
+            bool isEnabled = true,
+            string? title = null,
+            KeyGesture? gesture = null)
         {
-            var item = new MenuItem { Header = header };
-            item.Click += async (_, _) => await ExecuteCommandAsync(header, action);
+            var item = new MenuItem { Header = header, IsEnabled = isEnabled };
+            if (gesture is not null)
+            {
+                item.InputGesture = gesture;
+            }
+
+            item.Click += async (_, _) => await ExecuteCommandAsync(title ?? header, action);
             flyout.Items.Add(item);
         }
 
-        if (!branch.IsCurrent)
+        MenuItem AddSubmenu(string header, bool isEnabled = true)
         {
-            AddCommand("Checkout", (_, _) => viewModel.CheckoutBranchAsync(tab, branch.Name));
-            AddCommand("Merge into current", (output, token) => tab.MergeBranchAsync(branch.Name, false, output, token));
+            var item = new MenuItem { Header = header, IsEnabled = isEnabled };
+            flyout.Items.Add(item);
+            return item;
         }
 
-        AddAction("Push", () => ShowPushDialogAsync(viewModel, tab, branch.Name));
-        AddAction("Rename...", async () =>
+        void AddChildAction(MenuItem parent, string header, Func<Task> action)
         {
-            var newName = await new TextPromptDialog("Rename branch", $"New name for '{branch.Name}':", branch.Name)
-                .ShowDialog<string?>(this);
-            if (string.IsNullOrWhiteSpace(newName))
-            {
-                return;
-            }
+            var item = new MenuItem { Header = header };
+            item.Click += async (_, _) => await action();
+            parent.Items.Add(item);
+        }
 
-            await ExecuteCommandAsync(
-                "Rename branch",
-                (output, token) => tab.RenameBranchAsync(branch.Name, newName, output, token));
+        void AddChildCommand(
+            MenuItem parent,
+            string header,
+            Func<Action<string>, CancellationToken, Task<string?>> action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += async (_, _) => await ExecuteCommandAsync(header, action);
+            parent.Items.Add(item);
+        }
+
+        flyout.Items.Add(new MenuItem
+        {
+            Header = new TextBlock
+            {
+                Text = branch.Name,
+                FontFamily = new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"),
+            },
+            IsEnabled = false,
         });
-        AddAction("Create worktree...", () => OpenCreateWorktreeDialogAsync(viewModel, tab, null, branch.Name));
-        AddAction("Delete", async () =>
-        {
-            if (branch.IsCurrent)
-            {
-                await new ErrorDialog("Delete", "Cannot delete the current branch.").ShowDialog(this);
-                return;
-            }
+        flyout.Items.Add(new Separator());
 
-            var confirm = await new ConfirmDialog(
-                "Delete branch",
-                $"Delete branch \"{branch.Name}\"?",
-                "Delete branch",
-                dangerous: true).ShowDialog<bool>(this);
-            if (!confirm)
+        AddCommand(
+            "Checkout",
+            (_, _) => viewModel.CheckoutBranchAsync(tab, branch.Name),
+            isEnabled: !branch.IsCurrent);
+        AddAction(
+            $"Merge into {currentBranch}...",
+            () => ConfirmAndMergeBranchAsync(tab, branch.Name),
+            isEnabled: !branch.IsCurrent);
+        AddAction(
+            $"Rebase {currentBranch} onto this branch...",
+            async () =>
             {
-                return;
-            }
-
-            await ExecuteCommandAsync("Delete", async (output, token) =>
-            {
-                var error = await tab.DeleteBranchAsync(branch.Name, false, output, token);
-                if (!string.IsNullOrEmpty(error) && error.Contains("not fully merged", StringComparison.OrdinalIgnoreCase))
+                var confirm = await new ConfirmDialog(
+                    "Rebase",
+                    $"Rebase {currentBranch} onto {branch.Name}? Local commits of {currentBranch} will be rewritten.",
+                    "Rebase").ShowDialog<bool>(this);
+                if (!confirm)
                 {
-                    var force = await new ConfirmDialog(
-                        "Force delete branch?",
-                        $"Branch '{branch.Name}' is not fully merged. Delete it anyway?",
-                        "Force delete",
-                        dangerous: true).ShowDialog<bool>(this);
-                    if (force)
-                    {
-                        return await tab.DeleteBranchAsync(branch.Name, force: true, output, token);
-                    }
-
-                    return null;
+                    return;
                 }
 
-                return error;
-            });
-        });
-        AddAction("Copy name", async () =>
+                await ExecuteCommandAsync(
+                    "Rebase",
+                    (output, token) => tab.RebaseBranchAsync(branch.Name, output, token));
+            },
+            isEnabled: !branch.IsCurrent);
+        flyout.Items.Add(new Separator());
+
+        AddCommand(
+            hasUpstream ? $"Pull {upstream}" : "Pull",
+            (output, token) => tab.PullAsync(ResolvePullStrategy(viewModel, tab), output, token),
+            isEnabled: branch.IsCurrent && hasUpstream,
+            title: "Pull");
+        AddCommand(
+            hasUpstream ? $"Fast-forward to {upstream}" : "Fast-forward",
+            (output, token) => hasRemoteParts
+                ? tab.FastForwardBranchAsync(remote, remoteBranch, branch.Name, output, token)
+                : Task.FromResult<string?>(null),
+            isEnabled: !branch.IsCurrent && hasRemoteParts && branch.Behind > 0 && branch.Ahead == 0,
+            title: "Fast-forward");
+        AddCommand(
+            hasUpstream ? $"Push to {upstream}" : "Push",
+            (output, token) => hasRemoteParts
+                ? tab.PushAsync(new PushOptions(remote, branch.Name, remoteBranch, Track: true), output, token)
+                : Task.FromResult<string?>(null),
+            isEnabled: hasRemoteParts,
+            title: "Push");
+
+        var pushToItem = AddSubmenu("Push to...", isEnabled: remotes.Count > 0);
+        foreach (var remoteItem in remotes)
+        {
+            var selectedRemote = remoteItem.Name;
+            AddChildAction(
+                pushToItem,
+                selectedRemote,
+                () => ShowPushDialogAsync(viewModel, tab, branch.Name, selectedRemote));
+        }
+
+        if (remotes.Count == 0)
+        {
+            pushToItem.Items.Add(new MenuItem { Header = "No remotes", IsEnabled = false });
+        }
+
+        var trackItem = AddSubmenu("Track remote branch");
+        foreach (var reference in refs
+                     .Where(reference => reference.Kind == RefKind.RemoteBranch
+                         && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal)
+                         && string.Equals(GetShortRemoteBranchName(reference.Name), branch.Name, StringComparison.Ordinal))
+                     .OrderBy(reference => reference.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            var upstreamName = reference.Name;
+            AddChildCommand(
+                trackItem,
+                upstreamName,
+                (output, token) => tab.TrackBranchAsync(branch.Name, upstreamName, output, token));
+        }
+
+        AddChildAction(trackItem, "Other...", () => TrackBranchFromPromptAsync(tab, branch, remotes));
+        if (hasUpstream)
+        {
+            trackItem.Items.Add(new Separator());
+            AddChildCommand(
+                trackItem,
+                "Stop tracking",
+                (output, token) => tab.UntrackBranchAsync(branch.Name, output, token));
+        }
+
+        flyout.Items.Add(new Separator());
+
+        AddAction(
+            $"Compare with {currentBranch}",
+            () => ShowBranchDiffAsync(
+                tab,
+                tab.BranchName == "detached HEAD" ? "HEAD" : tab.BranchName,
+                branch.Name,
+                "Compare branches",
+                "Compare branches"),
+            isEnabled: !branch.IsCurrent);
+        AddAction(
+            "New branch from here...",
+            () => OpenCreateBranchDialogAsync(viewModel, tab, branch.Name));
+        AddAction(
+            "New worktree...",
+            () => OpenCreateWorktreeDialogAsync(viewModel, tab, null, branch.Name));
+        flyout.Items.Add(new Separator());
+
+        AddAction(
+            "Create pull request...",
+            () => CreatePullRequestAsync(viewModel, tab, branch, refs),
+            isEnabled: hasUpstream);
+        AddAction("Copy branch name", async () =>
         {
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
             if (clipboard is not null)
@@ -3149,7 +3360,203 @@ public sealed partial class MainWindow : Window
                 await clipboard.SetTextAsync(branch.Name);
             }
         });
-        flyout.ShowAt(button, showAtPointer: true);
+        flyout.Items.Add(new Separator());
+
+        AddAction(
+            "Rename...",
+            () => RenameBranchWithPromptAsync(tab, branch),
+            gesture: new KeyGesture(Key.F2));
+        AddAction(
+            "Delete...",
+            () => DeleteBranchWithConfirmationAsync(tab, branch),
+            isEnabled: !branch.IsCurrent,
+            foreground: LookupBrush("WpDangerBrush"),
+            gesture: new KeyGesture(Key.Delete));
+
+        flyout.ShowAt(button, showAtPointer: showAtPointer);
+    }
+
+    private async Task RenameBranchWithPromptAsync(RepoTabViewModel tab, BranchItem branch)
+    {
+        var newName = await new TextPromptDialog("Rename branch", $"New name for '{branch.Name}':", branch.Name)
+            .ShowDialog<string?>(this);
+        if (string.IsNullOrWhiteSpace(newName))
+        {
+            return;
+        }
+
+        await ExecuteCommandAsync(
+            "Rename branch",
+            (output, token) => tab.RenameBranchAsync(branch.Name, newName, output, token));
+    }
+
+    private async Task DeleteBranchWithConfirmationAsync(RepoTabViewModel tab, BranchItem branch)
+    {
+        if (branch.IsCurrent)
+        {
+            await new ErrorDialog("Delete", "Cannot delete the current branch.").ShowDialog(this);
+            return;
+        }
+
+        var confirm = await new ConfirmDialog(
+            "Delete branch",
+            $"Delete branch \"{branch.Name}\"?",
+            "Delete branch",
+            dangerous: true).ShowDialog<bool>(this);
+        if (!confirm)
+        {
+            return;
+        }
+
+        await ExecuteCommandAsync("Delete", async (output, token) =>
+        {
+            var error = await tab.DeleteBranchAsync(branch.Name, false, output, token);
+            if (!string.IsNullOrEmpty(error) && error.Contains("not fully merged", StringComparison.OrdinalIgnoreCase))
+            {
+                var force = await new ConfirmDialog(
+                    "Force delete branch?",
+                    $"Branch '{branch.Name}' is not fully merged. Delete it anyway?",
+                    "Force delete",
+                    dangerous: true).ShowDialog<bool>(this);
+                if (force)
+                {
+                    return await tab.DeleteBranchAsync(branch.Name, force: true, output, token);
+                }
+
+                return null;
+            }
+
+            return error;
+        });
+    }
+
+    private async Task TrackBranchFromPromptAsync(
+        RepoTabViewModel tab,
+        BranchItem branch,
+        IReadOnlyList<RemoteItem> remotes)
+    {
+        var initial = !string.IsNullOrWhiteSpace(branch.Upstream)
+            ? branch.Upstream
+            : remotes.Count > 0 ? $"{remotes[0].Name}/{branch.Name}" : branch.Name;
+        var value = await new TextPromptDialog(
+            "Track remote branch",
+            "Remote branch (remote/name):",
+            initial).ShowDialog<string?>(this);
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        value = value.Trim();
+        if (!TrySplitUpstream(value, out _, out _))
+        {
+            await new ErrorDialog(
+                "Track remote branch",
+                "Enter a remote branch as remote/name.").ShowDialog(this);
+            return;
+        }
+
+        await ExecuteCommandAsync(
+            "Track remote branch",
+            (output, token) => tab.TrackBranchAsync(branch.Name, value, output, token));
+    }
+
+    private async Task CreatePullRequestAsync(
+        MainWindowViewModel viewModel,
+        RepoTabViewModel tab,
+        BranchItem branch,
+        IReadOnlyList<RefInfo> refs)
+    {
+        if (!TrySplitUpstream(branch.Upstream ?? string.Empty, out var remote, out _))
+        {
+            await new ErrorDialog("Create pull request", "Branch has no upstream remote.").ShowDialog(this);
+            return;
+        }
+
+        try
+        {
+            var remoteUrl = await new RemoteOps(tab.Session.Runner).ReadRemoteUrlAsync(tab.RepoPath, remote);
+            var webUrl = RemoteOps.ToWebUrl(remoteUrl);
+            if (string.IsNullOrEmpty(webUrl))
+            {
+                await new ErrorDialog("Create pull request", "No web remote URL found for this repository.").ShowDialog(this);
+                return;
+            }
+
+            var baseBranch = ResolveBaseBranchName(viewModel, tab, refs);
+            var url = RemoteOps.ToPullRequestUrl(webUrl, branch.Name, baseBranch);
+            await RunShellActionAsync("Create pull request", () => _platformShell.OpenUrl(url));
+        }
+        catch (GitException exception)
+        {
+            await new ErrorDialog("Create pull request", FormatError(exception)).ShowDialog(this);
+        }
+    }
+
+    private static PullStrategy ResolvePullStrategy(MainWindowViewModel viewModel, RepoTabViewModel tab)
+    {
+        var behavior = viewModel.GetRepositorySettings(tab.RepoPath).PullBehavior;
+        if (string.Equals(behavior, "merge", StringComparison.OrdinalIgnoreCase))
+        {
+            return PullStrategy.Merge;
+        }
+
+        if (string.Equals(behavior, "rebase", StringComparison.OrdinalIgnoreCase))
+        {
+            return PullStrategy.Rebase;
+        }
+
+        return PullStrategy.FastForwardOnly;
+    }
+
+    private static string ResolveBaseBranchName(
+        MainWindowViewModel viewModel,
+        RepoTabViewModel tab,
+        IReadOnlyList<RefInfo> refs)
+    {
+        var configured = viewModel.GetRepositoryBaseBranch(tab.RepoPath);
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            return configured.Trim();
+        }
+
+        var auto = new[] { "develop", "main", "master" }.FirstOrDefault(candidate =>
+            refs.Any(reference => reference.Kind == RefKind.LocalBranch
+                && string.Equals(reference.Name, candidate, StringComparison.Ordinal)));
+        return auto ?? "main";
+    }
+
+    private static bool TrySplitUpstream(string upstream, out string remote, out string remoteBranch)
+    {
+        var slash = upstream.IndexOf('/');
+        if (slash <= 0 || slash == upstream.Length - 1)
+        {
+            remote = string.Empty;
+            remoteBranch = string.Empty;
+            return false;
+        }
+
+        remote = upstream[..slash];
+        remoteBranch = upstream[(slash + 1)..];
+        return true;
+    }
+
+    private static string GetShortRemoteBranchName(string name)
+    {
+        var slash = name.IndexOf('/');
+        return slash >= 0 && slash < name.Length - 1 ? name[(slash + 1)..] : name;
+    }
+
+    private static IBrush? LookupBrush(string key)
+    {
+        if (Application.Current is { } app
+            && app.TryFindResource(key, app.ActualThemeVariant, out var value)
+            && value is IBrush brush)
+        {
+            return brush;
+        }
+
+        return null;
     }
 
     private void OnHistoryContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -3409,17 +3816,20 @@ public sealed partial class MainWindow : Window
 
     private sealed record BranchPickEntry(string Display, Func<Task> Action);
 
-    private async Task OpenCreateBranchDialogAsync(MainWindowViewModel viewModel, RepoTabViewModel tab)
+    private async Task OpenCreateBranchDialogAsync(
+        MainWindowViewModel viewModel,
+        RepoTabViewModel tab,
+        string? startBranch = null)
     {
-        var selected = tab.SelectedCommit;
-        var dialog = new BranchDialog(selected?.ShortSha);
+        var selected = startBranch is null ? tab.SelectedCommit : null;
+        var dialog = new BranchDialog(selected?.ShortSha, startBranch);
         var result = await dialog.ShowDialog<BranchDialogResult?>(this);
         if (result is null || string.IsNullOrWhiteSpace(result.Name))
         {
             return;
         }
 
-        var startPoint = result.UseSelectedCommit ? selected?.Sha : null;
+        var startPoint = result.UseSelectedCommit ? selected?.Sha : startBranch;
         await ExecuteCommandAsync("Create branch", (_, _) =>
             viewModel.CreateBranchAsync(tab, result.Name, result.Checkout, startPoint));
     }

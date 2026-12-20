@@ -5,7 +5,7 @@ namespace Woodpile.App.Views;
 
 public sealed class BranchDialog : DialogBase
 {
-    public BranchDialog(string? selectedShortSha)
+    public BranchDialog(string? selectedShortSha, string? startBranch = null)
         : base("Create branch")
     {
         Width = 420;
@@ -14,6 +14,11 @@ public sealed class BranchDialog : DialogBase
 
         var nameBox = new TextBox { PlaceholderText = "New branch name" };
         var checkoutBox = new CheckBox { Content = "Checkout after creating", IsChecked = true };
+        var startLabel = new TextBlock
+        {
+            Text = $"From branch: {startBranch}",
+            IsVisible = startBranch is not null,
+        };
         var useSelectedBox = new CheckBox
         {
             Content = $"Create at selected commit ({selectedShortSha})",
@@ -25,6 +30,7 @@ public sealed class BranchDialog : DialogBase
             Spacing = 10,
             Children =
             {
+                startLabel,
                 new TextBlock { Text = "Branch name" },
                 nameBox,
                 checkoutBox,
