@@ -2921,17 +2921,17 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 }
             });
 
-            var arguments = new List<string>
-            {
+            List<string> arguments =
+            [
                 "log",
                 "--no-show-signature",
                 "--encoding=UTF-8",
-                "--all",
+                .. AllRefsArguments,
                 "-i",
                 "--fixed-strings",
                 $"--grep={query.Text}",
                 "--format=%H",
-            };
+            ];
             var batch = new List<int>();
             await foreach (var rawLine in Session.Runner.StreamAsync(
                                RepoPath,
@@ -3215,16 +3215,16 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         try
         {
             SearchStatusChanged?.Invoke("Searching files via git...");
-            var arguments = new List<string>
-            {
+            List<string> arguments =
+            [
                 "log",
                 "--no-show-signature",
                 "--encoding=UTF-8",
-                "--all",
+                .. AllRefsArguments,
                 "--format=%H",
                 "--",
                 $"*{query.Text}*",
-            };
+            ];
             var batch = new List<int>();
             await foreach (var rawLine in Session.Runner.StreamAsync(
                                RepoPath,
@@ -4011,6 +4011,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
         return max;
     }
+
+    private static readonly string[] AllRefsArguments = ["--ignore-missing", "--branches", "--remotes", "--tags", "HEAD"];
 
     private static HistoryScope BuildScope(
         IReadOnlyList<RefInfo> refs,
