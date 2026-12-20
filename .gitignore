@@ -58,4 +58,7 @@ TestResult.xml
 nunit-*.xml
 
 #Jetbrains files
-.idea
+.idea/
+
+#Visual studio files
+.vs/
