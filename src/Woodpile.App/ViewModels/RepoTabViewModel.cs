@@ -392,7 +392,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private IReadOnlyList<DiffLine>? _changesDiffLines;
 
-    public ObservableCollection<HunkItem> WorkingDiffHunks { get; } = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWorkingDiffHunks))]
+    private IReadOnlyList<HunkItem> _workingDiffHunks = [];
 
     public ObservableCollection<SelectableDiffLine> WorkingDiffChangedLines { get; } = [];
 
@@ -2210,10 +2212,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
         CancelAndDispose(ref _changesDiffCancellation);
         ChangesDiffLines = null;
-        WorkingDiffHunks.Clear();
+        WorkingDiffHunks = [];
         WorkingDiffChangedLines.Clear();
         SelectedWorkingDiffLinesCount = 0;
-        OnPropertyChanged(nameof(HasWorkingDiffHunks));
         _workingDiffFile = null;
         _workingChange = change;
         OnPropertyChanged(nameof(PartialStagingActionLabel));
@@ -2299,16 +2300,16 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 [
                     new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {oldPath}. No content changes."),
                 ];
-                OnPropertyChanged(nameof(HasWorkingDiffHunks));
                 return;
             }
 
             var diffLines = new List<DiffLine>();
+            var hunkItems = new List<HunkItem>(diffFile.Hunks.Count);
             for (var hunkIndex = 0; hunkIndex < diffFile.Hunks.Count; hunkIndex++)
             {
                 var hunk = diffFile.Hunks[hunkIndex];
                 var action = change.IsStaged ? "Unstage" : "Stage";
-                WorkingDiffHunks.Add(new HunkItem(hunkIndex, $"{action} hunk {hunkIndex + 1}"));
+                hunkItems.Add(new HunkItem(hunkIndex, $"{action} hunk {hunkIndex + 1}"));
                 for (var lineIndex = 0; lineIndex < hunk.Lines.Count; lineIndex++)
                 {
                     var line = hunk.Lines[lineIndex];
@@ -2326,7 +2327,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 }
             }
 
-            OnPropertyChanged(nameof(HasWorkingDiffHunks));
+            WorkingDiffHunks = hunkItems;
             ChangesDiffLines = diffLines;
         }
         catch (OperationCanceledException)
@@ -2336,7 +2337,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         {
             ChangesDiffHeader = $"Failed to load diff: {exception.Message}";
             ChangesDiffLines = [];
-            OnPropertyChanged(nameof(HasWorkingDiffHunks));
         }
     }
 

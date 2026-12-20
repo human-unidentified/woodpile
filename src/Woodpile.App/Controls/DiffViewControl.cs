@@ -2,8 +2,10 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Woodpile.App.ViewModels;
 using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
 
@@ -23,11 +25,19 @@ public sealed class DiffViewControl : Decorator
     public static readonly StyledProperty<double> DiffFontSizeProperty =
         AvaloniaProperty.Register<DiffViewControl, double>(nameof(DiffFontSize), 13.0);
 
+    public static readonly StyledProperty<IReadOnlyList<HunkItem>?> HunksProperty =
+        AvaloniaProperty.Register<DiffViewControl, IReadOnlyList<HunkItem>?>(nameof(Hunks));
+
+    public static readonly StyledProperty<bool> ShowHunkButtonsProperty =
+        AvaloniaProperty.Register<DiffViewControl, bool>(nameof(ShowHunkButtons));
+
     private readonly DiffCanvas _canvas;
 
     public DiffViewControl()
     {
         _canvas = new DiffCanvas();
+        _canvas.StageHunkRequested += (_, hunk) => StageHunkRequested?.Invoke(this, hunk);
+        _canvas.DiscardHunkRequested += (_, hunk) => DiscardHunkRequested?.Invoke(this, hunk);
         var scrollViewer = new ScrollViewer
         {
             Content = _canvas,
@@ -64,6 +74,22 @@ public sealed class DiffViewControl : Decorator
         set => SetValue(DiffFontSizeProperty, value);
     }
 
+    public IReadOnlyList<HunkItem>? Hunks
+    {
+        get => GetValue(HunksProperty);
+        set => SetValue(HunksProperty, value);
+    }
+
+    public bool ShowHunkButtons
+    {
+        get => GetValue(ShowHunkButtonsProperty);
+        set => SetValue(ShowHunkButtonsProperty, value);
+    }
+
+    public event EventHandler<HunkItem>? StageHunkRequested;
+
+    public event EventHandler<HunkItem>? DiscardHunkRequested;
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -71,6 +97,14 @@ public sealed class DiffViewControl : Decorator
         if (change.Property == LinesProperty)
         {
             _canvas.Lines = Lines ?? [];
+        }
+        else if (change.Property == HunksProperty)
+        {
+            _canvas.Hunks = Hunks ?? [];
+        }
+        else if (change.Property == ShowHunkButtonsProperty)
+        {
+            _canvas.ShowHunkButtons = ShowHunkButtons;
         }
         else if (change.Property == ModeProperty)
         {
@@ -90,8 +124,11 @@ public sealed class DiffViewControl : Decorator
 
         private readonly Dictionary<int, CachedLineTexts> _textCache = new();
         private readonly Dictionary<int, CachedSideBySideTexts> _sideCache = new();
+        private readonly List<HunkHitTarget> _hunkHitTargets = [];
         private IReadOnlyList<DiffLine> _lines = [];
         private IReadOnlyList<SideBySideRow> _rows = [];
+        private IReadOnlyList<HunkItem> _hunks = [];
+        private bool _showHunkButtons;
         private DiffViewMode _mode = DiffViewMode.Inline;
         private ScrollViewer? _scrollViewer;
         private bool? _cachedDarkTheme;
@@ -102,6 +139,7 @@ public sealed class DiffViewControl : Decorator
         private IBrush _hunkBackground = Brushes.Transparent;
         private IBrush _paneBackground = Brushes.Transparent;
         private IBrush _borderBrush = Brushes.Gray;
+        private IBrush _buttonBackground = Brushes.Transparent;
         private Typeface _typeface = new(DefaultMonoFamily);
         private double _fontSize = 13.0;
         private double _rowHeight = 18.0;
@@ -112,6 +150,36 @@ public sealed class DiffViewControl : Decorator
         public DiffCanvas()
         {
             ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+            PointerPressed += OnPointerPressed;
+        }
+
+        public event EventHandler<HunkItem>? StageHunkRequested;
+
+        public event EventHandler<HunkItem>? DiscardHunkRequested;
+
+        public IReadOnlyList<HunkItem> Hunks
+        {
+            get => _hunks;
+            set
+            {
+                _hunks = value;
+                InvalidateVisual();
+            }
+        }
+
+        public bool ShowHunkButtons
+        {
+            get => _showHunkButtons;
+            set
+            {
+                if (_showHunkButtons == value)
+                {
+                    return;
+                }
+
+                _showHunkButtons = value;
+                InvalidateVisual();
+            }
         }
 
         public IReadOnlyList<DiffLine> Lines
@@ -195,6 +263,7 @@ public sealed class DiffViewControl : Decorator
 
         private void RenderInline(DrawingContext context)
         {
+            _hunkHitTargets.Clear();
             if (_lines.Count == 0)
             {
                 return;
@@ -206,12 +275,23 @@ public sealed class DiffViewControl : Decorator
             var addedBackground = _addedBackground;
             var removedBackground = _removedBackground;
             var hunkBackground = _hunkBackground;
+            var buttonBackground = _buttonBackground;
+            var borderBrush = _borderBrush;
+            var buttonPen = new Pen(borderBrush, 1);
 
             var offsetY = _scrollViewer?.Offset.Y ?? 0;
             var viewportHeight = ViewportHeight();
             var first = Math.Max(0, (int)Math.Floor(offsetY / _rowHeight));
             var last = Math.Min(_lines.Count - 1, (int)Math.Ceiling((offsetY + viewportHeight) / _rowHeight));
             var width = Bounds.Width;
+            var hunkIndex = 0;
+            for (var i = 0; i < first; i++)
+            {
+                if (_lines[i].Kind == DiffLineKind.HunkHeader)
+                {
+                    hunkIndex++;
+                }
+            }
 
             for (var i = first; i <= last; i++)
             {
@@ -247,6 +327,25 @@ public sealed class DiffViewControl : Decorator
                 }
 
                 var textY = y + ((_rowHeight - _textHeight) / 2);
+                var headerTextRight = width;
+
+                if (line.Kind == DiffLineKind.HunkHeader)
+                {
+                    var hunk = hunkIndex < _hunks.Count ? _hunks[hunkIndex] : null;
+                    hunkIndex++;
+                    if (_showHunkButtons && hunk is not null)
+                    {
+                        var buttonY = y + 1;
+                        var buttonHeight = Math.Max(0, _rowHeight - 2);
+                        var discardLabel = CreateText("Discard hunk", foreground);
+                        var stageLabel = CreateText(hunk.Label, foreground);
+                        var discardRect = PlaceHunkButton(context, buttonPen, buttonBackground, discardLabel, width - 8, buttonY, buttonHeight);
+                        var stageRect = PlaceHunkButton(context, buttonPen, buttonBackground, stageLabel, discardRect.X - 6, buttonY, buttonHeight);
+                        headerTextRight = stageRect.X - 8;
+                        _hunkHitTargets.Add(new HunkHitTarget(stageRect, hunk, IsDiscard: false));
+                        _hunkHitTargets.Add(new HunkHitTarget(discardRect, hunk, IsDiscard: true));
+                    }
+                }
 
                 if (texts.OldLine is not null)
                 {
@@ -258,15 +357,65 @@ public sealed class DiffViewControl : Decorator
                     context.DrawText(texts.NewLine, new Point((_gutterWidth * 2) - 6 - texts.NewLine.Width, textY));
                 }
 
-                using (context.PushClip(new Rect(_textLeft, y, Math.Max(0, width - _textLeft), _rowHeight)))
+                var textWidth = Math.Max(0, headerTextRight - _textLeft);
+                using (context.PushClip(new Rect(_textLeft, y, textWidth, _rowHeight)))
                 {
                     context.DrawText(texts.Body, new Point(_textLeft, textY));
                 }
             }
         }
 
+        private static Rect PlaceHunkButton(
+            DrawingContext context,
+            IPen pen,
+            IBrush background,
+            FormattedText label,
+            double right,
+            double y,
+            double height)
+        {
+            var width = Math.Ceiling(label.Width) + 10;
+            var rect = new Rect(Math.Max(0, right - width), y, width, height);
+            context.DrawRectangle(background, pen, rect, 3, 3);
+            var textY = y + ((height - label.Height) / 2);
+            context.DrawText(label, new Point(rect.X + 5, textY));
+            return rect;
+        }
+
+        private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
+        {
+            if (!_showHunkButtons
+                || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+                || _mode != DiffViewMode.Inline)
+            {
+                return;
+            }
+
+            var point = e.GetPosition(this);
+            foreach (var target in _hunkHitTargets)
+            {
+                if (!target.Rect.Contains(point))
+                {
+                    continue;
+                }
+
+                e.Handled = true;
+                if (target.IsDiscard)
+                {
+                    DiscardHunkRequested?.Invoke(this, target.Hunk);
+                }
+                else
+                {
+                    StageHunkRequested?.Invoke(this, target.Hunk);
+                }
+
+                return;
+            }
+        }
+
         private void RenderSideBySide(DrawingContext context)
         {
+            _hunkHitTargets.Clear();
             if (_rows.Count == 0)
             {
                 return;
@@ -420,6 +569,7 @@ public sealed class DiffViewControl : Decorator
             _hunkBackground = FindBrush("WpHunkBrush", Brushes.Transparent);
             _paneBackground = FindBrush("WpPaneBrush", Brushes.Transparent);
             _borderBrush = FindBrush("WpBorderBrush", Brushes.Gray);
+            _buttonBackground = FindBrush("WpCardBrush", Brushes.White);
         }
 
         private FormattedText CreateText(string text, IBrush foreground)
@@ -450,5 +600,7 @@ public sealed class DiffViewControl : Decorator
             FormattedText? LeftBody,
             FormattedText? RightNumber,
             FormattedText? RightBody);
+
+        private readonly record struct HunkHitTarget(Rect Rect, HunkItem Hunk, bool IsDiscard);
     }
 }

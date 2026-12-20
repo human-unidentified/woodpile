@@ -5636,12 +5636,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnStageHunkClick(object? sender, RoutedEventArgs e)
+    private async void OnStageHunkRequested(object? sender, HunkItem hunk)
     {
         await RunUiAsync(async () =>
         {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
-                && sender is Button { DataContext: HunkItem hunk })
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
             {
                 await RunQuietAsync(tab, "Apply hunk", token => tab.ApplyHunkAsync(hunk.Index, cancellationToken: token));
             }
@@ -5791,12 +5790,11 @@ public sealed partial class MainWindow : Window
         }, "Discard");
     }
 
-    private async void OnDiscardHunkClick(object? sender, RoutedEventArgs e)
+    private async void OnDiscardHunkRequested(object? sender, HunkItem hunk)
     {
         await RunUiAsync(async () =>
         {
-            if (DataContext is not MainWindowViewModel { ActiveTab: { } tab }
-                || sender is not Button { DataContext: HunkItem hunk })
+            if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
             {
                 return;
             }
