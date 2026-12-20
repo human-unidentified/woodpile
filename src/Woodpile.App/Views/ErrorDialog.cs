@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input.Platform;
 using Avalonia.Media;
 
 namespace Woodpile.App.Views;
@@ -9,15 +11,46 @@ public sealed class ErrorDialog : DialogBase
     public ErrorDialog(string title, string message)
         : base(title, DialogSize.Medium)
     {
-        SetBody(new TextBox
+        var output = new ScrollViewer
         {
-            Text = message,
-            IsReadOnly = true,
-            AcceptsReturn = true,
+            MaxHeight = 140,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = new TextBlock
+            {
+                Text = message,
+                FontFamily = Mono,
+                FontSize = ResourceDouble("UiFont11", 11),
+                Foreground = ResourceBrush("WpTextBrush"),
+                TextWrapping = TextWrapping.Wrap,
+            },
+        };
+        var body = new StackPanel { Spacing = 10 };
+        body.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = ResourceDouble("UiFont13", 13),
+            FontWeight = FontWeight.SemiBold,
             TextWrapping = TextWrapping.Wrap,
-            MaxHeight = 300,
-            FontSize = ResourceDouble("UiFont12", 12),
         });
-        AddPrimaryButton("OK", () => Close(), isDefault: true, isCancel: true);
+        body.Children.Add(Box(output));
+        SetBody(body);
+
+        var copyButton = AddFooterLeftButton("Copy", () => { });
+        copyButton.Click += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+            {
+                return;
+            }
+
+            try
+            {
+                await clipboard.SetTextAsync(message);
+            }
+            catch (Exception)
+            {
+            }
+        };
+        AddPrimaryButton("Close", () => Close(), isDefault: true, isCancel: true);
     }
 }

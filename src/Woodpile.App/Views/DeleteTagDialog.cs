@@ -7,8 +7,9 @@ namespace Woodpile.App.Views;
 public sealed class DeleteTagDialog : DialogBase
 {
     public DeleteTagDialog(string tagName, string? remoteName = null)
-        : base("Delete tag", DialogSize.Small, tagName)
+        : base("Delete tag", DialogSize.Small)
     {
+        SetContext("Tag", tagName);
         var remoteBox = new CheckBox
         {
             Content = string.IsNullOrWhiteSpace(remoteName) ? "Also delete on remote" : $"Also delete on {remoteName}",
@@ -23,13 +24,15 @@ public sealed class DeleteTagDialog : DialogBase
                 new TextBlock
                 {
                     Text = $"Delete tag '{tagName}'?",
+                    FontSize = ResourceDouble("UiFont13", 13),
+                    FontWeight = FontWeight.SemiBold,
                     TextWrapping = TextWrapping.Wrap,
                 },
                 remoteBox,
             },
         });
         var cancelButton = AddCancelButton("Cancel", () => Close(null), isDefault: true);
-        AddDangerButton("Delete", () => Close(new DeleteTagDialogResult(remoteBox.IsChecked == true)));
+        AddDangerButton("Delete tag", () => Close(new DeleteTagDialogResult(remoteBox.IsChecked == true)));
         Opened += (_, _) => cancelButton.Focus();
     }
 }

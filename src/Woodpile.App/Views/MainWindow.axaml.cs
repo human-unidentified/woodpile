@@ -4477,7 +4477,8 @@ public sealed partial class MainWindow : Window
             {
                 var confirm = await new ConfirmDialog(
                     "Force push",
-                    $"Force push '{result.LocalBranch}' to '{result.Remote}'? Commits on the remote that you do not have locally are lost.",
+                    $"Force push '{result.LocalBranch}' to '{result.Remote}'?",
+                    "Commits on the remote that you do not have locally are lost.",
                     "Force push",
                     dangerous: true).ShowDialog<bool>(this);
                 if (!confirm)
@@ -4528,7 +4529,8 @@ public sealed partial class MainWindow : Window
             {
                 var confirm = await new ConfirmDialog(
                     "Abort operation",
-                    "Abort the merge? Resolved conflicts and staged changes of this operation are lost.",
+                    "Abort the merge?",
+                    "Resolved conflicts and staged changes of this operation are lost.",
                     "Abort",
                     dangerous: true).ShowDialog<bool>(this);
                 if (!confirm)
@@ -4575,6 +4577,7 @@ public sealed partial class MainWindow : Window
                     var confirm = await new ConfirmDialog(
                         "Resolve conflict",
                         $"\"{item.Path}\" still contains conflict markers. Mark it resolved anyway?",
+                        null,
                         "Resolve anyway",
                         dangerous: true).ShowDialog<bool>(this);
                     if (!confirm)
@@ -4774,8 +4777,10 @@ public sealed partial class MainWindow : Window
             {
                 var confirm = await new ConfirmDialog(
                     "Rebase",
-                    $"Rebase {currentBranch} onto {branch.Name}? Local commits of {currentBranch} will be rewritten.",
-                    "Rebase").ShowDialog<bool>(this);
+                    $"Rebase {currentBranch} onto {branch.Name}?",
+                    $"Local commits of {currentBranch} will be rewritten.",
+                    "Rebase",
+                    dangerous: false).ShowDialog<bool>(this);
                 if (!confirm)
                 {
                     return;
@@ -4915,6 +4920,7 @@ public sealed partial class MainWindow : Window
         var confirm = await new ConfirmDialog(
             merged ? "Delete branch" : "Force delete branch",
             merged ? $"Delete branch \"{branch.Name}\"?" : $"Branch '{branch.Name}' is not fully merged. Delete it anyway?",
+            null,
             merged ? "Delete branch" : "Force delete",
             dangerous: true).ShowDialog<bool>(this);
         if (!confirm)
@@ -5122,8 +5128,12 @@ public sealed partial class MainWindow : Window
         AddAction("Create worktree...", () => OpenCreateWorktreeDialogAsync(viewModel, tab, commit.Sha, null));
         AddAction("Checkout detached", async () =>
         {
-            var ok = await new ConfirmDialog("Checkout detached", $"Switch to detached HEAD at {commit.ShortSha}?", "Checkout")
-                .ShowDialog<bool>(this);
+            var ok = await new ConfirmDialog(
+                "Checkout detached",
+                $"Switch to detached HEAD at {commit.ShortSha}?",
+                null,
+                "Checkout",
+                dangerous: false).ShowDialog<bool>(this);
             if (!ok)
             {
                 return;
@@ -5139,7 +5149,9 @@ public sealed partial class MainWindow : Window
             var ok = await new ConfirmDialog(
                 "Cherry-pick",
                 $"Cherry-pick {commit.ShortSha} ({commit.Subject}) onto {tab.BranchName}?",
-                "Cherry-pick").ShowDialog<bool>(this);
+                null,
+                "Cherry-pick",
+                dangerous: false).ShowDialog<bool>(this);
             if (!ok)
             {
                 return;
@@ -5152,7 +5164,9 @@ public sealed partial class MainWindow : Window
             var ok = await new ConfirmDialog(
                 "Revert",
                 $"Revert commit {commit.ShortSha} ({commit.Subject})?",
-                "Revert").ShowDialog<bool>(this);
+                null,
+                "Revert",
+                dangerous: false).ShowDialog<bool>(this);
             if (!ok)
             {
                 return;
@@ -5200,49 +5214,47 @@ public sealed partial class MainWindow : Window
         {
         }
 
-        var messageLines = new List<string>();
+        List<string>? lostFiles = null;
+        string question;
+        string detailText;
         if (mode == ResetMode.Hard)
         {
-            messageLines.Add($"Reset current branch and discard changes to {commit.ShortSha}? A backup ref is created first.");
+            question = $"Reset current branch and discard changes to {commit.ShortSha}?";
             try
             {
                 var status = await tab.Session.ReadStatusAsync();
-                var lostFiles = status.Changes
+                lostFiles = status.Changes
                     .Where(change => change.Status != FileChangeStatus.Untracked)
                     .Select(change => change.Path)
                     .Distinct(StringComparer.Ordinal)
                     .ToList();
-                if (lostFiles.Count > 0)
-                {
-                    messageLines.Add("Files that will be lost:");
-                    foreach (var path in lostFiles.Take(10))
-                    {
-                        messageLines.Add(path);
-                    }
-
-                    if (lostFiles.Count > 10)
-                    {
-                        messageLines.Add($"\u2026 and {lostFiles.Count - 10} more");
-                    }
-                }
             }
             catch (GitException)
             {
             }
+
+            detailText = lostFiles is { Count: > 0 }
+                ? "Files that will be lost are listed below. A backup ref is created first."
+                : "A backup ref is created first.";
         }
         else
         {
-            messageLines.Add($"Move {tab.BranchName} to {commit.ShortSha} ({commit.Subject})? {detail} A backup ref is created first.");
+            question = $"Move {tab.BranchName} to {commit.ShortSha} ({commit.Subject})?";
+            detailText = $"{detail} A backup ref is created first.";
         }
 
         if (branchPushed)
         {
-            messageLines.Add("The branch is already pushed. You will need a force push.");
+            detailText += " The branch is already pushed. You will need a force push.";
         }
 
-        var message = string.Join(Environment.NewLine, messageLines);
-        var ok = await new ConfirmDialog(label, message, label, dangerous: mode == ResetMode.Hard)
-            .ShowDialog<bool>(this);
+        var ok = await new ConfirmDialog(
+            label,
+            question,
+            detailText,
+            "Reset",
+            mode == ResetMode.Hard,
+            lostFiles is { Count: > 0 } ? lostFiles : null).ShowDialog<bool>(this);
         if (!ok)
         {
             return;
@@ -6211,34 +6223,54 @@ public sealed partial class MainWindow : Window
         var allUntracked = items.All(item => item.Status == '?');
         var trashName = PlatformShell.TrashName;
         string title;
-        string message;
+        string question;
+        string detailText;
         string confirmText;
+        bool dangerous;
+        IReadOnlyList<string>? listedItems = null;
         if (allUntracked)
         {
             title = untrackedFileCount == 1 ? "Delete file" : "Delete files";
-            message = untrackedFileCount == 1
-                ? $"Delete '{items[0].Path}'? 1 file will be moved to the {trashName}."
-                : $"Delete {untrackedFileCount} files? All selected files will be moved to the {trashName}.";
-            confirmText = "Delete";
+            question = untrackedFileCount == 1
+                ? $"Delete '{items[0].Path}'?"
+                : $"Delete {untrackedFileCount} files?";
+            detailText = $"Files are moved to the {trashName}.";
+            confirmText = $"Move to {trashName}";
+            dangerous = false;
+            if (untrackedFileCount != 1)
+            {
+                listedItems = items.Select(item => item.Path).ToList();
+            }
         }
         else
         {
             title = "Discard changes";
             var discardCount = items.Count(item => item.Status != '?');
-            var untrackedNote = untrackedFileCount > 0
-                ? $" {(untrackedFileCount == 1 ? "1 untracked file is kept." : $"{untrackedFileCount} untracked files are kept.")}"
+            var keepNote = untrackedFileCount > 0
+                ? (untrackedFileCount == 1 ? "1 untracked file is kept." : $"{untrackedFileCount} untracked files are kept.")
                 : string.Empty;
-            message = items.Count == 1 && untrackedFileCount == 0
-                ? $"Discard changes to '{items[0].Path}'? This cannot be undone."
-                : $"Discard changes to {discardCount} changed {(discardCount == 1 ? "file" : "files")}?{untrackedNote} This cannot be undone.";
+            question = items.Count == 1 && untrackedFileCount == 0
+                ? $"Discard changes to '{items[0].Path}'?"
+                : $"Discard changes to {discardCount} changed {(discardCount == 1 ? "file" : "files")}?";
+            var lossNote = items.Count == 1 && untrackedFileCount == 0
+                ? "Your edits in this file will be lost. This cannot be undone."
+                : "Your edits in these files will be lost. This cannot be undone.";
+            detailText = keepNote.Length > 0 ? $"{keepNote} {lossNote}" : lossNote;
             confirmText = "Discard";
+            dangerous = true;
+            if (discardCount > 1)
+            {
+                listedItems = items.Where(item => item.Status != '?').Select(item => item.Path).ToList();
+            }
         }
 
         var confirm = await new ConfirmDialog(
             title,
-            message,
+            question,
+            detailText,
             confirmText,
-            dangerous: true).ShowDialog<bool>(this);
+            dangerous,
+            listedItems).ShowDialog<bool>(this);
         if (confirm)
         {
             await RunQuietAsync(tab, "Discard", token => tab.DiscardChangesAsync(items, cancellationToken: token));
@@ -6276,7 +6308,8 @@ public sealed partial class MainWindow : Window
 
             var confirm = await new ConfirmDialog(
                 "Discard all changes",
-                $"Discard ALL changes in the working copy? {tab.ChangesSummary}. Untracked files are kept. This cannot be undone.",
+                "Discard ALL changes in the working copy?",
+                $"{tab.ChangesSummary}. Untracked files are kept. This cannot be undone.",
                 "Discard all",
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)
@@ -6297,7 +6330,8 @@ public sealed partial class MainWindow : Window
 
             var confirm = await new ConfirmDialog(
                 "Discard hunk",
-                $"Discard changes in hunk {hunk.Index + 1}? This cannot be undone.",
+                $"Discard changes in hunk {hunk.Index + 1}?",
+                "Your edits in this hunk will be lost. This cannot be undone.",
                 "Discard",
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)
@@ -6668,8 +6702,12 @@ public sealed partial class MainWindow : Window
 
     private async Task CheckoutTagDetachedAsync(RepoTabViewModel tab, string tagName, string sha)
     {
-        var ok = await new ConfirmDialog("Checkout detached", $"Switch to detached HEAD at {tagName}?", "Checkout")
-            .ShowDialog<bool>(this);
+        var ok = await new ConfirmDialog(
+            "Checkout detached",
+            $"Switch to detached HEAD at {tagName}?",
+            null,
+            "Checkout",
+            dangerous: false).ShowDialog<bool>(this);
         if (!ok)
         {
             return;
@@ -6825,6 +6863,7 @@ public sealed partial class MainWindow : Window
         var confirm = await new ConfirmDialog(
             "Delete remote branch",
             $"Delete remote branch \"{remoteBranchName}\" from remote \"{remote}\"?",
+            null,
             "Delete remote branch",
             dangerous: true).ShowDialog<bool>(this);
         if (!confirm)
@@ -6941,8 +6980,9 @@ public sealed partial class MainWindow : Window
         {
             var confirm = await new ConfirmDialog(
                 "Drop stash",
-                $"Drop {entry.RefName}: {entry.Message}? This cannot be undone.",
-                "Drop",
+                $"Drop {entry.RefName}: {entry.Message}?",
+                "This cannot be undone.",
+                "Drop stash",
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)
             {
@@ -6999,8 +7039,10 @@ public sealed partial class MainWindow : Window
         {
             var confirm = await new ConfirmDialog(
                 "Submodule not initialized",
-                $"Submodule '{item.Path}' is not initialized. Run Update submodules to initialize it?",
-                "Update submodules").ShowDialog<bool>(this);
+                $"Submodule '{item.Path}' is not initialized.",
+                "Run Update submodules to initialize it?",
+                "Update submodules",
+                dangerous: false).ShowDialog<bool>(this);
             if (confirm)
             {
                 await ExecuteCommandAsync(tab, "Updating submodules", (output, token) => tab.UpdateSubmodulesAsync(output, token));
@@ -7132,7 +7174,8 @@ public sealed partial class MainWindow : Window
             {
                 var confirm = await new ConfirmDialog(
                     "Restore backup",
-                    $"Reset the current branch and working tree to backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})? Uncommitted changes will be lost.",
+                    $"Reset the current branch and working tree to backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
+                    "Uncommitted changes will be lost.",
                     "Restore",
                     dangerous: true).ShowDialog<bool>(this);
                 if (!confirm)
@@ -7147,6 +7190,7 @@ public sealed partial class MainWindow : Window
                 var confirm = await new ConfirmDialog(
                     "Delete backup",
                     $"Delete history backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
+                    null,
                     "Delete",
                     dangerous: true).ShowDialog<bool>(this);
                 if (confirm)
@@ -7181,7 +7225,9 @@ public sealed partial class MainWindow : Window
         var undo = await new ConfirmDialog(
             operation,
             $"{operation} completed. Undo the rewrite and return to {result.Backup.ShortSha}?",
-            "Undo").ShowDialog<bool>(this);
+            null,
+            "Undo",
+            dangerous: false).ShowDialog<bool>(this);
         if (!undo)
         {
             viewModel.StatusMessage = $"{operation} completed. Backup: {result.Backup.RefName}";
@@ -7198,7 +7244,8 @@ public sealed partial class MainWindow : Window
             {
                 var confirm = await new ConfirmDialog(
                     "Undo history edit",
-                    "There are new commits or changes since the rewrite. Reset hard to the backup and discard them?",
+                    "There are new commits or changes since the rewrite.",
+                    "Reset hard to the backup and discard them?",
                     "Undo",
                     dangerous: true).ShowDialog<bool>(this);
                 if (!confirm)
@@ -7322,8 +7369,10 @@ public sealed partial class MainWindow : Window
 
             var confirm = await new ConfirmDialog(
                 "Fixup with previous",
-                $"Squash commit {commit.ShortSha} '{commit.Subject}' into its previous commit and keep the previous message?",
-                "Fixup").ShowDialog<bool>(this);
+                $"Squash commit {commit.ShortSha} '{commit.Subject}' into its previous commit?",
+                "The previous commit message is kept.",
+                "Fixup",
+                dangerous: false).ShowDialog<bool>(this);
             if (!confirm)
             {
                 return;
@@ -7362,14 +7411,13 @@ public sealed partial class MainWindow : Window
             var files = string.Equals(tab.SelectedCommit?.Sha, commit.Sha, StringComparison.OrdinalIgnoreCase)
                 ? tab.CommitFiles.Select(file => file.Path).ToList()
                 : (await tab.Session.ReadCommitFileChangesAsync(commit.Sha)).Select(change => change.Path).ToList();
-            var fileList = files.Count == 0
-                ? "No file changes"
-                : string.Join(Environment.NewLine, files.Take(20)) + (files.Count > 20 ? Environment.NewLine + "..." : string.Empty);
             var confirm = await new ConfirmDialog(
                 "Drop commit",
-                $"Drop commit {commit.ShortSha} '{commit.Subject}'?{Environment.NewLine}{Environment.NewLine}Files:{Environment.NewLine}{fileList}",
-                "Drop",
-                dangerous: true).ShowDialog<bool>(this);
+                $"Drop commit {commit.ShortSha} '{commit.Subject}'?",
+                files.Count == 0 ? "This commit has no file changes." : "Files changed by this commit:",
+                "Drop commit",
+                dangerous: true,
+                files.Count == 0 ? null : files).ShowDialog<bool>(this);
             if (!confirm)
             {
                 return;
