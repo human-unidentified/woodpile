@@ -235,6 +235,22 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWorkingDiffHunksMode))]
+    private bool _isWorkingDiffLinesMode;
+
+    public bool IsWorkingDiffHunksMode => !IsWorkingDiffLinesMode;
+
+    public void SetWorkingDiffMode(bool lines)
+    {
+        if (IsWorkingDiffLinesMode == lines)
+        {
+            return;
+        }
+
+        IsWorkingDiffLinesMode = lines;
+    }
+
     public string WorktreePathTemplate { get; private set; } = ".worktrees/{branch}";
 
     public bool WorktreeInitSubmodules { get; private set; } = true;

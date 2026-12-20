@@ -291,8 +291,17 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public ObservableCollection<SelectableDiffLine> WorkingDiffChangedLines { get; } = [];
 
+    public bool HasWorkingDiffHunks => WorkingDiffHunks.Count > 0;
+
     [ObservableProperty]
-    private string _partialStagingActionLabel = "Apply selected lines";
+    [NotifyPropertyChangedFor(nameof(PartialStagingActionLabel))]
+    [NotifyPropertyChangedFor(nameof(CanApplySelectedLines))]
+    private int _selectedWorkingDiffLinesCount;
+
+    public bool CanApplySelectedLines => SelectedWorkingDiffLinesCount > 0;
+
+    public string PartialStagingActionLabel =>
+        $"{(_workingChange?.IsStaged == true ? "Unstage" : "Stage")} selected lines ({SelectedWorkingDiffLinesCount})";
 
     [ObservableProperty]
     private string _commitMessage = string.Empty;
@@ -1785,8 +1794,11 @@ public partial class RepoTabViewModel : ViewModelBase
         ChangesDiffLines = null;
         WorkingDiffHunks.Clear();
         WorkingDiffChangedLines.Clear();
+        SelectedWorkingDiffLinesCount = 0;
+        OnPropertyChanged(nameof(HasWorkingDiffHunks));
         _workingDiffFile = null;
         _workingChange = change;
+        OnPropertyChanged(nameof(PartialStagingActionLabel));
         if (change is null)
         {
             ChangesDiffHeader = "Select a file";
@@ -1901,15 +1913,17 @@ public partial class RepoTabViewModel : ViewModelBase
                     if (line.Kind is DiffLineKind.Added or DiffLineKind.Removed)
                     {
                         var prefix = line.Kind == DiffLineKind.Added ? "+" : "-";
-                        WorkingDiffChangedLines.Add(new SelectableDiffLine(
+                        var selectableLine = new SelectableDiffLine(
                             hunkIndex,
                             lineIndex,
-                            $"{prefix} {line.Text}"));
+                            $"{prefix} {line.Text}");
+                        selectableLine.PropertyChanged += OnWorkingDiffLinePropertyChanged;
+                        WorkingDiffChangedLines.Add(selectableLine);
                     }
                 }
             }
 
-            PartialStagingActionLabel = change.IsStaged ? "Unstage selected lines" : "Stage selected lines";
+            OnPropertyChanged(nameof(HasWorkingDiffHunks));
             ChangesDiffLines = diffLines;
         }
         catch (OperationCanceledException)
@@ -1919,6 +1933,15 @@ public partial class RepoTabViewModel : ViewModelBase
         {
             ChangesDiffHeader = $"Failed to load diff: {exception.Message}";
             ChangesDiffLines = [];
+            OnPropertyChanged(nameof(HasWorkingDiffHunks));
+        }
+    }
+
+    private void OnWorkingDiffLinePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SelectableDiffLine.IsSelected))
+        {
+            SelectedWorkingDiffLinesCount = WorkingDiffChangedLines.Count(line => line.IsSelected);
         }
     }
 
