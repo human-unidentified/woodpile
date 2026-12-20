@@ -88,11 +88,6 @@ public sealed class WorktreeWatcher : IDisposable
             return true;
         }
 
-        if (normalized.EndsWith(".lock", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
         var relative = Path.GetRelativePath(_worktreePath, normalized);
         return relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
             .Any(segment => string.Equals(segment, ".git", StringComparison.OrdinalIgnoreCase));
