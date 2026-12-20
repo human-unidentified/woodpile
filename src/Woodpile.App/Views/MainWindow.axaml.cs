@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
     private const double HistoryAuthorMinWidth = 60;
     private const double HistoryDateMinWidth = 48;
     private const double HistoryCommitMinWidth = 60;
+    private const double AutoCollapseSidebarWidth = 900;
     // The Files label and one file row stay visible below the commit header.
     private const double FilesChromeHeight = 56;
 
@@ -115,13 +116,21 @@ public sealed partial class MainWindow : Window
                 _normalPosition = Position;
             }
         });
-        Resized += (_, _) => Dispatcher.UIThread.Post(() =>
+        Resized += (_, _) =>
         {
-            if (_placementInitialized && WindowState == WindowState.Normal)
+            if (WindowState != WindowState.Minimized)
             {
-                _normalSize = ClientSize;
+                UpdateResponsiveSidebar();
             }
-        });
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_placementInitialized && WindowState == WindowState.Normal)
+                {
+                    _normalSize = ClientSize;
+                }
+            });
+        };
     }
 
     public MainWindow(MainWindowViewModel viewModel) : this()
@@ -346,6 +355,7 @@ public sealed partial class MainWindow : Window
         Width = Math.Max(MinWidth, width);
         Height = Math.Max(MinHeight, height);
         _normalSize = new Size(Width, Height);
+        UpdateResponsiveSidebar();
         if (viewModel.WindowX is int x && viewModel.WindowY is int y)
         {
             _pendingPosition = new PixelPoint(x, y);
@@ -811,7 +821,7 @@ public sealed partial class MainWindow : Window
             ApplyLayout(viewModel.Layout);
         }
 
-        if (!string.Equals(_currentSidebarMode, viewModel.SidebarMode, StringComparison.Ordinal))
+        if (!string.Equals(_currentSidebarMode, ResolveSidebarMode(viewModel.SidebarMode), StringComparison.Ordinal))
         {
             ApplySidebarMode(viewModel.SidebarMode);
         }
@@ -952,8 +962,37 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void UpdateResponsiveSidebar()
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var mode = ResolveSidebarMode(viewModel.SidebarMode);
+        if (!string.Equals(_currentSidebarMode, mode, StringComparison.Ordinal))
+        {
+            ApplySidebarMode(viewModel.SidebarMode);
+        }
+    }
+
+    private string ResolveSidebarMode(string mode)
+    {
+        if (mode != "Pinned")
+        {
+            return mode;
+        }
+
+        var width = ClientSize.Width > 0 ? ClientSize.Width : Width;
+        var required = LayoutLimits.SidebarMinWidth + LayoutLimits.SplitterSize + GetMainContentMinWidth();
+        return width > 0 && (width <= AutoCollapseSidebarWidth || width < required)
+            ? "Collapsed"
+            : mode;
+    }
+
     private void ApplySidebarMode(string mode)
     {
+        mode = ResolveSidebarMode(mode);
         _currentSidebarMode = mode;
         var mainMinWidth = GetMainContentMinWidth();
         if (mode == "Pinned")
@@ -1799,6 +1838,7 @@ public sealed partial class MainWindow : Window
         OffDetailsBackButton.IsVisible = layout == "Off" && _offDetailsOpen;
         ApplyChangesLayout(sizes);
         _layoutApplied = true;
+        UpdateResponsiveSidebar();
         EnforceLayoutConstraints();
     }
 
