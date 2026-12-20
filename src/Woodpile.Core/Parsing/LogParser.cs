@@ -40,6 +40,8 @@ public sealed class LogParser
 
         arguments.Add("-z");
         arguments.Add(FormatArgument);
+        // End the revision list: a name that also exists as a folder must not be ambiguous.
+        arguments.Add("--");
 
         var options = new GitOptions { BackgroundRead = true };
         await foreach (var record in _runner.StreamAsync(repoPath, arguments, '\0', options, cancellationToken).ConfigureAwait(false))

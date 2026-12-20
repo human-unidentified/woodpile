@@ -3599,9 +3599,13 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             && (reference.IsCurrent
                 || (head is { IsDetached: false }
                     && string.Equals(reference.Name, head.Branch, StringComparison.Ordinal))));
-        if (currentRef?.Upstream is { Length: > 0 } upstream && !revisions.Contains(upstream))
+        if (currentRef?.Upstream is { Length: > 0 } upstream)
         {
-            revisions.Add(upstream);
+            var upstreamRef = $"refs/remotes/{upstream}";
+            if (!revisions.Contains(upstreamRef))
+            {
+                revisions.Add(upstreamRef);
+            }
         }
 
         var baseName = !string.IsNullOrWhiteSpace(configuredBaseBranch)
@@ -3611,10 +3615,13 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                     && string.Equals(reference.Name, candidate, StringComparison.Ordinal)));
         if (!string.IsNullOrEmpty(baseName)
             && refs.Any(reference => reference.Kind == RefKind.LocalBranch
-                && string.Equals(reference.Name, baseName, StringComparison.Ordinal))
-            && !revisions.Contains(baseName))
+                && string.Equals(reference.Name, baseName, StringComparison.Ordinal)))
         {
-            revisions.Add(baseName);
+            var baseRef = $"refs/heads/{baseName}";
+            if (!revisions.Contains(baseRef))
+            {
+                revisions.Add(baseRef);
+            }
         }
 
         return HistoryScope.ForRevisions(revisions.ToArray());
