@@ -50,6 +50,48 @@ git pull --ff-only
 git branch -d fix/changes-empty-state
 ```
 
+## UI check
+
+Every pull request that changes a view needs screenshots of the main window in light and dark theme, attached to the pull request.
+Use the demo repository and a neutral path such as `D:\Sources\harbor-notes`, not a user profile folder, so the screenshots are reusable in the README.
+`tools/ui-shot.ps1` runs a temporary portable copy of the app; `%APPDATA%\Woodpile` is not read or changed.
+
+1. Build the app:
+
+   ```powershell
+   dotnet build Woodpile.sln
+   ```
+
+2. Create the demo repository:
+
+   ```powershell
+   sh tools/make-demo.sh D:/Sources/harbor-notes
+   ```
+
+   Run this in Git Bash or another shell with `sh`. If `sh` is not on `PATH`, use `& "C:\Program Files\Git\bin\sh.exe" tools/make-demo.sh D:/Sources/harbor-notes`.
+
+3. Start the app with the light theme and save its PID:
+
+   ```powershell
+   $uiPid = .\tools\ui-shot.ps1 start -Repo D:\Sources\harbor-notes -Theme Light
+   ```
+
+4. Take a screenshot to read click coordinates, run actions, capture the screenshot, and stop the app:
+
+   ```powershell
+   .\tools\ui-shot.ps1 list -ProcessId $uiPid
+   .\tools\ui-shot.ps1 shot D:\Sources\woodpile-before.png -ProcessId $uiPid
+   .\tools\ui-shot.ps1 click 640 400 -ProcessId $uiPid
+   .\tools\ui-shot.ps1 key 116 -ProcessId $uiPid
+   .\tools\ui-shot.ps1 shot D:\Sources\woodpile-light.png -ProcessId $uiPid
+   .\tools\ui-shot.ps1 stop -ProcessId $uiPid
+   ```
+
+   Click coordinates are pixels of the window screenshot. If the point is outside the top application window (for example, a small tooltip is on top), `click` returns an error and sends no click.
+   Wait 6-7 seconds after `start` before the first click. After toggling `All branches`, wait 5 seconds before the next click. Coordinates depend on display scaling.
+
+5. Repeat steps 3 and 4 with `-Theme Dark` and save `D:\Sources\woodpile-dark.png`, then attach the light and dark screenshots to the pull request.
+
 ## Parallel agents
 
 Give each agent its own worktree and branch: one worktree = one task = one pull request.

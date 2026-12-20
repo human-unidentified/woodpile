@@ -1,0 +1,253 @@
+param(
+    [Parameter(Position = 0)]
+    [string]$Action = '',
+
+    [Parameter(Position = 1)]
+    [string]$Arg1 = '',
+
+    [Parameter(Position = 2)]
+    [string]$Arg2 = '',
+
+    [int]$ProcessId = 0,
+    [string]$Repo = '',
+    [ValidateSet('Light', 'Dark', 'System')]
+    [string]$Theme = 'Light',
+    [int]$Width = 1400,
+    [int]$Height = 860
+)
+# Drives the built app without taking focus: posts mouse/key messages to its window and captures windows with PrintWindow.
+# start runs a temporary portable copy; click, key, and shot target a running process by -ProcessId.
+
+$ErrorActionPreference = 'Stop'
+
+function ConvertTo-Integer {
+    param([string]$Text, [string]$Name)
+    if ([string]::IsNullOrWhiteSpace($Text)) {
+        throw "$Name is required."
+    }
+
+    if ($Text -match '^0[xX]([0-9a-fA-F]+)$') {
+        return [Convert]::ToInt32($Matches[1], 16)
+    }
+
+    $value = 0
+    if (-not [int]::TryParse($Text, [System.Globalization.NumberStyles]::Integer, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$value)) {
+        throw "Invalid $Name '$Text'."
+    }
+
+    return $value
+}
+
+if ($Action -eq 'start') {
+    if ([string]::IsNullOrWhiteSpace($Repo)) {
+        throw 'Repo is required: pass -Repo <path> to the demo repository.'
+    }
+
+    $repoItem = Get-Item -LiteralPath $Repo -ErrorAction SilentlyContinue
+    if ($null -eq $repoItem -or -not $repoItem.PSIsContainer) {
+        throw "Repository folder not found: $Repo. Run tools/make-demo.sh first."
+    }
+
+    $repoRoot = Split-Path -Parent $PSScriptRoot
+    $buildDir = [System.IO.Path]::Combine($repoRoot, 'src', 'Woodpile.App', 'bin', 'Debug', 'net10.0')
+    if (-not (Test-Path -LiteralPath (Join-Path $buildDir 'Woodpile.exe') -PathType Leaf)) {
+        throw "Build output not found: $buildDir. Run 'dotnet build Woodpile.sln' first."
+    }
+
+    $runDir = Join-Path ([System.IO.Path]::GetTempPath()) 'woodpile-ui-shot'
+    if (Test-Path -LiteralPath $runDir) {
+        try {
+            Remove-Item -LiteralPath $runDir -Recurse -Force
+        }
+        catch {
+            throw "Cannot clean '$runDir'. Stop the previous app instance first. $($_.Exception.Message)"
+        }
+    }
+
+    New-Item -ItemType Directory -Path $runDir -Force | Out-Null
+    Get-ChildItem -LiteralPath $buildDir | Copy-Item -Destination $runDir -Recurse -Force
+
+    # Portable mode keeps settings, logs, and cache in the temporary copy; %APPDATA%\Woodpile is never used.
+    New-Item -ItemType File -Path (Join-Path $runDir 'portable.flag') -Force | Out-Null
+    $dataDir = Join-Path $runDir 'data'
+    New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
+
+    $normalizedTheme = switch ($Theme.ToLowerInvariant()) {
+        'light' { 'Light' }
+        'dark' { 'Dark' }
+        default { 'System' }
+    }
+    $settings = [ordered]@{
+        openRepositories = @($repoItem.FullName)
+        activeRepository = $repoItem.FullName
+        recentRepositories = @($repoItem.FullName)
+        window = [ordered]@{
+            width = $Width
+            height = $Height
+            maximized = $false
+        }
+        ui = [ordered]@{
+            theme = $normalizedTheme
+        }
+    }
+    $json = $settings | ConvertTo-Json -Depth 5
+    $settingsPath = Join-Path $dataDir 'settings.json'
+    [System.IO.File]::WriteAllText($settingsPath, $json, [System.Text.UTF8Encoding]::new($false))
+
+    $process = Start-Process -FilePath (Join-Path $runDir 'Woodpile.exe') -WorkingDirectory $runDir -PassThru
+    Write-Output $process.Id
+    return
+}
+
+if ($Action -eq 'stop') {
+    if ($ProcessId -le 0) {
+        throw 'ProcessId is required: pass -ProcessId <pid> printed by start.'
+    }
+
+    $process = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+    if ($null -eq $process) {
+        throw "Process $ProcessId is not running."
+    }
+
+    Stop-Process -Id $ProcessId
+    Wait-Process -Id $ProcessId -Timeout 5 -ErrorAction SilentlyContinue
+    Write-Output "stopped $ProcessId"
+    return
+}
+
+if ($Action -notin @('list', 'click', 'key', 'shot')) {
+    throw "Unknown action '$Action'. Use start, stop, list, click X Y, key VK, or shot Out."
+}
+if ($ProcessId -le 0) {
+    throw 'ProcessId is required: pass -ProcessId <pid> printed by start.'
+}
+if ($null -eq (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue)) {
+    throw "Process $ProcessId is not running."
+}
+
+Add-Type -AssemblyName System.Drawing
+if (-not ('W2' -as [type])) {
+    Add-Type @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class W2 {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc p, IntPtr l);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr h, ref POINT p);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  public static List<IntPtr> Windows(uint pid) {
+    var list = new List<IntPtr>();
+    EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) list.Add(h); return true; }, IntPtr.Zero);
+    return list;
+  }
+  public static string Title(IntPtr h) { var s = new StringBuilder(256); GetWindowText(h, s, 256); return s.ToString(); }
+}
+'@
+}
+
+[W2]::SetProcessDPIAware() | Out-Null
+$wins = [W2]::Windows([uint32]$ProcessId)
+if ($wins.Count -eq 0) {
+    throw "No visible window found for process $ProcessId."
+}
+
+# The first enumerated visible window is the top-most one (a dialog or tooltip, if open).
+$h = $wins[0]
+
+function Get-WindowRect([IntPtr]$Handle) {
+    $r = New-Object W2+RECT
+    if (-not [W2]::GetWindowRect($Handle, [ref]$r)) {
+        throw "GetWindowRect failed for window $Handle."
+    }
+
+    return $r
+}
+
+switch ($Action) {
+    'list' {
+        foreach ($w in $wins) {
+            $r = Get-WindowRect $w
+            "$w '$([W2]::Title($w))' $($r.R - $r.L)x$($r.B - $r.T)"
+        }
+    }
+    'click' {
+        $x = ConvertTo-Integer -Text $Arg1 -Name 'X'
+        $y = ConvertTo-Integer -Text $Arg2 -Name 'Y'
+        $r = Get-WindowRect $h
+        $width = $r.R - $r.L
+        $height = $r.B - $r.T
+        # The top window can be a small tooltip, so never post a click outside it.
+        if ($x -lt 0 -or $y -lt 0 -or $x -ge $width -or $y -ge $height) {
+            throw "Click point ($x,$y) is outside the top window '$([W2]::Title($h))' ($($width)x$($height)). No click was sent."
+        }
+
+        # X,Y are window-relative pixels as seen in a capture of that window.
+        $p = New-Object W2+POINT
+        $p.X = $r.L + $x
+        $p.Y = $r.T + $y
+        [W2]::ScreenToClient($h, [ref]$p) | Out-Null
+        $l = [IntPtr](($p.Y -shl 16) -bor ($p.X -band 0xFFFF))
+        [W2]::PostMessage($h, 0x0200, [IntPtr]0, $l) | Out-Null
+        Start-Sleep -Milliseconds 80
+        [W2]::PostMessage($h, 0x0201, [IntPtr]1, $l) | Out-Null
+        Start-Sleep -Milliseconds 60
+        [W2]::PostMessage($h, 0x0202, [IntPtr]0, $l) | Out-Null
+        "click $($p.X),$($p.Y) on '$([W2]::Title($h))'"
+    }
+    'key' {
+        $keyCode = ConvertTo-Integer -Text $Arg1 -Name 'Key'
+        [W2]::PostMessage($h, 0x0100, [IntPtr]$keyCode, [IntPtr]1) | Out-Null
+        Start-Sleep -Milliseconds 50
+        [W2]::PostMessage($h, 0x0101, [IntPtr]$keyCode, [IntPtr]0xC0000001) | Out-Null
+        "key $keyCode"
+    }
+    'shot' {
+        $out = $Arg1
+        if ([string]::IsNullOrWhiteSpace($out)) {
+            throw 'shot requires an output path: pass shot <file.png>.'
+        }
+
+        $fullOut = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($out)
+        $outDir = Split-Path -Parent $fullOut
+        if ($outDir -and -not (Test-Path -LiteralPath $outDir)) {
+            New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+        }
+
+        $r = Get-WindowRect $h
+        $width = $r.R - $r.L
+        $height = $r.B - $r.T
+        if ($width -le 0 -or $height -le 0) {
+            throw "Window has an empty size ($($width)x$($height))."
+        }
+
+        $bmp = New-Object System.Drawing.Bitmap -ArgumentList $width, $height
+        $graphics = [System.Drawing.Graphics]::FromImage($bmp)
+        $dc = $graphics.GetHdc()
+        try {
+            $captured = [W2]::PrintWindow($h, $dc, 2)
+        }
+        finally {
+            $graphics.ReleaseHdc($dc)
+            $graphics.Dispose()
+        }
+
+        if (-not $captured) {
+            $bmp.Dispose()
+            throw 'PrintWindow failed.'
+        }
+
+        $bmp.Save($fullOut, [System.Drawing.Imaging.ImageFormat]::Png)
+        $bmp.Dispose()
+        "saved $fullOut '$([W2]::Title($h))' $($width)x$($height)"
+    }
+}
