@@ -3308,7 +3308,40 @@ public sealed partial class MainWindow : Window
     {
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
-            await ExecuteCommandAsync(tab, "Resolve conflict", (output, token) => tab.ResolveConflictAsync(item.Path, action, output, token));
+            var allowConflictMarkers = false;
+            if (action == "resolved")
+            {
+                bool hasConflictMarkers;
+                try
+                {
+                    hasConflictMarkers = await tab.HasConflictMarkersAsync(item.Path);
+                }
+                catch (Exception exception)
+                {
+                    await new ErrorDialog("Resolve conflict", exception.Message).ShowDialog(this);
+                    return;
+                }
+
+                if (hasConflictMarkers)
+                {
+                    var confirm = await new ConfirmDialog(
+                        "Resolve conflict",
+                        $"\"{item.Path}\" still contains conflict markers. Mark it resolved anyway?",
+                        "Resolve anyway",
+                        dangerous: true).ShowDialog<bool>(this);
+                    if (!confirm)
+                    {
+                        return;
+                    }
+
+                    allowConflictMarkers = true;
+                }
+            }
+
+            await ExecuteCommandAsync(
+                tab,
+                "Resolve conflict",
+                (output, token) => tab.ResolveConflictAsync(item.Path, action, allowConflictMarkers, output, token));
         }
     }
 

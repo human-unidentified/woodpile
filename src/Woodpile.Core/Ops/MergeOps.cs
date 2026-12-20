@@ -1,3 +1,4 @@
+using System.Text;
 using Woodpile.Core.Git;
 using Woodpile.Core.Model;
 using Woodpile.Core.Parsing;
@@ -6,6 +7,9 @@ namespace Woodpile.Core.Ops;
 
 public sealed class MergeOps
 {
+    private const long MaxConflictMarkerCheckFileSize = 5 * 1024 * 1024;
+    private const int BinarySniffLength = 8192;
+
     private static readonly IReadOnlyDictionary<string, string> NoEditorEnvironment =
         new Dictionary<string, string> { ["GIT_EDITOR"] = "true" };
 
@@ -144,19 +148,67 @@ public sealed class MergeOps
         await _runner.RunAsync(repoPath, ["add", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task MarkResolvedAsync(string repoPath, string path, CancellationToken cancellationToken = default)
+    public async Task MarkResolvedAsync(
+        string repoPath,
+        string path,
+        bool allowConflictMarkers = false,
+        CancellationToken cancellationToken = default)
     {
-        var fullPath = Path.Combine(repoPath, path);
-        if (File.Exists(fullPath))
+        if (!allowConflictMarkers && await HasConflictMarkersAsync(repoPath, path, cancellationToken).ConfigureAwait(false))
         {
-            var text = await File.ReadAllTextAsync(fullPath, cancellationToken).ConfigureAwait(false);
-            if (text.Contains("<<<<<<<", StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException("File still contains conflict markers. Resolve them first.");
-            }
+            throw new InvalidOperationException("File still contains conflict markers. Resolve them first.");
         }
 
         await _runner.RunAsync(repoPath, ["add", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<bool> HasConflictMarkersAsync(string repoPath, string path, CancellationToken cancellationToken = default)
+    {
+        var fullPath = Path.Combine(repoPath, path);
+        if (!File.Exists(fullPath))
+        {
+            return false;
+        }
+
+        var info = new FileInfo(fullPath);
+        if (info.Length > MaxConflictMarkerCheckFileSize)
+        {
+            return false;
+        }
+
+        await using var stream = new FileStream(
+            fullPath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete,
+            bufferSize: 4096,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        var sniff = new byte[BinarySniffLength];
+        var sniffed = await stream.ReadAsync(sniff.AsMemory(0, sniff.Length), cancellationToken).ConfigureAwait(false);
+        if (Array.IndexOf(sniff, (byte)0, 0, sniffed) >= 0)
+        {
+            return false;
+        }
+
+        stream.Position = 0;
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 4096, leaveOpen: true);
+        var sawStart = false;
+        while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+        {
+            if (!sawStart)
+            {
+                if (line.StartsWith("<<<<<<< ", StringComparison.Ordinal))
+                {
+                    sawStart = true;
+                }
+            }
+            else if (line.StartsWith(">>>>>>> ", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public async Task CherryPickAsync(string repoPath, string sha, CancellationToken cancellationToken = default)
