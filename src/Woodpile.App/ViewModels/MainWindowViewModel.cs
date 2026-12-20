@@ -793,6 +793,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 || candidate.StartsWith(rootWithSeparator, comparison);
         }).ToList())
         {
+            tab.Progress.Cancel();
             CloseTab(tab);
         }
     }
