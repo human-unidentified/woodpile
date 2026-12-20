@@ -517,13 +517,24 @@ public partial class RepoTabViewModel : ViewModelBase
     partial void OnSearchTextChanged(string value) => ScheduleSearch(value);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedCommit))]
+    [NotifyPropertyChangedFor(nameof(ShowCommitMeta))]
+    [NotifyPropertyChangedFor(nameof(ShowDetailsPlaceholder))]
     private HistoryRow? _selectedCommit;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNormalCommitDetails))]
+    [NotifyPropertyChangedFor(nameof(ShowCommitMeta))]
+    [NotifyPropertyChangedFor(nameof(ShowDetailsPlaceholder))]
     private bool _isComparingCommits;
 
     public bool IsNormalCommitDetails => !IsComparingCommits;
+
+    public bool HasSelectedCommit => SelectedCommit is not null;
+
+    public bool ShowCommitMeta => SelectedCommit is not null && !IsComparingCommits;
+
+    public bool ShowDetailsPlaceholder => SelectedCommit is null && !IsComparingCommits;
 
     private string? _comparisonFromSha;
     private string? _comparisonToSha;
