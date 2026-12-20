@@ -3939,11 +3939,13 @@ public sealed partial class MainWindow : Window
         }
         catch (GitException exception)
         {
+            await RefreshAfterQuietErrorAsync(tab);
             await new ErrorDialog($"{title} failed", FormatError(exception)).ShowDialog(this);
         }
         catch (Exception exception)
         {
             (Application.Current as App)?.LogCritical(title, exception);
+            await RefreshAfterQuietErrorAsync(tab);
             await new ErrorDialog($"{title} failed", exception.Message).ShowDialog(this);
         }
         finally
@@ -3954,6 +3956,17 @@ public sealed partial class MainWindow : Window
             {
                 currentViewModel.StatusMessage = string.Empty;
             }
+        }
+    }
+
+    private static async Task RefreshAfterQuietErrorAsync(RepoTabViewModel tab)
+    {
+        try
+        {
+            await tab.RefreshStatusAsync();
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
         }
     }
 
