@@ -2,8 +2,12 @@ using Woodpile.Core.Model;
 
 namespace Woodpile.App.ViewModels;
 
-public sealed record CommitFileItem(string Path, string Label, FileChangeStatus Status)
+public sealed record CommitFileItem(string Path, string? OldPath, string Label, FileChangeStatus Status)
 {
+    public string DisplayPath => IsRenamed && !string.IsNullOrEmpty(OldPath)
+        ? $"{OldPath} → {Path}"
+        : Path;
+
     public string StatusText => Status switch
     {
         FileChangeStatus.Added => "A",

@@ -161,11 +161,19 @@ public sealed class RepoSession
     public Task<IReadOnlyList<string>> ReadUntrackedFilesAsync(string folderPath, CancellationToken cancellationToken = default) =>
         _statusParser.ReadUntrackedFilesAsync(RepoPath, folderPath, cancellationToken);
 
-    public Task<IReadOnlyList<DiffFile>> ReadCommitDiffAsync(string sha, string? path = null, CancellationToken cancellationToken = default) =>
-        _diffParser.ReadCommitDiffAsync(RepoPath, sha, path, cancellationToken);
+    public Task<IReadOnlyList<DiffFile>> ReadCommitDiffAsync(
+        string sha,
+        string? path = null,
+        string? oldPath = null,
+        CancellationToken cancellationToken = default) =>
+        _diffParser.ReadCommitDiffAsync(RepoPath, sha, path, oldPath, cancellationToken);
 
-    public Task<IReadOnlyList<DiffFile>> ReadWorkingDiffAsync(string? path = null, bool staged = false, CancellationToken cancellationToken = default) =>
-        _diffParser.ReadWorkingDiffAsync(RepoPath, path, staged, cancellationToken);
+    public Task<IReadOnlyList<DiffFile>> ReadWorkingDiffAsync(
+        string? path = null,
+        bool staged = false,
+        string? oldPath = null,
+        CancellationToken cancellationToken = default) =>
+        _diffParser.ReadWorkingDiffAsync(RepoPath, path, staged, oldPath, cancellationToken);
 
     public Task<IReadOnlyList<FileChange>> ReadCommitFileChangesAsync(string sha, CancellationToken cancellationToken = default) =>
         _diffParser.ReadCommitFileChangesAsync(RepoPath, sha, cancellationToken);
@@ -180,8 +188,9 @@ public sealed class RepoSession
         string fromSha,
         string toSha,
         string? path = null,
+        string? oldPath = null,
         CancellationToken cancellationToken = default) =>
-        _diffParser.ReadComparisonDiffAsync(RepoPath, fromSha, toSha, path, cancellationToken);
+        _diffParser.ReadComparisonDiffAsync(RepoPath, fromSha, toSha, path, oldPath, cancellationToken);
 
     public Task<IReadOnlyList<WorktreeInfo>> ReadWorktreesAsync(CancellationToken cancellationToken = default) =>
         _worktreeParser.ReadAsync(RepoPath, cancellationToken);

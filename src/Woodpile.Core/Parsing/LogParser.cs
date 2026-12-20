@@ -77,6 +77,7 @@ public sealed class LogParser
 
         Commit? commit = null;
         string? commitPath = null;
+        string? commitOldPath = null;
         var fallbackPath = path;
         while (await enumerator.MoveNextAsync().ConfigureAwait(false))
         {
@@ -91,12 +92,13 @@ public sealed class LogParser
                 if (commit is not null)
                 {
                     var resolvedPath = commitPath ?? fallbackPath;
-                    yield return new FileHistoryCommit(commit, resolvedPath);
+                    yield return new FileHistoryCommit(commit, resolvedPath, commitOldPath);
                     fallbackPath = resolvedPath;
                 }
 
                 commit = ParseCommit(token);
                 commitPath = null;
+                commitOldPath = null;
                 continue;
             }
 
@@ -108,12 +110,18 @@ public sealed class LogParser
 
             if (status[0] is 'R' or 'C')
             {
-                if (!await enumerator.MoveNextAsync().ConfigureAwait(false)
-                    || !await enumerator.MoveNextAsync().ConfigureAwait(false))
+                if (!await enumerator.MoveNextAsync().ConfigureAwait(false))
                 {
                     break;
                 }
 
+                var oldPath = enumerator.Current;
+                if (!await enumerator.MoveNextAsync().ConfigureAwait(false))
+                {
+                    break;
+                }
+
+                commitOldPath = oldPath;
                 commitPath = enumerator.Current;
             }
             else
@@ -123,13 +131,14 @@ public sealed class LogParser
                     break;
                 }
 
+                commitOldPath = null;
                 commitPath = enumerator.Current;
             }
         }
 
         if (commit is not null)
         {
-            yield return new FileHistoryCommit(commit, commitPath ?? fallbackPath);
+            yield return new FileHistoryCommit(commit, commitPath ?? fallbackPath, commitOldPath);
         }
     }
 

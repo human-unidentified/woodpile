@@ -1010,7 +1010,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         UnstagedChanges.Clear();
         foreach (var change in status.Changes)
         {
-            var item = new FileChangeItem(change.Path, StatusLetter(change.Status), change.IsStaged);
+            var item = new FileChangeItem(change.Path, change.OldPath, StatusLetter(change.Status), change.IsStaged);
             if (change.IsStaged)
             {
                 StagedChanges.Add(item);
@@ -2223,7 +2223,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        ChangesDiffHeader = change.Path;
+        ChangesDiffHeader = change.DisplayPath;
         var cancellation = new CancellationTokenSource();
         _changesDiffCancellation = cancellation;
         var token = cancellation.Token;
@@ -2273,24 +2273,36 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            var files = await Session.ReadWorkingDiffAsync(change.Path, staged: change.IsStaged, cancellationToken: token);
+            var files = await Session.ReadWorkingDiffAsync(change.Path, staged: change.IsStaged, oldPath: change.OldPath, cancellationToken: token);
             token.ThrowIfCancellationRequested();
             var diffFile = files.FirstOrDefault();
             if (diffFile is null)
             {
-                ChangesDiffHeader = $"{change.Path} (no diff)";
+                ChangesDiffHeader = $"{change.DisplayPath} (no diff)";
                 ChangesDiffLines = [];
                 return;
             }
 
             if (diffFile.IsBinary)
             {
-                ChangesDiffHeader = $"{change.Path} (binary file)";
+                ChangesDiffHeader = $"{change.DisplayPath} (binary file)";
                 ChangesDiffLines = [];
                 return;
             }
 
             _workingDiffFile = diffFile;
+            if (diffFile.IsRenamed && diffFile.Hunks.Count == 0)
+            {
+                var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : change.OldPath ?? string.Empty;
+                ChangesDiffHeader = change.DisplayPath;
+                ChangesDiffLines =
+                [
+                    new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {oldPath}. No content changes."),
+                ];
+                OnPropertyChanged(nameof(HasWorkingDiffHunks));
+                return;
+            }
+
             var diffLines = new List<DiffLine>();
             for (var hunkIndex = 0; hunkIndex < diffFile.Hunks.Count; hunkIndex++)
             {
@@ -3516,6 +3528,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             {
                 CommitFiles.Add(new CommitFileItem(
                     change.Path,
+                    change.OldPath,
                     $"{StatusLetter(change.Status)}  {change.Path}",
                     change.Status));
             }
@@ -3632,6 +3645,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             {
                 CommitFiles.Add(new CommitFileItem(
                     change.Path,
+                    change.OldPath,
                     $"{StatusLetter(change.Status)}  {change.Path}",
                     change.Status));
             }
@@ -3724,7 +3738,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                     commit.AuthorName,
                     RelativeDateFormatter.Format(commit.AuthorDate, DateTimeOffset.Now),
                     commit.AuthorDate,
-                    item.Path));
+                    item.Path,
+                    item.OldPath));
             }
 
             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -3800,7 +3815,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             {
                 var entry = selected[0];
                 header = $"{entry.ShortSha}  {entry.Subject}";
-                files = await operations.ReadCommitDiffAsync(RepoPath, entry.Sha, entry.Path, token);
+                files = await operations.ReadCommitDiffAsync(RepoPath, entry.Sha, entry.Path, entry.OldPath, token);
             }
             else
             {
@@ -3808,7 +3823,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                     .OrderByDescending(entry => FileHistoryEntries.IndexOf(entry))
                     .ToList();
                 header = $"{ordered[0].ShortSha} → {ordered[1].ShortSha}";
-                files = await operations.ReadComparisonDiffAsync(RepoPath, ordered[0].Sha, ordered[1].Sha, ordered[1].Path, token);
+                var oldPath = string.Equals(ordered[0].Path, ordered[1].Path, StringComparison.Ordinal)
+                    ? null
+                    : ordered[0].Path;
+                files = await operations.ReadComparisonDiffAsync(RepoPath, ordered[0].Sha, ordered[1].Sha, ordered[1].Path, oldPath, token);
             }
 
             token.ThrowIfCancellationRequested();
@@ -3820,6 +3838,12 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 {
                     isBinary = true;
                     break;
+                }
+
+                if (file.IsRenamed && file.Hunks.Count == 0)
+                {
+                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {file.OldPath}. No content changes."));
+                    continue;
                 }
 
                 lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"--- {file.OldPath}"));
@@ -3896,7 +3920,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        DiffHeader = file.Path;
+        DiffHeader = file.DisplayPath;
         var cancellation = new CancellationTokenSource();
         _fileDiffCancellation = cancellation;
         var token = cancellation.Token;
@@ -3904,22 +3928,33 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         try
         {
             var files = comparisonFrom is not null && comparisonTo is not null
-                ? await Session.ReadComparisonDiffAsync(comparisonFrom, comparisonTo, file.Path, token)
-                : await Session.ReadCommitDiffAsync(sha!, file.Path, token);
+                ? await Session.ReadComparisonDiffAsync(comparisonFrom, comparisonTo, file.Path, file.OldPath, token)
+                : await Session.ReadCommitDiffAsync(sha!, file.Path, file.OldPath, token);
             token.ThrowIfCancellationRequested();
 
             var diffFile = files.FirstOrDefault();
             if (diffFile is null)
             {
-                DiffHeader = $"{file.Path} (no diff)";
+                DiffHeader = $"{file.DisplayPath} (no diff)";
                 DiffLines = [];
                 return;
             }
 
             if (diffFile.IsBinary)
             {
-                DiffHeader = $"{file.Path} (binary file)";
+                DiffHeader = $"{file.DisplayPath} (binary file)";
                 DiffLines = [];
+                return;
+            }
+
+            if (diffFile.IsRenamed && diffFile.Hunks.Count == 0)
+            {
+                var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : file.OldPath ?? string.Empty;
+                DiffHeader = file.DisplayPath;
+                DiffLines =
+                [
+                    new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {oldPath}. No content changes."),
+                ];
                 return;
             }
 
