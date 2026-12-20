@@ -25,7 +25,10 @@ public sealed class StashParser
             var refName = fields[0];
             var message = fields[1];
             var createdAt = long.TryParse(fields[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var unixSeconds)
-                ? DateTimeOffset.FromUnixTimeSeconds(unixSeconds)
+                ? DateTimeOffset.FromUnixTimeSeconds(Math.Clamp(
+                    unixSeconds,
+                    DateTimeOffset.MinValue.ToUnixTimeSeconds(),
+                    DateTimeOffset.MaxValue.ToUnixTimeSeconds()))
                 : DateTimeOffset.MinValue;
             entries.Add(new StashEntry(refName, message, createdAt, fields[3]));
         }

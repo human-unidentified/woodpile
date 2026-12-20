@@ -95,7 +95,7 @@ public sealed class CompactCommitStore
         }
 
         _authorIds[_count] = authorId;
-        _dates[_count] = checked((int)unixSeconds);
+        _dates[_count] = (int)Math.Clamp(unixSeconds, int.MinValue, int.MaxValue);
 
         _subjectOffsets[_count] = _subjectByteCount;
         var required = checked(_subjectByteCount + Encoding.UTF8.GetByteCount(subject));
