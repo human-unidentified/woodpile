@@ -3,15 +3,26 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Woodpile.App.ViewModels;
 using Woodpile.Core.Git;
+using Woodpile.Core.Infra;
 
 namespace Woodpile.App.Views;
 
 public sealed class SettingsDialog : DialogBase
 {
+    private static readonly string[] Pages = ["General", "Appearance", "Repository", "Worktrees"];
+
+    private readonly IPlatformShell _platformShell;
     private readonly Action<SettingsDialogResult> _onChanged;
+    private readonly ListBox _pageList;
+    private readonly TextBlock _pageTitle;
+    private readonly ScrollViewer _pageScroll;
+    private readonly List<(string Page, Border Stripe, TextBlock Label)> _navItems = [];
+    private readonly Dictionary<string, Control> _pageContent = new(StringComparer.Ordinal);
+    private string _selectedPage = "General";
     private readonly TextBox _gitPathBox;
     private readonly TextBlock _gitVersionText;
     private readonly TextBox _editorBox;
@@ -40,19 +51,22 @@ public sealed class SettingsDialog : DialogBase
     public SettingsDialog(
         SettingsDialogResult initial,
         string? activeRepoPath,
+        IPlatformShell platformShell,
         Action<SettingsDialogResult> onChanged,
         string? initialTab = null)
         : base("Settings", DialogSize.Large)
     {
+        _platformShell = platformShell;
         _onChanged = onChanged;
         _initializing = true;
-        Height = 620;
+        Height = 560;
 
         _acceptedGitPath = initial.GitPath?.Trim() ?? string.Empty;
         _gitPathBox = new TextBox
         {
             Text = _acceptedGitPath,
             PlaceholderText = "Auto-detect git from PATH",
+            Width = 170,
         };
         var findGitButton = new Button { Content = "Find..." };
         findGitButton.Click += async (_, _) =>
@@ -64,22 +78,35 @@ public sealed class SettingsDialog : DialogBase
             FontSize = ResourceDouble("UiFont11", 11),
             Foreground = ResourceBrush("WpMutedBrush"),
             Text = "Checking git...",
+            TextTrimming = TextTrimming.CharacterEllipsis,
         };
-        _editorBox = new TextBox { Text = initial.EditorCommand, PlaceholderText = "code" };
-        _terminalBox = new TextBox { Text = initial.TerminalCommand, PlaceholderText = "Auto" };
+        _editorBox = new TextBox
+        {
+            Text = initial.EditorCommand,
+            PlaceholderText = "code",
+            Width = 170,
+            FontFamily = Mono,
+        };
+        _terminalBox = new TextBox { Text = initial.TerminalCommand, PlaceholderText = "Auto", Width = 170 };
         _autoFetchBox = new TextBox
         {
             Text = initial.AutoFetchMinutes.ToString(CultureInfo.InvariantCulture),
             PlaceholderText = "Minutes (0 = disabled)",
+            Width = 100,
         };
 
         _themeBox = Combo(["System", "Light", "Dark"], initial.Theme);
-        _accentBox = new TextBox { Text = initial.Accent, PlaceholderText = "System or #RRGGBB" };
+        _accentBox = new TextBox
+        {
+            Text = initial.Accent,
+            PlaceholderText = "System or #RRGGBB",
+            Width = 170,
+        };
         _uiFontSelection = initial.UiFont.Normalize();
         _diffFontSelection = initial.DiffFont.Normalize();
-        _uiFontBox = new TextBox { Text = _uiFontSelection.DisplayName, IsReadOnly = true };
-        _diffFontBox = new TextBox { Text = _diffFontSelection.DisplayName, IsReadOnly = true };
-        var changeUiFontButton = new Button { Content = "Change Font..." };
+        _uiFontBox = new TextBox { Text = _uiFontSelection.DisplayName, IsReadOnly = true, Width = 170 };
+        _diffFontBox = new TextBox { Text = _diffFontSelection.DisplayName, IsReadOnly = true, Width = 170 };
+        var changeUiFontButton = CreateRowButton("Change Font...");
         changeUiFontButton.Click += async (_, _) => await UiErrorBoundary.RunUiAsync(this, async () =>
         {
             var selected = await new FontPickerDialog("Choose UI Font", _uiFontSelection)
@@ -93,7 +120,7 @@ public sealed class SettingsDialog : DialogBase
             _uiFontBox.Text = _uiFontSelection.DisplayName;
             NotifyChanged();
         }, "Change UI font");
-        var changeDiffFontButton = new Button { Content = "Change Font..." };
+        var changeDiffFontButton = CreateRowButton("Change Font...");
         changeDiffFontButton.Click += async (_, _) => await UiErrorBoundary.RunUiAsync(this, async () =>
         {
             var selected = await new FontPickerDialog("Choose Diff Font", _diffFontSelection)
@@ -107,8 +134,8 @@ public sealed class SettingsDialog : DialogBase
             _diffFontBox.Text = _diffFontSelection.DisplayName;
             NotifyChanged();
         }, "Change diff font");
-        var uiFontRow = FontRow(_uiFontBox, changeUiFontButton);
-        var diffFontRow = FontRow(_diffFontBox, changeDiffFontButton);
+        var uiFontRow = PairRow(_uiFontBox, changeUiFontButton);
+        var diffFontRow = PairRow(_diffFontBox, changeDiffFontButton);
         _layoutBox = Combo(["Bottom", "Right", "Off"], initial.LayoutMode);
         _sidebarModeBox = Combo(["Pinned", "Collapsed", "AutoHide"], initial.SidebarMode);
 
@@ -117,19 +144,20 @@ public sealed class SettingsDialog : DialogBase
         {
             Text = initial.RepositoryDisplayName,
             PlaceholderText = "Uses folder name when empty",
-            IsEnabled = hasRepository,
+            Width = 170,
         };
         _baseBranchBox = new TextBox
         {
             Text = initial.RepositoryBaseBranch,
             PlaceholderText = "Auto (develop / main / master)",
+            Width = 170,
             IsEnabled = hasRepository,
         };
         _pullBehaviorBox = Combo(["ff-only", "merge", "rebase"], initial.RepositoryPullBehavior);
         _pullBehaviorBox.IsEnabled = hasRepository;
         _ignoreDirtySubmodulesBox = new CheckBox
         {
-            Content = "Ignore dirty submodules in status",
+            Content = string.Empty,
             IsChecked = initial.RepositoryIgnoreDirtySubmodules,
             IsEnabled = hasRepository,
         };
@@ -138,85 +166,245 @@ public sealed class SettingsDialog : DialogBase
         {
             Text = initial.WorktreePathTemplate,
             PlaceholderText = ".worktrees/{branch}",
+            Width = 220,
+            FontFamily = Mono,
         };
         _worktreeThresholdBox = new TextBox
         {
             Text = initial.WorktreeActiveThresholdMinutes.ToString(CultureInfo.InvariantCulture),
+            Width = 100,
         };
         _worktreeInitSubmodulesBox = new CheckBox
         {
-            Content = "Initialize submodules by default",
+            Content = string.Empty,
             IsChecked = initial.WorktreeInitSubmodules,
         };
         _worktreeOpenVsCodeBox = new CheckBox
         {
-            Content = $"{PlatformText.OpenInEditor(initial.EditorCommand)} by default",
+            Content = string.Empty,
             IsChecked = initial.WorktreeOpenInVsCode,
         };
 
-        var gitRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        gitRow.Children.Add(_gitPathBox);
-        Grid.SetColumn(findGitButton, 1);
-        findGitButton.Margin = new Thickness(6, 0, 0, 0);
-        gitRow.Children.Add(findGitButton);
-
-        var general = Panel(
-            ("Git executable", gitRow),
-            (string.Empty, _gitVersionText),
-            ("Editor command", _editorBox),
-            ("Terminal command", _terminalBox),
-            ("Auto-fetch interval (minutes)", _autoFetchBox));
-        var appearance = Panel(
-            ("Theme", _themeBox),
-            ("Accent (System or #RRGGBB)", _accentBox),
-            ("UI font", uiFontRow),
-            ("Diff font", diffFontRow),
-            ("Default layout", _layoutBox),
-            ("Sidebar mode", _sidebarModeBox));
-        var repositoryPath = new TextBlock
+        var gitControl = new StackPanel
         {
-            Text = hasRepository ? activeRepoPath! : "No active repository.",
-            Foreground = ResourceBrush("WpMutedBrush"),
-            TextTrimming = Avalonia.Media.TextTrimming.PrefixCharacterEllipsis,
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
         };
+        gitControl.Children.Add(_gitPathBox);
+        gitControl.Children.Add(findGitButton);
+        var gitRow = Row("Git executable", _gitVersionText, gitControl);
+        var editorRow = Row("Editor command", "Opens files and conflicts. Example: code", _editorBox);
+        var terminalRow = Row("Terminal command", "Empty = system default terminal.", _terminalBox);
+        var autoFetchRow = Row("Fetch automatically", "Runs git fetch for open tabs in the background.", _autoFetchBox);
+        _pageContent["General"] = Page(
+            Card(gitRow, editorRow, terminalRow),
+            Card(autoFetchRow));
+
+        _themeBox.Width = 140;
+        _themeBox.HorizontalAlignment = HorizontalAlignment.Right;
+        _layoutBox.Width = 140;
+        _layoutBox.HorizontalAlignment = HorizontalAlignment.Right;
+        _sidebarModeBox.Width = 140;
+        _sidebarModeBox.HorizontalAlignment = HorizontalAlignment.Right;
+        _pullBehaviorBox.Width = 140;
+        _pullBehaviorBox.HorizontalAlignment = HorizontalAlignment.Right;
+        var themeRow = Row("Theme", "System follows the Windows setting.", _themeBox);
+        var accentRow = Row("Accent color", "Used for the primary button, HEAD badge and links.", _accentBox);
+        var uiFontSettingRow = Row("Interface font", (TextBlock?)null, uiFontRow);
+        var diffFontSettingRow = Row("Diff font", (TextBlock?)null, diffFontRow);
+        var layoutRow = Row(
+            "Details panel",
+            $"Where commit details and diff appear. {Shortcuts.Modifier}+1 / 2 / 3",
+            _layoutBox);
+        var sidebarRow = Row(
+            "Sidebar",
+            $"Auto-hide shows the sidebar on hover. {Shortcuts.Modifier}+B",
+            _sidebarModeBox);
+        _pageContent["Appearance"] = Page(
+            Card(themeRow, accentRow),
+            Card(uiFontSettingRow, diffFontSettingRow),
+            Card(layoutRow, sidebarRow));
+
         if (hasRepository)
         {
-            ToolTip.SetTip(repositoryPath, activeRepoPath!);
+            var context = RepositoryContext(activeRepoPath!);
+            var tabNameRow = Row("Tab name", "Name shown on the tab. Empty = folder name.", _tabNameBox);
+            var baseBranchRow = Row("Base branch", "Target for \"merge into base\" and worktree diff.", _baseBranchBox);
+            var pullBehaviorRow = Row("Pull behavior", "Default mode in the Pull dialog.", _pullBehaviorBox);
+            var ignoreDirtyRow = Row(
+                "Ignore dirty submodules",
+                "Faster status in repositories with many submodules.",
+                _ignoreDirtySubmodulesBox);
+            _pageContent["Repository"] = Page(context, Card(tabNameRow, baseBranchRow, pullBehaviorRow, ignoreDirtyRow));
         }
-
-        var repository = Panel(
-            ("Repository", repositoryPath),
-            ("Tab name", _tabNameBox),
-            ("Base branch", _baseBranchBox),
-            ("Pull behavior", _pullBehaviorBox),
-            (string.Empty, _ignoreDirtySubmodulesBox));
-        var worktree = Panel(
-            ("Path template", _worktreeTemplateBox),
-            ("Active threshold (minutes)", _worktreeThresholdBox),
-            (string.Empty, _worktreeInitSubmodulesBox),
-            (string.Empty, _worktreeOpenVsCodeBox));
-
-        var tabItems = new[]
+        else
         {
-            new TabItem { Header = "General", Content = Scroll(general) },
-            new TabItem { Header = "Appearance", Content = Scroll(appearance) },
-            new TabItem { Header = "Repository", Content = Scroll(repository) },
-            new TabItem { Header = "Worktree", Content = Scroll(worktree) },
-        };
-        var tabs = new TabControl { ItemsSource = tabItems };
-        if (!string.IsNullOrEmpty(initialTab))
-        {
-            var index = Array.FindIndex(
-                tabItems,
-                tab => string.Equals(tab.Header as string, initialTab, StringComparison.OrdinalIgnoreCase));
-            if (index >= 0)
+            var empty = new TextBlock
             {
-                tabs.SelectedIndex = index;
-            }
+                Text = "Open a repository to change its settings.",
+                Foreground = ResourceBrush("WpMutedBrush"),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+            };
+            var emptyPage = new Grid
+            {
+                Children = { empty },
+            };
+            _pageContent["Repository"] = emptyPage;
         }
 
-        SetBody(tabs);
+        var folderTemplateRow = Row(
+            "Folder template",
+            "{branch} is replaced with the branch name. / becomes -.",
+            _worktreeTemplateBox);
+        var thresholdRow = Row(
+            "Active threshold",
+            "A worktree is \"active\" if it changed in the last N minutes.",
+            _worktreeThresholdBox);
+        var initSubmodulesRow = Row(
+            "Initialize submodules",
+            "Default for the New worktree dialog.",
+            _worktreeInitSubmodulesBox);
+        var openVsCodeRow = Row(
+            "Open in VS Code",
+            "Default for the New worktree dialog.",
+            _worktreeOpenVsCodeBox);
+        _pageContent["Worktrees"] = Page(
+            Card(folderTemplateRow, thresholdRow),
+            Card(initSubmodulesRow, openVsCodeRow));
+
+        var navGrid = new Grid
+        {
+            RowDefinitions = new RowDefinitions("*,Auto"),
+            Margin = new Thickness(8, 12, 8, 12),
+        };
+        _pageList = new ListBox
+        {
+            Background = Brushes.Transparent,
+        };
+        _pageList.Classes.Add("flat");
+        _pageList.Classes.Add("nav");
+        var navItems = new List<Control>();
+        foreach (var page in Pages)
+        {
+            var stripe = new Border
+            {
+                Width = 3,
+                Background = Brushes.Transparent,
+                CornerRadius = new CornerRadius(2),
+            };
+            stripe.Classes.Add("navStripe");
+            var label = new TextBlock
+            {
+                Text = page,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(10, 0, 10, 0),
+                FontSize = ResourceDouble("UiFont12", 12),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            var item = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("3,*"),
+                Height = 30,
+            };
+            item.Children.Add(stripe);
+            Grid.SetColumn(label, 1);
+            item.Children.Add(label);
+            _navItems.Add((page, stripe, label));
+            navItems.Add(item);
+        }
+
+        _pageList.ItemsSource = navItems;
+        navGrid.Children.Add(_pageList);
+
+        var links = new StackPanel { Spacing = 2 };
+        var paths = AppPaths.ForCurrentProcess();
+        var openSettingsButton = CreateLinkButton("Open settings file");
+        openSettingsButton.Click += async (_, _) =>
+            await UiErrorBoundary.RunUiAsync(
+                this,
+                () =>
+                {
+                    _platformShell.OpenFile(paths.SettingsPath);
+                    return Task.CompletedTask;
+                },
+                "Open settings file");
+        var openLogsButton = CreateLinkButton("Open logs folder");
+        openLogsButton.Click += async (_, _) =>
+            await UiErrorBoundary.RunUiAsync(
+                this,
+                () =>
+                {
+                    Directory.CreateDirectory(paths.LogsDirectory);
+                    _platformShell.OpenFolder(paths.LogsDirectory);
+                    return Task.CompletedTask;
+                },
+                "Open logs folder");
+        links.Children.Add(openSettingsButton);
+        links.Children.Add(openLogsButton);
+        Grid.SetRow(links, 1);
+        navGrid.Children.Add(links);
+
+        var navPane = new Border
+        {
+            Background = ResourceBrush("WpPaneBrush"),
+            BorderBrush = ResourceBrush("WpBorderBrush"),
+            BorderThickness = new Thickness(0, 0, 1, 0),
+            Child = navGrid,
+        };
+
+        _pageTitle = new TextBlock
+        {
+            FontSize = ResourceDouble("UiFont16", 16),
+            FontWeight = FontWeight.SemiBold,
+            Margin = new Thickness(0, 0, 0, 10),
+        };
+        _pageScroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+        };
+        var pane = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*"),
+            Margin = new Thickness(16, 14, 16, 0),
+        };
+        pane.Children.Add(_pageTitle);
+        Grid.SetRow(_pageScroll, 1);
+        pane.Children.Add(_pageScroll);
+
+        var layout = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("176,*"),
+        };
+        layout.Children.Add(navPane);
+        Grid.SetColumn(pane, 1);
+        layout.Children.Add(pane);
+        SetBody(layout);
+
+        SetFooterText("Changes are applied and saved at once.");
         AddPrimaryButton("Close", () => Close(), isDefault: true, isCancel: true);
+
+        _pageList.SelectionChanged += (_, _) =>
+        {
+            var index = _pageList.SelectedIndex;
+            if (index >= 0 && index < Pages.Length)
+            {
+                SelectPage(Pages[index], notify: !_initializing);
+            }
+        };
+
+        var initialPage = Pages.FirstOrDefault(page =>
+                string.Equals(page, initialTab, StringComparison.OrdinalIgnoreCase))
+            ?? Pages.FirstOrDefault(page =>
+                string.Equals(page, initial.Page, StringComparison.OrdinalIgnoreCase))
+            ?? Pages[0];
+        SelectPage(initialPage, notify: false);
+        _pageList.SelectedIndex = Array.IndexOf(Pages, initialPage);
 
         foreach (var box in new[]
                  {
@@ -246,6 +434,148 @@ public sealed class SettingsDialog : DialogBase
         _initializing = false;
         App.FireAndForget(UpdateGitVersionAsync(initial.GitPath), "Check git version");
     }
+
+    private void SelectPage(string page, bool notify)
+    {
+        if (!_pageContent.TryGetValue(page, out var content))
+        {
+            return;
+        }
+
+        var pageChanged = !string.Equals(_selectedPage, page, StringComparison.Ordinal);
+        _selectedPage = page;
+        _pageTitle.Text = page;
+        _pageScroll.Content = content;
+        foreach (var (itemPage, stripe, label) in _navItems)
+        {
+            var selected = string.Equals(itemPage, page, StringComparison.Ordinal);
+            SetClass(stripe, "selected", selected);
+            label.FontWeight = selected ? FontWeight.SemiBold : FontWeight.Normal;
+        }
+
+        if (notify && pageChanged)
+        {
+            NotifyChanged();
+        }
+    }
+
+    private static Control RepositoryContext(string repoPath)
+    {
+        var pathText = new TextBlock
+        {
+            Text = repoPath,
+            FontFamily = Mono,
+            FontSize = ResourceDouble("UiFont12", 12),
+            FontWeight = FontWeight.SemiBold,
+            TextTrimming = TextTrimming.PrefixCharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        ToolTip.SetTip(pathText, repoPath);
+        var grid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+        };
+        var prefix = new TextBlock
+        {
+            Text = "These settings apply only to ",
+            Foreground = ResourceBrush("WpMutedBrush"),
+            FontSize = ResourceDouble("UiFont12", 12),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        grid.Children.Add(prefix);
+        Grid.SetColumn(pathText, 1);
+        grid.Children.Add(pathText);
+        return grid;
+    }
+
+    private Control Page(params Control[] children)
+    {
+        var panel = new StackPanel
+        {
+            Spacing = 14,
+            Margin = new Thickness(0, 0, 4, 16),
+        };
+        foreach (var child in children)
+        {
+            panel.Children.Add(child);
+        }
+
+        return panel;
+    }
+
+    private Border Card(params Control[] rows)
+    {
+        var panel = new StackPanel();
+        for (var index = 0; index < rows.Length; index++)
+        {
+            if (index > 0)
+            {
+                panel.Children.Add(new Border
+                {
+                    Height = 1,
+                    Background = ResourceBrush("WpBorderBrush"),
+                });
+            }
+
+            panel.Children.Add(rows[index]);
+        }
+
+        return new Border
+        {
+            BorderBrush = ResourceBrush("WpBorderBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            Background = ResourceBrush("WpCardBrush"),
+            Child = panel,
+        };
+    }
+
+    private Control Row(string title, string? description, Control control) =>
+        Row(title, description is null ? null : Description(description), control);
+
+    private Control Row(string title, TextBlock? description, Control control)
+    {
+        var left = new StackPanel
+        {
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        left.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = ResourceDouble("UiFont12", 12),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        if (description is not null)
+        {
+            left.Children.Add(description);
+        }
+
+        control.VerticalAlignment = VerticalAlignment.Center;
+        control.HorizontalAlignment = HorizontalAlignment.Right;
+        var grid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = 12,
+            MinHeight = 44,
+        };
+        grid.Children.Add(left);
+        Grid.SetColumn(control, 1);
+        grid.Children.Add(control);
+        return new Border
+        {
+            Padding = new Thickness(10, 8),
+            Child = grid,
+        };
+    }
+
+    private TextBlock Description(string text) => new()
+    {
+        Text = text,
+        FontSize = ResourceDouble("UiFont11", 11),
+        Foreground = ResourceBrush("WpMutedBrush"),
+        TextWrapping = TextWrapping.Wrap,
+    };
 
     private async Task BrowseForGitAsync()
     {
@@ -351,16 +681,52 @@ public sealed class SettingsDialog : DialogBase
             _worktreeTemplateBox.Text?.Trim() ?? ".worktrees/{branch}",
             ParseInt(_worktreeThresholdBox.Text, 10, 1, 1440),
             _worktreeInitSubmodulesBox.IsChecked == true,
-            _worktreeOpenVsCodeBox.IsChecked == true);
+            _worktreeOpenVsCodeBox.IsChecked == true)
+        {
+            Page = _selectedPage,
+        };
 
-    private static Grid FontRow(TextBox box, Button button)
+    private static Grid PairRow(Control first, Control second)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        grid.Children.Add(box);
-        Grid.SetColumn(button, 1);
-        button.Margin = new Thickness(6, 0, 0, 0);
-        grid.Children.Add(button);
+        var grid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,Auto"),
+            ColumnSpacing = 8,
+        };
+        grid.Children.Add(first);
+        Grid.SetColumn(second, 1);
+        grid.Children.Add(second);
         return grid;
+    }
+
+    private static Button CreateRowButton(string text)
+    {
+        var button = new Button { Content = text };
+        button.Classes.Add("outline");
+        return button;
+    }
+
+    private static Button CreateLinkButton(string text)
+    {
+        var button = new Button { Content = text };
+        button.Classes.Add("flat");
+        button.Classes.Add("link");
+        return button;
+    }
+
+    private static void SetClass(Control control, string name, bool enabled)
+    {
+        if (enabled)
+        {
+            if (!control.Classes.Contains(name))
+            {
+                control.Classes.Add(name);
+            }
+        }
+        else
+        {
+            control.Classes.Remove(name);
+        }
     }
 
     private static ComboBox Combo(IReadOnlyList<string> items, string selected) =>
@@ -370,30 +736,7 @@ public sealed class SettingsDialog : DialogBase
             SelectedItem = items.Contains(selected, StringComparer.OrdinalIgnoreCase)
                 ? items.First(item => string.Equals(item, selected, StringComparison.OrdinalIgnoreCase))
                 : items.FirstOrDefault(),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
-    private static StackPanel Panel(params (string Label, Control Control)[] rows)
-    {
-        var panel = new StackPanel { Spacing = 4 };
-        foreach (var (label, control) in rows)
-        {
-            if (label.Length > 0)
-            {
-                panel.Children.Add(new TextBlock { Text = label, FontSize = ResourceDouble("UiFont12", 12), Margin = new Thickness(0, 6, 0, 0) });
-            }
-
-            panel.Children.Add(control);
-        }
-
-        return panel;
-    }
-
-    private static ScrollViewer Scroll(Control content) =>
-        new()
-        {
-            Content = new Border { Padding = new Thickness(14), Child = content },
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalAlignment = HorizontalAlignment.Right,
         };
 
     private static double ParseDouble(string? text, double fallback, double min, double max) =>

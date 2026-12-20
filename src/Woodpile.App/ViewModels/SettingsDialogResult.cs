@@ -18,4 +18,7 @@ public sealed record SettingsDialogResult(
     string WorktreePathTemplate,
     int WorktreeActiveThresholdMinutes,
     bool WorktreeInitSubmodules,
-    bool WorktreeOpenInVsCode);
+    bool WorktreeOpenInVsCode)
+{
+    public string Page { get; init; } = "General";
+}

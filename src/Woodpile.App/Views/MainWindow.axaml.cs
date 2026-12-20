@@ -71,6 +71,7 @@ public sealed partial class MainWindow : Window
     private double _commandLogHeight = CommandLogMinHeight;
     private Control? _focusBeforeProgress;
     private bool _scrollProgressLogToEnd;
+    private string _settingsPage = "General";
 
     public MainWindow()
     {
@@ -1079,15 +1080,22 @@ public sealed partial class MainWindow : Window
             }
 
             var repoPath = viewModel.ActiveTab?.RepoPath;
+            if (!string.IsNullOrWhiteSpace(initialTab))
+            {
+                _settingsPage = initialTab;
+            }
+
             var dialog = new SettingsDialog(
                 viewModel.CreateSettingsDialogResult(repoPath),
                 repoPath,
+                _platformShell,
                 result =>
                 {
+                    _settingsPage = result.Page;
                     viewModel.ApplySettingsDialogResult(result, repoPath);
                     ApplyLiveSettings(viewModel);
                 },
-                initialTab);
+                _settingsPage);
             await dialog.ShowDialog(this);
         }, "Settings");
     }
