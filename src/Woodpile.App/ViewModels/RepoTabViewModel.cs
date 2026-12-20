@@ -2082,6 +2082,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             if (tracked.Count > 0)
             {
                 await new IndexOps(Session.Runner).RestoreWorktreeAsync(RepoPath, tracked, onOutput, cancellationToken: token);
+                return;
             }
 
             await Task.Run(async () =>
@@ -3994,8 +3995,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                     continue;
                 }
 
-                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"--- {file.OldPath}"));
-                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"+++ {file.NewPath}"));
                 foreach (var hunk in file.Hunks)
                 {
                     lines.AddRange(hunk.Lines);

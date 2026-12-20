@@ -124,6 +124,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool CanUseWorkspace => !IsProgressVisible;
 
+    public bool HasChangesBadge => ActiveTab?.HasChanges == true;
+
+    public bool HasAheadBadge => ActiveTab?.HasAhead == true;
+
+    public bool HasBehindBadge => ActiveTab?.HasBehind == true;
+
     public bool IsChangesOverlayVisible => ActiveTab?.IsChangesView == true;
 
     public bool IsFileHistoryOverlayVisible => ActiveTab?.IsFileHistoryView == true;
@@ -952,6 +958,9 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanRunCommands));
         OnPropertyChanged(nameof(IsProgressVisible));
         OnPropertyChanged(nameof(CanUseWorkspace));
+        OnPropertyChanged(nameof(HasChangesBadge));
+        OnPropertyChanged(nameof(HasAheadBadge));
+        OnPropertyChanged(nameof(HasBehindBadge));
         OnPropertyChanged(nameof(IsChangesOverlayVisible));
         OnPropertyChanged(nameof(IsFileHistoryOverlayVisible));
         HasActiveTab = value is not null;
@@ -981,6 +990,18 @@ public partial class MainWindowViewModel : ViewModelBase
         else if (e.PropertyName == nameof(RepoTabViewModel.IsFileHistoryView))
         {
             OnPropertyChanged(nameof(IsFileHistoryOverlayVisible));
+        }
+        else if (e.PropertyName == nameof(RepoTabViewModel.HasChanges))
+        {
+            OnPropertyChanged(nameof(HasChangesBadge));
+        }
+        else if (e.PropertyName == nameof(RepoTabViewModel.HasAhead))
+        {
+            OnPropertyChanged(nameof(HasAheadBadge));
+        }
+        else if (e.PropertyName == nameof(RepoTabViewModel.HasBehind))
+        {
+            OnPropertyChanged(nameof(HasBehindBadge));
         }
     }
 
