@@ -352,6 +352,10 @@
     <Style Selector="TextBlock.muted">
         <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
     </Style>
+    <Style Selector="TextBlock.group">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
+    </Style>
     <Style Selector="TextBlock.mono">
         <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono" />
         <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />

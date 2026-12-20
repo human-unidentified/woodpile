@@ -2419,50 +2419,53 @@ public sealed partial class MainWindow : Window
 
             if (IsContextMenuKey(e))
             {
-                var menuButton = FindSidebarButton(focused);
-                if (menuButton is null
+                var menuRow = FindSidebarRow(focused);
+                if (menuRow is null
                     || DataContext is not MainWindowViewModel menuViewModel
                     || menuViewModel.ActiveTab is not { } menuTab)
                 {
                     return;
                 }
 
-                if (menuButton.DataContext is BranchItem menuBranch && !string.IsNullOrEmpty(menuBranch.Name))
+                if (menuRow.DataContext is BranchItem menuBranch && !string.IsNullOrEmpty(menuBranch.Name))
                 {
                     e.Handled = true;
-                    await ShowBranchContextMenuAsync(
-                        menuButton,
-                        menuBranch,
-                        menuViewModel,
-                        menuTab,
-                        showAtPointer: false);
+                    if (menuRow is Button menuButton)
+                    {
+                        await ShowBranchContextMenuAsync(
+                            menuButton,
+                            menuBranch,
+                            menuViewModel,
+                            menuTab,
+                            showAtPointer: false);
+                    }
                 }
-                else if (menuButton.DataContext is SidebarRefItem refItem && !string.IsNullOrEmpty(refItem.Name))
+                else if (menuRow.DataContext is SidebarRefItem refItem && !string.IsNullOrEmpty(refItem.Name))
                 {
-                    if (IsWithin(menuButton, RemoteBranchesList))
+                    if (IsWithin(menuRow, RemoteBranchesList))
                     {
                         e.Handled = true;
                         await ShowRemoteBranchContextMenuAsync(
-                            menuButton,
+                            menuRow,
                             refItem,
                             menuTab,
                             showAtPointer: false);
                     }
-                    else if (IsWithin(menuButton, TagsList))
+                    else if (IsWithin(menuRow, TagsList))
                     {
                         e.Handled = true;
                         await ShowTagContextMenuAsync(
-                            menuButton,
+                            menuRow,
                             refItem,
                             menuViewModel,
                             menuTab,
                             showAtPointer: false);
                     }
                 }
-                else if (menuButton.DataContext is StashEntry menuStash)
+                else if (menuRow.DataContext is StashEntry menuStash && menuRow is Button stashButton)
                 {
                     e.Handled = true;
-                    ShowStashContextMenu(menuButton, menuStash, menuTab, showAtPointer: false);
+                    ShowStashContextMenu(stashButton, menuStash, menuTab, showAtPointer: false);
                 }
 
                 return;
@@ -2475,7 +2478,7 @@ public sealed partial class MainWindow : Window
 
             if (e.Key is Key.F2 or Key.Delete)
             {
-                if (FindSidebarButton(focused)?.DataContext is not BranchItem branch
+                if (FindSidebarRow(focused)?.DataContext is not BranchItem branch
                     || string.IsNullOrEmpty(branch.Name)
                     || DataContext is not MainWindowViewModel viewModel
                     || viewModel.ActiveTab is not { } tab)
@@ -2502,16 +2505,16 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            var buttons = SidebarBorder.GetVisualDescendants()
-                .OfType<Button>()
-                .Where(button => button.IsEffectivelyVisible && button.IsEffectivelyEnabled)
+            var rows = SidebarBorder.GetVisualDescendants()
+                .OfType<Control>()
+                .Where(IsSidebarFocusRow)
                 .ToList();
-            if (buttons.Count == 0)
+            if (rows.Count == 0)
             {
                 return;
             }
 
-            var current = FindSidebarButton(focused);
+            var current = FindSidebarRow(focused);
             if (e.Key == Key.Enter)
             {
                 if (current is null || !current.IsEffectivelyEnabled)
@@ -2520,16 +2523,33 @@ public sealed partial class MainWindow : Window
                 }
 
                 e.Handled = true;
+                if (current is ListBoxItem { DataContext: SidebarRefItem refItem })
+                {
+                    if (!refItem.IsGroup
+                        && !string.IsNullOrEmpty(refItem.Sha)
+                        && DataContext is MainWindowViewModel { ActiveTab: { } refTab })
+                    {
+                        await refTab.SelectCommitByShaAsync(refItem.Sha);
+                    }
+
+                    return;
+                }
+
+                if (current is not Button currentButton)
+                {
+                    return;
+                }
+
                 if (DataContext is MainWindowViewModel viewModel
                     && viewModel.ActiveTab is { } tab
-                    && current.DataContext is SubmoduleItem submodule)
+                    && currentButton.DataContext is SubmoduleItem submodule)
                 {
                     App.FireAndForget(OpenSubmoduleAsync(viewModel, tab, submodule), "Open submodule");
                     return;
                 }
 
                 var wasChangesView = DataContext is MainWindowViewModel { ActiveTab.IsChangesView: true };
-                current.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, current));
+                currentButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, currentButton));
                 if (!wasChangesView && DataContext is MainWindowViewModel { ActiveTab.IsChangesView: true })
                 {
                     DispatcherTimer.RunOnce(FocusChangesList, TimeSpan.FromMilliseconds(100));
@@ -2538,16 +2558,35 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            var index = current is null ? -1 : buttons.IndexOf(current);
+            var index = current is null ? -1 : rows.IndexOf(current);
             var next = e.Key == Key.Down
-                ? (index < 0 ? 0 : Math.Min(index + 1, buttons.Count - 1))
-                : (index < 0 ? buttons.Count - 1 : Math.Max(index - 1, 0));
+                ? (index < 0 ? 0 : Math.Min(index + 1, rows.Count - 1))
+                : (index < 0 ? rows.Count - 1 : Math.Max(index - 1, 0));
             e.Handled = true;
-            var target = buttons[next];
+            var target = rows[next];
+            if (target is ListBoxItem { DataContext: SidebarRefItem targetItem })
+            {
+                for (var parent = target.GetVisualParent(); parent is not null; parent = parent.GetVisualParent())
+                {
+                    if (parent is ListBox list)
+                    {
+                        list.SelectedItem = targetItem;
+                        break;
+                    }
+                }
+            }
+
             target.Focus(NavigationMethod.Directional);
             target.BringIntoView();
         }, "Sidebar action");
     }
+
+    private bool IsSidebarFocusRow(Control control) =>
+        control.IsEffectivelyVisible
+        && control.IsEffectivelyEnabled
+        && (control is Button
+            || (control is ListBoxItem { DataContext: SidebarRefItem { IsGroup: false } }
+                && (IsWithin(control, RemoteBranchesList) || IsWithin(control, TagsList))));
 
     private static bool IsContextMenuKey(KeyEventArgs e) =>
         (e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
@@ -2595,27 +2634,36 @@ public sealed partial class MainWindow : Window
         ShowHistoryContextMenu(focused ?? HistoryList, commit, viewModel, tab, showAtPointer: false);
     }
 
-    private static Button? FindSidebarButton(Control? focused)
+    private static Control? FindSidebarRow(Control? focused)
     {
         if (focused is Button button)
         {
             return button;
         }
 
-        if (focused is not null)
+        if (focused is null)
         {
-            for (var visual = focused.GetVisualParent(); visual is not null; visual = visual.GetVisualParent())
+            return null;
+        }
+
+        for (Visual? visual = focused; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is Button parentButton)
             {
-                if (visual is Button parentButton)
-                {
-                    return parentButton;
-                }
+                return parentButton;
             }
 
-            if (focused is ListBoxItem or ListBox)
+            if (visual is ListBoxItem { DataContext: SidebarRefItem } listBoxItem)
             {
-                return focused.GetVisualDescendants().OfType<Button>().FirstOrDefault();
+                return listBoxItem;
             }
+        }
+
+        if (focused is ListBoxItem or ListBox)
+        {
+            return focused.GetVisualDescendants()
+                .OfType<Button>()
+                .FirstOrDefault(button => button.IsEffectivelyVisible);
         }
 
         return null;
@@ -5192,16 +5240,20 @@ public sealed partial class MainWindow : Window
         }, "Open commit");
     }
 
-    private async void OnSidebarRefClick(object? sender, RoutedEventArgs e)
+    private async void OnSidebarRefTapped(object? sender, TappedEventArgs e)
     {
         await RunUiAsync(async () =>
         {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
-                && sender is Button { DataContext: SidebarRefItem item }
-                && !string.IsNullOrEmpty(item.Sha))
+            if (sender is not Control { DataContext: SidebarRefItem item }
+                || item.IsGroup
+                || string.IsNullOrEmpty(item.Sha)
+                || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
             {
-                await tab.SelectCommitByShaAsync(item.Sha);
+                return;
             }
+
+            e.Handled = true;
+            await tab.SelectCommitByShaAsync(item.Sha);
         }, "Open commit");
     }
 
@@ -5280,7 +5332,7 @@ public sealed partial class MainWindow : Window
     {
         await RunUiAsync(async () =>
         {
-            if (sender is not Button { DataContext: SidebarRefItem item } button
+            if (sender is not Control { DataContext: SidebarRefItem item } control
                 || DataContext is not MainWindowViewModel viewModel
                 || viewModel.ActiveTab is not { } tab
                 || string.IsNullOrEmpty(item.Name))
@@ -5289,12 +5341,12 @@ public sealed partial class MainWindow : Window
             }
 
             e.Handled = true;
-            await ShowTagContextMenuAsync(button, item, viewModel, tab, showAtPointer: true);
+            await ShowTagContextMenuAsync(control, item, viewModel, tab, showAtPointer: true);
         }, "Tag actions");
     }
 
     private async Task ShowTagContextMenuAsync(
-        Button button,
+        Control anchor,
         SidebarRefItem item,
         MainWindowViewModel viewModel,
         RepoTabViewModel tab,
@@ -5361,14 +5413,14 @@ public sealed partial class MainWindow : Window
                     output,
                     token));
         });
-        flyout.ShowAt(button, showAtPointer: showAtPointer);
+        flyout.ShowAt(anchor, showAtPointer: showAtPointer);
     }
 
     private async void OnRemoteBranchContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         await RunUiAsync(async () =>
         {
-            if (sender is not Button { DataContext: SidebarRefItem item } button
+            if (sender is not Control { DataContext: SidebarRefItem item } control
                 || DataContext is not MainWindowViewModel viewModel
                 || viewModel.ActiveTab is not { } tab
                 || string.IsNullOrEmpty(item.Name))
@@ -5377,12 +5429,12 @@ public sealed partial class MainWindow : Window
             }
 
             e.Handled = true;
-            await ShowRemoteBranchContextMenuAsync(button, item, tab, showAtPointer: true);
+            await ShowRemoteBranchContextMenuAsync(control, item, tab, showAtPointer: true);
         }, "Remote branch actions");
     }
 
     private async Task ShowRemoteBranchContextMenuAsync(
-        Button button,
+        Control anchor,
         SidebarRefItem item,
         RepoTabViewModel tab,
         bool showAtPointer)
@@ -5455,7 +5507,7 @@ public sealed partial class MainWindow : Window
                     (output, token) => tab.DeleteRemoteBranchAsync(remote, shortName, output, token));
             },
             foreground: LookupBrush("WpDangerBrush"));
-        flyout.ShowAt(button, showAtPointer: showAtPointer);
+        flyout.ShowAt(anchor, showAtPointer: showAtPointer);
     }
 
     private async void OnStashClick(object? sender, RoutedEventArgs e)
