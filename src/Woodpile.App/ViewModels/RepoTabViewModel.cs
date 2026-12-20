@@ -54,6 +54,7 @@ public partial class RepoTabViewModel : ViewModelBase
     {
         Session = session;
         _platformShell = platformShell;
+        Progress = new TabProgress();
         var trimmed = session.RepoPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var name = Path.GetFileName(trimmed);
         var folderName = string.IsNullOrEmpty(name) ? session.RepoPath : name;
@@ -174,6 +175,8 @@ public partial class RepoTabViewModel : ViewModelBase
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     public RepoSession Session { get; }
+
+    public TabProgress Progress { get; }
 
     public string Title { get; }
 
