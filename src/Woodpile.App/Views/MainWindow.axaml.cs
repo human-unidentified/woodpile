@@ -5705,4 +5705,20 @@ public sealed partial class MainWindow : Window
             await viewModel.OpenRepositoryAsync(item.Path);
         }
     }
+
+    private async void OnRetryFailedRepositoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: FailedRepositoryItem item } && DataContext is MainWindowViewModel viewModel)
+        {
+            await viewModel.RetryFailedRepositoryAsync(item);
+        }
+    }
+
+    private void OnRemoveFailedRepositoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: FailedRepositoryItem item } && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.RemoveFailedRepository(item);
+        }
+    }
 }

@@ -2205,6 +2205,36 @@
                                 Content="Open repository"
                                 Click="OnOpenRepositoryClick"
                                 HorizontalAlignment="Center" />
+                        <ItemsControl ItemsSource="{Binding FailedRepositories}"
+                                      IsVisible="{Binding HasFailedRepositories}"
+                                      Margin="0,12,0,0"
+                                      MinWidth="360">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FailedRepositoryItem">
+                                    <Grid ColumnDefinitions="*,Auto,Auto"
+                                          ColumnSpacing="6"
+                                          Margin="0,0,0,6">
+                                        <TextBlock Text="{Binding Display}"
+                                                   ToolTip.Tip="{Binding Path}"
+                                                   FontSize="{DynamicResource UiFont12}"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <Button Grid.Column="1"
+                                                Content="Retry"
+                                                Click="OnRetryFailedRepositoryClick"
+                                                Padding="8,2"
+                                                FontSize="{DynamicResource UiFont11}"
+                                                MinHeight="0" />
+                                        <Button Grid.Column="2"
+                                                Content="Remove"
+                                                Click="OnRemoveFailedRepositoryClick"
+                                                Padding="8,2"
+                                                FontSize="{DynamicResource UiFont11}"
+                                                MinHeight="0" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <TextBlock Text="Recent repositories"
                                    Margin="0,16,0,0"
                                    FontSize="{DynamicResource UiFont13}"
