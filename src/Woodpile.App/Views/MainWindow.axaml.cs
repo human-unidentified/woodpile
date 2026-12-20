@@ -4052,33 +4052,64 @@ public sealed partial class MainWindow : Window
                 Children = { searchBox, listBox },
             },
         };
+        var visibleEntries = new List<BranchPickEntry>();
 
         void Refresh(string? filter)
         {
             var text = filter?.Trim() ?? string.Empty;
-            listBox.ItemsSource = entries
+            visibleEntries = entries
                 .Where(entry => text.Length == 0 || entry.Display.Contains(text, StringComparison.OrdinalIgnoreCase))
-                .Select(entry => entry.Display)
                 .ToList();
+            listBox.ItemsSource = visibleEntries.Select(entry => entry.Display).ToList();
+            listBox.SelectedIndex = -1;
+        }
+
+        async Task ActivateAsync(BranchPickEntry entry)
+        {
+            flyout.Hide();
+            await entry.Action();
+        }
+
+        async Task ActivateSelectedAsync()
+        {
+            if (visibleEntries.Count == 0)
+            {
+                return;
+            }
+
+            var index = listBox.SelectedIndex;
+            if (index < 0 || index >= visibleEntries.Count)
+            {
+                index = 0;
+            }
+
+            await ActivateAsync(visibleEntries[index]);
         }
 
         searchBox.TextChanged += (_, _) => Refresh(searchBox.Text);
-        listBox.SelectionChanged += async (_, _) =>
+        listBox.Tapped += async (_, e) =>
         {
-            if (listBox.SelectedItem is not string display)
+            if (e.Source is not Control { DataContext: string } || listBox.SelectedIndex < 0)
             {
                 return;
             }
 
-            var entry = entries.FirstOrDefault(candidate => candidate.Display == display);
-            if (entry is null)
-            {
-                return;
-            }
-
-            flyout.Hide();
-            await entry.Action();
+            await ActivateSelectedAsync();
         };
+        async void OnPickerKeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            await ActivateSelectedAsync();
+        }
+
+        searchBox.KeyDown += OnPickerKeyDown;
+        listBox.KeyDown += OnPickerKeyDown;
+        flyout.Opened += (_, _) => Dispatcher.UIThread.Post(() => searchBox.Focus());
 
         Refresh(string.Empty);
         flyout.ShowAt(button);
