@@ -11,6 +11,7 @@ public sealed class PathIndex
     private readonly Dictionary<string, int> _commitIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _commitShas = [];
     private readonly List<int[]> _pathIdsByCommit = [];
+    private readonly SortedSet<string> _refTips = new(StringComparer.Ordinal);
     private bool _isComplete;
 
     public bool IsComplete
@@ -146,6 +147,47 @@ public sealed class PathIndex
         }
     }
 
+    internal IReadOnlyList<string> GetRefTips()
+    {
+        lock (_gate)
+        {
+            return _refTips.ToArray();
+        }
+    }
+
+    internal void SetRefTips(IEnumerable<string> tips)
+    {
+        lock (_gate)
+        {
+            _refTips.Clear();
+            foreach (var tip in tips)
+            {
+                if (IsFullSha(tip))
+                {
+                    _refTips.Add(tip.ToLowerInvariant());
+                }
+            }
+        }
+    }
+
+    private static bool IsFullSha(string value)
+    {
+        if (value.Length != 40)
+        {
+            return false;
+        }
+
+        foreach (var character in value)
+        {
+            if (!Uri.IsHexDigit(character))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     internal void WriteTo(BinaryWriter writer)
     {
         lock (_gate)
@@ -169,6 +211,12 @@ public sealed class PathIndex
                 {
                     writer.Write(id);
                 }
+            }
+
+            writer.Write(_refTips.Count);
+            foreach (var tip in _refTips)
+            {
+                writer.Write(Convert.FromHexString(tip));
             }
         }
     }
@@ -237,6 +285,23 @@ public sealed class PathIndex
             index._commitIds[sha] = index._commitShas.Count;
             index._commitShas.Add(sha);
             index._pathIdsByCommit.Add(ids);
+        }
+
+        var tipCount = reader.ReadInt32();
+        if (tipCount < 0 || tipCount > 5_000_000)
+        {
+            throw new InvalidDataException("Invalid ref tip count in path index.");
+        }
+
+        for (var i = 0; i < tipCount; i++)
+        {
+            var tipBytes = reader.ReadBytes(20);
+            if (tipBytes.Length != 20)
+            {
+                throw new InvalidDataException("Truncated ref tip in path index.");
+            }
+
+            index._refTips.Add(Convert.ToHexString(tipBytes).ToLowerInvariant());
         }
 
         return index;

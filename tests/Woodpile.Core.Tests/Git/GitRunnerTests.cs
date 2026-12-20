@@ -129,6 +129,22 @@ public sealed class GitRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task StreamAsync_WithStandardInput_SendsText()
+    {
+        var records = new List<string>();
+        await foreach (var record in _runner.StreamAsync(
+            _tempDirectory,
+            ["hash-object", "--stdin"],
+            '\0',
+            new GitOptions { StandardInput = "hello" }))
+        {
+            records.Add(record);
+        }
+
+        Assert.Contains(records, record => record.Trim().Length == 40);
+    }
+
+    [Fact]
     public async Task StreamAsync_NonZeroExit_ThrowsGitException()
     {
         await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
