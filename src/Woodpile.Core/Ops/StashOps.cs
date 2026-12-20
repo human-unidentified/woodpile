@@ -63,7 +63,7 @@ public sealed class StashOps
     {
         var result = await _runner.RunAsync(
             repoPath,
-            ["stash", "show", "-p", "--include-untracked", stashRef],
+            ["stash", "show", "-p", ..DiffArgs.Patch, "--include-untracked", stashRef],
             new GitOptions { BackgroundRead = true },
             cancellationToken).ConfigureAwait(false);
         return DiffParser.Parse(result.StandardOutput);

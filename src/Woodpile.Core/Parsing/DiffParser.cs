@@ -19,16 +19,15 @@ public sealed class DiffParser
         string? path = null,
         CancellationToken cancellationToken = default)
     {
-        var arguments = new List<string>
-        {
+        List<string> arguments =
+        [
             "show",
             "--format=",
             "--patch",
-            "--no-color",
-            "--no-ext-diff",
+            ..DiffArgs.Patch,
             "-M",
             sha,
-        };
+        ];
 
         if (!string.IsNullOrEmpty(path))
         {
@@ -51,13 +50,12 @@ public sealed class DiffParser
         bool staged = false,
         CancellationToken cancellationToken = default)
     {
-        var arguments = new List<string>
-        {
+        List<string> arguments =
+        [
             "diff",
-            "--no-color",
-            "--no-ext-diff",
+            ..DiffArgs.Patch,
             "-M",
-        };
+        ];
 
         if (staged)
         {
@@ -115,15 +113,14 @@ public sealed class DiffParser
         string? path = null,
         CancellationToken cancellationToken = default)
     {
-        var arguments = new List<string>
-        {
+        List<string> arguments =
+        [
             "diff",
-            "--no-color",
-            "--no-ext-diff",
+            ..DiffArgs.Patch,
             "-M",
             fromSha,
             toSha,
-        };
+        ];
 
         if (!string.IsNullOrEmpty(path))
         {

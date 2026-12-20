@@ -218,7 +218,7 @@ public sealed class WorktreeOps
     {
         var result = await _runner.RunAsync(
             repoPath,
-            ["diff", "--no-color", "--no-ext-diff", "-M", $"{baseBranch}...{branchName}"],
+            ["diff", ..DiffArgs.Patch, "-M", $"{baseBranch}...{branchName}"],
             new GitOptions { BackgroundRead = true },
             cancellationToken).ConfigureAwait(false);
         return DiffParser.Parse(result.StandardOutput);
