@@ -3295,10 +3295,13 @@ public sealed partial class MainWindow : Window
             var operations = new WorktreeOps(tab.Session.Runner);
             var changesCount = item.ChangesCount;
             string? baseBranch = null;
+            string? mainPath = null;
             try
             {
                 var worktrees = await operations.ListAsync(tab.RepoPath);
-                baseBranch = worktrees.FirstOrDefault(worktree => worktree.IsMain)?.Branch;
+                var mainWorktree = worktrees.FirstOrDefault(worktree => worktree.IsMain);
+                baseBranch = mainWorktree?.Branch;
+                mainPath = mainWorktree?.Path;
             }
             catch (GitException exception)
             {
@@ -3309,6 +3312,8 @@ public sealed partial class MainWindow : Window
             {
                 baseBranch = "HEAD";
             }
+
+            mainPath = string.IsNullOrWhiteSpace(mainPath) ? GetMainRepositoryPath(tab) : mainPath;
 
             var branch = string.IsNullOrWhiteSpace(item.BranchName) ? null : item.BranchName;
             var branchMerged = branch is not null
@@ -3330,11 +3335,33 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
+            // Run the removal on the main repository tab. Closing the deleted worktree's own tab cancels its progress.
+            await viewModel.OpenRepositoryAsync(mainPath);
+            var commandTab = viewModel.Tabs.FirstOrDefault(candidate => PathsEqual(candidate.RepoPath, mainPath));
+            if (commandTab is null)
+            {
+                return;
+            }
+
             await ExecuteCommandAsync(
-                tab,
+                commandTab,
                 "Remove worktree",
-                (output, token) => RemoveWorktreeAsync(viewModel, tab, item, result, output, token));
+                (output, token) => RemoveWorktreeAsync(viewModel, commandTab, item, result, output, token));
         }, "Remove worktree");
+    }
+
+    private static string GetMainRepositoryPath(RepoTabViewModel tab)
+    {
+        var commonDir = tab.Session.CommonDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.Equals(
+                Path.GetFileName(commonDir),
+                ".git",
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        {
+            return Path.GetDirectoryName(commonDir) ?? tab.RepoPath;
+        }
+
+        return tab.RepoPath;
     }
 
     private async Task<string?> RemoveWorktreeAsync(
