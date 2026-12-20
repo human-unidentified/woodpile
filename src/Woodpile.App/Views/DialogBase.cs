@@ -361,6 +361,12 @@ public abstract class DialogBase : Window
     protected Button AddDangerButton(string text, Action onClick, bool isDefault = false) =>
         AddButton(text, onClick, DialogButtonKind.Danger, isDefault);
 
+    protected static T WithHint<T>(T control, string hint) where T : Control
+    {
+        ToolTip.SetTip(control, hint);
+        return control;
+    }
+
     protected static IBrush ResourceBrush(string key)
     {
         if (Application.Current is { } app

@@ -13,7 +13,25 @@ namespace Woodpile.App.Views;
 
 public sealed class SettingsDialog : DialogBase
 {
+    private const int GitCheckDelayMilliseconds = 400;
+    private const string DefaultFooterText = "Changes are applied and saved at once.";
+    private const string AccentErrorText = "Accent color must be a color in #RRGGBB format.";
+    private const string SystemAccent = "System";
     private static readonly string[] Pages = ["General", "Appearance", "Repository", "Worktrees"];
+    private static readonly string[] ThemeLabels = ["System", "Light", "Dark"];
+    private static readonly string[] LayoutLabels = ["Bottom", "Right", "Off"];
+    private static readonly string[] SidebarLabels = ["Pinned", "Collapsed", "Auto-hide"];
+    private static readonly string[] PullBehaviorLabels = ["Fast-forward only", "Merge", "Rebase"];
+    private static readonly string[] AccentSwatches =
+    [
+        SystemAccent,
+        "#005FB8",
+        "#0E7C86",
+        "#0F7B0F",
+        "#C15700",
+        "#B4267A",
+        "#7A4FB5",
+    ];
 
     private readonly IPlatformShell _platformShell;
     private readonly Action<SettingsDialogResult> _onChanged;
@@ -27,25 +45,34 @@ public sealed class SettingsDialog : DialogBase
     private readonly TextBlock _gitVersionText;
     private readonly TextBox _editorBox;
     private readonly TextBox _terminalBox;
-    private readonly TextBox _autoFetchBox;
-    private readonly ComboBox _themeBox;
+    private readonly CheckBox _autoFetchCheck;
+    private readonly NumericUpDown _autoFetchNumber;
+    private int _autoFetchMinutes;
+    private int _worktreeThresholdMinutes;
+    private bool _syncingNumber;
+    private string _theme;
     private readonly TextBox _accentBox;
-    private readonly TextBox _uiFontBox;
-    private readonly TextBox _diffFontBox;
+    private readonly List<(string Value, Border Ring)> _accentSwatches = [];
+    private string _currentAccent;
+    private bool _accentInvalid;
+    private bool _updatingAccent;
+    private readonly TextBlock _uiFontDescription;
+    private readonly TextBlock _diffFontDescription;
     private FontSelection _uiFontSelection;
     private FontSelection _diffFontSelection;
-    private readonly ComboBox _layoutBox;
-    private readonly ComboBox _sidebarModeBox;
+    private string _layoutMode;
+    private string _sidebarMode;
     private readonly TextBox _baseBranchBox;
-    private readonly ComboBox _pullBehaviorBox;
+    private string _pullBehavior;
     private readonly CheckBox _ignoreDirtySubmodulesBox;
     private readonly TextBox _tabNameBox;
     private readonly TextBox _worktreeTemplateBox;
-    private readonly TextBox _worktreeThresholdBox;
+    private readonly NumericUpDown _worktreeThresholdNumber;
     private readonly CheckBox _worktreeInitSubmodulesBox;
     private readonly CheckBox _worktreeOpenVsCodeBox;
     private string _acceptedGitPath;
-    private int _gitVersionCheckVersion;
+    private CancellationTokenSource? _gitCheckCts;
+    private bool _updatingGitPath;
     private bool _initializing = true;
 
     public SettingsDialog(
@@ -68,11 +95,9 @@ public sealed class SettingsDialog : DialogBase
             PlaceholderText = "Auto-detect git from PATH",
             Width = 170,
         };
-        var findGitButton = new Button { Content = "Find..." };
+        var findGitButton = CreateRowButton("Browse…");
         findGitButton.Click += async (_, _) =>
-            await UiErrorBoundary.RunUiAsync(this, BrowseForGitAsync, "Find git executable");
-        _gitPathBox.LostFocus += async (_, _) =>
-            await UiErrorBoundary.RunUiAsync(this, () => UpdateGitVersionAsync(_gitPathBox.Text), "Check git version");
+            await UiErrorBoundary.RunUiAsync(this, BrowseForGitAsync, "Browse git executable");
         _gitVersionText = new TextBlock
         {
             FontSize = ResourceDouble("UiFont11", 11),
@@ -88,25 +113,23 @@ public sealed class SettingsDialog : DialogBase
             FontFamily = Mono,
         };
         _terminalBox = new TextBox { Text = initial.TerminalCommand, PlaceholderText = "Auto", Width = 170 };
-        _autoFetchBox = new TextBox
-        {
-            Text = initial.AutoFetchMinutes.ToString(CultureInfo.InvariantCulture),
-            PlaceholderText = "Minutes (0 = disabled)",
-            Width = 100,
-        };
 
-        _themeBox = Combo(["System", "Light", "Dark"], initial.Theme);
+        _theme = NormalizeOption(initial.Theme, ThemeLabels, "System");
+        _currentAccent = NormalizeAccentValue(initial.Accent);
         _accentBox = new TextBox
         {
-            Text = initial.Accent,
-            PlaceholderText = "System or #RRGGBB",
-            Width = 170,
+            Text = _currentAccent == SystemAccent ? string.Empty : _currentAccent,
+            PlaceholderText = "#RRGGBB",
+            Width = 86,
+            FontFamily = Mono,
         };
+        _accentBox.Classes.Add("mono");
+
         _uiFontSelection = initial.UiFont.Normalize();
         _diffFontSelection = initial.DiffFont.Normalize();
-        _uiFontBox = new TextBox { Text = _uiFontSelection.DisplayName, IsReadOnly = true, Width = 170 };
-        _diffFontBox = new TextBox { Text = _diffFontSelection.DisplayName, IsReadOnly = true, Width = 170 };
-        var changeUiFontButton = CreateRowButton("Change Font...");
+        _uiFontDescription = Description(FormatFont(_uiFontSelection));
+        _diffFontDescription = Description(FormatFont(_diffFontSelection));
+        var changeUiFontButton = CreateRowButton("Change…");
         changeUiFontButton.Click += async (_, _) => await UiErrorBoundary.RunUiAsync(this, async () =>
         {
             var selected = await new FontPickerDialog("Choose UI Font", _uiFontSelection)
@@ -117,10 +140,17 @@ public sealed class SettingsDialog : DialogBase
             }
 
             _uiFontSelection = selected.Normalize();
-            _uiFontBox.Text = _uiFontSelection.DisplayName;
+            UpdateFontDescription(_uiFontDescription, _uiFontSelection);
             NotifyChanged();
         }, "Change UI font");
-        var changeDiffFontButton = CreateRowButton("Change Font...");
+        var resetUiFontButton = CreateRowButton("Reset", ghost: true);
+        resetUiFontButton.Click += (_, _) =>
+        {
+            _uiFontSelection = DefaultUiFont();
+            UpdateFontDescription(_uiFontDescription, _uiFontSelection);
+            NotifyChanged();
+        };
+        var changeDiffFontButton = CreateRowButton("Change…");
         changeDiffFontButton.Click += async (_, _) => await UiErrorBoundary.RunUiAsync(this, async () =>
         {
             var selected = await new FontPickerDialog("Choose Diff Font", _diffFontSelection)
@@ -131,13 +161,22 @@ public sealed class SettingsDialog : DialogBase
             }
 
             _diffFontSelection = selected.Normalize();
-            _diffFontBox.Text = _diffFontSelection.DisplayName;
+            UpdateFontDescription(_diffFontDescription, _diffFontSelection);
             NotifyChanged();
         }, "Change diff font");
-        var uiFontRow = PairRow(_uiFontBox, changeUiFontButton);
-        var diffFontRow = PairRow(_diffFontBox, changeDiffFontButton);
-        _layoutBox = Combo(["Bottom", "Right", "Off"], initial.LayoutMode);
-        _sidebarModeBox = Combo(["Pinned", "Collapsed", "AutoHide"], initial.SidebarMode);
+        var resetDiffFontButton = CreateRowButton("Reset", ghost: true);
+        resetDiffFontButton.Click += (_, _) =>
+        {
+            _diffFontSelection = DefaultDiffFont();
+            UpdateFontDescription(_diffFontDescription, _diffFontSelection);
+            NotifyChanged();
+        };
+        var uiFontButtons = ButtonPair(changeUiFontButton, resetUiFontButton);
+        var diffFontButtons = ButtonPair(changeDiffFontButton, resetDiffFontButton);
+
+        _layoutMode = NormalizeOption(initial.LayoutMode, LayoutLabels, "Bottom");
+        _sidebarMode = NormalizeSidebarValue(initial.SidebarMode);
+        _pullBehavior = NormalizePullValue(initial.RepositoryPullBehavior);
 
         var hasRepository = !string.IsNullOrWhiteSpace(activeRepoPath);
         _tabNameBox = new TextBox
@@ -153,8 +192,6 @@ public sealed class SettingsDialog : DialogBase
             Width = 170,
             IsEnabled = hasRepository,
         };
-        _pullBehaviorBox = Combo(["ff-only", "merge", "rebase"], initial.RepositoryPullBehavior);
-        _pullBehaviorBox.IsEnabled = hasRepository;
         _ignoreDirtySubmodulesBox = new CheckBox
         {
             Content = string.Empty,
@@ -169,11 +206,8 @@ public sealed class SettingsDialog : DialogBase
             Width = 220,
             FontFamily = Mono,
         };
-        _worktreeThresholdBox = new TextBox
-        {
-            Text = initial.WorktreeActiveThresholdMinutes.ToString(CultureInfo.InvariantCulture),
-            Width = 100,
-        };
+        _worktreeThresholdMinutes = initial.WorktreeActiveThresholdMinutes;
+        _worktreeThresholdNumber = CreateMinutesNumber(_worktreeThresholdMinutes, 1, 1440);
         _worktreeInitSubmodulesBox = new CheckBox
         {
             Content = string.Empty,
@@ -185,6 +219,15 @@ public sealed class SettingsDialog : DialogBase
             IsChecked = initial.WorktreeOpenInVsCode,
         };
 
+        _autoFetchMinutes = initial.AutoFetchMinutes;
+        _autoFetchCheck = new CheckBox
+        {
+            Content = string.Empty,
+            IsChecked = _autoFetchMinutes > 0,
+        };
+        _autoFetchNumber = CreateMinutesNumber(_autoFetchMinutes, 0, 1440);
+        _autoFetchNumber.IsEnabled = _autoFetchCheck.IsChecked == true;
+
         var gitControl = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -192,34 +235,96 @@ public sealed class SettingsDialog : DialogBase
         };
         gitControl.Children.Add(_gitPathBox);
         gitControl.Children.Add(findGitButton);
-        var gitRow = Row("Git executable", _gitVersionText, gitControl);
-        var editorRow = Row("Editor command", "Opens files and conflicts. Example: code", _editorBox);
-        var terminalRow = Row("Terminal command", "Empty = system default terminal.", _terminalBox);
-        var autoFetchRow = Row("Fetch automatically", "Runs git fetch for open tabs in the background.", _autoFetchBox);
+        var gitRow = Row(
+            "Git executable",
+            _gitVersionText,
+            gitControl,
+            "Full path to git. Leave empty to use git from PATH.");
+        var editorRow = Row(
+            "Editor command",
+            "Opens files and conflicts. Example: code",
+            _editorBox,
+            "Command that opens a file or folder, for example: code, rider, \"C:\\Tools\\ed.exe\" -n.");
+        var terminalRow = Row(
+            "Terminal command",
+            "Empty = system default terminal.",
+            _terminalBox,
+            "Command that opens a terminal in the repository folder. Leave empty to use the system terminal.");
+        var autoFetchControl = NumberWithUnit(_autoFetchCheck, _autoFetchNumber, "min");
+        var autoFetchRow = Row(
+            "Fetch automatically",
+            "Runs git fetch for open tabs in the background.",
+            autoFetchControl,
+            "Background fetch of all remotes. 0 turns it off.");
         _pageContent["General"] = Page(
             Card(gitRow, editorRow, terminalRow),
             Card(autoFetchRow));
 
-        _themeBox.Width = 140;
-        _themeBox.HorizontalAlignment = HorizontalAlignment.Right;
-        _layoutBox.Width = 140;
-        _layoutBox.HorizontalAlignment = HorizontalAlignment.Right;
-        _sidebarModeBox.Width = 140;
-        _sidebarModeBox.HorizontalAlignment = HorizontalAlignment.Right;
-        _pullBehaviorBox.Width = 140;
-        _pullBehaviorBox.HorizontalAlignment = HorizontalAlignment.Right;
-        var themeRow = Row("Theme", "System follows the Windows setting.", _themeBox);
-        var accentRow = Row("Accent color", "Used for the primary button, HEAD badge and links.", _accentBox);
-        var uiFontSettingRow = Row("Interface font", (TextBlock?)null, uiFontRow);
-        var diffFontSettingRow = Row("Diff font", (TextBlock?)null, diffFontRow);
+        var themeControl = Segmented(ThemeLabels, _theme, selected =>
+        {
+            _theme = selected;
+            NotifyChanged();
+        });
+        var swatchesPanel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
+        };
+        foreach (var swatch in AccentSwatches)
+        {
+            swatchesPanel.Children.Add(CreateAccentSwatch(swatch));
+        }
+
+        var accentPanel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+        };
+        accentPanel.Children.Add(swatchesPanel);
+        accentPanel.Children.Add(_accentBox);
+        var themeRow = Row(
+            "Theme",
+            "System follows the Windows setting.",
+            themeControl,
+            "Color theme of the application. System follows the operating system setting.");
+        var accentRow = Row(
+            "Accent color",
+            "Used for the primary button, HEAD badge and links.",
+            accentPanel,
+            "Accent color for the primary button, HEAD badge and links. Use System or a #RRGGBB value.");
+        var uiFontSettingRow = Row(
+            "Interface font",
+            _uiFontDescription,
+            uiFontButtons,
+            "Font used for interface text. Reset returns the default font.");
+        var diffFontSettingRow = Row(
+            "Diff font",
+            _diffFontDescription,
+            diffFontButtons,
+            "Font used for diffs and file contents. Reset returns the default font.");
+        var layoutControl = Segmented(LayoutLabels, _layoutMode, selected =>
+        {
+            _layoutMode = selected;
+            NotifyChanged();
+        });
         var layoutRow = Row(
             "Details panel",
             $"Where commit details and diff appear. {Shortcuts.Modifier}+1 / 2 / 3",
-            _layoutBox);
+            layoutControl,
+            "Where commit details and diff appear.");
+        var sidebarControl = Segmented(
+            SidebarLabels,
+            SidebarLabel(_sidebarMode),
+            selected =>
+            {
+                _sidebarMode = NormalizeSidebarValue(selected);
+                NotifyChanged();
+            });
         var sidebarRow = Row(
             "Sidebar",
             $"Auto-hide shows the sidebar on hover. {Shortcuts.Modifier}+B",
-            _sidebarModeBox);
+            sidebarControl,
+            "How the sidebar is shown. Auto-hide shows it on hover.");
         _pageContent["Appearance"] = Page(
             Card(themeRow, accentRow),
             Card(uiFontSettingRow, diffFontSettingRow),
@@ -228,13 +333,34 @@ public sealed class SettingsDialog : DialogBase
         if (hasRepository)
         {
             var context = RepositoryContext(activeRepoPath!);
-            var tabNameRow = Row("Tab name", "Name shown on the tab. Empty = folder name.", _tabNameBox);
-            var baseBranchRow = Row("Base branch", "Target for \"merge into base\" and worktree diff.", _baseBranchBox);
-            var pullBehaviorRow = Row("Pull behavior", "Default mode in the Pull dialog.", _pullBehaviorBox);
+            var tabNameRow = Row(
+                "Tab name",
+                "Name shown on the tab. Empty = folder name.",
+                _tabNameBox,
+                "Name shown on the repository tab. Leave empty to use the folder name.");
+            var baseBranchRow = Row(
+                "Base branch",
+                "Target for \"merge into base\" and worktree diff.",
+                _baseBranchBox,
+                "Branch used as the default base for new worktrees and for comparison. Usually main or develop.");
+            var pullBehaviorControl = Segmented(
+                PullBehaviorLabels,
+                PullLabel(_pullBehavior),
+                selected =>
+                {
+                    _pullBehavior = PullValue(selected);
+                    NotifyChanged();
+                });
+            var pullBehaviorRow = Row(
+                "Pull behavior",
+                "Default mode in the Pull dialog.",
+                pullBehaviorControl,
+                "Default mode in the Pull dialog.");
             var ignoreDirtyRow = Row(
                 "Ignore dirty submodules",
                 "Faster status in repositories with many submodules.",
-                _ignoreDirtySubmodulesBox);
+                _ignoreDirtySubmodulesBox,
+                "Does not show a submodule as changed when only its working copy has changes.");
             _pageContent["Repository"] = Page(context, Card(tabNameRow, baseBranchRow, pullBehaviorRow, ignoreDirtyRow));
         }
         else
@@ -258,19 +384,23 @@ public sealed class SettingsDialog : DialogBase
         var folderTemplateRow = Row(
             "Folder template",
             "{branch} is replaced with the branch name. / becomes -.",
-            _worktreeTemplateBox);
+            _worktreeTemplateBox,
+            "Folder for new worktrees. {repo} is the repository folder, {branch} is the branch name with \"/\" replaced by \"-\".");
         var thresholdRow = Row(
             "Active threshold",
             "A worktree is \"active\" if it changed in the last N minutes.",
-            _worktreeThresholdBox);
+            NumberWithUnit(_worktreeThresholdNumber, "min"),
+            "A worktree is shown as active when a file in it changed within this time.");
         var initSubmodulesRow = Row(
             "Initialize submodules",
             "Default for the New worktree dialog.",
-            _worktreeInitSubmodulesBox);
+            _worktreeInitSubmodulesBox,
+            "Initializes submodules when a new worktree is created.");
         var openVsCodeRow = Row(
             "Open in VS Code",
             "Default for the New worktree dialog.",
-            _worktreeOpenVsCodeBox);
+            _worktreeOpenVsCodeBox,
+            "Opens a new worktree in the editor by default.");
         _pageContent["Worktrees"] = Page(
             Card(folderTemplateRow, thresholdRow),
             Card(initSubmodulesRow, openVsCodeRow));
@@ -386,7 +516,7 @@ public sealed class SettingsDialog : DialogBase
         layout.Children.Add(pane);
         SetBody(layout);
 
-        SetFooterText("Changes are applied and saved at once.");
+        SetFooterText(DefaultFooterText);
         AddPrimaryButton("Close", () => Close(), isDefault: true, isCancel: true);
 
         _pageList.SelectionChanged += (_, _) =>
@@ -405,23 +535,34 @@ public sealed class SettingsDialog : DialogBase
             ?? Pages[0];
         SelectPage(initialPage, notify: false);
         _pageList.SelectedIndex = Array.IndexOf(Pages, initialPage);
+        UpdateAccentSwatches();
+
+        _gitPathBox.TextChanged += (_, _) =>
+        {
+            if (!_updatingGitPath)
+            {
+                ScheduleGitVersionCheck();
+            }
+        };
 
         foreach (var box in new[]
                  {
-                     _editorBox, _terminalBox, _autoFetchBox, _accentBox,
-                     _tabNameBox, _baseBranchBox, _worktreeTemplateBox, _worktreeThresholdBox,
+                     _editorBox, _terminalBox,
+                     _tabNameBox, _baseBranchBox, _worktreeTemplateBox,
                  })
         {
             box.TextChanged += (_, _) => NotifyChanged();
         }
 
-        foreach (var combo in new[]
-                 {
-                     _themeBox, _layoutBox, _sidebarModeBox, _pullBehaviorBox,
-                 })
+        _accentBox.TextChanged += (_, _) =>
         {
-            combo.SelectionChanged += (_, _) => NotifyChanged();
-        }
+            if (_updatingAccent || _initializing)
+            {
+                return;
+            }
+
+            ApplyAccentText();
+        };
 
         foreach (var check in new[]
                  {
@@ -431,8 +572,59 @@ public sealed class SettingsDialog : DialogBase
             check.IsCheckedChanged += (_, _) => NotifyChanged();
         }
 
+        _autoFetchCheck.IsCheckedChanged += (_, _) =>
+        {
+            _autoFetchNumber.IsEnabled = _autoFetchCheck.IsChecked == true;
+            NotifyChanged();
+        };
+
+        _autoFetchNumber.ValueChanged += (_, e) =>
+        {
+            if (_syncingNumber)
+            {
+                return;
+            }
+
+            _autoFetchMinutes = (int)Math.Clamp(e.NewValue ?? _autoFetchMinutes, 0, 1440);
+            SyncNumberText(_autoFetchNumber, _autoFetchMinutes);
+            NotifyChanged();
+        };
+        _autoFetchNumber.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == NumericUpDown.TextProperty && !_syncingNumber && _autoFetchCheck.IsChecked == true)
+            {
+                _autoFetchMinutes = ParseInt(_autoFetchNumber.Text, _autoFetchMinutes, 0, 1440);
+                NotifyChanged();
+            }
+        };
+        _worktreeThresholdNumber.ValueChanged += (_, e) =>
+        {
+            if (_syncingNumber)
+            {
+                return;
+            }
+
+            _worktreeThresholdMinutes = (int)Math.Clamp(e.NewValue ?? _worktreeThresholdMinutes, 1, 1440);
+            SyncNumberText(_worktreeThresholdNumber, _worktreeThresholdMinutes);
+            NotifyChanged();
+        };
+        _worktreeThresholdNumber.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == NumericUpDown.TextProperty && !_syncingNumber)
+            {
+                _worktreeThresholdMinutes = ParseInt(_worktreeThresholdNumber.Text, _worktreeThresholdMinutes, 1, 1440);
+                NotifyChanged();
+            }
+        };
+
         _initializing = false;
-        App.FireAndForget(UpdateGitVersionAsync(initial.GitPath), "Check git version");
+        ScheduleGitVersionCheck(delay: false);
+        Closed += (_, _) =>
+        {
+            _gitCheckCts?.Cancel();
+            _gitCheckCts?.Dispose();
+            _gitCheckCts = null;
+        };
     }
 
     private void SelectPage(string page, bool notify)
@@ -457,6 +649,138 @@ public sealed class SettingsDialog : DialogBase
         {
             NotifyChanged();
         }
+    }
+
+    private Control CreateAccentSwatch(string value)
+    {
+        var button = new Button
+        {
+            Width = 20,
+            Height = 20,
+            Background = value == SystemAccent
+                ? CreateSystemSwatchBrush()
+                : CreateColorBrush(value),
+        };
+        button.Classes.Add("swatch");
+        button.Click += (_, _) => SelectAccent(value);
+        var ring = new Border
+        {
+            Width = 24,
+            Height = 24,
+            CornerRadius = new CornerRadius(12),
+            BorderThickness = new Thickness(2),
+            Child = button,
+        };
+        ring.Classes.Add("swatchRing");
+        ToolTip.SetTip(ring, value == SystemAccent
+            ? "Use the system accent color."
+            : $"Use accent color {value}.");
+        _accentSwatches.Add((value, ring));
+        return ring;
+    }
+
+    private static IBrush CreateSystemSwatchBrush()
+    {
+        var stops = new GradientStops();
+        var colors = new (string Color, float Offset)[]
+        {
+            ("#005FB8", 0f),
+            ("#0E7C86", 0.17f),
+            ("#0F7B0F", 0.33f),
+            ("#C15700", 0.5f),
+            ("#B4267A", 0.67f),
+            ("#7A4FB5", 0.84f),
+            ("#005FB8", 1f),
+        };
+        foreach (var (hex, offset) in colors)
+        {
+            if (Color.TryParse(hex, out var color))
+            {
+                stops.Add(new GradientStop(color, offset));
+            }
+        }
+
+        return new ConicGradientBrush { GradientStops = stops };
+    }
+
+    private static IBrush CreateColorBrush(string hex)
+    {
+        return Color.TryParse(hex, out var color)
+            ? new SolidColorBrush(color)
+            : Brushes.Transparent;
+    }
+
+    private void SelectAccent(string value)
+    {
+        _updatingAccent = true;
+        try
+        {
+            _currentAccent = value;
+            _accentBox.Text = value == SystemAccent ? string.Empty : value;
+            _accentInvalid = false;
+        }
+        finally
+        {
+            _updatingAccent = false;
+        }
+
+        UpdateAccentSwatches();
+        UpdateAccentError();
+        NotifyChanged();
+    }
+
+    private void ApplyAccentText()
+    {
+        var text = _accentBox.Text?.Trim() ?? string.Empty;
+        if (text.Length == 0)
+        {
+            _currentAccent = SystemAccent;
+            _accentInvalid = false;
+        }
+        else if (TryNormalizeHex(text, out var normalized))
+        {
+            _currentAccent = normalized;
+            _accentInvalid = false;
+        }
+        else
+        {
+            _accentInvalid = true;
+        }
+
+        UpdateAccentSwatches();
+        UpdateAccentError();
+        if (!_accentInvalid)
+        {
+            NotifyChanged();
+        }
+    }
+
+    private void UpdateAccentSwatches()
+    {
+        foreach (var (value, ring) in _accentSwatches)
+        {
+            var selected = value == SystemAccent
+                ? _currentAccent == SystemAccent
+                : string.Equals(value, _currentAccent, StringComparison.OrdinalIgnoreCase);
+            SetClass(ring, "selected", selected);
+        }
+    }
+
+    private void UpdateAccentError()
+    {
+        SetClass(_accentBox, "error", _accentInvalid);
+        UpdateFooter();
+    }
+
+    private void UpdateFooter()
+    {
+        if (_accentInvalid)
+        {
+            SetFooterText(AccentErrorText, isError: true);
+            return;
+        }
+
+        SetFooterText(DefaultFooterText);
     }
 
     private static Control RepositoryContext(string repoPath)
@@ -530,10 +854,10 @@ public sealed class SettingsDialog : DialogBase
         };
     }
 
-    private Control Row(string title, string? description, Control control) =>
-        Row(title, description is null ? null : Description(description), control);
+    private Control Row(string title, string? description, Control control, string? hint = null) =>
+        Row(title, description is null ? null : Description(description), control, hint);
 
-    private Control Row(string title, TextBlock? description, Control control)
+    private Control Row(string title, TextBlock? description, Control control, string? hint = null)
     {
         var left = new StackPanel
         {
@@ -562,11 +886,17 @@ public sealed class SettingsDialog : DialogBase
         grid.Children.Add(left);
         Grid.SetColumn(control, 1);
         grid.Children.Add(control);
-        return new Border
+        var row = new Border
         {
             Padding = new Thickness(10, 8),
             Child = grid,
         };
+        if (hint is not null)
+        {
+            WithHint(row, hint);
+        }
+
+        return row;
     }
 
     private TextBlock Description(string text) => new()
@@ -576,6 +906,225 @@ public sealed class SettingsDialog : DialogBase
         Foreground = ResourceBrush("WpMutedBrush"),
         TextWrapping = TextWrapping.Wrap,
     };
+
+    private static NumericUpDown CreateMinutesNumber(int value, int min, int max)
+    {
+        var number = new NumericUpDown
+        {
+            Minimum = min,
+            Maximum = max,
+            Increment = 1,
+            Value = value,
+            Width = 100,
+            FormatString = "0",
+            ParsingNumberStyle = NumberStyles.Integer,
+            ClipValueToMinMax = false,
+            HorizontalAlignment = HorizontalAlignment.Right,
+        };
+        number.Text = value.ToString(CultureInfo.InvariantCulture);
+        return number;
+    }
+
+    private void SyncNumberText(NumericUpDown number, int value)
+    {
+        var text = value.ToString(CultureInfo.InvariantCulture);
+        if (string.Equals(number.Text, text, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _syncingNumber = true;
+        try
+        {
+            number.Text = text;
+        }
+        finally
+        {
+            _syncingNumber = false;
+        }
+    }
+
+    private static StackPanel NumberWithUnit(Control number, string unit) =>
+        NumberWithUnit(number, unit, null);
+
+    private static StackPanel NumberWithUnit(Control number, string unit, Control? leading)
+    {
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+        };
+        if (leading is not null)
+        {
+            panel.Children.Add(leading);
+        }
+
+        panel.Children.Add(number);
+        panel.Children.Add(new TextBlock
+        {
+            Text = unit,
+            Foreground = ResourceBrush("WpMutedBrush"),
+            FontSize = ResourceDouble("UiFont12", 12),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        return panel;
+    }
+
+    private static StackPanel NumberWithUnit(Control leading, Control number, string unit) =>
+        NumberWithUnit(number, unit, leading);
+
+    private static string FormatFont(FontSelection selection)
+    {
+        var family = string.IsNullOrWhiteSpace(selection.Family)
+            ? "System default"
+            : selection.Family;
+        return $"{family}, {selection.Weight}, {selection.Size.ToString("0.#", CultureInfo.InvariantCulture)}";
+    }
+
+    private static void UpdateFontDescription(TextBlock description, FontSelection selection)
+    {
+        var text = FormatFont(selection);
+        description.Text = text;
+    }
+
+    private static FontSelection DefaultUiFont()
+    {
+        var defaults = new Settings.UiSettings();
+        return new FontSelection(
+            defaults.UiFontFamily,
+            defaults.UiFontSize,
+            FontSelection.ParseWeight(defaults.UiFontWeight)).Normalize();
+    }
+
+    private static FontSelection DefaultDiffFont()
+    {
+        var defaults = new Settings.UiSettings();
+        return new FontSelection(
+            defaults.DiffFontFamily,
+            defaults.DiffFontSize,
+            FontSelection.ParseWeight(defaults.DiffFontWeight)).Normalize();
+    }
+
+    private static string NormalizeOption(string? value, IReadOnlyList<string> options, string fallback) =>
+        options.FirstOrDefault(option => string.Equals(option, value, StringComparison.OrdinalIgnoreCase))
+        ?? fallback;
+
+    private static string NormalizeSidebarValue(string? value)
+    {
+        if (string.Equals(value, "Collapsed", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Collapsed";
+        }
+
+        if (string.Equals(value, "AutoHide", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "Auto-hide", StringComparison.OrdinalIgnoreCase))
+        {
+            return "AutoHide";
+        }
+
+        return "Pinned";
+    }
+
+    private static string SidebarLabel(string value) => value == "AutoHide" ? "Auto-hide" : value;
+
+    private static string NormalizePullValue(string? value)
+    {
+        if (string.Equals(value, "merge", StringComparison.OrdinalIgnoreCase))
+        {
+            return "merge";
+        }
+
+        if (string.Equals(value, "rebase", StringComparison.OrdinalIgnoreCase))
+        {
+            return "rebase";
+        }
+
+        return "ff-only";
+    }
+
+    private static string PullLabel(string value) => value switch
+    {
+        "merge" => "Merge",
+        "rebase" => "Rebase",
+        _ => "Fast-forward only",
+    };
+
+    private static string PullValue(string label) => label switch
+    {
+        "Merge" => "merge",
+        "Rebase" => "rebase",
+        _ => "ff-only",
+    };
+
+    private static string NormalizeAccentValue(string? accent)
+    {
+        var value = accent?.Trim() ?? string.Empty;
+        if (value.Length == 0 || string.Equals(value, SystemAccent, StringComparison.OrdinalIgnoreCase))
+        {
+            return SystemAccent;
+        }
+
+        return TryNormalizeHex(value, out var normalized) ? normalized : SystemAccent;
+    }
+
+    private static bool TryNormalizeHex(string text, out string normalized)
+    {
+        normalized = string.Empty;
+        if (text.Length != 7 || text[0] != '#')
+        {
+            return false;
+        }
+
+        for (var index = 1; index < text.Length; index++)
+        {
+            if (!Uri.IsHexDigit(text[index]))
+            {
+                return false;
+            }
+        }
+
+        normalized = text.ToUpperInvariant();
+        return true;
+    }
+
+    private void SetGitPathText(string text)
+    {
+        _updatingGitPath = true;
+        try
+        {
+            _gitPathBox.Text = text;
+        }
+        finally
+        {
+            _updatingGitPath = false;
+        }
+    }
+
+    private void ScheduleGitVersionCheck(bool delay = true)
+    {
+        _gitCheckCts?.Cancel();
+        _gitCheckCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _gitCheckCts = cts;
+        var path = _gitPathBox.Text;
+        App.FireAndForget(CheckGitVersionAsync(path, delay, cts.Token), "Check git version");
+    }
+
+    private async Task CheckGitVersionAsync(string? configuredPath, bool delay, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (delay)
+            {
+                await Task.Delay(GitCheckDelayMilliseconds, cancellationToken);
+            }
+
+            await UpdateGitVersionAsync(configuredPath, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
 
     private async Task BrowseForGitAsync()
     {
@@ -595,30 +1144,32 @@ public sealed class SettingsDialog : DialogBase
             return;
         }
 
-        _gitPathBox.Text = files[0].Path.LocalPath;
-        await UpdateGitVersionAsync(_gitPathBox.Text);
+        SetGitPathText(files[0].Path.LocalPath);
+        ScheduleGitVersionCheck(delay: false);
     }
 
-    private async Task UpdateGitVersionAsync(string? configuredPath)
+    private async Task UpdateGitVersionAsync(string? configuredPath, CancellationToken cancellationToken)
     {
-        var checkVersion = ++_gitVersionCheckVersion;
         var normalizedPath = configuredPath?.Trim() ?? string.Empty;
         _gitVersionText.Text = "Checking git...";
         _gitVersionText.Foreground = ResourceBrush("WpMutedBrush");
+        ToolTip.SetTip(_gitVersionText, _gitVersionText.Text);
         try
         {
             var location = await new GitLocator().LocateAsync(
-                string.IsNullOrWhiteSpace(normalizedPath) ? null : normalizedPath);
-            if (checkVersion != _gitVersionCheckVersion)
+                string.IsNullOrWhiteSpace(normalizedPath) ? null : normalizedPath,
+                cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
             {
                 return;
             }
 
             if (!GitVersionRequirement.IsSupported(location.Version))
             {
-                _gitPathBox.Text = _acceptedGitPath;
+                SetGitPathText(_acceptedGitPath);
                 _gitVersionText.Text = GitVersionRequirement.TooOldSettingsMessage(location.Version);
                 _gitVersionText.Foreground = ResourceBrush("WpDangerBrush");
+                ToolTip.SetTip(_gitVersionText, _gitVersionText.Text);
                 return;
             }
 
@@ -626,10 +1177,12 @@ public sealed class SettingsDialog : DialogBase
             _acceptedGitPath = normalizedPath;
             if (!string.Equals(_gitPathBox.Text, normalizedPath, StringComparison.Ordinal))
             {
-                _gitPathBox.Text = normalizedPath;
+                SetGitPathText(normalizedPath);
             }
 
-            _gitVersionText.Text = $"Git {location.Version}";
+            _gitVersionText.Text = $"\u2713 Git {location.Version} \u00b7 {location.ExecutablePath}";
+            _gitVersionText.Foreground = ResourceBrush("WpOkBrush");
+            ToolTip.SetTip(_gitVersionText, _gitVersionText.Text);
             if (pathChanged)
             {
                 NotifyChanged();
@@ -637,13 +1190,14 @@ public sealed class SettingsDialog : DialogBase
         }
         catch (Exception exception) when (exception is GitNotFoundException or ArgumentException)
         {
-            if (checkVersion != _gitVersionCheckVersion)
+            if (cancellationToken.IsCancellationRequested)
             {
                 return;
             }
 
             _gitVersionText.Text = $"Git not found: {exception.Message}";
-            _gitVersionText.Foreground = ResourceBrush("WpMutedBrush");
+            _gitVersionText.Foreground = ResourceBrush("WpDangerBrush");
+            ToolTip.SetTip(_gitVersionText, _gitVersionText.Text);
             if (!string.Equals(_acceptedGitPath, normalizedPath, StringComparison.Ordinal))
             {
                 _acceptedGitPath = normalizedPath;
@@ -667,42 +1221,53 @@ public sealed class SettingsDialog : DialogBase
             _acceptedGitPath,
             _editorBox.Text?.Trim() ?? string.Empty,
             _terminalBox.Text?.Trim() ?? string.Empty,
-            ParseInt(_autoFetchBox.Text, 10, 0, 1440),
-            _themeBox.SelectedItem as string ?? "System",
-            _accentBox.Text?.Trim() ?? "System",
+            _autoFetchCheck.IsChecked == true ? _autoFetchMinutes : 0,
+            _theme,
+            _currentAccent,
             _uiFontSelection,
             _diffFontSelection,
-            _layoutBox.SelectedItem as string ?? "Bottom",
-            _sidebarModeBox.SelectedItem as string ?? "Pinned",
+            _layoutMode,
+            _sidebarMode,
             _tabNameBox.Text?.Trim() ?? string.Empty,
             _baseBranchBox.Text?.Trim() ?? string.Empty,
-            _pullBehaviorBox.SelectedItem as string ?? "ff-only",
+            _pullBehavior,
             _ignoreDirtySubmodulesBox.IsChecked == true,
             _worktreeTemplateBox.Text?.Trim() ?? ".worktrees/{branch}",
-            ParseInt(_worktreeThresholdBox.Text, 10, 1, 1440),
+            _worktreeThresholdMinutes,
             _worktreeInitSubmodulesBox.IsChecked == true,
             _worktreeOpenVsCodeBox.IsChecked == true)
         {
             Page = _selectedPage,
         };
 
-    private static Grid PairRow(Control first, Control second)
+    private static StackPanel ButtonPair(params Control[] buttons)
     {
-        var grid = new Grid
+        var panel = new StackPanel
         {
-            ColumnDefinitions = new ColumnDefinitions("Auto,Auto"),
-            ColumnSpacing = 8,
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
         };
-        grid.Children.Add(first);
-        Grid.SetColumn(second, 1);
-        grid.Children.Add(second);
-        return grid;
+        foreach (var button in buttons)
+        {
+            panel.Children.Add(button);
+        }
+
+        return panel;
     }
 
-    private static Button CreateRowButton(string text)
+    private static Button CreateRowButton(string text, bool ghost = false)
     {
         var button = new Button { Content = text };
-        button.Classes.Add("outline");
+        if (ghost)
+        {
+            button.Classes.Add("flat");
+            button.Padding = new Thickness(8, 4);
+        }
+        else
+        {
+            button.Classes.Add("outline");
+        }
+
         return button;
     }
 
@@ -728,22 +1293,6 @@ public sealed class SettingsDialog : DialogBase
             control.Classes.Remove(name);
         }
     }
-
-    private static ComboBox Combo(IReadOnlyList<string> items, string selected) =>
-        new()
-        {
-            ItemsSource = items,
-            SelectedItem = items.Contains(selected, StringComparer.OrdinalIgnoreCase)
-                ? items.First(item => string.Equals(item, selected, StringComparison.OrdinalIgnoreCase))
-                : items.FirstOrDefault(),
-            HorizontalAlignment = HorizontalAlignment.Right,
-        };
-
-    private static double ParseDouble(string? text, double fallback, double min, double max) =>
-        double.TryParse(text?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
-        && double.IsFinite(value)
-            ? Math.Clamp(value, min, max)
-            : fallback;
 
     private static int ParseInt(string? text, int fallback, int min, int max) =>
         int.TryParse(text?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
