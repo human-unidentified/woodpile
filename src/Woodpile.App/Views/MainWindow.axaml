@@ -292,7 +292,7 @@
                     </ListBox.Styles>
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:RepoTabViewModel">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="{Binding RepoPath}">
                                 <Border Width="14"
                                         Height="14"
                                         VerticalAlignment="Center"
@@ -322,7 +322,8 @@
                                         Click="OnCloseTabClick"
                                         Padding="2"
                                         Foreground="{DynamicResource WpMutedBrush}"
-                                        VerticalAlignment="Center">
+                                        VerticalAlignment="Center"
+                                        ToolTip.Tip="Close tab">
                                     <controls:StrokeIcon Data="{StaticResource IconClose}" Size="10" />
                                 </Button>
                             </StackPanel>
@@ -624,8 +625,7 @@
                             CornerRadius="4"
                             Padding="6,3"
                             FontSize="{DynamicResource UiFont12}"
-                            MaxWidth="320"
-                            ToolTip.Tip="Switch branch or create a new one (Ctrl+Shift+B)">
+                            MaxWidth="320">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <controls:StrokeIcon Data="{StaticResource IconBranch}"
                                                  Size="16"
@@ -829,8 +829,7 @@
                                             Classes="flat"
                                             Click="OnSidebarPinClick"
                                             Padding="4,6"
-                                            Foreground="{DynamicResource WpMutedBrush}"
-                                            ToolTip.Tip="Toggle sidebar pin (Ctrl+B)">
+                                            Foreground="{DynamicResource WpMutedBrush}">
                                         <controls:StrokeIcon Data="{StaticResource IconPin}" Size="16" />
                                     </Button>
                                 </Grid>
@@ -1467,10 +1466,10 @@
                                             <DataTemplate x:DataType="vm:ConflictFileItem">
                                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,2">
                                                     <TextBlock Text="{Binding Path}" FontSize="{DynamicResource UiFont12}" VerticalAlignment="Center" Foreground="{DynamicResource WpTextBrush}" TextTrimming="CharacterEllipsis" />
-                                                    <Button Grid.Column="1" Content="VS Code" Click="OnConflictOpenEditorClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
-                                                    <Button Grid.Column="2" Content="Ours" Click="OnConflictOursClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
-                                                    <Button Grid.Column="3" Content="Theirs" Click="OnConflictTheirsClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
-                                                    <Button Grid.Column="4" Content="Resolve" Click="OnConflictResolveClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
+                                                    <Button Grid.Column="1" Content="VS Code" Click="OnConflictOpenEditorClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" ToolTip.Tip="Open the conflicted file in the configured editor" />
+                                                    <Button Grid.Column="2" Content="Ours" Click="OnConflictOursClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" ToolTip.Tip="Keep our version of the file" />
+                                                    <Button Grid.Column="3" Content="Theirs" Click="OnConflictTheirsClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" ToolTip.Tip="Keep their version of the file" />
+                                                    <Button Grid.Column="4" Content="Resolve" Click="OnConflictResolveClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" ToolTip.Tip="Mark the conflict as resolved" />
                                                 </Grid>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
@@ -1540,11 +1539,13 @@
                                                 <ToggleButton Classes="seg"
                                                               Content="Current branch"
                                                               IsChecked="{Binding ActiveTab.IsCurrentBranchScope, Mode=OneWay}"
-                                                              Click="OnShowCurrentBranchClick" />
+                                                              Click="OnShowCurrentBranchClick"
+                                                              ToolTip.Tip="Show commits from the current branch" />
                                                 <ToggleButton Classes="seg"
                                                               Content="All branches"
                                                               IsChecked="{Binding ActiveTab.IsAllBranches, Mode=OneWay}"
-                                                              Click="OnShowAllBranchesClick" />
+                                                              Click="OnShowAllBranchesClick"
+                                                              ToolTip.Tip="Show commits from all branches" />
                                             </StackPanel>
                                         </Border>
                                         <TextBlock Grid.Column="2"
@@ -1772,7 +1773,8 @@
                                                         <Button Grid.Column="1"
                                                                 Classes="outline"
                                                                 Content="Copy SHA"
-                                                                Click="OnCopyShaClick" />
+                                                                Click="OnCopyShaClick"
+                                                                ToolTip.Tip="Copy the full commit SHA to the clipboard" />
                                                     </Grid>
                                                     <StackPanel Orientation="Horizontal"
                                                                 Spacing="4"
@@ -1896,11 +1898,13 @@
                                                     <ToggleButton Classes="seg"
                                                                   Content="Inline"
                                                                   IsChecked="{Binding IsDiffInline, Mode=OneWay}"
-                                                                  Click="OnDiffModeInlineClick" />
+                                                                  Click="OnDiffModeInlineClick"
+                                                                  ToolTip.Tip="Show changes in a single pane" />
                                                     <ToggleButton Classes="seg"
                                                                   Content="Side by side"
                                                                   IsChecked="{Binding IsDiffSideBySide, Mode=OneWay}"
-                                                                  Click="OnDiffModeSideBySideClick" />
+                                                                  Click="OnDiffModeSideBySideClick"
+                                                                  ToolTip.Tip="Show old and new versions side by side" />
                                                 </StackPanel>
                                             </Border>
                                         </Grid>
@@ -1961,7 +1965,8 @@
                                             Click="OnUnstageAllClick"
                                             IsEnabled="{Binding ActiveTab.HasStagedChanges}"
                                             Padding="2,8"
-                                            FontSize="{DynamicResource UiFont12}" />
+                                            FontSize="{DynamicResource UiFont12}"
+                                            ToolTip.Tip="Unstage all staged changes" />
                                 </Grid>
                                 <Grid Grid.Row="1">
                                     <ListBox x:Name="StagedChangesList"
@@ -2008,7 +2013,8 @@
                                             Click="OnStageAllClick"
                                             IsEnabled="{Binding ActiveTab.HasUnstagedChanges}"
                                             Padding="2,8"
-                                            FontSize="{DynamicResource UiFont12}" />
+                                            FontSize="{DynamicResource UiFont12}"
+                                            ToolTip.Tip="Stage all unstaged changes" />
                                 </Grid>
                                 <Grid Grid.Row="3">
                                     <ListBox x:Name="UnstagedChangesList"
@@ -2118,11 +2124,13 @@
                                                         <ToggleButton Classes="seg"
                                                                       Content="Hunks"
                                                                       IsChecked="{Binding IsWorkingDiffHunksMode, Mode=OneWay}"
-                                                                      Click="OnWorkingDiffHunksClick" />
+                                                                      Click="OnWorkingDiffHunksClick"
+                                                                      ToolTip.Tip="Show stage actions for each hunk" />
                                                         <ToggleButton Classes="seg"
                                                                       Content="Lines"
                                                                       IsChecked="{Binding IsWorkingDiffLinesMode, Mode=OneWay}"
-                                                                      Click="OnWorkingDiffLinesClick" />
+                                                                      Click="OnWorkingDiffLinesClick"
+                                                                      ToolTip.Tip="Show selectable changed lines" />
                                                     </StackPanel>
                                                 </Border>
                                                 <Button Classes="outline"
@@ -2326,11 +2334,13 @@
                                                 <ToggleButton Classes="seg"
                                                               Content="Inline"
                                                               IsChecked="{Binding IsDiffInline, Mode=OneWay}"
-                                                              Click="OnDiffModeInlineClick" />
+                                                              Click="OnDiffModeInlineClick"
+                                                              ToolTip.Tip="Show changes in a single pane" />
                                                 <ToggleButton Classes="seg"
                                                               Content="Side by side"
                                                               IsChecked="{Binding IsDiffSideBySide, Mode=OneWay}"
-                                                              Click="OnDiffModeSideBySideClick" />
+                                                              Click="OnDiffModeSideBySideClick"
+                                                              ToolTip.Tip="Show old and new versions side by side" />
                                             </StackPanel>
                                         </Border>
                                     </Grid>
