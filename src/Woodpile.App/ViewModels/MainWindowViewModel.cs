@@ -827,6 +827,32 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public void PersistPreferences() => SaveSettings();
 
+    public void SetStartupGitPath(string gitPath)
+    {
+        GitPath = gitPath.Trim();
+        _gitRunner = null;
+        if (_loadedSettings is not { } settings)
+        {
+            return;
+        }
+
+        settings.General ??= new();
+        settings.General.GitPath = GitPath;
+        if (_settingsStore.IsReadOnly)
+        {
+            return;
+        }
+
+        try
+        {
+            _settingsStore.Save(settings);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"Failed to save settings: {exception.Message}";
+        }
+    }
+
     public void UpdateHistoryColumnWidths(HistoryColumnWidths widths)
     {
         HistoryAuthorColumnWidth = Math.Max(40, widths.AuthorWidth.Value);

@@ -50,6 +50,7 @@ public sealed partial class MainWindow : Window
     private bool _layoutApplied;
     private bool _settingsApplied;
     private bool _enforcingConstraints;
+    private bool _skipSessionSaveOnClose;
     private string _currentSidebarMode = string.Empty;
     private bool _placementInitialized;
     private PixelPoint? _pendingPosition;
@@ -118,7 +119,10 @@ public sealed partial class MainWindow : Window
                 }
             }
 
-            SaveSessionState();
+            if (!_skipSessionSaveOnClose)
+            {
+                SaveSessionState();
+            }
         };
         SidebarScrollViewer.LayoutUpdated += (_, _) => TryRestoreSidebarScroll();
         SidebarScrollViewer.SizeChanged += (_, _) => UpdateSidebarLayout();
@@ -322,6 +326,13 @@ public sealed partial class MainWindow : Window
         {
             viewModel.LogStartup(Program.StartupWatch.ElapsedMilliseconds);
             viewModel.LoadPreferences();
+            if (!await EnsureSupportedGitAsync(viewModel))
+            {
+                _skipSessionSaveOnClose = true;
+                Close();
+                return;
+            }
+
             ApplyPendingWindowPlacement(viewModel);
             try
             {
@@ -339,6 +350,72 @@ public sealed partial class MainWindow : Window
                 Dispatcher.UIThread.Post(TryRestoreSidebarScroll);
             }
         }, "Startup");
+    }
+
+    private async Task<bool> EnsureSupportedGitAsync(MainWindowViewModel viewModel)
+    {
+        var chosenPathActive = false;
+        var pathBeforeChoice = viewModel.GitPath;
+        while (true)
+        {
+            var configuredPath = string.IsNullOrWhiteSpace(viewModel.GitPath) ? null : viewModel.GitPath;
+            GitLocation location;
+            try
+            {
+                location = await new GitLocator().LocateAsync(configuredPath);
+            }
+            catch (Exception exception) when (exception is GitNotFoundException or ArgumentException)
+            {
+                if (!chosenPathActive)
+                {
+                    // Keep the existing startup behavior when Git is missing: repository tabs report the failure.
+                    return true;
+                }
+
+                viewModel.SetStartupGitPath(pathBeforeChoice);
+                chosenPathActive = false;
+                await new ErrorDialog("Git not found", exception.Message).ShowDialog(this);
+                continue;
+            }
+
+            if (GitVersionRequirement.IsSupported(location.Version))
+            {
+                return true;
+            }
+
+            var chooseAnother = await new GitTooOldDialog(location.Version, location.ExecutablePath)
+                .ShowDialog<bool>(this);
+            if (!chooseAnother)
+            {
+                return false;
+            }
+
+            var chosenPath = await PickGitExecutableAsync();
+            if (string.IsNullOrWhiteSpace(chosenPath))
+            {
+                continue;
+            }
+
+            pathBeforeChoice = viewModel.GitPath;
+            chosenPathActive = true;
+            viewModel.SetStartupGitPath(chosenPath);
+        }
+    }
+
+    private async Task<string?> PickGitExecutableAsync()
+    {
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage is null)
+        {
+            return null;
+        }
+
+        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Select git executable",
+            AllowMultiple = false,
+        });
+        return files.Count == 0 ? null : files[0].Path.LocalPath;
     }
 
     private void ApplyLoadedSettings(MainWindowViewModel viewModel)

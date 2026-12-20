@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Woodpile now requires Git 2.32 or later and checks the Git version at startup, in Settings and in the `status` command; startup offers to choose another Git executable if the found one is too old.
+
 ### Fixed
 - Deleting a worktree from its own tab now removes it and closes the tab instead of cancelling the operation.
 - The history/details splitter now moves in both Bottom and Right layouts and saves its position after each drag; the Right layout no longer clips the details panel on the right.

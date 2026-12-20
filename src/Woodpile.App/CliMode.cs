@@ -114,6 +114,12 @@ public static class CliMode
         {
             var currentDirectory = Directory.GetCurrentDirectory();
             var location = await new GitLocator().LocateAsync().ConfigureAwait(false);
+            if (!GitVersionRequirement.IsSupported(location.Version))
+            {
+                Console.Error.WriteLine(GitVersionRequirement.TooOldMessage(location.Version, location.ExecutablePath));
+                return 1;
+            }
+
             var runner = new GitRunner(location.ExecutablePath);
             var topLevel = await runner.RunAsync(
                 currentDirectory,
@@ -133,6 +139,11 @@ public static class CliMode
         {
             var error = exception.StandardError.Trim();
             Console.Error.WriteLine(error.Length > 0 ? error : exception.Message);
+            return 1;
+        }
+        catch (GitNotFoundException exception)
+        {
+            Console.Error.WriteLine(exception.Message);
             return 1;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
