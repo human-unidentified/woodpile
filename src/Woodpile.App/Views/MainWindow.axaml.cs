@@ -34,6 +34,7 @@ public sealed partial class MainWindow : Window
     private const double AutoCollapseSidebarWidth = 900;
     // The Files label and one file row stay visible below the commit header.
     private const double FilesChromeHeight = 56;
+    private const double BottomCommitHeaderMaxHeightRatio = 0.45;
 
     private string _currentLayout = "Bottom";
     private bool _offDetailsOpen;
@@ -88,6 +89,7 @@ public sealed partial class MainWindow : Window
             EnforceLayoutConstraints();
             UpdateChangesListMaxHeight();
         };
+        DetailsBorder.SizeChanged += (_, _) => UpdateCommitHeaderMaxHeight();
         FileHistoryGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         WorkspaceGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         MainContentGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
@@ -511,6 +513,20 @@ public sealed partial class MainWindow : Window
         var maxHeight = Math.Max(0, ChangesGrid.Bounds.Height * 0.6);
         StagedChangesList.MaxHeight = maxHeight;
         UnstagedChangesList.MaxHeight = maxHeight;
+    }
+
+    private void UpdateCommitHeaderMaxHeight()
+    {
+        if (_currentLayout != "Bottom")
+        {
+            CommitHeaderBorder.MaxHeight = double.PositiveInfinity;
+            return;
+        }
+
+        var panelHeight = DetailsBorder.Bounds.Height;
+        CommitHeaderBorder.MaxHeight = panelHeight > 0
+            ? panelHeight * BottomCommitHeaderMaxHeightRatio
+            : double.PositiveInfinity;
     }
 
     private static void CapturePinnedSidebarWidth(MainWindowViewModel viewModel, Border sidebarBorder)
@@ -1837,6 +1853,7 @@ public sealed partial class MainWindow : Window
 
         OffDetailsBackButton.IsVisible = layout == "Off" && _offDetailsOpen;
         ApplyChangesLayout(sizes);
+        UpdateCommitHeaderMaxHeight();
         _layoutApplied = true;
         UpdateResponsiveSidebar();
         EnforceLayoutConstraints();
