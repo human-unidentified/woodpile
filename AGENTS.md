@@ -21,7 +21,7 @@
 - Commit messages: Conventional Commits, English, imperative, max 72 characters, no period. Example: `fix: keep Cancel as default in destructive dialogs`. Put the task ID in the body: `Task: M11-04`.
 - Before you push: `dotnet build Woodpile.sln` (no warnings) and `dotnet test Woodpile.sln` (green).
 - Push the branch and open a pull request: `git push -u origin HEAD`, then `gh pr create --fill`.
-- The pull request is merged with **Squash and merge** after the `build-windows` check is green. The pull request title becomes the commit subject in `main`, so write it as a Conventional Commit.
+- After the `build-windows` check is green, a pull request is merged with **Rebase and merge** or **Squash and merge**. Merge commits are disabled and `main` requires a linear history. Rebase keeps the branch commits and their descriptions; squash creates one commit from the pull request title. Write the pull request title and every commit message as a Conventional Commit.
 - Do not force-push a branch after a review started; add commits instead. Do not rewrite `main`. Do not create tags or releases.
 - Keep the pull request small: one logical change, no unrelated refactoring or formatting.
 
