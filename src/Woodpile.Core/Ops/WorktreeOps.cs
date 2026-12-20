@@ -10,6 +10,8 @@ namespace Woodpile.Core.Ops;
 
 public sealed class WorktreeOps
 {
+    private const int MaxInitialActivityFiles = 2000;
+
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
     private readonly GitRunner _runner;
@@ -307,39 +309,9 @@ public sealed class WorktreeOps
         IReadOnlyList<FileChange> changes,
         CancellationToken cancellationToken = default)
     {
-        DateTime? newest = null;
-        foreach (var change in changes)
-        {
-            var relative = change.Path
-                .Replace('/', Path.DirectorySeparatorChar)
-                .Replace('\\', Path.DirectorySeparatorChar);
-            var fullPath = Path.Combine(worktreePath, relative);
-            try
-            {
-                if (File.Exists(fullPath))
-                {
-                    var writeTime = File.GetLastWriteTimeUtc(fullPath);
-                    if (newest is null || writeTime > newest)
-                    {
-                        newest = writeTime;
-                    }
-                }
-                else if (Directory.Exists(fullPath))
-                {
-                    foreach (var file in Directory.EnumerateFiles(fullPath, "*", SearchOption.AllDirectories))
-                    {
-                        var writeTime = File.GetLastWriteTimeUtc(file);
-                        if (newest is null || writeTime > newest)
-                        {
-                            newest = writeTime;
-                        }
-                    }
-                }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
-            {
-            }
-        }
+        var newest = await Task.Run(
+            () => FindNewestWriteTimeUtc(worktreePath, changes, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
 
         if (newest is not null)
         {
@@ -358,6 +330,59 @@ public sealed class WorktreeOps
         }
 
         return null;
+    }
+
+    private static DateTime? FindNewestWriteTimeUtc(
+        string worktreePath,
+        IReadOnlyList<FileChange> changes,
+        CancellationToken cancellationToken)
+    {
+        DateTime? newest = null;
+        var examined = 0;
+        foreach (var change in changes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var relative = change.Path
+                .Replace('/', Path.DirectorySeparatorChar)
+                .Replace('\\', Path.DirectorySeparatorChar);
+            var fullPath = Path.Combine(worktreePath, relative);
+            try
+            {
+                if (File.Exists(fullPath))
+                {
+                    newest = MaxWriteTime(newest, fullPath);
+                    examined++;
+                    if (examined >= MaxInitialActivityFiles)
+                    {
+                        return newest;
+                    }
+                }
+                else if (Directory.Exists(fullPath))
+                {
+                    foreach (var file in Directory.EnumerateFiles(fullPath, "*", SearchOption.AllDirectories))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        newest = MaxWriteTime(newest, file);
+                        examined++;
+                        if (examined >= MaxInitialActivityFiles)
+                        {
+                            return newest;
+                        }
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+            }
+        }
+
+        return newest;
+    }
+
+    private static DateTime MaxWriteTime(DateTime? newest, string path)
+    {
+        var writeTime = File.GetLastWriteTimeUtc(path);
+        return newest is null || writeTime > newest ? writeTime : newest.Value;
     }
 
     public async Task SetBranchDescriptionAsync(
