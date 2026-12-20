@@ -37,6 +37,21 @@ public sealed class StashOpsTests
     }
 
     [Fact]
+    public async Task ReadDiff_IncludesUntrackedFiles()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("tracked.txt", "base");
+        repo.Commit("Base");
+        repo.WriteFile("new.txt", "untracked");
+        var operations = new StashOps(repo.Runner);
+        await operations.CreateAsync(repo.RepoPath, "With untracked", includeUntracked: true);
+
+        var files = await operations.ReadDiffAsync(repo.RepoPath, "stash@{0}");
+
+        Assert.Contains(files, file => file.NewPath == "new.txt");
+    }
+
+    [Fact]
     public async Task Apply_KeepsStash_DropRemovesIt()
     {
         using var repo = new TempRepo();
