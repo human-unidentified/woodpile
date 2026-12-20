@@ -167,6 +167,7 @@ public sealed partial class MainWindow : Window
             ApplyGraphColumnWidth(tab);
         }
 
+        ApplyOverlayEnabledState(tab);
         Dispatcher.UIThread.Post(SyncHistorySelectionFromViewModel);
     }
 
@@ -184,6 +185,19 @@ public sealed partial class MainWindow : Window
         {
             ApplyGraphColumnWidth(sender as RepoTabViewModel);
         }
+        else if (e.PropertyName is nameof(RepoTabViewModel.IsChangesView) or nameof(RepoTabViewModel.IsFileHistoryView))
+        {
+            ApplyOverlayEnabledState(sender as RepoTabViewModel);
+        }
+    }
+
+    private void ApplyOverlayEnabledState(RepoTabViewModel? tab)
+    {
+        var overlayOpen = tab is not null && (tab.IsChangesView || tab.IsFileHistoryView);
+        HistoryGrid.IsEnabled = !overlayOpen;
+        HistoryDetailsSplitter.IsEnabled = !overlayOpen;
+        DetailsBorder.IsEnabled = !overlayOpen;
+        ChangesOverlay.IsEnabled = tab is not { IsFileHistoryView: true };
     }
 
     private void ApplyGraphColumnWidth(RepoTabViewModel? tab)
@@ -1467,6 +1481,12 @@ public sealed partial class MainWindow : Window
 
             if (e.Key == Key.F && !hasShift && !hasAlt)
             {
+                if (viewModel.ActiveTab is { } searchTab)
+                {
+                    searchTab.IsChangesView = false;
+                    searchTab.CloseFileHistory();
+                }
+
                 SearchBox.Focus();
                 SearchBox.SelectAll();
                 e.Handled = true;
