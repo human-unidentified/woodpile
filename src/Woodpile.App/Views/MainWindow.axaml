@@ -887,18 +887,27 @@
                                                                TextTrimming="CharacterEllipsis" />
                                                     <StackPanel Grid.Column="2"
                                                                 Orientation="Horizontal"
-                                                                Spacing="3"
-                                                                IsVisible="{Binding IsInWorktree}"
-                                                                ToolTip.Tip="{Binding WorktreeTooltip}"
+                                                                Spacing="6"
                                                                 VerticalAlignment="Center">
-                                                        <controls:StrokeIcon Data="{StaticResource IconFolder}"
-                                                                             Size="12"
-                                                                             Foreground="{DynamicResource WpMutedBrush}"
-                                                                             VerticalAlignment="Center" />
-                                                        <TextBlock Text="wt"
+                                                        <TextBlock Text="{Binding UpstreamDeltaText}"
+                                                                   IsVisible="{Binding HasUpstreamDelta}"
                                                                    FontSize="{DynamicResource UiFont11}"
                                                                    Foreground="{DynamicResource WpMutedBrush}"
                                                                    VerticalAlignment="Center" />
+                                                        <StackPanel Orientation="Horizontal"
+                                                                    Spacing="3"
+                                                                    IsVisible="{Binding IsInWorktree}"
+                                                                    ToolTip.Tip="{Binding WorktreeTooltip}"
+                                                                    VerticalAlignment="Center">
+                                                            <controls:StrokeIcon Data="{StaticResource IconFolder}"
+                                                                                 Size="12"
+                                                                                 Foreground="{DynamicResource WpMutedBrush}"
+                                                                                 VerticalAlignment="Center" />
+                                                            <TextBlock Text="wt"
+                                                                       FontSize="{DynamicResource UiFont11}"
+                                                                       Foreground="{DynamicResource WpMutedBrush}"
+                                                                       VerticalAlignment="Center" />
+                                                        </StackPanel>
                                                     </StackPanel>
                                                 </Grid>
                                             </Button>

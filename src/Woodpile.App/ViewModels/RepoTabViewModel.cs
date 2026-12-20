@@ -880,7 +880,10 @@ public partial class RepoTabViewModel : ViewModelBase
                 _allBranches.Add(new BranchItem(
                     reference.Name,
                     reference.IsCurrent || string.Equals(reference.Name, status.Branch, StringComparison.Ordinal),
-                    Sha: reference.TargetSha));
+                    Sha: reference.TargetSha,
+                    Upstream: reference.Upstream,
+                    Ahead: reference.Ahead,
+                    Behind: reference.Behind));
             }
             else if (reference.Kind == RefKind.RemoteBranch && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal))
             {
@@ -2748,7 +2751,7 @@ public partial class RepoTabViewModel : ViewModelBase
         var filter = _sidebarFilter.Trim();
         bool Matches(string name) => filter.Length == 0 || name.Contains(filter, StringComparison.OrdinalIgnoreCase);
         var currentNames = _allBranches.Where(branch => branch.IsCurrent).Select(branch => branch.Name).ToHashSet(StringComparer.Ordinal);
-        var branchShas = _allBranches.ToDictionary(branch => branch.Name, branch => branch.Sha, StringComparer.Ordinal);
+        var branchByName = _allBranches.ToDictionary(branch => branch.Name, StringComparer.Ordinal);
         var branchTree = _allBranches.Count > 15;
         var filteredBranches = _allBranches.Where(branch => Matches(branch.Name)).ToList();
 
@@ -2763,7 +2766,9 @@ public partial class RepoTabViewModel : ViewModelBase
             {
                 var isCurrent = currentNames.Contains(item.Name);
                 var worktreePath = _branchWorktrees.TryGetValue(item.Name, out var occupiedPath) ? occupiedPath : null;
-                var sha = branchShas.GetValueOrDefault(item.Name) ?? string.Empty;
+                var branch = branchByName[item.Name];
+                var sha = branch.Sha;
+                var upstream = branch.Upstream;
                 Branches.Add(new BranchItem(
                     item.Name,
                     isCurrent,
@@ -2772,7 +2777,10 @@ public partial class RepoTabViewModel : ViewModelBase
                     worktreePath is null ? null : $"Checked out in worktree: {worktreePath}",
                     sha,
                     item.Depth,
-                    !string.IsNullOrEmpty(sha) && string.Equals(sha, selectedSha, StringComparison.OrdinalIgnoreCase)));
+                    !string.IsNullOrEmpty(sha) && string.Equals(sha, selectedSha, StringComparison.OrdinalIgnoreCase),
+                    upstream,
+                    branch.Ahead,
+                    branch.Behind));
             }
         }
 

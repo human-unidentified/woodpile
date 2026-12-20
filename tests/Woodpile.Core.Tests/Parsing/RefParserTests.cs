@@ -104,4 +104,29 @@ public sealed class RefParserTests
         Assert.Equal(RefKind.Tag, refs[3].Kind);
         Assert.Equal(sha, refs[3].TargetSha);
     }
+
+    [Fact]
+    public void ParseRefs_GoneUpstreamHasNoCounts()
+    {
+        const string sha = "0123456789abcdef0123456789abcdef01234567";
+        var output = $"refs/heads/deleted\0{sha}\0\0refs/remotes/origin/deleted\0gone\0 \n";
+
+        var refs = RefParser.ParseRefs(output);
+
+        var branch = Assert.Single(refs);
+        Assert.Equal("origin/deleted", branch.Upstream);
+        Assert.Equal(0, branch.Ahead);
+        Assert.Equal(0, branch.Behind);
+    }
+
+    [Theory]
+    [InlineData("ahead 2, behind 5", 2, 5)]
+    [InlineData("behind 3", 0, 3)]
+    [InlineData("ahead 1", 1, 0)]
+    [InlineData("gone", 0, 0)]
+    [InlineData("", 0, 0)]
+    public void ParseTrack_ReturnsAheadAndBehind(string track, int ahead, int behind)
+    {
+        Assert.Equal((ahead, behind), RefParser.ParseTrack(track));
+    }
 }
