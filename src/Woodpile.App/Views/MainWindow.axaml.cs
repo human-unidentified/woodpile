@@ -69,11 +69,23 @@ public sealed partial class MainWindow : Window
     private bool _historyGraphDragMoved;
     private int _quietStatusVersion;
     private double _commandLogHeight = CommandLogMinHeight;
+    private Control? _focusBeforeProgress;
+    private bool _scrollProgressLogToEnd;
 
     public MainWindow()
     {
         InitializeComponent();
         _branchClickTimer.Tick += OnBranchClickTimerTick;
+        ProgressOverlay.PropertyChanged += OnProgressOverlayPropertyChanged;
+        ProgressLogBox.TextChanged += (_, _) => _scrollProgressLogToEnd = true;
+        ProgressLogBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && ProgressLogBox.IsVisible)
+            {
+                _scrollProgressLogToEnd = true;
+            }
+        };
+        ProgressLogBox.LayoutUpdated += (_, _) => ScrollProgressLogToEndOnLayout();
         AddHandler(InputElement.KeyDownEvent, OnWindowTunnelKeyDown, RoutingStrategies.Tunnel);
         SidebarBorder.AddHandler(InputElement.KeyDownEvent, OnSidebarKeyDown, RoutingStrategies.Tunnel);
         HistoryList.AddHandler(InputElement.KeyDownEvent, OnHistoryKeyDown, RoutingStrategies.Tunnel);
@@ -3807,6 +3819,62 @@ public sealed partial class MainWindow : Window
     private void OnProgressOverlaySizeChanged(object? sender, SizeChangedEventArgs e)
     {
         ProgressCard.MaxWidth = Math.Max(0, e.NewSize.Width * 0.8);
+    }
+
+    private void OnProgressOverlayPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != IsVisibleProperty)
+        {
+            return;
+        }
+
+        if (ProgressOverlay.IsVisible)
+        {
+            var focused = GetFocusedControl();
+            if (focused is not null && !IsWithin(focused, ProgressOverlay))
+            {
+                _focusBeforeProgress = focused;
+            }
+
+            return;
+        }
+
+        var target = _focusBeforeProgress;
+        _focusBeforeProgress = null;
+        if (target is null)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (target.IsEffectivelyEnabled && target.IsEffectivelyVisible)
+            {
+                target.Focus();
+            }
+        });
+    }
+
+    private void ScrollProgressLogToEndOnLayout()
+    {
+        if (!_scrollProgressLogToEnd || !ProgressLogBox.IsVisible)
+        {
+            return;
+        }
+
+        var scrollViewer = ProgressLogBox.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+        if (scrollViewer is null || scrollViewer.Extent.Height <= 0)
+        {
+            return;
+        }
+
+        var maxOffset = Math.Max(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
+        if (Math.Abs(scrollViewer.Offset.Y - maxOffset) > 0.5)
+        {
+            scrollViewer.Offset = new Vector(scrollViewer.Offset.X, maxOffset);
+        }
+
+        _scrollProgressLogToEnd = false;
     }
 
     private async void OnProgressCopyOutputClick(object? sender, RoutedEventArgs e)
