@@ -13,10 +13,9 @@ public sealed class RepositoryHealthOpsTests
         repo.Commit("Base");
         repo.Run("config", "--local", "core.fsmonitor", "false");
         repo.Run("config", "--local", "core.untrackedCache", "false");
-        var commonDir = Path.Combine(repo.RepoPath, ".git");
         var operations = new RepositoryHealthOps(repo.Runner);
 
-        var missing = await operations.ReadAsync(repo.RepoPath, commonDir);
+        var missing = await operations.ReadAsync(repo.RepoPath);
 
         Assert.False(missing.FsmonitorEnabled);
         Assert.False(missing.UntrackedCacheEnabled);
@@ -26,7 +25,7 @@ public sealed class RepositoryHealthOpsTests
         repo.Run("config", "--local", "core.untrackedCache", "keep");
         repo.Run("commit-graph", "write", "--reachable");
 
-        var present = await operations.ReadAsync(repo.RepoPath, commonDir);
+        var present = await operations.ReadAsync(repo.RepoPath);
 
         Assert.True(present.FsmonitorEnabled);
         Assert.True(present.UntrackedCacheEnabled);
@@ -46,7 +45,6 @@ public sealed class RepositoryHealthOpsTests
 
         var result = await operations.OptimizeAsync(
             repo.RepoPath,
-            commonDir,
             allowFsmonitor: false,
             statusBeforeMs: 650);
 
@@ -77,7 +75,6 @@ public sealed class RepositoryHealthOpsTests
 
         var result = await operations.OptimizeAsync(
             repo.RepoPath,
-            commonDir,
             allowFsmonitor: true,
             statusBeforeMs: 650);
         var localValue = repo.Run("config", "--local", "--get", "core.fsmonitor").StandardOutput.Trim();

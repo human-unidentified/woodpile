@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using Woodpile.Core.Git;
 using Woodpile.Core.Infra;
 
 namespace Woodpile.Core.Spike;
@@ -19,7 +20,7 @@ public sealed class HistoryLoader
 
         var logArguments = new List<string> { "log", "--all" };
         // Without a commit-graph, --date-order makes git walk the whole history before emitting the first row.
-        if (HasCommitGraph(repoPath))
+        if (CommitGraph.Exists(repoPath))
         {
             logArguments.Add("--date-order");
         }
@@ -144,26 +145,6 @@ public sealed class HistoryLoader
         }
 
         store.Add(sha, author, unixSeconds, subject);
-    }
-
-    private static bool HasCommitGraph(string repoPath)
-    {
-        var gitDir = Path.Combine(repoPath, ".git");
-        if (File.Exists(gitDir))
-        {
-            foreach (var line in File.ReadLines(gitDir))
-            {
-                if (line.StartsWith("gitdir:", StringComparison.OrdinalIgnoreCase))
-                {
-                    var target = line["gitdir:".Length..].Trim();
-                    gitDir = Path.IsPathRooted(target) ? target : Path.GetFullPath(Path.Combine(repoPath, target));
-                    break;
-                }
-            }
-        }
-
-        return File.Exists(Path.Combine(gitDir, "objects", "info", "commit-graph"))
-            || File.Exists(Path.Combine(gitDir, "objects", "info", "commit-graphs", "commit-graph-chain"));
     }
 
     private static ProcessStartInfo CreateStartInfo(string repoPath, IReadOnlyList<string> arguments)

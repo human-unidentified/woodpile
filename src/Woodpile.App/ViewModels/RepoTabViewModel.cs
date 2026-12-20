@@ -1071,7 +1071,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     {
         try
         {
-            var health = await new RepositoryHealthOps(Session.Runner).ReadAsync(RepoPath, Session.CommonDir);
+            var health = await new RepositoryHealthOps(Session.Runner).ReadAsync(RepoPath);
             ApplyHealth(health);
             HealthStatusDurationMs = statusDurationMs;
             var allowFsmonitor = !OperatingSystem.IsLinux();
@@ -1128,7 +1128,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             {
                 result = await new RepositoryHealthOps(Session.Runner).OptimizeAsync(
                     RepoPath,
-                    Session.CommonDir,
                     !OperatingSystem.IsLinux(),
                     HealthStatusDurationMs,
                     token,

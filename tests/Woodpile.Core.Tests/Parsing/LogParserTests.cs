@@ -109,4 +109,27 @@ public sealed class LogParserTests
     {
         Assert.Throws<FormatException>(() => LogParser.ParseCommit("not-enough-fields"));
     }
+
+    [Fact]
+    public async Task ReadHistoryAsync_Worktree_UsesDateOrderWhenCommitGraphExists()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        repo.Run("commit-graph", "write", "--reachable");
+        var worktreePath = Path.Combine(repo.RepoPath, ".worktrees", "feature");
+        repo.Run("worktree", "add", "--quiet", "-b", "feature", worktreePath);
+        var log = new MemoryGitLog();
+        var parser = new LogParser(new GitRunner(repo.Runner.ExecutablePath, log));
+
+        var commits = new List<Commit>();
+        await foreach (var commit in parser.ReadHistoryAsync(worktreePath, HistoryScope.AllBranches))
+        {
+            commits.Add(commit);
+        }
+
+        Assert.NotEmpty(commits);
+        var logEntry = Assert.Single(log.Entries, entry => entry.Arguments.Contains("log"));
+        Assert.Contains("--date-order", logEntry.Arguments);
+    }
 }
