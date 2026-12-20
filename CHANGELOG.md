@@ -4,6 +4,7 @@
 
 ### Fixed
 - History rewrites keep uncommitted changes: rebase uses `--autostash` and no longer creates a stash before the operation dialog.
+- Layout options in the View menu show `Ctrl+1`, `Ctrl+2` and `Ctrl+3` instead of `Ctrl+Cancel`, `Ctrl+Backspace` and `Ctrl+Tab`.
 
 ## [0.1.2] - 2026-12-20
 

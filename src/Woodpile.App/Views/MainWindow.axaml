@@ -178,9 +178,9 @@
             </MenuItem>
             <MenuItem Header="_View">
                 <MenuItem Header="_Layout">
-                    <MenuItem Header="_Bottom" Tag="Bottom" InputGesture="Ctrl+1" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutBottom, Mode=OneWay}" Click="OnMenuLayoutClick" />
-                    <MenuItem Header="_Right" Tag="Right" InputGesture="Ctrl+2" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutRight, Mode=OneWay}" Click="OnMenuLayoutClick" />
-                    <MenuItem Header="_Off" Tag="Off" InputGesture="Ctrl+3" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutOff, Mode=OneWay}" Click="OnMenuLayoutClick" />
+                    <MenuItem Header="_Bottom" Tag="Bottom" InputGesture="Ctrl+D1" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutBottom, Mode=OneWay}" Click="OnMenuLayoutClick" />
+                    <MenuItem Header="_Right" Tag="Right" InputGesture="Ctrl+D2" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutRight, Mode=OneWay}" Click="OnMenuLayoutClick" />
+                    <MenuItem Header="_Off" Tag="Off" InputGesture="Ctrl+D3" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutOff, Mode=OneWay}" Click="OnMenuLayoutClick" />
                 </MenuItem>
                 <MenuItem Header="_Sidebar">
                     <MenuItem Header="_Pinned" Tag="Pinned" ToggleType="Radio" GroupName="ViewSidebar" IsChecked="{Binding IsSidebarPinned, Mode=OneWay}" Click="OnMenuSidebarClick" />
