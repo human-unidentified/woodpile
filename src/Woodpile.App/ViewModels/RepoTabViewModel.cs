@@ -40,7 +40,10 @@ public partial class RepoTabViewModel : ViewModelBase
     private readonly List<BranchItem> _allBranches = [];
     private readonly List<(string Name, string Sha)> _allRemoteRefs = [];
     private readonly List<(string Name, string Sha)> _allTags = [];
+
+    [ObservableProperty]
     private string _sidebarFilter = string.Empty;
+
     private RepoState _repoState = RepoState.Clean;
     private readonly RepoWatcher _watcher;
     private readonly Dictionary<string, WorktreeItem> _worktreeItemsByPath = new(PathComparer);
@@ -2226,11 +2229,7 @@ public partial class RepoTabViewModel : ViewModelBase
         }
     }
 
-    public void SetSidebarFilter(string? filter)
-    {
-        _sidebarFilter = filter ?? string.Empty;
-        ApplySidebarFilter();
-    }
+    partial void OnSidebarFilterChanged(string value) => ApplySidebarFilter();
 
     public async Task FocusBranchAsync(string branchName)
     {
@@ -2791,7 +2790,7 @@ public partial class RepoTabViewModel : ViewModelBase
         Branches.Clear();
         RemoteBranches.Clear();
         Tags.Clear();
-        var filter = _sidebarFilter.Trim();
+        var filter = SidebarFilter.Trim();
         bool Matches(string name) => filter.Length == 0 || name.Contains(filter, StringComparison.OrdinalIgnoreCase);
         var currentNames = _allBranches.Where(branch => branch.IsCurrent).Select(branch => branch.Name).ToHashSet(StringComparer.Ordinal);
         var branchByName = _allBranches.ToDictionary(branch => branch.Name, StringComparer.Ordinal);
