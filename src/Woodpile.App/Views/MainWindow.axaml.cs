@@ -3432,10 +3432,11 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            var preferredRemote = string.IsNullOrWhiteSpace(selectedRemote) ? viewModel.PushRemote : selectedRemote;
-            var defaultRemote = remotes.Any(remote => remote.Name == preferredRemote)
-                ? preferredRemote
-                : remotes[0].Name;
+            var defaultRemote = string.IsNullOrWhiteSpace(selectedRemote)
+                ? await tab.ResolveRemoteAsync(viewModel.PushRemote) ?? remotes[0].Name
+                : remotes.Any(remote => remote.Name == selectedRemote)
+                    ? selectedRemote
+                    : remotes[0].Name;
             var defaultRemoteBranch = localBranch == tab.BranchName
                 ? ResolveRemoteBranch(tab.Upstream, defaultRemote, localBranch)
                 : localBranch;
@@ -4003,20 +4004,6 @@ public sealed partial class MainWindow : Window
             refs.Any(reference => reference.Kind == RefKind.LocalBranch
                 && string.Equals(reference.Name, candidate, StringComparison.Ordinal)));
         return auto ?? "main";
-    }
-
-    private static string? ResolvePreferredRemote(string preferred, IReadOnlyList<RemoteItem> remotes)
-    {
-        if (remotes.Count == 0)
-        {
-            return null;
-        }
-
-        var trimmed = preferred?.Trim() ?? string.Empty;
-        return trimmed.Length > 0
-            && remotes.Any(remote => string.Equals(remote.Name, trimmed, StringComparison.Ordinal))
-                ? trimmed
-                : remotes[0].Name;
     }
 
     private static bool TrySplitUpstream(string upstream, out string remote, out string remoteBranch)
@@ -5220,8 +5207,7 @@ public sealed partial class MainWindow : Window
         string shortSha,
         string subject)
     {
-        var remotes = await tab.GetRemotesAsync();
-        var remote = ResolvePreferredRemote(viewModel.PushRemote, remotes);
+        var remote = await tab.ResolveRemoteAsync(viewModel.PushRemote);
         var dialog = new NewTagDialog(shortSha, subject, remote);
         var result = await dialog.ShowDialog<NewTagDialogResult?>(this);
         if (result is null)
@@ -5273,8 +5259,7 @@ public sealed partial class MainWindow : Window
         bool showAtPointer)
     {
         var tagName = item.Name;
-        var remotes = await tab.GetRemotesAsync();
-        var remote = ResolvePreferredRemote(viewModel.PushRemote, remotes);
+        var remote = await tab.ResolveRemoteAsync(viewModel.PushRemote);
         var flyout = new MenuFlyout();
         void AddAction(string header, Func<Task> action, bool isEnabled = true)
         {

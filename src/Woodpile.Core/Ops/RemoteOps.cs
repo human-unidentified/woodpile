@@ -19,17 +19,7 @@ public sealed class RemoteOps
         var name = remoteName;
         if (string.IsNullOrWhiteSpace(name))
         {
-            var remotes = await _runner.RunAsync(
-                repoPath,
-                ["remote"],
-                new GitOptions { BackgroundRead = true },
-                cancellationToken).ConfigureAwait(false);
-
-            name = remotes.StandardOutput
-                .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                .Select(line => line.Trim())
-                .FirstOrDefault();
-
+            name = await ResolveRemoteAsync(repoPath, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (string.IsNullOrEmpty(name))
             {
                 return null;
@@ -43,6 +33,56 @@ public sealed class RemoteOps
             cancellationToken).ConfigureAwait(false);
 
         return result.StandardOutput.Trim();
+    }
+
+    public async Task<string?> ResolveRemoteAsync(
+        string repoPath,
+        string? preferredRemote = null,
+        string? upstream = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["remote"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false);
+
+        var remotes = result.StandardOutput
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Where(name => name.Length > 0)
+            .ToList();
+
+        if (remotes.Count == 0)
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(upstream))
+        {
+            var slash = upstream.IndexOf('/');
+            if (slash > 0)
+            {
+                var upstreamRemote = upstream[..slash];
+                var match = remotes.FirstOrDefault(remote => string.Equals(remote, upstreamRemote, StringComparison.Ordinal));
+                if (match is not null)
+                {
+                    return match;
+                }
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(preferredRemote))
+        {
+            var preferred = preferredRemote.Trim();
+            var match = remotes.FirstOrDefault(remote => string.Equals(remote, preferred, StringComparison.Ordinal));
+            if (match is not null)
+            {
+                return match;
+            }
+        }
+
+        return remotes[0];
     }
 
     public async Task FastForwardAsync(
@@ -292,13 +332,20 @@ public sealed class RemoteOps
         string? branchName = null,
         string? upstream = null,
         CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        string? preferredRemote = null)
     {
         if (string.IsNullOrWhiteSpace(upstream) && !string.IsNullOrWhiteSpace(branchName))
         {
+            var remote = await ResolveRemoteAsync(repoPath, preferredRemote, upstream, cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(remote))
+            {
+                throw new InvalidOperationException("No remote repository configured.");
+            }
+
             await _runner.RunAsync(
                 repoPath,
-                ["push", "-u", "origin", branchName],
+                ["push", "-u", remote, branchName],
                 cancellationToken: cancellationToken,
                 onOutput: onOutput).ConfigureAwait(false);
             return;
