@@ -15,6 +15,7 @@ public sealed partial class TabProgress : ObservableObject
     private readonly Stopwatch _stopwatch = new();
     private int _lineCount;
     private bool _logDirty;
+    private bool _pendingCr;
     private int _lastElapsedSeconds = -1;
 
     public TabProgress()
@@ -107,6 +108,7 @@ public sealed partial class TabProgress : ObservableObject
         _buffer.Clear();
         _lineCount = 0;
         _logDirty = false;
+        _pendingCr = false;
         _lastElapsedSeconds = -1;
         Title = title;
         Detail = detail;
@@ -119,6 +121,7 @@ public sealed partial class TabProgress : ObservableObject
         StepText = string.Empty;
         IsRunning = true;
         IsVisible = true;
+        Cancellation.Dispose();
         Cancellation = new CancellationTokenSource();
         _stopwatch.Restart();
         _timer.Start();
@@ -137,10 +140,55 @@ public sealed partial class TabProgress : ObservableObject
             return;
         }
 
-        _buffer.Append(chunk);
-        _lineCount += CountNewLines(chunk);
+        foreach (var character in chunk)
+        {
+            if (_pendingCr)
+            {
+                _pendingCr = false;
+                if (character == '\n')
+                {
+                    _buffer.Append('\n');
+                    _lineCount++;
+                    continue;
+                }
+
+                RemoveCurrentLine();
+            }
+
+            if (character == '\r')
+            {
+                _pendingCr = true;
+                continue;
+            }
+
+            if (character == '\n')
+            {
+                _lineCount++;
+            }
+
+            _buffer.Append(character);
+        }
+
         TrimLog();
         _logDirty = true;
+    }
+
+    private void RemoveCurrentLine()
+    {
+        var index = _buffer.Length - 1;
+        while (index >= 0 && _buffer[index] != '\n')
+        {
+            index--;
+        }
+
+        if (index < 0)
+        {
+            _buffer.Clear();
+        }
+        else
+        {
+            _buffer.Length = index + 1;
+        }
     }
 
     public void Complete(string? error)
@@ -238,20 +286,6 @@ public sealed partial class TabProgress : ObservableObject
             _buffer.Remove(0, removeChars);
             _lineCount = TrimLogLines;
         }
-    }
-
-    private static int CountNewLines(string text)
-    {
-        var count = 0;
-        foreach (var character in text)
-        {
-            if (character == '\n')
-            {
-                count++;
-            }
-        }
-
-        return count;
     }
 
     private static string FormatElapsed(TimeSpan elapsed) =>

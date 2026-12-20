@@ -2544,7 +2544,8 @@
                                    FontSize="{DynamicResource UiFont12}"
                                    Foreground="{DynamicResource WpMutedBrush}"
                                    TextTrimming="CharacterEllipsis" />
-                        <TextBox Grid.Row="3"
+                        <TextBox x:Name="ProgressLogBox"
+                                 Grid.Row="3"
                                  Text="{Binding ActiveTab.Progress.Log, Mode=OneWay}"
                                  IsVisible="{Binding ActiveTab.Progress.ShowLog}"
                                  IsReadOnly="True"
