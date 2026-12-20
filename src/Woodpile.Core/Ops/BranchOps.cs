@@ -100,6 +100,48 @@ public sealed class BranchOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
+    public async Task TrackAsync(
+        string repoPath,
+        string branchName,
+        string upstream,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        if (string.IsNullOrWhiteSpace(branchName))
+        {
+            throw new ArgumentException("Branch name is required.", nameof(branchName));
+        }
+
+        if (string.IsNullOrWhiteSpace(upstream))
+        {
+            throw new ArgumentException("Upstream branch name is required.", nameof(upstream));
+        }
+
+        await _runner.RunAsync(
+            repoPath,
+            ["branch", $"--set-upstream-to={upstream}", branchName],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task UntrackAsync(
+        string repoPath,
+        string branchName,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        if (string.IsNullOrWhiteSpace(branchName))
+        {
+            throw new ArgumentException("Branch name is required.", nameof(branchName));
+        }
+
+        await _runner.RunAsync(
+            repoPath,
+            ["branch", "--unset-upstream", branchName],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
     public async Task DeleteAsync(
         string repoPath,
         string branchName,
