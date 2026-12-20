@@ -60,6 +60,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     private readonly Dictionary<string, WorktreeMonitor> _worktreeMonitors = new(PathComparer);
     private readonly Dictionary<string, string> _branchWorktrees = new(StringComparer.Ordinal);
     private readonly IPlatformShell _platformShell;
+    private readonly AutoFetchCoordinator _autoFetchCoordinator;
     private readonly object _changeGate = new();
     private RepoChangeKind _pendingChange;
     private bool _refreshQueued;
@@ -73,11 +74,16 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     private string? _lastRefsOutput;
     private bool _refsLoaded;
 
-    public RepoTabViewModel(RepoSession session, IPlatformShell platformShell, PathIndexBuildCoordinator pathIndexCoordinator)
+    public RepoTabViewModel(
+        RepoSession session,
+        IPlatformShell platformShell,
+        PathIndexBuildCoordinator pathIndexCoordinator,
+        AutoFetchCoordinator autoFetchCoordinator)
     {
         Session = session;
         _platformShell = platformShell;
         _pathIndexCoordinator = pathIndexCoordinator;
+        _autoFetchCoordinator = autoFetchCoordinator;
         Progress = new TabProgress();
         var trimmed = session.RepoPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var name = Path.GetFileName(trimmed);
@@ -125,7 +131,13 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
     private async Task AutoFetchAsync()
     {
-        if (_disposed || _autoFetchMinutes <= 0)
+        if (_disposed || _autoFetchMinutes <= 0 || Progress.IsRunning)
+        {
+            return;
+        }
+
+        var commonDir = Session.CommonDir;
+        if (!_autoFetchCoordinator.TryBegin(commonDir))
         {
             return;
         }
@@ -143,6 +155,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
         {
+        }
+        finally
+        {
+            _autoFetchCoordinator.End(commonDir);
         }
     }
 
@@ -2393,7 +2409,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                         var selectableLine = new SelectableDiffLine(
                             hunkIndex,
                             lineIndex,
-                            $"{prefix} {line.Text}");
+                            $"{prefix} {line.Text.TrimEnd('\r')}");
                         selectableLine.PropertyChanged += OnWorkingDiffLinePropertyChanged;
                         WorkingDiffChangedLines.Add(selectableLine);
                     }

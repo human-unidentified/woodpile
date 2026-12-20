@@ -14,9 +14,16 @@ public sealed record HistoryScope(bool All, IReadOnlyList<string> Revisions)
             && (reference.IsCurrent
                 || (head is { IsDetached: false }
                     && string.Equals(reference.Name, head.Branch, StringComparison.Ordinal))));
-        if (currentRef?.Upstream is { Length: > 0 } upstream)
+        if (currentRef is not null)
         {
-            revisions.Add($"refs/remotes/{upstream}");
+            if (currentRef.UpstreamRef is { Length: > 0 } upstreamRef)
+            {
+                revisions.Add(upstreamRef);
+            }
+            else if (currentRef.Upstream is { Length: > 0 } upstream)
+            {
+                revisions.Add($"refs/remotes/{upstream}");
+            }
         }
 
         return new(false, revisions);

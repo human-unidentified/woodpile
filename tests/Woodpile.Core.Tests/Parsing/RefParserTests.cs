@@ -125,6 +125,19 @@ public sealed class RefParserTests
     }
 
     [Fact]
+    public void ParseRefs_LocalBranchUpstream_KeepsFullRefName()
+    {
+        const string sha = "0123456789abcdef0123456789abcdef01234567";
+        var output = $"refs/heads/topic\0{sha}\0\0refs/heads/main\0\0 \n";
+
+        var refs = RefParser.ParseRefs(output);
+
+        var branch = Assert.Single(refs);
+        Assert.Equal("main", branch.Upstream);
+        Assert.Equal("refs/heads/main", branch.UpstreamRef);
+    }
+
+    [Fact]
     public void ParseRefs_GoneUpstreamHasNoCounts()
     {
         const string sha = "0123456789abcdef0123456789abcdef01234567";

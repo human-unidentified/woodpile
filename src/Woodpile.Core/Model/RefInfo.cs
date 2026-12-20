@@ -7,4 +7,5 @@ public sealed record RefInfo(
     string? Upstream = null,
     int Ahead = 0,
     int Behind = 0,
-    bool IsCurrent = false);
+    bool IsCurrent = false,
+    string? UpstreamRef = null);

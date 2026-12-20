@@ -162,6 +162,7 @@ public sealed class RewriteOps
     {
         var backup = await CreateBackupAsync(repoPath, null, cancellationToken).ConfigureAwait(false);
         var keepBackup = false;
+        var rebaseStarted = false;
         try
         {
             var headSha = await ReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false);
@@ -207,6 +208,7 @@ public sealed class RewriteOps
                     arguments.Add($"{sha}^");
                 }
 
+                rebaseStarted = true;
                 var result = await _runner.RunAsync(
                     repoPath,
                     arguments,
@@ -248,7 +250,7 @@ public sealed class RewriteOps
                 }
             }
         }
-        catch when (!keepBackup)
+        catch when (!keepBackup && !rebaseStarted)
         {
             await DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None).ConfigureAwait(false);
             throw;

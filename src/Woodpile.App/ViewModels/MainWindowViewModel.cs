@@ -26,6 +26,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly Dictionary<string, SemaphoreSlim> _mutatingGates = new(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     private readonly PathIndexBuildCoordinator _pathIndexCoordinator = new();
+    private readonly AutoFetchCoordinator _autoFetchCoordinator = new();
     private readonly List<CommandLogItem> _allCommands = [];
     private GitRunner? _gitRunner;
     private bool _suppressSave;
@@ -1056,7 +1057,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var graphWidth = repository.HistoryGraphWidth > 0
                 ? Math.Max(60, repository.HistoryGraphWidth)
                 : HistoryGraphColumnWidth;
-            var tab = new RepoTabViewModel(session, _platformShell, _pathIndexCoordinator)
+            var tab = new RepoTabViewModel(session, _platformShell, _pathIndexCoordinator, _autoFetchCoordinator)
             {
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
                 BaseBranch = repository.BaseBranch,
