@@ -3721,16 +3721,15 @@ public sealed partial class MainWindow : Window
     private void OnProgressShowOutputChanged(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel
-            && viewModel.ActiveTab is { } tab
+            && viewModel.ActiveTab is not null
             && sender is CheckBox checkBox)
         {
             var value = checkBox.IsChecked == true;
-            if (value == tab.Progress.ShowOutput)
+            if (value == viewModel.ShowFullOutput)
             {
                 return;
             }
 
-            tab.Progress.ShowOutput = value;
             viewModel.ShowFullOutput = value;
             viewModel.PersistPreferences();
         }

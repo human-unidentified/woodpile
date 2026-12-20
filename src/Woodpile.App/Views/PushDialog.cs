@@ -37,10 +37,15 @@ public sealed class PushDialog : DialogBase
         remoteCombo.SelectionChanged += (_, _) => UpdateUrl();
         UpdateUrl();
 
-        var pushCheck = new CheckBox { IsChecked = true };
+        var pushCheck = new CheckBox { IsChecked = true, Padding = new Thickness(0), MinHeight = 0 };
         var localText = new TextBlock { Text = localBranch, VerticalAlignment = VerticalAlignment.Center };
+        localText.Tapped += (_, e) =>
+        {
+            pushCheck.IsChecked = pushCheck.IsChecked != true;
+            e.Handled = true;
+        };
         var remoteBranchBox = new TextBox { Text = remoteBranch };
-        var trackCheck = new CheckBox { IsChecked = track };
+        var trackCheck = new CheckBox { IsChecked = track, Padding = new Thickness(0), MinHeight = 0 };
         var selectAllCheck = new CheckBox { Content = "Select All", IsChecked = true };
         selectAllCheck.IsCheckedChanged += (_, _) => pushCheck.IsChecked = selectAllCheck.IsChecked == true;
 
