@@ -1765,28 +1765,12 @@ public partial class RepoTabViewModel : ViewModelBase
 
     private async Task<string?> ExecuteIndexOperationAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
     {
-        try
+        await RunMutatingAsync(async token =>
         {
-            await RunMutatingAsync(async token =>
-            {
-                await action(token);
-                await RefreshInfoAsync(token);
-            }, cancellationToken);
-            return null;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (GitException exception)
-        {
-            var error = exception.StandardError.Trim();
-            return error.Length > 0 ? error : exception.Message;
-        }
-        catch (InvalidOperationException exception)
-        {
-            return exception.Message;
-        }
+            await action(token);
+            await RefreshInfoAsync(token);
+        }, cancellationToken);
+        return null;
     }
 
     private async Task LoadWorkingDiffAsync(FileChangeItem? change)

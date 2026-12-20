@@ -56,6 +56,7 @@ public sealed partial class MainWindow : Window
     private bool _syncingHistorySelection;
     private bool _syncingChangeSelection;
     private bool _historyGraphDragMoved;
+    private int _quietStatusVersion;
 
     public MainWindow()
     {
@@ -2927,6 +2928,10 @@ public sealed partial class MainWindow : Window
         {
             error = "Operation cancelled.";
         }
+        catch (GitException exception)
+        {
+            error = FormatError(exception);
+        }
         catch (Exception exception)
         {
             error = exception.Message;
@@ -2953,6 +2958,37 @@ public sealed partial class MainWindow : Window
         Func<Action<string>, CancellationToken, Task<string?>> action)
     {
         return await RunProgressCommandAsync(title, action);
+    }
+
+    private async Task RunQuietAsync(RepoTabViewModel tab, string title, Func<CancellationToken, Task> action)
+    {
+        var status = $"{title}…";
+        var version = ++_quietStatusVersion;
+        if (DataContext is MainWindowViewModel viewModel && ReferenceEquals(viewModel.ActiveTab, tab))
+        {
+            viewModel.StatusMessage = status;
+        }
+
+        try
+        {
+            await action(CancellationToken.None);
+        }
+        catch (GitException exception)
+        {
+            await new ErrorDialog($"{title} failed", FormatError(exception)).ShowDialog(this);
+        }
+        catch (Exception exception)
+        {
+            (Application.Current as App)?.LogCritical(title, exception);
+            await new ErrorDialog($"{title} failed", exception.Message).ShowDialog(this);
+        }
+        finally
+        {
+            if (version == _quietStatusVersion && DataContext is MainWindowViewModel currentViewModel)
+            {
+                currentViewModel.StatusMessage = string.Empty;
+            }
+        }
     }
 
     private async void OnFetchClick(object? sender, RoutedEventArgs e)
@@ -4287,12 +4323,12 @@ public sealed partial class MainWindow : Window
         if (items[0].IsStaged)
         {
             var title = items.Count > 1 ? "Unstage files" : "Unstage file";
-            await ExecuteCommandAsync(title, (output, token) => tab.UnstageFilesAsync(paths, output, token));
+            await RunQuietAsync(tab, title, token => tab.UnstageFilesAsync(paths, cancellationToken: token));
         }
         else
         {
             var title = items.Count > 1 ? "Stage files" : "Stage file";
-            await ExecuteCommandAsync(title, (output, token) => tab.StageFilesAsync(paths, output, token));
+            await RunQuietAsync(tab, title, token => tab.StageFilesAsync(paths, cancellationToken: token));
         }
     }
 
@@ -4465,7 +4501,7 @@ public sealed partial class MainWindow : Window
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
             && sender is Button { DataContext: HunkItem hunk })
         {
-            await ExecuteCommandAsync("Apply hunk", (output, token) => tab.ApplyHunkAsync(hunk.Index, output, token));
+            await RunQuietAsync(tab, "Apply hunk", token => tab.ApplyHunkAsync(hunk.Index, cancellationToken: token));
         }
     }
 
@@ -4473,7 +4509,7 @@ public sealed partial class MainWindow : Window
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
-            await ExecuteCommandAsync("Apply selected lines", (output, token) => tab.ApplySelectedLinesAsync(output, token));
+            await RunQuietAsync(tab, "Apply selected lines", token => tab.ApplySelectedLinesAsync(cancellationToken: token));
         }
     }
 
@@ -4537,7 +4573,7 @@ public sealed partial class MainWindow : Window
             dangerous: true).ShowDialog<bool>(this);
         if (confirm)
         {
-            await ExecuteCommandAsync("Discard", (output, token) => tab.DiscardChangesAsync(items, output, token));
+            await RunQuietAsync(tab, "Discard", token => tab.DiscardChangesAsync(items, cancellationToken: token));
         }
     }
 
@@ -4594,7 +4630,7 @@ public sealed partial class MainWindow : Window
             dangerous: true).ShowDialog<bool>(this);
         if (confirm)
         {
-            await ExecuteCommandAsync("Discard hunk", (output, token) => tab.DiscardHunkAsync(hunk.Index, output, token));
+            await RunQuietAsync(tab, "Discard hunk", token => tab.DiscardHunkAsync(hunk.Index, cancellationToken: token));
         }
     }
 
@@ -4627,7 +4663,7 @@ public sealed partial class MainWindow : Window
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
-            await ExecuteCommandAsync("Stage all", (output, token) => tab.StageAllAsync(output, token));
+            await RunQuietAsync(tab, "Stage all", token => tab.StageAllAsync(cancellationToken: token));
         }
     }
 
@@ -4635,7 +4671,7 @@ public sealed partial class MainWindow : Window
     {
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
-            await ExecuteCommandAsync("Unstage all", (output, token) => tab.UnstageAllAsync(output, token));
+            await RunQuietAsync(tab, "Unstage all", token => tab.UnstageAllAsync(cancellationToken: token));
         }
     }
 
