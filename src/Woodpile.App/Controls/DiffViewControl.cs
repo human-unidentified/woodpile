@@ -417,6 +417,11 @@ public sealed class DiffViewControl : Decorator
 
         private FormattedText CreateText(string text, IBrush foreground)
         {
+            if (text.Contains('\r'))
+            {
+                text = text.Replace("\r", string.Empty);
+            }
+
             return new FormattedText(
                 text,
                 CultureInfo.InvariantCulture,

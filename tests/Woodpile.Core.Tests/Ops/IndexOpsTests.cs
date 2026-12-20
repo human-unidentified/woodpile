@@ -90,6 +90,32 @@ public sealed class IndexOpsTests
     }
 
     [Fact]
+    public async Task CrlfFile_DiscardHunk_RestoresOnlyThatHunk()
+    {
+        using var repo = new TempRepo();
+        repo.Run("config", "--local", "core.autocrlf", "false");
+        var baseText = string.Concat(Enumerable.Range(1, 30).Select(i => $"line {i}\r\n"));
+        repo.WriteFile("file.txt", baseText);
+        repo.Commit("Base");
+        var modified = baseText
+            .Replace("line 2\r\n", "changed one\r\n")
+            .Replace("line 15\r\n", "changed two\r\n");
+        repo.WriteFile("file.txt", modified);
+
+        var parser = new DiffParser(repo.Runner);
+        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath)).Single();
+        Assert.Equal(2, diff.Hunks.Count);
+        var patch = PatchBuilder.BuildHunk(diff, 0, reverse: false);
+        await new IndexOps(repo.Runner).ApplyPatchToWorktreeAsync(repo.RepoPath, patch, reverse: true);
+
+        var content = File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt"));
+        Assert.Contains("line 2\r\n", content);
+        Assert.DoesNotContain("changed one", content);
+        Assert.Contains("changed two\r\n", content);
+        Assert.Contains("line 1\r\n", content);
+    }
+
+    [Fact]
     public async Task UnstageInRepoWithoutCommits_UsesRmCachedFallback()
     {
         using var repo = new TempRepo();

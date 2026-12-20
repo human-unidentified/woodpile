@@ -117,4 +117,83 @@ public sealed class PatchBuilderTests
         var cached = repo.Run("diff", "--cached").StandardOutput;
         Assert.Contains("+c", cached);
     }
+
+    [Fact]
+    public async Task CrlfFile_StageHunk_StagesOnlyThatHunk()
+    {
+        using var repo = new TempRepo();
+        repo.Run("config", "--local", "core.autocrlf", "false");
+        var baseText = string.Concat(Enumerable.Range(1, 30).Select(i => $"line {i}\r\n"));
+        repo.WriteFile("file.txt", baseText);
+        repo.Commit("Base");
+        var modified = baseText
+            .Replace("line 2\r\n", "changed one\r\n")
+            .Replace("line 15\r\n", "changed two\r\n")
+            .Replace("line 28\r\n", "changed three\r\n");
+        repo.WriteFile("file.txt", modified);
+
+        var parser = new DiffParser(repo.Runner);
+        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath)).Single();
+        Assert.Equal(3, diff.Hunks.Count);
+        var patch = PatchBuilder.BuildHunk(diff, 0);
+        await new IndexOps(repo.Runner).ApplyPatchToIndexAsync(repo.RepoPath, patch);
+
+        var staged = repo.Run("show", ":file.txt").StandardOutput;
+        Assert.Contains("changed one\r\n", staged);
+        Assert.DoesNotContain("changed two", staged);
+        Assert.DoesNotContain("changed three", staged);
+        Assert.Contains("line 1\r\n", staged);
+    }
+
+    [Fact]
+    public async Task CrlfFile_StageLine_StagesOnlySelectedLine()
+    {
+        using var repo = new TempRepo();
+        repo.Run("config", "--local", "core.autocrlf", "false");
+        repo.WriteFile("file.txt", "a\r\nb\r\n");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "a\r\nb\r\nnew1\r\nnew2\r\nnew3\r\n");
+
+        var parser = new DiffParser(repo.Runner);
+        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath)).Single();
+        var hunk = diff.Hunks.Single();
+        var selected = new HashSet<int>();
+        for (var i = 0; i < hunk.Lines.Count; i++)
+        {
+            if (hunk.Lines[i].Kind == DiffLineKind.Added && hunk.Lines[i].Text == "new2\r")
+            {
+                selected.Add(i);
+            }
+        }
+
+        Assert.Single(selected);
+        var patch = PatchBuilder.Build(diff, 0, selected);
+        await new IndexOps(repo.Runner).ApplyPatchToIndexAsync(repo.RepoPath, patch);
+
+        var staged = repo.Run("show", ":file.txt").StandardOutput;
+        Assert.Contains("new2\r\n", staged);
+        Assert.DoesNotContain("new1", staged);
+        Assert.DoesNotContain("new3", staged);
+    }
+
+    [Fact]
+    public async Task SuppressBlankEmpty_StagesHunkWithBlankContextLine()
+    {
+        using var repo = new TempRepo();
+        repo.Run("config", "--local", "core.autocrlf", "false");
+        repo.Run("config", "--local", "diff.suppressBlankEmpty", "true");
+        repo.WriteFile("file.txt", "a\n\nb\n");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "a\n\nb\nc\n");
+
+        var parser = new DiffParser(repo.Runner);
+        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath)).Single();
+        var hunk = diff.Hunks.Single();
+        Assert.Contains(hunk.Lines, line => line.Kind == DiffLineKind.Context && line.Text.Length == 0);
+        var patch = PatchBuilder.BuildHunk(diff, 0);
+        await new IndexOps(repo.Runner).ApplyPatchToIndexAsync(repo.RepoPath, patch);
+
+        var staged = repo.Run("show", ":file.txt").StandardOutput;
+        Assert.Equal("a\n\nb\nc\n", staged);
+    }
 }
