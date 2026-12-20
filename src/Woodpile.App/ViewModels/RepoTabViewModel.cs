@@ -378,6 +378,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
     public event Action? StatusApplied;
 
+    public event Action? SidebarFilterApplied;
+
     public bool IsApplyingStatus { get; private set; }
 
     private bool _reloadWorkingDiffAfterStatus;
@@ -3638,6 +3640,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         RemotesCount = filteredRemoteRefs.Count;
         TagsHeader = $"TAGS ({filteredTags.Count})";
         TagsCount = filteredTags.Count;
+        SidebarFilterApplied?.Invoke();
     }
 
     private static List<(string Label, string Name, int Depth, string GroupPath)> BuildTree(
@@ -4359,12 +4362,51 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             Add(worktree.HeadSha, new RefBadge($"wt · {label}", RefBadgeKind.Worktree));
         }
 
+        var currentUpstream = refs
+            .FirstOrDefault(reference => reference.Kind == RefKind.LocalBranch
+                && (reference.IsCurrent || string.Equals(reference.Name, currentBranch, StringComparison.Ordinal)))
+            ?.Upstream;
+        int LabelPriority(RefBadge badge)
+        {
+            if (badge.Kind == RefBadgeKind.Head)
+            {
+                return 0;
+            }
+
+            if (badge.Kind == RefBadgeKind.RemoteBranch
+                && !string.IsNullOrEmpty(currentUpstream)
+                && string.Equals(badge.Text, currentUpstream, StringComparison.Ordinal))
+            {
+                return 1;
+            }
+
+            if (badge.Kind == RefBadgeKind.LocalBranch
+                && (string.Equals(badge.Text, "main", StringComparison.Ordinal)
+                    || string.Equals(badge.Text, "master", StringComparison.Ordinal)))
+            {
+                return 2;
+            }
+
+            if (badge.Kind == RefBadgeKind.Tag)
+            {
+                return 3;
+            }
+
+            return badge.Kind switch
+            {
+                RefBadgeKind.LocalBranch => 4,
+                RefBadgeKind.RemoteBranch => 5,
+                RefBadgeKind.Worktree => 6,
+                _ => 7,
+            };
+        }
+
         const int maxVisibleLabels = 3;
         var result = new Dictionary<string, IReadOnlyList<RefBadge>>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in map)
         {
             var badges = pair.Value
-                .OrderBy(badge => (int)badge.Kind)
+                .OrderBy(LabelPriority)
                 .ThenBy(badge => badge.Text, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
             if (badges.Length <= maxVisibleLabels)

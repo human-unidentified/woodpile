@@ -214,6 +214,7 @@ public sealed partial class MainWindow : Window
         {
             _historySelectionTab.PropertyChanged -= OnActiveTabPropertyChanged;
             _historySelectionTab.StatusApplied -= OnActiveTabStatusApplied;
+            _historySelectionTab.SidebarFilterApplied -= OnActiveTabSidebarFilterApplied;
         }
 
         _historySelectionTab = tab;
@@ -221,6 +222,7 @@ public sealed partial class MainWindow : Window
         {
             tab.PropertyChanged += OnActiveTabPropertyChanged;
             tab.StatusApplied += OnActiveTabStatusApplied;
+            tab.SidebarFilterApplied += OnActiveTabSidebarFilterApplied;
             ApplyGraphColumnWidth(tab);
         }
 
@@ -234,6 +236,21 @@ public sealed partial class MainWindow : Window
         {
             RestoreChangeSelection(tab);
         }
+    }
+
+    private void OnActiveTabSidebarFilterApplied()
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            foreach (var list in new[] { LocalBranchesList, RemoteBranchesList, TagsList })
+            {
+                var scrollViewer = list.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+                if (scrollViewer is not null && scrollViewer.Offset.Y != 0)
+                {
+                    scrollViewer.Offset = new Vector(scrollViewer.Offset.X, 0);
+                }
+            }
+        });
     }
 
     private void RestoreChangeSelection(RepoTabViewModel tab)
@@ -1547,6 +1564,20 @@ public sealed partial class MainWindow : Window
                 await tab.SearchFilesViaGitAsync();
             }
         }, "Search files");
+    }
+
+    private void OnSidebarFilterKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && sender is TextBox box)
+        {
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+            {
+                tab.SidebarFilter = string.Empty;
+            }
+
+            box.Text = string.Empty;
+            e.Handled = true;
+        }
     }
 
     private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
@@ -4728,36 +4759,19 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        var merged = await new WorktreeOps(tab.Session.Runner).IsBranchMergedAsync(tab.RepoPath, branch.Name, "HEAD");
         var confirm = await new ConfirmDialog(
-            "Delete branch",
-            $"Delete branch \"{branch.Name}\"?",
-            "Delete branch",
+            merged ? "Delete branch" : "Force delete branch",
+            merged ? $"Delete branch \"{branch.Name}\"?" : $"Branch '{branch.Name}' is not fully merged. Delete it anyway?",
+            merged ? "Delete branch" : "Force delete",
             dangerous: true).ShowDialog<bool>(this);
         if (!confirm)
         {
             return;
         }
 
-        await ExecuteCommandAsync(tab, "Delete", async (output, token) =>
-        {
-            var error = await tab.DeleteBranchAsync(branch.Name, false, output, token);
-            if (!string.IsNullOrEmpty(error) && error.Contains("not fully merged", StringComparison.OrdinalIgnoreCase))
-            {
-                var force = await new ConfirmDialog(
-                    "Force delete branch?",
-                    $"Branch '{branch.Name}' is not fully merged. Delete it anyway?",
-                    "Force delete",
-                    dangerous: true).ShowDialog<bool>(this);
-                if (force)
-                {
-                    return await tab.DeleteBranchAsync(branch.Name, force: true, output, token);
-                }
-
-                return null;
-            }
-
-            return error;
-        });
+        await ExecuteCommandAsync(tab, merged ? "Delete" : "Force delete", (output, token) =>
+            tab.DeleteBranchAsync(branch.Name, !merged, output, token));
     }
 
     private async Task TrackBranchFromPromptAsync(
@@ -6312,6 +6326,16 @@ public sealed partial class MainWindow : Window
             flyout.Items.Add(menuItem);
         }
 
+        flyout.Items.Add(new MenuItem
+        {
+            Header = new TextBlock
+            {
+                Text = tagName,
+                FontFamily = new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"),
+            },
+            IsEnabled = false,
+        });
+        flyout.Items.Add(new Separator());
         AddAction("Checkout (detached HEAD)", () => CheckoutTagDetachedAsync(tab, tagName, item.Sha));
         AddAction(
             "New branch from tag...",

@@ -887,7 +887,8 @@
                                          Margin="8,0,8,6"
                                          FontSize="{DynamicResource UiFont12}"
                                          PlaceholderText="Filter branches, tags..."
-                                         Text="{Binding ActiveTab.SidebarFilter, Mode=TwoWay}" />
+                                         Text="{Binding ActiveTab.SidebarFilter, Mode=TwoWay}"
+                                         KeyDown="OnSidebarFilterKeyDown" />
                                 <Button Grid.Row="2"
                                         Classes="flat"
                                         Click="OnSidebarSectionClick"
@@ -1418,11 +1419,19 @@
                                             <Button Classes="it"
                                                     Click="OnStashClick"
                                                     ContextRequested="OnStashContextRequested"
-                                                    HorizontalContentAlignment="Left"
+                                                    HorizontalContentAlignment="Stretch"
                                                     Padding="32,4"
+                                                    ToolTip.Tip="{Binding Display}"
                                                     FontSize="{DynamicResource UiFont12}">
-                                                <TextBlock Text="{Binding Display}"
-                                                           TextTrimming="CharacterEllipsis" />
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <TextBlock Grid.Column="0"
+                                                               Text="{Binding Message}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding RefName}"
+                                                               Classes="muted"
+                                                               VerticalAlignment="Center" />
+                                                </Grid>
                                             </Button>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
