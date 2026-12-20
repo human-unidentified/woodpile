@@ -3625,7 +3625,7 @@ public sealed partial class MainWindow : Window
         var viewModel = DataContext as MainWindowViewModel;
         progress.ShowOutput = viewModel?.ShowFullOutput ?? false;
         progress.Begin(title, detail ?? string.Empty);
-        string? error;
+        string? error = null;
         try
         {
             error = await action(progress.Append, progress.Cancellation.Token);
@@ -3643,8 +3643,11 @@ public sealed partial class MainWindow : Window
             (Application.Current as App)?.LogCritical(title, exception);
             error = exception.Message;
         }
+        finally
+        {
+            progress.Complete(error);
+        }
 
-        progress.Complete(error);
         if (string.IsNullOrEmpty(error) && !progress.ShowOutput)
         {
             progress.Dismiss();
@@ -5079,66 +5082,77 @@ public sealed partial class MainWindow : Window
         var token = progress.Cancellation.Token;
         var warnings = new List<string>();
         string? error = null;
-        for (var i = 0; i < steps.Count; i++)
+        string? finalError = null;
+        try
         {
-            var step = steps[i];
-            if (token.IsCancellationRequested)
+            for (var i = 0; i < steps.Count; i++)
             {
-                if (created)
+                var step = steps[i];
+                if (token.IsCancellationRequested)
                 {
-                    warnings.Add("Cancelled: worktree was created, remaining steps were skipped.");
-                }
-                else
-                {
-                    error = "Operation cancelled.";
+                    if (created)
+                    {
+                        warnings.Add("Cancelled: worktree was created, remaining steps were skipped.");
+                    }
+                    else
+                    {
+                        error = "Operation cancelled.";
+                    }
+
+                    break;
                 }
 
-                break;
-            }
-
-            progress.SetStep(i + 1, steps.Count, step.Label);
-            try
-            {
-                await step.Execute(token);
-            }
-            catch (OperationCanceledException)
-            {
-                if (created)
+                progress.SetStep(i + 1, steps.Count, step.Label);
+                try
                 {
-                    warnings.Add("Cancelled: worktree was created, remaining steps were skipped.");
+                    await step.Execute(token);
                 }
-                else
+                catch (OperationCanceledException)
                 {
-                    error = "Operation cancelled.";
-                }
+                    if (created)
+                    {
+                        warnings.Add("Cancelled: worktree was created, remaining steps were skipped.");
+                    }
+                    else
+                    {
+                        error = "Operation cancelled.";
+                    }
 
-                break;
-            }
-            catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
-            {
-                var message = FormatError(exception);
-                if (created && step.Optional)
+                    break;
+                }
+                catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
                 {
-                    warnings.Add($"{step.Label} failed: {message}");
-                    progress.Append($"{message}\n");
-                    continue;
-                }
+                    var message = FormatError(exception);
+                    if (created && step.Optional)
+                    {
+                        warnings.Add($"{step.Label} failed: {message}");
+                        progress.Append($"{message}\n");
+                        continue;
+                    }
 
-                error = message;
-                break;
+                    error = message;
+                    break;
+                }
             }
         }
-
-        string? finalError = error;
-        if (finalError is null && warnings.Count > 0)
+        catch (Exception exception)
         {
-            finalError = string.Join(Environment.NewLine, warnings);
+            (Application.Current as App)?.LogCritical("Create worktree", exception);
+            error ??= exception.Message;
         }
-
-        progress.Complete(finalError);
-        if (string.IsNullOrEmpty(finalError) && !progress.ShowOutput)
+        finally
         {
-            progress.Dismiss();
+            finalError = error;
+            if (finalError is null && warnings.Count > 0)
+            {
+                finalError = string.Join(Environment.NewLine, warnings);
+            }
+
+            progress.Complete(finalError);
+            if (string.IsNullOrEmpty(finalError) && !progress.ShowOutput)
+            {
+                progress.Dismiss();
+            }
         }
 
         if (!created)
