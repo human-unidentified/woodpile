@@ -2,14 +2,16 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-20
+
+### Added
+- Changes workspace with staging and discarding by file, hunk or line, commit and amend, stashes, tags and submodule changes.
+- Expanded history tools: text and file-path search, file history, commit comparison, and reword/fixup/drop with automatic backups.
+- Improved diff views: inline and side-by-side modes, merge-commit and conflict diffs, and preserved file history across renames.
+- More flexible interface: light/dark themes and accent color, font settings, sidebar modes, layouts, keyboard shortcuts, command log and repository health checks.
+
 ### Fixed
-- Ask for confirmation before a force push or aborting a merge or rebase, and keep Cancel as the default button in dangerous dialogs.
-- Keep the progress sheet and workspace overlays hidden when no repository tab is open.
-- Keep expanded sidebar lists visible with at least four rows and scroll the whole sidebar when sections do not fit.
-- Fix the layout exception when switching sidebar modes and keep the Auto-hide sidebar opening on left-edge hover.
-- Keep child commits above their parents in history even when another ref points at an older ancestor.
-- Hide stash and backup-ref commits from `All branches` history while keeping the current detached HEAD commit visible.
-- In `Current branch`, show only `HEAD` and its upstream, then select and scroll to the `HEAD` commit.
+- Safer and more reliable Git operations, including dangerous-action confirmations, force-push checks, stash verification, history ordering and scope, and numerous worktree, sidebar and dialog fixes.
 
 ## [0.1.1] - 2026-12-18
 
