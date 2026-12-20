@@ -655,7 +655,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return new Settings.RepositorySettings();
         }
 
-        var key = _repositorySettings.Keys.FirstOrDefault(existing => PathsEqual(existing, repoPath));
+        var key = FindRepositorySettingsKey(GetRepositorySettingsKey(repoPath));
         return key is not null ? _repositorySettings[key] : new Settings.RepositorySettings();
     }
 
@@ -681,7 +681,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public void ClearRepositoryHistoryGraphWidth(string repoPath)
     {
-        var key = _repositorySettings.Keys.FirstOrDefault(existing => PathsEqual(existing, repoPath));
+        var key = FindRepositorySettingsKey(GetRepositorySettingsKey(repoPath));
         if (key is null || _repositorySettings[key].HistoryGraphWidth <= 0)
         {
             return;
@@ -696,13 +696,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private Settings.RepositorySettings GetOrCreateRepositorySettings(string repoPath)
     {
-        var fullPath = TryGetFullPath(repoPath);
-        var key = _repositorySettings.Keys.FirstOrDefault(existing => PathsEqual(existing, fullPath));
-        if (key is null)
-        {
-            key = fullPath;
-        }
-
+        var repositoryKey = GetRepositorySettingsKey(repoPath);
+        var key = FindRepositorySettingsKey(repositoryKey) ?? repositoryKey;
         if (!_repositorySettings.TryGetValue(key, out var repository))
         {
             repository = new Settings.RepositorySettings();
@@ -711,6 +706,32 @@ public partial class MainWindowViewModel : ViewModelBase
 
         return repository;
     }
+
+    // Main repositories and their worktrees share settings under the main folder path.
+    private string GetRepositorySettingsKey(string repoPath)
+    {
+        var fullPath = TryGetFullPath(repoPath);
+        var tab = Tabs.FirstOrDefault(tab => PathsEqual(tab.RepoPath, fullPath));
+        return tab is not null ? GetRepositorySettingsKey(tab.Session) : fullPath;
+    }
+
+    private static string GetRepositorySettingsKey(RepoSession session)
+    {
+        var commonDir = TryGetFullPath(session.CommonDir)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.Equals(
+                Path.GetFileName(commonDir),
+                ".git",
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        {
+            return Path.GetDirectoryName(commonDir) ?? commonDir;
+        }
+
+        return TryGetFullPath(session.RepoPath);
+    }
+
+    private string? FindRepositorySettingsKey(string key) =>
+        _repositorySettings.Keys.FirstOrDefault(existing => PathsEqual(existing, key));
 
     private void UpdateRepositorySettings(
         string repoPath,
@@ -854,7 +875,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 ? runner
                 : new GitRunner(runner.ExecutablePath, new TabGitLog(_fileLog, string.IsNullOrEmpty(tabFolder) ? fullPath : tabFolder));
             var session = await RepoSession.OpenAsync(tabRunner, fullPath, mutatingGateFactory: GetOrCreateMutatingGate);
-            var repository = GetRepositorySettings(fullPath);
+            var repository = GetRepositorySettings(GetRepositorySettingsKey(session));
             var graphWidth = repository.HistoryGraphWidth > 0
                 ? Math.Max(60, repository.HistoryGraphWidth)
                 : HistoryGraphColumnWidth;
