@@ -5494,8 +5494,16 @@ public sealed partial class MainWindow : Window
                 }
             }
         }
-        catch (GitException)
+        catch (GitException exception)
         {
+            await new ErrorDialog("Undo history edit", FormatError(exception)).ShowDialog(this);
+            return;
+        }
+        catch (Exception exception)
+        {
+            (Application.Current as App)?.LogCritical("Undo history edit", exception);
+            await new ErrorDialog("Undo history edit", FormatError(exception)).ShowDialog(this);
+            return;
         }
 
         await ExecuteCommandAsync(tab, "Undo history edit", (output, token) => tab.UndoRewriteAsync(result.Backup.RefName, output, token));
