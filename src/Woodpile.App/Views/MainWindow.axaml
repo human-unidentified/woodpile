@@ -2189,26 +2189,6 @@
                                     </Border>
                                     <Grid Grid.Row="1"
                                           IsVisible="{Binding ActiveTab.HasWorkingDiffHunks}">
-                                        <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                                                      MaxHeight="70"
-                                                      Margin="10,6,10,4"
-                                                      IsVisible="{Binding IsWorkingDiffHunksMode}">
-                                            <ItemsControl ItemsSource="{Binding ActiveTab.WorkingDiffHunks}">
-                                                <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate>
-                                                        <WrapPanel />
-                                                    </ItemsPanelTemplate>
-                                                </ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:HunkItem">
-                                                        <StackPanel Orientation="Horizontal" Margin="0,0,6,4" Spacing="2">
-                                                            <Button Classes="outline" Content="{Binding Label}" Click="OnStageHunkClick" />
-                                                            <Button Classes="outline" Content="Discard hunk" Click="OnDiscardHunkClick" />
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </ScrollViewer>
                                         <StackPanel Margin="10,6,10,4"
                                                     Spacing="4"
                                                     IsVisible="{Binding IsWorkingDiffLinesMode}">
@@ -2234,6 +2214,10 @@
                                     </Grid>
                                     <controls:DiffViewControl Grid.Row="2"
                                                                Lines="{Binding ActiveTab.ChangesDiffLines}"
+                                                               Hunks="{Binding ActiveTab.WorkingDiffHunks}"
+                                                               ShowHunkButtons="{Binding IsWorkingDiffHunksMode}"
+                                                               StageHunkRequested="OnStageHunkRequested"
+                                                               DiscardHunkRequested="OnDiscardHunkRequested"
                                                                DiffTypeface="{Binding DiffTypefaceValue}"
                                                                DiffFontSize="{Binding DiffFontSelection.Size}" />
                                 </Grid>

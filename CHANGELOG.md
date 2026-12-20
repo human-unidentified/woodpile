@@ -6,6 +6,7 @@
 - Woodpile now requires Git 2.32 or later and checks the Git version at startup, in Settings and in the `status` command; startup offers to choose another Git executable if the found one is too old.
 
 ### Fixed
+- Hunk stage and discard buttons are drawn in each hunk header, so every hunk is reachable even when the file has many hunks.
 - A failed stage, unstage or discard refreshes the file list, so check boxes match the new staged state.
 - The progress sheet handles carriage-return progress updates without growing past its line limit, keeps the log scrolled to the end, and returns focus to the workspace when it closes.
 - Empty diff lines use the same height as other lines, so line numbers are no longer clipped.
