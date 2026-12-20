@@ -1,10 +1,7 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
-  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -12,7 +9,6 @@ concurrency:
 
 jobs:
   build-windows:
-    if: github.event_name == 'pull_request'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,27 +23,3 @@ jobs:
 
       - name: Test
         run: dotnet test tests/Woodpile.Core.Tests/Woodpile.Core.Tests.csproj -c Release --nologo
-
-  publish-windows:
-    if: github.event_name != 'pull_request'
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Publish Native AOT (win-x64)
-        run: dotnet publish src/Woodpile.App/Woodpile.App.csproj -c Release -r win-x64 -o publish --nologo
-
-      - name: Test
-        run: dotnet test tests/Woodpile.Core.Tests/Woodpile.Core.Tests.csproj -c Release --nologo
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Woodpile-win-x64
-          path: publish/
-          if-no-files-found: error
