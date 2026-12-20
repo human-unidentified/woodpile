@@ -102,7 +102,7 @@ public sealed class RewriteOpsTests
         repo.WriteFile("file.txt", "two\n");
         repo.Commit("Second");
         var backups = await operations.ListBackupsAsync(repo.RepoPath);
-        Assert.Contains(backups, item => item.RefName == backup.RefName && item.Branch == "feature-demo");
+        Assert.Contains(backups, item => item.RefName == backup.RefName && item.Branch == "feature/demo");
 
         await operations.UndoBackupAsync(repo.RepoPath, backup.RefName);
         Assert.Equal(originalHead, Head(repo));

@@ -11,6 +11,9 @@ public sealed class RewriteOps
 {
     public const string BackupPrefix = "refs/woodpile/backup/";
 
+    private const string BackupMessagePrefix = "woodpile backup of refs/heads/";
+    private const string DetachedBranch = "detached";
+
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
     private readonly GitRunner _runner;
@@ -284,23 +287,11 @@ public sealed class RewriteOps
             cancellationToken).ConfigureAwait(false);
         var subject = subjectResult.StandardOutput.Trim();
 
-        var branch = branchName;
-        if (string.IsNullOrWhiteSpace(branch))
-        {
-            var symbolic = await _runner.RunAsync(
-                repoPath,
-                ["symbolic-ref", "--short", "-q", "HEAD"],
-                new GitOptions { BackgroundRead = true, ThrowOnError = false },
-                cancellationToken).ConfigureAwait(false);
-            branch = symbolic.ExitCode == 0 ? symbolic.StandardOutput.Trim() : "detached";
-        }
+        var branch = string.IsNullOrWhiteSpace(branchName)
+            ? await ReadCurrentBranchAsync(repoPath, cancellationToken).ConfigureAwait(false)
+            : branchName;
 
-        if (string.IsNullOrWhiteSpace(branch))
-        {
-            branch = "detached";
-        }
-
-        var safeBranch = branch.Replace('/', '-').Replace('\\', '-');
+        var safeBranch = SanitizeBranch(branch);
         var now = DateTimeOffset.Now;
         var timestamp = now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         var baseRef = $"{BackupPrefix}{timestamp}-{safeBranch}";
@@ -314,7 +305,7 @@ public sealed class RewriteOps
 
         await _runner.RunAsync(
             repoPath,
-            ["update-ref", refName, headSha],
+            ["update-ref", "--create-reflog", "-m", $"{BackupMessagePrefix}{branch}", refName, headSha],
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return new RewriteBackup(refName, headSha, now, branch, subject);
     }
@@ -340,7 +331,7 @@ public sealed class RewriteOps
             new GitOptions { BackgroundRead = true },
             cancellationToken).ConfigureAwait(false);
 
-        var backups = new List<RewriteBackup>();
+        var entries = new List<(string RefName, string Sha, string Subject)>();
         foreach (var rawLine in result.StandardOutput.Split('\n'))
         {
             var line = rawLine.TrimEnd('\r');
@@ -355,12 +346,16 @@ public sealed class RewriteOps
                 continue;
             }
 
-            var refName = fields[0];
-            var sha = fields[1];
-            var subject = fields[2];
-            ParseBackupName(refName, DateTimeOffset.Now, out var createdAt, out var branch);
-            backups.Add(new RewriteBackup(refName, sha, createdAt, branch, subject));
+            entries.Add((fields[0], fields[1], fields[2]));
         }
+
+        var backups = await Task.WhenAll(entries.Select(async entry =>
+        {
+            ParseBackupName(entry.RefName, DateTimeOffset.Now, out var createdAt, out var fallbackBranch);
+            var branch = await ReadBackupBranchAsync(repoPath, entry.RefName, cancellationToken).ConfigureAwait(false)
+                ?? fallbackBranch;
+            return new RewriteBackup(entry.RefName, entry.Sha, createdAt, branch, entry.Subject);
+        })).ConfigureAwait(false);
 
         return backups
             .OrderByDescending(backup => backup.CreatedAt)
@@ -375,12 +370,72 @@ public sealed class RewriteOps
         Action<string>? onOutput = null)
     {
         EnsureBackupRef(backupRef);
+        var currentBranch = await ReadCurrentBranchAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        var backupBranch = await ReadBackupBranchAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
+        if (backupBranch is null)
+        {
+            ParseBackupName(backupRef, DateTimeOffset.Now, out _, out var legacyBranch);
+            if (!string.Equals(SanitizeBranch(currentBranch), legacyBranch, StringComparison.Ordinal))
+            {
+                throw BranchMismatch(legacyBranch);
+            }
+        }
+        else if (!string.Equals(backupBranch, currentBranch, StringComparison.Ordinal))
+        {
+            throw BranchMismatch(backupBranch);
+        }
+
+        await CreateBackupAsync(repoPath, null, cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(
             repoPath,
             ["reset", "--hard", backupRef],
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
+
+    private static InvalidOperationException BranchMismatch(string branch) =>
+        new($"This backup belongs to branch {branch}. Checkout {branch} first.");
+
+    private async Task<string> ReadCurrentBranchAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        var symbolic = await _runner.RunAsync(
+            repoPath,
+            ["symbolic-ref", "--short", "-q", "HEAD"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken).ConfigureAwait(false);
+        if (symbolic.ExitCode != 0)
+        {
+            return DetachedBranch;
+        }
+
+        var branch = symbolic.StandardOutput.Trim();
+        return string.IsNullOrWhiteSpace(branch) ? DetachedBranch : branch;
+    }
+
+    private async Task<string?> ReadBackupBranchAsync(
+        string repoPath,
+        string backupRef,
+        CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["log", "-g", "-1", "--format=%gs", backupRef],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+        {
+            return null;
+        }
+
+        var message = result.StandardOutput.Trim();
+        return message.StartsWith(BackupMessagePrefix, StringComparison.Ordinal)
+            && message.Length > BackupMessagePrefix.Length
+            ? message[BackupMessagePrefix.Length..]
+            : null;
+    }
+
+    private static string SanitizeBranch(string branch) =>
+        branch.Replace('/', '-').Replace('\\', '-');
 
     public async Task DeleteBackupAsync(
         string repoPath,
