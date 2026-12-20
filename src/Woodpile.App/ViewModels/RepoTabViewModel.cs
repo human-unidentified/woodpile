@@ -3234,11 +3234,12 @@ public partial class RepoTabViewModel : ViewModelBase
         try
         {
             var entries = new List<FileHistoryEntry>();
-            await foreach (var commit in new FileHistoryOps(Session.Runner)
+            await foreach (var item in new FileHistoryOps(Session.Runner)
                                .ReadHistoryAsync(RepoPath, path, token)
                                .ConfigureAwait(false))
             {
                 token.ThrowIfCancellationRequested();
+                var commit = item.Commit;
                 var shortSha = commit.Sha.Length > 7 ? commit.Sha[..7] : commit.Sha;
                 entries.Add(new FileHistoryEntry(
                     commit.Sha,
@@ -3246,7 +3247,8 @@ public partial class RepoTabViewModel : ViewModelBase
                     commit.Subject,
                     commit.AuthorName,
                     RelativeDateFormatter.Format(commit.AuthorDate, DateTimeOffset.Now),
-                    commit.AuthorDate));
+                    commit.AuthorDate,
+                    item.Path));
             }
 
             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -3319,13 +3321,15 @@ public partial class RepoTabViewModel : ViewModelBase
             {
                 var entry = selected[0];
                 header = $"{entry.ShortSha}  {entry.Subject}";
-                files = await operations.ReadCommitDiffAsync(RepoPath, entry.Sha, _fileHistoryPath, token);
+                files = await operations.ReadCommitDiffAsync(RepoPath, entry.Sha, entry.Path, token);
             }
             else
             {
-                var ordered = selected.OrderBy(entry => entry.Date).ToList();
+                var ordered = selected
+                    .OrderByDescending(entry => FileHistoryEntries.IndexOf(entry))
+                    .ToList();
                 header = $"{ordered[0].ShortSha} → {ordered[1].ShortSha}";
-                files = await operations.ReadComparisonDiffAsync(RepoPath, ordered[0].Sha, ordered[1].Sha, _fileHistoryPath, token);
+                files = await operations.ReadComparisonDiffAsync(RepoPath, ordered[0].Sha, ordered[1].Sha, ordered[1].Path, token);
             }
 
             token.ThrowIfCancellationRequested();

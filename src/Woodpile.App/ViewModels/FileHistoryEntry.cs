@@ -6,7 +6,8 @@ public sealed record FileHistoryEntry(
     string Subject,
     string Author,
     string DateText,
-    DateTimeOffset Date)
+    DateTimeOffset Date,
+    string Path)
 {
     public string Label => $"{ShortSha}  {Subject}";
 
