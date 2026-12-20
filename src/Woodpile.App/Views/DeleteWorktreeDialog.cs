@@ -14,8 +14,9 @@ public sealed class DeleteWorktreeDialog : DialogBase
         bool branchMerged,
         string baseBranch,
         bool isLocked = false)
-        : base("Delete worktree", DialogSize.Medium, path)
+        : base("Delete worktree", DialogSize.Small)
     {
+        SetContext("Path", path);
         var dirty = changesCount > 0;
         var forceBox = new CheckBox
         {
@@ -51,7 +52,9 @@ public sealed class DeleteWorktreeDialog : DialogBase
                 new TextBlock
                 {
                     Text = $"Delete worktree '{name}'?",
+                    FontSize = ResourceDouble("UiFont13", 13),
                     FontWeight = FontWeight.SemiBold,
+                    TextWrapping = TextWrapping.Wrap,
                 },
                 new TextBlock
                 {

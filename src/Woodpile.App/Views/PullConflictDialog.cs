@@ -7,7 +7,7 @@ namespace Woodpile.App.Views;
 public sealed class PullConflictDialog : DialogBase
 {
     public PullConflictDialog(string message)
-        : base("Pull", DialogSize.Medium)
+        : base("Pull", DialogSize.Small)
     {
         SetBody(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
         AddCancelButton("Cancel", () => Close(null));
