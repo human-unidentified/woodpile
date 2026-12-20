@@ -2184,6 +2184,22 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
     }
 
+    public async Task<string?> ResolveRemoteAsync(
+        string? preferredRemote = null,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await new RemoteOps(Session.Runner)
+                .ResolveRemoteAsync(RepoPath, preferredRemote, Upstream, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (GitException)
+        {
+            return null;
+        }
+    }
+
     public async Task<IReadOnlyList<string>> ListRemoteHeadsAsync(
         string remote,
         CancellationToken cancellationToken = default)
@@ -2240,11 +2256,34 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     public Task<string?> PullAsync(PullStrategy strategy, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullAsync(RepoPath, strategy, token, onOutput), cancellationToken);
 
-    public Task<string?> PushAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PushAsync(RepoPath, BranchName, Upstream, token, onOutput), cancellationToken);
+    public Task<string?> PushAsync(
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default,
+        string? preferredRemote = null) =>
+        ExecuteAndRefreshAsync(
+            token => new RemoteOps(Session.Runner).PushAsync(
+                RepoPath,
+                BranchName,
+                Upstream,
+                token,
+                onOutput,
+                preferredRemote),
+            cancellationToken);
 
-    public Task<string?> PushBranchAsync(string branchName, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PushAsync(RepoPath, branchName, upstream: null, cancellationToken: token, onOutput: onOutput), cancellationToken);
+    public Task<string?> PushBranchAsync(
+        string branchName,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default,
+        string? preferredRemote = null) =>
+        ExecuteAndRefreshAsync(
+            token => new RemoteOps(Session.Runner).PushAsync(
+                RepoPath,
+                branchName,
+                upstream: null,
+                cancellationToken: token,
+                onOutput: onOutput,
+                preferredRemote: preferredRemote),
+            cancellationToken);
 
     public Task<string?> MergeBranchAsync(string branchName, bool noFastForward = false, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(async token =>
