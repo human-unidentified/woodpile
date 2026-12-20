@@ -3536,8 +3536,7 @@ public sealed partial class MainWindow : Window
                 defaultRemoteBranch,
                 defaultRemote,
                 viewModel.PushTrack,
-                viewModel.PushAllTags,
-                viewModel.PushForce);
+                viewModel.PushAllTags);
             var result = await dialog.ShowDialog<PushDialogResult?>(this);
             if (result is null)
             {
@@ -3550,10 +3549,22 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
+            if (result.ForcePush)
+            {
+                var confirm = await new ConfirmDialog(
+                    "Force push",
+                    $"Force push '{result.LocalBranch}' to '{result.Remote}'? Commits on the remote that you do not have locally are lost.",
+                    "Force push",
+                    dangerous: true).ShowDialog<bool>(this);
+                if (!confirm)
+                {
+                    return;
+                }
+            }
+
             viewModel.PushRemote = result.Remote;
             viewModel.PushTrack = result.Track;
             viewModel.PushAllTags = result.PushAllTags;
-            viewModel.PushForce = result.ForcePush;
             viewModel.PersistPreferences();
             var options = new PushOptions(
                 result.Remote,
@@ -3591,6 +3602,16 @@ public sealed partial class MainWindow : Window
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
+                var confirm = await new ConfirmDialog(
+                    "Abort operation",
+                    "Abort the merge? Resolved conflicts and staged changes of this operation are lost.",
+                    "Abort",
+                    dangerous: true).ShowDialog<bool>(this);
+                if (!confirm)
+                {
+                    return;
+                }
+
                 await ExecuteCommandAsync(tab, "Abort", (output, token) => tab.AbortOperationAsync(output, token));
             }
         }, "Abort operation");

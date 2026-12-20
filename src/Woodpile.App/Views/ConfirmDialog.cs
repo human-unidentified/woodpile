@@ -14,10 +14,16 @@ public sealed class ConfirmDialog : DialogBase
         CanResize = false;
 
         SetBody(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
-        AddButton("Cancel", () => Close(false), DialogButtonKind.Outline, isCancel: true);
+        var cancelButton = AddButton(
+            "Cancel",
+            () => Close(false),
+            DialogButtonKind.Outline,
+            isDefault: dangerous,
+            isCancel: true);
         if (dangerous)
         {
-            AddDangerButton(confirmText, () => Close(true), isDefault: true);
+            AddDangerButton(confirmText, () => Close(true));
+            Opened += (_, _) => cancelButton.Focus();
         }
         else
         {

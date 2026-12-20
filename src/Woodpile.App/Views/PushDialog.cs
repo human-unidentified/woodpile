@@ -14,8 +14,7 @@ public sealed class PushDialog : DialogBase
         string remoteBranch,
         string selectedRemote,
         bool track,
-        bool pushAllTags,
-        bool forcePush)
+        bool pushAllTags)
         : base($"Push : {repoTitle}")
     {
         Width = 860;
@@ -46,7 +45,7 @@ public sealed class PushDialog : DialogBase
         selectAllCheck.IsCheckedChanged += (_, _) => pushCheck.IsChecked = selectAllCheck.IsChecked == true;
 
         var allTagsCheck = new CheckBox { Content = "Push all tags", IsChecked = pushAllTags };
-        var forceCheck = new CheckBox { Content = "Force Push", IsChecked = forcePush };
+        var forceCheck = new CheckBox { Content = "Force Push", IsChecked = false };
 
         var branchesGrid = new Grid
         {

@@ -100,8 +100,8 @@ public abstract class DialogBase : Window
         return button;
     }
 
-    protected Button AddCancelButton(string text = "Cancel", Action? onClick = null) =>
-        AddButton(text, onClick ?? (() => Close()), DialogButtonKind.Outline, isCancel: true);
+    protected Button AddCancelButton(string text = "Cancel", Action? onClick = null, bool isDefault = false) =>
+        AddButton(text, onClick ?? (() => Close()), DialogButtonKind.Outline, isDefault, isCancel: true);
 
     protected Button AddPrimaryButton(
         string text,

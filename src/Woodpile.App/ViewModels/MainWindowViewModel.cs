@@ -197,8 +197,6 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool PushAllTags { get; set; }
 
-    public bool PushForce { get; set; }
-
     public bool ShowFullOutput { get; set; }
 
     public int WorktreeActiveThresholdMinutes { get; private set; } = 10;
@@ -516,7 +514,6 @@ public partial class MainWindowViewModel : ViewModelBase
             PushRemote = settings.Push.Remote;
             PushTrack = settings.Push.Track;
             PushAllTags = settings.Push.AllTags;
-            PushForce = settings.Push.Force;
             ShowFullOutput = settings.Ui.ShowFullOutput;
             WorktreeActiveThresholdMinutes = settings.Worktree.ActiveThresholdMinutes is > 0 and <= 1440
                 ? settings.Worktree.ActiveThresholdMinutes
@@ -1318,7 +1315,6 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Push.Remote = PushRemote;
             settings.Push.Track = PushTrack;
             settings.Push.AllTags = PushAllTags;
-            settings.Push.Force = PushForce;
             settings.Worktree ??= new();
             settings.Worktree.ActiveThresholdMinutes = WorktreeActiveThresholdMinutes;
             settings.Worktree.PathTemplate = WorktreePathTemplate;
