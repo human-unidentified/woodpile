@@ -196,6 +196,7 @@ public sealed class RewriteOps
                     "rebase",
                     "-i",
                     "--rebase-merges",
+                    "--autostash",
                 };
                 if (isRoot)
                 {
@@ -231,7 +232,10 @@ public sealed class RewriteOps
                 return new RewriteOperationResult(
                     backup,
                     await ReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false),
-                    false);
+                    false)
+                {
+                    AutostashConflictMessage = ReadAutostashConflictMessage(result),
+                };
             }
             finally
             {
@@ -249,6 +253,14 @@ public sealed class RewriteOps
             await DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None).ConfigureAwait(false);
             throw;
         }
+    }
+
+    private static string? ReadAutostashConflictMessage(GitResult result)
+    {
+        // Git exits 0 in this case, so the warning in stderr is the only signal.
+        return result.StandardError.Contains("resulted in conflicts", StringComparison.Ordinal)
+            ? result.StandardError.Trim()
+            : null;
     }
 
     private async Task<string> ReadHeadShaAsync(string repoPath, CancellationToken cancellationToken)

@@ -1387,9 +1387,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
         var repositoryReason = _repoState != RepoState.Clean
             ? "Finish or abort the current merge/rebase before rewriting history."
-            : ChangesCount > 0
-                ? "Commit or stash uncommitted changes before rewriting history."
-                : null;
+            : null;
         CanRewriteSelectedCommit = eligibility.CanRewrite;
         CanExecuteRewriteOperations = eligibility.CanRewrite;
         CanExecuteFixupSelectedCommit = eligibility.CanRewrite && !eligibility.IsRoot;
@@ -1938,18 +1936,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             token => new StashOps(Session.Runner).DropAsync(RepoPath, stashRef, onOutput, expectedSha, cancellationToken: token),
             cancellationToken);
 
-    public Task<string?> StashBeforeRewriteAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(
-            async token =>
-            {
-                await Session.Runner.RunAsync(
-                    RepoPath,
-                    ["stash", "push", "-u", "-m", "Woodpile: before history rewrite"],
-                    cancellationToken: token,
-                    onOutput: onOutput);
-            },
-            cancellationToken);
-
     public Task<string?> RewordCommitAsync(string sha, string message, string executablePath, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteRewriteOperationAsync(token => new RewriteOps(Session.Runner).RewordAsync(RepoPath, sha, message, executablePath, onOutput, cancellationToken: token), cancellationToken);
 
@@ -1964,10 +1950,15 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         CancellationToken cancellationToken)
     {
         LastRewriteResult = null;
+        RewriteOperationResult? result = null;
         var error = await ExecuteAndRefreshAsync(
-            async token => LastRewriteResult = await action(token),
+            async token =>
+            {
+                result = await action(token);
+                LastRewriteResult = result;
+            },
             cancellationToken);
-        return error;
+        return error ?? result?.AutostashConflictMessage;
     }
 
     public async Task PruneOldRewriteBackupsAsync()
