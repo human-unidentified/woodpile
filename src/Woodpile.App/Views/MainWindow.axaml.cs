@@ -826,6 +826,7 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
+            (Application.Current as App)?.LogCritical("Refresh tab info", exception);
         }
     }
 
@@ -2780,8 +2781,9 @@ public sealed partial class MainWindow : Window
             var worktrees = await operations.ListAsync(tab.RepoPath);
             baseBranch = worktrees.FirstOrDefault(worktree => worktree.IsMain)?.Branch;
         }
-        catch (GitException)
+        catch (GitException exception)
         {
+            (Application.Current as App)?.LogCritical("Delete worktree: list worktrees", exception);
         }
 
         if (string.IsNullOrWhiteSpace(baseBranch))
@@ -2799,6 +2801,7 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or DirectoryNotFoundException or System.ComponentModel.Win32Exception)
         {
+            (Application.Current as App)?.LogCritical("Delete worktree: read status", exception);
         }
 
         var result = await new DeleteWorktreeDialog(item.Name, item.Path, changesCount, branch, branchMerged, baseBranch)
@@ -2831,8 +2834,9 @@ public sealed partial class MainWindow : Window
                 var worktrees = await operations.ListAsync(sourceTab.RepoPath, token);
                 mainPath = worktrees.FirstOrDefault(worktree => worktree.IsMain)?.Path ?? sourceTab.RepoPath;
             }
-            catch (GitException)
+            catch (GitException exception)
             {
+                (Application.Current as App)?.LogCritical("Remove worktree: list worktrees", exception);
                 mainPath = sourceTab.RepoPath;
             }
 
@@ -2877,6 +2881,7 @@ public sealed partial class MainWindow : Window
                 }
                 catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
                 {
+                    (Application.Current as App)?.LogCritical("Remove worktree: refresh remaining tabs", exception);
                 }
             }
 
@@ -4210,8 +4215,9 @@ public sealed partial class MainWindow : Window
             var worktrees = await operations.ListAsync(tab.RepoPath);
             mainPath = worktrees.FirstOrDefault(worktree => worktree.IsMain)?.Path ?? tab.RepoPath;
         }
-        catch (GitException)
+        catch (GitException exception)
         {
+            (Application.Current as App)?.LogCritical("Create worktree: list worktrees", exception);
             mainPath = tab.RepoPath;
         }
 
@@ -4408,8 +4414,9 @@ public sealed partial class MainWindow : Window
         {
             await tab.RefreshInfoAsync();
         }
-        catch (GitException)
+        catch (GitException exception)
         {
+            (Application.Current as App)?.LogCritical("Create worktree: refresh tab", exception);
         }
 
         if (finalError is null)

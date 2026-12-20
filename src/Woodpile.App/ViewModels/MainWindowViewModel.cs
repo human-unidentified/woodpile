@@ -1015,6 +1015,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception)
         {
+            (Avalonia.Application.Current as App)?.LogCritical("Refresh tab info", exception);
         }
     }
 
