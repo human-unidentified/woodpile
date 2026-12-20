@@ -70,7 +70,11 @@ public sealed partial class MainWindow : Window
         {
             ApplyPlatformMenuGestures(MainMenu.Items);
         }
+        DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
 
+        OpenFolderPlaceholderButton.Content = OperatingSystem.IsWindows()
+            ? "Open in Explorer"
+            : OperatingSystem.IsMacOS() ? "Open in Finder" : "Open in Files";
         ToolTip.SetTip(BranchButton, Shortcuts.Format("Switch branch or create a new one (Ctrl+Shift+B)"));
         ToolTip.SetTip(SidebarPinButton, Shortcuts.Format("Toggle sidebar pin (Ctrl+B)"));
         WorkspaceGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
@@ -109,6 +113,7 @@ public sealed partial class MainWindow : Window
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         AttachHistorySelectionSync(viewModel.ActiveTab);
         ApplyLoadedSettings(viewModel);
+        UpdateWindowTitle(viewModel);
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -117,7 +122,13 @@ public sealed partial class MainWindow : Window
             && DataContext is MainWindowViewModel viewModel)
         {
             AttachHistorySelectionSync(viewModel.ActiveTab);
+            UpdateWindowTitle(viewModel);
         }
+    }
+
+    private void UpdateWindowTitle(MainWindowViewModel viewModel)
+    {
+        Title = viewModel.ActiveTab is { } tab ? $"{tab.Title} — Woodpile" : "Woodpile";
     }
 
     private void AttachHistorySelectionSync(RepoTabViewModel? tab)
@@ -236,12 +247,12 @@ public sealed partial class MainWindow : Window
 
     private async void OnWindowOpened(object? sender, EventArgs e)
     {
-        Title = $"Woodpile — {Program.StartupWatch.ElapsedMilliseconds} ms";
         if (DataContext is not MainWindowViewModel viewModel)
         {
             return;
         }
 
+        viewModel.LogStartup(Program.StartupWatch.ElapsedMilliseconds);
         viewModel.LoadPreferences();
         ApplyPendingWindowPlacement(viewModel);
         await viewModel.InitializeAsync();
@@ -3614,6 +3625,14 @@ public sealed partial class MainWindow : Window
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
             tab.IsChangesView = false;
+        }
+    }
+
+    private void OnAmendLastCommitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        {
+            tab.Amend = true;
         }
     }
 

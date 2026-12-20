@@ -99,12 +99,15 @@
     </Style>
     <Style Selector="Button.it.selected /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
     </Style>
     <Style Selector="Button.it.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
     </Style>
     <Style Selector="Button.it.selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
     </Style>
 
     <!-- Small outlined button -->
@@ -218,18 +221,22 @@
     <Style Selector="ToggleButton.seg:checked">
         <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="ToggleButton.seg:checked /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
     </Style>
     <Style Selector="ToggleButton.seg:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
     </Style>
     <Style Selector="ToggleButton.seg:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
     </Style>
     <Style Selector="ToggleButton.seg:disabled">
         <Setter Property="Opacity" Value="0.45" />
@@ -351,5 +358,10 @@
     <Style Selector="ListBox.flat ListBoxItem:selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+
+    <Style Selector="TextBox">
+        <Setter Property="SelectionBrush" Value="{DynamicResource WoodpileAccentBrush}" />
+        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource WoodpileAccentForegroundBrush}" />
     </Style>
 </Styles>
