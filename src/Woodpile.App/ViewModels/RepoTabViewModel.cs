@@ -2002,44 +2002,17 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                     return;
                 }
 
-                var fullPath = Path.Combine(RepoPath, change.Path);
-                if (!File.Exists(fullPath))
-                {
-                    ChangesDiffHeader = $"{change.Path} (missing)";
-                    ChangesDiffLines = [];
-                    return;
-                }
+                await LoadPlainTextFileAsync(change.Path, change.Path, DiffLineKind.Added, token);
+                return;
+            }
 
-                var info = new FileInfo(fullPath);
-                if (info.Length > 1024 * 1024)
-                {
-                    ChangesDiffHeader = $"{change.Path} (file larger than 1 MB)";
-                    ChangesDiffLines = [];
-                    return;
-                }
-
-                var bytes = await File.ReadAllBytesAsync(fullPath, token);
-                if (bytes.AsSpan().IndexOf((byte)0) >= 0)
-                {
-                    ChangesDiffHeader = $"{change.Path} (binary file)";
-                    ChangesDiffLines = [];
-                    return;
-                }
-
-                var text = System.Text.Encoding.UTF8.GetString(bytes);
-                var untrackedLines = new List<DiffLine>();
-                var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
-                for (var i = 0; i < lines.Length; i++)
-                {
-                    if (i == lines.Length - 1 && lines[i].Length == 0)
-                    {
-                        continue;
-                    }
-
-                    untrackedLines.Add(new DiffLine(DiffLineKind.Added, null, i + 1, lines[i]));
-                }
-
-                ChangesDiffLines = untrackedLines;
+            if (change.Status == 'U')
+            {
+                await LoadPlainTextFileAsync(
+                    change.Path,
+                    $"{change.Path} (Conflict — resolve in editor)",
+                    DiffLineKind.Context,
+                    token);
                 return;
             }
 
@@ -2117,6 +2090,55 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             ChangesDiffLines = [];
             OnPropertyChanged(nameof(HasWorkingDiffHunks));
         }
+    }
+
+    private async Task LoadPlainTextFileAsync(
+        string path,
+        string header,
+        DiffLineKind lineKind,
+        CancellationToken token)
+    {
+        ChangesDiffHeader = header;
+        var fullPath = Path.Combine(RepoPath, path);
+        if (!File.Exists(fullPath))
+        {
+            ChangesDiffHeader = $"{path} (missing)";
+            ChangesDiffLines = [];
+            return;
+        }
+
+        var info = new FileInfo(fullPath);
+        if (info.Length > 1024 * 1024)
+        {
+            ChangesDiffHeader = $"{path} (file larger than 1 MB)";
+            ChangesDiffLines = [];
+            return;
+        }
+
+        var bytes = await File.ReadAllBytesAsync(fullPath, token);
+        if (bytes.AsSpan().IndexOf((byte)0) >= 0)
+        {
+            ChangesDiffHeader = $"{path} (binary file)";
+            ChangesDiffLines = [];
+            return;
+        }
+
+        var text = System.Text.Encoding.UTF8.GetString(bytes);
+        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        var diffLines = new List<DiffLine>(lines.Length);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (i == lines.Length - 1 && lines[i].Length == 0)
+            {
+                continue;
+            }
+
+            diffLines.Add(lineKind == DiffLineKind.Added
+                ? new DiffLine(DiffLineKind.Added, null, i + 1, lines[i])
+                : new DiffLine(DiffLineKind.Context, null, null, lines[i]));
+        }
+
+        ChangesDiffLines = diffLines;
     }
 
     private void OnWorkingDiffLinePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
