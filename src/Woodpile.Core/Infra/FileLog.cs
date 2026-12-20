@@ -18,6 +18,7 @@ public sealed class FileLog : IGitLog
     private readonly Func<DateTimeOffset> _clock;
     private readonly int _retentionDays;
     private readonly object _gate = new();
+    private DateTime? _lastPruneDate;
 
     public FileLog(
         string logsDirectory,
@@ -29,6 +30,17 @@ public sealed class FileLog : IGitLog
         _defaultTab = defaultTab;
         _clock = clock ?? (() => DateTimeOffset.Now);
         _retentionDays = Math.Max(1, retentionDays);
+
+        try
+        {
+            lock (_gate)
+            {
+                TryPruneOldFiles(_clock());
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     public event Action<GitLogEntry>? CommandLogged;
@@ -89,12 +101,24 @@ public sealed class FileLog : IGitLog
             lock (_gate)
             {
                 File.AppendAllText(CurrentLogPath, line, Utf8NoBom);
-                PruneOldFiles(now);
+                TryPruneOldFiles(now);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
         }
+    }
+
+    private void TryPruneOldFiles(DateTimeOffset now)
+    {
+        var date = now.Date;
+        if (_lastPruneDate == date)
+        {
+            return;
+        }
+
+        _lastPruneDate = date;
+        PruneOldFiles(now);
     }
 
     private void PruneOldFiles(DateTimeOffset now)
