@@ -12,7 +12,7 @@ using Woodpile.Core.Search;
 
 namespace Woodpile.App.ViewModels;
 
-public partial class RepoTabViewModel : ViewModelBase
+public partial class RepoTabViewModel : ViewModelBase, IDisposable
 {
     private const int BatchSize = 500;
     private const long HealthSuggestionThresholdMs = 500;
@@ -54,6 +54,7 @@ public partial class RepoTabViewModel : ViewModelBase
     private RepoChangeKind _pendingChange;
     private bool _refreshQueued;
     private bool _healthChecked;
+    private bool _disposed;
 
     public RepoTabViewModel(RepoSession session, IPlatformShell platformShell)
     {
@@ -99,7 +100,7 @@ public partial class RepoTabViewModel : ViewModelBase
 
     private async Task AutoFetchAsync()
     {
-        if (_autoFetchMinutes <= 0)
+        if (_disposed || _autoFetchMinutes <= 0)
         {
             return;
         }
@@ -140,7 +141,7 @@ public partial class RepoTabViewModel : ViewModelBase
     {
         try
         {
-            while (true)
+            while (!_disposed)
             {
                 RepoChangeKind kind;
                 lock (_changeGate)
@@ -177,7 +178,7 @@ public partial class RepoTabViewModel : ViewModelBase
             bool reschedule;
             lock (_changeGate)
             {
-                reschedule = _pendingChange != RepoChangeKind.None;
+                reschedule = !_disposed && _pendingChange != RepoChangeKind.None;
                 if (!reschedule)
                 {
                     _refreshQueued = false;
@@ -191,13 +192,25 @@ public partial class RepoTabViewModel : ViewModelBase
         }
     }
 
-    public void DisposeWatcher()
+    public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
         _activityTimer.Stop();
         _autoFetchTimer.Stop();
-        _pathIndexCancellation?.Cancel();
-        _fileHistoryCancellation?.Cancel();
-        _fileHistoryDiffCancellation?.Cancel();
+        CancelAndDispose(ref _historyCancellation);
+        CancelAndDispose(ref _detailsCancellation);
+        CancelAndDispose(ref _fileDiffCancellation);
+        CancelAndDispose(ref _fileHistoryCancellation);
+        CancelAndDispose(ref _fileHistoryDiffCancellation);
+        CancelAndDispose(ref _changesDiffCancellation);
+        CancelAndDispose(ref _searchCancellation);
+        CancelAndDispose(ref _pathIndexCancellation);
+        _searchGeneration++;
         _watcher.Dispose();
         foreach (var monitor in _worktreeMonitors.Values)
         {
@@ -205,6 +218,28 @@ public partial class RepoTabViewModel : ViewModelBase
         }
 
         _worktreeMonitors.Clear();
+    }
+
+    private static void CancelAndDispose(ref CancellationTokenSource? cancellation)
+    {
+        var current = cancellation;
+        cancellation = null;
+        if (current is null)
+        {
+            return;
+        }
+
+        try
+        {
+            current.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        finally
+        {
+            current.Dispose();
+        }
     }
 
     public int WorktreeActiveThresholdMinutes { get; set; } = 10;
@@ -704,14 +739,16 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public async Task LoadHistoryAsync()
     {
-        _historyCancellation?.Cancel();
-        _historyCancellation?.Dispose();
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancelAndDispose(ref _historyCancellation);
         var cancellation = new CancellationTokenSource();
         _historyCancellation = cancellation;
         var token = cancellation.Token;
-        _searchCancellation?.Cancel();
-        _searchCancellation?.Dispose();
-        _searchCancellation = null;
+        CancelAndDispose(ref _searchCancellation);
         _searchGeneration++;
 
         var historyIndex = new HistoryIndex();
@@ -1452,10 +1489,9 @@ public partial class RepoTabViewModel : ViewModelBase
         var elapsed = DateTime.UtcNow - monitor.LastStatusUtc;
         var delay = elapsed >= TimeSpan.FromSeconds(5) ? TimeSpan.Zero : TimeSpan.FromSeconds(5) - elapsed;
         monitor.StatusScheduled = true;
-        monitor.DelayCancellation?.Cancel();
         var cancellation = new CancellationTokenSource();
         var delayToken = cancellation.Token;
-        monitor.DelayCancellation = cancellation;
+        monitor.SetDelayCancellation(cancellation);
         _ = Task.Run(async () =>
         {
             try
@@ -1589,11 +1625,17 @@ public partial class RepoTabViewModel : ViewModelBase
 
         public bool StatusScheduled { get; set; }
 
-        public CancellationTokenSource? DelayCancellation { get; set; }
+        private CancellationTokenSource? _delayCancellation;
+
+        public void SetDelayCancellation(CancellationTokenSource cancellation)
+        {
+            CancelAndDispose(ref _delayCancellation);
+            _delayCancellation = cancellation;
+        }
 
         public void Dispose()
         {
-            DelayCancellation?.Cancel();
+            CancelAndDispose(ref _delayCancellation);
             Watcher.Dispose();
         }
     }
@@ -1900,9 +1942,12 @@ public partial class RepoTabViewModel : ViewModelBase
 
     private async Task LoadWorkingDiffAsync(FileChangeItem? change)
     {
-        _changesDiffCancellation?.Cancel();
-        _changesDiffCancellation?.Dispose();
-        _changesDiffCancellation = null;
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancelAndDispose(ref _changesDiffCancellation);
         ChangesDiffLines = null;
         WorkingDiffHunks.Clear();
         WorkingDiffChangedLines.Clear();
@@ -2328,6 +2373,11 @@ public partial class RepoTabViewModel : ViewModelBase
                 await action(token);
                 await RefreshInfoAsync(token);
             }, cancellationToken);
+            if (_disposed)
+            {
+                return null;
+            }
+
             CancelHistoryLoad();
             _ = LoadHistoryAsync();
             return null;
@@ -2386,9 +2436,12 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public void ScheduleSearch(string? rawQuery)
     {
-        _searchCancellation?.Cancel();
-        _searchCancellation?.Dispose();
-        _searchCancellation = null;
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancelAndDispose(ref _searchCancellation);
         var query = rawQuery ?? string.Empty;
         var generation = ++_searchGeneration;
         if (string.IsNullOrWhiteSpace(query))
@@ -2626,7 +2679,7 @@ public partial class RepoTabViewModel : ViewModelBase
 
     private void StartPathIndexBuild()
     {
-        if (_pathIndexTask is not null || _pathIndexCancellation?.IsCancellationRequested == true)
+        if (_disposed || _pathIndexTask is not null || _pathIndexCancellation?.IsCancellationRequested == true)
         {
             return;
         }
@@ -3009,17 +3062,9 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public void CancelHistoryLoad()
     {
-        _historyCancellation?.Cancel();
-        _historyCancellation?.Dispose();
-        _historyCancellation = null;
-
-        _detailsCancellation?.Cancel();
-        _detailsCancellation?.Dispose();
-        _detailsCancellation = null;
-
-        _fileDiffCancellation?.Cancel();
-        _fileDiffCancellation?.Dispose();
-        _fileDiffCancellation = null;
+        CancelAndDispose(ref _historyCancellation);
+        CancelAndDispose(ref _detailsCancellation);
+        CancelAndDispose(ref _fileDiffCancellation);
     }
 
     private void ResetCommitComparison()
@@ -3032,8 +3077,8 @@ public partial class RepoTabViewModel : ViewModelBase
         IsComparingCommits = false;
         _comparisonFromSha = null;
         _comparisonToSha = null;
-        _detailsCancellation?.Cancel();
-        _fileDiffCancellation?.Cancel();
+        CancelAndDispose(ref _detailsCancellation);
+        CancelAndDispose(ref _fileDiffCancellation);
         _selectedRewriteEligibility = null;
         UpdateRewriteState();
         CommitFiles.Clear();
@@ -3048,12 +3093,13 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public async Task ShowCommitComparisonAsync(HistoryRow older, HistoryRow newer)
     {
-        _detailsCancellation?.Cancel();
-        _detailsCancellation?.Dispose();
-        _detailsCancellation = null;
-        _fileDiffCancellation?.Cancel();
-        _fileDiffCancellation?.Dispose();
-        _fileDiffCancellation = null;
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancelAndDispose(ref _detailsCancellation);
+        CancelAndDispose(ref _fileDiffCancellation);
 
         IsComparingCommits = true;
         _comparisonFromSha = older.Sha;
@@ -3125,9 +3171,12 @@ public partial class RepoTabViewModel : ViewModelBase
 
     private async Task LoadCommitDetailsAsync(HistoryRow? row)
     {
-        _detailsCancellation?.Cancel();
-        _detailsCancellation?.Dispose();
-        _detailsCancellation = null;
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancelAndDispose(ref _detailsCancellation);
         IsComparingCommits = false;
         _comparisonFromSha = null;
         _comparisonToSha = null;
@@ -3216,11 +3265,13 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public async Task OpenFileHistoryAsync(string path)
     {
-        _fileHistoryCancellation?.Cancel();
-        _fileHistoryCancellation?.Dispose();
-        _fileHistoryDiffCancellation?.Cancel();
-        _fileHistoryDiffCancellation?.Dispose();
-        _fileHistoryDiffCancellation = null;
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancelAndDispose(ref _fileHistoryCancellation);
+        CancelAndDispose(ref _fileHistoryDiffCancellation);
 
         _fileHistoryPath = path;
         FileHistoryHeader = $"History: {path}";
@@ -3291,9 +3342,12 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public async Task ShowFileHistorySelectionAsync(IReadOnlyList<FileHistoryEntry> selected)
     {
-        _fileHistoryDiffCancellation?.Cancel();
-        _fileHistoryDiffCancellation?.Dispose();
-        _fileHistoryDiffCancellation = null;
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancelAndDispose(ref _fileHistoryDiffCancellation);
         FileHistoryDiffLines = null;
         if (!IsFileHistoryView)
         {
@@ -3392,8 +3446,8 @@ public partial class RepoTabViewModel : ViewModelBase
 
     public void CloseFileHistory()
     {
-        _fileHistoryCancellation?.Cancel();
-        _fileHistoryDiffCancellation?.Cancel();
+        CancelAndDispose(ref _fileHistoryCancellation);
+        CancelAndDispose(ref _fileHistoryDiffCancellation);
         FileHistoryEntries.Clear();
         SelectedFileHistoryEntry = null;
         FileHistoryDiffLines = null;
@@ -3403,9 +3457,12 @@ public partial class RepoTabViewModel : ViewModelBase
 
     private async Task LoadFileDiffAsync(CommitFileItem? file)
     {
-        _fileDiffCancellation?.Cancel();
-        _fileDiffCancellation?.Dispose();
-        _fileDiffCancellation = null;
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancelAndDispose(ref _fileDiffCancellation);
 
         DiffLines = null;
         var sha = _selectedSha;

@@ -769,8 +769,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var wasActive = ReferenceEquals(ActiveTab, tab);
         tab.Progress.Cancel();
         Tabs.RemoveAt(index);
-        tab.CancelHistoryLoad();
-        tab.DisposeWatcher();
+        tab.Dispose();
 
         if (wasActive)
         {
