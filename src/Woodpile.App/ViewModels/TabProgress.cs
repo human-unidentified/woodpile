@@ -54,13 +54,18 @@ public sealed partial class TabProgress : ObservableObject
 
     public bool HasError => Error is not null;
 
+    public bool HasPendingError => HasError && IsVisible;
+
     public bool ShowLog => ShowOutput || HasError;
 
     partial void OnShowOutputChanged(bool value) => OnPropertyChanged(nameof(ShowLog));
 
+    partial void OnIsVisibleChanged(bool value) => OnPropertyChanged(nameof(HasPendingError));
+
     partial void OnErrorChanged(string? value)
     {
         OnPropertyChanged(nameof(HasError));
+        OnPropertyChanged(nameof(HasPendingError));
         OnPropertyChanged(nameof(ShowLog));
     }
 

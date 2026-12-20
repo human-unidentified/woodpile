@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -26,6 +27,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _suppressSave;
     private Settings? _loadedSettings;
     private Dictionary<string, Settings.RepositorySettings> _repositorySettings = new();
+    private RepoTabViewModel? _activeProgressTab;
 
     [ObservableProperty]
     private RepoTabViewModel? _activeTab;
@@ -108,6 +110,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string SidebarStatus =>
         $"Sidebar: {(SidebarMode == "AutoHide" ? "Auto-hide" : SidebarMode)} · {Shortcuts.Modifier}+B";
+
+    public bool CanRunCommands => ActiveTab is { Progress.IsVisible: false };
 
     public bool IsThemeSystem => Theme == "System";
 
@@ -763,6 +767,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         var wasActive = ReferenceEquals(ActiveTab, tab);
+        tab.Progress.Cancel();
         Tabs.RemoveAt(index);
         tab.CancelHistoryLoad();
         tab.DisposeWatcher();
@@ -794,11 +799,31 @@ public partial class MainWindowViewModel : ViewModelBase
 
     partial void OnActiveTabChanged(RepoTabViewModel? value)
     {
+        if (_activeProgressTab is not null)
+        {
+            _activeProgressTab.Progress.PropertyChanged -= OnActiveProgressChanged;
+        }
+
+        _activeProgressTab = value;
+        if (_activeProgressTab is not null)
+        {
+            _activeProgressTab.Progress.PropertyChanged += OnActiveProgressChanged;
+        }
+
+        OnPropertyChanged(nameof(CanRunCommands));
         HasActiveTab = value is not null;
         IsEmpty = Tabs.Count == 0;
         if (!_suppressSave)
         {
             SaveSettings();
+        }
+    }
+
+    private void OnActiveProgressChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TabProgress.IsVisible))
+        {
+            OnPropertyChanged(nameof(CanRunCommands));
         }
     }
 
@@ -920,7 +945,8 @@ public partial class MainWindowViewModel : ViewModelBase
         RepoTabViewModel tab,
         string branchName,
         bool checkout,
-        string? startPoint)
+        string? startPoint,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -934,7 +960,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 }
 
                 await RefreshTabInfoAsync(tab);
-            }, CancellationToken.None);
+            }, cancellationToken);
             tab.CancelHistoryLoad();
             _ = tab.LoadHistoryAsync();
             StatusMessage = DefaultStatusMessage;
@@ -947,7 +973,10 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public async Task<string?> CheckoutBranchAsync(RepoTabViewModel tab, string branchName)
+    public async Task<string?> CheckoutBranchAsync(
+        RepoTabViewModel tab,
+        string branchName,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -956,7 +985,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 var operations = new BranchOps(tab.Session.Runner);
                 await operations.CheckoutAsync(tab.RepoPath, branchName, token);
                 await RefreshTabInfoAsync(tab);
-            }, CancellationToken.None);
+            }, cancellationToken);
             tab.CancelHistoryLoad();
             _ = tab.LoadHistoryAsync();
             StatusMessage = DefaultStatusMessage;

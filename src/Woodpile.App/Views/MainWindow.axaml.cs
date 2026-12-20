@@ -95,7 +95,18 @@ public sealed partial class MainWindow : Window
         FileHistoryGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         CommitHeaderBorder.SizeChanged += (_, _) => EnforceLayoutConstraints();
         Opened += OnWindowOpened;
-        Closing += (_, _) => SaveSessionState();
+        Closing += (_, _) =>
+        {
+            if (DataContext is MainWindowViewModel viewModel)
+            {
+                foreach (var tab in viewModel.Tabs)
+                {
+                    tab.Progress.Cancel();
+                }
+            }
+
+            SaveSessionState();
+        };
         SidebarScrollViewer.LayoutUpdated += (_, _) => TryRestoreSidebarScroll();
         PositionChanged += (_, _) => Dispatcher.UIThread.Post(() =>
         {
@@ -1402,6 +1413,40 @@ public sealed partial class MainWindow : Window
         }
 
         var modifier = PlatformModifier;
+        if (viewModel.ActiveTab is { Progress.IsVisible: true } progressTab)
+        {
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                if (progressTab.Progress.IsRunning)
+                {
+                    progressTab.Progress.Cancel();
+                }
+                else
+                {
+                    progressTab.Progress.Dismiss();
+                }
+
+                return;
+            }
+
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                if (!progressTab.Progress.IsRunning)
+                {
+                    progressTab.Progress.Dismiss();
+                }
+
+                return;
+            }
+
+            if (e.KeyModifiers != modifier || (e.Key != Key.T && e.Key != Key.W))
+            {
+                return;
+            }
+        }
+
         if (e.KeyModifiers.HasFlag(modifier))
         {
             var hasShift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
@@ -3402,7 +3447,7 @@ public sealed partial class MainWindow : Window
 
         AddCommand(
             "Checkout",
-            (_, _) => viewModel.CheckoutBranchAsync(tab, branch.Name),
+            (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token),
             isEnabled: !branch.IsCurrent);
         AddAction(
             $"Merge into {currentBranch}...",
@@ -3908,7 +3953,7 @@ public sealed partial class MainWindow : Window
 
             var name = branch.Name;
             entries.Add(new BranchPickEntry(branch.Label.Trim(), async () =>
-                await ExecuteCommandAsync(tab, "Checkout", (_, _) => viewModel.CheckoutBranchAsync(tab, name))));
+                await ExecuteCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, name, token))));
         }
 
         foreach (var remote in tab.RemoteBranches)
@@ -4056,8 +4101,8 @@ public sealed partial class MainWindow : Window
         }
 
         var startPoint = result.UseSelectedCommit ? selected?.Sha : startBranch;
-        await ExecuteCommandAsync(tab, "Create branch", (_, _) =>
-            viewModel.CreateBranchAsync(tab, result.Name, result.Checkout, startPoint));
+        await ExecuteCommandAsync(tab, "Create branch", (_, token) =>
+            viewModel.CreateBranchAsync(tab, result.Name, result.Checkout, startPoint, token));
     }
 
     private async void OnCreateWorktreeClick(object? sender, RoutedEventArgs e)
@@ -4348,7 +4393,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var items = GetSelectedChangeItems();
+        var items = GetSelectedChangeItems(tab);
         if (items.Count == 0 && tab.SelectedChange is { } item)
         {
             items.Add(item);
@@ -4436,7 +4481,7 @@ public sealed partial class MainWindow : Window
 
         if (e.Key == Key.Delete)
         {
-            var selected = GetSelectedChangeItems();
+            var selected = GetSelectedChangeItems(tab);
             if (selected.Count == 0 && GetFocusedChangeItem() is { } focusedDeleteItem)
             {
                 selected.Add(focusedDeleteItem);
@@ -4457,7 +4502,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var items = GetSelectedChangeItems();
+        var items = GetSelectedChangeItems(tab);
         if (items.Count == 0 && GetFocusedChangeItem() is { } focusedItem)
         {
             items.Add(focusedItem);
@@ -4476,6 +4521,11 @@ public sealed partial class MainWindow : Window
             DispatcherTimer.RunOnce(
                 () =>
                 {
+                    if (DataContext is not MainWindowViewModel viewModel || !ReferenceEquals(viewModel.ActiveTab, tab))
+                    {
+                        return;
+                    }
+
                     if ((sourceList.IsEffectivelyVisible && FocusFirstChangeItem(sourceList))
                         || !CommitMessageBox.IsEffectivelyVisible)
                     {
@@ -4523,9 +4573,14 @@ public sealed partial class MainWindow : Window
         return null;
     }
 
-    private List<FileChangeItem> GetSelectedChangeItems()
+    private List<FileChangeItem> GetSelectedChangeItems(RepoTabViewModel tab)
     {
         var items = new List<FileChangeItem>();
+        if (DataContext is not MainWindowViewModel viewModel || !ReferenceEquals(viewModel.ActiveTab, tab))
+        {
+            return items;
+        }
+
         Collect(StagedChangesList, items);
         Collect(UnstagedChangesList, items);
         return items;
@@ -4571,7 +4626,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var items = GetSelectedChangeItems();
+        var items = GetSelectedChangeItems(tab);
         if (items.Count == 0 && tab.SelectedChange is { } single)
         {
             items.Add(single);
@@ -4637,7 +4692,7 @@ public sealed partial class MainWindow : Window
 
         if (tab.IsChangesView)
         {
-            var selectedItems = GetSelectedChangeItems();
+            var selectedItems = GetSelectedChangeItems(tab);
             if (selectedItems.Count == 0 && tab.SelectedChange is { } selected)
             {
                 selectedItems.Add(selected);
@@ -5260,7 +5315,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        await ExecuteCommandAsync(tab, "Checkout", (_, _) => viewModel.CheckoutBranchAsync(tab, branch.Name));
+        await ExecuteCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token));
     }
 
     private async void OnHistoryEditsClick(object? sender, RoutedEventArgs e)
@@ -5311,6 +5366,11 @@ public sealed partial class MainWindow : Window
 
     private async Task ShowRewriteUndoAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, string operation)
     {
+        if (!ReferenceEquals(viewModel.ActiveTab, tab))
+        {
+            return;
+        }
+
         var result = tab.LastRewriteResult;
         if (result is null)
         {
