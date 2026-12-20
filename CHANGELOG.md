@@ -6,6 +6,7 @@
 - Woodpile now requires Git 2.32 or later and checks the Git version at startup, in Settings and in the `status` command; startup offers to choose another Git executable if the found one is too old.
 
 ### Fixed
+- A failed stage, unstage or discard refreshes the file list, so check boxes match the new staged state.
 - The progress sheet handles carriage-return progress updates without growing past its line limit, keeps the log scrolled to the end, and returns focus to the workspace when it closes.
 - Empty diff lines use the same height as other lines, so line numbers are no longer clipped.
 - Sidebar lists no longer leave empty gaps, branch, remote and tag rows line up with the navigation rows, tab titles stay clear of the close button with a fixed progress indicator slot, and the progress sheet title and detail share one baseline.
