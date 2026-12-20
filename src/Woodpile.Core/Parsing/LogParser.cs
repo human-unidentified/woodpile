@@ -53,7 +53,7 @@ public sealed class LogParser
         }
     }
 
-    public async IAsyncEnumerable<Commit> ReadFileHistoryAsync(
+    public async IAsyncEnumerable<FileHistoryCommit> ReadFileHistoryAsync(
         string repoPath,
         string path,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
@@ -62,20 +62,72 @@ public sealed class LogParser
         {
             "log",
             "--follow",
+            "--name-status",
             "-z",
             FormatArgument,
             "--",
             path,
         };
         var options = new GitOptions { BackgroundRead = true };
-        await foreach (var record in _runner.StreamAsync(repoPath, arguments, '\0', options, cancellationToken).ConfigureAwait(false))
+        await using var enumerator = _runner
+            .StreamAsync(repoPath, arguments, '\0', options, cancellationToken)
+            .GetAsyncEnumerator(cancellationToken);
+
+        Commit? commit = null;
+        string? commitPath = null;
+        var fallbackPath = path;
+        while (await enumerator.MoveNextAsync().ConfigureAwait(false))
         {
-            if (record.Length == 0)
+            var token = enumerator.Current;
+            if (token.Length == 0)
             {
                 continue;
             }
 
-            yield return ParseCommit(record);
+            if (token.Contains(FieldSeparator))
+            {
+                if (commit is not null)
+                {
+                    var resolvedPath = commitPath ?? fallbackPath;
+                    yield return new FileHistoryCommit(commit, resolvedPath);
+                    fallbackPath = resolvedPath;
+                }
+
+                commit = ParseCommit(token);
+                commitPath = null;
+                continue;
+            }
+
+            var status = token.TrimStart('\r', '\n');
+            if (status.Length == 0)
+            {
+                continue;
+            }
+
+            if (status[0] is 'R' or 'C')
+            {
+                if (!await enumerator.MoveNextAsync().ConfigureAwait(false)
+                    || !await enumerator.MoveNextAsync().ConfigureAwait(false))
+                {
+                    break;
+                }
+
+                commitPath = enumerator.Current;
+            }
+            else
+            {
+                if (!await enumerator.MoveNextAsync().ConfigureAwait(false))
+                {
+                    break;
+                }
+
+                commitPath = enumerator.Current;
+            }
+        }
+
+        if (commit is not null)
+        {
+            yield return new FileHistoryCommit(commit, commitPath ?? fallbackPath);
         }
     }
 

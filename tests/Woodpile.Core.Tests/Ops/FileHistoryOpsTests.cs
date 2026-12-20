@@ -1,3 +1,4 @@
+using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
 using Woodpile.Core.Tests.Fixtures;
 
@@ -20,13 +21,13 @@ public sealed class FileHistoryOpsTests
         repo.Commit("Third");
         var operations = new FileHistoryOps(repo.Runner);
 
-        var history = new List<Woodpile.Core.Model.Commit>();
+        var history = new List<FileHistoryCommit>();
         await foreach (var commit in operations.ReadHistoryAsync(repo.RepoPath, "file.txt"))
         {
             history.Add(commit);
         }
 
-        Assert.Equal(["Second", "First"], history.Select(commit => commit.Subject).ToArray());
+        Assert.Equal(["Second", "First"], history.Select(commit => commit.Commit.Subject).ToArray());
 
         var commitDiff = await operations.ReadCommitDiffAsync(repo.RepoPath, second, "file.txt");
         Assert.Equal("file.txt", Assert.Single(commitDiff).NewPath);
@@ -34,6 +35,34 @@ public sealed class FileHistoryOpsTests
         var comparisonDiff = await operations.ReadComparisonDiffAsync(repo.RepoPath, first, second, "file.txt");
         var diffFile = Assert.Single(comparisonDiff);
         Assert.Contains(diffFile.Hunks.SelectMany(hunk => hunk.Lines), line => line.Text == "two");
+    }
+
+    [Fact]
+    public async Task ReadCommitDiffAsync_PreRenameCommit_UsesOldPath()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("old.txt", "one\ntwo\nthree\nfour\nfive\n");
+        repo.Commit("Add old");
+        repo.Run("mv", "old.txt", "new.txt");
+        repo.WriteFile("new.txt", "one\ntwo\nthree\nfour\nchanged\n");
+        repo.Commit("Rename and edit");
+        var operations = new FileHistoryOps(repo.Runner);
+
+        var history = new List<FileHistoryCommit>();
+        await foreach (var commit in operations.ReadHistoryAsync(repo.RepoPath, "new.txt"))
+        {
+            history.Add(commit);
+        }
+
+        Assert.Equal(2, history.Count);
+        Assert.Equal("new.txt", history[0].Path);
+        var oldCommit = history[1];
+        Assert.Equal("old.txt", oldCommit.Path);
+        var diff = await operations.ReadCommitDiffAsync(repo.RepoPath, oldCommit.Commit.Sha, oldCommit.Path);
+
+        var file = Assert.Single(diff);
+        Assert.Equal("old.txt", file.NewPath);
+        Assert.Contains(file.Hunks.SelectMany(hunk => hunk.Lines), line => line.Text == "one");
     }
 
     [Fact]
@@ -51,7 +80,7 @@ public sealed class FileHistoryOpsTests
         var shas = new List<string>();
         await foreach (var commit in operations.ReadHistoryAsync(repo.RepoPath, "new.txt"))
         {
-            shas.Add(commit.Sha);
+            shas.Add(commit.Commit.Sha);
         }
 
         Assert.Equal(2, shas.Count);

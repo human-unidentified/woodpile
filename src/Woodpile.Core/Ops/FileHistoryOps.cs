@@ -15,7 +15,7 @@ public sealed class FileHistoryOps
         _diffParser = new DiffParser(runner);
     }
 
-    public IAsyncEnumerable<Commit> ReadHistoryAsync(
+    public IAsyncEnumerable<FileHistoryCommit> ReadHistoryAsync(
         string repoPath,
         string path,
         CancellationToken cancellationToken = default) =>

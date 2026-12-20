@@ -85,6 +85,26 @@ public sealed class LogParserTests
     }
 
     [Fact]
+    public async Task ReadFileHistoryAsync_ReturnsPathsForSpacesAndCyrillicRename()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("старый файл.txt", "one\ntwo\nthree\nfour\nfive\n");
+        repo.Commit("Add old");
+        repo.Run("mv", "старый файл.txt", "новый файл.txt");
+        repo.WriteFile("новый файл.txt", "one\ntwo\nthree\nfour\nchanged\n");
+        repo.Commit("Rename and edit");
+        var parser = new LogParser(repo.Runner);
+
+        var entries = new List<FileHistoryCommit>();
+        await foreach (var entry in parser.ReadFileHistoryAsync(repo.RepoPath, "новый файл.txt"))
+        {
+            entries.Add(entry);
+        }
+
+        Assert.Equal(["новый файл.txt", "старый файл.txt"], entries.Select(entry => entry.Path).ToArray());
+    }
+
+    [Fact]
     public void ParseCommit_RejectsMalformedRecord()
     {
         Assert.Throws<FormatException>(() => LogParser.ParseCommit("not-enough-fields"));
