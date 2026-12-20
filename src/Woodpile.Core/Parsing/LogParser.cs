@@ -22,7 +22,7 @@ public sealed class LogParser
         HistoryScope scope,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var arguments = new List<string> { "log" };
+        var arguments = new List<string> { "log", "--no-show-signature", "--encoding=UTF-8" };
         if (scope.All)
         {
             arguments.Add("--all");
@@ -63,6 +63,8 @@ public sealed class LogParser
         var arguments = new List<string>
         {
             "log",
+            "--no-show-signature",
+            "--encoding=UTF-8",
             "--follow",
             "--name-status",
             "-z",
@@ -140,7 +142,7 @@ public sealed class LogParser
     {
         var result = await _runner.RunAsync(
             repoPath,
-            ["show", "-s", "--format=%B", sha],
+            ["show", "--no-show-signature", "--encoding=UTF-8", "-s", "--format=%B", sha],
             new GitOptions { BackgroundRead = true },
             cancellationToken).ConfigureAwait(false);
 

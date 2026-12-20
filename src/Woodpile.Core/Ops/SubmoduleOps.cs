@@ -75,7 +75,7 @@ public sealed class SubmoduleOps
             {
                 var log = await _runner.RunAsync(
                     submodulePath,
-                    new[] { "log", "--oneline", $"{oldSha}..{newSha}" },
+                    new[] { "log", "--no-show-signature", "--encoding=UTF-8", "--oneline", $"{oldSha}..{newSha}" },
                     new GitOptions { BackgroundRead = true, ThrowOnError = false },
                     cancellationToken).ConfigureAwait(false);
                 if (log.ExitCode == 0)

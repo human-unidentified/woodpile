@@ -2692,6 +2692,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             var arguments = new List<string>
             {
                 "log",
+                "--no-show-signature",
+                "--encoding=UTF-8",
                 "--all",
                 "-i",
                 "--fixed-strings",
@@ -2984,6 +2986,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             var arguments = new List<string>
             {
                 "log",
+                "--no-show-signature",
+                "--encoding=UTF-8",
                 "--all",
                 "--format=%H",
                 "--",
@@ -3370,7 +3374,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             var filesTask = Session.ReadCommitFileChangesAsync(row.Sha, token);
             var parentsTask = Session.Runner.RunAsync(
                 RepoPath,
-                ["show", "-s", "--format=%P", row.Sha],
+                ["show", "--no-show-signature", "--encoding=UTF-8", "-s", "--format=%P", row.Sha],
                 new GitOptions { BackgroundRead = true },
                 token);
             var body = await bodyTask;

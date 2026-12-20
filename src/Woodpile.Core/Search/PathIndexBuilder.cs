@@ -117,7 +117,12 @@ public sealed class PathIndexBuilder
 
         try
         {
-            var arguments = new List<string> { "log" };
+            var arguments = new List<string>
+            {
+                "log",
+                "--no-show-signature",
+                "--encoding=UTF-8",
+            };
             if (!incremental)
             {
                 arguments.Add("--all");
@@ -130,6 +135,7 @@ public sealed class PathIndexBuilder
             {
                 arguments.Add("--stdin");
             }
+
 
             var options = new GitOptions
             {
