@@ -5,9 +5,13 @@ namespace Woodpile.Core.Infra;
 
 public sealed class SettingsStore
 {
+    private const int ReadAttempts = 3;
+    private const int RetryDelayMilliseconds = 100;
+
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
     private readonly string _settingsPath;
+    private bool _isReadOnly;
 
     public SettingsStore(string settingsPath)
     {
@@ -21,44 +25,55 @@ public sealed class SettingsStore
 
     public string SettingsPath => _settingsPath;
 
+    public bool IsReadOnly => _isReadOnly;
+
     public Settings Load()
     {
-        try
+        for (var attempt = 1; ; attempt++)
         {
-            if (!File.Exists(_settingsPath))
+            try
             {
-                return new Settings();
-            }
+                if (!File.Exists(_settingsPath))
+                {
+                    return new Settings();
+                }
 
-            var json = File.ReadAllText(_settingsPath);
-            var settings = JsonSerializer.Deserialize(json, SettingsJsonContext.Default.Settings);
-            if (settings is null)
+                var json = File.ReadAllText(_settingsPath);
+                var settings = JsonSerializer.Deserialize(json, SettingsJsonContext.Default.Settings);
+                if (settings is null)
+                {
+                    MoveCorruptFile();
+                    return new Settings();
+                }
+
+                Normalize(settings);
+                return settings;
+            }
+            catch (JsonException)
             {
                 MoveCorruptFile();
                 return new Settings();
             }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                if (attempt >= ReadAttempts)
+                {
+                    _isReadOnly = true;
+                    throw;
+                }
 
-            Normalize(settings);
-            return settings;
-        }
-        catch (IOException)
-        {
-            return new Settings();
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return new Settings();
-        }
-        catch (JsonException)
-        {
-            MoveCorruptFile();
-            return new Settings();
+                Thread.Sleep(RetryDelayMilliseconds);
+            }
         }
     }
 
     public void Save(Settings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        if (_isReadOnly)
+        {
+            return;
+        }
 
         var directory = Path.GetDirectoryName(_settingsPath);
         if (!string.IsNullOrEmpty(directory))
@@ -67,7 +82,7 @@ public sealed class SettingsStore
         }
 
         var json = JsonSerializer.Serialize(settings, SettingsJsonContext.Default.Settings);
-        var tempPath = _settingsPath + ".tmp";
+        var tempPath = $"{_settingsPath}.{Environment.ProcessId}.tmp";
         File.WriteAllText(tempPath, json, Utf8NoBom);
         File.Move(tempPath, _settingsPath, overwrite: true);
     }

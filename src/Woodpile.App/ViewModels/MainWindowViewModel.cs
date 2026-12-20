@@ -369,7 +369,17 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        var settings = _settingsStore.Load();
+        Settings settings;
+        try
+        {
+            settings = _settingsStore.Load();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            settings = new Settings();
+            StatusMessage = $"Failed to load settings; changes will not be saved: {exception.Message}";
+        }
+
         _loadedSettings = settings;
         _suppressSave = true;
         try
@@ -881,7 +891,11 @@ public partial class MainWindowViewModel : ViewModelBase
             _ = tab.LoadHistoryAsync();
             _ = tab.PruneOldRewriteBackupsAsync();
             _ = RefreshTabInfoSafeAsync(tab);
-            StatusMessage = DefaultStatusMessage;
+            if (!_settingsStore.IsReadOnly)
+            {
+                StatusMessage = DefaultStatusMessage;
+            }
+
             return tab;
         }
         catch (GitException)
@@ -1037,6 +1051,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void SaveSettings()
     {
+        if (_settingsStore.IsReadOnly)
+        {
+            return;
+        }
+
         try
         {
             var settings = _loadedSettings ??= new Settings();
