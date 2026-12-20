@@ -30,8 +30,8 @@ public sealed class GitRunner
         string repoPath,
         IReadOnlyList<string> arguments,
         GitOptions? options = null,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         options ??= GitOptions.Default;
         var fullArguments = BuildArguments(arguments);

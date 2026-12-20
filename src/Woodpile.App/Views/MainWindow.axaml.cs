@@ -3094,7 +3094,7 @@ public sealed partial class MainWindow : Window
             {
                 try
                 {
-                    await operations.RemoveAsync(mainPath, item.Path, request.Force, queuedToken, output);
+                    await operations.RemoveAsync(mainPath, item.Path, request.Force, output, cancellationToken: queuedToken);
                 }
                 catch (GitException exception) when (!request.Force
                     && exception.StandardError.Contains("working trees containing submodules cannot be moved or removed", StringComparison.OrdinalIgnoreCase))
@@ -3106,12 +3106,12 @@ public sealed partial class MainWindow : Window
                         throw;
                     }
 
-                    await operations.RemoveAsync(mainPath, item.Path, force: true, queuedToken, output);
+                    await operations.RemoveAsync(mainPath, item.Path, force: true, output, cancellationToken: queuedToken);
                 }
 
                 if (request.DeleteBranch && !string.IsNullOrWhiteSpace(item.BranchName))
                 {
-                    await new BranchOps(sourceTab.Session.Runner).DeleteAsync(mainPath, item.BranchName, force: false, queuedToken, output);
+                    await new BranchOps(sourceTab.Session.Runner).DeleteAsync(mainPath, item.BranchName, force: false, output, cancellationToken: queuedToken);
                 }
             }, token);
 
@@ -4575,8 +4575,8 @@ public sealed partial class MainWindow : Window
                             worktreePath,
                             request.BasePoint,
                             request.ExistingBranch,
-                            queuedToken,
-                            text => progress.Append(text));
+                            text => progress.Append(text),
+                            cancellationToken: queuedToken);
                         created = true;
                     }, token);
                 },
@@ -4590,7 +4590,7 @@ public sealed partial class MainWindow : Window
                 token => tab.RunMutatingAsync(async queuedToken =>
                 {
                     await new SubmoduleOps(tab.Session.Runner)
-                        .UpdateAsync(worktreePath, queuedToken, text => progress.Append(text));
+                        .UpdateAsync(worktreePath, text => progress.Append(text), cancellationToken: queuedToken);
                 }, token),
                 Optional: true));
         }
@@ -5609,8 +5609,8 @@ public sealed partial class MainWindow : Window
         }
 
         AddAction("Show changes", () => ShowStashDiffAsync(tab, entry));
-        AddCommand("Apply", (output, token) => tab.ApplyStashAsync(entry.RefName, output, token, entry.Sha));
-        AddCommand("Pop", (output, token) => tab.PopStashAsync(entry.RefName, output, token, entry.Sha));
+        AddCommand("Apply", (output, token) => tab.ApplyStashAsync(entry.RefName, output, entry.Sha, cancellationToken: token));
+        AddCommand("Pop", (output, token) => tab.PopStashAsync(entry.RefName, output, entry.Sha, cancellationToken: token));
         AddAction("Drop...", async () =>
         {
             var confirm = await new ConfirmDialog(
@@ -5620,7 +5620,7 @@ public sealed partial class MainWindow : Window
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)
             {
-                await ExecuteCommandAsync(tab, "Drop stash", (output, token) => tab.DropStashAsync(entry.RefName, output, token, entry.Sha));
+                await ExecuteCommandAsync(tab, "Drop stash", (output, token) => tab.DropStashAsync(entry.RefName, output, entry.Sha, cancellationToken: token));
             }
         });
         flyout.ShowAt(button, showAtPointer: showAtPointer);

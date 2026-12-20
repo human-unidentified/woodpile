@@ -14,8 +14,8 @@ public sealed class IndexOps
     public async Task StageAsync(
         string repoPath,
         IReadOnlyList<string> paths,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (paths.Count == 0)
         {
@@ -29,8 +29,8 @@ public sealed class IndexOps
 
     public async Task StageAllAsync(
         string repoPath,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         await _runner.RunAsync(
             repoPath,
@@ -42,8 +42,8 @@ public sealed class IndexOps
     public async Task UnstageAsync(
         string repoPath,
         IReadOnlyList<string> paths,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (paths.Count == 0)
         {
@@ -56,8 +56,8 @@ public sealed class IndexOps
             repoPath,
             arguments,
             new GitOptions { ThrowOnError = false },
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
         if (result.ExitCode == 0)
         {
             return;
@@ -70,15 +70,15 @@ public sealed class IndexOps
 
     public async Task UnstageAllAsync(
         string repoPath,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         var result = await _runner.RunAsync(
             repoPath,
             ["restore", "--staged", "."],
             new GitOptions { ThrowOnError = false },
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
         if (result.ExitCode == 0)
         {
             return;
@@ -95,8 +95,8 @@ public sealed class IndexOps
         string repoPath,
         string patch,
         bool reverse = false,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         var arguments = new List<string> { "apply", "--cached", "--whitespace=nowarn" };
         if (reverse)
@@ -109,16 +109,16 @@ public sealed class IndexOps
             repoPath,
             arguments,
             new GitOptions { StandardInput = patch },
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 
     public async Task ApplyPatchToWorktreeAsync(
         string repoPath,
         string patch,
         bool reverse = true,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         var arguments = new List<string> { "apply", "--whitespace=nowarn" };
         if (reverse)
@@ -131,15 +131,15 @@ public sealed class IndexOps
             repoPath,
             arguments,
             new GitOptions { StandardInput = patch },
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 
     public async Task RestoreWorktreeAsync(
         string repoPath,
         IReadOnlyList<string> paths,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (paths.Count == 0)
         {
@@ -153,8 +153,8 @@ public sealed class IndexOps
 
     public async Task RestoreAllWorktreeAsync(
         string repoPath,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         await _runner.RunAsync(
             repoPath,

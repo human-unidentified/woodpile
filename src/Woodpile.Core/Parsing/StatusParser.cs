@@ -15,9 +15,9 @@ public sealed class StatusParser
 
     public async Task<RepoStatus> ReadStatusAsync(
         string repoPath,
-        CancellationToken cancellationToken = default,
         bool ignoreDirtySubmodules = false,
-        string? gitDir = null)
+        string? gitDir = null,
+        CancellationToken cancellationToken = default)
     {
         var arguments = new List<string> { "status", "--porcelain=v2", "-z", "--branch" };
         if (ignoreDirtySubmodules)
@@ -29,9 +29,9 @@ public sealed class StatusParser
             repoPath,
             arguments,
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        var state = await ReadStateAsync(repoPath, cancellationToken, gitDir).ConfigureAwait(false);
+        var state = await ReadStateAsync(repoPath, gitDir, cancellationToken).ConfigureAwait(false);
         return Parse(result.StandardOutput, state);
     }
 
@@ -44,7 +44,7 @@ public sealed class StatusParser
             repoPath,
             ["ls-files", "--others", "--exclude-standard", "-z", "--", folderPath],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return result.StandardOutput
             .Split('\0', StringSplitOptions.RemoveEmptyEntries);
@@ -52,8 +52,8 @@ public sealed class StatusParser
 
     public async Task<RepoState> ReadStateAsync(
         string repoPath,
-        CancellationToken cancellationToken = default,
-        string? gitDir = null)
+        string? gitDir = null,
+        CancellationToken cancellationToken = default)
     {
         string resolvedGitDir;
         if (string.IsNullOrWhiteSpace(gitDir))
@@ -62,7 +62,7 @@ public sealed class StatusParser
                 repoPath,
                 ["rev-parse", "--git-dir"],
                 new GitOptions { BackgroundRead = true },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
 
             var gitDirText = result.StandardOutput.Trim();
             resolvedGitDir = Path.IsPathRooted(gitDirText)

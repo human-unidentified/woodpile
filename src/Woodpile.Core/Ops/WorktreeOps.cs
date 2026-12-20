@@ -46,7 +46,7 @@ public sealed class WorktreeOps
     public Task<RepoStatus> ReadStatusAsync(
         string worktreePath,
         CancellationToken cancellationToken = default) =>
-        _statusParser.ReadStatusAsync(worktreePath, cancellationToken);
+        _statusParser.ReadStatusAsync(worktreePath, cancellationToken: cancellationToken);
 
     public async Task<bool> EnsureExcludeAsync(
         string commonDir,
@@ -85,8 +85,8 @@ public sealed class WorktreeOps
         string worktreePath,
         string? basePoint,
         bool existingBranch,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(branchName))
         {
@@ -123,8 +123,8 @@ public sealed class WorktreeOps
         string repoPath,
         string worktreePath,
         bool force,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         var arguments = new List<string> { "worktree", "remove" };
         if (force)
@@ -143,8 +143,8 @@ public sealed class WorktreeOps
     public async Task LockAsync(
         string repoPath,
         string worktreePath,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         await _runner.RunAsync(
             repoPath,
@@ -156,8 +156,8 @@ public sealed class WorktreeOps
     public async Task UnlockAsync(
         string repoPath,
         string worktreePath,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         await _runner.RunAsync(
             repoPath,
@@ -168,8 +168,8 @@ public sealed class WorktreeOps
 
     public async Task PruneAsync(
         string repoPath,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         await _runner.RunAsync(
             repoPath,
@@ -198,7 +198,7 @@ public sealed class WorktreeOps
             repoPath,
             ["branch", "--merged", baseBranch, "--format=%(refname:short)"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (result.ExitCode != 0)
         {
             return false;
@@ -220,7 +220,7 @@ public sealed class WorktreeOps
             repoPath,
             ["diff", ..DiffArgs.Patch, "-M", $"{baseBranch}...{branchName}"],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return DiffParser.Parse(result.StandardOutput);
     }
 
@@ -230,7 +230,7 @@ public sealed class WorktreeOps
             worktreePath,
             ["rev-parse", "--git-dir"],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         var value = result.StandardOutput.Trim();
         return Path.IsPathRooted(value)
             ? Path.GetFullPath(value)
@@ -322,7 +322,7 @@ public sealed class WorktreeOps
             worktreePath,
             ["log", "--no-show-signature", "--encoding=UTF-8", "-1", "--format=%ct"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (result.ExitCode == 0
             && long.TryParse(result.StandardOutput.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds))
         {

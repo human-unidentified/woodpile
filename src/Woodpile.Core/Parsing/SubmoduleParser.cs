@@ -20,7 +20,7 @@ public sealed class SubmoduleParser
             repoPath,
             ["submodule", "status", "--recursive"],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return Parse(result.StandardOutput);
     }

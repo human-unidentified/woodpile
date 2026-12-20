@@ -144,7 +144,7 @@ public sealed class LogParser
             repoPath,
             ["show", "--no-show-signature", "--encoding=UTF-8", "-s", "--format=%B", sha],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return result.StandardOutput.TrimEnd('\r', '\n');
     }

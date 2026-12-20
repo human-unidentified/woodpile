@@ -30,7 +30,7 @@ public sealed class RemoteOps
             repoPath,
             ["remote", "get-url", name],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return result.StandardOutput.Trim();
     }
@@ -45,7 +45,7 @@ public sealed class RemoteOps
             repoPath,
             ["remote"],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var remotes = result.StandardOutput
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
@@ -90,8 +90,8 @@ public sealed class RemoteOps
         string remote,
         string remoteBranch,
         string localBranch,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(remote))
         {
@@ -119,8 +119,8 @@ public sealed class RemoteOps
         string repoPath,
         string remote,
         string branchName,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(remote))
         {
@@ -142,8 +142,8 @@ public sealed class RemoteOps
     public async Task FetchWithOptionsAsync(
         string repoPath,
         FetchOptions options,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         var arguments = new List<string> { "fetch" };
         if (options.AllRemotes)
@@ -181,8 +181,8 @@ public sealed class RemoteOps
     public async Task<GitResult> PullWithOptionsAsync(
         string repoPath,
         PullOptions options,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         var arguments = new List<string> { "pull" };
         if (options.Rebase)
@@ -219,8 +219,8 @@ public sealed class RemoteOps
             repoPath,
             arguments,
             new GitOptions { ThrowOnError = false },
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
 
         if (result.ExitCode != 0 && result.ExitCode != 1)
         {
@@ -233,8 +233,8 @@ public sealed class RemoteOps
     public async Task PushWithOptionsAsync(
         string repoPath,
         PushOptions options,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         var arguments = new List<string> { "push", "--progress" };
         if (options.ForcePush)
@@ -271,7 +271,7 @@ public sealed class RemoteOps
             repoPath,
             ["ls-remote", "--heads", remote],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var heads = new List<string>();
         foreach (var rawLine in result.StandardOutput.Split('\n'))
@@ -297,9 +297,9 @@ public sealed class RemoteOps
 
     public async Task FetchAsync(
         string repoPath,
-        CancellationToken cancellationToken = default,
         Action<string>? onOutput = null,
-        IReadOnlyDictionary<string, string>? additionalEnvironment = null)
+        IReadOnlyDictionary<string, string>? additionalEnvironment = null,
+        CancellationToken cancellationToken = default)
     {
         var options = additionalEnvironment is null
             ? null
@@ -308,15 +308,15 @@ public sealed class RemoteOps
             repoPath,
             ["fetch", "--all", "--prune", "--progress"],
             options,
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 
     public async Task PullAsync(
         string repoPath,
         PullStrategy strategy,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         var arguments = strategy switch
         {
@@ -331,9 +331,9 @@ public sealed class RemoteOps
         string repoPath,
         string? branchName = null,
         string? upstream = null,
-        CancellationToken cancellationToken = default,
         Action<string>? onOutput = null,
-        string? preferredRemote = null)
+        string? preferredRemote = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(upstream) && !string.IsNullOrWhiteSpace(branchName))
         {
@@ -358,7 +358,7 @@ public sealed class RemoteOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
-    public async Task ForcePushWithLeaseAsync(string repoPath, CancellationToken cancellationToken = default, Action<string>? onOutput = null)
+    public async Task ForcePushWithLeaseAsync(string repoPath, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
     {
         await _runner.RunAsync(
             repoPath,

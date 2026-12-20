@@ -93,8 +93,8 @@ public sealed class RewriteOps
         string sha,
         string newMessage,
         string executablePath,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(newMessage))
         {
@@ -107,16 +107,16 @@ public sealed class RewriteOps
             "reword",
             newMessage,
             executablePath,
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            onOutput,
+            cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<RewriteOperationResult> FixupAsync(
         string repoPath,
         string sha,
         string executablePath,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         var eligibility = await CheckEligibilityAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
         if (eligibility.IsRoot)
@@ -130,16 +130,16 @@ public sealed class RewriteOps
             "fixup",
             await ReadCommitMessageAsync(repoPath, sha, cancellationToken).ConfigureAwait(false),
             executablePath,
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            onOutput,
+            cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<RewriteOperationResult> DropAsync(
         string repoPath,
         string sha,
         string executablePath,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         return await ExecuteRebaseAsync(
             repoPath,
@@ -147,8 +147,8 @@ public sealed class RewriteOps
             "drop",
             await ReadCommitMessageAsync(repoPath, sha, cancellationToken).ConfigureAwait(false),
             executablePath,
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            onOutput,
+            cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<RewriteOperationResult> ExecuteRebaseAsync(
@@ -157,8 +157,8 @@ public sealed class RewriteOps
         string action,
         string editorMessage,
         string executablePath,
-        CancellationToken cancellationToken,
-        Action<string>? onOutput)
+        Action<string>? onOutput,
+        CancellationToken cancellationToken)
     {
         var backup = await CreateBackupAsync(repoPath, null, cancellationToken).ConfigureAwait(false);
         var keepBackup = false;
@@ -171,8 +171,8 @@ public sealed class RewriteOps
                     repoPath,
                     ["commit", "--amend", "--only", "-F", "-"],
                     new GitOptions { StandardInput = editorMessage },
-                    cancellationToken,
-                    onOutput).ConfigureAwait(false);
+                    cancellationToken: cancellationToken,
+                    onOutput: onOutput).ConfigureAwait(false);
                 keepBackup = true;
                 return new RewriteOperationResult(backup, await ReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false), false);
             }
@@ -210,11 +210,11 @@ public sealed class RewriteOps
                     repoPath,
                     arguments,
                     new GitOptions { ThrowOnError = false, AdditionalEnvironment = environment },
-                    cancellationToken,
-                    onOutput).ConfigureAwait(false);
+                    cancellationToken: cancellationToken,
+                    onOutput: onOutput).ConfigureAwait(false);
                 if (result.ExitCode != 0)
                 {
-                    var state = await new Parsing.StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken).ConfigureAwait(false);
+                    var state = await new Parsing.StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken: cancellationToken).ConfigureAwait(false);
                     if (result.ExitCode == 1 && state == RepoState.Rebasing)
                     {
                         keepBackup = true;
@@ -257,7 +257,7 @@ public sealed class RewriteOps
             repoPath,
             ["rev-parse", "HEAD"],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.StandardOutput.Trim();
     }
 
@@ -267,7 +267,7 @@ public sealed class RewriteOps
             repoPath,
             ["rev-list", "--parents", "-n", "1", sha],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         var line = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim();
         return !string.IsNullOrEmpty(line) && line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length == 1;
     }
@@ -278,7 +278,7 @@ public sealed class RewriteOps
             repoPath,
             ["show", "--no-show-signature", "--encoding=UTF-8", "-s", "--format=%B", sha],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.StandardOutput.TrimEnd('\r', '\n') + "\n";
     }
 
@@ -291,12 +291,12 @@ public sealed class RewriteOps
             repoPath,
             ["rev-parse", "HEAD"],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
+            cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
         var subjectResult = await _runner.RunAsync(
             repoPath,
             ["log", "--no-show-signature", "--encoding=UTF-8", "-1", "--format=%s", "HEAD"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         var subject = subjectResult.StandardOutput.Trim();
 
         var branch = string.IsNullOrWhiteSpace(branchName)
@@ -341,7 +341,7 @@ public sealed class RewriteOps
             repoPath,
             ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(subject)", BackupPrefix],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var entries = new List<(string RefName, string Sha, string Subject)>();
         foreach (var rawLine in result.StandardOutput.Split('\n'))
@@ -378,8 +378,8 @@ public sealed class RewriteOps
     public async Task UndoBackupAsync(
         string repoPath,
         string backupRef,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         EnsureBackupRef(backupRef);
         var currentBranch = await ReadCurrentBranchAsync(repoPath, cancellationToken).ConfigureAwait(false);
@@ -414,7 +414,7 @@ public sealed class RewriteOps
             repoPath,
             ["symbolic-ref", "--short", "-q", "HEAD"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (symbolic.ExitCode != 0)
         {
             return DetachedBranch;
@@ -433,7 +433,7 @@ public sealed class RewriteOps
             repoPath,
             ["log", "-g", "-1", "--format=%gs", backupRef],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (result.ExitCode != 0)
         {
             return null;
@@ -488,7 +488,7 @@ public sealed class RewriteOps
             repoPath,
             ["show-ref", "--verify", "--quiet", refName],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0;
     }
 
@@ -540,7 +540,7 @@ public sealed class RewriteOps
             repoPath,
             ["merge-base", "--is-ancestor", sha, "HEAD"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (ancestor.ExitCode != 0)
         {
             return new RewriteEligibility(false, "Commit is not on the current branch.", false);
@@ -557,7 +557,7 @@ public sealed class RewriteOps
             repoPath,
             ["for-each-ref", "--count=1", "--contains", sha, "refs/remotes"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (remote.ExitCode == 0 && remote.StandardOutput.Trim().Length > 0)
         {
             return new RewriteEligibility(false, "Commit is already published to a remote.", isRoot);
@@ -567,7 +567,7 @@ public sealed class RewriteOps
             repoPath,
             ["rev-list", "--merges", "--max-count=1", $"{sha}..HEAD"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (merges.ExitCode != 0)
         {
             return new RewriteEligibility(false, "Cannot inspect commits between this commit and HEAD.", isRoot);
@@ -590,7 +590,7 @@ public sealed class RewriteOps
             repoPath,
             ["rev-list", "--parents", "-n", "1", sha],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         var line = result.StandardOutput
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .FirstOrDefault()?.Trim();

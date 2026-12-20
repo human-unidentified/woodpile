@@ -20,7 +20,7 @@ public sealed class WorktreeParser
             repoPath,
             ["worktree", "list", "--porcelain"],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var worktrees = Parse(result.StandardOutput);
         return worktrees

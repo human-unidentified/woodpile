@@ -25,7 +25,7 @@ public sealed class BranchOps
             repoPath,
             ["check-ref-format", "--branch", branchName],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0;
     }
 
@@ -78,7 +78,7 @@ public sealed class BranchOps
             repoPath,
             checkArguments,
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (check.ExitCode != 0)
         {
             throw new GitException(
@@ -132,8 +132,8 @@ public sealed class BranchOps
         string repoPath,
         string oldName,
         string newName,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(newName))
         {
@@ -151,8 +151,8 @@ public sealed class BranchOps
         string repoPath,
         string branchName,
         string upstream,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(branchName))
         {
@@ -174,8 +174,8 @@ public sealed class BranchOps
     public async Task UntrackAsync(
         string repoPath,
         string branchName,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(branchName))
         {
@@ -193,8 +193,8 @@ public sealed class BranchOps
         string repoPath,
         string branchName,
         bool force = false,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         await _runner.RunAsync(
             repoPath,

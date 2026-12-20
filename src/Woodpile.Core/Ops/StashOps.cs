@@ -21,7 +21,7 @@ public sealed class StashOps
             repoPath,
             ["stash", "list", "-z", "--format=%gd%x1f%gs%x1f%at%x1f%H"],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return StashParser.ParseList(result.StandardOutput);
     }
 
@@ -29,8 +29,8 @@ public sealed class StashOps
         string repoPath,
         string? message = null,
         bool includeUntracked = false,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         var arguments = new List<string> { "stash", "push" };
         if (includeUntracked)
@@ -52,8 +52,8 @@ public sealed class StashOps
                 // git stash internally matches pathspecs, so literal pathspecs break -u.
                 AdditionalEnvironment = new Dictionary<string, string> { ["GIT_LITERAL_PATHSPECS"] = "0" },
             },
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<DiffFile>> ReadDiffAsync(
@@ -65,38 +65,38 @@ public sealed class StashOps
             repoPath,
             ["stash", "show", "-p", ..DiffArgs.Patch, "--include-untracked", stashRef],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return DiffParser.Parse(result.StandardOutput);
     }
 
     public async Task<GitResult> ApplyAsync(
         string repoPath,
         string stashRef,
-        CancellationToken cancellationToken = default,
         Action<string>? onOutput = null,
-        string? expectedSha = null)
+        string? expectedSha = null,
+        CancellationToken cancellationToken = default)
     {
         await VerifyStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
-        return await RunApplyCommandAsync(repoPath, ["stash", "apply", stashRef], cancellationToken, onOutput).ConfigureAwait(false);
+        return await RunApplyCommandAsync(repoPath, ["stash", "apply", stashRef], onOutput, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<GitResult> PopAsync(
         string repoPath,
         string stashRef,
-        CancellationToken cancellationToken = default,
         Action<string>? onOutput = null,
-        string? expectedSha = null)
+        string? expectedSha = null,
+        CancellationToken cancellationToken = default)
     {
         await VerifyStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
-        return await RunApplyCommandAsync(repoPath, ["stash", "pop", stashRef], cancellationToken, onOutput).ConfigureAwait(false);
+        return await RunApplyCommandAsync(repoPath, ["stash", "pop", stashRef], onOutput, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task DropAsync(
         string repoPath,
         string stashRef,
-        CancellationToken cancellationToken = default,
         Action<string>? onOutput = null,
-        string? expectedSha = null)
+        string? expectedSha = null,
+        CancellationToken cancellationToken = default)
     {
         await VerifyStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(
@@ -121,7 +121,7 @@ public sealed class StashOps
             repoPath,
             ["rev-parse", "--verify", stashRef],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         var actualSha = result.StandardOutput.Trim();
         if (result.ExitCode != 0 || !string.Equals(actualSha, expectedSha, StringComparison.OrdinalIgnoreCase))
         {
@@ -132,15 +132,15 @@ public sealed class StashOps
     private async Task<GitResult> RunApplyCommandAsync(
         string repoPath,
         IReadOnlyList<string> arguments,
-        CancellationToken cancellationToken,
-        Action<string>? onOutput)
+        Action<string>? onOutput,
+        CancellationToken cancellationToken)
     {
         var result = await _runner.RunAsync(
             repoPath,
             arguments,
             new GitOptions { ThrowOnError = false },
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
         if (result.ExitCode == 0)
         {
             return result;

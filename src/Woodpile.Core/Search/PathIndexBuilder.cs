@@ -186,7 +186,7 @@ public sealed class PathIndexBuilder
                 BackgroundRead = true,
                 PriorityClass = ProcessPriorityClass.BelowNormal,
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return ParseCount(result.StandardOutput);
     }
 
@@ -201,7 +201,7 @@ public sealed class PathIndexBuilder
                 PriorityClass = ProcessPriorityClass.BelowNormal,
                 StandardInput = revisionInput,
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return ParseCount(result.StandardOutput);
     }
 
@@ -215,7 +215,7 @@ public sealed class PathIndexBuilder
                 BackgroundRead = true,
                 PriorityClass = ProcessPriorityClass.BelowNormal,
             },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         var tips = new List<string>();
         foreach (var line in result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {

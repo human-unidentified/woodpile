@@ -24,8 +24,8 @@ public sealed class MergeOps
         string repoPath,
         string branchName,
         bool noFastForward = false,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         var arguments = new List<string> { "merge", "--no-edit" };
         if (noFastForward)
@@ -38,8 +38,8 @@ public sealed class MergeOps
             repoPath,
             arguments,
             new GitOptions { ThrowOnError = false },
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
 
         if (result.ExitCode != 0 && result.ExitCode != 1)
         {
@@ -52,8 +52,8 @@ public sealed class MergeOps
     public async Task RebaseAsync(
         string repoPath,
         string branchName,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(branchName))
         {
@@ -65,14 +65,14 @@ public sealed class MergeOps
             repoPath,
             arguments,
             new GitOptions { ThrowOnError = false },
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
         if (result.ExitCode == 0)
         {
             return;
         }
 
-        var state = await new StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        var state = await new StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken: cancellationToken).ConfigureAwait(false);
         if (result.ExitCode == 1 && state == RepoState.Rebasing)
         {
             return;
@@ -81,7 +81,7 @@ public sealed class MergeOps
         throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
     }
 
-    public async Task AbortAsync(string repoPath, RepoState state, CancellationToken cancellationToken = default, Action<string>? onOutput = null)
+    public async Task AbortAsync(string repoPath, RepoState state, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
     {
         string[] arguments = state switch
         {
@@ -93,7 +93,7 @@ public sealed class MergeOps
         await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
     }
 
-    public async Task ContinueAsync(string repoPath, RepoState state, CancellationToken cancellationToken = default, Action<string>? onOutput = null)
+    public async Task ContinueAsync(string repoPath, RepoState state, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
     {
         if (state == RepoState.Rebasing)
         {
@@ -101,8 +101,8 @@ public sealed class MergeOps
                 repoPath,
                 ["rebase", "--continue"],
                 new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
-                cancellationToken,
-                onOutput).ConfigureAwait(false);
+                cancellationToken: cancellationToken,
+                onOutput: onOutput).ConfigureAwait(false);
             return;
         }
 
@@ -112,8 +112,8 @@ public sealed class MergeOps
                 repoPath,
                 ["cherry-pick", "--continue"],
                 new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
-                cancellationToken,
-                onOutput).ConfigureAwait(false);
+                cancellationToken: cancellationToken,
+                onOutput: onOutput).ConfigureAwait(false);
             return;
         }
 
@@ -123,8 +123,8 @@ public sealed class MergeOps
                 repoPath,
                 ["revert", "--continue"],
                 new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
-                cancellationToken,
-                onOutput).ConfigureAwait(false);
+                cancellationToken: cancellationToken,
+                onOutput: onOutput).ConfigureAwait(false);
             return;
         }
 
@@ -132,8 +132,8 @@ public sealed class MergeOps
             repoPath,
             ["commit", "--no-edit"],
             new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 
     public async Task TakeOursAsync(string repoPath, string path, CancellationToken cancellationToken = default)
@@ -217,7 +217,7 @@ public sealed class MergeOps
             repoPath,
             ["cherry-pick", "--no-edit", sha],
             new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
     public async Task RevertAsync(string repoPath, string sha, CancellationToken cancellationToken = default)
@@ -226,7 +226,7 @@ public sealed class MergeOps
             repoPath,
             ["revert", "--no-edit", sha],
             new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
     public async Task ResetAsync(string repoPath, string sha, ResetMode mode, CancellationToken cancellationToken = default)
