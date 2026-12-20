@@ -2839,9 +2839,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         string localBranchName,
         string remoteBranchName,
         Action<string>? onOutput = null,
+        bool track = true,
         CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
-            token => new BranchOps(Session.Runner).CheckoutRemoteAsLocalAsync(RepoPath, localBranchName, remoteBranchName, token),
+            token => new BranchOps(Session.Runner).CheckoutRemoteAsLocalAsync(RepoPath, localBranchName, remoteBranchName, track, token),
             cancellationToken);
 
     public Task<string?> DeleteRemoteBranchAsync(

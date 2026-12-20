@@ -110,6 +110,7 @@ public sealed class BranchOps
         string repoPath,
         string localBranchName,
         string remoteBranchName,
+        bool track = true,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(localBranchName))
@@ -124,7 +125,7 @@ public sealed class BranchOps
 
         await _runner.RunAsync(
             repoPath,
-            ["switch", "-c", localBranchName, "--track", remoteBranchName],
+            ["switch", "-c", localBranchName, track ? "--track" : "--no-track", remoteBranchName],
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
