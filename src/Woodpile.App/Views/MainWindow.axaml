@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Woodpile.App.ViewModels"
         xmlns:controls="using:Woodpile.App.Controls"
+        xmlns:conv="using:Woodpile.App.Converters"
         xmlns:model="using:Woodpile.Core.Model"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -19,6 +20,7 @@
     </Design.DataContext>
 
     <Window.Resources>
+        <conv:HalfWidthConverter x:Key="HalfWidthConverter" />
         <DataTemplate x:Key="RefBadgeTemplate" x:DataType="vm:RefBadge">
             <Border Classes="ref"
                     Classes.head="{Binding IsHead}"
@@ -27,9 +29,11 @@
                     Classes.tag="{Binding IsTag}"
                     Classes.wt="{Binding IsWorktree}"
                     Classes.overflow="{Binding IsOverflow}"
-                    ToolTip.Tip="{Binding ToolTip}"
+                    ToolTip.Tip="{Binding Tip}"
+                    MaxWidth="220"
+                    ClipToBounds="True"
                     Margin="0,0,4,0">
-                <TextBlock Text="{Binding Text}" />
+                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
             </Border>
         </DataTemplate>
 
@@ -45,37 +49,46 @@
                 <controls:CommitGraphControl Grid.Column="0"
                                              Graph="{Binding Graph}"
                                              IsHead="{Binding IsHead}" />
-                <DockPanel Grid.Column="1"
-                           VerticalAlignment="Center"
-                           LastChildFill="True">
-                    <ItemsControl DockPanel.Dock="Left"
-                                  ItemsSource="{Binding Labels}"
-                                  ItemTemplate="{StaticResource RefBadgeTemplate}"
-                                  VerticalAlignment="Center">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                    <TextBlock DockPanel.Dock="Left"
-                               Text="●"
-                               FontSize="{DynamicResource UiFont10}"
-                               VerticalAlignment="Center"
-                               Margin="0,0,3,0"
-                               Foreground="{DynamicResource WoodpileAccentTextBrush}"
-                               IsVisible="{Binding IsUnpushed}" />
-                    <TextBlock Text="{Binding Subject}"
+                <Grid Grid.Column="1"
+                      VerticalAlignment="Center"
+                      ClipToBounds="True"
+                      ColumnDefinitions="Auto,*"
+                      OpacityMask="{DynamicResource WpFadeRightMask}">
+                    <StackPanel Grid.Column="0"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                ClipToBounds="True"
+                                MaxWidth="{Binding $parent[Grid].Bounds.Width, Converter={StaticResource HalfWidthConverter}}"
+                                OpacityMask="{DynamicResource WpFadeRightMask}">
+                        <ItemsControl ItemsSource="{Binding Labels}"
+                                      ItemTemplate="{StaticResource RefBadgeTemplate}"
+                                      VerticalAlignment="Center">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Text="●"
+                                   FontSize="{DynamicResource UiFont10}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,3,0"
+                                   Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                   IsVisible="{Binding IsUnpushed}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding Subject}"
                                FontSize="{DynamicResource UiFont13}"
-                               VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" />
-                </DockPanel>
+                               MinWidth="120"
+                               VerticalAlignment="Center" />
+                </Grid>
                 <TextBlock Grid.Column="2"
                            Text="{Binding Author}"
                            FontSize="{DynamicResource UiFont12}"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource WpMutedBrush}"
-                           TextTrimming="CharacterEllipsis" />
+                           ClipToBounds="True"
+                           OpacityMask="{DynamicResource WpFadeRightMask}" />
                 <TextBlock Grid.Column="3"
                            Text="{Binding Date}"
                            FontSize="{DynamicResource UiFont12}"

@@ -13,4 +13,6 @@ public sealed record RefBadge(string Text, RefBadgeKind Kind, string? ToolTip = 
     public bool IsWorktree => Kind == RefBadgeKind.Worktree;
 
     public bool IsOverflow => Kind == RefBadgeKind.Overflow;
+
+    public string Tip => string.IsNullOrEmpty(ToolTip) ? Text : ToolTip;
 }
