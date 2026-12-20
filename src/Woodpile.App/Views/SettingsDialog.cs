@@ -37,7 +37,8 @@ public sealed class SettingsDialog : DialogBase
     public SettingsDialog(
         SettingsDialogResult initial,
         string? activeRepoPath,
-        Action<SettingsDialogResult> onChanged)
+        Action<SettingsDialogResult> onChanged,
+        string? initialTab = null)
         : base("Settings")
     {
         _onChanged = onChanged;
@@ -179,16 +180,25 @@ public sealed class SettingsDialog : DialogBase
             (string.Empty, _worktreeInitSubmodulesBox),
             (string.Empty, _worktreeOpenVsCodeBox));
 
-        var tabs = new TabControl
+        var tabItems = new[]
         {
-            ItemsSource = new[]
-            {
-                new TabItem { Header = "General", Content = Scroll(general) },
-                new TabItem { Header = "Appearance", Content = Scroll(appearance) },
-                new TabItem { Header = "Repository", Content = Scroll(repository) },
-                new TabItem { Header = "Worktree", Content = Scroll(worktree) },
-            },
+            new TabItem { Header = "General", Content = Scroll(general) },
+            new TabItem { Header = "Appearance", Content = Scroll(appearance) },
+            new TabItem { Header = "Repository", Content = Scroll(repository) },
+            new TabItem { Header = "Worktree", Content = Scroll(worktree) },
         };
+        var tabs = new TabControl { ItemsSource = tabItems };
+        if (!string.IsNullOrEmpty(initialTab))
+        {
+            var index = Array.FindIndex(
+                tabItems,
+                tab => string.Equals(tab.Header as string, initialTab, StringComparison.OrdinalIgnoreCase));
+            if (index >= 0)
+            {
+                tabs.SelectedIndex = index;
+            }
+        }
+
         SetBody(tabs);
         AddPrimaryButton("Close", () => Close(), isDefault: true, isCancel: true);
 

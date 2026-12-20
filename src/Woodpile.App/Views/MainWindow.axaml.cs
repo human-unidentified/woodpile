@@ -82,6 +82,10 @@ public sealed partial class MainWindow : Window
         if (Shortcuts.IsMacOS)
         {
             ApplyPlatformMenuGestures(MainMenu.Items);
+            if (StatusLayoutButton.Flyout is MenuFlyout layoutFlyout)
+            {
+                ApplyPlatformMenuGestures(layoutFlyout.Items);
+            }
         }
         DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
 
@@ -855,7 +859,13 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnSettingsClick(object? sender, RoutedEventArgs e)
+    private async void OnSettingsClick(object? sender, RoutedEventArgs e) =>
+        await ShowSettingsDialogAsync();
+
+    private async void OnStatusRepositorySettingsClick(object? sender, RoutedEventArgs e) =>
+        await ShowSettingsDialogAsync("Repository");
+
+    private async Task ShowSettingsDialogAsync(string? initialTab = null)
     {
         await RunUiAsync(async () =>
         {
@@ -872,7 +882,8 @@ public sealed partial class MainWindow : Window
                 {
                     viewModel.ApplySettingsDialogResult(result, repoPath);
                     ApplyLiveSettings(viewModel);
-                });
+                },
+                initialTab);
             await dialog.ShowDialog(this);
         }, "Settings");
     }

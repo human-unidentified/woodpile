@@ -503,32 +503,57 @@
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource WpMutedBrush}" />
-                <TextBlock Grid.Column="1"
-                           Text="{Binding LayoutStatus}"
-                           Margin="16,0,0,0"
-                           FontSize="{DynamicResource UiFont12}"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource WpMutedBrush}" />
-                <TextBlock Grid.Column="2"
-                           Text="{Binding SidebarStatus}"
-                           Margin="16,0,0,0"
-                           FontSize="{DynamicResource UiFont12}"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource WpMutedBrush}" />
-                <TextBlock Grid.Column="3"
-                           Text="{Binding ActiveTab.FsmonitorStatus}"
-                           IsVisible="{Binding HasActiveTab}"
-                           Margin="16,0,0,0"
-                           FontSize="{DynamicResource UiFont12}"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource WpMutedBrush}" />
-                <TextBlock Grid.Column="4"
-                           Text="{Binding ActiveTab.CommitGraphStatus}"
-                           IsVisible="{Binding HasActiveTab}"
-                           Margin="16,0,0,0"
-                           FontSize="{DynamicResource UiFont12}"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource WpMutedBrush}" />
+                <Button x:Name="StatusLayoutButton"
+                        Grid.Column="1"
+                        Classes="flat"
+                        Content="{Binding LayoutStatus}"
+                        ToolTip.Tip="Change layout"
+                        Margin="16,0,0,0"
+                        Padding="4,2"
+                        FontSize="{DynamicResource UiFont12}"
+                        Foreground="{DynamicResource WpMutedBrush}">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="Top">
+                            <MenuItem Header="Bottom" Tag="Bottom" InputGesture="Ctrl+D1" ToggleType="Radio" GroupName="StatusLayout" IsChecked="{Binding IsLayoutBottom, Mode=OneWay}" Click="OnMenuLayoutClick" />
+                            <MenuItem Header="Right" Tag="Right" InputGesture="Ctrl+D2" ToggleType="Radio" GroupName="StatusLayout" IsChecked="{Binding IsLayoutRight, Mode=OneWay}" Click="OnMenuLayoutClick" />
+                            <MenuItem Header="Off" Tag="Off" InputGesture="Ctrl+D3" ToggleType="Radio" GroupName="StatusLayout" IsChecked="{Binding IsLayoutOff, Mode=OneWay}" Click="OnMenuLayoutClick" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <Button Grid.Column="2"
+                        Classes="flat"
+                        Content="{Binding SidebarStatus}"
+                        ToolTip.Tip="Change sidebar mode"
+                        Margin="16,0,0,0"
+                        Padding="4,2"
+                        FontSize="{DynamicResource UiFont12}"
+                        Foreground="{DynamicResource WpMutedBrush}">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="Top">
+                            <MenuItem Header="Pinned" Tag="Pinned" ToggleType="Radio" GroupName="StatusSidebar" IsChecked="{Binding IsSidebarPinned, Mode=OneWay}" Click="OnMenuSidebarClick" />
+                            <MenuItem Header="Collapsed" Tag="Collapsed" ToggleType="Radio" GroupName="StatusSidebar" IsChecked="{Binding IsSidebarCollapsed, Mode=OneWay}" Click="OnMenuSidebarClick" />
+                            <MenuItem Header="Auto-hide" Tag="AutoHide" ToggleType="Radio" GroupName="StatusSidebar" IsChecked="{Binding IsSidebarAutoHide, Mode=OneWay}" Click="OnMenuSidebarClick" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <Button Grid.Column="3"
+                        Classes="flat"
+                        Content="{Binding ActiveTab.FsmonitorStatus}"
+                        IsVisible="{Binding HasActiveTab}"
+                        Click="OnStatusRepositorySettingsClick"
+                        Margin="16,0,0,0"
+                        Padding="4,2"
+                        FontSize="{DynamicResource UiFont12}"
+                        Foreground="{DynamicResource WpMutedBrush}" />
+                <Button Grid.Column="4"
+                        Classes="flat"
+                        Content="{Binding ActiveTab.CommitGraphStatus}"
+                        IsVisible="{Binding HasActiveTab}"
+                        Click="OnStatusRepositorySettingsClick"
+                        Margin="16,0,0,0"
+                        Padding="4,2"
+                        FontSize="{DynamicResource UiFont12}"
+                        Foreground="{DynamicResource WpMutedBrush}" />
                 <Button Grid.Column="5"
                         Classes="flat"
                         Content="{Binding CommandLogButtonText}"
@@ -537,12 +562,22 @@
                         Padding="4,2"
                         FontSize="{DynamicResource UiFont12}"
                         Foreground="{DynamicResource WpMutedBrush}" />
-                <TextBlock Grid.Column="6"
-                           Text="{Binding ThemeStatus}"
-                           Margin="16,0,0,0"
-                           FontSize="{DynamicResource UiFont12}"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource WpMutedBrush}" />
+                <Button Grid.Column="6"
+                        Classes="flat"
+                        Content="{Binding ThemeStatus}"
+                        ToolTip.Tip="Change theme"
+                        Margin="16,0,0,0"
+                        Padding="4,2"
+                        FontSize="{DynamicResource UiFont12}"
+                        Foreground="{DynamicResource WpMutedBrush}">
+                    <Button.Flyout>
+                        <MenuFlyout Placement="Top">
+                            <MenuItem Header="Light" Tag="Light" ToggleType="Radio" GroupName="StatusTheme" IsChecked="{Binding IsThemeLight, Mode=OneWay}" Click="OnMenuThemeClick" />
+                            <MenuItem Header="Dark" Tag="Dark" ToggleType="Radio" GroupName="StatusTheme" IsChecked="{Binding IsThemeDark, Mode=OneWay}" Click="OnMenuThemeClick" />
+                            <MenuItem Header="System" Tag="System" ToggleType="Radio" GroupName="StatusTheme" IsChecked="{Binding IsThemeSystem, Mode=OneWay}" Click="OnMenuThemeClick" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
             </Grid>
         </Border>
 
