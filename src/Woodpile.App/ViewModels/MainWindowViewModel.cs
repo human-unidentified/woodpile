@@ -120,6 +120,14 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool CanRunCommands => ActiveTab is { Progress.IsVisible: false };
 
+    public bool IsProgressVisible => ActiveTab?.Progress.IsVisible == true;
+
+    public bool CanUseWorkspace => !IsProgressVisible;
+
+    public bool IsChangesOverlayVisible => ActiveTab?.IsChangesView == true;
+
+    public bool IsFileHistoryOverlayVisible => ActiveTab?.IsFileHistoryView == true;
+
     public bool IsThemeSystem => Theme == "System";
 
     public bool IsThemeLight => Theme == "Light";
@@ -908,15 +916,21 @@ public partial class MainWindowViewModel : ViewModelBase
         if (_activeProgressTab is not null)
         {
             _activeProgressTab.Progress.PropertyChanged -= OnActiveProgressChanged;
+            _activeProgressTab.PropertyChanged -= OnActiveTabPropertyChanged;
         }
 
         _activeProgressTab = value;
         if (_activeProgressTab is not null)
         {
             _activeProgressTab.Progress.PropertyChanged += OnActiveProgressChanged;
+            _activeProgressTab.PropertyChanged += OnActiveTabPropertyChanged;
         }
 
         OnPropertyChanged(nameof(CanRunCommands));
+        OnPropertyChanged(nameof(IsProgressVisible));
+        OnPropertyChanged(nameof(CanUseWorkspace));
+        OnPropertyChanged(nameof(IsChangesOverlayVisible));
+        OnPropertyChanged(nameof(IsFileHistoryOverlayVisible));
         HasActiveTab = value is not null;
         IsEmpty = Tabs.Count == 0;
         if (!_suppressSave)
@@ -930,6 +944,20 @@ public partial class MainWindowViewModel : ViewModelBase
         if (e.PropertyName == nameof(TabProgress.IsVisible))
         {
             OnPropertyChanged(nameof(CanRunCommands));
+            OnPropertyChanged(nameof(IsProgressVisible));
+            OnPropertyChanged(nameof(CanUseWorkspace));
+        }
+    }
+
+    private void OnActiveTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(RepoTabViewModel.IsChangesView))
+        {
+            OnPropertyChanged(nameof(IsChangesOverlayVisible));
+        }
+        else if (e.PropertyName == nameof(RepoTabViewModel.IsFileHistoryView))
+        {
+            OnPropertyChanged(nameof(IsFileHistoryOverlayVisible));
         }
     }
 
