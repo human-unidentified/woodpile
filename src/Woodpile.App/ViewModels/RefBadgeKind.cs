@@ -7,4 +7,5 @@ public enum RefBadgeKind
     RemoteBranch,
     Tag,
     Worktree,
+    Overflow,
 }
