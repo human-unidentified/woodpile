@@ -691,10 +691,29 @@ public sealed partial class MainWindow : Window
 
     private async void OnCopyCommandClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { SelectedCommand: { } command }
-            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        if (DataContext is MainWindowViewModel { SelectedCommand: { } command })
         {
-            await clipboard.SetTextAsync(command.CopyText);
+            await CopyTextAsync(command.CopyText);
+        }
+    }
+
+    private async Task CopyTextAsync(string text)
+    {
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        try
+        {
+            await clipboard.SetTextAsync(text);
+        }
+        catch (Exception exception)
+        {
+            if (DataContext is MainWindowViewModel viewModel)
+            {
+                viewModel.StatusMessage = $"Failed to copy to clipboard: {exception.Message}";
+            }
         }
     }
 
@@ -2596,14 +2615,7 @@ public sealed partial class MainWindow : Window
                 _platformShell.OpenFolder(folder);
             }));
         }
-        AddAction("Copy path", async () =>
-        {
-            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-            if (clipboard is not null)
-            {
-                await clipboard.SetTextAsync(path);
-            }
-        });
+        AddAction("Copy path", () => CopyTextAsync(path));
         if (change is not null)
         {
             AddAction(
@@ -3028,10 +3040,9 @@ public sealed partial class MainWindow : Window
 
     private async void OnProgressCopyOutputClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
-            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
-            await clipboard.SetTextAsync(tab.Progress.Log);
+            await CopyTextAsync(tab.Progress.Log);
         }
     }
 
@@ -3611,14 +3622,7 @@ public sealed partial class MainWindow : Window
             "Create pull request...",
             () => CreatePullRequestAsync(viewModel, tab, branch, refs),
             isEnabled: hasUpstream);
-        AddAction("Copy branch name", async () =>
-        {
-            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-            if (clipboard is not null)
-            {
-                await clipboard.SetTextAsync(branch.Name);
-            }
-        });
+        AddAction("Copy branch name", () => CopyTextAsync(branch.Name));
         flyout.Items.Add(new Separator());
 
         AddAction(
@@ -3868,14 +3872,7 @@ public sealed partial class MainWindow : Window
             flyout.Items.Add(item);
         }
 
-        AddAction("Copy SHA", async () =>
-        {
-            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-            if (clipboard is not null)
-            {
-                await clipboard.SetTextAsync(commit.Sha);
-            }
-        });
+        AddAction("Copy SHA", () => CopyTextAsync(commit.Sha));
         AddAction("Create branch...", () => OpenCreateBranchDialogAsync(viewModel, tab));
         AddAction("Create tag...", () => OpenCreateTagDialogAsync(viewModel, tab, commit.Sha, commit.ShortSha, commit.Subject));
         AddAction("Create worktree...", () => OpenCreateWorktreeDialogAsync(viewModel, tab, commit.Sha, null));
@@ -5039,14 +5036,7 @@ public sealed partial class MainWindow : Window
                     (output, token) => tab.PushTagAsync(tagName, remote, output, token));
             },
             isEnabled: remote is not null);
-        AddAction("Copy name", async () =>
-        {
-            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-            if (clipboard is not null)
-            {
-                await clipboard.SetTextAsync(tagName);
-            }
-        });
+        AddAction("Copy name", () => CopyTextAsync(tagName));
         AddAction("Delete...", async () =>
         {
             var result = await new DeleteTagDialog(tagName, remote).ShowDialog<DeleteTagDialogResult?>(this);
@@ -5130,14 +5120,7 @@ public sealed partial class MainWindow : Window
                 remoteBranchName,
                 "Compare branches",
                 "Compare branches"));
-        AddAction("Copy name", async () =>
-        {
-            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-            if (clipboard is not null)
-            {
-                await clipboard.SetTextAsync(remoteBranchName);
-            }
-        });
+        AddAction("Copy name", () => CopyTextAsync(remoteBranchName));
         AddAction(
             "Delete remote branch...",
             async () =>
@@ -5313,14 +5296,7 @@ public sealed partial class MainWindow : Window
         var fullPath = GetSubmoduleFullPath(tab, item);
         AddAction("Open", () => OpenSubmoduleAsync(viewModel, tab, item));
         AddAction("Open in Explorer", () => RunShellActionAsync("Open in Explorer", () => _platformShell.OpenFolder(fullPath)));
-        AddAction("Copy path", async () =>
-        {
-            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-            if (clipboard is not null)
-            {
-                await clipboard.SetTextAsync(fullPath);
-            }
-        });
+        AddAction("Copy path", () => CopyTextAsync(fullPath));
         flyout.ShowAt(button, showAtPointer: true);
     }
 
@@ -5685,11 +5661,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (clipboard is not null)
-        {
-            await clipboard.SetTextAsync(sha);
-        }
+        await CopyTextAsync(sha);
     }
 
     private async void OnRecentRepositorySelected(object? sender, SelectionChangedEventArgs e)
