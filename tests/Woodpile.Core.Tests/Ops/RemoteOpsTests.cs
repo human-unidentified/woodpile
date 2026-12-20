@@ -185,6 +185,93 @@ public sealed class RemoteOpsTests
         }
     }
 
+    [Fact]
+    public async Task DeleteBranchAsync_DeletesRemoteBranchOnNamedRemote()
+    {
+        using var repo = new TempRepo();
+        var barePath = CreateBareRemote(repo);
+        try
+        {
+            repo.WriteFile("file.txt", "base");
+            repo.Commit("Base commit");
+            repo.Run("remote", "add", "upstream", barePath);
+            repo.Run("push", "--quiet", "upstream", "main");
+            repo.Branch("feature");
+            repo.Run("push", "--quiet", "upstream", "feature");
+            var operations = new RemoteOps(repo.Runner);
+
+            await operations.DeleteBranchAsync(repo.RepoPath, "upstream", "feature");
+
+            var heads = (await repo.Runner.RunAsync(barePath, ["branch", "--list"])).StandardOutput;
+            Assert.DoesNotContain("feature", heads);
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+
+    [Fact]
+    public async Task PushWithOptionsAsync_UsesNamedRemote()
+    {
+        using var repo = new TempRepo();
+        var barePath = CreateBareRemote(repo);
+        try
+        {
+            repo.WriteFile("file.txt", "base");
+            repo.Commit("Base commit");
+            repo.Run("remote", "add", "upstream", barePath);
+
+            await new RemoteOps(repo.Runner).PushWithOptionsAsync(
+                repo.RepoPath,
+                new PushOptions("upstream", "main", "main", Track: true));
+
+            var pushed = await repo.Runner.RunAsync(
+                barePath,
+                ["rev-parse", "--verify", "refs/heads/main"],
+                new GitOptions { BackgroundRead = true, ThrowOnError = false });
+            Assert.Equal(0, pushed.ExitCode);
+            Assert.Equal("upstream/main", repo.Run("rev-parse", "--abbrev-ref", "main@{u}").StandardOutput.Trim());
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+
+    [Fact]
+    public async Task MergeAsync_MergesRemoteTrackingBranch()
+    {
+        using var repo = new TempRepo();
+        var barePath = CreateBareRemote(repo);
+        try
+        {
+            repo.WriteFile("file.txt", "base");
+            repo.Commit("Base commit");
+            repo.Run("remote", "add", "origin", barePath);
+            repo.Run("push", "--quiet", "origin", "main");
+            repo.Branch("feature");
+            repo.Checkout("feature");
+            repo.WriteFile("feature.txt", "feature");
+            repo.Commit("Feature commit");
+            repo.Run("push", "--quiet", "origin", "feature");
+            var featureSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+            repo.Checkout("main");
+            repo.Run("branch", "-D", "feature");
+            repo.Run("fetch", "--quiet", "origin");
+
+            var result = await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "origin/feature");
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal("main", repo.Run("rev-parse", "--abbrev-ref", "HEAD").StandardOutput.Trim());
+            Assert.Equal(featureSha, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+
     private static string CreateBareRemote(TempRepo repo)
     {
         var path = Directory.CreateTempSubdirectory("woodpile-remote-").FullName;

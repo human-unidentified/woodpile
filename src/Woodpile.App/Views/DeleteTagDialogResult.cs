@@ -1,3 +1,3 @@
 namespace Woodpile.App.Views;
 
-public sealed record DeleteTagDialogResult(bool DeleteOnOrigin);
+public sealed record DeleteTagDialogResult(bool DeleteOnRemote);

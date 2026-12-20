@@ -6,7 +6,7 @@ namespace Woodpile.App.Views;
 
 public sealed class NewTagDialog : DialogBase
 {
-    public NewTagDialog(string shortSha, string subject)
+    public NewTagDialog(string shortSha, string subject, string? pushRemote = null)
         : base("New tag")
     {
         Width = 480;
@@ -21,7 +21,12 @@ public sealed class NewTagDialog : DialogBase
             Height = 70,
             TextWrapping = TextWrapping.Wrap,
         };
-        var pushBox = new CheckBox { Content = "Push tag to origin", IsChecked = false };
+        var pushBox = new CheckBox
+        {
+            Content = string.IsNullOrWhiteSpace(pushRemote) ? "Push tag" : $"Push tag to {pushRemote}",
+            IsChecked = false,
+            IsVisible = !string.IsNullOrWhiteSpace(pushRemote),
+        };
         SetBody(new StackPanel
         {
             Spacing = 10,

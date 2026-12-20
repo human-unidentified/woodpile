@@ -54,6 +54,42 @@ public sealed class TagOpsTests
     }
 
     [Fact]
+    public async Task PushAndDeleteRemote_WorkWithNamedRemote()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("First commit");
+        var barePath = Directory.CreateTempSubdirectory("woodpile-tagremote-").FullName;
+        try
+        {
+            await repo.Runner.RunAsync(barePath, ["init", "--bare", "--quiet"]);
+            repo.Run("remote", "add", "upstream", barePath);
+            var operations = new TagOps(repo.Runner);
+            await operations.CreateAsync(repo.RepoPath, "v3.0");
+
+            await operations.PushAsync(repo.RepoPath, "upstream", "v3.0");
+            var remoteTags = (await repo.Runner.RunAsync(barePath, ["tag", "--list"])).StandardOutput;
+            Assert.Contains("v3.0", remoteTags);
+
+            await operations.DeleteRemoteAsync(repo.RepoPath, "upstream", "v3.0");
+            remoteTags = (await repo.Runner.RunAsync(barePath, ["tag", "--list"])).StandardOutput;
+            Assert.DoesNotContain("v3.0", remoteTags);
+        }
+        finally
+        {
+            if (Directory.Exists(barePath))
+            {
+                foreach (var file in Directory.EnumerateFiles(barePath, "*", SearchOption.AllDirectories))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
+
+                Directory.Delete(barePath, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task PushDeleteAndDeleteRemote_WorkWithLocalBareRemote()
     {
         using var repo = new TempRepo();

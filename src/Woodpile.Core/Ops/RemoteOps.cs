@@ -75,6 +75,30 @@ public sealed class RemoteOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
+    public async Task DeleteBranchAsync(
+        string repoPath,
+        string remote,
+        string branchName,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null)
+    {
+        if (string.IsNullOrWhiteSpace(remote))
+        {
+            throw new ArgumentException("Remote name is required.", nameof(remote));
+        }
+
+        if (string.IsNullOrWhiteSpace(branchName))
+        {
+            throw new ArgumentException("Branch name is required.", nameof(branchName));
+        }
+
+        await _runner.RunAsync(
+            repoPath,
+            ["push", remote, "--delete", branchName],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
     public async Task FetchWithOptionsAsync(
         string repoPath,
         FetchOptions options,

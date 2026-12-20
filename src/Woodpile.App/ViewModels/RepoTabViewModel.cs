@@ -2110,7 +2110,8 @@ public partial class RepoTabViewModel : ViewModelBase
         string tagName,
         string? sha,
         string? message,
-        bool pushToOrigin,
+        string remote,
+        bool pushToRemote,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
@@ -2118,21 +2119,26 @@ public partial class RepoTabViewModel : ViewModelBase
             {
                 var operations = new TagOps(Session.Runner);
                 await operations.CreateAsync(RepoPath, tagName, sha, message, token, onOutput);
-                if (pushToOrigin)
+                if (pushToRemote)
                 {
-                    await operations.PushAsync(RepoPath, "origin", tagName, token, onOutput);
+                    await operations.PushAsync(RepoPath, remote, tagName, token, onOutput);
                 }
             },
             cancellationToken);
 
-    public Task<string?> PushTagAsync(string tagName, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+    public Task<string?> PushTagAsync(
+        string tagName,
+        string remote,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
-            token => new TagOps(Session.Runner).PushAsync(RepoPath, "origin", tagName, token, onOutput),
+            token => new TagOps(Session.Runner).PushAsync(RepoPath, remote, tagName, token, onOutput),
             cancellationToken);
 
     public Task<string?> DeleteTagAsync(
         string tagName,
-        bool alsoDeleteOnOrigin,
+        bool alsoDeleteOnRemote,
+        string remote,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
@@ -2140,9 +2146,9 @@ public partial class RepoTabViewModel : ViewModelBase
             {
                 var operations = new TagOps(Session.Runner);
                 await operations.DeleteAsync(RepoPath, tagName, token, onOutput);
-                if (alsoDeleteOnOrigin)
+                if (alsoDeleteOnRemote)
                 {
-                    await operations.DeleteRemoteAsync(RepoPath, "origin", tagName, token, onOutput);
+                    await operations.DeleteRemoteAsync(RepoPath, remote, tagName, token, onOutput);
                 }
             },
             cancellationToken);
@@ -2178,7 +2184,25 @@ public partial class RepoTabViewModel : ViewModelBase
         ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).RevertAsync(RepoPath, sha, token), cancellationToken);
 
     public Task<string?> ResetAsync(string sha, ResetMode mode, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).ResetAsync(RepoPath, sha, mode, token), cancellationToken);
+        ExecuteAndRefreshAsync(token => new RewriteOps(Session.Runner).ResetWithBackupAsync(RepoPath, sha, mode, token), cancellationToken);
+
+    public Task<string?> CheckoutRemoteAsLocalAsync(
+        string localBranchName,
+        string remoteBranchName,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            token => new BranchOps(Session.Runner).CheckoutRemoteAsLocalAsync(RepoPath, localBranchName, remoteBranchName, token),
+            cancellationToken);
+
+    public Task<string?> DeleteRemoteBranchAsync(
+        string remote,
+        string branchName,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            token => new RemoteOps(Session.Runner).DeleteBranchAsync(RepoPath, remote, branchName, token, onOutput),
+            cancellationToken);
 
     public Task<string?> CheckoutDetachedAsync(string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).CheckoutDetachedAsync(RepoPath, sha, token), cancellationToken);
@@ -2822,7 +2846,7 @@ public partial class RepoTabViewModel : ViewModelBase
         {
             var sha = item.Name.Length == 0 ? string.Empty : remoteShas[item.Name];
             var label = item.Depth > 0 ? new string(' ', item.Depth * 2) + item.Label : item.Label;
-            RemoteBranches.Add(new SidebarRefItem(label, sha));
+            RemoteBranches.Add(new SidebarRefItem(label, sha, item.Name));
         }
 
         var filteredTags = _allTags.Where(pair => Matches(pair.Name)).ToList();

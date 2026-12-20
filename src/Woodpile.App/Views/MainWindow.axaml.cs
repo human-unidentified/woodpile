@@ -63,6 +63,7 @@ public sealed partial class MainWindow : Window
         _branchClickTimer.Tick += OnBranchClickTimerTick;
         AddHandler(InputElement.KeyDownEvent, OnWindowTunnelKeyDown, RoutingStrategies.Tunnel);
         SidebarBorder.AddHandler(InputElement.KeyDownEvent, OnSidebarKeyDown, RoutingStrategies.Tunnel);
+        HistoryList.AddHandler(InputElement.KeyDownEvent, OnHistoryKeyDown, RoutingStrategies.Tunnel);
         StagedChangesList.AddHandler(InputElement.KeyDownEvent, OnChangesListKeyDown, RoutingStrategies.Tunnel);
         UnstagedChangesList.AddHandler(InputElement.KeyDownEvent, OnChangesListKeyDown, RoutingStrategies.Tunnel);
         CommitMessageBox.AddHandler(InputElement.KeyDownEvent, OnCommitMessageKeyDown, RoutingStrategies.Tunnel);
@@ -2147,22 +2148,52 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if ((e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
-            || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift))
+        if (IsContextMenuKey(e))
         {
-            var branchButton = FindSidebarButton(focused);
-            if (branchButton?.DataContext is BranchItem menuBranch
-                && !string.IsNullOrEmpty(menuBranch.Name)
-                && DataContext is MainWindowViewModel menuViewModel
-                && menuViewModel.ActiveTab is { } menuTab)
+            var menuButton = FindSidebarButton(focused);
+            if (menuButton is null
+                || DataContext is not MainWindowViewModel menuViewModel
+                || menuViewModel.ActiveTab is not { } menuTab)
+            {
+                return;
+            }
+
+            if (menuButton.DataContext is BranchItem menuBranch && !string.IsNullOrEmpty(menuBranch.Name))
             {
                 e.Handled = true;
                 await ShowBranchContextMenuAsync(
-                    branchButton,
+                    menuButton,
                     menuBranch,
                     menuViewModel,
                     menuTab,
                     showAtPointer: false);
+            }
+            else if (menuButton.DataContext is SidebarRefItem refItem && !string.IsNullOrEmpty(refItem.Name))
+            {
+                if (IsWithin(menuButton, RemoteBranchesList))
+                {
+                    e.Handled = true;
+                    await ShowRemoteBranchContextMenuAsync(
+                        menuButton,
+                        refItem,
+                        menuTab,
+                        showAtPointer: false);
+                }
+                else if (IsWithin(menuButton, TagsList))
+                {
+                    e.Handled = true;
+                    await ShowTagContextMenuAsync(
+                        menuButton,
+                        refItem,
+                        menuViewModel,
+                        menuTab,
+                        showAtPointer: false);
+                }
+            }
+            else if (menuButton.DataContext is StashEntry menuStash)
+            {
+                e.Handled = true;
+                ShowStashContextMenu(menuButton, menuStash, menuTab, showAtPointer: false);
             }
 
             return;
@@ -2246,6 +2277,52 @@ public sealed partial class MainWindow : Window
         var target = buttons[next];
         target.Focus(NavigationMethod.Directional);
         target.BringIntoView();
+    }
+
+    private static bool IsContextMenuKey(KeyEventArgs e) =>
+        (e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
+        || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift);
+
+    private static bool IsWithin(Control? control, Control ancestor)
+    {
+        Visual? current = control;
+        while (current is not null)
+        {
+            if (ReferenceEquals(current, ancestor))
+            {
+                return true;
+            }
+
+            current = current.GetVisualParent();
+        }
+
+        return false;
+    }
+
+    private void OnHistoryKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (!IsContextMenuKey(e)
+            || DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+        if (focused is TextBox)
+        {
+            return;
+        }
+
+        var commit = focused is null ? null : FindContextItem<HistoryRow>(focused, null);
+        commit ??= tab.SelectedCommit;
+        if (commit is null)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        ShowHistoryContextMenu(focused ?? HistoryList, commit, viewModel, tab, showAtPointer: false);
     }
 
     private static Button? FindSidebarButton(Control? focused)
@@ -3526,6 +3603,20 @@ public sealed partial class MainWindow : Window
         return auto ?? "main";
     }
 
+    private static string? ResolvePreferredRemote(string preferred, IReadOnlyList<RemoteItem> remotes)
+    {
+        if (remotes.Count == 0)
+        {
+            return null;
+        }
+
+        var trimmed = preferred?.Trim() ?? string.Empty;
+        return trimmed.Length > 0
+            && remotes.Any(remote => string.Equals(remote.Name, trimmed, StringComparison.Ordinal))
+                ? trimmed
+                : remotes[0].Name;
+    }
+
     private static bool TrySplitUpstream(string upstream, out string remote, out string remoteBranch)
     {
         var slash = upstream.IndexOf('/');
@@ -3563,25 +3654,33 @@ public sealed partial class MainWindow : Window
     {
         if (DataContext is not MainWindowViewModel viewModel
             || viewModel.ActiveTab is not { } tab
-            || tab.SelectedCommit is not { } commit
             || sender is not Control control)
         {
             return;
         }
 
+        var commit = FindContextItem<HistoryRow>(e.Source, tab.SelectedCommit);
+        if (commit is null)
+        {
+            return;
+        }
+
         e.Handled = true;
+        ShowHistoryContextMenu(control, commit, viewModel, tab, showAtPointer: true);
+    }
+
+    private void ShowHistoryContextMenu(
+        Control control,
+        HistoryRow commit,
+        MainWindowViewModel viewModel,
+        RepoTabViewModel tab,
+        bool showAtPointer)
+    {
         var flyout = new MenuFlyout();
         void AddAction(string header, Func<Task> action)
         {
             var item = new MenuItem { Header = header };
             item.Click += async (_, _) => await action();
-            flyout.Items.Add(item);
-        }
-
-        void AddCommand(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
-        {
-            var item = new MenuItem { Header = header };
-            item.Click += async (_, _) => await ExecuteCommandAsync(header, action);
             flyout.Items.Add(item);
         }
 
@@ -3609,25 +3708,64 @@ public sealed partial class MainWindow : Window
                 "Checkout detached",
                 (output, token) => tab.CheckoutDetachedAsync(commit.Sha, output, token));
         });
-        AddCommand("Cherry-pick", (_, token) => tab.CherryPickAsync(commit.Sha, null, token));
-        AddCommand("Revert", (_, token) => tab.RevertAsync(commit.Sha, null, token));
-        AddCommand("Reset soft", (_, token) => tab.ResetAsync(commit.Sha, ResetMode.Soft, null, token));
-        AddCommand("Reset mixed", (_, token) => tab.ResetAsync(commit.Sha, ResetMode.Mixed, null, token));
-        AddAction("Reset hard...", async () =>
+        AddAction("Cherry-pick", async () =>
         {
-            var ok = await new ConfirmDialog("Reset hard", $"Reset current branch and discard changes to {commit.ShortSha}?", "Reset hard", dangerous: true)
-                .ShowDialog<bool>(this);
+            var ok = await new ConfirmDialog(
+                "Cherry-pick",
+                $"Cherry-pick {commit.ShortSha} ({commit.Subject}) onto {tab.BranchName}?",
+                "Cherry-pick").ShowDialog<bool>(this);
             if (!ok)
             {
                 return;
             }
 
-            await ExecuteCommandAsync(
-                "Reset hard",
-                (output, token) => tab.ResetAsync(commit.Sha, ResetMode.Hard, output, token));
+            await ExecuteCommandAsync("Cherry-pick", (_, token) => tab.CherryPickAsync(commit.Sha, null, token));
         });
+        AddAction("Revert", async () =>
+        {
+            var ok = await new ConfirmDialog(
+                "Revert",
+                $"Revert commit {commit.ShortSha} ({commit.Subject})?",
+                "Revert").ShowDialog<bool>(this);
+            if (!ok)
+            {
+                return;
+            }
+
+            await ExecuteCommandAsync("Revert", (_, token) => tab.RevertAsync(commit.Sha, null, token));
+        });
+        AddAction("Reset soft", () => ConfirmAndResetAsync(tab, commit, ResetMode.Soft, "Changes stay staged."));
+        AddAction("Reset mixed", () => ConfirmAndResetAsync(tab, commit, ResetMode.Mixed, "Changes stay in the working tree."));
+        AddAction("Reset hard...", () => ConfirmAndResetAsync(tab, commit, ResetMode.Hard, "Changes are discarded."));
         AddAction("History edits...", () => OpenHistoryEditsAsync(viewModel, tab));
-        flyout.ShowAt(control, showAtPointer: true);
+        flyout.ShowAt(control, showAtPointer: showAtPointer);
+    }
+
+    private async Task ConfirmAndResetAsync(
+        RepoTabViewModel tab,
+        HistoryRow commit,
+        ResetMode mode,
+        string detail)
+    {
+        var label = mode switch
+        {
+            ResetMode.Soft => "Reset soft",
+            ResetMode.Mixed => "Reset mixed",
+            _ => "Reset hard",
+        };
+        var message = mode == ResetMode.Hard
+            ? $"Reset current branch and discard changes to {commit.ShortSha}? A backup ref is created first."
+            : $"Move {tab.BranchName} to {commit.ShortSha} ({commit.Subject})? {detail} A backup ref is created first.";
+        var ok = await new ConfirmDialog(label, message, label, dangerous: mode == ResetMode.Hard)
+            .ShowDialog<bool>(this);
+        if (!ok)
+        {
+            return;
+        }
+
+        await ExecuteCommandAsync(
+            label,
+            (output, token) => tab.ResetAsync(commit.Sha, mode, output, token));
     }
 
     private async void OnRemoteClick(object? sender, RoutedEventArgs e)
@@ -3819,10 +3957,11 @@ public sealed partial class MainWindow : Window
     private async Task OpenCreateBranchDialogAsync(
         MainWindowViewModel viewModel,
         RepoTabViewModel tab,
-        string? startBranch = null)
+        string? startBranch = null,
+        string? startLabel = null)
     {
         var selected = startBranch is null ? tab.SelectedCommit : null;
-        var dialog = new BranchDialog(selected?.ShortSha, startBranch);
+        var dialog = new BranchDialog(selected?.ShortSha, startBranch, startLabel);
         var result = await dialog.ShowDialog<BranchDialogResult?>(this);
         if (result is null || string.IsNullOrWhiteSpace(result.Name))
         {
@@ -4569,7 +4708,9 @@ public sealed partial class MainWindow : Window
         string shortSha,
         string subject)
     {
-        var dialog = new NewTagDialog(shortSha, subject);
+        var remotes = await tab.GetRemotesAsync();
+        var remote = ResolvePreferredRemote(viewModel.PushRemote, remotes);
+        var dialog = new NewTagDialog(shortSha, subject, remote);
         var result = await dialog.ShowDialog<NewTagDialogResult?>(this);
         if (result is null)
         {
@@ -4584,10 +4725,17 @@ public sealed partial class MainWindow : Window
 
         await ExecuteCommandAsync(
             "Create tag",
-            (output, token) => tab.CreateTagAsync(result.Name, sha, result.Message, result.PushToOrigin, output, token));
+            (output, token) => tab.CreateTagAsync(
+                result.Name,
+                sha,
+                result.Message,
+                remote ?? string.Empty,
+                result.PushToRemote,
+                output,
+                token));
     }
 
-    private void OnTagContextRequested(object? sender, ContextRequestedEventArgs e)
+    private async void OnTagContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (sender is not Button { DataContext: SidebarRefItem item } button
             || DataContext is not MainWindowViewModel viewModel
@@ -4598,22 +4746,57 @@ public sealed partial class MainWindow : Window
         }
 
         e.Handled = true;
+        await ShowTagContextMenuAsync(button, item, viewModel, tab, showAtPointer: true);
+    }
+
+    private async Task ShowTagContextMenuAsync(
+        Button button,
+        SidebarRefItem item,
+        MainWindowViewModel viewModel,
+        RepoTabViewModel tab,
+        bool showAtPointer)
+    {
         var tagName = item.Name;
+        var remotes = await tab.GetRemotesAsync();
+        var remote = ResolvePreferredRemote(viewModel.PushRemote, remotes);
         var flyout = new MenuFlyout();
-        void AddAction(string header, Func<Task> action)
+        void AddAction(string header, Func<Task> action, bool isEnabled = true)
         {
-            var menuItem = new MenuItem { Header = header };
+            var menuItem = new MenuItem { Header = header, IsEnabled = isEnabled };
             menuItem.Click += async (_, _) => await action();
             flyout.Items.Add(menuItem);
         }
 
-        void AddCommand(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
+        AddAction("Checkout (detached HEAD)", async () =>
         {
-            var menuItem = new MenuItem { Header = header };
-            menuItem.Click += async (_, _) => await ExecuteCommandAsync(header, action);
-            flyout.Items.Add(menuItem);
-        }
+            var ok = await new ConfirmDialog("Checkout detached", $"Switch to detached HEAD at {tagName}?", "Checkout")
+                .ShowDialog<bool>(this);
+            if (!ok)
+            {
+                return;
+            }
 
+            await ExecuteCommandAsync(
+                "Checkout detached",
+                (output, token) => tab.CheckoutDetachedAsync(item.Sha, output, token));
+        });
+        AddAction(
+            "New branch from tag...",
+            () => OpenCreateBranchDialogAsync(viewModel, tab, item.Sha, $"From tag: {tagName}"));
+        AddAction(
+            remote is null ? "Push tag" : $"Push to {remote}",
+            async () =>
+            {
+                if (remote is null)
+                {
+                    return;
+                }
+
+                await ExecuteCommandAsync(
+                    "Push tag",
+                    (output, token) => tab.PushTagAsync(tagName, remote, output, token));
+            },
+            isEnabled: remote is not null);
         AddAction("Copy name", async () =>
         {
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
@@ -4622,10 +4805,9 @@ public sealed partial class MainWindow : Window
                 await clipboard.SetTextAsync(tagName);
             }
         });
-        AddCommand("Push to origin", (output, token) => tab.PushTagAsync(tagName, output, token));
         AddAction("Delete...", async () =>
         {
-            var result = await new DeleteTagDialog(tagName).ShowDialog<DeleteTagDialogResult?>(this);
+            var result = await new DeleteTagDialog(tagName, remote).ShowDialog<DeleteTagDialogResult?>(this);
             if (result is null)
             {
                 return;
@@ -4633,9 +4815,110 @@ public sealed partial class MainWindow : Window
 
             await ExecuteCommandAsync(
                 "Delete tag",
-                (output, token) => tab.DeleteTagAsync(tagName, result.DeleteOnOrigin, output, token));
+                (output, token) => tab.DeleteTagAsync(
+                    tagName,
+                    result.DeleteOnRemote,
+                    remote ?? string.Empty,
+                    output,
+                    token));
         });
-        flyout.ShowAt(button, showAtPointer: true);
+        flyout.ShowAt(button, showAtPointer: showAtPointer);
+    }
+
+    private async void OnRemoteBranchContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Button { DataContext: SidebarRefItem item } button
+            || DataContext is not MainWindowViewModel viewModel
+            || viewModel.ActiveTab is not { } tab
+            || string.IsNullOrEmpty(item.Name))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        await ShowRemoteBranchContextMenuAsync(button, item, tab, showAtPointer: true);
+    }
+
+    private async Task ShowRemoteBranchContextMenuAsync(
+        Button button,
+        SidebarRefItem item,
+        RepoTabViewModel tab,
+        bool showAtPointer)
+    {
+        var remoteBranchName = item.Name;
+        var currentBranch = tab.BranchName == "detached HEAD" ? "HEAD" : tab.BranchName;
+        var flyout = new MenuFlyout();
+        void AddAction(string header, Func<Task> action, bool isEnabled = true, IBrush? foreground = null)
+        {
+            var menuItem = new MenuItem { Header = header, IsEnabled = isEnabled };
+            if (foreground is not null)
+            {
+                menuItem.Foreground = foreground;
+            }
+
+            menuItem.Click += async (_, _) => await action();
+            flyout.Items.Add(menuItem);
+        }
+
+        AddAction("Checkout as local branch...", async () =>
+        {
+            var localName = await new TextPromptDialog(
+                "Checkout remote branch",
+                $"Local branch name for '{remoteBranchName}':",
+                GetShortRemoteBranchName(remoteBranchName)).ShowDialog<string?>(this);
+            if (string.IsNullOrWhiteSpace(localName))
+            {
+                return;
+            }
+
+            await ExecuteCommandAsync(
+                "Checkout remote branch",
+                (output, token) => tab.CheckoutRemoteAsLocalAsync(localName, remoteBranchName, output, token));
+        });
+        AddAction(
+            $"Merge into {currentBranch}...",
+            () => ConfirmAndMergeBranchAsync(tab, remoteBranchName));
+        AddAction(
+            $"Compare with {currentBranch}",
+            () => ShowBranchDiffAsync(
+                tab,
+                currentBranch,
+                remoteBranchName,
+                "Compare branches",
+                "Compare branches"));
+        AddAction("Copy name", async () =>
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is not null)
+            {
+                await clipboard.SetTextAsync(remoteBranchName);
+            }
+        });
+        AddAction(
+            "Delete remote branch...",
+            async () =>
+            {
+                if (!TrySplitUpstream(remoteBranchName, out var remote, out var shortName))
+                {
+                    return;
+                }
+
+                var confirm = await new ConfirmDialog(
+                    "Delete remote branch",
+                    $"Delete remote branch \"{remoteBranchName}\" from remote \"{remote}\"?",
+                    "Delete remote branch",
+                    dangerous: true).ShowDialog<bool>(this);
+                if (!confirm)
+                {
+                    return;
+                }
+
+                await ExecuteCommandAsync(
+                    "Delete remote branch",
+                    (output, token) => tab.DeleteRemoteBranchAsync(remote, shortName, output, token));
+            },
+            foreground: LookupBrush("WpDangerBrush"));
+        flyout.ShowAt(button, showAtPointer: showAtPointer);
     }
 
     private async void OnStashClick(object? sender, RoutedEventArgs e)
@@ -4708,7 +4991,23 @@ public sealed partial class MainWindow : Window
         }
 
         e.Handled = true;
+        ShowStashContextMenu(button, entry, tab, showAtPointer: true);
+    }
+
+    private void ShowStashContextMenu(
+        Button button,
+        StashEntry entry,
+        RepoTabViewModel tab,
+        bool showAtPointer)
+    {
         var flyout = new MenuFlyout();
+        void AddAction(string header, Func<Task> action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += async (_, _) => await action();
+            flyout.Items.Add(item);
+        }
+
         void AddCommand(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
         {
             var item = new MenuItem { Header = header };
@@ -4716,10 +5015,10 @@ public sealed partial class MainWindow : Window
             flyout.Items.Add(item);
         }
 
+        AddAction("Show changes", () => ShowStashDiffAsync(tab, entry));
         AddCommand("Apply", (output, token) => tab.ApplyStashAsync(entry.RefName, output, token));
         AddCommand("Pop", (output, token) => tab.PopStashAsync(entry.RefName, output, token));
-        var dropItem = new MenuItem { Header = "Drop..." };
-        dropItem.Click += async (_, _) =>
+        AddAction("Drop...", async () =>
         {
             var confirm = await new ConfirmDialog(
                 "Drop stash",
@@ -4730,9 +5029,8 @@ public sealed partial class MainWindow : Window
             {
                 await ExecuteCommandAsync("Drop stash", (output, token) => tab.DropStashAsync(entry.RefName, output, token));
             }
-        };
-        flyout.Items.Add(dropItem);
-        flyout.ShowAt(button, showAtPointer: true);
+        });
+        flyout.ShowAt(button, showAtPointer: showAtPointer);
     }
 
     private async void OnSubmoduleDoubleTapped(object? sender, TappedEventArgs e)
