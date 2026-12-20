@@ -23,6 +23,10 @@ public sealed partial class App : Application
     private string _accentOverride = "System";
     private Color? _accentColor;
 
+    public event Action? FontSettingsChanged;
+
+    public void NotifyFontSettingsChanged() => FontSettingsChanged?.Invoke();
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);

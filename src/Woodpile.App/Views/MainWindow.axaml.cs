@@ -156,6 +156,16 @@ public sealed partial class MainWindow : Window
             if (WindowState != WindowState.Minimized)
             {
                 UpdateResponsiveSidebar();
+                if (DataContext is MainWindowViewModel resizeViewModel && resizeViewModel.IsCommandLogVisible)
+                {
+                    var currentHeight = RootGrid.RowDefinitions[5].ActualHeight;
+                    if (currentHeight > 0)
+                    {
+                        _commandLogHeight = currentHeight;
+                    }
+
+                    ApplyCommandLogRow(true);
+                }
             }
 
             Dispatcher.UIThread.Post(() =>
@@ -917,6 +927,10 @@ public sealed partial class MainWindow : Window
 
             app.Resources["HistoryRowHeight"] = Math.Round(HistoryRowBaseHeight * scale, 2);
             app.Resources["HistoryRowCompactHeight"] = Math.Round(HistoryRowCompactBaseHeight * scale, 2);
+            if (app is App woodpileApp)
+            {
+                woodpileApp.NotifyFontSettingsChanged();
+            }
         }
     }
 
@@ -928,19 +942,25 @@ public sealed partial class MainWindow : Window
         }
 
         var row = RootGrid.RowDefinitions[5];
+        var windowHeight = Bounds.Height > 0
+            ? Bounds.Height
+            : (DataContext as MainWindowViewModel)?.WindowHeight ?? 800;
+        var maxHeight = Math.Max(120, windowHeight * 0.4);
         if (visible)
         {
-            row.MinHeight = CommandLogMinHeight;
-            row.Height = new GridLength(Math.Max(CommandLogMinHeight, _commandLogHeight));
+            row.MinHeight = 0;
+            row.MaxHeight = maxHeight;
+            row.Height = new GridLength(Math.Min(Math.Max(120, _commandLogHeight), maxHeight));
         }
         else
         {
-            if (row.ActualHeight > CommandLogMinHeight)
+            if (row.ActualHeight > 0)
             {
-                _commandLogHeight = row.ActualHeight;
+                _commandLogHeight = Math.Min(row.ActualHeight, maxHeight);
             }
 
             row.MinHeight = 0;
+            row.MaxHeight = double.PositiveInfinity;
             row.Height = new GridLength(0);
         }
     }
@@ -2537,7 +2557,7 @@ public sealed partial class MainWindow : Window
             var splitter = rows[1].ActualHeight > 0 ? rows[1].ActualHeight : LayoutLimits.SplitterSize;
             var maxDetails = Math.Max(
                 LayoutLimits.DetailsMinHeight,
-                available - LayoutLimits.HistoryMinHeight - splitter);
+                Math.Min(available - LayoutLimits.HistoryMinHeight - splitter, available * 0.45));
             var current = rows[2].Height.Value;
             var clamped = Math.Clamp(current, LayoutLimits.DetailsMinHeight, maxDetails);
             if (Math.Abs(current - clamped) > 0.5)

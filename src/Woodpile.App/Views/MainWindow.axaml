@@ -606,7 +606,7 @@
                       IsVisible="{Binding IsCommandLogVisible}" />
 
         <Border Grid.Row="5"
-                MinHeight="230"
+                x:Name="CommandLogBorder"
                 IsVisible="{Binding IsCommandLogVisible}"
                 Background="{DynamicResource WpCardBrush}"
                 BorderBrush="{DynamicResource WpBorderBrush}"
