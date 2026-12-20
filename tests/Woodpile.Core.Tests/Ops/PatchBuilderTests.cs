@@ -196,4 +196,92 @@ public sealed class PatchBuilderTests
         var staged = repo.Run("show", ":file.txt").StandardOutput;
         Assert.Equal("a\n\nb\nc\n", staged);
     }
+
+    [Fact]
+    public async Task NewFileInIndex_UnstageSelectedLine_KeepsOtherLinesStaged()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("base.txt", "base\n");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "keep1\npick\nkeep2\n");
+        await new IndexOps(repo.Runner).StageAsync(repo.RepoPath, ["file.txt"]);
+
+        var parser = new DiffParser(repo.Runner);
+        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath, "file.txt", staged: true)).Single();
+        Assert.True(diff.IsNewFile);
+        var selected = SelectLine(diff.Hunks.Single(), DiffLineKind.Added, "pick");
+
+        var patch = PatchBuilder.Build(diff, 0, selected, reverse: true);
+        await new IndexOps(repo.Runner).ApplyPatchToIndexAsync(repo.RepoPath, patch, reverse: true);
+
+        Assert.DoesNotContain("new file", patch);
+        Assert.Equal("keep1\nkeep2\n", repo.Run("show", ":file.txt").StandardOutput);
+        var cached = repo.Run("diff", "--cached").StandardOutput;
+        Assert.Contains("+keep1", cached);
+        Assert.Contains("+keep2", cached);
+        Assert.DoesNotContain("+pick", cached);
+        var unstaged = repo.Run("diff").StandardOutput;
+        Assert.Contains("+pick", unstaged);
+    }
+
+    [Fact]
+    public async Task DeletedFileInWorktree_StageSelectedLine_KeepsOtherLinesInIndex()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "keep1\npick\nkeep2\n");
+        repo.Commit("Base");
+        File.Delete(Path.Combine(repo.RepoPath, "file.txt"));
+
+        var parser = new DiffParser(repo.Runner);
+        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath, "file.txt")).Single();
+        Assert.True(diff.IsDeletedFile);
+        var selected = SelectLine(diff.Hunks.Single(), DiffLineKind.Removed, "pick");
+
+        var patch = PatchBuilder.Build(diff, 0, selected);
+        await new IndexOps(repo.Runner).ApplyPatchToIndexAsync(repo.RepoPath, patch);
+
+        Assert.DoesNotContain("deleted file", patch);
+        Assert.Equal("keep1\nkeep2\n", repo.Run("show", ":file.txt").StandardOutput);
+        var cached = repo.Run("diff", "--cached").StandardOutput;
+        Assert.Contains("-pick", cached);
+        Assert.DoesNotContain("-keep1", cached);
+        Assert.DoesNotContain("-keep2", cached);
+    }
+
+    [Fact]
+    public async Task DeletedFileInIndex_UnstageSelectedLine_RestoresOnlySelectedLine()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "keep1\npick\nkeep2\n");
+        repo.Commit("Base");
+        repo.Run("rm", "--quiet", "file.txt");
+
+        var parser = new DiffParser(repo.Runner);
+        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath, "file.txt", staged: true)).Single();
+        Assert.True(diff.IsDeletedFile);
+        var selected = SelectLine(diff.Hunks.Single(), DiffLineKind.Removed, "pick");
+
+        var patch = PatchBuilder.Build(diff, 0, selected, reverse: true);
+        await new IndexOps(repo.Runner).ApplyPatchToIndexAsync(repo.RepoPath, patch, reverse: true);
+
+        Assert.Equal("pick\n", repo.Run("show", ":file.txt").StandardOutput);
+        var cached = repo.Run("diff", "--cached").StandardOutput;
+        Assert.Contains("-keep1", cached);
+        Assert.Contains("-keep2", cached);
+        Assert.DoesNotContain("-pick", cached);
+    }
+
+    private static HashSet<int> SelectLine(DiffHunk hunk, DiffLineKind kind, string text)
+    {
+        var selected = new HashSet<int>();
+        for (var i = 0; i < hunk.Lines.Count; i++)
+        {
+            if (hunk.Lines[i].Kind == kind && hunk.Lines[i].Text == text)
+            {
+                selected.Add(i);
+            }
+        }
+
+        return selected;
+    }
 }

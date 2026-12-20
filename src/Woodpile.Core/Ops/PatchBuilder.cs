@@ -23,6 +23,7 @@ public static class PatchBuilder
         var body = new StringBuilder();
         var oldCount = 0;
         var newCount = 0;
+        var isPartial = false;
         for (var i = 0; i < hunk.Lines.Count; i++)
         {
             var line = hunk.Lines[i];
@@ -36,6 +37,11 @@ public static class PatchBuilder
                     newCount++;
                     break;
                 case DiffLineKind.Added:
+                    if (!selected)
+                    {
+                        isPartial = true;
+                    }
+
                     if (selected)
                     {
                         prefix = '+';
@@ -54,6 +60,11 @@ public static class PatchBuilder
 
                     break;
                 case DiffLineKind.Removed:
+                    if (!selected)
+                    {
+                        isPartial = true;
+                    }
+
                     if (selected)
                     {
                         prefix = '-';
@@ -84,20 +95,33 @@ public static class PatchBuilder
 
         var oldPath = file.OldPath.Length > 0 ? file.OldPath : file.NewPath;
         var newPath = file.NewPath.Length > 0 ? file.NewPath : file.OldPath;
+        var useRegularHeader = isPartial && ((file.IsNewFile && reverse) || (file.IsDeletedFile && !reverse));
+        var emitNewFile = file.IsNewFile && !useRegularHeader;
+        var emitDeletedFile = file.IsDeletedFile && !useRegularHeader;
         var patch = new StringBuilder();
         patch.Append("diff --git a/").Append(oldPath).Append(" b/").Append(newPath).Append('\n');
-        if (file.IsNewFile)
+        if (emitNewFile)
         {
             patch.Append("new file mode 100644\n");
         }
 
-        if (file.IsDeletedFile)
+        if (emitDeletedFile)
         {
             patch.Append("deleted file mode 100644\n");
         }
 
-        patch.Append(file.IsNewFile ? "--- /dev/null" : "--- a/" + oldPath).Append('\n');
-        patch.Append(file.IsDeletedFile ? "+++ /dev/null" : "+++ b/" + newPath).Append('\n');
+        patch.Append(emitNewFile ? "--- /dev/null" : "--- a/" + oldPath).Append('\n');
+        patch.Append(emitDeletedFile ? "+++ /dev/null" : "+++ b/" + newPath).Append('\n');
+        if (oldStart == 0 && oldCount > 0)
+        {
+            oldStart = 1;
+        }
+
+        if (newStart == 0 && newCount > 0)
+        {
+            newStart = 1;
+        }
+
         patch.Append("@@ -")
             .Append(oldStart.ToString(CultureInfo.InvariantCulture))
             .Append(',')
