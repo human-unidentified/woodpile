@@ -7,6 +7,8 @@ namespace Woodpile.App;
 
 public sealed class PlatformShell : IPlatformShell
 {
+    public static string TrashName => OperatingSystem.IsWindows() ? "Recycle Bin" : "Trash";
+
     public void OpenFolder(string path)
     {
         var fullPath = NormalizePath(path);
@@ -141,24 +143,77 @@ public sealed class PlatformShell : IPlatformShell
             {
                 Func = 0x0003,
                 From = fullPath + "\0",
-                Flags = 0x0040 | 0x0010 | 0x0004 | 0x0400,
+                // FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING
+                Flags = 0x0040 | 0x0010 | 0x0004 | 0x0400 | 0x4000,
             };
             var result = SHFileOperationW(ref operation);
             if (result != 0)
             {
-                throw new InvalidOperationException($"Failed to move '{fullPath}' to the Recycle Bin (error {result}).");
+                throw new InvalidOperationException($"Failed to move '{fullPath}' to the {TrashName} (error {result}).");
+            }
+
+            if (operation.AnyOperationsAborted)
+            {
+                throw new InvalidOperationException($"Moving '{fullPath}' to the {TrashName} was cancelled.");
             }
 
             return;
         }
 
-        if (Directory.Exists(fullPath))
+        if (OperatingSystem.IsMacOS())
         {
-            Directory.Delete(fullPath, recursive: true);
+            var escapedPath = fullPath.Replace("\\", "\\\\").Replace("\"", "\\\"");
+            RunTrashCommand(
+                "osascript",
+                ["-e", $"tell application \"Finder\" to delete POSIX file \"{escapedPath}\""],
+                fullPath);
+            return;
         }
-        else
+
+        RunTrashCommand("gio", ["trash", fullPath], fullPath);
+    }
+
+    private static void RunTrashCommand(string fileName, IReadOnlyList<string> arguments, string path)
+    {
+        var info = new ProcessStartInfo
         {
-            File.Delete(fullPath);
+            FileName = fileName,
+            UseShellExecute = false,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        foreach (var argument in arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+
+        Process? process;
+        try
+        {
+            process = Process.Start(info);
+        }
+        catch (Win32Exception exception)
+        {
+            throw new InvalidOperationException(
+                $"Cannot move '{path}' to the {TrashName}: '{fileName}' is not available.",
+                exception);
+        }
+
+        if (process is null)
+        {
+            throw new InvalidOperationException($"Cannot move '{path}' to the {TrashName}: '{fileName}' failed to start.");
+        }
+
+        using (process)
+        {
+            var errorTask = process.StandardError.ReadToEndAsync();
+            process.WaitForExit();
+            var error = errorTask.GetAwaiter().GetResult().Trim();
+            if (process.ExitCode != 0)
+            {
+                throw new InvalidOperationException(
+                    $"Failed to move '{path}' to the {TrashName}: {(error.Length > 0 ? error : $"exit code {process.ExitCode}")}.");
+            }
         }
     }
 
