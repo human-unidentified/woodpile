@@ -125,6 +125,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool CanRunCommands => ActiveTab is { Progress.IsVisible: false };
 
+    public bool CanDiscard => ActiveTab is { Progress.IsVisible: false, HasChanges: true };
+
+    public string DiscardToolTip => ActiveTab?.HasChanges == true ? "Discard changes" : "Nothing to discard";
+
     public bool IsProgressVisible => ActiveTab?.Progress.IsVisible == true;
 
     public bool CanUseWorkspace => !IsProgressVisible;
@@ -1051,6 +1055,8 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(CanRunCommands));
+        OnPropertyChanged(nameof(CanDiscard));
+        OnPropertyChanged(nameof(DiscardToolTip));
         OnPropertyChanged(nameof(IsProgressVisible));
         OnPropertyChanged(nameof(CanUseWorkspace));
         OnPropertyChanged(nameof(HasChangesBadge));
@@ -1071,6 +1077,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (e.PropertyName == nameof(TabProgress.IsVisible))
         {
             OnPropertyChanged(nameof(CanRunCommands));
+            OnPropertyChanged(nameof(CanDiscard));
             OnPropertyChanged(nameof(IsProgressVisible));
             OnPropertyChanged(nameof(CanUseWorkspace));
         }
@@ -1089,6 +1096,8 @@ public partial class MainWindowViewModel : ViewModelBase
         else if (e.PropertyName == nameof(RepoTabViewModel.HasChanges))
         {
             OnPropertyChanged(nameof(HasChangesBadge));
+            OnPropertyChanged(nameof(CanDiscard));
+            OnPropertyChanged(nameof(DiscardToolTip));
         }
         else if (e.PropertyName == nameof(RepoTabViewModel.HasAhead))
         {

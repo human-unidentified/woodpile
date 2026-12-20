@@ -3730,10 +3730,15 @@ public sealed partial class MainWindow : Window
             flyout.Items.Add(menuItem);
         }
 
-        void AddCommand(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
+        void AddCommand(
+            string header,
+            Func<Action<string>, CancellationToken, Task<string?>> action,
+            bool closeOnSuccess = false)
         {
             var menuItem = new MenuItem { Header = header };
-            menuItem.Click += async (_, _) => await RunUiAsync(() => ExecuteCommandAsync(tab, header, action), header);
+            menuItem.Click += async (_, _) => await RunUiAsync(
+                () => ExecuteCommandAsync(tab, header, action, closeOnSuccess: closeOnSuccess),
+                header);
             flyout.Items.Add(menuItem);
         }
 
@@ -3759,7 +3764,8 @@ public sealed partial class MainWindow : Window
         {
             AddCommand(
                 item.IsLocked ? "Unlock worktree" : "Lock worktree",
-                (output, token) => tab.SetWorktreeLockedAsync(item.Path, !item.IsLocked, output, token));
+                (output, token) => tab.SetWorktreeLockedAsync(item.Path, !item.IsLocked, output, token),
+                closeOnSuccess: true);
         }
 
         if (tab.HasPrunableWorktrees)
@@ -3873,7 +3879,7 @@ public sealed partial class MainWindow : Window
                 (Application.Current as App)?.LogCritical("Delete worktree: read status", exception);
             }
 
-            var result = await new DeleteWorktreeDialog(item.Name, item.Path, changesCount, branch, branchMerged, baseBranch)
+            var result = await new DeleteWorktreeDialog(item.Name, item.Path, changesCount, branch, branchMerged, baseBranch, item.IsLocked)
                 .ShowDialog<DeleteWorktreeDialogResult?>(this);
             if (result is null)
             {
@@ -3891,7 +3897,8 @@ public sealed partial class MainWindow : Window
             await ExecuteCommandAsync(
                 commandTab,
                 "Remove worktree",
-                (output, token) => RemoveWorktreeAsync(viewModel, commandTab, item, result, output, token));
+                (output, token) => RemoveWorktreeAsync(viewModel, commandTab, item, result, output, token),
+                closeOnSuccess: true);
         }, "Remove worktree");
     }
 
@@ -4039,8 +4046,6 @@ public sealed partial class MainWindow : Window
                     continue;
                 }
 
-                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"--- {file.OldPath}"));
-                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"+++ {file.NewPath}"));
                 foreach (var hunk in file.Hunks)
                 {
                     lines.AddRange(hunk.Lines);
@@ -4082,7 +4087,8 @@ public sealed partial class MainWindow : Window
         RepoTabViewModel tab,
         string title,
         Func<Action<string>, CancellationToken, Task<string?>> action,
-        string? detail = null)
+        string? detail = null,
+        bool closeOnSuccess = false)
     {
         var progress = tab.Progress;
         if (progress.IsRunning)
@@ -4114,9 +4120,13 @@ public sealed partial class MainWindow : Window
         finally
         {
             progress.Complete(error);
+            if (!string.IsNullOrEmpty(error))
+            {
+                progress.Title = FailedProgressTitle(title);
+            }
         }
 
-        if (string.IsNullOrEmpty(error) && !progress.ShowOutput)
+        if (string.IsNullOrEmpty(error) && (!progress.ShowOutput || closeOnSuccess))
         {
             progress.Dismiss();
         }
@@ -4124,13 +4134,23 @@ public sealed partial class MainWindow : Window
         return error;
     }
 
+    private static string FailedProgressTitle(string title) => title switch
+    {
+        "Pushing" => "Push failed",
+        "Pulling" => "Pull failed",
+        "Fetching" => "Fetch failed",
+        "Committing" => "Commit failed",
+        _ => title.EndsWith(" failed", StringComparison.OrdinalIgnoreCase) ? title : $"{title} failed",
+    };
+
     private async Task<string?> ExecuteCommandAsync(
         RepoTabViewModel tab,
         string title,
         Func<Action<string>, CancellationToken, Task<string?>> action,
-        string? detail = null)
+        string? detail = null,
+        bool closeOnSuccess = false)
     {
-        return await RunProgressCommandAsync(tab, title, action, detail);
+        return await RunProgressCommandAsync(tab, title, action, detail, closeOnSuccess);
     }
 
     private void OnProgressOverlaySizeChanged(object? sender, SizeChangedEventArgs e)
@@ -5171,9 +5191,56 @@ public sealed partial class MainWindow : Window
             ResetMode.Mixed => "Reset mixed",
             _ => "Reset hard",
         };
-        var message = mode == ResetMode.Hard
-            ? $"Reset current branch and discard changes to {commit.ShortSha}? A backup ref is created first."
-            : $"Move {tab.BranchName} to {commit.ShortSha} ({commit.Subject})? {detail} A backup ref is created first.";
+        var branchPushed = false;
+        try
+        {
+            branchPushed = await new CommitOps(tab.Session.Runner).IsHeadOnRemoteAsync(tab.RepoPath);
+        }
+        catch (GitException)
+        {
+        }
+
+        var messageLines = new List<string>();
+        if (mode == ResetMode.Hard)
+        {
+            messageLines.Add($"Reset current branch and discard changes to {commit.ShortSha}? A backup ref is created first.");
+            try
+            {
+                var status = await tab.Session.ReadStatusAsync();
+                var lostFiles = status.Changes
+                    .Where(change => change.Status != FileChangeStatus.Untracked)
+                    .Select(change => change.Path)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+                if (lostFiles.Count > 0)
+                {
+                    messageLines.Add("Files that will be lost:");
+                    foreach (var path in lostFiles.Take(10))
+                    {
+                        messageLines.Add(path);
+                    }
+
+                    if (lostFiles.Count > 10)
+                    {
+                        messageLines.Add($"\u2026 and {lostFiles.Count - 10} more");
+                    }
+                }
+            }
+            catch (GitException)
+            {
+            }
+        }
+        else
+        {
+            messageLines.Add($"Move {tab.BranchName} to {commit.ShortSha} ({commit.Subject})? {detail} A backup ref is created first.");
+        }
+
+        if (branchPushed)
+        {
+            messageLines.Add("The branch is already pushed. You will need a force push.");
+        }
+
+        var message = string.Join(Environment.NewLine, messageLines);
         var ok = await new ConfirmDialog(label, message, label, dangerous: mode == ResetMode.Hard)
             .ShowDialog<bool>(this);
         if (!ok)
@@ -6469,7 +6536,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            var selected = tab.SelectedCommit;
+            var selected = sender is Button ? null : tab.SelectedCommit;
             if (selected is not null)
             {
                 await OpenCreateTagDialogAsync(viewModel, tab, selected.Sha, selected.ShortSha, selected.Subject);
@@ -6814,8 +6881,6 @@ public sealed partial class MainWindow : Window
                     continue;
                 }
 
-                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"--- {file.OldPath}"));
-                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"+++ {file.NewPath}"));
                 foreach (var hunk in file.Hunks)
                 {
                     lines.AddRange(hunk.Lines);

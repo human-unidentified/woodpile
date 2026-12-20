@@ -12,7 +12,8 @@ public sealed class DeleteWorktreeDialog : DialogBase
         int changesCount,
         string? branchName,
         bool branchMerged,
-        string baseBranch)
+        string baseBranch,
+        bool isLocked = false)
         : base("Delete worktree", path)
     {
         Width = 500;
@@ -62,6 +63,13 @@ public sealed class DeleteWorktreeDialog : DialogBase
                         ? $"This worktree has {FormatChanges(changesCount)}."
                         : "This worktree has no local changes.",
                     TextWrapping = TextWrapping.Wrap,
+                },
+                new TextBlock
+                {
+                    Text = "This worktree is locked.",
+                    IsVisible = isLocked,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = ResourceBrush("WpWarnBrush"),
                 },
                 forceBox,
                 branchBox,

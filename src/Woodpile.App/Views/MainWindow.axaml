@@ -38,7 +38,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="HistoryRowSingleTemplate" x:DataType="vm:HistoryRow">
-            <Grid MinHeight="{DynamicResource HistoryRowHeight}">
+            <Grid MinHeight="{DynamicResource HistoryRowHeight}" Margin="0,0,12,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{Binding Columns.GraphWidth}" />
                     <ColumnDefinition Width="*" />
@@ -226,7 +226,7 @@
             </MenuItem>
             <MenuItem Header="_Actions">
                 <MenuItem Header="_Commit…" InputGesture="Ctrl+Enter" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
-                <MenuItem Header="_Discard…" IsEnabled="{Binding CanRunCommands}" Click="OnDiscardToolbarClick" />
+                <MenuItem Header="_Discard…" IsEnabled="{Binding CanDiscard}" Click="OnDiscardToolbarClick" />
                 <Separator />
                 <MenuItem Header="New _branch…" IsEnabled="{Binding CanRunCommands}" Click="OnCreateBranchClick" />
                 <MenuItem Header="_Merge…" IsEnabled="{Binding CanRunCommands}" Click="OnMergeClick" />
@@ -476,7 +476,7 @@
                         </Button>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="2">
-                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnDiscardToolbarClick" ToolTip.Tip="Discard changes">
+                        <Button Classes="tbig" IsEnabled="{Binding CanDiscard}" Click="OnDiscardToolbarClick" ToolTip.Tip="{Binding DiscardToolTip}">
                             <StackPanel Spacing="2" HorizontalAlignment="Center">
                                 <controls:StrokeIcon Data="{StaticResource IconDiscard}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="Discard" HorizontalAlignment="Center" />
@@ -1663,7 +1663,7 @@
                                                          KeyDown="OnSearchBoxKeyDown"
                                                          FontSize="{DynamicResource UiFont12}"
                                                          BorderThickness="0"
-                                                         Background="Transparent"
+                                                         Background="{DynamicResource WpBgBrush}"
                                                          MinHeight="0"
                                                          Padding="0"
                                                          VerticalContentAlignment="Center" />
