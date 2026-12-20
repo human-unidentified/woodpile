@@ -31,7 +31,8 @@ public sealed class WorktreeCreateDialog : DialogBase
         string? preselectedExistingBranch = null,
         string? pathTemplate = null,
         bool defaultInitSubmodules = true,
-        bool defaultOpenInVsCode = false)
+        bool defaultOpenInVsCode = false,
+        string? editorCommand = null)
         : base("New worktree")
     {
         _mainPath = mainPath;
@@ -107,7 +108,7 @@ public sealed class WorktreeCreateDialog : DialogBase
         _agentBox = new TextBox { PlaceholderText = "Agent name (optional)" };
         _taskBox = new TextBox { PlaceholderText = "Task description (optional)" };
         _initSubmodulesBox = new CheckBox { Content = "Initialize submodules", IsChecked = defaultInitSubmodules };
-        _openVsCodeBox = new CheckBox { Content = "Open in VS Code", IsChecked = defaultOpenInVsCode };
+        _openVsCodeBox = new CheckBox { Content = PlatformText.OpenInEditor(editorCommand), IsChecked = defaultOpenInVsCode };
 
         _newBranchBox.TextChanged += (_, _) => UpdatePathPreview();
         _existingBranchBox.SelectionChanged += (_, _) => UpdatePathPreview();

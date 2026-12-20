@@ -140,7 +140,7 @@ public sealed class SettingsDialog : DialogBase
         };
         _worktreeOpenVsCodeBox = new CheckBox
         {
-            Content = "Open in VS Code by default",
+            Content = $"{PlatformText.OpenInEditor(initial.EditorCommand)} by default",
             IsChecked = initial.WorktreeOpenInVsCode,
         };
 

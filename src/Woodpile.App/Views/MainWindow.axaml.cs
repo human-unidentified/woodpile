@@ -80,9 +80,6 @@ public sealed partial class MainWindow : Window
         }
         DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
 
-        OpenFolderPlaceholderButton.Content = OperatingSystem.IsWindows()
-            ? "Open in Explorer"
-            : OperatingSystem.IsMacOS() ? "Open in Finder" : "Open in Files";
         ToolTip.SetTip(BranchButton, Shortcuts.Format("Switch branch or create a new one (Ctrl+Shift+B)"));
         ToolTip.SetTip(SidebarPinButton, Shortcuts.Format("Toggle sidebar pin (Ctrl+B)"));
         WorkspaceGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
@@ -1585,8 +1582,8 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            await RunShellActionAsync("Open in Explorer", () => _platformShell.OpenFolder(tab.RepoPath));
-        }, "Open in Explorer");
+            await RunShellActionAsync(PlatformText.OpenInFolder, () => _platformShell.OpenFolder(tab.RepoPath));
+        }, PlatformText.OpenInFolder);
     }
 
     private void OnWindowTunnelKeyDown(object? sender, KeyEventArgs e)
@@ -2842,10 +2839,11 @@ public sealed partial class MainWindow : Window
             tab.RepoPath,
             path.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
         AddAction("File history", () => tab.OpenFileHistoryAsync(path));
-        AddAction("Open in VS Code", () => RunShellActionAsync("Open in VS Code", () => _platformShell.OpenInEditor(viewModel.EditorCommand, fullPath)));
+        var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
+        AddAction(openEditorLabel, () => RunShellActionAsync(openEditorLabel, () => _platformShell.OpenInEditor(viewModel.EditorCommand, fullPath)));
         if (!comparison)
         {
-            AddAction("Show in Explorer", () => RunShellActionAsync("Show in Explorer", () =>
+            AddAction(PlatformText.ShowInFolder, () => RunShellActionAsync(PlatformText.ShowInFolder, () =>
             {
                 var folder = Directory.Exists(fullPath)
                     ? fullPath
@@ -2923,8 +2921,9 @@ public sealed partial class MainWindow : Window
         }
 
         AddAction("Open tab", () => viewModel.OpenWorktreeTabAsync(item.Path));
-        AddAction("Open in Explorer", () => RunShellActionAsync("Open in Explorer", () => _platformShell.OpenFolder(item.Path)));
-        AddAction("Open in VS Code", () => RunShellActionAsync("Open in VS Code", () => _platformShell.OpenInEditor(viewModel.EditorCommand, item.Path)));
+        AddAction(PlatformText.OpenInFolder, () => RunShellActionAsync(PlatformText.OpenInFolder, () => _platformShell.OpenFolder(item.Path)));
+        var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
+        AddAction(openEditorLabel, () => RunShellActionAsync(openEditorLabel, () => _platformShell.OpenInEditor(viewModel.EditorCommand, item.Path)));
         AddAction("Open terminal", () => RunShellActionAsync("Open terminal", () => _platformShell.OpenTerminal(item.Path, viewModel.TerminalCommand)));
         if (!string.IsNullOrEmpty(item.BranchName) && !string.Equals(item.BranchName, tab.BranchName, StringComparison.Ordinal))
         {
@@ -4532,7 +4531,8 @@ public sealed partial class MainWindow : Window
             preselectedBranch,
             viewModel.WorktreePathTemplate,
             viewModel.WorktreeInitSubmodules,
-            viewModel.WorktreeOpenInVsCode);
+            viewModel.WorktreeOpenInVsCode,
+            viewModel.EditorCommand);
         var result = await dialog.ShowDialog<WorktreeCreateDialogResult?>(this);
         if (result is null)
         {
@@ -4619,7 +4619,7 @@ public sealed partial class MainWindow : Window
         if (request.OpenInVsCode)
         {
             steps.Add(new WorktreeStep(
-                "Opening in VS Code",
+                PlatformText.OpeningInEditor(viewModel.EditorCommand),
                 _ =>
                 {
                     _platformShell.OpenInEditor(viewModel.EditorCommand, worktreePath);
@@ -5662,7 +5662,7 @@ public sealed partial class MainWindow : Window
 
         var fullPath = GetSubmoduleFullPath(tab, item);
         AddAction("Open", () => OpenSubmoduleAsync(viewModel, tab, item));
-        AddAction("Open in Explorer", () => RunShellActionAsync("Open in Explorer", () => _platformShell.OpenFolder(fullPath)));
+        AddAction(PlatformText.OpenInFolder, () => RunShellActionAsync(PlatformText.OpenInFolder, () => _platformShell.OpenFolder(fullPath)));
         AddAction("Copy path", () => CopyTextAsync(fullPath));
         flyout.ShowAt(button, showAtPointer: true);
     }

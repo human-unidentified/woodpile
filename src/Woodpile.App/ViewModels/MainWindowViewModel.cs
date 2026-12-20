@@ -197,7 +197,17 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string GitPath { get; private set; } = string.Empty;
 
-    public string EditorCommand { get; set; } = "code";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OpenInEditorLabel))]
+    private string _editorCommand = "code";
+
+    public string FileManagerLabel => PlatformText.FileManager;
+
+    public string OpenInFolderLabel => PlatformText.OpenInFolder;
+
+    public string OpenInFolderMenuHeader => PlatformText.OpenInFolderMenuHeader;
+
+    public string OpenInEditorLabel => PlatformText.OpenInEditor(EditorCommand);
 
     public string TerminalCommand { get; set; } = string.Empty;
 
