@@ -111,6 +111,38 @@ public sealed class StatusParserTests
         Assert.Equal(["новая папка/файл.txt"], untracked);
     }
 
+    [Theory]
+    [InlineData("rebase-merge")]
+    [InlineData("rebase-apply")]
+    public async Task ReadStateAsync_RebaseWithMergeHead_ReportsRebasing(string rebaseDirectory)
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base commit");
+        var gitDir = Path.Combine(repo.RepoPath, ".git");
+        Directory.CreateDirectory(Path.Combine(gitDir, rebaseDirectory));
+        File.WriteAllText(Path.Combine(gitDir, "MERGE_HEAD"), Sha + "\n");
+
+        var parser = new StatusParser(repo.Runner);
+        var state = await parser.ReadStateAsync(repo.RepoPath);
+
+        Assert.Equal(RepoState.Rebasing, state);
+    }
+
+    [Fact]
+    public async Task ReadStateAsync_MergeHeadOnly_ReportsMerging()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base commit");
+        File.WriteAllText(Path.Combine(repo.RepoPath, ".git", "MERGE_HEAD"), Sha + "\n");
+
+        var parser = new StatusParser(repo.Runner);
+        var state = await parser.ReadStateAsync(repo.RepoPath);
+
+        Assert.Equal(RepoState.Merging, state);
+    }
+
     [Fact]
     public async Task ReadStatusAsync_IgnoreDirtySubmodules_AddsArgument()
     {
