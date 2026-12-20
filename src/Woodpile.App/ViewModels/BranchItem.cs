@@ -13,7 +13,9 @@ public sealed record BranchItem(
     bool IsSelected = false,
     string? Upstream = null,
     int Ahead = 0,
-    int Behind = 0)
+    int Behind = 0,
+    string FullPath = "",
+    bool IsExpanded = true)
 {
     public string Label => (DisplayLabel ?? Name).TrimStart();
 

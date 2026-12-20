@@ -6,6 +6,7 @@
 - Woodpile now requires Git 2.32 or later and checks the Git version at startup, in Settings and in the `status` command; startup offers to choose another Git executable if the found one is too old.
 
 ### Fixed
+- Sidebar tree groups collapse and expand on a single click and with Left/Right/Enter/Space; a collapsed group shows a check mark when it contains the current branch, and filtering expands all groups.
 - A command that changes refs reloads history once: the watcher skips the duplicate reload when refs did not change or a reload just ran.
 - The commit details header uses separate author/date, hash and `Copy SHA` columns with an 8 px gap, so the button no longer overlaps the hash.
 - Mixed discard confirms only tracked files and says that untracked files are kept; file history no longer shows raw `---`/`+++` headers; the start screen hides empty toolbar badges; the commit menu disables `Checkout detached` and `Cherry-pick` on `HEAD`; the Fetch dialog uses `Overwrite local tags (--force)`; the Repository settings path trims from the start with a tooltip; and the menu shows the search and branch shortcuts.
