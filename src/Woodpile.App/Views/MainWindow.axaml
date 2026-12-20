@@ -145,62 +145,62 @@
     <DockPanel Background="{DynamicResource WpBgBrush}">
 
         <Menu x:Name="MainMenu" DockPanel.Dock="Top" Background="{DynamicResource WpBgBrush}">
-            <MenuItem Header="File">
-                <MenuItem Header="Open repository…" InputGesture="Ctrl+T" Click="OnOpenRepositoryClick" />
-                <MenuItem Header="Close tab" InputGesture="Ctrl+W" IsEnabled="{Binding HasActiveTab}" Click="OnCloseTabMenuClick" />
+            <MenuItem Header="_File">
+                <MenuItem Header="_Open repository…" InputGesture="Ctrl+T" Click="OnOpenRepositoryClick" />
+                <MenuItem Header="_Close tab" InputGesture="Ctrl+W" IsEnabled="{Binding HasActiveTab}" Click="OnCloseTabMenuClick" />
                 <Separator />
-                <MenuItem Header="Settings…" Click="OnSettingsClick" />
+                <MenuItem Header="_Settings…" Click="OnSettingsClick" />
                 <Separator />
-                <MenuItem Header="Exit" Click="OnExitClick" />
+                <MenuItem Header="_Exit" Click="OnExitClick" />
             </MenuItem>
-            <MenuItem Header="View">
-                <MenuItem Header="Layout">
-                    <MenuItem Header="Bottom" Tag="Bottom" InputGesture="Ctrl+1" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutBottom, Mode=OneWay}" Click="OnMenuLayoutClick" />
-                    <MenuItem Header="Right" Tag="Right" InputGesture="Ctrl+2" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutRight, Mode=OneWay}" Click="OnMenuLayoutClick" />
-                    <MenuItem Header="Off" Tag="Off" InputGesture="Ctrl+3" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutOff, Mode=OneWay}" Click="OnMenuLayoutClick" />
+            <MenuItem Header="_View">
+                <MenuItem Header="_Layout">
+                    <MenuItem Header="_Bottom" Tag="Bottom" InputGesture="Ctrl+1" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutBottom, Mode=OneWay}" Click="OnMenuLayoutClick" />
+                    <MenuItem Header="_Right" Tag="Right" InputGesture="Ctrl+2" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutRight, Mode=OneWay}" Click="OnMenuLayoutClick" />
+                    <MenuItem Header="_Off" Tag="Off" InputGesture="Ctrl+3" ToggleType="Radio" GroupName="ViewLayout" IsChecked="{Binding IsLayoutOff, Mode=OneWay}" Click="OnMenuLayoutClick" />
                 </MenuItem>
-                <MenuItem Header="Sidebar">
-                    <MenuItem Header="Pinned" Tag="Pinned" ToggleType="Radio" GroupName="ViewSidebar" IsChecked="{Binding IsSidebarPinned, Mode=OneWay}" Click="OnMenuSidebarClick" />
-                    <MenuItem Header="Collapsed" Tag="Collapsed" ToggleType="Radio" GroupName="ViewSidebar" IsChecked="{Binding IsSidebarCollapsed, Mode=OneWay}" Click="OnMenuSidebarClick" />
-                    <MenuItem Header="Auto-hide" Tag="AutoHide" InputGesture="Ctrl+B" ToggleType="Radio" GroupName="ViewSidebar" IsChecked="{Binding IsSidebarAutoHide, Mode=OneWay}" Click="OnMenuSidebarClick" />
+                <MenuItem Header="_Sidebar">
+                    <MenuItem Header="_Pinned" Tag="Pinned" ToggleType="Radio" GroupName="ViewSidebar" IsChecked="{Binding IsSidebarPinned, Mode=OneWay}" Click="OnMenuSidebarClick" />
+                    <MenuItem Header="_Collapsed" Tag="Collapsed" ToggleType="Radio" GroupName="ViewSidebar" IsChecked="{Binding IsSidebarCollapsed, Mode=OneWay}" Click="OnMenuSidebarClick" />
+                    <MenuItem Header="_Auto-hide" Tag="AutoHide" InputGesture="Ctrl+B" ToggleType="Radio" GroupName="ViewSidebar" IsChecked="{Binding IsSidebarAutoHide, Mode=OneWay}" Click="OnMenuSidebarClick" />
                 </MenuItem>
-                <MenuItem Header="Theme">
-                    <MenuItem Header="System" Tag="System" ToggleType="Radio" GroupName="ViewTheme" IsChecked="{Binding IsThemeSystem, Mode=OneWay}" Click="OnMenuThemeClick" />
-                    <MenuItem Header="Light" Tag="Light" ToggleType="Radio" GroupName="ViewTheme" IsChecked="{Binding IsThemeLight, Mode=OneWay}" Click="OnMenuThemeClick" />
-                    <MenuItem Header="Dark" Tag="Dark" ToggleType="Radio" GroupName="ViewTheme" IsChecked="{Binding IsThemeDark, Mode=OneWay}" Click="OnMenuThemeClick" />
+                <MenuItem Header="_Theme">
+                    <MenuItem Header="_System" Tag="System" ToggleType="Radio" GroupName="ViewTheme" IsChecked="{Binding IsThemeSystem, Mode=OneWay}" Click="OnMenuThemeClick" />
+                    <MenuItem Header="_Light" Tag="Light" ToggleType="Radio" GroupName="ViewTheme" IsChecked="{Binding IsThemeLight, Mode=OneWay}" Click="OnMenuThemeClick" />
+                    <MenuItem Header="_Dark" Tag="Dark" ToggleType="Radio" GroupName="ViewTheme" IsChecked="{Binding IsThemeDark, Mode=OneWay}" Click="OnMenuThemeClick" />
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="Changes" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
-                <MenuItem Header="History" IsEnabled="{Binding CanRunCommands}" Click="OnShowHistoryClick" />
+                <MenuItem Header="_Changes" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
+                <MenuItem Header="_History" IsEnabled="{Binding CanRunCommands}" Click="OnShowHistoryClick" />
                 <Separator />
-                <MenuItem Header="Command log" Click="OnToggleCommandLogClick" />
-                <MenuItem Header="Refresh" InputGesture="F5" IsEnabled="{Binding CanRunCommands}" Click="OnRefreshClick" />
+                <MenuItem Header="Co_mmand log" Click="OnToggleCommandLogClick" />
+                <MenuItem Header="_Refresh" InputGesture="F5" IsEnabled="{Binding CanRunCommands}" Click="OnRefreshClick" />
             </MenuItem>
-            <MenuItem Header="Repository">
-                <MenuItem Header="Fetch…" IsEnabled="{Binding CanRunCommands}" Click="OnFetchClick" />
-                <MenuItem Header="Pull…" IsEnabled="{Binding CanRunCommands}" Click="OnPullClick" />
-                <MenuItem Header="Push…" IsEnabled="{Binding CanRunCommands}" Click="OnPushClick" />
+            <MenuItem Header="_Repository">
+                <MenuItem Header="_Fetch…" IsEnabled="{Binding CanRunCommands}" Click="OnFetchClick" />
+                <MenuItem Header="_Pull…" IsEnabled="{Binding CanRunCommands}" Click="OnPullClick" />
+                <MenuItem Header="P_ush…" IsEnabled="{Binding CanRunCommands}" Click="OnPushClick" />
                 <Separator />
-                <MenuItem Header="Open remote in browser" IsEnabled="{Binding CanRunCommands}" Click="OnRemoteClick" />
-                <MenuItem Header="Open in terminal" IsEnabled="{Binding CanRunCommands}" Click="OnOpenTerminalClick" />
-                <MenuItem Header="Open in Explorer" IsEnabled="{Binding CanRunCommands}" Click="OnOpenExplorerClick" />
+                <MenuItem Header="_Open remote in browser" IsEnabled="{Binding CanRunCommands}" Click="OnRemoteClick" />
+                <MenuItem Header="Open in _terminal" IsEnabled="{Binding CanRunCommands}" Click="OnOpenTerminalClick" />
+                <MenuItem Header="Open in _Explorer" IsEnabled="{Binding CanRunCommands}" Click="OnOpenExplorerClick" />
             </MenuItem>
-            <MenuItem Header="Actions">
-                <MenuItem Header="Commit…" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
-                <MenuItem Header="Discard…" IsEnabled="{Binding CanRunCommands}" Click="OnDiscardToolbarClick" />
+            <MenuItem Header="_Actions">
+                <MenuItem Header="_Commit…" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
+                <MenuItem Header="_Discard…" IsEnabled="{Binding CanRunCommands}" Click="OnDiscardToolbarClick" />
                 <Separator />
-                <MenuItem Header="New branch…" IsEnabled="{Binding CanRunCommands}" Click="OnCreateBranchClick" />
-                <MenuItem Header="Merge…" IsEnabled="{Binding CanRunCommands}" Click="OnMergeClick" />
-                <MenuItem Header="Stash…" IsEnabled="{Binding CanRunCommands}" Click="OnStashClick" />
-                <MenuItem Header="New tag…" IsEnabled="{Binding CanRunCommands}" Click="OnCreateTagClick" />
-                <MenuItem Header="New worktree…" IsEnabled="{Binding CanRunCommands}" Click="OnCreateWorktreeClick" />
+                <MenuItem Header="New _branch…" IsEnabled="{Binding CanRunCommands}" Click="OnCreateBranchClick" />
+                <MenuItem Header="_Merge…" IsEnabled="{Binding CanRunCommands}" Click="OnMergeClick" />
+                <MenuItem Header="_Stash…" IsEnabled="{Binding CanRunCommands}" Click="OnStashClick" />
+                <MenuItem Header="New _tag…" IsEnabled="{Binding CanRunCommands}" Click="OnCreateTagClick" />
+                <MenuItem Header="New _worktree…" IsEnabled="{Binding CanRunCommands}" Click="OnCreateWorktreeClick" />
                 <Separator />
-                <MenuItem Header="History edits…" IsEnabled="{Binding CanRunCommands}" Click="OnHistoryEditsClick" />
+                <MenuItem Header="_History edits…" IsEnabled="{Binding CanRunCommands}" Click="OnHistoryEditsClick" />
             </MenuItem>
-            <MenuItem Header="Help">
-                <MenuItem Header="Keyboard shortcuts" Click="OnKeyboardShortcutsClick" />
-                <MenuItem Header="Open log folder" Click="OnOpenLogFolderClick" />
-                <MenuItem Header="About" IsEnabled="False" />
+            <MenuItem Header="_Help">
+                <MenuItem Header="_Keyboard shortcuts" Click="OnKeyboardShortcutsClick" />
+                <MenuItem Header="_Open log folder" Click="OnOpenLogFolderClick" />
+                <MenuItem Header="_About" IsEnabled="False" />
             </MenuItem>
         </Menu>
 
