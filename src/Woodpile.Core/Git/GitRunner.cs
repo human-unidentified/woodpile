@@ -115,13 +115,8 @@ public sealed class GitRunner
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         options ??= GitOptions.Default;
-        if (options.StandardInput is not null)
-        {
-            throw new NotSupportedException("Standard input is not supported for streaming commands.");
-        }
-
         var fullArguments = BuildArguments(arguments);
-        var psi = CreateStartInfo(repoPath, fullArguments, options, redirectStandardInput: false);
+        var psi = CreateStartInfo(repoPath, fullArguments, options, redirectStandardInput: options.StandardInput is not null);
         var watch = Stopwatch.StartNew();
 
         using var process = new Process { StartInfo = psi };
@@ -133,6 +128,7 @@ public sealed class GitRunner
         TryApplyPriority(process, options);
         using var cancellationRegistration = cancellationToken.Register(() => TryKill(process));
         var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        var stdinTask = WriteStandardInputAsync(process, options.StandardInput, cancellationToken);
 
         try
         {
@@ -168,6 +164,14 @@ public sealed class GitRunner
             if (!process.HasExited)
             {
                 TryKill(process);
+            }
+
+            try
+            {
+                await stdinTask.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
             }
         }
 
@@ -249,6 +253,34 @@ public sealed class GitRunner
         }
 
         return psi;
+    }
+
+    private static async Task WriteStandardInputAsync(Process process, string? input, CancellationToken cancellationToken)
+    {
+        if (input is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await process.StandardInput.WriteAsync(input.AsMemory(), cancellationToken).ConfigureAwait(false);
+            await process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // The process exited before consuming all input; its exit code and stderr describe the failure.
+        }
+        finally
+        {
+            try
+            {
+                process.StandardInput.Close();
+            }
+            catch (IOException)
+            {
+            }
+        }
     }
 
     private static async Task<string> ReadWithOutputAsync(

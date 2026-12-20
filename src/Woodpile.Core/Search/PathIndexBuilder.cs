@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using Woodpile.Core.Git;
 
 namespace Woodpile.Core.Search;
@@ -20,13 +21,65 @@ public sealed class PathIndexBuilder
         Action<int, int>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        var total = await CountCommitsAsync(repoPath, cancellationToken).ConfigureAwait(false);
-        if (index.IsComplete && total >= 0 && total == index.CommitCount)
+        var currentTips = await ReadRefTipsAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        if (index.IsComplete && TipsEqual(index.GetRefTips(), currentTips))
         {
-            progress?.Invoke(total, total);
+            progress?.Invoke(index.CommitCount, index.CommitCount);
             return;
         }
 
+        var oldTips = index.GetRefTips();
+        var canIncremental = index.IsComplete && oldTips.Count > 0;
+        if (canIncremental)
+        {
+            var oldSet = new HashSet<string>(oldTips, StringComparer.Ordinal);
+            var addedTips = new List<string>();
+            foreach (var tip in currentTips)
+            {
+                if (!oldSet.Contains(tip))
+                {
+                    addedTips.Add(tip);
+                }
+            }
+
+            if (addedTips.Count == 0)
+            {
+                SaveComplete(index, currentTips, cachePath);
+                progress?.Invoke(index.CommitCount, index.CommitCount);
+                return;
+            }
+
+            try
+            {
+                await RunLogAsync(repoPath, index, addedTips, oldTips, true, cachePath, progress, cancellationToken).ConfigureAwait(false);
+            }
+            catch (GitException)
+            {
+                await RunLogAsync(repoPath, index, [], [], false, cachePath, progress, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        else
+        {
+            await RunLogAsync(repoPath, index, [], [], false, cachePath, progress, cancellationToken).ConfigureAwait(false);
+        }
+
+        SaveComplete(index, currentTips, cachePath);
+    }
+
+    private async Task RunLogAsync(
+        string repoPath,
+        PathIndex index,
+        IReadOnlyList<string> addedTips,
+        IReadOnlyList<string> oldTips,
+        bool incremental,
+        string? cachePath,
+        Action<int, int>? progress,
+        CancellationToken cancellationToken)
+    {
+        var revisionInput = incremental ? BuildRevisionInput(addedTips, oldTips) : null;
+        var total = incremental
+            ? await CountRangeAsync(repoPath, revisionInput!, cancellationToken).ConfigureAwait(false)
+            : await CountCommitsAsync(repoPath, cancellationToken).ConfigureAwait(false);
         var processed = 0;
         var lastPercent = -1;
         string? currentSha = null;
@@ -64,18 +117,25 @@ public sealed class PathIndexBuilder
 
         try
         {
-            var arguments = new List<string>
+            var arguments = new List<string> { "log" };
+            if (!incremental)
             {
-                "log",
-                "--all",
-                "-z",
-                "--format=%x01%H",
-                "--name-only",
-            };
+                arguments.Add("--all");
+            }
+
+            arguments.Add("-z");
+            arguments.Add("--format=%x01%H");
+            arguments.Add("--name-only");
+            if (incremental)
+            {
+                arguments.Add("--stdin");
+            }
+
             var options = new GitOptions
             {
                 BackgroundRead = true,
                 PriorityClass = ProcessPriorityClass.BelowNormal,
+                StandardInput = revisionInput,
             };
             await foreach (var rawToken in _runner.StreamAsync(repoPath, arguments, '\0', options, cancellationToken).ConfigureAwait(false))
             {
@@ -108,12 +168,6 @@ public sealed class PathIndexBuilder
 
             throw;
         }
-
-        index.SetComplete(true);
-        if (!string.IsNullOrEmpty(cachePath))
-        {
-            PathIndexCache.Save(cachePath, index);
-        }
     }
 
     public async Task<int> CountCommitsAsync(string repoPath, CancellationToken cancellationToken = default)
@@ -127,9 +181,96 @@ public sealed class PathIndexBuilder
                 PriorityClass = ProcessPriorityClass.BelowNormal,
             },
             cancellationToken).ConfigureAwait(false);
-        return int.TryParse(result.StandardOutput.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var count)
+        return ParseCount(result.StandardOutput);
+    }
+
+    private async Task<int> CountRangeAsync(string repoPath, string revisionInput, CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["rev-list", "--count", "--stdin"],
+            new GitOptions
+            {
+                BackgroundRead = true,
+                PriorityClass = ProcessPriorityClass.BelowNormal,
+                StandardInput = revisionInput,
+            },
+            cancellationToken).ConfigureAwait(false);
+        return ParseCount(result.StandardOutput);
+    }
+
+    private async Task<List<string>> ReadRefTipsAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["rev-list", "--all", "--no-walk"],
+            new GitOptions
+            {
+                BackgroundRead = true,
+                PriorityClass = ProcessPriorityClass.BelowNormal,
+            },
+            cancellationToken).ConfigureAwait(false);
+        var tips = new List<string>();
+        foreach (var line in result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var sha = line.Trim();
+            if (sha.Length == 40)
+            {
+                tips.Add(sha.ToLowerInvariant());
+            }
+        }
+
+        tips.Sort(StringComparer.Ordinal);
+        return tips;
+    }
+
+    private static string BuildRevisionInput(IReadOnlyList<string> newTips, IReadOnlyList<string> oldTips)
+    {
+        var builder = new StringBuilder();
+        foreach (var tip in newTips)
+        {
+            builder.Append(tip).Append('\n');
+        }
+
+        foreach (var tip in oldTips)
+        {
+            builder.Append('^').Append(tip).Append('\n');
+        }
+
+        return builder.ToString();
+    }
+
+    private static int ParseCount(string output) =>
+        int.TryParse(output.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var count)
             ? count
             : -1;
+
+    private static bool TipsEqual(IReadOnlyList<string> first, IReadOnlyList<string> second)
+    {
+        if (first.Count != second.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < first.Count; i++)
+        {
+            if (!string.Equals(first[i], second[i], StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static void SaveComplete(PathIndex index, IReadOnlyList<string> tips, string? cachePath)
+    {
+        index.SetRefTips(tips);
+        index.SetComplete(true);
+        if (!string.IsNullOrEmpty(cachePath))
+        {
+            PathIndexCache.Save(cachePath, index);
+        }
     }
 
     private static void TrySave(string cachePath, PathIndex index)

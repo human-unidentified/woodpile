@@ -34,10 +34,13 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     private int _searchGeneration;
     private HistoryRow? _selectedBeforeSearch;
     private bool _hadSelectionBeforeSearch;
+    private readonly PathIndexBuildCoordinator _pathIndexCoordinator;
     private PathIndex? _pathIndex;
     private TaskCompletionSource<PathIndex?> _pathIndexReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private CancellationTokenSource? _pathIndexCancellation;
     private Task? _pathIndexTask;
+    private bool _pathIndexBuildRequested;
+    private bool _pathIndexDisposed;
     private readonly List<BranchItem> _allBranches = [];
     private readonly List<(string Name, string Sha)> _allRemoteRefs = [];
     private readonly List<(string Name, string Sha)> _allTags = [];
@@ -57,10 +60,11 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     private bool _healthChecked;
     private bool _disposed;
 
-    public RepoTabViewModel(RepoSession session, IPlatformShell platformShell)
+    public RepoTabViewModel(RepoSession session, IPlatformShell platformShell, PathIndexBuildCoordinator pathIndexCoordinator)
     {
         Session = session;
         _platformShell = platformShell;
+        _pathIndexCoordinator = pathIndexCoordinator;
         Progress = new TabProgress();
         var trimmed = session.RepoPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var name = Path.GetFileName(trimmed);
@@ -219,6 +223,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         CancelAndDispose(ref _pathIndexCancellation);
         _sidebarFilterTimer.Stop();
         _searchGeneration++;
+        _pathIndexDisposed = true;
+        _pathIndexBuildRequested = false;
         _watcher.Dispose();
         foreach (var monitor in _worktreeMonitors.Values)
         {
@@ -2696,14 +2702,58 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
     private void StartPathIndexBuild()
     {
-        if (_disposed || _pathIndexTask is not null || _pathIndexCancellation?.IsCancellationRequested == true)
+        if (_disposed || _pathIndexDisposed || _pathIndexCancellation?.IsCancellationRequested == true)
         {
             return;
         }
 
-        var cancellation = new CancellationTokenSource();
-        _pathIndexCancellation = cancellation;
-        _pathIndexTask = Task.Run(() => BuildPathIndexAsync(cancellation.Token));
+        _pathIndexBuildRequested = true;
+        if (_pathIndexTask is { IsCompleted: false })
+        {
+            return;
+        }
+
+        _pathIndexCancellation ??= new CancellationTokenSource();
+        var token = _pathIndexCancellation.Token;
+        _pathIndexTask = Task.Run(() => RunPathIndexBuildLoopAsync(token));
+    }
+
+    private async Task RunPathIndexBuildLoopAsync(CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                await Dispatcher.UIThread.InvokeAsync(() => _pathIndexBuildRequested = false);
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                await BuildPathIndexAsync(token).ConfigureAwait(false);
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                var repeat = await Dispatcher.UIThread.InvokeAsync(() => _pathIndexBuildRequested);
+                if (!repeat)
+                {
+                    return;
+                }
+            }
+        }
+        finally
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                _pathIndexTask = null;
+                if (!_pathIndexDisposed && !token.IsCancellationRequested && _pathIndexBuildRequested)
+                {
+                    StartPathIndexBuild();
+                }
+            });
+        }
     }
 
     private async Task BuildPathIndexAsync(CancellationToken token)
@@ -2719,8 +2769,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 }
             });
 
-            var cached = PathIndexCache.Load(cachePath);
-            var index = cached ?? new PathIndex();
+            var index = _pathIndexCoordinator.GetOrLoad(Session.CommonDir, cachePath);
             _pathIndex = index;
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -2738,9 +2787,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            await new PathIndexBuilder(Session.Runner).BuildAsync(
+            await _pathIndexCoordinator.BuildAsync(
+                Session.CommonDir,
+                Session.Runner,
                 RepoPath,
-                index,
                 cachePath,
                 (processed, total) =>
                 {

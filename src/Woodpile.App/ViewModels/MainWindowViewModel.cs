@@ -8,6 +8,7 @@ using Woodpile.App.Controls;
 using Woodpile.Core.Git;
 using Woodpile.Core.Infra;
 using Woodpile.Core.Ops;
+using Woodpile.Core.Search;
 
 namespace Woodpile.App.ViewModels;
 
@@ -22,6 +23,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IPlatformShell _platformShell;
     private readonly Dictionary<string, SemaphoreSlim> _mutatingGates = new(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    private readonly PathIndexBuildCoordinator _pathIndexCoordinator = new();
     private readonly List<CommandLogItem> _allCommands = [];
     private GitRunner? _gitRunner;
     private bool _suppressSave;
@@ -910,7 +912,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var graphWidth = repository.HistoryGraphWidth > 0
                 ? Math.Max(60, repository.HistoryGraphWidth)
                 : HistoryGraphColumnWidth;
-            var tab = new RepoTabViewModel(session, _platformShell)
+            var tab = new RepoTabViewModel(session, _platformShell, _pathIndexCoordinator)
             {
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
                 BaseBranch = repository.BaseBranch,

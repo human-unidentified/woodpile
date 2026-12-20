@@ -6,7 +6,7 @@ namespace Woodpile.Core.Search;
 
 public static class PathIndexCache
 {
-    private const int CurrentVersion = 1;
+    private const int CurrentVersion = 2;
     private static readonly byte[] Magic = [0x57, 0x50, 0x50, 0x49];
 
     public static string GetCachePath(string cacheRoot, string repositoryIdentity)
@@ -64,16 +64,32 @@ public static class PathIndexCache
             Directory.CreateDirectory(directory);
         }
 
-        var tempPath = cachePath + ".tmp";
-        using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
-        using (var writer = new BinaryWriter(stream, Encoding.UTF8))
+        var tempPath = $"{cachePath}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
+        try
         {
-            writer.Write(Magic);
-            writer.Write(CurrentVersion);
-            writer.Write(index.IsComplete);
-            index.WriteTo(writer);
-        }
+            using (var stream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var writer = new BinaryWriter(stream, Encoding.UTF8))
+            {
+                writer.Write(Magic);
+                writer.Write(CurrentVersion);
+                writer.Write(index.IsComplete);
+                index.WriteTo(writer);
+            }
 
-        File.Move(tempPath, cachePath, overwrite: true);
+            File.Move(tempPath, cachePath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                try
+                {
+                    File.Delete(tempPath);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+        }
     }
 }
