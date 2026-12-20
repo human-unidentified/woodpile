@@ -28,6 +28,10 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly PathIndexBuildCoordinator _pathIndexCoordinator = new();
     private readonly AutoFetchCoordinator _autoFetchCoordinator = new();
     private readonly List<CommandLogItem> _allCommands = [];
+    private readonly object _commandLogGate = new();
+    private readonly List<GitLogEntry> _pendingCommands = [];
+    private readonly DispatcherTimer _commandLogTimer;
+    private int _commandLogFlushQueued;
     private GitRunner? _gitRunner;
     private bool _suppressSave;
     private Settings? _loadedSettings;
@@ -325,6 +329,8 @@ public partial class MainWindowViewModel : ViewModelBase
         _settingsStore = settingsStore;
         _fileLog = fileLog;
         _platformShell = platformShell;
+        _commandLogTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        _commandLogTimer.Tick += (_, _) => FlushPendingCommands();
         if (_fileLog is not null)
         {
             _fileLog.CommandLogged += OnGitCommandLogged;
@@ -355,7 +361,63 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void OnGitCommandLogged(GitLogEntry entry)
     {
-        Dispatcher.UIThread.Post(() =>
+        lock (_commandLogGate)
+        {
+            _pendingCommands.Add(entry);
+        }
+
+        if (Interlocked.Exchange(ref _commandLogFlushQueued, 1) == 0)
+        {
+            Dispatcher.UIThread.Post(StartCommandLogFlush);
+        }
+    }
+
+    private void StartCommandLogFlush()
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(StartCommandLogFlush);
+            return;
+        }
+
+        lock (_commandLogGate)
+        {
+            if (_pendingCommands.Count == 0)
+            {
+                Interlocked.Exchange(ref _commandLogFlushQueued, 0);
+                return;
+            }
+        }
+
+        if (!_commandLogTimer.IsEnabled)
+        {
+            _commandLogTimer.Start();
+        }
+    }
+
+    private void FlushPendingCommands()
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(FlushPendingCommands);
+            return;
+        }
+
+        List<GitLogEntry> batch;
+        lock (_commandLogGate)
+        {
+            if (_pendingCommands.Count == 0)
+            {
+                _commandLogTimer.Stop();
+                Interlocked.Exchange(ref _commandLogFlushQueued, 0);
+                return;
+            }
+
+            batch = [.. _pendingCommands];
+            _pendingCommands.Clear();
+        }
+
+        foreach (var entry in batch)
         {
             var item = CommandLogItem.FromEntry(entry);
             _allCommands.Add(item);
@@ -378,9 +440,17 @@ public partial class MainWindowViewModel : ViewModelBase
                     CommandLogItems.Insert(0, item);
                 }
             }
+        }
 
-            UpdateCommandLogButtonText();
-        });
+        UpdateCommandLogButtonText();
+        lock (_commandLogGate)
+        {
+            if (_pendingCommands.Count == 0)
+            {
+                _commandLogTimer.Stop();
+                Interlocked.Exchange(ref _commandLogFlushQueued, 0);
+            }
+        }
     }
 
     private void RemoveVisibleCommand(CommandLogItem item)

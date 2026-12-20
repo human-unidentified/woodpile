@@ -64,6 +64,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     private readonly object _changeGate = new();
     private RepoChangeKind _pendingChange;
     private bool _refreshQueued;
+    private bool _bulkInfoRefresh;
+    private readonly object _worktreeMetadataGate = new();
+    private readonly Dictionary<string, Task<WorktreeMetadata>> _worktreeMetadataReads = new(PathComparer);
     private bool _healthChecked;
     private bool _disposed;
     private int _statusGeneration;
@@ -334,15 +337,20 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         return LoadHistoryAsync();
     }
 
-    public ObservableCollection<CommitFileItem> CommitFiles { get; } = [];
+    [ObservableProperty]
+    private ObservableCollection<CommitFileItem> _commitFiles = [];
 
-    public ObservableCollection<SidebarRefItem> CommitParents { get; } = [];
+    [ObservableProperty]
+    private ObservableCollection<SidebarRefItem> _commitParents = [];
 
-    public ObservableCollection<ConflictFileItem> ConflictFiles { get; } = [];
+    [ObservableProperty]
+    private ObservableCollection<ConflictFileItem> _conflictFiles = [];
 
-    public ObservableCollection<FileChangeItem> StagedChanges { get; } = [];
+    [ObservableProperty]
+    private ObservableCollection<FileChangeItem> _stagedChanges = [];
 
-    public ObservableCollection<FileChangeItem> UnstagedChanges { get; } = [];
+    [ObservableProperty]
+    private ObservableCollection<FileChangeItem> _unstagedChanges = [];
 
     private CancellationTokenSource? _changesDiffCancellation;
 
@@ -596,11 +604,13 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private ObservableCollection<SidebarRefItem> _tags = [];
 
-    public ObservableCollection<StashEntry> Stashes { get; } = [];
+    [ObservableProperty]
+    private ObservableCollection<StashEntry> _stashes = [];
 
     public ObservableCollection<WorktreeItem> Worktrees { get; } = [];
 
-    public ObservableCollection<SubmoduleItem> Submodules { get; } = [];
+    [ObservableProperty]
+    private ObservableCollection<SubmoduleItem> _submodules = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasChanges))]
@@ -741,7 +751,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private IReadOnlyList<DiffLine>? _diffLines;
 
-    public ObservableCollection<FileHistoryEntry> FileHistoryEntries { get; } = [];
+    [ObservableProperty]
+    private ObservableCollection<FileHistoryEntry> _fileHistoryEntries = [];
 
     [ObservableProperty]
     private bool _isFileHistoryView;
@@ -1013,10 +1024,23 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
     public async Task RefreshInfoAsync(CancellationToken cancellationToken = default)
     {
-        await RefreshStatusAsync(cancellationToken);
-        await RefreshWorktreesAsync(cancellationToken);
-        await RefreshRefsAsync(cancellationToken);
-        await RefreshSubmodulesAsync(cancellationToken);
+        _bulkInfoRefresh = true;
+        try
+        {
+            await RefreshStatusAsync(cancellationToken);
+            await RefreshWorktreesAsync(cancellationToken);
+            await RefreshRefsAsync(cancellationToken);
+            await RefreshSubmodulesAsync(cancellationToken);
+        }
+        finally
+        {
+            _bulkInfoRefresh = false;
+        }
+
+        if (_refsLoaded)
+        {
+            ApplySidebarFilter();
+        }
     }
 
     public async Task RefreshStatusAsync(CancellationToken cancellationToken = default)
@@ -1058,26 +1082,30 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         IsApplyingStatus = true;
         try
         {
-            StagedChanges.Clear();
-            UnstagedChanges.Clear();
+            var staged = new List<FileChangeItem>();
+            var unstaged = new List<FileChangeItem>();
+            var conflicts = new List<ConflictFileItem>();
             foreach (var change in status.Changes)
             {
                 var item = new FileChangeItem(change.Path, change.OldPath, StatusLetter(change.Status), change.IsStaged);
                 if (change.IsStaged)
                 {
-                    StagedChanges.Add(item);
+                    staged.Add(item);
                 }
                 else
                 {
-                    UnstagedChanges.Add(item);
+                    unstaged.Add(item);
+                }
+
+                if (change.Status == FileChangeStatus.Unmerged)
+                {
+                    conflicts.Add(new ConflictFileItem(change.Path));
                 }
             }
 
-            ConflictFiles.Clear();
-            foreach (var change in status.Changes.Where(change => change.Status == FileChangeStatus.Unmerged))
-            {
-                ConflictFiles.Add(new ConflictFileItem(change.Path));
-            }
+            StagedChanges = new ObservableCollection<FileChangeItem>(staged);
+            UnstagedChanges = new ObservableCollection<FileChangeItem>(unstaged);
+            ConflictFiles = new ObservableCollection<ConflictFileItem>(conflicts);
         }
         finally
         {
@@ -1173,9 +1201,56 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             }
         }
 
-        if (changed)
+        if (changed && !_bulkInfoRefresh)
         {
-            ApplySidebarFilter();
+            UpdateCurrentBranchRows();
+        }
+    }
+
+    private void UpdateCurrentBranchRows()
+    {
+        if (Branches.Count == 0)
+        {
+            return;
+        }
+
+        var currentNames = _allBranches.Where(branch => branch.IsCurrent)
+            .Select(branch => branch.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        var branchByName = _allBranches.ToDictionary(branch => branch.Name, StringComparer.Ordinal);
+        for (var i = 0; i < Branches.Count; i++)
+        {
+            var visible = Branches[i];
+            if (visible.IsGroup)
+            {
+                if (!visible.IsExpanded && visible.FullPath.Length > 0)
+                {
+                    var groupIsCurrent = currentNames.Any(name => name.StartsWith(visible.FullPath, StringComparison.Ordinal));
+                    if (visible.IsCurrent != groupIsCurrent)
+                    {
+                        Branches[i] = visible with { IsCurrent = groupIsCurrent };
+                    }
+                }
+
+                continue;
+            }
+
+            if (!branchByName.TryGetValue(visible.Name, out var branch))
+            {
+                continue;
+            }
+
+            var updated = visible with
+            {
+                IsCurrent = branch.IsCurrent,
+                Upstream = branch.Upstream,
+                Ahead = branch.Ahead,
+                Behind = branch.Behind,
+            };
+            if (!Equals(updated, visible))
+            {
+                Branches[i] = updated;
+            }
         }
     }
 
@@ -1222,7 +1297,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        if (UpdateBranchWorktreeMap(worktrees) && _refsLoaded)
+        if (UpdateBranchWorktreeMap(worktrees) && _refsLoaded && !_bulkInfoRefresh)
         {
             ApplySidebarFilter();
         }
@@ -1243,7 +1318,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             _lastRefsOutput = snapshot.RawOutput;
             _refsLoaded = true;
             BuildRefLists(snapshot.Refs);
-            ApplySidebarFilter();
+            if (!_bulkInfoRefresh)
+            {
+                ApplySidebarFilter();
+            }
         }
 
         await RefreshStashesAsync(generation, cancellationToken);
@@ -1294,12 +1372,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            Stashes.Clear();
-            foreach (var stash in stashes)
-            {
-                Stashes.Add(stash);
-            }
-
+            Stashes = new ObservableCollection<StashEntry>(stashes);
             StashHeader = $"STASH ({Stashes.Count})";
             StashCount = Stashes.Count;
         }
@@ -1310,7 +1383,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            Stashes.Clear();
+            Stashes = [];
             StashHeader = "STASH";
             StashCount = 0;
         }
@@ -1327,12 +1400,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            Submodules.Clear();
-            foreach (var submodule in submodules)
-            {
-                Submodules.Add(new SubmoduleItem(submodule.Path, submodule.Sha, submodule.State));
-            }
-
+            var items = submodules
+                .Select(submodule => new SubmoduleItem(submodule.Path, submodule.Sha, submodule.State))
+                .ToList();
+            Submodules = new ObservableCollection<SubmoduleItem>(items);
             SubmodulesHeader = $"SUBMODULES ({Submodules.Count})";
             SubmodulesCount = Submodules.Count;
             HasSubmoduleChanges = submodules.Any(submodule =>
@@ -1503,7 +1574,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 continue;
             }
 
-            var metadata = await operations.ReadMetadataAsync(worktree.Path, cancellationToken).ConfigureAwait(false);
+            var metadata = await ReadWorktreeMetadataSharedAsync(operations, worktree.Path, cancellationToken).ConfigureAwait(false);
             if (!string.IsNullOrWhiteSpace(metadata.Agent))
             {
                 result[NormalizePath(worktree.Path)] = metadata.Agent.Trim();
@@ -1512,6 +1583,49 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
         return result;
     }
+
+    private async Task<WorktreeMetadata> ReadWorktreeMetadataSharedAsync(
+        WorktreeOps operations,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        var key = NormalizePath(path);
+        Task<WorktreeMetadata> task;
+        lock (_worktreeMetadataGate)
+        {
+            if (!_worktreeMetadataReads.TryGetValue(key, out task!) || task.IsCompleted)
+            {
+                task = operations.ReadMetadataAsync(path, CancellationToken.None);
+                _worktreeMetadataReads[key] = task;
+            }
+        }
+
+        try
+        {
+            return await task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_worktreeMetadataGate)
+            {
+                if (_worktreeMetadataReads.TryGetValue(key, out var current) && ReferenceEquals(current, task))
+                {
+                    _worktreeMetadataReads.Remove(key);
+                }
+            }
+        }
+    }
+
+    private sealed record WorktreeReadResult(
+        WorktreeInfo Worktree,
+        string Path,
+        bool IsCurrent,
+        bool PathExists,
+        int ChangesCount,
+        bool StatusRead,
+        DateTimeOffset? Activity,
+        bool ActivityRead,
+        WorktreeMetadata Metadata);
 
     private async Task UpdateWorktreeItemsAsync(
         IReadOnlyList<WorktreeInfo> worktrees,
@@ -1539,106 +1653,143 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
         var desiredItems = new List<WorktreeItem>(linkedWorktrees.Count);
         var operations = new WorktreeOps(Session.Runner);
+        using var semaphore = new SemaphoreSlim(4, 4);
+        var tasks = new List<Task<WorktreeReadResult>>(linkedWorktrees.Count);
         foreach (var worktree in linkedWorktrees)
         {
             var path = NormalizePath(worktree.Path);
             var isCurrent = PathsEqual(path, RepoPath);
             var pathExists = Directory.Exists(path);
-            var effectiveStatus = isCurrent ? _lastStatus ?? currentStatus : currentStatus;
-            var changesCount = pathExists ? CountChangedFiles(effectiveStatus.Changes) : 0;
-            IReadOnlyList<FileChange> changes = pathExists ? effectiveStatus.Changes : [];
             var monitor = pathExists ? GetOrCreateWorktreeMonitor(path) : null;
-            if (!isCurrent && monitor is not null)
+            var cachedCount = monitor?.LastChangesCount;
+            var cachedAt = monitor?.LastStatusUtc ?? default;
+            var hasActivity = monitor?.LastActivity is not null;
+            tasks.Add(ReadWorktreeDataAsync(worktree, path, isCurrent, pathExists, cachedCount, cachedAt, hasActivity));
+        }
+
+        var results = await Task.WhenAll(tasks);
+        if (generation != _worktreesGeneration)
+        {
+            return;
+        }
+
+        foreach (var result in results)
+        {
+            _worktreeMonitors.TryGetValue(result.Path, out var monitor);
+            if (monitor is not null)
             {
-                if (monitor.LastChangesCount is { } cached
-                    && DateTime.UtcNow - monitor.LastStatusUtc < TimeSpan.FromSeconds(5))
+                if (result.IsCurrent || result.StatusRead)
                 {
-                    changesCount = cached;
-                    changes = [];
+                    monitor.LastChangesCount = result.ChangesCount;
+                    monitor.LastStatusUtc = DateTime.UtcNow;
                 }
-                else
+
+                if (result.ActivityRead && result.Activity is not null)
+                {
+                    monitor.LastActivity = result.Activity;
+                }
+            }
+
+            if (!_worktreeItemsByPath.TryGetValue(result.Path, out var item))
+            {
+                item = new WorktreeItem(result.Path, isMain: false, FolderName(result.Path));
+                _worktreeItemsByPath[result.Path] = item;
+            }
+
+            item.IsCurrent = result.IsCurrent;
+            item.Name = FolderName(result.Path);
+            item.BranchName = result.Worktree.Branch ?? string.Empty;
+            item.BranchText = FormatWorktreeBranch(result.Worktree);
+            item.IsLocked = result.Worktree.IsLocked;
+            item.IsPrunable = result.Worktree.IsPrunable;
+            item.ChangesCount = result.ChangesCount;
+            item.ChangesText = result.PathExists ? FormatChangesCount(result.ChangesCount) : "—";
+            item.Agent = result.Metadata.Agent.Trim();
+            item.Task = result.Metadata.Task.Trim();
+            item.Status = result.Metadata.Status.Trim();
+            desiredItems.Add(item);
+        }
+
+        async Task<WorktreeReadResult> ReadWorktreeDataAsync(
+            WorktreeInfo worktree,
+            string path,
+            bool isCurrent,
+            bool pathExists,
+            int? cachedCount,
+            DateTime cachedAt,
+            bool hasActivity)
+        {
+            await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                var effectiveStatus = isCurrent ? _lastStatus ?? currentStatus : currentStatus;
+                var changesCount = pathExists ? CountChangedFiles(effectiveStatus.Changes) : 0;
+                IReadOnlyList<FileChange> changes = pathExists ? effectiveStatus.Changes : [];
+                var statusRead = false;
+                if (!isCurrent && pathExists)
+                {
+                    if (cachedCount is { } cached
+                        && DateTime.UtcNow - cachedAt < TimeSpan.FromSeconds(5))
+                    {
+                        changesCount = cached;
+                        changes = [];
+                    }
+                    else
+                    {
+                        try
+                        {
+                            var status = await operations.ReadStatusAsync(path, cancellationToken).ConfigureAwait(false);
+                            changesCount = CountChangedFiles(status.Changes);
+                            changes = status.Changes;
+                            statusRead = true;
+                        }
+                        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
+                        {
+                            changesCount = cachedCount ?? 0;
+                            changes = [];
+                        }
+                    }
+                }
+                else if (isCurrent && pathExists)
+                {
+                    statusRead = true;
+                }
+
+                DateTimeOffset? activity = null;
+                var activityRead = false;
+                if (pathExists && !hasActivity)
                 {
                     try
                     {
-                        var status = await operations
-                            .ReadStatusAsync(path, cancellationToken);
-                        if (generation != _worktreesGeneration)
-                        {
-                            return;
-                        }
-
-                        changesCount = CountChangedFiles(status.Changes);
-                        changes = status.Changes;
-                        monitor.LastChangesCount = changesCount;
-                        monitor.LastStatusUtc = DateTime.UtcNow;
+                        activity = await operations.GetInitialActivityAsync(path, changes, cancellationToken).ConfigureAwait(false);
+                        activityRead = true;
                     }
-                    catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or OperationCanceledException)
+                    catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
                     {
-                        if (exception is OperationCanceledException)
-                        {
-                            throw;
-                        }
-
-                        changesCount = monitor.LastChangesCount ?? 0;
-                        changes = [];
                     }
                 }
-            }
-            else if (isCurrent && monitor is not null)
-            {
-                monitor.LastChangesCount = changesCount;
-                monitor.LastStatusUtc = DateTime.UtcNow;
-            }
 
-            if (monitor is not null && monitor.LastActivity is null)
-            {
-                try
+                var metadata = new WorktreeMetadata();
+                if (pathExists)
                 {
-                    var lastActivity = await operations.GetInitialActivityAsync(path, changes, cancellationToken);
-                    if (generation != _worktreesGeneration)
-                    {
-                        return;
-                    }
+                    metadata = await ReadWorktreeMetadataSharedAsync(operations, path, cancellationToken).ConfigureAwait(false);
+                }
 
-                    monitor.LastActivity = lastActivity;
-                }
-                catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or OperationCanceledException)
-                {
-                    if (exception is OperationCanceledException)
-                    {
-                        throw;
-                    }
-                }
+                return new WorktreeReadResult(
+                    worktree,
+                    path,
+                    isCurrent,
+                    pathExists,
+                    changesCount,
+                    statusRead,
+                    activity,
+                    activityRead,
+                    metadata);
             }
-
-            var metadata = new WorktreeMetadata();
-            if (pathExists)
+            finally
             {
-                metadata = await operations.ReadMetadataAsync(path, cancellationToken);
-                if (generation != _worktreesGeneration)
-                {
-                    return;
-                }
+                semaphore.Release();
             }
-
-            if (!_worktreeItemsByPath.TryGetValue(path, out var item))
-            {
-                item = new WorktreeItem(path, isMain: false, FolderName(path));
-                _worktreeItemsByPath[path] = item;
-            }
-
-            item.IsCurrent = isCurrent;
-            item.Name = FolderName(path);
-            item.BranchName = worktree.Branch ?? string.Empty;
-            item.BranchText = FormatWorktreeBranch(worktree);
-            item.IsLocked = worktree.IsLocked;
-            item.IsPrunable = worktree.IsPrunable;
-            item.ChangesCount = changesCount;
-            item.ChangesText = pathExists ? FormatChangesCount(changesCount) : "—";
-            item.Agent = metadata.Agent.Trim();
-            item.Task = metadata.Task.Trim();
-            item.Status = metadata.Status.Trim();
-            desiredItems.Add(item);
         }
 
         if (generation != _worktreesGeneration)
@@ -3731,8 +3882,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         CancelEligibilityCheck();
         _selectedRewriteEligibility = null;
         UpdateRewriteState();
-        CommitFiles.Clear();
-        CommitParents.Clear();
+        CommitFiles = [];
+        CommitParents = [];
         SelectedCommitFile = null;
         DiffLines = null;
         DiffHeader = "Select a file";
@@ -3757,8 +3908,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         _comparisonToSha = newer.Sha;
         _selectedRewriteEligibility = null;
         UpdateRewriteState();
-        CommitFiles.Clear();
-        CommitParents.Clear();
+        CommitFiles = [];
+        CommitParents = [];
         SelectedCommitFile = null;
         DiffLines = null;
         DiffHeader = "Select a file";
@@ -3773,18 +3924,18 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         {
             var files = await Session.ReadComparisonFileChangesAsync(older.Sha, newer.Sha, token);
             token.ThrowIfCancellationRequested();
-            foreach (var change in files)
-            {
-                CommitFiles.Add(new CommitFileItem(
+            var fileItems = files
+                .Select(change => new CommitFileItem(
                     change.Path,
                     change.OldPath,
                     $"{StatusLetter(change.Status)}  {change.Path}",
-                    change.Status));
-            }
+                    change.Status))
+                .ToList();
+            CommitFiles = new ObservableCollection<CommitFileItem>(fileItems);
 
-            if (CommitFiles.Count > 0)
+            if (fileItems.Count > 0)
             {
-                SelectedCommitFile = CommitFiles[0];
+                SelectedCommitFile = fileItems[0];
             }
             else
             {
@@ -3835,8 +3986,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         _comparisonToSha = null;
         _selectedSha = row?.Sha;
 
-        CommitFiles.Clear();
-        CommitParents.Clear();
+        CommitFiles = [];
+        CommitParents = [];
         SelectedCommitFile = null;
         DiffLines = null;
         DiffHeader = "Select a file";
@@ -3879,10 +4030,11 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             var parentsResult = await parentsTask;
             token.ThrowIfCancellationRequested();
 
-            foreach (var parentSha in parentsResult.StandardOutput.Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
-            {
-                CommitParents.Add(new SidebarRefItem(parentSha[..Math.Min(7, parentSha.Length)], parentSha));
-            }
+            var parentItems = parentsResult.StandardOutput
+                .Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(parentSha => new SidebarRefItem(parentSha[..Math.Min(7, parentSha.Length)], parentSha))
+                .ToList();
+            CommitParents = new ObservableCollection<SidebarRefItem>(parentItems);
 
             if (body.StartsWith(row.Subject, StringComparison.Ordinal))
             {
@@ -3890,18 +4042,18 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             }
 
             CommitBody = body;
-            foreach (var change in files)
-            {
-                CommitFiles.Add(new CommitFileItem(
+            var fileItems = files
+                .Select(change => new CommitFileItem(
                     change.Path,
                     change.OldPath,
                     $"{StatusLetter(change.Status)}  {change.Path}",
-                    change.Status));
-            }
+                    change.Status))
+                .ToList();
+            CommitFiles = new ObservableCollection<CommitFileItem>(fileItems);
 
-            if (CommitFiles.Count > 0)
+            if (fileItems.Count > 0)
             {
-                SelectedCommitFile = CommitFiles[0];
+                SelectedCommitFile = fileItems[0];
             }
             else
             {
@@ -3963,7 +4115,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         FileHistorySummary = "Loading...";
         FileHistoryDiffHeader = "Select a commit";
         FileHistoryDiffLines = null;
-        FileHistoryEntries.Clear();
+        FileHistoryEntries = [];
         SelectedFileHistoryEntry = null;
         IsFileHistoryView = true;
 
@@ -3998,16 +4150,11 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                     return;
                 }
 
-                FileHistoryEntries.Clear();
-                foreach (var entry in entries)
-                {
-                    FileHistoryEntries.Add(entry);
-                }
-
+                FileHistoryEntries = new ObservableCollection<FileHistoryEntry>(entries);
                 FileHistorySummary = entries.Count == 1 ? "1 commit" : $"{entries.Count:N0} commits";
-                if (FileHistoryEntries.Count > 0)
+                if (entries.Count > 0)
                 {
-                    SelectedFileHistoryEntry = FileHistoryEntries[0];
+                    SelectedFileHistoryEntry = entries[0];
                 }
             });
         }
@@ -4141,7 +4288,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     {
         CancelAndDispose(ref _fileHistoryCancellation);
         CancelAndDispose(ref _fileHistoryDiffCancellation);
-        FileHistoryEntries.Clear();
+        FileHistoryEntries = [];
         SelectedFileHistoryEntry = null;
         FileHistoryDiffLines = null;
         FileHistoryDiffHeader = "Select a commit";
