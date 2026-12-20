@@ -1,8 +1,12 @@
 namespace Woodpile.App.ViewModels;
 
-public sealed record FileChangeItem(string Path, char Status, bool IsStaged)
+public sealed record FileChangeItem(string Path, string? OldPath, char Status, bool IsStaged)
 {
-    public string Label => $"{Status}  {Path}";
+    public string DisplayPath => IsRenamed && !string.IsNullOrEmpty(OldPath)
+        ? $"{OldPath} → {Path}"
+        : Path;
+
+    public string Label => $"{Status}  {DisplayPath}";
 
     public string StatusText => Status.ToString();
 

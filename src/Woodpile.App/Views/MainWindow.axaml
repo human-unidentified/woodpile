@@ -1907,7 +1907,7 @@
                                                                    FontWeight="Bold"
                                                                    VerticalAlignment="Center" />
                                                         <TextBlock Grid.Column="1"
-                                                                   Text="{Binding Path}"
+                                                                   Text="{Binding DisplayPath}"
                                                                    FontSize="{DynamicResource UiFont12}"
                                                                    VerticalAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis" />
@@ -2040,7 +2040,7 @@
                                                                FontWeight="Bold"
                                                                VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="2"
-                                                               Text="{Binding Path}"
+                                                               Text="{Binding DisplayPath}"
                                                                FontSize="{DynamicResource UiFont12}"
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis" />
@@ -2091,7 +2091,7 @@
                                                                FontWeight="Bold"
                                                                VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="2"
-                                                               Text="{Binding Path}"
+                                                               Text="{Binding DisplayPath}"
                                                                FontSize="{DynamicResource UiFont12}"
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis" />

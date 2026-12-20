@@ -66,6 +66,35 @@ public sealed class FileHistoryOpsTests
     }
 
     [Fact]
+    public async Task ReadCommitDiffAsync_PureRenameWithOldPath_HasNoHunks()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("old file.txt", "one\ntwo\nthree\nfour\nfive\nsix\nseven\n");
+        repo.Commit("Add old");
+        repo.Run("mv", "old file.txt", "new file.txt");
+        repo.Commit("Rename only");
+        var operations = new FileHistoryOps(repo.Runner);
+
+        var history = new List<FileHistoryCommit>();
+        await foreach (var commit in operations.ReadHistoryAsync(repo.RepoPath, "new file.txt"))
+        {
+            history.Add(commit);
+        }
+
+        Assert.Equal(2, history.Count);
+        var renameCommit = history[0];
+        Assert.Equal("new file.txt", renameCommit.Path);
+        Assert.Equal("old file.txt", renameCommit.OldPath);
+
+        var diff = await operations.ReadCommitDiffAsync(repo.RepoPath, renameCommit.Commit.Sha, renameCommit.Path, renameCommit.OldPath);
+        var file = Assert.Single(diff);
+        Assert.True(file.IsRenamed);
+        Assert.Equal("old file.txt", file.OldPath);
+        Assert.Equal("new file.txt", file.NewPath);
+        Assert.Empty(file.Hunks);
+    }
+
+    [Fact]
     public async Task ReadHistoryAsync_FollowsRenamedFile()
     {
         using var repo = new TempRepo();

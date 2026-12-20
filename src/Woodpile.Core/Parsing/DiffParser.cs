@@ -17,6 +17,7 @@ public sealed class DiffParser
         string repoPath,
         string sha,
         string? path = null,
+        string? oldPath = null,
         CancellationToken cancellationToken = default)
     {
         List<string> arguments =
@@ -32,11 +33,7 @@ public sealed class DiffParser
             sha,
         ];
 
-        if (!string.IsNullOrEmpty(path))
-        {
-            arguments.Add("--");
-            arguments.Add(path);
-        }
+        AddPathFilter(arguments, path, oldPath);
 
         var result = await _runner.RunAsync(
             repoPath,
@@ -51,6 +48,7 @@ public sealed class DiffParser
         string repoPath,
         string? path = null,
         bool staged = false,
+        string? oldPath = null,
         CancellationToken cancellationToken = default)
     {
         List<string> arguments =
@@ -65,11 +63,7 @@ public sealed class DiffParser
             arguments.Add("--cached");
         }
 
-        if (!string.IsNullOrEmpty(path))
-        {
-            arguments.Add("--");
-            arguments.Add(path);
-        }
+        AddPathFilter(arguments, path, oldPath);
 
         var result = await _runner.RunAsync(
             repoPath,
@@ -114,6 +108,7 @@ public sealed class DiffParser
         string fromSha,
         string toSha,
         string? path = null,
+        string? oldPath = null,
         CancellationToken cancellationToken = default)
     {
         List<string> arguments =
@@ -125,11 +120,7 @@ public sealed class DiffParser
             toSha,
         ];
 
-        if (!string.IsNullOrEmpty(path))
-        {
-            arguments.Add("--");
-            arguments.Add(path);
-        }
+        AddPathFilter(arguments, path, oldPath);
 
         var result = await _runner.RunAsync(
             repoPath,
@@ -138,6 +129,26 @@ public sealed class DiffParser
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return Parse(result.StandardOutput);
+    }
+
+    private static void AddPathFilter(List<string> arguments, string? path, string? oldPath)
+    {
+        if (string.IsNullOrEmpty(path) && string.IsNullOrEmpty(oldPath))
+        {
+            return;
+        }
+
+        arguments.Add("--");
+        if (!string.IsNullOrEmpty(oldPath)
+            && !string.Equals(oldPath, path, StringComparison.Ordinal))
+        {
+            arguments.Add(oldPath);
+        }
+
+        if (!string.IsNullOrEmpty(path))
+        {
+            arguments.Add(path);
+        }
     }
 
     public static IReadOnlyList<FileChange> ParseNameStatus(string output)
