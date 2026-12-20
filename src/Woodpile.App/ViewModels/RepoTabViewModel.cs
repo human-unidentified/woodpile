@@ -361,6 +361,12 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(SelectedChangeActionLabel))]
     private FileChangeItem? _selectedChange;
 
+    public event Action? StatusApplied;
+
+    public bool IsApplyingStatus { get; private set; }
+
+    private bool _reloadWorkingDiffAfterStatus;
+
     public bool HasSelectedChange => SelectedChange is not null;
 
     [ObservableProperty]
@@ -1008,19 +1014,34 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             ? "1 changed file"
             : $"{status.Changes.Count} changed files";
 
-        StagedChanges.Clear();
-        UnstagedChanges.Clear();
-        foreach (var change in status.Changes)
+        var selectedPath = SelectedChange?.Path;
+        IsApplyingStatus = true;
+        try
         {
-            var item = new FileChangeItem(change.Path, change.OldPath, StatusLetter(change.Status), change.IsStaged);
-            if (change.IsStaged)
+            StagedChanges.Clear();
+            UnstagedChanges.Clear();
+            foreach (var change in status.Changes)
             {
-                StagedChanges.Add(item);
+                var item = new FileChangeItem(change.Path, change.OldPath, StatusLetter(change.Status), change.IsStaged);
+                if (change.IsStaged)
+                {
+                    StagedChanges.Add(item);
+                }
+                else
+                {
+                    UnstagedChanges.Add(item);
+                }
             }
-            else
+
+            ConflictFiles.Clear();
+            foreach (var change in status.Changes.Where(change => change.Status == FileChangeStatus.Unmerged))
             {
-                UnstagedChanges.Add(item);
+                ConflictFiles.Add(new ConflictFileItem(change.Path));
             }
+        }
+        finally
+        {
+            IsApplyingStatus = false;
         }
 
         HasStagedChanges = StagedChanges.Count > 0;
@@ -1028,17 +1049,33 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         StagedHeader = $"STAGED ({StagedChanges.Count})";
         UnstagedHeader = $"UNSTAGED ({UnstagedChanges.Count})";
         UpdateCommitState();
-        if (SelectedChange is { } selected
-            && !StagedChanges.Contains(selected)
-            && !UnstagedChanges.Contains(selected))
+
+        var reloadWorkingDiff = _reloadWorkingDiffAfterStatus;
+        _reloadWorkingDiffAfterStatus = false;
+        if (selectedPath is null)
         {
             SelectedChange = null;
         }
-
-        ConflictFiles.Clear();
-        foreach (var change in status.Changes.Where(change => change.Status == FileChangeStatus.Unmerged))
+        else
         {
-            ConflictFiles.Add(new ConflictFileItem(change.Path));
+            var replacement = StagedChanges.FirstOrDefault(item => string.Equals(item.Path, selectedPath, StringComparison.Ordinal))
+                ?? UnstagedChanges.FirstOrDefault(item => string.Equals(item.Path, selectedPath, StringComparison.Ordinal));
+            if (replacement is null)
+            {
+                SelectedChange = null;
+            }
+            else if (!Equals(replacement, SelectedChange))
+            {
+                SelectedChange = replacement;
+            }
+            else
+            {
+                _workingChange = replacement;
+                if (reloadWorkingDiff)
+                {
+                    App.FireAndForget(LoadWorkingDiffAsync(replacement), "Load working diff");
+                }
+            }
         }
 
         HasConflicts = ConflictFiles.Count > 0;
@@ -1054,6 +1091,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         };
 
         UpdateCurrentBranchInBranches(status);
+        StatusApplied?.Invoke();
     }
 
     private void UpdateCurrentBranchInBranches(RepoStatus status)
@@ -2053,9 +2091,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                     }
                 }
             }, token);
-
-            SelectedChange = null;
-            SelectedChangeCount = 0;
         }, cancellationToken);
 
     private string ToFullPath(string relativePath) =>
@@ -2082,11 +2117,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     }
 
     public Task<string?> DiscardAllChangesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteIndexOperationAsync(async token =>
-        {
-            await new IndexOps(Session.Runner).RestoreAllWorktreeAsync(RepoPath, onOutput, cancellationToken: token);
-            SelectedChange = null;
-        }, cancellationToken);
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).RestoreAllWorktreeAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> DiscardHunkAsync(int hunkIndex, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
     {
@@ -2112,7 +2143,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
             var patch = PatchBuilder.BuildHunk(file, hunkIndex, reverse: false);
             await new IndexOps(Session.Runner).ApplyPatchToWorktreeAsync(RepoPath, patch, reverse: true, onOutput: onOutput, cancellationToken: token);
-            SelectedChange = null;
+            _reloadWorkingDiffAfterStatus = true;
         }, cancellationToken);
     }
 
@@ -2142,7 +2173,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             var reverse = change.IsStaged;
             var patch = PatchBuilder.BuildHunk(file, hunkIndex, reverse);
             await new IndexOps(Session.Runner).ApplyPatchToIndexAsync(RepoPath, patch, reverse, onOutput, cancellationToken: token);
-            SelectedChange = null;
+            _reloadWorkingDiffAfterStatus = true;
         }, cancellationToken);
     }
 
@@ -2181,7 +2212,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 await index.ApplyPatchToIndexAsync(RepoPath, patch, reverse, onOutput, cancellationToken: token);
             }
 
-            SelectedChange = null;
+            _reloadWorkingDiffAfterStatus = true;
         }, cancellationToken);
     }
 
