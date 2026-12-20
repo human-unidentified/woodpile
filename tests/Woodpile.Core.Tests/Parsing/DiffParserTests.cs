@@ -143,7 +143,7 @@ public sealed class DiffParserTests
     }
 
     [Fact]
-    public void Parse_NoNewlineMarker_IsIgnored()
+    public void Parse_NoNewlineMarker_MarksLinesNoNewline()
     {
         const string patch = "diff --git a/file.txt b/file.txt\n" +
             "--- a/file.txt\n" +
@@ -161,6 +161,8 @@ public sealed class DiffParserTests
         Assert.Equal(DiffLineKind.HunkHeader, lines[0].Kind);
         Assert.Equal("old", lines[1].Text);
         Assert.Equal("new", lines[2].Text);
+        Assert.True(lines[1].NoNewline);
+        Assert.True(lines[2].NoNewline);
     }
 
     [Fact]
