@@ -335,33 +335,71 @@ public sealed class RemoteOps
             return TrimGitSuffix(url);
         }
 
-        if (url.StartsWith("git@", StringComparison.OrdinalIgnoreCase))
-        {
-            var rest = url[4..];
-            var colon = rest.IndexOf(':');
-            if (colon > 0)
-            {
-                return TrimGitSuffix($"https://{rest[..colon]}/{rest[(colon + 1)..]}");
-            }
-        }
-
         if (url.StartsWith("ssh://", StringComparison.OrdinalIgnoreCase))
         {
             var rest = url[6..];
-            var at = rest.IndexOf('@');
-            if (at >= 0)
+            var slash = rest.IndexOf('/');
+            if (slash <= 0)
             {
-                rest = rest[(at + 1)..];
+                return null;
             }
 
-            var slash = rest.IndexOf('/');
-            if (slash > 0)
+            var authority = rest[..slash];
+            var at = authority.LastIndexOf('@');
+            if (at >= 0)
             {
-                return TrimGitSuffix($"https://{rest[..slash]}/{rest[(slash + 1)..]}");
+                authority = authority[(at + 1)..];
+            }
+
+            var colon = authority.IndexOf(':');
+            if (colon >= 0)
+            {
+                authority = authority[..colon];
+            }
+
+            return ToWebUrlForHost(authority, rest[(slash + 1)..]);
+        }
+
+        if (!url.Contains("://", StringComparison.Ordinal))
+        {
+            var colon = url.IndexOf(':');
+            if (colon > 1)
+            {
+                var prefix = url[..colon];
+                if (!prefix.Contains('/'))
+                {
+                    var at = prefix.LastIndexOf('@');
+                    var host = at >= 0 ? prefix[(at + 1)..] : prefix;
+                    if (host.Length > 0 && (at >= 0 || host.Contains('.')))
+                    {
+                        return ToWebUrlForHost(host, url[(colon + 1)..]);
+                    }
+                }
             }
         }
 
         return null;
+    }
+
+    private static string ToWebUrlForHost(string host, string path)
+    {
+        var normalizedPath = path.TrimStart('/');
+        if (host.Equals("ssh.dev.azure.com", StringComparison.OrdinalIgnoreCase)
+            && normalizedPath.StartsWith("v3/", StringComparison.OrdinalIgnoreCase))
+        {
+            var remainder = normalizedPath[3..];
+            var first = remainder.IndexOf('/');
+            var second = first >= 0 ? remainder.IndexOf('/', first + 1) : -1;
+            if (first > 0 && second > first + 1)
+            {
+                var org = remainder[..first];
+                var project = remainder[(first + 1)..second];
+                var repo = remainder[(second + 1)..];
+                return TrimGitSuffix($"https://dev.azure.com/{org}/{project}/_git/{repo}");
+            }
+        }
+
+        return TrimGitSuffix($"https://{host}/{normalizedPath}");
     }
 
     public static string ToPullRequestUrl(string webUrl, string sourceBranch, string baseBranch)
