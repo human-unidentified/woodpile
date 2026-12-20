@@ -102,11 +102,16 @@ public partial class RepoTabViewModel : ViewModelBase
             return;
         }
 
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         try
         {
-            await Session.TryRunMutatingAsync(
-                token => new RemoteOps(Session.Runner).FetchAsync(RepoPath, token),
-                CancellationToken.None).ConfigureAwait(false);
+            await new RemoteOps(Session.Runner).FetchAsync(
+                RepoPath,
+                timeout.Token,
+                additionalEnvironment: new Dictionary<string, string> { ["GCM_INTERACTIVE"] = "never" }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
         {

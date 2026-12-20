@@ -254,13 +254,21 @@ public sealed class RemoteOps
         return heads;
     }
 
-    public async Task FetchAsync(string repoPath, CancellationToken cancellationToken = default, Action<string>? onOutput = null)
+    public async Task FetchAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default,
+        Action<string>? onOutput = null,
+        IReadOnlyDictionary<string, string>? additionalEnvironment = null)
     {
+        var options = additionalEnvironment is null
+            ? null
+            : new GitOptions { AdditionalEnvironment = additionalEnvironment };
         await _runner.RunAsync(
             repoPath,
             ["fetch", "--all", "--prune", "--progress"],
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
+            options,
+            cancellationToken,
+            onOutput).ConfigureAwait(false);
     }
 
     public async Task PullAsync(
