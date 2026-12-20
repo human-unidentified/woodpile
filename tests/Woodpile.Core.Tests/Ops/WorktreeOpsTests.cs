@@ -151,6 +151,45 @@ public sealed class WorktreeOpsTests
     }
 
     [Fact]
+    public async Task GetInitialActivityAsync_RespectsCancellation()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("First commit");
+        var operations = new WorktreeOps(repo.Runner);
+        repo.WriteFile("file.txt", "two");
+        var status = await operations.ReadStatusAsync(repo.RepoPath);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => operations.GetInitialActivityAsync(repo.RepoPath, status.Changes, cancellation.Token));
+    }
+
+    [Fact]
+    public async Task GetInitialActivityAsync_CapsUntrackedFolderScan()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("First commit");
+        var operations = new WorktreeOps(repo.Runner);
+        var timestamp = new DateTime(2026, 2, 3, 4, 5, 6, DateTimeKind.Utc);
+        var folder = Path.Combine(repo.RepoPath, "generated");
+        Directory.CreateDirectory(folder);
+        for (var index = 0; index < 2500; index++)
+        {
+            var path = Path.Combine(folder, $"file-{index:D4}.txt");
+            await File.WriteAllTextAsync(path, "x");
+            File.SetLastWriteTimeUtc(path, timestamp);
+        }
+
+        var status = await operations.ReadStatusAsync(repo.RepoPath);
+        var activity = await operations.GetInitialActivityAsync(repo.RepoPath, status.Changes);
+
+        Assert.Equal(new DateTimeOffset(timestamp, TimeSpan.Zero), activity);
+    }
+
+    [Fact]
     public async Task RemoveAsync_RequiresForceForDirtyWorktree()
     {
         using var repo = new TempRepo();
