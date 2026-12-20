@@ -149,11 +149,14 @@ public sealed class RepoSession
     public Task<IReadOnlyList<RefInfo>> ReadRefsAsync(CancellationToken cancellationToken = default) =>
         _refParser.ReadRefsAsync(RepoPath, cancellationToken);
 
+    public Task<RefSnapshot> ReadRefsSnapshotAsync(CancellationToken cancellationToken = default) =>
+        _refParser.ReadRefsSnapshotAsync(RepoPath, cancellationToken);
+
     public Task<HeadInfo> ReadHeadAsync(CancellationToken cancellationToken = default) =>
         _refParser.ReadHeadAsync(RepoPath, cancellationToken);
 
     public Task<RepoStatus> ReadStatusAsync(CancellationToken cancellationToken = default, bool ignoreDirtySubmodules = false) =>
-        _statusParser.ReadStatusAsync(RepoPath, cancellationToken, ignoreDirtySubmodules);
+        _statusParser.ReadStatusAsync(RepoPath, cancellationToken, ignoreDirtySubmodules, GitDir);
 
     public Task<IReadOnlyList<string>> ReadUntrackedFilesAsync(string folderPath, CancellationToken cancellationToken = default) =>
         _statusParser.ReadUntrackedFilesAsync(RepoPath, folderPath, cancellationToken);
