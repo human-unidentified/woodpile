@@ -1688,13 +1688,20 @@ public partial class RepoTabViewModel : ViewModelBase
             SelectedChange = null;
         }, cancellationToken);
 
-    public Task<string?> DiscardHunkAsync(int hunkIndex, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteIndexOperationAsync(async token =>
+    public Task<string?> DiscardHunkAsync(int hunkIndex, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    {
+        var change = _workingChange;
+        var file = _workingDiffFile;
+        return ExecuteIndexOperationAsync(async token =>
         {
-            var change = _workingChange;
-            var file = _workingDiffFile;
             if (change is null || file is null)
             {
+                return;
+            }
+
+            if (!ReferenceEquals(_workingDiffFile, file))
+            {
+                SearchStatusChanged?.Invoke("Selection changed, operation skipped");
                 return;
             }
 
@@ -1707,6 +1714,7 @@ public partial class RepoTabViewModel : ViewModelBase
             await new IndexOps(Session.Runner).ApplyPatchToWorktreeAsync(RepoPath, patch, reverse: true, token, onOutput);
             SelectedChange = null;
         }, cancellationToken);
+    }
 
     public Task<string?> StageAllAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).StageAllAsync(RepoPath, token, onOutput), cancellationToken);
@@ -1714,13 +1722,20 @@ public partial class RepoTabViewModel : ViewModelBase
     public Task<string?> UnstageAllAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).UnstageAllAsync(RepoPath, token, onOutput), cancellationToken);
 
-    public Task<string?> ApplyHunkAsync(int hunkIndex, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteIndexOperationAsync(async token =>
+    public Task<string?> ApplyHunkAsync(int hunkIndex, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    {
+        var change = _workingChange;
+        var file = _workingDiffFile;
+        return ExecuteIndexOperationAsync(async token =>
         {
-            var change = _workingChange;
-            var file = _workingDiffFile;
             if (change is null || file is null)
             {
+                return;
+            }
+
+            if (!ReferenceEquals(_workingDiffFile, file))
+            {
+                SearchStatusChanged?.Invoke("Selection changed, operation skipped");
                 return;
             }
 
@@ -1729,22 +1744,31 @@ public partial class RepoTabViewModel : ViewModelBase
             await new IndexOps(Session.Runner).ApplyPatchToIndexAsync(RepoPath, patch, reverse, token, onOutput);
             SelectedChange = null;
         }, cancellationToken);
+    }
 
-    public Task<string?> ApplySelectedLinesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteIndexOperationAsync(async token =>
+    public Task<string?> ApplySelectedLinesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    {
+        var change = _workingChange;
+        var file = _workingDiffFile;
+        var selectedGroups = WorkingDiffChangedLines
+            .Where(line => line.IsSelected)
+            .GroupBy(line => line.HunkIndex)
+            .Select(group => (HunkIndex: group.Key, LineIndexes: group.Select(line => line.LineIndex).ToHashSet()))
+            .ToList();
+        return ExecuteIndexOperationAsync(async token =>
         {
-            var change = _workingChange;
-            var file = _workingDiffFile;
             if (change is null || file is null)
             {
                 return;
             }
 
+            if (!ReferenceEquals(_workingDiffFile, file))
+            {
+                SearchStatusChanged?.Invoke("Selection changed, operation skipped");
+                return;
+            }
+
             var reverse = change.IsStaged;
-            var selectedGroups = WorkingDiffChangedLines
-                .Where(line => line.IsSelected)
-                .GroupBy(line => line.HunkIndex)
-                .ToList();
             if (selectedGroups.Count == 0)
             {
                 throw new InvalidOperationException("Select at least one changed line.");
@@ -1753,13 +1777,13 @@ public partial class RepoTabViewModel : ViewModelBase
             var index = new IndexOps(Session.Runner);
             foreach (var group in selectedGroups)
             {
-                var lines = group.Select(line => line.LineIndex).ToHashSet();
-                var patch = PatchBuilder.Build(file, group.Key, lines, reverse);
+                var patch = PatchBuilder.Build(file, group.HunkIndex, group.LineIndexes, reverse);
                 await index.ApplyPatchToIndexAsync(RepoPath, patch, reverse, token, onOutput);
             }
 
             SelectedChange = null;
         }, cancellationToken);
+    }
 
     public Task RunMutatingAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default) =>
         Session.RunMutatingAsync(

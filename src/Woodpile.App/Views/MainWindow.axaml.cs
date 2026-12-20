@@ -3093,7 +3093,9 @@ public sealed partial class MainWindow : Window
         }
         finally
         {
-            if (version == _quietStatusVersion && DataContext is MainWindowViewModel currentViewModel)
+            if (version == _quietStatusVersion
+                && DataContext is MainWindowViewModel currentViewModel
+                && currentViewModel.StatusMessage == status)
             {
                 currentViewModel.StatusMessage = string.Empty;
             }
