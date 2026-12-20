@@ -5,6 +5,7 @@
 ### Fixed
 - Ask for confirmation before a force push or aborting a merge or rebase, and keep Cancel as the default button in dangerous dialogs.
 - Keep the progress sheet and workspace overlays hidden when no repository tab is open.
+- Keep expanded sidebar lists visible with at least four rows and scroll the whole sidebar when sections do not fit.
 
 ## [0.1.1] - 2026-12-18
 

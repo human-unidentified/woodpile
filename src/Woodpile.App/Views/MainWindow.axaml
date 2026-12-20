@@ -1040,10 +1040,13 @@
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
-                                <StackPanel Grid.Row="7"
-                                            IsVisible="{Binding SidebarWorktreesExpanded}"
-                                            Margin="8,0,0,4"
-                                            Spacing="2">
+                                <ScrollViewer x:Name="SidebarWorktreesScroll"
+                                              Grid.Row="7"
+                                              IsVisible="{Binding SidebarWorktreesExpanded}"
+                                              VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel Margin="8,0,0,4"
+                                                Spacing="2">
                                     <ItemsControl ItemsSource="{Binding ActiveTab.Worktrees}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:WorktreeItem">
@@ -1158,7 +1161,8 @@
                                             HorizontalContentAlignment="Left"
                                             FontSize="{DynamicResource UiFont12}"
                                             ToolTip.Tip="Remove worktree records whose folders are gone (git worktree prune)" />
-                                </StackPanel>
+                                    </StackPanel>
+                                </ScrollViewer>
 
                                 <Button Grid.Row="8"
                                         Classes="flat"
