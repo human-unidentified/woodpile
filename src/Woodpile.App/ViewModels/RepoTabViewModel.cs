@@ -2274,7 +2274,10 @@ public partial class RepoTabViewModel : ViewModelBase
     public Task<string?> ContinueOperationAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).ContinueAsync(RepoPath, _repoState, token, onOutput), cancellationToken);
 
-    public Task<string?> ResolveConflictAsync(string path, string action, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+    public Task<bool> HasConflictMarkersAsync(string path, CancellationToken cancellationToken = default) =>
+        new MergeOps(Session.Runner).HasConflictMarkersAsync(RepoPath, path, cancellationToken);
+
+    public Task<string?> ResolveConflictAsync(string path, string action, bool allowConflictMarkers = false, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token =>
         {
             var operations = new MergeOps(Session.Runner);
@@ -2282,7 +2285,7 @@ public partial class RepoTabViewModel : ViewModelBase
             {
                 "ours" => operations.TakeOursAsync(RepoPath, path, token),
                 "theirs" => operations.TakeTheirsAsync(RepoPath, path, token),
-                _ => operations.MarkResolvedAsync(RepoPath, path, token),
+                _ => operations.MarkResolvedAsync(RepoPath, path, allowConflictMarkers, token),
             };
         }, cancellationToken);
 
