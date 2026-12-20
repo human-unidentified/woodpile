@@ -115,8 +115,9 @@
                                    FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis" />
                     </DockPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <ItemsControl ItemsSource="{Binding Labels}"
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                        <ItemsControl Grid.Column="0"
+                                      ItemsSource="{Binding Labels}"
                                       ItemTemplate="{StaticResource RefBadgeTemplate}"
                                       VerticalAlignment="Center">
                             <ItemsControl.ItemsPanel>
@@ -125,13 +126,24 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
-                        <TextBlock Text="{Binding Author}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource WpMutedBrush}" />
-                        <TextBlock Text="{Binding Date}" FontSize="{DynamicResource UiFont11}" Foreground="{DynamicResource WpMutedBrush}" />
-                        <TextBlock Text="{Binding ShortSha}"
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding Author}"
+                                   FontSize="{DynamicResource UiFont11}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource WpMutedBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding Date}"
+                                   FontSize="{DynamicResource UiFont11}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource WpMutedBrush}" />
+                        <TextBlock Grid.Column="3"
+                                   Text="{Binding ShortSha}"
                                    Classes="mono"
                                    FontSize="{DynamicResource UiFont11}"
+                                   VerticalAlignment="Center"
                                    Foreground="{DynamicResource WpMutedBrush}" />
-                    </StackPanel>
+                    </Grid>
                 </StackPanel>
                 <Border Grid.Column="1"
                         Grid.ColumnSpan="2"
@@ -1000,15 +1012,18 @@
                                                                     HorizontalAlignment="Center"
                                                                     VerticalAlignment="Center" />
                                                         </Panel>
-                                                        <StackPanel Grid.Row="0"
-                                                                    Grid.Column="1"
-                                                                    Orientation="Horizontal"
-                                                                    Spacing="6"
-                                                                    VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Name}"
+                                                        <Grid Grid.Row="0"
+                                                              Grid.Column="1"
+                                                              ColumnDefinitions="*,Auto"
+                                                              VerticalAlignment="Center">
+                                                            <TextBlock Grid.Column="0"
+                                                                       Text="{Binding Name}"
                                                                        FontWeight="SemiBold"
+                                                                       VerticalAlignment="Center"
                                                                        TextTrimming="CharacterEllipsis" />
-                                                            <Border IsVisible="{Binding HasAgent}"
+                                                            <Border Grid.Column="1"
+                                                                    IsVisible="{Binding HasAgent}"
+                                                                    Margin="6,0,0,0"
                                                                     Background="{DynamicResource WpWtBgBrush}"
                                                                     CornerRadius="8"
                                                                     Padding="6,0"
@@ -1017,7 +1032,7 @@
                                                                            FontSize="{DynamicResource UiFont11}"
                                                                            Foreground="{DynamicResource WpTextBrush}" />
                                                             </Border>
-                                                        </StackPanel>
+                                                        </Grid>
                                                         <TextBlock Grid.Row="0"
                                                                    Grid.Column="2"
                                                                    Text="{Binding ChangesText}"
@@ -1032,25 +1047,27 @@
                                                                    FontSize="{DynamicResource UiFont12}"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    Foreground="{DynamicResource WpMutedBrush}" />
-                                                        <StackPanel Grid.Row="2"
-                                                                    Grid.Column="1"
-                                                                    Grid.ColumnSpan="2"
-                                                                    Orientation="Horizontal"
-                                                                    Spacing="4"
-                                                                    IsVisible="{Binding HasActivityText}"
-                                                                    Margin="0,1,0,0">
-                                                            <TextBlock Text="{Binding ActivityGlyph}"
+                                                        <Grid Grid.Row="2"
+                                                              Grid.Column="1"
+                                                              Grid.ColumnSpan="2"
+                                                              ColumnDefinitions="Auto,*"
+                                                              ColumnSpacing="4"
+                                                              IsVisible="{Binding HasActivityText}"
+                                                              Margin="0,1,0,0">
+                                                            <TextBlock Grid.Column="0"
+                                                                       Text="{Binding ActivityGlyph}"
                                                                        Classes="activity"
                                                                        Classes.active="{Binding IsActive}"
                                                                        FontSize="{DynamicResource UiFont10}"
                                                                        VerticalAlignment="Center" />
-                                                            <TextBlock Text="{Binding ActivityText}"
+                                                            <TextBlock Grid.Column="1"
+                                                                       Text="{Binding ActivityText}"
                                                                        Classes="activity"
                                                                        Classes.active="{Binding IsActive}"
                                                                        FontSize="{DynamicResource UiFont10}"
                                                                        TextTrimming="CharacterEllipsis"
                                                                        VerticalAlignment="Center" />
-                                                        </StackPanel>
+                                                        </Grid>
                                                     </Grid>
                                                 </Button>
                                             </DataTemplate>
@@ -1593,21 +1610,26 @@
                                                            TextWrapping="Wrap" />
                                                 <Grid ColumnDefinitions="*,Auto"
                                                       IsVisible="{Binding ActiveTab.ShowCommitMeta}">
-                                                    <StackPanel Grid.Column="0"
-                                                                Orientation="Horizontal"
-                                                                Spacing="6"
-                                                                VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding ActiveTab.CommitMeta}"
+                                                    <Grid Grid.Column="0"
+                                                          ColumnDefinitions="*,Auto,Auto"
+                                                          ColumnSpacing="6"
+                                                          VerticalAlignment="Center">
+                                                        <TextBlock Grid.Column="0"
+                                                                   Text="{Binding ActiveTab.CommitMeta}"
                                                                    Classes="muted"
                                                                    FontSize="{DynamicResource UiFont12}"
+                                                                   VerticalAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="·"
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="·"
                                                                    Classes="muted"
-                                                                   FontSize="{DynamicResource UiFont12}" />
-                                                        <TextBlock Text="{Binding ActiveTab.SelectedCommit.ShortSha}"
+                                                                   FontSize="{DynamicResource UiFont12}"
+                                                                   VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="2"
+                                                                   Text="{Binding ActiveTab.SelectedCommit.ShortSha}"
                                                                    Classes="mono muted"
                                                                    VerticalAlignment="Center" />
-                                                    </StackPanel>
+                                                    </Grid>
                                                     <Button Grid.Column="1"
                                                             Classes="outline"
                                                             Content="Copy SHA"
