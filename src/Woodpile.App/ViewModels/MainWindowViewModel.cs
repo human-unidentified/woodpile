@@ -898,9 +898,20 @@ public partial class MainWindowViewModel : ViewModelBase
 
             return tab;
         }
-        catch (GitException)
+        catch (GitException exception)
         {
-            StatusMessage = $"Not a Git repository: {path}";
+            var error = string.Join(' ', exception.StandardError.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            if (error.Length == 0)
+            {
+                error = exception.Message;
+            }
+
+            var safeDirectoryPath = error.Contains("dubious ownership", StringComparison.OrdinalIgnoreCase)
+                ? GetErrorRepositoryPath(error, fullPath)
+                : null;
+            StatusMessage = safeDirectoryPath is null
+                ? $"Cannot open repository: {error}"
+                : $"Run: git config --global --add safe.directory \"{safeDirectoryPath}\". {error}";
             return null;
         }
         catch (GitNotFoundException exception)
@@ -913,6 +924,24 @@ public partial class MainWindowViewModel : ViewModelBase
             StatusMessage = $"Cannot open repository: {exception.Message}";
             return null;
         }
+    }
+
+    private static string GetErrorRepositoryPath(string error, string fallbackPath)
+    {
+        // Git reports the repository root here, which can differ from an opened subfolder.
+        const string marker = "in repository at '";
+        var start = error.IndexOf(marker, StringComparison.Ordinal);
+        if (start >= 0)
+        {
+            start += marker.Length;
+            var end = error.IndexOf('\'', start);
+            if (end > start)
+            {
+                return error[start..end];
+            }
+        }
+
+        return fallbackPath;
     }
 
     private async Task<GitRunner> GetRunnerAsync()
