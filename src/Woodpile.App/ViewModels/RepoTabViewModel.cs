@@ -438,6 +438,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         {
             AmendWarning = string.Empty;
         }
+
+        UpdateCommitState();
     }
 
     private async Task LoadAmendInfoAsync()
@@ -463,7 +465,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     private void UpdateCommitState()
     {
         CommitButtonText = $"Commit ({StagedChanges.Count})";
-        CanCommit = StagedChanges.Count > 0 && !string.IsNullOrWhiteSpace(CommitMessage);
+        CanCommit = (StagedChanges.Count > 0 || Amend) && !string.IsNullOrWhiteSpace(CommitMessage);
     }
 
     public Task<string?> CommitAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
