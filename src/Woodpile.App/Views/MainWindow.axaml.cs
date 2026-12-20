@@ -295,6 +295,11 @@ public sealed partial class MainWindow : Window
         {
             ApplyOverlayEnabledState(sender as RepoTabViewModel);
         }
+        else if (e.PropertyName == nameof(RepoTabViewModel.Title)
+            && DataContext is MainWindowViewModel titleViewModel)
+        {
+            UpdateWindowTitle(titleViewModel);
+        }
     }
 
     private void ApplyOverlayEnabledState(RepoTabViewModel? tab)
@@ -1082,6 +1087,8 @@ public sealed partial class MainWindow : Window
                 App.FireAndForget(RefreshTabInfoSafeAsync(tab), "Refresh tab info");
             }
         }
+
+        viewModel.ApplyRepositoryDisplayNames();
     }
 
     private static async Task RefreshTabInfoSafeAsync(RepoTabViewModel tab)
@@ -2696,6 +2703,64 @@ public sealed partial class MainWindow : Window
         {
             CloseActiveTab(viewModel);
         }
+    }
+
+    private void OnTabContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Control anchor
+            || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var tab = FindContextItem<RepoTabViewModel>(e.Source, null);
+        if (tab is null)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var flyout = new MenuFlyout();
+        void AddAction(string header, Func<Task> action, bool isEnabled = true)
+        {
+            var item = new MenuItem { Header = header, IsEnabled = isEnabled };
+            item.Click += async (_, _) => await RunUiAsync(action, header);
+            flyout.Items.Add(item);
+        }
+
+        AddAction("Rename tab...", () => RenameTabAsync(viewModel, tab));
+        AddAction("Copy path", () => CopyTextAsync(tab.RepoPath));
+        AddAction(PlatformText.ShowInFolder, () => RunShellActionAsync(PlatformText.ShowInFolder, () => _platformShell.OpenFolder(tab.RepoPath)));
+        AddAction("Close", () =>
+        {
+            viewModel.CloseTab(tab);
+            return Task.CompletedTask;
+        });
+        AddAction("Close other tabs", () =>
+        {
+            foreach (var other in viewModel.Tabs.Where(candidate => !ReferenceEquals(candidate, tab)).ToList())
+            {
+                viewModel.CloseTab(other);
+            }
+
+            return Task.CompletedTask;
+        }, isEnabled: viewModel.Tabs.Count > 1);
+        flyout.ShowAt(anchor, showAtPointer: true);
+    }
+
+    private async Task RenameTabAsync(MainWindowViewModel viewModel, RepoTabViewModel tab)
+    {
+        var current = viewModel.GetRepositorySettings(tab.RepoPath).DisplayName;
+        var name = await new TextPromptDialog(
+            "Rename tab",
+            $"Tab name for '{tab.RepoPath}':",
+            current).ShowDialog<string?>(this);
+        if (name is null)
+        {
+            return;
+        }
+
+        viewModel.SetRepositoryDisplayName(tab.RepoPath, name);
     }
 
     private static void CloseActiveTab(MainWindowViewModel viewModel)

@@ -55,6 +55,8 @@ public sealed class Settings
 
         public string BaseBranch { get; set; } = string.Empty;
 
+        public string DisplayName { get; set; } = string.Empty;
+
         public string PullBehavior { get; set; } = "ff-only";
 
         public bool IgnoreDirtySubmodules { get; set; }

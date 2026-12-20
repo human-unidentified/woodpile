@@ -687,6 +687,7 @@ public partial class MainWindowViewModel : ViewModelBase
             DiffFontSelection,
             Layout,
             SidebarMode,
+            repository.DisplayName,
             repository.BaseBranch,
             repository.PullBehavior,
             repository.IgnoreDirtySubmodules,
@@ -726,6 +727,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             UpdateRepositorySettings(
                 repoPath,
+                result.RepositoryDisplayName?.Trim() ?? string.Empty,
                 result.RepositoryBaseBranch?.Trim() ?? string.Empty,
                 NormalizePullBehavior(result.RepositoryPullBehavior),
                 result.RepositoryIgnoreDirtySubmodules);
@@ -747,6 +749,26 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string GetRepositoryBaseBranch(string repoPath) =>
         GetRepositorySettings(repoPath).BaseBranch;
+
+    public void SetRepositoryDisplayName(string repoPath, string? displayName)
+    {
+        var repository = GetOrCreateRepositorySettings(repoPath);
+        repository.DisplayName = string.IsNullOrWhiteSpace(displayName) ? string.Empty : displayName.Trim();
+        foreach (var tab in Tabs)
+        {
+            tab.SetDisplayName(GetRepositorySettings(tab.RepoPath).DisplayName);
+        }
+
+        SaveSettings();
+    }
+
+    public void ApplyRepositoryDisplayNames()
+    {
+        foreach (var tab in Tabs)
+        {
+            tab.SetDisplayName(GetRepositorySettings(tab.RepoPath).DisplayName);
+        }
+    }
 
     public void DismissRepositoryHealthSuggestion(string repoPath)
     {
@@ -821,11 +843,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void UpdateRepositorySettings(
         string repoPath,
+        string displayName,
         string baseBranch,
         string pullBehavior,
         bool ignoreDirtySubmodules)
     {
         var repository = GetOrCreateRepositorySettings(repoPath);
+        repository.DisplayName = displayName;
         repository.BaseBranch = baseBranch;
         repository.PullBehavior = pullBehavior;
         repository.IgnoreDirtySubmodules = ignoreDirtySubmodules;
@@ -1040,6 +1064,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 HealthSuggestionDismissed = repository.HealthSuggestionDismissed,
                 HasCustomGraphWidth = repository.HistoryGraphWidth > 0,
             };
+            tab.SetDisplayName(repository.DisplayName);
             tab.SetAutoFetchMinutes(AutoFetchMinutes);
             tab.SearchStatusChanged += text =>
             {
