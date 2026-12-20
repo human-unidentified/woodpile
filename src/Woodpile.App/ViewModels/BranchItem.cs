@@ -17,6 +17,8 @@ public sealed record BranchItem(
 {
     public string Label => (DisplayLabel ?? Name).TrimStart();
 
+    public bool IsGroup => string.IsNullOrEmpty(Name);
+
     public bool IsInWorktree => !string.IsNullOrEmpty(WorktreePath);
 
     public bool HasUpstreamDelta => Ahead > 0 || Behind > 0;

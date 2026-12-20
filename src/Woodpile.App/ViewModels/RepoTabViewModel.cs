@@ -3382,8 +3382,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         foreach (var item in BuildTree(filteredRemoteRefs.Select(pair => pair.Name), forceTree: true))
         {
             var sha = item.Name.Length == 0 ? string.Empty : remoteShas[item.Name];
-            var label = item.Depth > 0 ? new string(' ', item.Depth * 2) + item.Label : item.Label;
-            remoteItems.Add(new SidebarRefItem(label, sha, item.Name));
+            remoteItems.Add(new SidebarRefItem(item.Label, sha, item.Name, item.Depth));
         }
 
         var filteredTags = _allTags.Where(pair => Matches(pair.Name)).ToList();
@@ -3392,8 +3391,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         foreach (var item in BuildTree(filteredTags.Select(pair => pair.Name), forceTree: true))
         {
             var sha = item.Name.Length == 0 ? string.Empty : tagShas[item.Name];
-            var label = item.Depth > 0 ? new string(' ', item.Depth * 2) + item.Label : item.Label;
-            tagItems.Add(new SidebarRefItem(label, sha, item.Name));
+            tagItems.Add(new SidebarRefItem(item.Label, sha, item.Name, item.Depth));
         }
 
         Branches = new ObservableCollection<BranchItem>(branchItems);
