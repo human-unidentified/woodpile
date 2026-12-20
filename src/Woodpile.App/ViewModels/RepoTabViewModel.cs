@@ -130,7 +130,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         {
             await new RemoteOps(Session.Runner).FetchAsync(
                 RepoPath,
-                timeout.Token,
+                cancellationToken: timeout.Token,
                 additionalEnvironment: new Dictionary<string, string> { ["GCM_INTERACTIVE"] = "never" }).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -484,7 +484,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         {
             var message = CommitMessage;
             var amend = Amend;
-            await new CommitOps(Session.Runner).CommitAsync(RepoPath, message, amend, token, onOutput);
+            await new CommitOps(Session.Runner).CommitAsync(RepoPath, message, amend, onOutput, cancellationToken: token);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 CommitMessage = string.Empty;
@@ -965,7 +965,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     {
         var generation = ++_statusGeneration;
         var statusWatch = Stopwatch.StartNew();
-        var status = await Session.ReadStatusAsync(cancellationToken, IgnoreDirtySubmodules);
+        var status = await Session.ReadStatusAsync(IgnoreDirtySubmodules, cancellationToken);
         statusWatch.Stop();
         if (generation != _statusGeneration)
         {
@@ -1118,7 +1118,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         var status = _lastStatus;
         if (status is null)
         {
-            status = await Session.ReadStatusAsync(cancellationToken, IgnoreDirtySubmodules);
+            status = await Session.ReadStatusAsync(IgnoreDirtySubmodules, cancellationToken);
             if (generation != _worktreesGeneration)
             {
                 return;
@@ -1319,8 +1319,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                     RepoPath,
                     !OperatingSystem.IsLinux(),
                     HealthStatusDurationMs,
-                    token,
-                    onOutput);
+                    onOutput,
+                    cancellationToken: token);
                 await RefreshInfoAsync(token);
             }, cancellationToken);
 
@@ -1897,34 +1897,34 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     }
 
     public Task<string?> UpdateSubmodulesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new SubmoduleOps(Session.Runner).UpdateAsync(RepoPath, token, onOutput), cancellationToken);
+        ExecuteAndRefreshAsync(token => new SubmoduleOps(Session.Runner).UpdateAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
 
     public RewriteOperationResult? LastRewriteResult { get; private set; }
 
     public Task<string?> CreateStashAsync(string? message, bool includeUntracked, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
-            token => new StashOps(Session.Runner).CreateAsync(RepoPath, message, includeUntracked, token, onOutput),
+            token => new StashOps(Session.Runner).CreateAsync(RepoPath, message, includeUntracked, onOutput, cancellationToken: token),
             cancellationToken);
 
-    public Task<string?> ApplyStashAsync(string stashRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default, string? expectedSha = null) =>
+    public Task<string?> ApplyStashAsync(string stashRef, Action<string>? onOutput = null, string? expectedSha = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
             async token =>
             {
-                await new StashOps(Session.Runner).ApplyAsync(RepoPath, stashRef, token, onOutput, expectedSha);
+                await new StashOps(Session.Runner).ApplyAsync(RepoPath, stashRef, onOutput, expectedSha, cancellationToken: token);
             },
             cancellationToken);
 
-    public Task<string?> PopStashAsync(string stashRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default, string? expectedSha = null) =>
+    public Task<string?> PopStashAsync(string stashRef, Action<string>? onOutput = null, string? expectedSha = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
             async token =>
             {
-                await new StashOps(Session.Runner).PopAsync(RepoPath, stashRef, token, onOutput, expectedSha);
+                await new StashOps(Session.Runner).PopAsync(RepoPath, stashRef, onOutput, expectedSha, cancellationToken: token);
             },
             cancellationToken);
 
-    public Task<string?> DropStashAsync(string stashRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default, string? expectedSha = null) =>
+    public Task<string?> DropStashAsync(string stashRef, Action<string>? onOutput = null, string? expectedSha = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
-            token => new StashOps(Session.Runner).DropAsync(RepoPath, stashRef, token, onOutput, expectedSha),
+            token => new StashOps(Session.Runner).DropAsync(RepoPath, stashRef, onOutput, expectedSha, cancellationToken: token),
             cancellationToken);
 
     public Task<string?> StashBeforeRewriteAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
@@ -1940,13 +1940,13 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             cancellationToken);
 
     public Task<string?> RewordCommitAsync(string sha, string message, string executablePath, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteRewriteOperationAsync(token => new RewriteOps(Session.Runner).RewordAsync(RepoPath, sha, message, executablePath, token, onOutput), cancellationToken);
+        ExecuteRewriteOperationAsync(token => new RewriteOps(Session.Runner).RewordAsync(RepoPath, sha, message, executablePath, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> FixupCommitAsync(string sha, string executablePath, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteRewriteOperationAsync(token => new RewriteOps(Session.Runner).FixupAsync(RepoPath, sha, executablePath, token, onOutput), cancellationToken);
+        ExecuteRewriteOperationAsync(token => new RewriteOps(Session.Runner).FixupAsync(RepoPath, sha, executablePath, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> DropCommitAsync(string sha, string executablePath, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteRewriteOperationAsync(token => new RewriteOps(Session.Runner).DropAsync(RepoPath, sha, executablePath, token, onOutput), cancellationToken);
+        ExecuteRewriteOperationAsync(token => new RewriteOps(Session.Runner).DropAsync(RepoPath, sha, executablePath, onOutput, cancellationToken: token), cancellationToken);
 
     private async Task<string?> ExecuteRewriteOperationAsync(
         Func<CancellationToken, Task<RewriteOperationResult>> action,
@@ -1988,7 +1988,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     }
 
     public Task<string?> UndoRewriteAsync(string backupRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new RewriteOps(Session.Runner).UndoBackupAsync(RepoPath, backupRef, token, onOutput), cancellationToken);
+        ExecuteAndRefreshAsync(token => new RewriteOps(Session.Runner).UndoBackupAsync(RepoPath, backupRef, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> DeleteRewriteBackupAsync(string backupRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RewriteOps(Session.Runner).DeleteBackupAsync(RepoPath, backupRef, token), cancellationToken);
@@ -1996,18 +1996,18 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     public Task<string?> SetWorktreeLockedAsync(string path, bool locked, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
             token => locked
-                ? new WorktreeOps(Session.Runner).LockAsync(RepoPath, path, token, onOutput)
-                : new WorktreeOps(Session.Runner).UnlockAsync(RepoPath, path, token, onOutput),
+                ? new WorktreeOps(Session.Runner).LockAsync(RepoPath, path, onOutput, cancellationToken: token)
+                : new WorktreeOps(Session.Runner).UnlockAsync(RepoPath, path, onOutput, cancellationToken: token),
             cancellationToken);
 
     public Task<string?> PruneWorktreesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new WorktreeOps(Session.Runner).PruneAsync(RepoPath, token, onOutput), cancellationToken);
+        ExecuteAndRefreshAsync(token => new WorktreeOps(Session.Runner).PruneAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> StageFilesAsync(IReadOnlyList<string> paths, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).StageAsync(RepoPath, paths, token, onOutput), cancellationToken);
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).StageAsync(RepoPath, paths, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> UnstageFilesAsync(IReadOnlyList<string> paths, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).UnstageAsync(RepoPath, paths, token, onOutput), cancellationToken);
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).UnstageAsync(RepoPath, paths, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> DiscardChangesAsync(IReadOnlyList<FileChangeItem> items, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(async token =>
@@ -2020,7 +2020,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             var tracked = items.Where(item => item.Status != '?').Select(item => item.Path).ToList();
             if (tracked.Count > 0)
             {
-                await new IndexOps(Session.Runner).RestoreWorktreeAsync(RepoPath, tracked, token, onOutput);
+                await new IndexOps(Session.Runner).RestoreWorktreeAsync(RepoPath, tracked, onOutput, cancellationToken: token);
             }
 
             await Task.Run(async () =>
@@ -2077,7 +2077,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     public Task<string?> DiscardAllChangesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(async token =>
         {
-            await new IndexOps(Session.Runner).RestoreAllWorktreeAsync(RepoPath, token, onOutput);
+            await new IndexOps(Session.Runner).RestoreAllWorktreeAsync(RepoPath, onOutput, cancellationToken: token);
             SelectedChange = null;
         }, cancellationToken);
 
@@ -2104,16 +2104,16 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             }
 
             var patch = PatchBuilder.BuildHunk(file, hunkIndex, reverse: false);
-            await new IndexOps(Session.Runner).ApplyPatchToWorktreeAsync(RepoPath, patch, reverse: true, token, onOutput);
+            await new IndexOps(Session.Runner).ApplyPatchToWorktreeAsync(RepoPath, patch, reverse: true, onOutput: onOutput, cancellationToken: token);
             SelectedChange = null;
         }, cancellationToken);
     }
 
     public Task<string?> StageAllAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).StageAllAsync(RepoPath, token, onOutput), cancellationToken);
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).StageAllAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> UnstageAllAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).UnstageAllAsync(RepoPath, token, onOutput), cancellationToken);
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).UnstageAllAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> ApplyHunkAsync(int hunkIndex, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
     {
@@ -2134,7 +2134,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
             var reverse = change.IsStaged;
             var patch = PatchBuilder.BuildHunk(file, hunkIndex, reverse);
-            await new IndexOps(Session.Runner).ApplyPatchToIndexAsync(RepoPath, patch, reverse, token, onOutput);
+            await new IndexOps(Session.Runner).ApplyPatchToIndexAsync(RepoPath, patch, reverse, onOutput, cancellationToken: token);
             SelectedChange = null;
         }, cancellationToken);
     }
@@ -2171,7 +2171,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             foreach (var group in selectedGroups)
             {
                 var patch = PatchBuilder.Build(file, group.HunkIndex, group.LineIndexes, reverse);
-                await index.ApplyPatchToIndexAsync(RepoPath, patch, reverse, token, onOutput);
+                await index.ApplyPatchToIndexAsync(RepoPath, patch, reverse, onOutput, cancellationToken: token);
             }
 
             SelectedChange = null;
@@ -2406,7 +2406,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 RepoPath,
                 ["remote", "-v"],
                 new GitOptions { BackgroundRead = true },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
             var map = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var rawLine in result.StandardOutput.Split('\n'))
             {
@@ -2491,43 +2491,43 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     }
 
     public Task<string?> FetchAsync(FetchOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).FetchWithOptionsAsync(RepoPath, options, token, onOutput), cancellationToken);
+        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).FetchWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> PullAsync(PullOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(async token =>
         {
-            await new RemoteOps(Session.Runner).PullWithOptionsAsync(RepoPath, options, token, onOutput);
+            await new RemoteOps(Session.Runner).PullWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token);
             await RefreshInfoAsync(token);
         }, cancellationToken);
 
     public Task<string?> PushAsync(PushOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PushWithOptionsAsync(RepoPath, options, token, onOutput), cancellationToken);
+        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PushWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> FetchAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).FetchAsync(RepoPath, token, onOutput), cancellationToken);
+        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).FetchAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> PullAsync(PullStrategy strategy, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullAsync(RepoPath, strategy, token, onOutput), cancellationToken);
+        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullAsync(RepoPath, strategy, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> PushAsync(
         Action<string>? onOutput = null,
-        CancellationToken cancellationToken = default,
-        string? preferredRemote = null) =>
+        string? preferredRemote = null,
+        CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
             token => new RemoteOps(Session.Runner).PushAsync(
                 RepoPath,
                 BranchName,
                 Upstream,
-                token,
                 onOutput,
-                preferredRemote),
+                preferredRemote,
+                cancellationToken: token),
             cancellationToken);
 
     public Task<string?> PushBranchAsync(
         string branchName,
         Action<string>? onOutput = null,
-        CancellationToken cancellationToken = default,
-        string? preferredRemote = null) =>
+        string? preferredRemote = null,
+        CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
             token => new RemoteOps(Session.Runner).PushAsync(
                 RepoPath,
@@ -2541,13 +2541,13 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     public Task<string?> MergeBranchAsync(string branchName, bool noFastForward = false, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(async token =>
         {
-            await new MergeOps(Session.Runner).MergeAsync(RepoPath, branchName, noFastForward, token, onOutput);
+            await new MergeOps(Session.Runner).MergeAsync(RepoPath, branchName, noFastForward, onOutput, cancellationToken: token);
             await RefreshInfoAsync(token);
         }, cancellationToken);
 
     public Task<string?> RebaseBranchAsync(string branchName, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
-            token => new MergeOps(Session.Runner).RebaseAsync(RepoPath, branchName, token, onOutput),
+            token => new MergeOps(Session.Runner).RebaseAsync(RepoPath, branchName, onOutput, cancellationToken: token),
             cancellationToken);
 
     public Task<string?> FastForwardBranchAsync(
@@ -2557,7 +2557,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
-            token => new RemoteOps(Session.Runner).FastForwardAsync(RepoPath, remote, remoteBranch, localBranch, token, onOutput),
+            token => new RemoteOps(Session.Runner).FastForwardAsync(RepoPath, remote, remoteBranch, localBranch, onOutput, cancellationToken: token),
             cancellationToken);
 
     public Task<string?> TrackBranchAsync(
@@ -2566,7 +2566,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
-            token => new BranchOps(Session.Runner).TrackAsync(RepoPath, branchName, upstream, token, onOutput),
+            token => new BranchOps(Session.Runner).TrackAsync(RepoPath, branchName, upstream, onOutput, cancellationToken: token),
             cancellationToken);
 
     public Task<string?> UntrackBranchAsync(
@@ -2574,7 +2574,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
-            token => new BranchOps(Session.Runner).UntrackAsync(RepoPath, branchName, token, onOutput),
+            token => new BranchOps(Session.Runner).UntrackAsync(RepoPath, branchName, onOutput, cancellationToken: token),
             cancellationToken);
 
     public Task<string?> CreateTagAsync(
@@ -2589,10 +2589,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             async token =>
             {
                 var operations = new TagOps(Session.Runner);
-                await operations.CreateAsync(RepoPath, tagName, sha, message, token, onOutput);
+                await operations.CreateAsync(RepoPath, tagName, sha, message, onOutput, cancellationToken: token);
                 if (pushToRemote)
                 {
-                    await operations.PushAsync(RepoPath, remote, tagName, token, onOutput);
+                    await operations.PushAsync(RepoPath, remote, tagName, onOutput, cancellationToken: token);
                 }
             },
             cancellationToken);
@@ -2603,7 +2603,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
-            token => new TagOps(Session.Runner).PushAsync(RepoPath, remote, tagName, token, onOutput),
+            token => new TagOps(Session.Runner).PushAsync(RepoPath, remote, tagName, onOutput, cancellationToken: token),
             cancellationToken);
 
     public Task<string?> DeleteTagAsync(
@@ -2616,25 +2616,25 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             async token =>
             {
                 var operations = new TagOps(Session.Runner);
-                await operations.DeleteAsync(RepoPath, tagName, token, onOutput);
+                await operations.DeleteAsync(RepoPath, tagName, onOutput, cancellationToken: token);
                 if (alsoDeleteOnRemote)
                 {
-                    await operations.DeleteRemoteAsync(RepoPath, remote, tagName, token, onOutput);
+                    await operations.DeleteRemoteAsync(RepoPath, remote, tagName, onOutput, cancellationToken: token);
                 }
             },
             cancellationToken);
 
     public Task<string?> DeleteBranchAsync(string branchName, bool force = false, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new BranchOps(Session.Runner).DeleteAsync(RepoPath, branchName, force, token, onOutput), cancellationToken);
+        ExecuteAndRefreshAsync(token => new BranchOps(Session.Runner).DeleteAsync(RepoPath, branchName, force, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> RenameBranchAsync(string oldName, string newName, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new BranchOps(Session.Runner).RenameAsync(RepoPath, oldName, newName, token, onOutput), cancellationToken);
+        ExecuteAndRefreshAsync(token => new BranchOps(Session.Runner).RenameAsync(RepoPath, oldName, newName, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> AbortOperationAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).AbortAsync(RepoPath, _repoState, token, onOutput), cancellationToken);
+        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).AbortAsync(RepoPath, _repoState, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> ContinueOperationAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).ContinueAsync(RepoPath, _repoState, token, onOutput), cancellationToken);
+        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).ContinueAsync(RepoPath, _repoState, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<bool> HasConflictMarkersAsync(string path, CancellationToken cancellationToken = default) =>
         new MergeOps(Session.Runner).HasConflictMarkersAsync(RepoPath, path, cancellationToken);
@@ -2675,7 +2675,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
-            token => new RemoteOps(Session.Runner).DeleteBranchAsync(RepoPath, remote, branchName, token, onOutput),
+            token => new RemoteOps(Session.Runner).DeleteBranchAsync(RepoPath, remote, branchName, onOutput, cancellationToken: token),
             cancellationToken);
 
     public Task<string?> CheckoutDetachedAsync(string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
@@ -3606,7 +3606,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 RepoPath,
                 ["show", "--no-show-signature", "--encoding=UTF-8", "-s", "--format=%P", row.Sha],
                 new GitOptions { BackgroundRead = true },
-                token);
+                cancellationToken: token);
             var body = await bodyTask;
             var files = await filesTask;
             var parentsResult = await parentsTask;
@@ -3958,7 +3958,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 RepoPath,
                 ["remote"],
                 new GitOptions { BackgroundRead = true, ThrowOnError = false },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
 
             if (remotes.ExitCode != 0 || string.IsNullOrWhiteSpace(remotes.StandardOutput))
             {
@@ -3969,7 +3969,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 RepoPath,
                 ["rev-list", "HEAD", "--not", "--remotes"],
                 new GitOptions { BackgroundRead = true, ThrowOnError = false },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
 
             if (result.ExitCode != 0)
             {

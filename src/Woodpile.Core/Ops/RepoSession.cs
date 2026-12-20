@@ -47,8 +47,8 @@ public sealed class RepoSession
     public static async Task<RepoSession> OpenAsync(
         GitRunner runner,
         string path,
-        CancellationToken cancellationToken = default,
-        Func<string, SemaphoreSlim>? mutatingGateFactory = null)
+        Func<string, SemaphoreSlim>? mutatingGateFactory = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
@@ -65,7 +65,7 @@ public sealed class RepoSession
             fullPath,
             ["rev-parse", "--git-dir", "--git-common-dir", "--show-toplevel"],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var lines = result.StandardOutput
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
@@ -155,8 +155,8 @@ public sealed class RepoSession
     public Task<HeadInfo> ReadHeadAsync(CancellationToken cancellationToken = default) =>
         _refParser.ReadHeadAsync(RepoPath, cancellationToken);
 
-    public Task<RepoStatus> ReadStatusAsync(CancellationToken cancellationToken = default, bool ignoreDirtySubmodules = false) =>
-        _statusParser.ReadStatusAsync(RepoPath, cancellationToken, ignoreDirtySubmodules, GitDir);
+    public Task<RepoStatus> ReadStatusAsync(bool ignoreDirtySubmodules = false, CancellationToken cancellationToken = default) =>
+        _statusParser.ReadStatusAsync(RepoPath, ignoreDirtySubmodules, GitDir, cancellationToken);
 
     public Task<IReadOnlyList<string>> ReadUntrackedFilesAsync(string folderPath, CancellationToken cancellationToken = default) =>
         _statusParser.ReadUntrackedFilesAsync(RepoPath, folderPath, cancellationToken);

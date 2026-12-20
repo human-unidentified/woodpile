@@ -42,7 +42,7 @@ public sealed class DiffParser
             repoPath,
             arguments,
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return Parse(result.StandardOutput);
     }
@@ -75,7 +75,7 @@ public sealed class DiffParser
             repoPath,
             arguments,
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return Parse(result.StandardOutput);
     }
@@ -89,7 +89,7 @@ public sealed class DiffParser
             repoPath,
             ["show", "--no-show-signature", "--encoding=UTF-8", "--format=", "--name-status", "-z", "-M", "--diff-merges=first-parent", sha],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return ParseNameStatus(result.StandardOutput);
     }
@@ -104,7 +104,7 @@ public sealed class DiffParser
             repoPath,
             ["diff", "--name-status", "-z", "-M", fromSha, toSha],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return ParseNameStatus(result.StandardOutput);
     }
@@ -135,7 +135,7 @@ public sealed class DiffParser
             repoPath,
             arguments,
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return Parse(result.StandardOutput);
     }

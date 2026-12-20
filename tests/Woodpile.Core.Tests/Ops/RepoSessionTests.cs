@@ -116,7 +116,7 @@ public sealed class RepoSessionTests
 
                 try
                 {
-                    await new IndexOps(runner).StageAsync(repo.RepoPath, [path], token);
+                    await new IndexOps(runner).StageAsync(repo.RepoPath, [path], cancellationToken: token);
                     await Task.Delay(50, token);
                 }
                 finally

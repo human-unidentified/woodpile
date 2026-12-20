@@ -29,8 +29,8 @@ public sealed class RepositoryHealthOps
         string repoPath,
         bool allowFsmonitor,
         long statusBeforeMs,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         onOutput?.Invoke("Enabling untracked cache...\n");
         await _runner.RunAsync(
@@ -118,7 +118,7 @@ public sealed class RepositoryHealthOps
             repoPath,
             ["config", "--get", key],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0 ? result.StandardOutput.Trim() : null;
     }
 
@@ -131,7 +131,7 @@ public sealed class RepositoryHealthOps
             repoPath,
             ["config", "--local", "--get", key],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0
             ? (true, result.StandardOutput.Trim())
             : (false, string.Empty);
@@ -156,7 +156,7 @@ public sealed class RepositoryHealthOps
             repoPath,
             ["config", "--local", "--unset-all", key],
             new GitOptions { ThrowOnError = false },
-            CancellationToken.None).ConfigureAwait(false);
+            cancellationToken: CancellationToken.None).ConfigureAwait(false);
     }
 
     private async Task<long> MeasureStatusAsync(string repoPath, CancellationToken cancellationToken)
@@ -166,7 +166,7 @@ public sealed class RepositoryHealthOps
             repoPath,
             ["status", "--porcelain=v2", "-z", "--branch"],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         watch.Stop();
         return watch.ElapsedMilliseconds;
     }

@@ -29,7 +29,7 @@ public sealed class RefParser
             repoPath,
             ["for-each-ref", FormatArgument, "refs/heads", "refs/remotes", "refs/tags"],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return new RefSnapshot(result.StandardOutput, ParseRefs(result.StandardOutput));
     }
@@ -42,7 +42,7 @@ public sealed class RefParser
             repoPath,
             ["symbolic-ref", "-q", "HEAD"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var sha = await TryReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false);
 
@@ -144,7 +144,7 @@ public sealed class RefParser
             repoPath,
             ["rev-parse", "--verify", "HEAD"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return result.ExitCode == 0 ? result.StandardOutput.Trim() : null;
     }

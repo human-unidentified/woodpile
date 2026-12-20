@@ -13,8 +13,8 @@ public sealed class SubmoduleOps
 
     public async Task UpdateAsync(
         string repoPath,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         await _runner.RunAsync(
             repoPath,
@@ -32,7 +32,7 @@ public sealed class SubmoduleOps
             repoPath,
             ["ls-files", "-s", "--", path],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0
             && result.StandardOutput.TrimStart().StartsWith("160000 ", StringComparison.Ordinal);
     }
@@ -56,7 +56,7 @@ public sealed class SubmoduleOps
             repoPath,
             arguments,
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         var line = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.TrimEnd('\r') ?? string.Empty;
         var tab = line.IndexOf('\t');
@@ -77,7 +77,7 @@ public sealed class SubmoduleOps
                     submodulePath,
                     new[] { "log", "--no-show-signature", "--encoding=UTF-8", "--oneline", $"{oldSha}..{newSha}" },
                     new GitOptions { BackgroundRead = true, ThrowOnError = false },
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
                 if (log.ExitCode == 0)
                 {
                     commits.AddRange(log.StandardOutput

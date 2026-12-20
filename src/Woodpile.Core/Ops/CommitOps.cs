@@ -15,8 +15,8 @@ public sealed class CommitOps
         string repoPath,
         string message,
         bool amend = false,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(message))
         {
@@ -38,8 +38,8 @@ public sealed class CommitOps
             repoPath,
             arguments,
             new GitOptions { StandardInput = message },
-            cancellationToken,
-            onOutput).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 
     public async Task<string> ReadLastCommitMessageAsync(
@@ -50,7 +50,7 @@ public sealed class CommitOps
             repoPath,
             ["show", "--no-show-signature", "--encoding=UTF-8", "-s", "--format=%B", "HEAD"],
             new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.StandardOutput.TrimEnd('\r', '\n');
     }
 
@@ -64,7 +64,7 @@ public sealed class CommitOps
                 repoPath,
                 ["branch", "-r", "--contains", "HEAD"],
                 new GitOptions { BackgroundRead = true, ThrowOnError = false },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
             return result.ExitCode == 0 && !string.IsNullOrWhiteSpace(result.StandardOutput);
         }
         catch (GitException)

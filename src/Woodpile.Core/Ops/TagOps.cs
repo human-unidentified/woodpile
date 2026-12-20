@@ -25,7 +25,7 @@ public sealed class TagOps
             repoPath,
             ["check-ref-format", "refs/tags/" + tagName],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0;
     }
 
@@ -34,8 +34,8 @@ public sealed class TagOps
         string tagName,
         string? sha = null,
         string? message = null,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(tagName))
         {
@@ -47,7 +47,7 @@ public sealed class TagOps
             repoPath,
             checkArguments,
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (check.ExitCode != 0)
         {
             throw new GitException(
@@ -86,8 +86,8 @@ public sealed class TagOps
     public async Task DeleteAsync(
         string repoPath,
         string tagName,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         await _runner.RunAsync(
             repoPath,
@@ -100,8 +100,8 @@ public sealed class TagOps
         string repoPath,
         string remote,
         string tagName,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(remote))
         {
@@ -119,8 +119,8 @@ public sealed class TagOps
         string repoPath,
         string remote,
         string tagName,
-        CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(remote))
         {
