@@ -3612,6 +3612,17 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     {
         try
         {
+            var remotes = await Session.Runner.RunAsync(
+                RepoPath,
+                ["remote"],
+                new GitOptions { BackgroundRead = true, ThrowOnError = false },
+                cancellationToken).ConfigureAwait(false);
+
+            if (remotes.ExitCode != 0 || string.IsNullOrWhiteSpace(remotes.StandardOutput))
+            {
+                return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            }
+
             var result = await Session.Runner.RunAsync(
                 RepoPath,
                 ["rev-list", "HEAD", "--not", "--remotes"],
