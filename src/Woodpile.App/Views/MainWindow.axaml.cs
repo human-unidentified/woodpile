@@ -4451,7 +4451,8 @@ public sealed partial class MainWindow : Window
                 defaultRemoteBranch,
                 defaultRemote,
                 viewModel.PushTrack,
-                viewModel.PushAllTags);
+                viewModel.PushAllTags,
+                ahead: localBranch == tab.BranchName && tab.HasAhead ? tab.Ahead : null);
             var result = await dialog.ShowDialog<PushDialogResult?>(this);
             if (result is null)
             {

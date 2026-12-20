@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
@@ -14,18 +15,43 @@ public sealed class PushDialog : DialogBase
         string remoteBranch,
         string selectedRemote,
         bool track,
-        bool pushAllTags)
-        : base($"Push : {repoTitle}", DialogSize.Large)
+        bool pushAllTags,
+        int? ahead = null)
+        : base($"Push : {repoTitle}", DialogSize.Medium)
     {
-        Height = 460;
-
         var remoteNames = remotes.Select(remote => remote.Name).ToList();
-        var remoteCombo = new ComboBox { ItemsSource = remoteNames, MinWidth = 180 };
-        var urlBox = new TextBox { IsReadOnly = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var remoteCombo = new ComboBox
+        {
+            ItemsSource = remoteNames,
+            Width = 150,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        var urlText = new TextBlock
+        {
+            Foreground = ResourceBrush("WpMutedBrush"),
+            FontFamily = Mono,
+            FontSize = ResourceDouble("UiFont11", 11),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        var remoteRow = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            ColumnSpacing = 8,
+        };
+        remoteRow.Children.Add(remoteCombo);
+        Grid.SetColumn(urlText, 1);
+        remoteRow.Children.Add(urlText);
+
         void UpdateUrl()
         {
             var selected = remoteCombo.SelectedItem as string;
-            urlBox.Text = remotes.FirstOrDefault(remote => remote.Name == selected)?.Url ?? string.Empty;
+            var url = remotes.FirstOrDefault(remote => remote.Name == selected)?.Url ?? string.Empty;
+            urlText.Text = url;
+            if (url.Length > 0)
+            {
+                ToolTip.SetTip(urlText, url);
+            }
         }
 
         remoteCombo.SelectedItem = remoteNames.Contains(selectedRemote, StringComparer.Ordinal)
@@ -34,77 +60,97 @@ public sealed class PushDialog : DialogBase
         remoteCombo.SelectionChanged += (_, _) => UpdateUrl();
         UpdateUrl();
 
-        var pushCheck = new CheckBox { IsChecked = true, Padding = new Thickness(0), MinHeight = 0 };
-        var localText = new TextBlock { Text = localBranch, VerticalAlignment = VerticalAlignment.Center };
-        localText.Tapped += (_, e) =>
+        var localText = new TextBlock
         {
-            pushCheck.IsChecked = pushCheck.IsChecked != true;
-            e.Handled = true;
+            Text = localBranch,
+            FontFamily = Mono,
+            FontSize = ResourceDouble("UiFont12", 12),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
         };
-        var remoteBranchBox = new TextBox { Text = remoteBranch };
-        var trackCheck = new CheckBox { IsChecked = track, Padding = new Thickness(0), MinHeight = 0, Margin = new Thickness(8, 0, 0, 0) };
-        var selectAllCheck = new CheckBox { Content = "Select All", IsChecked = true };
-        selectAllCheck.IsCheckedChanged += (_, _) => pushCheck.IsChecked = selectAllCheck.IsChecked == true;
-
-        var allTagsCheck = new CheckBox { Content = "Push all tags", IsChecked = pushAllTags };
-        var forceCheck = new CheckBox { Content = "Force Push", IsChecked = false };
-
-        var branchesGrid = new Grid
+        var arrowText = new TextBlock
         {
-            RowDefinitions = new RowDefinitions("Auto,Auto,*"),
-            Margin = new Thickness(8),
+            Text = "\u2192",
+            Foreground = ResourceBrush("WpMutedBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
         };
-        var headerRow = new Grid { ColumnDefinitions = new ColumnDefinitions("70,*,*,70") };
-        headerRow.Children.Add(Place(new TextBlock { Text = "Push?" }, 0, 0));
-        headerRow.Children.Add(Place(new TextBlock { Text = "Local branch" }, 1, 0));
-        headerRow.Children.Add(Place(new TextBlock { Text = "Remote branch" }, 2, 0));
-        headerRow.Children.Add(Place(new TextBlock { Text = "Track?" }, 3, 0));
-        Grid.SetRow(headerRow, 0);
-        branchesGrid.Children.Add(headerRow);
-
-        var branchRow = new Grid { ColumnDefinitions = new ColumnDefinitions("70,*,*,70"), Margin = new Thickness(0, 6, 0, 0) };
-        branchRow.Children.Add(Place(pushCheck, 0, 0));
-        branchRow.Children.Add(Place(localText, 1, 0));
-        branchRow.Children.Add(Place(remoteBranchBox, 2, 0));
-        branchRow.Children.Add(Place(trackCheck, 3, 0));
-        Grid.SetRow(branchRow, 1);
-        branchesGrid.Children.Add(branchRow);
-
-        var selectRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0), Children = { selectAllCheck } };
-        Grid.SetRow(selectRow, 2);
-        branchesGrid.Children.Add(selectRow);
-
-        var root = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 10 };
-        var remoteGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,200,*") };
-        remoteGrid.Children.Add(new TextBlock { Text = "Push to repository:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
-        Grid.SetColumn(remoteCombo, 1);
-        remoteGrid.Children.Add(remoteCombo);
-        Grid.SetColumn(urlBox, 2);
-        remoteGrid.Children.Add(urlBox);
-        Grid.SetRow(remoteGrid, 0);
-        root.Children.Add(remoteGrid);
-
-        var branchesBox = new Border
+        var remoteBranchBox = new TextBox
         {
-            BorderBrush = ResourceBrush("WpBorderBrush"),
-            BorderThickness = new Thickness(1),
+            Text = remoteBranch,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        var branchRow = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto,*"),
+            ColumnSpacing = 8,
+        };
+        branchRow.Children.Add(localText);
+        Grid.SetColumn(arrowText, 1);
+        branchRow.Children.Add(arrowText);
+        Grid.SetColumn(remoteBranchBox, 2);
+        branchRow.Children.Add(remoteBranchBox);
+
+        var trackCheck = CreateCheckBox(
+            "Track this remote branch",
+            "Sets upstream, so Pull and the \u2191\u2193 counters work.",
+            track,
+            "Sets the remote branch as upstream of the local branch (git push -u).");
+        var allTagsCheck = CreateCheckBox(
+            "Push all tags",
+            null,
+            pushAllTags,
+            "Pushes all tags to the remote (git push --tags).");
+        var forceCheck = CreateCheckBox(
+            "Force push",
+            "Uses --force-with-lease: fails if the remote has commits you have not fetched.",
+            false,
+            "Overwrites the remote branch. Uses --force-with-lease --force-if-includes: stops if the remote has commits you did not fetch.",
+            ResourceBrush("WpDangerBrush"));
+
+        var warningIcon = new TextBlock
+        {
+            Text = "!",
+            FontWeight = FontWeight.SemiBold,
+            Foreground = ResourceBrush("WpWarnBrush"),
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        var warningText = new TextBlock
+        {
+            Text = "Force push replaces the remote branch history. Other people who use this branch must reset to it.",
+            Foreground = ResourceBrush("WpTextBrush"),
+            TextWrapping = TextWrapping.Wrap,
+        };
+        var warningGrid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            ColumnSpacing = 8,
+        };
+        warningGrid.Children.Add(warningIcon);
+        Grid.SetColumn(warningText, 1);
+        warningGrid.Children.Add(warningText);
+        var forceBanner = new Border
+        {
+            Background = ResourceBrush("WpWarnBgBrush"),
             CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(8),
-            Child = branchesGrid,
+            Padding = new Thickness(10, 8),
+            IsVisible = false,
+            Child = warningGrid,
         };
-        Grid.SetRow(branchesBox, 1);
-        root.Children.Add(branchesBox);
 
-        var optionsRow = new StackPanel
+        var form = Form();
+        AddRow(form, "Remote", remoteRow, "Remote repository to push to (git push <remote> <branch>).");
+        AddRow(form, "Branch", branchRow, "Local branch and its name on the remote (git push <remote> <local>:<remote>).");
+        AddRow(form, string.Empty, trackCheck);
+        AddRow(form, string.Empty, allTagsCheck);
+        AddRow(form, string.Empty, forceCheck);
+
+        SetBody(new StackPanel
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 20,
-            Children = { allTagsCheck, forceCheck },
-        };
-        Grid.SetRow(optionsRow, 2);
-        root.Children.Add(optionsRow);
+            Spacing = 12,
+            Children = { form, forceBanner },
+        });
 
-        SetBody(root);
+        SetFooterText(ahead is > 0 ? $"\u2191 {ahead} to push" : null);
         AddCancelButton("Cancel", () => Close(null));
         var pushButton = AddPrimaryButton("Push", () => Close(new PushDialogResult(
             remoteCombo.SelectedItem as string ?? string.Empty,
@@ -113,14 +159,73 @@ public sealed class PushDialog : DialogBase
             trackCheck.IsChecked == true,
             allTagsCheck.IsChecked == true,
             forceCheck.IsChecked == true)));
-        pushCheck.IsCheckedChanged += (_, _) => pushButton.IsEnabled = pushCheck.IsChecked == true;
-        pushButton.IsEnabled = pushCheck.IsChecked == true;
+
+        void UpdateForceState()
+        {
+            var force = forceCheck.IsChecked == true;
+            forceBanner.IsVisible = force;
+            pushButton.Content = force ? "Force push" : "Push";
+            SetClass(pushButton, "primary", !force);
+            SetClass(pushButton, "danger", force);
+        }
+
+        forceCheck.IsCheckedChanged += (_, _) => UpdateForceState();
+        UpdateForceState();
     }
 
-    private static Control Place(Control control, int column, int row)
+    private CheckBox CreateCheckBox(
+        string label,
+        string? hint,
+        bool isChecked,
+        string tooltip,
+        IBrush? labelBrush = null)
     {
-        Grid.SetColumn(control, column);
-        Grid.SetRow(control, row);
-        return control;
+        var content = new StackPanel { Spacing = 2 };
+        var labelText = new TextBlock
+        {
+            Text = label,
+            TextWrapping = TextWrapping.Wrap,
+        };
+        if (labelBrush is not null)
+        {
+            labelText.Foreground = labelBrush;
+        }
+
+        content.Children.Add(labelText);
+        if (!string.IsNullOrWhiteSpace(hint))
+        {
+            content.Children.Add(new TextBlock
+            {
+                Text = hint,
+                FontSize = ResourceDouble("UiFont11", 11),
+                Foreground = ResourceBrush("WpMutedBrush"),
+                TextWrapping = TextWrapping.Wrap,
+            });
+        }
+
+        var checkBox = new CheckBox
+        {
+            Content = content,
+            IsChecked = isChecked,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalContentAlignment = VerticalAlignment.Top,
+        };
+        ToolTip.SetTip(checkBox, tooltip);
+        return checkBox;
+    }
+
+    private static void SetClass(Button button, string name, bool enabled)
+    {
+        if (enabled)
+        {
+            if (!button.Classes.Contains(name))
+            {
+                button.Classes.Add(name);
+            }
+        }
+        else
+        {
+            button.Classes.Remove(name);
+        }
     }
 }
