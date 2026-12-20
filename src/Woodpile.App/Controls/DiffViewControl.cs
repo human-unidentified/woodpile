@@ -105,6 +105,7 @@ public sealed class DiffViewControl : Decorator
         private Typeface _typeface = new(DefaultMonoFamily);
         private double _fontSize = 13.0;
         private double _rowHeight = 18.0;
+        private double _textHeight = 18.0;
         private double _gutterWidth = 48.0;
         private double _textLeft = 104.0;
 
@@ -151,6 +152,13 @@ public sealed class DiffViewControl : Decorator
             _typeface = typeface ?? new Typeface(DefaultMonoFamily);
             _fontSize = size;
             _rowHeight = Math.Max(10.0, Math.Ceiling(size * 1.55));
+            _textHeight = new FormattedText(
+                "Ag",
+                CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight,
+                _typeface,
+                _fontSize,
+                Brushes.Black).Height;
             _gutterWidth = Math.Max(30.0, Math.Round(size * (40.0 / 12.0)));
             _textLeft = (_gutterWidth * 2) + 8.0;
             _textCache.Clear();
@@ -238,7 +246,7 @@ public sealed class DiffViewControl : Decorator
                     _textCache.Add(i, texts);
                 }
 
-                var textY = y + ((_rowHeight - texts.Body.Height) / 2);
+                var textY = y + ((_rowHeight - _textHeight) / 2);
 
                 if (texts.OldLine is not null)
                 {
@@ -303,7 +311,7 @@ public sealed class DiffViewControl : Decorator
                     }
 
                     var headerText = headerTexts.LeftBody!;
-                    var headerTextY = y + ((_rowHeight - headerText.Height) / 2);
+                    var headerTextY = y + ((_rowHeight - _textHeight) / 2);
                     using (context.PushClip(new Rect(leftTextLeft, y, Math.Max(0, width - leftTextLeft), _rowHeight)))
                     {
                         context.DrawText(headerText, new Point(leftTextLeft, headerTextY));
@@ -353,8 +361,7 @@ public sealed class DiffViewControl : Decorator
                     _sideCache.Add(i, texts);
                 }
 
-                var textHeight = texts.LeftBody?.Height ?? texts.RightBody?.Height ?? _rowHeight;
-                var textY = y + ((_rowHeight - textHeight) / 2);
+                var textY = y + ((_rowHeight - _textHeight) / 2);
 
                 if (texts.LeftNumber is not null)
                 {
