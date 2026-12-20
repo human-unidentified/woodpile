@@ -26,6 +26,8 @@
                     Classes.remote="{Binding IsRemote}"
                     Classes.tag="{Binding IsTag}"
                     Classes.wt="{Binding IsWorktree}"
+                    Classes.overflow="{Binding IsOverflow}"
+                    ToolTip.Tip="{Binding ToolTip}"
                     Margin="0,0,4,0">
                 <TextBlock Text="{Binding Text}" />
             </Border>
@@ -605,6 +607,7 @@
                             CornerRadius="4"
                             Padding="6,3"
                             FontSize="{DynamicResource UiFont12}"
+                            MaxWidth="320"
                             ToolTip.Tip="Switch branch or create a new one (Ctrl+Shift+B)">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <controls:StrokeIcon Data="{StaticResource IconBranch}"
@@ -614,7 +617,9 @@
                                                  VerticalAlignment="Center" />
                             <TextBlock Text="{Binding ActiveTab.BranchName}"
                                        FontWeight="SemiBold"
-                                       VerticalAlignment="Center" />
+                                       VerticalAlignment="Center"
+                                       MaxWidth="260"
+                                       TextTrimming="CharacterEllipsis" />
                             <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
                                                  Size="12"
                                                  VerticalAlignment="Center" />

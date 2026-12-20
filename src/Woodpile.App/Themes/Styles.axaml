@@ -292,6 +292,13 @@
     <Style Selector="Border.ref.wt TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
     </Style>
+    <Style Selector="Border.ref.overflow">
+        <Setter Property="BorderBrush" Value="{DynamicResource WpBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Border.ref.overflow TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
+    </Style>
 
     <!-- Worktree activity -->
     <Style Selector="TextBlock.activity">

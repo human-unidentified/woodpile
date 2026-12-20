@@ -3829,13 +3829,28 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             Add(worktree.HeadSha, new RefBadge($"wt · {label}", RefBadgeKind.Worktree));
         }
 
+        const int maxVisibleLabels = 3;
         var result = new Dictionary<string, IReadOnlyList<RefBadge>>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in map)
         {
-            result[pair.Key] = pair.Value
+            var badges = pair.Value
                 .OrderBy(badge => (int)badge.Kind)
                 .ThenBy(badge => badge.Text, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
+            if (badges.Length <= maxVisibleLabels)
+            {
+                result[pair.Key] = badges;
+                continue;
+            }
+
+            var visible = new RefBadge[maxVisibleLabels + 1];
+            Array.Copy(badges, visible, maxVisibleLabels);
+            var hiddenToolTip = string.Join("\n", badges.Skip(maxVisibleLabels).Select(badge => badge.Text));
+            visible[maxVisibleLabels] = new RefBadge(
+                $"+{badges.Length - maxVisibleLabels}",
+                RefBadgeKind.Overflow,
+                hiddenToolTip);
+            result[pair.Key] = visible;
         }
 
         return result;
