@@ -18,7 +18,7 @@ public sealed class HistoryLoader
         var logWatch = Stopwatch.StartNew();
         long firstBatchMs = -1;
 
-        var logArguments = new List<string> { "log", "--all" };
+        var logArguments = new List<string> { "log", "--no-show-signature", "--encoding=UTF-8", "--all" };
         // Without a commit-graph, --date-order makes git walk the whole history before emitting the first row.
         if (CommitGraph.Exists(repoPath))
         {

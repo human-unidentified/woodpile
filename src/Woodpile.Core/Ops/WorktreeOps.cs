@@ -320,7 +320,7 @@ public sealed class WorktreeOps
 
         var result = await _runner.RunAsync(
             worktreePath,
-            ["log", "-1", "--format=%ct"],
+            ["log", "--no-show-signature", "--encoding=UTF-8", "-1", "--format=%ct"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken).ConfigureAwait(false);
         if (result.ExitCode == 0

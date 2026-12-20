@@ -22,6 +22,8 @@ public sealed class DiffParser
         List<string> arguments =
         [
             "show",
+            "--no-show-signature",
+            "--encoding=UTF-8",
             "--format=",
             "--patch",
             ..DiffArgs.Patch,
@@ -85,7 +87,7 @@ public sealed class DiffParser
     {
         var result = await _runner.RunAsync(
             repoPath,
-            ["show", "--format=", "--name-status", "-z", "-M", "--diff-merges=first-parent", sha],
+            ["show", "--no-show-signature", "--encoding=UTF-8", "--format=", "--name-status", "-z", "-M", "--diff-merges=first-parent", sha],
             new GitOptions { BackgroundRead = true },
             cancellationToken).ConfigureAwait(false);
 

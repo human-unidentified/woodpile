@@ -276,7 +276,7 @@ public sealed class RewriteOps
     {
         var result = await _runner.RunAsync(
             repoPath,
-            ["show", "-s", "--format=%B", sha],
+            ["show", "--no-show-signature", "--encoding=UTF-8", "-s", "--format=%B", sha],
             new GitOptions { BackgroundRead = true },
             cancellationToken).ConfigureAwait(false);
         return result.StandardOutput.TrimEnd('\r', '\n') + "\n";
@@ -294,7 +294,7 @@ public sealed class RewriteOps
             cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
         var subjectResult = await _runner.RunAsync(
             repoPath,
-            ["log", "-1", "--format=%s", "HEAD"],
+            ["log", "--no-show-signature", "--encoding=UTF-8", "-1", "--format=%s", "HEAD"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken).ConfigureAwait(false);
         var subject = subjectResult.StandardOutput.Trim();
