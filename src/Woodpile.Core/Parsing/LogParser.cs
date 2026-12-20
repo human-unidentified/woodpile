@@ -9,6 +9,7 @@ public sealed class LogParser
 {
     private const char FieldSeparator = '\x1f';
     private const string FormatArgument = "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%s";
+    private static readonly string[] AllRefsArguments = ["--ignore-missing", "--branches", "--remotes", "--tags", "HEAD"];
 
     private readonly GitRunner _runner;
 
@@ -25,7 +26,7 @@ public sealed class LogParser
         var arguments = new List<string> { "log", "--no-show-signature", "--encoding=UTF-8" };
         if (scope.All)
         {
-            arguments.Add("--all");
+            arguments.AddRange(AllRefsArguments);
         }
         else
         {

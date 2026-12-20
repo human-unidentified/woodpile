@@ -8,6 +8,7 @@
 - Keep expanded sidebar lists visible with at least four rows and scroll the whole sidebar when sections do not fit.
 - Fix the layout exception when switching sidebar modes and keep the Auto-hide sidebar opening on left-edge hover.
 - Keep child commits above their parents in history even when another ref points at an older ancestor.
+- Hide stash and backup-ref commits from `All branches` history while keeping the current detached HEAD commit visible.
 
 ## [0.1.1] - 2026-12-18
 

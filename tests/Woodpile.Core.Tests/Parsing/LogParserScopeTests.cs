@@ -59,4 +59,35 @@ public sealed class LogParserScopeTests
 
         Assert.Single(commits);
     }
+
+    [Fact]
+    public async Task ReadHistoryAsync_AllBranches_ExcludesStashAndBackupRefsAndKeepsDetachedHead()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "stashed");
+        repo.Run("stash", "push", "--quiet", "-m", "wip");
+        var stashSha = repo.Run("rev-parse", "refs/stash").StandardOutput.Trim();
+        repo.WriteFile("backup.txt", "backup");
+        repo.Commit("Hidden backup");
+        var backupSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        repo.Run("update-ref", "refs/woodpile/backup/x", backupSha);
+        repo.Run("reset", "--hard", "--quiet", "HEAD~1");
+        repo.Run("checkout", "--quiet", "--detach");
+        repo.WriteFile("detached.txt", "detached");
+        repo.Commit("Detached commit");
+
+        var parser = new LogParser(repo.Runner);
+        var commits = new List<Commit>();
+        await foreach (var commit in parser.ReadHistoryAsync(repo.RepoPath, HistoryScope.AllBranches))
+        {
+            commits.Add(commit);
+        }
+
+        Assert.Contains(commits, commit => commit.Subject == "Detached commit");
+        Assert.DoesNotContain(commits, commit => commit.Sha == stashSha);
+        Assert.DoesNotContain(commits, commit => commit.Sha == backupSha);
+        Assert.DoesNotContain(commits, commit => commit.Subject == "Hidden backup");
+    }
 }
