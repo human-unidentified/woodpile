@@ -15,7 +15,6 @@ public sealed class RepositoryHealthOps
 
     public async Task<RepositoryHealth> ReadAsync(
         string repoPath,
-        string commonDir,
         CancellationToken cancellationToken = default)
     {
         var fsmonitor = await ReadConfigValueAsync(repoPath, "core.fsmonitor", cancellationToken).ConfigureAwait(false);
@@ -23,12 +22,11 @@ public sealed class RepositoryHealthOps
         return new RepositoryHealth(
             IsEnabledValue(fsmonitor),
             IsEnabledValue(untrackedCache),
-            HasCommitGraph(commonDir));
+            CommitGraph.Exists(repoPath));
     }
 
     public async Task<RepositoryHealthOptimizationResult> OptimizeAsync(
         string repoPath,
-        string commonDir,
         bool allowFsmonitor,
         long statusBeforeMs,
         CancellationToken cancellationToken = default,
@@ -41,7 +39,7 @@ public sealed class RepositoryHealthOps
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
 
-        var health = await ReadAsync(repoPath, commonDir, cancellationToken).ConfigureAwait(false);
+        var health = await ReadAsync(repoPath, cancellationToken).ConfigureAwait(false);
         if (!health.HasCommitGraph)
         {
             onOutput?.Invoke("Writing commit-graph...\n");
@@ -58,7 +56,7 @@ public sealed class RepositoryHealthOps
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
 
-        health = await ReadAsync(repoPath, commonDir, cancellationToken).ConfigureAwait(false);
+        health = await ReadAsync(repoPath, cancellationToken).ConfigureAwait(false);
         var fsmonitorReverted = false;
         long fsmonitorBeforeMs = 0;
         long fsmonitorAfterMs = 0;
@@ -100,7 +98,7 @@ public sealed class RepositoryHealthOps
             }
         }
 
-        health = await ReadAsync(repoPath, commonDir, cancellationToken).ConfigureAwait(false);
+        health = await ReadAsync(repoPath, cancellationToken).ConfigureAwait(false);
         var statusAfterMs = await MeasureStatusAsync(repoPath, cancellationToken).ConfigureAwait(false);
         return new RepositoryHealthOptimizationResult(
             health,
@@ -171,13 +169,6 @@ public sealed class RepositoryHealthOps
             cancellationToken).ConfigureAwait(false);
         watch.Stop();
         return watch.ElapsedMilliseconds;
-    }
-
-    private static bool HasCommitGraph(string commonDir)
-    {
-        var infoDir = Path.Combine(commonDir, "objects", "info");
-        return File.Exists(Path.Combine(infoDir, "commit-graph"))
-            || Directory.Exists(Path.Combine(infoDir, "commit-graphs"));
     }
 
     private static bool IsEnabledValue(string? value)
