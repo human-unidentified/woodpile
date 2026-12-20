@@ -9,6 +9,7 @@
 - Fix the layout exception when switching sidebar modes and keep the Auto-hide sidebar opening on left-edge hover.
 - Keep child commits above their parents in history even when another ref points at an older ancestor.
 - Hide stash and backup-ref commits from `All branches` history while keeping the current detached HEAD commit visible.
+- In `Current branch`, show only `HEAD` and its upstream, then select and scroll to the `HEAD` commit.
 
 ## [0.1.1] - 2026-12-18
 

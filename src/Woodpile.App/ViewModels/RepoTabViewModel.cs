@@ -815,7 +815,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            var scope = BuildScope(refs, head, ShowAllBranches, BaseBranch);
+            var scope = ShowAllBranches
+                ? HistoryScope.AllBranches
+                : HistoryScope.ForCurrentBranch(refs, head);
             var layout = new GraphLayout();
             var batchCommits = new List<Commit>(BatchSize);
             var batchRows = new List<GraphRow>(BatchSize);
@@ -888,6 +890,15 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                         if (selectedIndex >= 0 && selectedIndex < source.Count)
                         {
                             SelectedCommit = source[selectedIndex] as HistoryRow;
+                        }
+                    }
+
+                    if (SelectedCommit is null && !ShowAllBranches && head?.Sha is { } headSha)
+                    {
+                        var headIndex = source.IndexOfSha(headSha);
+                        if (headIndex >= 0 && headIndex < source.Count)
+                        {
+                            SelectedCommit = source[headIndex] as HistoryRow;
                         }
                     }
 
@@ -4013,51 +4024,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     }
 
     private static readonly string[] AllRefsArguments = ["--ignore-missing", "--branches", "--remotes", "--tags", "HEAD"];
-
-    private static HistoryScope BuildScope(
-        IReadOnlyList<RefInfo> refs,
-        HeadInfo? head,
-        bool showAllBranches,
-        string configuredBaseBranch)
-    {
-        if (showAllBranches)
-        {
-            return HistoryScope.AllBranches;
-        }
-
-        var revisions = new List<string> { "HEAD" };
-        var currentRef = refs.FirstOrDefault(reference =>
-            reference.Kind == RefKind.LocalBranch
-            && (reference.IsCurrent
-                || (head is { IsDetached: false }
-                    && string.Equals(reference.Name, head.Branch, StringComparison.Ordinal))));
-        if (currentRef?.Upstream is { Length: > 0 } upstream)
-        {
-            var upstreamRef = $"refs/remotes/{upstream}";
-            if (!revisions.Contains(upstreamRef))
-            {
-                revisions.Add(upstreamRef);
-            }
-        }
-
-        var baseName = !string.IsNullOrWhiteSpace(configuredBaseBranch)
-            ? configuredBaseBranch.Trim()
-            : new[] { "develop", "main", "master" }.FirstOrDefault(candidate =>
-                refs.Any(reference => reference.Kind == RefKind.LocalBranch
-                    && string.Equals(reference.Name, candidate, StringComparison.Ordinal)));
-        if (!string.IsNullOrEmpty(baseName)
-            && refs.Any(reference => reference.Kind == RefKind.LocalBranch
-                && string.Equals(reference.Name, baseName, StringComparison.Ordinal)))
-        {
-            var baseRef = $"refs/heads/{baseName}";
-            if (!revisions.Contains(baseRef))
-            {
-                revisions.Add(baseRef);
-            }
-        }
-
-        return HistoryScope.ForRevisions(revisions.ToArray());
-    }
 
     private static IReadOnlyDictionary<string, IReadOnlyList<RefBadge>> BuildRefLabels(
         IReadOnlyList<RefInfo> refs,

@@ -28,4 +28,23 @@ public sealed class ModelsTests
         Assert.False(current.All);
         Assert.Equal(["HEAD", "origin/main", "main"], current.Revisions);
     }
+
+    [Fact]
+    public void HistoryScope_ForCurrentBranch_IncludesHeadAndUpstreamOnly()
+    {
+        var refs = new List<RefInfo>
+        {
+            new("feat/sync-engine", RefKind.LocalBranch, "aaaa", Upstream: "origin/feat/sync-engine", IsCurrent: true),
+            new("main", RefKind.LocalBranch, "bbbb"),
+        };
+        var head = new HeadInfo(false, "feat/sync-engine", "aaaa");
+
+        var scope = HistoryScope.ForCurrentBranch(refs, head);
+
+        Assert.False(scope.All);
+        Assert.Equal(["HEAD", "refs/remotes/origin/feat/sync-engine"], scope.Revisions);
+
+        var detached = HistoryScope.ForCurrentBranch([new("main", RefKind.LocalBranch, "bbbb")], new HeadInfo(true, null, "cccc"));
+        Assert.Equal(["HEAD"], detached.Revisions);
+    }
 }

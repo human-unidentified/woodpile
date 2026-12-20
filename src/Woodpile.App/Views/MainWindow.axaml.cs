@@ -298,6 +298,7 @@ public sealed partial class MainWindow : Window
             if (HistoryList.Items.OfType<HistoryRow>().Contains(row))
             {
                 selectedItems.Add(row);
+                HistoryList.ScrollIntoView(row);
             }
         }
         finally
