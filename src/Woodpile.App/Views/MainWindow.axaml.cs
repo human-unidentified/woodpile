@@ -1168,26 +1168,22 @@ public sealed partial class MainWindow : Window
         mode = ResolveSidebarMode(mode);
         _currentSidebarMode = mode;
         var mainMinWidth = GetMainContentMinWidth();
+        // Keep three columns in every mode: removing columns leaves grid children with
+        // out-of-range column indexes or spans and crashes layout.
+        var columns = WorkspaceGrid.ColumnDefinitions;
+        columns[1].MinWidth = 0;
+        columns[1].Width = GridLength.Auto;
+        columns[2].MinWidth = mainMinWidth;
+        columns[2].Width = new GridLength(1, GridUnitType.Star);
+
         if (mode == "Pinned")
         {
             _sidebarOverlayOpen = false;
             var sidebarWidth = Math.Max(
                 LayoutLimits.SidebarMinWidth,
                 (DataContext as MainWindowViewModel)?.SidebarWidth ?? 260);
-            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions
-            {
-                new ColumnDefinition
-                {
-                    Width = new GridLength(sidebarWidth),
-                    MinWidth = LayoutLimits.SidebarMinWidth,
-                },
-                new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition
-                {
-                    Width = new GridLength(1, GridUnitType.Star),
-                    MinWidth = mainMinWidth,
-                },
-            };
+            columns[0].MinWidth = LayoutLimits.SidebarMinWidth;
+            columns[0].Width = new GridLength(sidebarWidth);
             SidebarBorder.IsVisible = true;
             SidebarBorder.Width = double.NaN;
             SidebarBorder.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -1206,31 +1202,16 @@ public sealed partial class MainWindow : Window
 
         if (mode == "Collapsed")
         {
-            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions
-            {
-                new ColumnDefinition { Width = new GridLength(48), MinWidth = 48 },
-                new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition
-                {
-                    Width = new GridLength(1, GridUnitType.Star),
-                    MinWidth = mainMinWidth,
-                },
-            };
-            Grid.SetColumn(MainContentGrid, 2);
+            columns[0].MinWidth = 48;
+            columns[0].Width = new GridLength(48);
         }
         else
         {
-            WorkspaceGrid.ColumnDefinitions = new ColumnDefinitions
-            {
-                new ColumnDefinition
-                {
-                    Width = new GridLength(1, GridUnitType.Star),
-                    MinWidth = mainMinWidth,
-                },
-            };
-            Grid.SetColumn(MainContentGrid, 0);
+            columns[0].MinWidth = 0;
+            columns[0].Width = new GridLength(0);
         }
 
+        Grid.SetColumn(MainContentGrid, 2);
         SidebarSplitter.IsVisible = false;
         SidebarRevealButton.IsVisible = mode == "Collapsed";
         Grid.SetColumn(SidebarRevealButton, 0);
@@ -1246,7 +1227,7 @@ public sealed partial class MainWindow : Window
             SidebarBorder.HorizontalAlignment = HorizontalAlignment.Left;
             SidebarBorder.ZIndex = 5;
             Grid.SetColumn(SidebarBorder, 0);
-            Grid.SetColumnSpan(SidebarBorder, mode == "Collapsed" ? 3 : 1);
+            Grid.SetColumnSpan(SidebarBorder, 3);
             SidebarOverlayBackdrop.IsVisible = true;
         }
         else
