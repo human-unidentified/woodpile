@@ -1745,11 +1745,11 @@
                               Grid.Row="1"
                               IsVisible="{Binding ActiveTab.ShowChangesLists}">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="380" MinWidth="260" />
+                                <ColumnDefinition Width="380" MinWidth="280" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" MinWidth="280" />
                             </Grid.ColumnDefinitions>
-                            <Grid Grid.Column="0" RowDefinitions="Auto,Auto,Auto,Auto,*">
+                            <Grid Grid.Column="0" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
                                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="10,8,10,4">
                                     <TextBlock Text="{Binding ActiveTab.StagedHeader}"
                                                Classes="sh"
@@ -1844,10 +1844,57 @@
                                         </ListBox.ItemTemplate>
                                     </ListBox>
                                 </Grid>
+                                <Border Grid.Row="5"
+                                        Background="{DynamicResource WpPaneBrush}"
+                                        BorderBrush="{DynamicResource WpBorderBrush}"
+                                        BorderThickness="0,1,0,0"
+                                        Padding="12,10">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel Grid.Column="0" Spacing="4">
+                                            <TextBlock Text="Commit message"
+                                                       Classes="muted"
+                                                       FontSize="{DynamicResource UiFont12}" />
+                                            <TextBox x:Name="CommitMessageBox"
+                                                     Text="{Binding ActiveTab.CommitMessage, Mode=TwoWay}"
+                                                     AcceptsReturn="True"
+                                                     Height="70"
+                                                     PlaceholderText="Subject: ..."
+                                                     FontSize="{DynamicResource UiFont12}" />
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{Binding ActiveTab.AmendWarning}"
+                                                           Foreground="{DynamicResource WpWarnBrush}"
+                                                           FontSize="{DynamicResource UiFont12}"
+                                                           TextWrapping="Wrap"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding ActiveTab.SubjectLengthText}"
+                                                           Foreground="{Binding ActiveTab.SubjectLengthBrush}"
+                                                           FontSize="{DynamicResource UiFont12}"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1"
+                                                    Margin="12,0,0,0"
+                                                    Spacing="8"
+                                                    VerticalAlignment="Bottom"
+                                                    HorizontalAlignment="Right">
+                                            <CheckBox Content="Amend"
+                                                      IsChecked="{Binding ActiveTab.Amend, Mode=TwoWay}"
+                                                      FontSize="{DynamicResource UiFont12}"
+                                                      MinHeight="0"
+                                                      HorizontalAlignment="Right" />
+                                            <Button Classes="primary"
+                                                    Content="{Binding ActiveTab.CommitButtonText}"
+                                                    IsEnabled="{Binding ActiveTab.CanCommit}"
+                                                    Click="OnCommitClick"
+                                                    HorizontalAlignment="Right" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
                             </Grid>
                             <GridSplitter Focusable="False" Grid.Column="1" Width="4" ResizeDirection="Columns" Background="Transparent" />
                             <Grid Grid.Column="2">
-                                <Grid RowDefinitions="Auto,Auto,*,Auto"
+                                <Grid RowDefinitions="Auto,Auto,*"
                                       IsVisible="{Binding ActiveTab.HasSelectedChange}">
                                     <Border Grid.Row="0"
                                             Padding="12,6"
@@ -1942,53 +1989,6 @@
                                                                Lines="{Binding ActiveTab.ChangesDiffLines}"
                                                                DiffTypeface="{Binding DiffTypefaceValue}"
                                                                DiffFontSize="{Binding DiffFontSelection.Size}" />
-                                    <Border Grid.Row="3"
-                                            Background="{DynamicResource WpPaneBrush}"
-                                            BorderBrush="{DynamicResource WpBorderBrush}"
-                                            BorderThickness="0,1,0,0"
-                                            Padding="12,10">
-                                        <Grid ColumnDefinitions="*,Auto">
-                                            <StackPanel Grid.Column="0" Spacing="4">
-                                                <TextBlock Text="Commit message"
-                                                           Classes="muted"
-                                                           FontSize="{DynamicResource UiFont12}" />
-                                                <TextBox x:Name="CommitMessageBox"
-                                                         Text="{Binding ActiveTab.CommitMessage, Mode=TwoWay}"
-                                                         AcceptsReturn="True"
-                                                         Height="70"
-                                                         PlaceholderText="Subject: ..."
-                                                         FontSize="{DynamicResource UiFont12}" />
-                                                <Grid ColumnDefinitions="*,Auto">
-                                                    <TextBlock Text="{Binding ActiveTab.AmendWarning}"
-                                                               Foreground="{DynamicResource WpWarnBrush}"
-                                                               FontSize="{DynamicResource UiFont12}"
-                                                               TextWrapping="Wrap"
-                                                               VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding ActiveTab.SubjectLengthText}"
-                                                               Foreground="{Binding ActiveTab.SubjectLengthBrush}"
-                                                               FontSize="{DynamicResource UiFont12}"
-                                                               VerticalAlignment="Center" />
-                                                </Grid>
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="1"
-                                                        Margin="12,0,0,0"
-                                                        Spacing="8"
-                                                        VerticalAlignment="Bottom"
-                                                        HorizontalAlignment="Right">
-                                                <CheckBox Content="Amend"
-                                                          IsChecked="{Binding ActiveTab.Amend, Mode=TwoWay}"
-                                                          FontSize="{DynamicResource UiFont12}"
-                                                          MinHeight="0"
-                                                          HorizontalAlignment="Right" />
-                                                <Button Classes="primary"
-                                                        Content="{Binding ActiveTab.CommitButtonText}"
-                                                        IsEnabled="{Binding ActiveTab.CanCommit}"
-                                                        Click="OnCommitClick"
-                                                        HorizontalAlignment="Right" />
-                                            </StackPanel>
-                                        </Grid>
-                                    </Border>
                                 </Grid>
                                 <TextBlock Text="Select a file to see its changes"
                                            Classes="muted"
