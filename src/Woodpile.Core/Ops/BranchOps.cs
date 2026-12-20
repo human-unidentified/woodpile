@@ -81,6 +81,28 @@ public sealed class BranchOps
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task CheckoutRemoteAsLocalAsync(
+        string repoPath,
+        string localBranchName,
+        string remoteBranchName,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(localBranchName))
+        {
+            throw new ArgumentException("Branch name is required.", nameof(localBranchName));
+        }
+
+        if (string.IsNullOrWhiteSpace(remoteBranchName))
+        {
+            throw new ArgumentException("Remote branch name is required.", nameof(remoteBranchName));
+        }
+
+        await _runner.RunAsync(
+            repoPath,
+            ["switch", "-c", localBranchName, "--track", remoteBranchName],
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task RenameAsync(
         string repoPath,
         string oldName,

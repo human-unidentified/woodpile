@@ -312,6 +312,17 @@ public sealed class RewriteOps
         return new RewriteBackup(refName, headSha, now, branch, subject);
     }
 
+    public async Task<RewriteBackup> ResetWithBackupAsync(
+        string repoPath,
+        string sha,
+        ResetMode mode,
+        CancellationToken cancellationToken = default)
+    {
+        var backup = await CreateBackupAsync(repoPath, null, cancellationToken).ConfigureAwait(false);
+        await new MergeOps(_runner).ResetAsync(repoPath, sha, mode, cancellationToken).ConfigureAwait(false);
+        return backup;
+    }
+
     public async Task<IReadOnlyList<RewriteBackup>> ListBackupsAsync(
         string repoPath,
         CancellationToken cancellationToken = default)

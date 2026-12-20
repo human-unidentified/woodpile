@@ -1083,7 +1083,8 @@
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
-                                <ListBox Classes="flat"
+                                <ListBox x:Name="RemoteBranchesList"
+                                         Classes="flat"
                                          IsVisible="{Binding SidebarRemotesExpanded}"
                                          ItemsSource="{Binding ActiveTab.RemoteBranches}"
                                          MaxHeight="320"
@@ -1092,6 +1093,7 @@
                                         <DataTemplate x:DataType="vm:SidebarRefItem">
                                             <Button Classes="it"
                                                     Click="OnSidebarRefClick"
+                                                    ContextRequested="OnRemoteBranchContextRequested"
                                                     Content="{Binding Label}"
                                                     HorizontalContentAlignment="Left"
                                                     Padding="32,4"
@@ -1127,7 +1129,8 @@
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
-                                <ListBox Classes="flat"
+                                <ListBox x:Name="TagsList"
+                                         Classes="flat"
                                          IsVisible="{Binding SidebarTagsExpanded}"
                                          ItemsSource="{Binding ActiveTab.Tags}"
                                          MaxHeight="320"

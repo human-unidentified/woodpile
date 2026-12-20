@@ -253,6 +253,31 @@ public sealed class RewriteOpsTests
         Assert.Equal("three\n", ReadText(repo, "file.txt"));
     }
 
+    [Fact]
+    public async Task ResetWithBackupAsync_CreatesBackupBeforeReset()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("First");
+        var first = Head(repo);
+        repo.WriteFile("file.txt", "two\n");
+        repo.Commit("Second");
+        var second = Head(repo);
+        var operations = new RewriteOps(repo.Runner);
+
+        var backup = await operations.ResetWithBackupAsync(repo.RepoPath, first, ResetMode.Mixed);
+
+        Assert.Equal(first, Head(repo));
+        Assert.StartsWith("refs/woodpile/backup/", backup.RefName);
+        Assert.EndsWith("-main", backup.RefName);
+        Assert.Equal(second, backup.Sha);
+        var backups = await operations.ListBackupsAsync(repo.RepoPath);
+        Assert.Contains(backups, item => item.RefName == backup.RefName && item.Sha == second);
+
+        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName);
+        Assert.Equal(second, Head(repo));
+    }
+
     private static async Task CreateFourCommitsAsync(TempRepo repo)
     {
         repo.WriteFile("file.txt", "one\n");
