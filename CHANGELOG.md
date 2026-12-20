@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- History rewrites keep uncommitted changes: rebase uses `--autostash` and no longer creates a stash before the operation dialog.
+
 ## [0.1.2] - 2026-12-20
 
 ### Added

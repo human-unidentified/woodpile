@@ -282,6 +282,75 @@ public sealed class RewriteOpsTests
     }
 
     [Fact]
+    public async Task RewordAsync_Head_KeepsTrackedAndUntrackedWorkingChanges()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("First");
+        repo.WriteFile("file.txt", "user edit\n");
+        repo.WriteFile("notes.txt", "untracked\n");
+        var operations = new RewriteOps(repo.Runner);
+
+        await operations.RewordAsync(
+            repo.RepoPath,
+            Head(repo),
+            "First rewritten\n",
+            AppExecutableLocator.Locate());
+
+        Assert.Equal(["First rewritten"], Subjects(repo));
+        Assert.Equal("user edit\n", ReadText(repo, "file.txt"));
+        Assert.Equal("untracked\n", ReadText(repo, "notes.txt"));
+        Assert.Equal(string.Empty, repo.Run("stash", "list").StandardOutput.Trim());
+    }
+
+    [Fact]
+    public async Task RewordAsync_EarlierCommit_AutostashesTrackedChangesAndKeepsUntracked()
+    {
+        using var repo = new TempRepo();
+        await CreateFourCommitsAsync(repo);
+        var target = repo.Run("rev-parse", "HEAD~2").StandardOutput.Trim();
+        repo.WriteFile("file.txt", "user edit\n");
+        repo.WriteFile("notes.txt", "untracked\n");
+        var operations = new RewriteOps(repo.Runner);
+
+        var result = await operations.RewordAsync(
+            repo.RepoPath,
+            target,
+            "Second rewritten\n",
+            AppExecutableLocator.Locate());
+
+        Assert.False(result.HasConflicts);
+        Assert.Null(result.AutostashConflictMessage);
+        Assert.Equal(["First", "Second rewritten", "Third", "Fourth"], Subjects(repo));
+        Assert.Equal("user edit\n", ReadText(repo, "file.txt"));
+        Assert.Equal("untracked\n", ReadText(repo, "notes.txt"));
+        Assert.Equal(string.Empty, repo.Run("stash", "list").StandardOutput.Trim());
+    }
+
+    [Fact]
+    public async Task DropAsync_AutostashConflict_ReturnsConflictMessageAndLeavesStash()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "two\n");
+        repo.Commit("Change");
+        var target = Head(repo);
+        repo.WriteFile("other.txt", "other\n");
+        repo.Commit("Other");
+        repo.WriteFile("file.txt", "user edit\n");
+        var operations = new RewriteOps(repo.Runner);
+
+        var result = await operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate());
+
+        Assert.False(result.HasConflicts);
+        Assert.NotNull(result.AutostashConflictMessage);
+        Assert.Contains("resulted in conflicts", result.AutostashConflictMessage, StringComparison.Ordinal);
+        Assert.Contains("autostash", repo.Run("stash", "list").StandardOutput);
+        Assert.Contains("<<<<<<<", ReadText(repo, "file.txt"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task FixupAsync_SquashesIntoPreviousKeepingPreviousMessage()
     {
         using var repo = new TempRepo();

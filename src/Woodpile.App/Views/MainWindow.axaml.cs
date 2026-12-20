@@ -5987,22 +5987,7 @@ public sealed partial class MainWindow : Window
             return false;
         }
 
-        if (tab.ChangesCount <= 0)
-        {
-            return true;
-        }
-
-        var stash = await new ConfirmDialog(
-            "Uncommitted changes",
-            "There are uncommitted changes. Stash them and continue? The stash is not restored automatically.",
-            "Stash and continue").ShowDialog<bool>(this);
-        if (!stash)
-        {
-            return false;
-        }
-
-        var error = await ExecuteCommandAsync(tab, "Stash changes", (output, token) => tab.StashBeforeRewriteAsync(output, token));
-        return string.IsNullOrEmpty(error);
+        return true;
     }
 
     private async void OnRewordCommitClick(object? sender, RoutedEventArgs e)

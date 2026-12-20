@@ -76,14 +76,14 @@ public sealed class BackupSafetyTests
         repo.WriteFile("file.txt", "three\n");
         repo.Commit("Third");
         var target = repo.Run("rev-parse", "HEAD~1").StandardOutput.Trim();
-        repo.WriteFile("file.txt", "dirty\n");
+        var missingEditor = Path.Combine(repo.RepoPath, "missing-editor");
 
         var operations = new RewriteOps(repo.Runner);
         await Assert.ThrowsAsync<GitException>(() => operations.RewordAsync(
             repo.RepoPath,
             target,
             "Rewritten second\n",
-            AppExecutableLocator.Locate()));
+            missingEditor));
 
         Assert.Empty(Backups(repo));
     }
