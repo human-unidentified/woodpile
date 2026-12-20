@@ -35,6 +35,39 @@ public sealed class BranchOps
         string? startPoint = null,
         CancellationToken cancellationToken = default)
     {
+        await EnsureValidNameAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false);
+
+        var arguments = new List<string> { "branch", branchName };
+        if (!string.IsNullOrWhiteSpace(startPoint))
+        {
+            arguments.Add(startPoint);
+        }
+
+        await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task CreateAndCheckoutAsync(
+        string repoPath,
+        string branchName,
+        string? startPoint = null,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureValidNameAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false);
+
+        var arguments = new List<string> { "switch", "-c", branchName };
+        if (!string.IsNullOrWhiteSpace(startPoint))
+        {
+            arguments.Add(startPoint);
+        }
+
+        await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task EnsureValidNameAsync(
+        string repoPath,
+        string branchName,
+        CancellationToken cancellationToken)
+    {
         if (string.IsNullOrWhiteSpace(branchName))
         {
             throw new ArgumentException("Branch name is required.", nameof(branchName));
@@ -55,14 +88,6 @@ public sealed class BranchOps
                 check.ExitCode,
                 check.StandardError.Length > 0 ? check.StandardError : "Invalid branch name.");
         }
-
-        var arguments = new List<string> { "branch", branchName };
-        if (!string.IsNullOrWhiteSpace(startPoint))
-        {
-            arguments.Add(startPoint);
-        }
-
-        await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
     public async Task CheckoutAsync(

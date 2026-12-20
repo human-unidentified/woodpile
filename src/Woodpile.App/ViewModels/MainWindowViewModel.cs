@@ -1017,10 +1017,13 @@ public partial class MainWindowViewModel : ViewModelBase
             await tab.RunMutatingAsync(async token =>
             {
                 var operations = new BranchOps(tab.Session.Runner);
-                await operations.CreateAsync(tab.RepoPath, branchName, startPoint, token);
                 if (checkout)
                 {
-                    await operations.CheckoutAsync(tab.RepoPath, branchName, token);
+                    await operations.CreateAndCheckoutAsync(tab.RepoPath, branchName, startPoint, token);
+                }
+                else
+                {
+                    await operations.CreateAsync(tab.RepoPath, branchName, startPoint, token);
                 }
 
                 await RefreshTabInfoAsync(tab);
