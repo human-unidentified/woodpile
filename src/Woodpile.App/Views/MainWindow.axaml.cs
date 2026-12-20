@@ -4370,20 +4370,10 @@ public sealed partial class MainWindow : Window
 
             var defaultBranch = branches.Contains(tab.BranchName, StringComparer.Ordinal) ? tab.BranchName : branches[0];
             var repositoryBehavior = viewModel.GetRepositorySettings(tab.RepoPath).PullBehavior;
-            var rebase = false;
-            var fastForwardOnly = false;
-            if (string.Equals(repositoryBehavior, "rebase", StringComparison.OrdinalIgnoreCase))
-            {
-                rebase = true;
-            }
-            else if (string.Equals(repositoryBehavior, "merge", StringComparison.OrdinalIgnoreCase))
-            {
-                rebase = false;
-            }
-            else
-            {
-                fastForwardOnly = true;
-            }
+            var rebase = viewModel.PullRebase
+                || string.Equals(repositoryBehavior, "rebase", StringComparison.OrdinalIgnoreCase);
+            var fastForwardOnly = !rebase
+                && !string.Equals(repositoryBehavior, "merge", StringComparison.OrdinalIgnoreCase);
 
             var dialog = new PullDialog(
                 remotes,
@@ -4396,7 +4386,8 @@ public sealed partial class MainWindow : Window
                 viewModel.PullNoFastForward,
                 rebase,
                 fastForwardOnly,
-                remote => tab.ListRemoteHeadsAsync(remote));
+                remote => tab.ListRemoteHeadsAsync(remote),
+                behind: tab.HasBehind ? tab.Behind : null);
             var result = await dialog.ShowDialog<PullDialogResult?>(this);
             if (result is null)
             {
