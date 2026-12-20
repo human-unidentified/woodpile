@@ -345,7 +345,7 @@ public sealed class DiffParser
             }
             else if (line.StartsWith("--- ", StringComparison.Ordinal))
             {
-                var path = line[4..];
+                var path = line[4..].TrimEnd('\t');
                 if (path == "/dev/null")
                 {
                     _isNewFile = true;
@@ -358,7 +358,7 @@ public sealed class DiffParser
             }
             else if (line.StartsWith("+++ ", StringComparison.Ordinal))
             {
-                var path = line[4..];
+                var path = line[4..].TrimEnd('\t');
                 if (path == "/dev/null")
                 {
                     _isDeletedFile = true;
