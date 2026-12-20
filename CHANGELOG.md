@@ -6,6 +6,7 @@
 - Woodpile now requires Git 2.32 or later and checks the Git version at startup, in Settings and in the `status` command; startup offers to choose another Git executable if the found one is too old.
 
 ### Fixed
+- The commit details header uses separate author/date, hash and `Copy SHA` columns with an 8 px gap, so the button no longer overlaps the hash.
 - Mixed discard confirms only tracked files and says that untracked files are kept; file history no longer shows raw `---`/`+++` headers; the start screen hides empty toolbar badges; the commit menu disables `Checkout detached` and `Cherry-pick` on `HEAD`; the Fetch dialog uses `Overwrite local tags (--force)`; the Repository settings path trims from the start with a tooltip; and the menu shows the search and branch shortcuts.
 - Error output in the progress sheet wraps instead of being cut off on the right, and the output is shown with `Show output` checked when a command fails.
 - Partially staged files count once in the Commit badge and changed-file count, the Amend button reads `Amend` or `Amend message`, and binary files show `Binary file, N bytes` centered in the diff panel.
