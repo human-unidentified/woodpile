@@ -335,7 +335,11 @@
     </Style>
 
     <!-- Tab progress sheet -->
+    <Style Selector="Border.tabSpinner">
+        <Setter Property="Opacity" Value="0" />
+    </Style>
     <Style Selector="Border.tabSpinner.running">
+        <Setter Property="Opacity" Value="1" />
         <Style.Animations>
             <Animation Duration="0:0:0.9" IterationCount="INFINITE">
                 <KeyFrame Cue="0%">
@@ -346,6 +350,12 @@
                 </KeyFrame>
             </Animation>
         </Style.Animations>
+    </Style>
+    <Style Selector="Ellipse.tabError">
+        <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Ellipse.tabError.pending">
+        <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="ProgressBar.sheet.ok">
         <Setter Property="Foreground" Value="{DynamicResource WpOkBrush}" />

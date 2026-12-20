@@ -35,10 +35,10 @@ public sealed partial class MainWindow : Window
     private const double HistoryRowBaseHeight = 28;
     private const double HistoryRowCompactBaseHeight = 48;
     private const double CommandLogMinHeight = 230;
-    // One sidebar list row (Button.it) is 28 px high; keep at least four rows visible.
+    // One sidebar list row (Button.it) is 28 px high; keep at least four rows visible and show short lists whole.
     private const double SidebarListRowHeight = 28;
     private const int SidebarListMinRows = 4;
-    private const double SidebarListMinHeight = SidebarListRowHeight * SidebarListMinRows;
+    private const int SidebarListFullRows = 8;
     private const double SidebarWorktreesMaxHeightRatio = 0.4;
     // The Files label and one file row stay visible below the commit header.
     private const double FilesChromeHeight = 56;
@@ -1136,49 +1136,174 @@ public sealed partial class MainWindow : Window
                 SidebarScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             }
 
-            SetSidebarListRowExpanded(LocalBranchesList, false, 1, false);
-            SetSidebarListRowExpanded(RemoteBranchesList, false, 1, false);
-            SetSidebarListRowExpanded(TagsList, false, 1, false);
+            SetSidebarListRowExpanded(LocalBranchesList, false, 0);
+            SetSidebarListRowExpanded(RemoteBranchesList, false, 0);
+            SetSidebarListRowExpanded(TagsList, false, 0);
             return;
         }
 
-        var useOuterScroll = sidebarHeight > 0 && GetSidebarMinimumHeight(viewModel) > sidebarHeight;
+        // Each expanded list row is Auto with MaxHeight: short lists keep their content height and only
+        // the lists that need more room share the remaining sidebar height.
+        var listStates = new (Control List, bool Expanded, int RowCount, double Weight)[]
+        {
+            (LocalBranchesList, viewModel.SidebarBranchesExpanded, LocalBranchesList.ItemCount, hasRefList ? 0.25 : 1),
+            (RemoteBranchesList, viewModel.SidebarRemotesExpanded, RemoteBranchesList.ItemCount, 1),
+            (TagsList, viewModel.SidebarTagsExpanded, TagsList.ItemCount, 1),
+        };
+        var listRowIndices = new int[listStates.Length];
+        for (var index = 0; index < listStates.Length; index++)
+        {
+            listRowIndices[index] = Grid.GetRow(listStates[index].List);
+        }
+
+        if (sidebarHeight <= 0)
+        {
+            // Not measured yet: show up to eight rows per expanded list until the first layout pass gives a height.
+            for (var index = 0; index < listStates.Length; index++)
+            {
+                var state = listStates[index];
+                SetSidebarListRowExpanded(
+                    state.List,
+                    state.Expanded,
+                    state.Expanded ? Math.Min(state.RowCount, SidebarListFullRows) * SidebarListRowHeight : 0);
+            }
+
+            if (SidebarScrollViewer.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled)
+            {
+                SidebarScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            }
+
+            return;
+        }
+
+        var available = Math.Max(0, sidebarHeight - GetSidebarNonListHeight(listRowIndices));
+        var shortHeight = 0.0;
+        var minLongHeight = 0.0;
+        for (var index = 0; index < listStates.Length; index++)
+        {
+            var state = listStates[index];
+            if (!state.Expanded)
+            {
+                continue;
+            }
+
+            var natural = state.RowCount * SidebarListRowHeight;
+            if (state.RowCount <= SidebarListFullRows)
+            {
+                shortHeight += natural;
+            }
+            else
+            {
+                minLongHeight += Math.Min(state.RowCount, SidebarListMinRows) * SidebarListRowHeight;
+            }
+        }
+
+        var useOuterScroll = shortHeight + minLongHeight > available + 0.01;
         var scrollVisibility = useOuterScroll ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
         if (SidebarScrollViewer.VerticalScrollBarVisibility != scrollVisibility)
         {
             SidebarScrollViewer.VerticalScrollBarVisibility = scrollVisibility;
         }
 
-        // Keep local branches compact while a remote or tag list is open so that list gets most of the height.
-        SetSidebarListRowExpanded(LocalBranchesList, viewModel.SidebarBranchesExpanded, hasRefList ? 0.25 : 1, useOuterScroll);
-        SetSidebarListRowExpanded(RemoteBranchesList, viewModel.SidebarRemotesExpanded, 1, useOuterScroll);
-        SetSidebarListRowExpanded(TagsList, viewModel.SidebarTagsExpanded, 1, useOuterScroll);
+        var maxHeights = new double[listStates.Length];
+        if (useOuterScroll)
+        {
+            for (var index = 0; index < listStates.Length; index++)
+            {
+                var state = listStates[index];
+                if (state.Expanded)
+                {
+                    maxHeights[index] = Math.Min(state.RowCount, SidebarListFullRows) * SidebarListRowHeight;
+                }
+            }
+        }
+        else
+        {
+            var remaining = available;
+            var longLists = new List<int>();
+            for (var index = 0; index < listStates.Length; index++)
+            {
+                var state = listStates[index];
+                if (!state.Expanded)
+                {
+                    continue;
+                }
+
+                if (state.RowCount <= SidebarListFullRows)
+                {
+                    maxHeights[index] = state.RowCount * SidebarListRowHeight;
+                    remaining = Math.Max(0, remaining - maxHeights[index]);
+                }
+                else
+                {
+                    longLists.Add(index);
+                }
+            }
+
+            while (longLists.Count > 0)
+            {
+                var totalWeight = longLists.Sum(index => listStates[index].Weight);
+                var capped = false;
+                for (var longIndex = 0; longIndex < longLists.Count; longIndex++)
+                {
+                    var index = longLists[longIndex];
+                    var natural = listStates[index].RowCount * SidebarListRowHeight;
+                    var share = totalWeight > 0 ? remaining * listStates[index].Weight / totalWeight : 0;
+                    if (natural <= share + 0.01)
+                    {
+                        maxHeights[index] = natural;
+                        remaining = Math.Max(0, remaining - natural);
+                        longLists.RemoveAt(longIndex);
+                        capped = true;
+                        break;
+                    }
+                }
+
+                if (capped)
+                {
+                    continue;
+                }
+
+                foreach (var index in longLists)
+                {
+                    maxHeights[index] = totalWeight > 0
+                        ? remaining * listStates[index].Weight / totalWeight
+                        : 0;
+                }
+
+                break;
+            }
+        }
+
+        for (var index = 0; index < listStates.Length; index++)
+        {
+            var state = listStates[index];
+            SetSidebarListRowExpanded(state.List, state.Expanded, maxHeights[index]);
+        }
+
         if (!useOuterScroll && SidebarScrollViewer.Offset.Y != 0)
         {
             SidebarScrollViewer.Offset = new Vector(0, 0);
         }
     }
 
-    private double GetSidebarMinimumHeight(MainWindowViewModel viewModel)
+    private double GetSidebarNonListHeight(int[] listRows)
     {
         var rows = SidebarContentGrid.RowDefinitions;
         var total = SidebarContentGrid.Margin.Top + SidebarContentGrid.Margin.Bottom;
         total += SidebarContentGrid.RowSpacing * Math.Max(0, rows.Count - 1);
-        var branchesRow = Grid.GetRow(LocalBranchesList);
-        var remotesRow = Grid.GetRow(RemoteBranchesList);
-        var tagsRow = Grid.GetRow(TagsList);
         for (var index = 0; index < rows.Count; index++)
         {
-            var isExpandedList = (index == branchesRow && viewModel.SidebarBranchesExpanded)
-                || (index == remotesRow && viewModel.SidebarRemotesExpanded)
-                || (index == tagsRow && viewModel.SidebarTagsExpanded);
-            total += isExpandedList ? SidebarListMinHeight : rows[index].ActualHeight;
+            if (Array.IndexOf(listRows, index) < 0)
+            {
+                total += rows[index].ActualHeight;
+            }
         }
 
         return total;
     }
 
-    private void SetSidebarListRowExpanded(Control list, bool expanded, double starWeight, bool useOuterScroll)
+    private void SetSidebarListRowExpanded(Control list, bool expanded, double maxHeight)
     {
         var row = Grid.GetRow(list);
         if (row < 0 || row >= SidebarContentGrid.RowDefinitions.Count)
@@ -1187,32 +1312,25 @@ public sealed partial class MainWindow : Window
         }
 
         var definition = SidebarContentGrid.RowDefinitions[row];
-        if (!expanded)
+        if (!definition.Height.Equals(GridLength.Auto))
         {
-            if (!definition.Height.Equals(GridLength.Auto))
-            {
-                definition.Height = GridLength.Auto;
-            }
+            definition.Height = GridLength.Auto;
+        }
 
-            if (definition.MinHeight != 0)
-            {
-                definition.MinHeight = 0;
-            }
+        if (definition.MinHeight != 0)
+        {
+            definition.MinHeight = 0;
+        }
 
+        var targetMaxHeight = expanded ? Math.Max(0, maxHeight) : double.PositiveInfinity;
+        if (double.IsPositiveInfinity(definition.MaxHeight) && double.IsPositiveInfinity(targetMaxHeight))
+        {
             return;
         }
 
-        if (definition.MinHeight != SidebarListMinHeight)
+        if (Math.Abs(definition.MaxHeight - targetMaxHeight) > 0.01)
         {
-            definition.MinHeight = SidebarListMinHeight;
-        }
-
-        var height = useOuterScroll
-            ? new GridLength(SidebarListMinHeight)
-            : new GridLength(starWeight, GridUnitType.Star);
-        if (!definition.Height.Equals(height))
-        {
-            definition.Height = height;
+            definition.MaxHeight = targetMaxHeight;
         }
     }
 
