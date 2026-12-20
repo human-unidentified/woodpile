@@ -3180,7 +3180,7 @@ public sealed partial class MainWindow : Window
         void AddAction(string header, Func<Task> action)
         {
             var menuItem = new MenuItem { Header = header };
-            menuItem.Click += async (_, _) => await action();
+            menuItem.Click += async (_, _) => await RunUiAsync(action, header);
             flyout.Items.Add(menuItem);
         }
 
@@ -3258,14 +3258,14 @@ public sealed partial class MainWindow : Window
         void AddAction(string header, Func<Task> action)
         {
             var menuItem = new MenuItem { Header = header };
-            menuItem.Click += async (_, _) => await action();
+            menuItem.Click += async (_, _) => await RunUiAsync(action, header);
             flyout.Items.Add(menuItem);
         }
 
         void AddCommand(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
         {
             var menuItem = new MenuItem { Header = header };
-            menuItem.Click += async (_, _) => await ExecuteCommandAsync(tab, header, action);
+            menuItem.Click += async (_, _) => await RunUiAsync(() => ExecuteCommandAsync(tab, header, action), header);
             flyout.Items.Add(menuItem);
         }
 
@@ -3715,25 +3715,8 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task RunUiAsync(Func<Task> action, string what)
-    {
-        try
-        {
-            await action();
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (GitException exception)
-        {
-            await new ErrorDialog($"{what} failed", FormatError(exception)).ShowDialog(this);
-        }
-        catch (Exception exception)
-        {
-            (Application.Current as App)?.LogCritical(what, exception);
-            await new ErrorDialog($"{what} failed", exception.Message).ShowDialog(this);
-        }
-    }
+    private Task RunUiAsync(Func<Task> action, string what) =>
+        UiErrorBoundary.RunUiAsync(this, action, what);
 
     private async Task RunQuietAsync(RepoTabViewModel tab, string title, Func<CancellationToken, Task> action)
     {
@@ -4159,7 +4142,7 @@ public sealed partial class MainWindow : Window
                 item.InputGesture = gesture;
             }
 
-            item.Click += async (_, _) => await action();
+            item.Click += async (_, _) => await RunUiAsync(action, header);
             flyout.Items.Add(item);
         }
 
@@ -4176,7 +4159,7 @@ public sealed partial class MainWindow : Window
                 item.InputGesture = gesture;
             }
 
-            item.Click += async (_, _) => await ExecuteCommandAsync(tab, title ?? header, action);
+            item.Click += async (_, _) => await RunUiAsync(() => ExecuteCommandAsync(tab, title ?? header, action), title ?? header);
             flyout.Items.Add(item);
         }
 
@@ -4190,7 +4173,7 @@ public sealed partial class MainWindow : Window
         void AddChildAction(MenuItem parent, string header, Func<Task> action)
         {
             var item = new MenuItem { Header = header };
-            item.Click += async (_, _) => await action();
+            item.Click += async (_, _) => await RunUiAsync(action, header);
             parent.Items.Add(item);
         }
 
@@ -4200,7 +4183,7 @@ public sealed partial class MainWindow : Window
             Func<Action<string>, CancellationToken, Task<string?>> action)
         {
             var item = new MenuItem { Header = header };
-            item.Click += async (_, _) => await ExecuteCommandAsync(tab, header, action);
+            item.Click += async (_, _) => await RunUiAsync(() => ExecuteCommandAsync(tab, header, action), header);
             parent.Items.Add(item);
         }
 
@@ -4570,7 +4553,7 @@ public sealed partial class MainWindow : Window
         void AddAction(string header, Func<Task> action)
         {
             var item = new MenuItem { Header = header };
-            item.Click += async (_, _) => await action();
+            item.Click += async (_, _) => await RunUiAsync(action, header);
             flyout.Items.Add(item);
         }
 
@@ -4584,7 +4567,7 @@ public sealed partial class MainWindow : Window
         void AddChildAction(MenuItem parent, string header, Func<Task> action, bool isEnabled = true)
         {
             var item = new MenuItem { Header = header, IsEnabled = isEnabled };
-            item.Click += async (_, _) => await action();
+            item.Click += async (_, _) => await RunUiAsync(action, header);
             parent.Items.Add(item);
         }
 
@@ -4856,11 +4839,8 @@ public sealed partial class MainWindow : Window
 
         async Task ActivateAsync(BranchPickEntry entry)
         {
-            await RunUiAsync(async () =>
-            {
-                flyout.Hide();
-                await entry.Action();
-            }, "Branch picker");
+            flyout.Hide();
+            await entry.Action();
         }
 
         async Task ActivateSelectedAsync()
@@ -4880,7 +4860,7 @@ public sealed partial class MainWindow : Window
         }
 
         searchBox.TextChanged += (_, _) => Refresh(searchBox.Text);
-        listBox.Tapped += async (_, e) =>
+        listBox.Tapped += async (_, e) => await RunUiAsync(async () =>
         {
             if (e.Source is not Control { DataContext: string } || listBox.SelectedIndex < 0)
             {
@@ -4888,7 +4868,7 @@ public sealed partial class MainWindow : Window
             }
 
             await ActivateSelectedAsync();
-        };
+        }, "Branch picker");
         async void OnPickerKeyDown(object? sender, KeyEventArgs e)
         {
             if (e.Key != Key.Enter)
@@ -4897,7 +4877,7 @@ public sealed partial class MainWindow : Window
             }
 
             e.Handled = true;
-            await ActivateSelectedAsync();
+            await RunUiAsync(ActivateSelectedAsync, "Branch picker");
         }
 
         searchBox.KeyDown += OnPickerKeyDown;
@@ -5175,16 +5155,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private static string FormatError(Exception exception)
-    {
-        if (exception is GitException gitException)
-        {
-            var error = gitException.StandardError.Trim();
-            return error.Length > 0 ? error : gitException.Message;
-        }
-
-        return exception.Message;
-    }
+    private static string FormatError(Exception exception) => UiErrorBoundary.FormatError(exception);
 
     private sealed record WorktreeStep(string Label, Func<CancellationToken, Task> Execute, bool Optional);
 
@@ -5812,7 +5783,7 @@ public sealed partial class MainWindow : Window
         void AddAction(string header, Func<Task> action, bool isEnabled = true)
         {
             var menuItem = new MenuItem { Header = header, IsEnabled = isEnabled };
-            menuItem.Click += async (_, _) => await action();
+            menuItem.Click += async (_, _) => await RunUiAsync(action, header);
             flyout.Items.Add(menuItem);
         }
 
@@ -5917,7 +5888,7 @@ public sealed partial class MainWindow : Window
                 menuItem.Foreground = foreground;
             }
 
-            menuItem.Click += async (_, _) => await action();
+            menuItem.Click += async (_, _) => await RunUiAsync(action, header);
             flyout.Items.Add(menuItem);
         }
 
@@ -6068,14 +6039,14 @@ public sealed partial class MainWindow : Window
         void AddAction(string header, Func<Task> action)
         {
             var item = new MenuItem { Header = header };
-            item.Click += async (_, _) => await action();
+            item.Click += async (_, _) => await RunUiAsync(action, header);
             flyout.Items.Add(item);
         }
 
         void AddCommand(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
         {
             var item = new MenuItem { Header = header };
-            item.Click += async (_, _) => await ExecuteCommandAsync(tab, header, action);
+            item.Click += async (_, _) => await RunUiAsync(() => ExecuteCommandAsync(tab, header, action), header);
             flyout.Items.Add(item);
         }
 
@@ -6127,7 +6098,7 @@ public sealed partial class MainWindow : Window
         void AddAction(string header, Func<Task> action)
         {
             var menuItem = new MenuItem { Header = header };
-            menuItem.Click += async (_, _) => await action();
+            menuItem.Click += async (_, _) => await RunUiAsync(action, header);
             flyout.Items.Add(menuItem);
         }
 
@@ -6564,10 +6535,13 @@ public sealed partial class MainWindow : Window
 
     private async void OnRetryFailedRepositoryClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: FailedRepositoryItem item } && DataContext is MainWindowViewModel viewModel)
+        await RunUiAsync(async () =>
         {
-            await viewModel.RetryFailedRepositoryAsync(item);
-        }
+            if (sender is Button { DataContext: FailedRepositoryItem item } && DataContext is MainWindowViewModel viewModel)
+            {
+                await viewModel.RetryFailedRepositoryAsync(item);
+            }
+        }, "Open repository");
     }
 
     private void OnRemoveFailedRepositoryClick(object? sender, RoutedEventArgs e)
