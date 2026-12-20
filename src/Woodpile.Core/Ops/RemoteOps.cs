@@ -200,6 +200,7 @@ public sealed class RemoteOps
         if (options.ForcePush)
         {
             arguments.Add("--force-with-lease");
+            arguments.Add("--force-if-includes");
         }
 
         if (options.PushAllTags)
@@ -314,7 +315,7 @@ public sealed class RemoteOps
     {
         await _runner.RunAsync(
             repoPath,
-            ["push", "--force-with-lease", "--progress"],
+            ["push", "--force-with-lease", "--force-if-includes", "--progress"],
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
