@@ -447,4 +447,13 @@
         <Setter Property="SelectionBrush" Value="{DynamicResource WoodpileAccentBrush}" />
         <Setter Property="SelectionForegroundBrush" Value="{DynamicResource WoodpileAccentForegroundBrush}" />
     </Style>
+    <Style Selector="TextBox#SearchBox">
+        <Setter Property="Background" Value="{DynamicResource WpBgBrush}" />
+    </Style>
+    <Style Selector="TextBox#SearchBox:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource WpBgBrush}" />
+    </Style>
+    <Style Selector="TextBox#SearchBox:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource WpBgBrush}" />
+    </Style>
 </Styles>

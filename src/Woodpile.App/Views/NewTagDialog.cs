@@ -34,10 +34,9 @@ public sealed class NewTagDialog : DialogBase
             {
                 new TextBlock { Text = "Name" },
                 nameBox,
-                new TextBlock { Text = "Target commit" },
                 new TextBlock
                 {
-                    Text = $"{shortSha}  {subject}",
+                    Text = $"Target: {shortSha}  {subject}",
                     Foreground = ResourceBrush("WpMutedBrush"),
                     TextWrapping = TextWrapping.Wrap,
                 },
