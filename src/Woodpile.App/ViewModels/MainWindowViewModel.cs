@@ -18,6 +18,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private const string DefaultDiffFontFamily = "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono";
 
+    private const int MaxCommandLogItems = 200;
+
     private readonly SettingsStore _settingsStore;
     private readonly FileLog? _fileLog;
     private readonly IPlatformShell _platformShell;
@@ -332,15 +334,53 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         Dispatcher.UIThread.Post(() =>
         {
-            _allCommands.Add(CommandLogItem.FromEntry(entry));
-            while (_allCommands.Count > 200)
+            var item = CommandLogItem.FromEntry(entry);
+            _allCommands.Add(item);
+            CommandLogItem? removed = null;
+            if (_allCommands.Count > MaxCommandLogItems)
             {
+                removed = _allCommands[0];
                 _allCommands.RemoveAt(0);
             }
 
-            RefreshCommandLog();
+            if (IsCommandLogVisible)
+            {
+                if (removed is not null)
+                {
+                    RemoveVisibleCommand(removed);
+                }
+
+                if (MatchesCommandLogFilter(item))
+                {
+                    CommandLogItems.Insert(0, item);
+                }
+            }
+
+            UpdateCommandLogButtonText();
         });
     }
+
+    private void RemoveVisibleCommand(CommandLogItem item)
+    {
+        if (CommandLogItems.Count == 0 || !ReferenceEquals(CommandLogItems[^1], item))
+        {
+            return;
+        }
+
+        CommandLogItems.RemoveAt(CommandLogItems.Count - 1);
+        if (ReferenceEquals(SelectedCommand, item))
+        {
+            SelectedCommand = null;
+        }
+    }
+
+    private bool MatchesCommandLogFilter(CommandLogItem item) =>
+        !CommandLogErrorsOnly || item.IsError;
+
+    private void UpdateCommandLogButtonText() =>
+        CommandLogButtonText = _allCommands.Count == 0
+            ? "Commands"
+            : $"Commands ({_allCommands.Count})";
 
     private void RefreshCommandLog()
     {
@@ -354,15 +394,13 @@ public partial class MainWindowViewModel : ViewModelBase
         for (var i = _allCommands.Count - 1; i >= 0; i--)
         {
             var item = _allCommands[i];
-            if (!CommandLogErrorsOnly || item.IsError)
+            if (MatchesCommandLogFilter(item))
             {
                 CommandLogItems.Add(item);
             }
         }
 
-        CommandLogButtonText = _allCommands.Count == 0
-            ? "Commands"
-            : $"Commands ({_allCommands.Count})";
+        UpdateCommandLogButtonText();
         if (SelectedCommand is not null && !CommandLogItems.Contains(SelectedCommand))
         {
             SelectedCommand = null;

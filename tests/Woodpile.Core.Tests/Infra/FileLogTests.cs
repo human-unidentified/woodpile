@@ -74,6 +74,40 @@ public sealed class FileLogTests : IDisposable
     }
 
     [Fact]
+    public void Constructor_PrunesOldFilesOnStartup()
+    {
+        var now = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+        var logs = Path.Combine(_tempDirectory, "logs");
+        Directory.CreateDirectory(logs);
+        var oldFile = Path.Combine(logs, "woodpile-2026-12-01.log");
+        File.WriteAllText(oldFile, "old");
+
+        _ = new FileLog(logs, clock: () => now);
+
+        Assert.False(File.Exists(oldFile));
+    }
+
+    [Fact]
+    public void Log_PrunesOldFilesOnlyOncePerDay()
+    {
+        var now = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+        var logs = Path.Combine(_tempDirectory, "logs");
+        Directory.CreateDirectory(logs);
+        var log = new FileLog(logs, clock: () => now);
+        var oldFile = Path.Combine(logs, "woodpile-2026-12-01.log");
+        File.WriteAllText(oldFile, "old");
+
+        log.Info("app", "same day");
+        log.Info("app", "same day again");
+        Assert.True(File.Exists(oldFile));
+
+        now = now.AddDays(1);
+        log.Info("app", "next day");
+
+        Assert.False(File.Exists(oldFile));
+    }
+
+    [Fact]
     public void MaskSecrets_MasksHttpAndSshUserInfo()
     {
         Assert.Equal(
