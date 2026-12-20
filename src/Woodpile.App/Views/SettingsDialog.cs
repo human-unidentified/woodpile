@@ -383,7 +383,7 @@ public sealed class SettingsDialog : DialogBase
         {
             if (label.Length > 0)
             {
-                panel.Children.Add(new TextBlock { Text = label, FontSize = 12, Margin = new Thickness(0, 6, 0, 0) });
+                panel.Children.Add(new TextBlock { Text = label, FontSize = ResourceDouble("UiFont12", 12), Margin = new Thickness(0, 6, 0, 0) });
             }
 
             panel.Children.Add(control);

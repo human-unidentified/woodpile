@@ -43,7 +43,7 @@ public sealed class DeleteWorktreeDialog : DialogBase
             IsVisible = hasBranch && !branchMerged,
             TextWrapping = TextWrapping.Wrap,
             Foreground = ResourceBrush("WpWarnBrush"),
-            FontSize = 12,
+            FontSize = ResourceDouble("UiFont12", 12),
         };
 
         SetBody(new StackPanel

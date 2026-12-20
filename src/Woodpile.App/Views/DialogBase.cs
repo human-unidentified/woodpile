@@ -16,6 +16,7 @@ public abstract class DialogBase : Window
 {
     private readonly ContentControl _bodyHost;
     private readonly StackPanel _buttonRow;
+    private readonly TextBlock _titleBlock;
 
     protected DialogBase(string title, string? subtitle = null)
     {
@@ -30,14 +31,14 @@ public abstract class DialogBase : Window
             RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"),
             Margin = new Thickness(20),
         };
-        var titleBlock = new TextBlock
+        _titleBlock = new TextBlock
         {
             Text = title,
             FontSize = ResourceDouble("UiFont16", 16),
             FontWeight = FontWeight.SemiBold,
             TextWrapping = TextWrapping.Wrap,
         };
-        root.Children.Add(titleBlock);
+        root.Children.Add(_titleBlock);
 
         if (!string.IsNullOrWhiteSpace(subtitle))
         {
@@ -71,6 +72,17 @@ public abstract class DialogBase : Window
         Grid.SetRow(_buttonRow, 3);
         root.Children.Add(_buttonRow);
         Content = root;
+        if (Application.Current is App app)
+        {
+            app.FontSettingsChanged += OnFontSettingsChanged;
+            Closed += (_, _) => app.FontSettingsChanged -= OnFontSettingsChanged;
+        }
+    }
+
+    private void OnFontSettingsChanged()
+    {
+        ApplyFontFromResources();
+        _titleBlock.FontSize = ResourceDouble("UiFont16", 16);
     }
 
     protected void SetBody(Control body) => _bodyHost.Content = body;
@@ -153,5 +165,6 @@ public abstract class DialogBase : Window
 
         FontStyle = FontStyle.Normal;
         FontStretch = FontStretch.Normal;
+        FontSize = ResourceDouble("UiFont14", 14);
     }
 }

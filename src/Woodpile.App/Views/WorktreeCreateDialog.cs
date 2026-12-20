@@ -97,7 +97,7 @@ public sealed class WorktreeCreateDialog : DialogBase
         {
             TextWrapping = TextWrapping.Wrap,
             FontFamily = new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"),
-            FontSize = 11,
+            FontSize = ResourceDouble("UiFont11", 11),
         };
         _errorText = new TextBlock
         {
