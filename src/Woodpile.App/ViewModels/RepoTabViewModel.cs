@@ -47,6 +47,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     private readonly List<BranchItem> _allBranches = [];
     private readonly List<(string Name, string Sha)> _allRemoteRefs = [];
     private readonly List<(string Name, string Sha)> _allTags = [];
+    private readonly HashSet<string> _collapsedBranchGroups = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _collapsedRemoteGroups = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _collapsedTagGroups = new(StringComparer.Ordinal);
 
     [ObservableProperty]
     private string _sidebarFilter = string.Empty;
@@ -3509,6 +3512,27 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
     }
 
+    public void ToggleBranchGroup(string fullPath) => ToggleGroup(_collapsedBranchGroups, fullPath);
+
+    public void ToggleRemoteGroup(string fullPath) => ToggleGroup(_collapsedRemoteGroups, fullPath);
+
+    public void ToggleTagGroup(string fullPath) => ToggleGroup(_collapsedTagGroups, fullPath);
+
+    private void ToggleGroup(HashSet<string> collapsedGroups, string fullPath)
+    {
+        if (string.IsNullOrEmpty(fullPath) || !string.IsNullOrWhiteSpace(SidebarFilter))
+        {
+            return;
+        }
+
+        if (!collapsedGroups.Add(fullPath))
+        {
+            collapsedGroups.Remove(fullPath);
+        }
+
+        ApplySidebarFilter();
+    }
+
     private void ApplySidebarFilter()
     {
         _sidebarFilterTimer.Stop();
@@ -3518,14 +3542,27 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         var branchByName = _allBranches.ToDictionary(branch => branch.Name, StringComparer.Ordinal);
         var branchTree = _allBranches.Count > 15;
         var filteredBranches = _allBranches.Where(branch => Matches(branch.Name)).ToList();
+        var none = new HashSet<string>(StringComparer.Ordinal);
+        var collapsedBranches = filter.Length == 0 ? _collapsedBranchGroups : none;
+        var collapsedRemotes = filter.Length == 0 ? _collapsedRemoteGroups : none;
+        var collapsedTags = filter.Length == 0 ? _collapsedTagGroups : none;
 
         var selectedSha = SelectedCommit?.Sha;
         var branchItems = new List<BranchItem>();
-        foreach (var item in BuildTree(filteredBranches.Select(branch => branch.Name), branchTree))
+        foreach (var item in BuildTree(filteredBranches.Select(branch => branch.Name), branchTree, collapsedBranches))
         {
             if (item.Name.Length == 0)
             {
-                branchItems.Add(new BranchItem(string.Empty, false, item.Label, Depth: item.Depth));
+                var isExpanded = !collapsedBranches.Contains(item.GroupPath);
+                var groupIsCurrent = !isExpanded
+                    && currentNames.Any(name => name.StartsWith(item.GroupPath, StringComparison.Ordinal));
+                branchItems.Add(new BranchItem(
+                    string.Empty,
+                    groupIsCurrent,
+                    item.Label,
+                    Depth: item.Depth,
+                    FullPath: item.GroupPath,
+                    IsExpanded: isExpanded));
             }
             else
             {
@@ -3552,19 +3589,31 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         var filteredRemoteRefs = _allRemoteRefs.Where(pair => Matches(pair.Name)).ToList();
         var remoteShas = filteredRemoteRefs.ToDictionary(pair => pair.Name, pair => pair.Sha, StringComparer.Ordinal);
         var remoteItems = new List<SidebarRefItem>();
-        foreach (var item in BuildTree(filteredRemoteRefs.Select(pair => pair.Name), forceTree: true))
+        foreach (var item in BuildTree(filteredRemoteRefs.Select(pair => pair.Name), forceTree: true, collapsedRemotes))
         {
             var sha = item.Name.Length == 0 ? string.Empty : remoteShas[item.Name];
-            remoteItems.Add(new SidebarRefItem(item.Label, sha, item.Name, item.Depth));
+            remoteItems.Add(new SidebarRefItem(
+                item.Label,
+                sha,
+                item.Name,
+                item.Depth,
+                item.GroupPath,
+                !collapsedRemotes.Contains(item.GroupPath)));
         }
 
         var filteredTags = _allTags.Where(pair => Matches(pair.Name)).ToList();
         var tagShas = filteredTags.ToDictionary(pair => pair.Name, pair => pair.Sha, StringComparer.Ordinal);
         var tagItems = new List<SidebarRefItem>();
-        foreach (var item in BuildTree(filteredTags.Select(pair => pair.Name), forceTree: true))
+        foreach (var item in BuildTree(filteredTags.Select(pair => pair.Name), forceTree: true, collapsedTags))
         {
             var sha = item.Name.Length == 0 ? string.Empty : tagShas[item.Name];
-            tagItems.Add(new SidebarRefItem(item.Label, sha, item.Name, item.Depth));
+            tagItems.Add(new SidebarRefItem(
+                item.Label,
+                sha,
+                item.Name,
+                item.Depth,
+                item.GroupPath,
+                !collapsedTags.Contains(item.GroupPath)));
         }
 
         Branches = new ObservableCollection<BranchItem>(branchItems);
@@ -3579,30 +3628,43 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         TagsCount = filteredTags.Count;
     }
 
-    private static List<(string Label, string Name, int Depth)> BuildTree(IEnumerable<string> names, bool forceTree)
+    private static List<(string Label, string Name, int Depth, string GroupPath)> BuildTree(
+        IEnumerable<string> names,
+        bool forceTree,
+        HashSet<string> collapsedGroups)
     {
         var list = names.ToList();
         if (!forceTree && list.Count <= 15)
         {
-            return list.Select(name => (name, name, 0)).ToList();
+            return list.Select(name => (name, name, 0, string.Empty)).ToList();
         }
 
-        var result = new List<(string Label, string Name, int Depth)>();
+        var result = new List<(string Label, string Name, int Depth, string GroupPath)>();
         var seenFolders = new HashSet<string>(StringComparer.Ordinal);
         foreach (var name in list)
         {
             var parts = name.Split('/');
             var prefix = string.Empty;
+            var hidden = false;
             for (var depth = 0; depth < parts.Length - 1; depth++)
             {
                 prefix = depth == 0 ? parts[depth] : prefix + "/" + parts[depth];
-                if (seenFolders.Add(prefix))
+                var groupPath = prefix + "/";
+                if (collapsedGroups.Contains(groupPath))
                 {
-                    result.Add((parts[depth] + "/", string.Empty, depth));
+                    hidden = true;
+                }
+
+                if (seenFolders.Add(prefix) && !hidden)
+                {
+                    result.Add((parts[depth] + "/", string.Empty, depth, groupPath));
                 }
             }
 
-            result.Add((parts[^1], name, parts.Length - 1));
+            if (!hidden)
+            {
+                result.Add((parts[^1], name, parts.Length - 1, string.Empty));
+            }
         }
 
         return result;

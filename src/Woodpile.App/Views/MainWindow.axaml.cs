@@ -2875,6 +2875,30 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
+            if (e.Key is Key.Left or Key.Right)
+            {
+                var navigationRow = FindSidebarRow(focused);
+                if (navigationRow is ListBoxItem navigationItem && FindOwningRefList(navigationItem) is { } list)
+                {
+                    e.Handled = true;
+                    HandleSidebarExpandKey(tab, list, navigationItem, e.Key);
+                }
+
+                return;
+            }
+
+            if (e.Key == Key.Space)
+            {
+                var spaceRow = FindSidebarRow(focused);
+                if (spaceRow is ListBoxItem spaceItem && FindOwningRefList(spaceItem) is { } spaceList && IsSidebarGroupItem(spaceItem.DataContext))
+                {
+                    e.Handled = true;
+                    ToggleSidebarGroup(tab, spaceList, spaceItem.DataContext);
+                }
+
+                return;
+            }
+
             if (e.Key is not (Key.Up or Key.Down or Key.Enter))
             {
                 return;
@@ -2890,25 +2914,39 @@ public sealed partial class MainWindow : Window
 
                 e.Handled = true;
                 CancelPendingBranchClick();
-                if (current is ListBoxItem { DataContext: BranchItem enterBranch }
-                    && !enterBranch.IsGroup
-                    && !string.IsNullOrWhiteSpace(enterBranch.Name))
+                if (current is ListBoxItem { DataContext: BranchItem enterBranch } && enterBranch.IsGroup)
                 {
-                    await ActivateBranchAsync(viewModel, tab, enterBranch);
+                    ToggleSidebarGroup(tab, LocalBranchesList, enterBranch);
                     return;
                 }
 
-                if (current is ListBoxItem { DataContext: SidebarRefItem enterRef }
-                    && !enterRef.IsGroup
-                    && !string.IsNullOrEmpty(enterRef.Name))
+                if (current is ListBoxItem { DataContext: SidebarRefItem enterRef } enterItem && enterRef.IsGroup)
+                {
+                    if (FindOwningRefList(enterItem) is { } groupList)
+                    {
+                        ToggleSidebarGroup(tab, groupList, enterRef);
+                    }
+
+                    return;
+                }
+
+                if (current is ListBoxItem { DataContext: BranchItem enterBranchLeaf }
+                    && !string.IsNullOrWhiteSpace(enterBranchLeaf.Name))
+                {
+                    await ActivateBranchAsync(viewModel, tab, enterBranchLeaf);
+                    return;
+                }
+
+                if (current is ListBoxItem { DataContext: SidebarRefItem enterRefLeaf }
+                    && !string.IsNullOrEmpty(enterRefLeaf.Name))
                 {
                     if (IsWithin(current, RemoteBranchesList))
                     {
-                        await CheckoutRemoteBranchWithPromptAsync(tab, enterRef.Name);
+                        await CheckoutRemoteBranchWithPromptAsync(tab, enterRefLeaf.Name);
                     }
-                    else if (IsWithin(current, TagsList) && !string.IsNullOrEmpty(enterRef.Sha))
+                    else if (IsWithin(current, TagsList) && !string.IsNullOrEmpty(enterRefLeaf.Sha))
                     {
-                        await CheckoutTagDetachedAsync(tab, enterRef.Name, enterRef.Sha);
+                        await CheckoutTagDetachedAsync(tab, enterRefLeaf.Name, enterRefLeaf.Sha);
                     }
 
                     return;
@@ -5950,26 +5988,158 @@ public sealed partial class MainWindow : Window
         }, "Open commit");
     }
 
-    private async void OnSidebarRefTapped(object? sender, TappedEventArgs e)
+    private void OnBranchGroupTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Control { DataContext: BranchItem { IsGroup: true } branch }
+            && DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        {
+            e.Handled = true;
+            tab.ToggleBranchGroup(branch.FullPath);
+        }
+    }
+
+    private void OnSidebarRefTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is not Control { DataContext: SidebarRefItem item })
+        {
+            return;
+        }
+
+        if (item.IsGroup)
+        {
+            if (DataContext is MainWindowViewModel { ActiveTab: { } groupTab })
+            {
+                e.Handled = true;
+                if (IsWithin(sender as Control, RemoteBranchesList))
+                {
+                    groupTab.ToggleRemoteGroup(item.FullPath);
+                }
+                else if (IsWithin(sender as Control, TagsList))
+                {
+                    groupTab.ToggleTagGroup(item.FullPath);
+                }
+            }
+
+            return;
+        }
+
+        App.FireAndForget(OpenSidebarRefAsync(sender as Control, item), "Open commit");
+    }
+
+    private async Task OpenSidebarRefAsync(Control? control, SidebarRefItem item)
     {
         await RunUiAsync(async () =>
         {
-            if (sender is not Control { DataContext: SidebarRefItem item }
-                || item.IsGroup
-                || string.IsNullOrEmpty(item.Sha)
+            if (string.IsNullOrEmpty(item.Sha)
                 || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
             {
                 return;
             }
 
-            e.Handled = true;
-            if (sender is Control control && FindVisualAncestor<ListBoxItem>(control) is { } listItem)
+            if (control is not null && FindVisualAncestor<ListBoxItem>(control) is { } listItem)
             {
                 SelectAndFocusListRow(listItem, NavigationMethod.Pointer);
             }
 
             await tab.SelectCommitByShaAsync(item.Sha);
         }, "Open commit");
+    }
+
+    private static bool IsSidebarGroupItem(object? dataContext) =>
+        dataContext is BranchItem { IsGroup: true } or SidebarRefItem { IsGroup: true };
+
+    private void ToggleSidebarGroup(RepoTabViewModel tab, ListBox list, object? dataContext)
+    {
+        if (dataContext is BranchItem { IsGroup: true } branch)
+        {
+            tab.ToggleBranchGroup(branch.FullPath);
+        }
+        else if (dataContext is SidebarRefItem { IsGroup: true } item)
+        {
+            if (ReferenceEquals(list, RemoteBranchesList))
+            {
+                tab.ToggleRemoteGroup(item.FullPath);
+            }
+            else if (ReferenceEquals(list, TagsList))
+            {
+                tab.ToggleTagGroup(item.FullPath);
+            }
+        }
+    }
+
+    private void HandleSidebarExpandKey(RepoTabViewModel tab, ListBox list, ListBoxItem row, Key key)
+    {
+        var data = row.DataContext;
+        var isGroup = IsSidebarGroupItem(data);
+        var isExpanded = data switch
+        {
+            BranchItem branch => branch.IsExpanded,
+            SidebarRefItem item => item.IsExpanded,
+            _ => true,
+        };
+
+        if (key == Key.Right)
+        {
+            if (isGroup && !isExpanded)
+            {
+                ToggleSidebarGroup(tab, list, data);
+            }
+
+            return;
+        }
+
+        if (isGroup && isExpanded)
+        {
+            ToggleSidebarGroup(tab, list, data);
+            return;
+        }
+
+        FocusParentSidebarGroup(list, row);
+    }
+
+    private static void FocusParentSidebarGroup(ListBox list, ListBoxItem row)
+    {
+        var parentPath = row.DataContext switch
+        {
+            BranchItem { IsGroup: true } branch => GetParentGroupPath(branch.FullPath),
+            BranchItem branch => GetParentGroupPathFromName(branch.Name),
+            SidebarRefItem { IsGroup: true } item => GetParentGroupPath(item.FullPath),
+            SidebarRefItem item => GetParentGroupPathFromName(item.Name),
+            _ => null,
+        };
+        if (parentPath is null)
+        {
+            return;
+        }
+
+        foreach (var candidate in list.Items)
+        {
+            var isParent = candidate switch
+            {
+                BranchItem { IsGroup: true } group => string.Equals(group.FullPath, parentPath, StringComparison.Ordinal),
+                SidebarRefItem { IsGroup: true } group => string.Equals(group.FullPath, parentPath, StringComparison.Ordinal),
+                _ => false,
+            };
+            if (isParent && candidate is not null && list.ContainerFromItem(candidate) is ListBoxItem container)
+            {
+                SelectAndFocusListRow(container, NavigationMethod.Directional);
+                container.BringIntoView();
+                return;
+            }
+        }
+    }
+
+    private static string? GetParentGroupPath(string fullPath)
+    {
+        var trimmed = fullPath.TrimEnd('/');
+        var slash = trimmed.LastIndexOf('/');
+        return slash > 0 ? trimmed[..(slash + 1)] : null;
+    }
+
+    private static string? GetParentGroupPathFromName(string name)
+    {
+        var slash = name.LastIndexOf('/');
+        return slash > 0 ? name[..(slash + 1)] : null;
     }
 
     private async void OnCreateTagClick(object? sender, RoutedEventArgs e)
