@@ -15,6 +15,7 @@ namespace Woodpile.App.ViewModels;
 public partial class RepoTabViewModel : ViewModelBase, IDisposable
 {
     private const int BatchSize = 500;
+    private const int EligibilityDebounceMs = 300;
     private const long HealthSuggestionThresholdMs = 500;
 
     private readonly DispatcherTimer _activityTimer;
@@ -23,6 +24,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     private int _autoFetchMinutes;
     private CancellationTokenSource? _historyCancellation;
     private CancellationTokenSource? _detailsCancellation;
+    private CancellationTokenSource? _eligibilityCancellation;
     private CancellationTokenSource? _fileDiffCancellation;
     private CancellationTokenSource? _fileHistoryCancellation;
     private CancellationTokenSource? _fileHistoryDiffCancellation;
@@ -221,6 +223,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         CancelAndDispose(ref _changesDiffCancellation);
         CancelAndDispose(ref _searchCancellation);
         CancelAndDispose(ref _pathIndexCancellation);
+        CancelAndDispose(ref _eligibilityCancellation);
         _sidebarFilterTimer.Stop();
         _searchGeneration++;
         _pathIndexDisposed = true;
@@ -3142,7 +3145,15 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     {
         CancelAndDispose(ref _historyCancellation);
         CancelAndDispose(ref _detailsCancellation);
+        CancelEligibilityCheck();
         CancelAndDispose(ref _fileDiffCancellation);
+    }
+
+    private void CancelEligibilityCheck()
+    {
+        _eligibilityCancellation?.Cancel();
+        _eligibilityCancellation?.Dispose();
+        _eligibilityCancellation = null;
     }
 
     private void ResetCommitComparison()
@@ -3157,6 +3168,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         _comparisonToSha = null;
         CancelAndDispose(ref _detailsCancellation);
         CancelAndDispose(ref _fileDiffCancellation);
+        CancelEligibilityCheck();
         _selectedRewriteEligibility = null;
         UpdateRewriteState();
         CommitFiles.Clear();
@@ -3178,6 +3190,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
         CancelAndDispose(ref _detailsCancellation);
         CancelAndDispose(ref _fileDiffCancellation);
+        CancelEligibilityCheck();
 
         IsComparingCommits = true;
         _comparisonFromSha = older.Sha;
@@ -3255,6 +3268,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
 
         CancelAndDispose(ref _detailsCancellation);
+        CancelEligibilityCheck();
         IsComparingCommits = false;
         _comparisonFromSha = null;
         _comparisonToSha = null;
@@ -3282,6 +3296,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         _selectedRewriteEligibility = null;
         UpdateRewriteState();
 
+        var eligibilityCancellation = new CancellationTokenSource();
+        _eligibilityCancellation = eligibilityCancellation;
+        _ = LoadEligibilityAsync(row, eligibilityCancellation, eligibilityCancellation.Token);
+
         var cancellation = new CancellationTokenSource();
         _detailsCancellation = cancellation;
         var token = cancellation.Token;
@@ -3295,14 +3313,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 ["show", "-s", "--format=%P", row.Sha],
                 new GitOptions { BackgroundRead = true },
                 token);
-            var eligibilityTask = new RewriteOps(Session.Runner).CheckEligibilityAsync(RepoPath, row.Sha, token);
             var body = await bodyTask;
             var files = await filesTask;
             var parentsResult = await parentsTask;
-            var eligibility = await eligibilityTask;
             token.ThrowIfCancellationRequested();
-            _selectedRewriteEligibility = eligibility;
-            UpdateRewriteState();
 
             foreach (var parentSha in parentsResult.StandardOutput.Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
             {
@@ -3338,6 +3352,39 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         catch (GitException exception)
         {
             DiffHeader = $"Failed to load commit: {exception.Message}";
+        }
+    }
+
+    private async Task LoadEligibilityAsync(
+        HistoryRow row,
+        CancellationTokenSource cancellation,
+        CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(EligibilityDebounceMs, token).ConfigureAwait(false);
+            var eligibility = await new RewriteOps(Session.Runner)
+                .CheckEligibilityAsync(RepoPath, row.Sha, token)
+                .ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (token.IsCancellationRequested
+                    || !ReferenceEquals(_eligibilityCancellation, cancellation)
+                    || !string.Equals(_selectedSha, row.Sha, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                _selectedRewriteEligibility = eligibility;
+                UpdateRewriteState();
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException)
+        {
         }
     }
 
