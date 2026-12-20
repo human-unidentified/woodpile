@@ -62,15 +62,15 @@ public sealed class StatusParser
             ? gitDirText
             : Path.GetFullPath(Path.Combine(repoPath, gitDirText));
 
-        if (File.Exists(Path.Combine(gitDir, "MERGE_HEAD")))
-        {
-            return RepoState.Merging;
-        }
-
         if (Directory.Exists(Path.Combine(gitDir, "rebase-merge"))
             || Directory.Exists(Path.Combine(gitDir, "rebase-apply")))
         {
             return RepoState.Rebasing;
+        }
+
+        if (File.Exists(Path.Combine(gitDir, "MERGE_HEAD")))
+        {
+            return RepoState.Merging;
         }
 
         if (File.Exists(Path.Combine(gitDir, "CHERRY_PICK_HEAD")))
