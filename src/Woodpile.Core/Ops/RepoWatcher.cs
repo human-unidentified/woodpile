@@ -8,18 +8,27 @@ public sealed class RepoWatcher : IDisposable
     private readonly string _gitDir;
     private readonly FileSystemWatcher? _workingWatcher;
     private readonly FileSystemWatcher? _gitWatcher;
+    private readonly FileSystemWatcher? _commonWatcher;
     private readonly Timer _timer;
     private readonly object _gate = new();
     private RepoChangeKind _pending;
     private bool _disposed;
 
-    public RepoWatcher(string repoPath, string gitDir)
+    public RepoWatcher(string repoPath, string gitDir, string? commonDir = null)
     {
         _repoPath = Path.GetFullPath(repoPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         _gitDir = Path.GetFullPath(gitDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
         _workingWatcher = TryCreateWatcher(_repoPath);
         _gitWatcher = TryCreateWatcher(_gitDir);
+        if (!string.IsNullOrWhiteSpace(commonDir))
+        {
+            var resolvedCommonDir = Path.GetFullPath(commonDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (!string.Equals(resolvedCommonDir, _gitDir, StringComparison.OrdinalIgnoreCase))
+            {
+                _commonWatcher = TryCreateWatcher(resolvedCommonDir);
+            }
+        }
         if (_workingWatcher is not null)
         {
             _workingWatcher.Changed += OnWorkingChanged;
@@ -38,6 +47,16 @@ public sealed class RepoWatcher : IDisposable
             _gitWatcher.Renamed += OnGitRenamed;
             _gitWatcher.Error += OnWatcherError;
             _gitWatcher.EnableRaisingEvents = true;
+        }
+
+        if (_commonWatcher is not null)
+        {
+            _commonWatcher.Changed += OnGitChanged;
+            _commonWatcher.Created += OnGitChanged;
+            _commonWatcher.Deleted += OnGitChanged;
+            _commonWatcher.Renamed += OnGitRenamed;
+            _commonWatcher.Error += OnWatcherError;
+            _commonWatcher.EnableRaisingEvents = true;
         }
 
         _timer = new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
@@ -64,6 +83,12 @@ public sealed class RepoWatcher : IDisposable
         {
             _gitWatcher.EnableRaisingEvents = false;
             _gitWatcher.Dispose();
+        }
+
+        if (_commonWatcher is not null)
+        {
+            _commonWatcher.EnableRaisingEvents = false;
+            _commonWatcher.Dispose();
         }
     }
 

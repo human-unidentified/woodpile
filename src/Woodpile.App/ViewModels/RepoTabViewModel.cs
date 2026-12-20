@@ -77,7 +77,7 @@ public partial class RepoTabViewModel : ViewModelBase
             Title = folderName;
         }
 
-        _watcher = new RepoWatcher(session.RepoPath, session.GitDir);
+        _watcher = new RepoWatcher(session.RepoPath, session.GitDir, session.CommonDir);
         _watcher.Changed += OnRepositoryChanged;
         _activityTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         _activityTimer.Tick += (_, _) => UpdateAllWorktreeActivityDisplay();
