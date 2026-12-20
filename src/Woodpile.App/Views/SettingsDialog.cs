@@ -32,6 +32,8 @@ public sealed class SettingsDialog : DialogBase
     private readonly TextBox _worktreeThresholdBox;
     private readonly CheckBox _worktreeInitSubmodulesBox;
     private readonly CheckBox _worktreeOpenVsCodeBox;
+    private string _acceptedGitPath;
+    private int _gitVersionCheckVersion;
     private bool _initializing = true;
 
     public SettingsDialog(
@@ -48,9 +50,10 @@ public sealed class SettingsDialog : DialogBase
         MinWidth = 580;
         MinHeight = 460;
 
+        _acceptedGitPath = initial.GitPath?.Trim() ?? string.Empty;
         _gitPathBox = new TextBox
         {
-            Text = initial.GitPath,
+            Text = _acceptedGitPath,
             PlaceholderText = "Auto-detect git from PATH",
         };
         var findGitButton = new Button { Content = "Find..." };
@@ -204,7 +207,7 @@ public sealed class SettingsDialog : DialogBase
 
         foreach (var box in new[]
                  {
-                     _gitPathBox, _editorBox, _terminalBox, _autoFetchBox, _accentBox,
+                     _editorBox, _terminalBox, _autoFetchBox, _accentBox,
                      _baseBranchBox, _worktreeTemplateBox, _worktreeThresholdBox,
                  })
         {
@@ -255,16 +258,54 @@ public sealed class SettingsDialog : DialogBase
 
     private async Task UpdateGitVersionAsync(string? configuredPath)
     {
+        var checkVersion = ++_gitVersionCheckVersion;
+        var normalizedPath = configuredPath?.Trim() ?? string.Empty;
         _gitVersionText.Text = "Checking git...";
+        _gitVersionText.Foreground = ResourceBrush("WpMutedBrush");
         try
         {
             var location = await new GitLocator().LocateAsync(
-                string.IsNullOrWhiteSpace(configuredPath) ? null : configuredPath.Trim());
+                string.IsNullOrWhiteSpace(normalizedPath) ? null : normalizedPath);
+            if (checkVersion != _gitVersionCheckVersion)
+            {
+                return;
+            }
+
+            if (!GitVersionRequirement.IsSupported(location.Version))
+            {
+                _gitPathBox.Text = _acceptedGitPath;
+                _gitVersionText.Text = GitVersionRequirement.TooOldSettingsMessage(location.Version);
+                _gitVersionText.Foreground = ResourceBrush("WpDangerBrush");
+                return;
+            }
+
+            var pathChanged = !string.Equals(_acceptedGitPath, normalizedPath, StringComparison.Ordinal);
+            _acceptedGitPath = normalizedPath;
+            if (!string.Equals(_gitPathBox.Text, normalizedPath, StringComparison.Ordinal))
+            {
+                _gitPathBox.Text = normalizedPath;
+            }
+
             _gitVersionText.Text = $"Git {location.Version}";
+            if (pathChanged)
+            {
+                NotifyChanged();
+            }
         }
         catch (Exception exception) when (exception is GitNotFoundException or ArgumentException)
         {
+            if (checkVersion != _gitVersionCheckVersion)
+            {
+                return;
+            }
+
             _gitVersionText.Text = $"Git not found: {exception.Message}";
+            _gitVersionText.Foreground = ResourceBrush("WpMutedBrush");
+            if (!string.Equals(_acceptedGitPath, normalizedPath, StringComparison.Ordinal))
+            {
+                _acceptedGitPath = normalizedPath;
+                NotifyChanged();
+            }
         }
     }
 
@@ -280,7 +321,7 @@ public sealed class SettingsDialog : DialogBase
 
     private SettingsDialogResult BuildResult() =>
         new(
-            _gitPathBox.Text?.Trim() ?? string.Empty,
+            _acceptedGitPath,
             _editorBox.Text?.Trim() ?? string.Empty,
             _terminalBox.Text?.Trim() ?? string.Empty,
             ParseInt(_autoFetchBox.Text, 10, 0, 1440),

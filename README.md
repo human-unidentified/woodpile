@@ -13,7 +13,7 @@ Woodpile starts in well under a second, shows a history of 200 000 commits witho
 1. Download `Woodpile-<version>-win-x64.zip` (or `win-arm64`) from the [Releases](https://github.com/human-unidentified/woodpile/releases) page.
 2. Extract the archive to any folder and run `Woodpile.exe`.
 
-Requirements: Windows 10 or 11, and a recent [Git for Windows](https://git-scm.com/download/win) in `PATH` (or set the path in **Settings → General**). Woodpile is developed and tested with Git 2.56.
+Requirements: Windows 10 or 11, and [Git for Windows](https://git-scm.com/download/win) 2.32 or later in `PATH` (or set the path in **Settings → General**). Woodpile is developed and tested with Git 2.56.
 
 The executable is not code-signed yet. Windows SmartScreen can show a warning on the first start: select **More info → Run anyway**. Each archive has a `.sha256` file; verify the download with `Get-FileHash <zip> -Algorithm SHA256`.
 
