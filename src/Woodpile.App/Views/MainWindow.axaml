@@ -1287,9 +1287,88 @@
                                   Background="Transparent" />
 
                     <!-- Main content -->
-                    <Grid x:Name="MainContentGrid" Grid.Column="2" RowDefinitions="*,Auto,220">
+                    <Grid Grid.Column="2" RowDefinitions="Auto,*">
+                        <StackPanel Grid.Row="0">
+                            <Border
+                                    Background="{DynamicResource WpHunkBrush}"
+                                    BorderBrush="{DynamicResource WpWarnBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="4"
+                                    Padding="8"
+                                    Margin="10,8"
+                                    IsVisible="{Binding ActiveTab.HasOperationBanner}">
+                                <StackPanel Spacing="6">
+                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                        <TextBlock Text="{Binding ActiveTab.OperationBannerText}"
+                                                   FontSize="{DynamicResource UiFont12}"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource WpTextBrush}" />
+                                        <Button Grid.Column="1" Content="Abort" Click="OnOperationAbortClick" Padding="8,2" FontSize="{DynamicResource UiFont11}" MinHeight="0" Margin="0,0,6,0" />
+                                        <Button Grid.Column="2" Content="Continue" Click="OnOperationContinueClick" IsEnabled="{Binding ActiveTab.CanContinueOperation}" Padding="8,2" FontSize="{DynamicResource UiFont11}" MinHeight="0" />
+                                    </Grid>
+                                    <ListBox ItemsSource="{Binding ActiveTab.ConflictFiles}"
+                                             IsVisible="{Binding ActiveTab.HasConflicts}"
+                                             MaxHeight="110"
+                                             Background="Transparent">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ConflictFileItem">
+                                                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,2">
+                                                    <TextBlock Text="{Binding Path}" FontSize="{DynamicResource UiFont12}" VerticalAlignment="Center" Foreground="{DynamicResource WpTextBrush}" TextTrimming="CharacterEllipsis" />
+                                                    <Button Grid.Column="1" Content="VS Code" Click="OnConflictOpenEditorClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
+                                                    <Button Grid.Column="2" Content="Ours" Click="OnConflictOursClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
+                                                    <Button Grid.Column="3" Content="Theirs" Click="OnConflictTheirsClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
+                                                    <Button Grid.Column="4" Content="Resolve" Click="OnConflictResolveClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </StackPanel>
+                            </Border>
+
+                            <Border
+                                    Padding="10,6"
+                                    Background="{DynamicResource WpPaneBrush}"
+                                    BorderBrush="{DynamicResource WpBorderBrush}"
+                                    BorderThickness="0,0,0,1"
+                                    IsVisible="{Binding ActiveTab.IsHealthBannerVisible}">
+                                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                                    <TextBlock Text="{Binding ActiveTab.HealthBannerText}"
+                                               FontSize="{DynamicResource UiFont12}"
+                                               VerticalAlignment="Center"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource WpMutedBrush}" />
+                                    <Button Grid.Column="1"
+                                            Classes="outline"
+                                            Content="Optimize"
+                                            Click="OnOptimizeRepositoryClick"
+                                            IsVisible="{Binding ActiveTab.IsHealthSuggestion}"
+                                            Margin="10,0,0,0"
+                                            VerticalAlignment="Center" />
+                                    <Button Grid.Column="2"
+                                            Classes="flat"
+                                            Content="Don't suggest again"
+                                            Click="OnDismissHealthSuggestionClick"
+                                            IsVisible="{Binding ActiveTab.IsHealthSuggestion}"
+                                            Margin="6,0,0,0"
+                                            Padding="6,2"
+                                            FontSize="{DynamicResource UiFont11}"
+                                            VerticalAlignment="Center" />
+                                    <Button Grid.Column="3"
+                                            Classes="flat"
+                                            Content="Close"
+                                            Click="OnCloseHealthBannerClick"
+                                            IsVisible="{Binding !ActiveTab.IsHealthSuggestion}"
+                                            Margin="6,0,0,0"
+                                            Padding="6,2"
+                                            FontSize="{DynamicResource UiFont11}"
+                                            VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+
+                        <Grid x:Name="MainContentGrid" Grid.Row="1" RowDefinitions="*,Auto,220">
                         <Grid x:Name="HistoryGrid"
-                              RowDefinitions="Auto,Auto,Auto,Auto,*"
+                              RowDefinitions="Auto,Auto,*"
                               Background="{DynamicResource WpCardBrush}">
                             <Border Padding="10,6"
                                     BorderBrush="{DynamicResource WpBorderBrush}"
@@ -1364,82 +1443,6 @@
                             </Border>
 
                             <Border Grid.Row="1"
-                                    Background="{DynamicResource WpHunkBrush}"
-                                    BorderBrush="{DynamicResource WpWarnBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="4"
-                                    Padding="8"
-                                    Margin="10,8"
-                                    IsVisible="{Binding ActiveTab.HasOperationBanner}">
-                                <StackPanel Spacing="6">
-                                    <Grid ColumnDefinitions="*,Auto,Auto">
-                                        <TextBlock Text="{Binding ActiveTab.OperationBannerText}"
-                                                   FontSize="{DynamicResource UiFont12}"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource WpTextBrush}" />
-                                        <Button Grid.Column="1" Content="Abort" Click="OnOperationAbortClick" Padding="8,2" FontSize="{DynamicResource UiFont11}" MinHeight="0" Margin="0,0,6,0" />
-                                        <Button Grid.Column="2" Content="Continue" Click="OnOperationContinueClick" IsEnabled="{Binding ActiveTab.CanContinueOperation}" Padding="8,2" FontSize="{DynamicResource UiFont11}" MinHeight="0" />
-                                    </Grid>
-                                    <ListBox ItemsSource="{Binding ActiveTab.ConflictFiles}"
-                                             IsVisible="{Binding ActiveTab.HasConflicts}"
-                                             MaxHeight="110"
-                                             Background="Transparent">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:ConflictFileItem">
-                                                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,2">
-                                                    <TextBlock Text="{Binding Path}" FontSize="{DynamicResource UiFont12}" VerticalAlignment="Center" Foreground="{DynamicResource WpTextBrush}" TextTrimming="CharacterEllipsis" />
-                                                    <Button Grid.Column="1" Content="VS Code" Click="OnConflictOpenEditorClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
-                                                    <Button Grid.Column="2" Content="Ours" Click="OnConflictOursClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
-                                                    <Button Grid.Column="3" Content="Theirs" Click="OnConflictTheirsClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
-                                                    <Button Grid.Column="4" Content="Resolve" Click="OnConflictResolveClick" Padding="6,1" FontSize="{DynamicResource UiFont10}" MinHeight="0" Margin="4,0,0,0" />
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Grid.Row="2"
-                                    Padding="10,6"
-                                    Background="{DynamicResource WpPaneBrush}"
-                                    BorderBrush="{DynamicResource WpBorderBrush}"
-                                    BorderThickness="0,0,0,1"
-                                    IsVisible="{Binding ActiveTab.IsHealthBannerVisible}">
-                                <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-                                    <TextBlock Text="{Binding ActiveTab.HealthBannerText}"
-                                               FontSize="{DynamicResource UiFont12}"
-                                               VerticalAlignment="Center"
-                                               TextWrapping="Wrap"
-                                               Foreground="{DynamicResource WpMutedBrush}" />
-                                    <Button Grid.Column="1"
-                                            Classes="outline"
-                                            Content="Optimize"
-                                            Click="OnOptimizeRepositoryClick"
-                                            IsVisible="{Binding ActiveTab.IsHealthSuggestion}"
-                                            Margin="10,0,0,0"
-                                            VerticalAlignment="Center" />
-                                    <Button Grid.Column="2"
-                                            Classes="flat"
-                                            Content="Don't suggest again"
-                                            Click="OnDismissHealthSuggestionClick"
-                                            IsVisible="{Binding ActiveTab.IsHealthSuggestion}"
-                                            Margin="6,0,0,0"
-                                            Padding="6,2"
-                                            FontSize="{DynamicResource UiFont11}"
-                                            VerticalAlignment="Center" />
-                                    <Button Grid.Column="3"
-                                            Classes="flat"
-                                            Content="Close"
-                                            Click="OnCloseHealthBannerClick"
-                                            IsVisible="{Binding !ActiveTab.IsHealthSuggestion}"
-                                            Margin="6,0,0,0"
-                                            Padding="6,2"
-                                            FontSize="{DynamicResource UiFont11}"
-                                            VerticalAlignment="Center" />
-                                </Grid>
-                            </Border>
-
-                            <Border Grid.Row="3"
                                     Padding="0"
                                     BorderBrush="{DynamicResource WpBorderBrush}"
                                     BorderThickness="0,0,0,1">
@@ -1494,7 +1497,7 @@
                             </Border>
 
                             <ListBox x:Name="HistoryList"
-                                     Grid.Row="4"
+                                     Grid.Row="2"
                                      Classes="flat"
                                      ContextRequested="OnHistoryContextRequested"
                                      ItemsSource="{Binding ActiveTab.HistoryItems}"
@@ -1511,7 +1514,7 @@
                                     </ItemsPanelTemplate>
                                 </ListBox.ItemsPanel>
                             </ListBox>
-                            <TextBlock Grid.Row="4"
+                            <TextBlock Grid.Row="2"
                                        Text="Nothing found. Try All branches or another query."
                                        IsVisible="{Binding ActiveTab.IsHistoryEmpty}"
                                        Foreground="{DynamicResource WpMutedBrush}"
@@ -2177,6 +2180,7 @@
                                                            DiffFontSize="{Binding DiffFontSelection.Size}" />
                             </Grid>
                         </Grid>
+                    </Grid>
                     </Grid>
                     </Grid>
                 </Grid>
