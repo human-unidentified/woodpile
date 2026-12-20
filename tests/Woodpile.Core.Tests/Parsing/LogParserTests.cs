@@ -1,6 +1,7 @@
 using Woodpile.Core.Git;
 using Woodpile.Core.Model;
 using Woodpile.Core.Parsing;
+using Woodpile.Core.Search;
 using Woodpile.Core.Tests.Fixtures;
 
 namespace Woodpile.Core.Tests.Parsing;
@@ -74,13 +75,13 @@ public sealed class LogParserTests
     public async Task ReadHistoryAsync_HandlesCyrillicSubjectAndAuthor()
     {
         using var repo = new TempRepo();
-        repo.WriteFile("файл.txt", "привет");
-        repo.Commit("Первый коммит: проверка кириллицы");
+        repo.WriteFile("╤Д╨░╨╣╨╗.txt", "╨┐╤А╨╕╨▓╨╡╤В");
+        repo.Commit("╨Я╨╡╤А╨▓╤Л╨╣ ╨║╨╛╨╝╨╝╨╕╤В: ╨┐╤А╨╛╨▓╨╡╤А╨║╨░ ╨║╨╕╤А╨╕╨╗╨╗╨╕╤Ж╤Л");
 
         var commits = await ReadAllAsync(repo);
 
         var commit = Assert.Single(commits);
-        Assert.Equal("Первый коммит: проверка кириллицы", commit.Subject);
+        Assert.Equal("╨Я╨╡╤А╨▓╤Л╨╣ ╨║╨╛╨╝╨╝╨╕╤В: ╨┐╤А╨╛╨▓╨╡╤А╨║╨░ ╨║╨╕╤А╨╕╨╗╨╗╨╕╤Ж╤Л", commit.Subject);
         Assert.NotEqual(default, commit.AuthorDate);
     }
 
@@ -88,22 +89,60 @@ public sealed class LogParserTests
     public async Task ReadFileHistoryAsync_ReturnsPathsForSpacesAndCyrillicRename()
     {
         using var repo = new TempRepo();
-        repo.WriteFile("старый файл.txt", "one\ntwo\nthree\nfour\nfive\n");
+        repo.WriteFile("╤Б╤В╨░╤А╤Л╨╣ ╤Д╨░╨╣╨╗.txt", "one\ntwo\nthree\nfour\nfive\n");
         repo.Commit("Add old");
-        repo.Run("mv", "старый файл.txt", "новый файл.txt");
-        repo.WriteFile("новый файл.txt", "one\ntwo\nthree\nfour\nchanged\n");
+        repo.Run("mv", "╤Б╤В╨░╤А╤Л╨╣ ╤Д╨░╨╣╨╗.txt", "╨╜╨╛╨▓╤Л╨╣ ╤Д╨░╨╣╨╗.txt");
+        repo.WriteFile("╨╜╨╛╨▓╤Л╨╣ ╤Д╨░╨╣╨╗.txt", "one\ntwo\nthree\nfour\nchanged\n");
         repo.Commit("Rename and edit");
         var parser = new LogParser(repo.Runner);
 
         var entries = new List<FileHistoryCommit>();
-        await foreach (var entry in parser.ReadFileHistoryAsync(repo.RepoPath, "новый файл.txt"))
+        await foreach (var entry in parser.ReadFileHistoryAsync(repo.RepoPath, "╨╜╨╛╨▓╤Л╨╣ ╤Д╨░╨╣╨╗.txt"))
         {
             entries.Add(entry);
         }
 
-        Assert.Equal(["новый файл.txt", "старый файл.txt"], entries.Select(entry => entry.Path).ToArray());
+        Assert.Equal(["╨╜╨╛╨▓╤Л╨╣ ╤Д╨░╨╣╨╗.txt", "╤Б╤В╨░╤А╤Л╨╣ ╤Д╨░╨╣╨╗.txt"], entries.Select(entry => entry.Path).ToArray());
     }
 
+    [Fact]
+    public async Task ReadHistoryAsync_CommitAfter2038_LoadsAndIndexesCommit()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("future.txt", "future");
+        repo.Run("add", "-A");
+        var environment = new Dictionary<string, string>
+        {
+            ["GIT_AUTHOR_DATE"] = "@4102444800 +0000",
+            ["GIT_COMMITTER_DATE"] = "@4102444800 +0000",
+        };
+        var result = await repo.Runner.RunAsync(
+            repo.RepoPath,
+            ["commit", "--quiet", "-m", "Future commit"],
+            new GitOptions { AdditionalEnvironment = environment });
+        Assert.Equal(0, result.ExitCode);
+
+        var commits = await ReadAllAsync(repo);
+
+        var commit = Assert.Single(commits);
+        Assert.Equal("Future commit", commit.Subject);
+        Assert.Equal(new DateTimeOffset(2100, 1, 1, 0, 0, 0, TimeSpan.Zero), commit.AuthorDate);
+        var index = new HistoryIndex();
+        index.AddBatch(commits);
+        Assert.Equal(commit.Sha, index.GetSha(0));
+        Assert.Equal(commit.Sha, index.GetSha(index.IndexOfSha(commit.Sha)));
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(int.MaxValue), index.GetDate(0));
+    }
+
+    [Fact]
+    public void ParseCommit_DateBeyondDateTimeOffsetRange_ClampsToMaximum()
+    {
+        var record = $"{new string('a', 40)}\u001f\u001fAuthor\u001fauthor@example.invalid\u001f253402300800\u001fSubject";
+
+        var commit = LogParser.ParseCommit(record);
+
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.MaxValue.ToUnixTimeSeconds()), commit.AuthorDate);
+    }
     [Fact]
     public void ParseCommit_RejectsMalformedRecord()
     {

@@ -27,4 +27,15 @@ public sealed class StashParserTests
     {
         Assert.Empty(StashParser.ParseList(string.Empty));
     }
+
+    [Fact]
+    public void ParseList_TimestampBeyondDateTimeOffsetRange_ClampsToMaximum()
+    {
+        var output = "stash@{0}\u001fFuture stash\u001f253402300800\u001f1111111111111111111111111111111111111111\0";
+
+        var entries = StashParser.ParseList(output);
+
+        var entry = Assert.Single(entries);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.MaxValue.ToUnixTimeSeconds()), entry.CreatedAt);
+    }
 }

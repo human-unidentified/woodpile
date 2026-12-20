@@ -133,7 +133,7 @@ public sealed class HistoryLoader
         var dateSpan = record[(separators[2] + 1)..separators[3]];
         var subject = record[(separators[3] + 1)..];
 
-        var unixSeconds = 0;
+        var unixSeconds = 0L;
         foreach (var value in dateSpan)
         {
             if (value is < (byte)'0' or > (byte)'9')
@@ -141,10 +141,10 @@ public sealed class HistoryLoader
                 return;
             }
 
-            unixSeconds = (unixSeconds * 10) + (value - '0');
+            unixSeconds = Math.Min((unixSeconds * 10) + (value - '0'), int.MaxValue);
         }
 
-        store.Add(sha, author, unixSeconds, subject);
+        store.Add(sha, author, (int)unixSeconds, subject);
     }
 
     private static ProcessStartInfo CreateStartInfo(string repoPath, IReadOnlyList<string> arguments)

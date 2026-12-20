@@ -181,12 +181,16 @@ public sealed class LogParser
             ? []
             : parentsField.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
+        var clampedSeconds = Math.Clamp(
+            unixSeconds,
+            DateTimeOffset.MinValue.ToUnixTimeSeconds(),
+            DateTimeOffset.MaxValue.ToUnixTimeSeconds());
         return new Commit(
             sha,
             parents,
             authorName,
             authorEmail,
-            DateTimeOffset.FromUnixTimeSeconds(unixSeconds),
+            DateTimeOffset.FromUnixTimeSeconds(clampedSeconds),
             subject);
     }
 }
