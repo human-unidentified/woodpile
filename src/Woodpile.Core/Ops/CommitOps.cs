@@ -27,6 +27,9 @@ public sealed class CommitOps
         if (amend)
         {
             arguments.Add("--amend");
+            await new RewriteOps(_runner)
+                .CreateBackupAsync(repoPath, null, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         arguments.Add("-F");

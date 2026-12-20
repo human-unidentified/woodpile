@@ -231,6 +231,14 @@ public sealed class MergeOps
 
     public async Task ResetAsync(string repoPath, string sha, ResetMode mode, CancellationToken cancellationToken = default)
     {
+        await new RewriteOps(_runner)
+            .CreateBackupAsync(repoPath, null, cancellationToken)
+            .ConfigureAwait(false);
+        await ApplyResetAsync(repoPath, sha, mode, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal async Task ApplyResetAsync(string repoPath, string sha, ResetMode mode, CancellationToken cancellationToken)
+    {
         var flag = mode switch
         {
             ResetMode.Soft => "--soft",
