@@ -164,6 +164,65 @@ public sealed class DiffParserTests
     }
 
     [Fact]
+    public void Parse_CrlfContent_KeepsCarriageReturns()
+    {
+        const string patch = "diff --git a/file.txt b/file.txt\n"
+            + "--- a/file.txt\n"
+            + "+++ b/file.txt\n"
+            + "@@ -1,2 +1,2 @@\n"
+            + "-old\r\n"
+            + "+new\r\n"
+            + " context\r\n";
+
+        var file = Assert.Single(DiffParser.Parse(patch));
+
+        Assert.Equal("file.txt", file.OldPath);
+        Assert.Equal("file.txt", file.NewPath);
+        var lines = Assert.Single(file.Hunks).Lines;
+        Assert.Equal(4, lines.Count);
+        Assert.Equal("old\r", lines[1].Text);
+        Assert.Equal("new\r", lines[2].Text);
+        Assert.Equal("context\r", lines[3].Text);
+    }
+
+    [Fact]
+    public void Parse_EmbeddedCarriageReturn_DoesNotSplitLine()
+    {
+        const string patch = "diff --git a/file.txt b/file.txt\n"
+            + "--- a/file.txt\n"
+            + "+++ b/file.txt\n"
+            + "@@ -1 +1 @@\n"
+            + "-old\rstill\n"
+            + "+new\rstill\n";
+
+        var lines = Assert.Single(DiffParser.Parse(patch)).Hunks[0].Lines;
+
+        Assert.Equal(3, lines.Count);
+        Assert.Equal("old\rstill", lines[1].Text);
+        Assert.Equal("new\rstill", lines[2].Text);
+    }
+
+    [Fact]
+    public void Parse_EmptyContextLine_IsKept()
+    {
+        const string patch = "diff --git a/file.txt b/file.txt\n"
+            + "--- a/file.txt\n"
+            + "+++ b/file.txt\n"
+            + "@@ -1,3 +1,3 @@\n"
+            + " first\n"
+            + "\n"
+            + "-old\n"
+            + "+new\n";
+
+        var lines = Assert.Single(DiffParser.Parse(patch)).Hunks[0].Lines;
+
+        Assert.Equal(5, lines.Count);
+        Assert.Equal(new DiffLine(DiffLineKind.Context, 2, 2, string.Empty), lines[2]);
+        Assert.Equal(new DiffLine(DiffLineKind.Removed, 3, null, "old"), lines[3]);
+        Assert.Equal(new DiffLine(DiffLineKind.Added, null, 3, "new"), lines[4]);
+    }
+
+    [Fact]
     public void ParseNameStatus_ParsesModifiedRenamedAndAdded()
     {
         var output = string.Join('\0',

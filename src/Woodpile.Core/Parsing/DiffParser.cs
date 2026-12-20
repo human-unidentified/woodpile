@@ -198,11 +198,23 @@ public sealed class DiffParser
     {
         var files = new List<DiffFile>();
         FileBuilder? current = null;
-        var reader = new StringReader(patch);
-        string? line;
+        var start = 0;
 
-        while ((line = reader.ReadLine()) is not null)
+        while (start < patch.Length)
         {
+            var newline = patch.IndexOf('\n', start);
+            string line;
+            if (newline < 0)
+            {
+                line = patch[start..];
+                start = patch.Length;
+            }
+            else
+            {
+                line = patch[start..newline];
+                start = newline + 1;
+            }
+
             if (line.StartsWith("diff --git ", StringComparison.Ordinal))
             {
                 current?.FinishHunk();
@@ -231,6 +243,7 @@ public sealed class DiffParser
             {
                 if (line.Length == 0)
                 {
+                    current.AddContext(string.Empty);
                     continue;
                 }
 
