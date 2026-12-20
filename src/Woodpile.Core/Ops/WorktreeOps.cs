@@ -318,6 +318,7 @@ public sealed class WorktreeOps
             return new DateTimeOffset(newest.Value, TimeSpan.Zero);
         }
 
+        DateTimeOffset? commitTime = null;
         var result = await _runner.RunAsync(
             worktreePath,
             ["log", "--no-show-signature", "--encoding=UTF-8", "-1", "--format=%ct"],
@@ -326,13 +327,25 @@ public sealed class WorktreeOps
         if (result.ExitCode == 0
             && long.TryParse(result.StandardOutput.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds))
         {
-            return DateTimeOffset.FromUnixTimeSeconds(Math.Clamp(
+            commitTime = DateTimeOffset.FromUnixTimeSeconds(Math.Clamp(
                 seconds,
                 DateTimeOffset.MinValue.ToUnixTimeSeconds(),
                 DateTimeOffset.MaxValue.ToUnixTimeSeconds()));
         }
 
-        return null;
+        try
+        {
+            var createdAt = new DateTimeOffset(Directory.GetCreationTimeUtc(worktreePath), TimeSpan.Zero);
+            if (createdAt > DateTimeOffset.UnixEpoch && (commitTime is null || createdAt > commitTime.Value))
+            {
+                return createdAt;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+        }
+
+        return commitTime;
     }
 
     private static DateTime? FindNewestWriteTimeUtc(
