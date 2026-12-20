@@ -813,8 +813,11 @@
                             BorderBrush="{DynamicResource WpBorderBrush}"
                             BorderThickness="0,0,1,0">
                         <ScrollViewer x:Name="SidebarScrollViewer">
-                            <StackPanel Margin="0,8" Spacing="2">
-                                <Grid ColumnDefinitions="*,Auto" Margin="8,0,8,2">
+                            <Grid x:Name="SidebarContentGrid"
+                                  Margin="0,8"
+                                  RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                                  RowSpacing="2">
+                                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="8,0,8,2">
                                     <TextBlock Text="{Binding ActiveTab.Title}"
                                                Margin="4,0,0,0"
                                                FontSize="{DynamicResource UiFont13}"
@@ -832,11 +835,13 @@
                                     </Button>
                                 </Grid>
                                 <TextBox x:Name="SidebarFilterBox"
+                                         Grid.Row="1"
                                          Margin="8,0,8,6"
                                          FontSize="{DynamicResource UiFont12}"
                                          PlaceholderText="Filter branches, tags..."
                                          Text="{Binding ActiveTab.SidebarFilter, Mode=TwoWay}" />
-                                <Button Classes="flat"
+                                <Button Grid.Row="2"
+                                        Classes="flat"
                                         Click="OnSidebarSectionClick"
                                         Tag="WorkingCopy"
                                         HorizontalAlignment="Stretch"
@@ -858,7 +863,9 @@
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
-                                <StackPanel IsVisible="{Binding SidebarWorkingCopyExpanded}" Margin="8,0,0,4">
+                                <StackPanel Grid.Row="3"
+                                            IsVisible="{Binding SidebarWorkingCopyExpanded}"
+                                            Margin="8,0,0,4">
                                     <Button Classes="it"
                                             Classes.selected="{Binding ActiveTab.IsChangesView}"
                                             Click="OnShowChangesClick"
@@ -892,7 +899,8 @@
                                     </Button>
                                 </StackPanel>
 
-                                <Button Classes="flat"
+                                <Button Grid.Row="4"
+                                        Classes="flat"
                                         Click="OnSidebarSectionClick"
                                         Tag="Branches"
                                         HorizontalAlignment="Stretch"
@@ -919,9 +927,19 @@
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
-                                <ItemsControl IsVisible="{Binding SidebarBranchesExpanded}"
-                                              ItemsSource="{Binding ActiveTab.Branches}">
-                                    <ItemsControl.ItemTemplate>
+                                <ListBox x:Name="LocalBranchesList"
+                                         Grid.Row="5"
+                                         Classes="plain"
+                                         IsVisible="{Binding SidebarBranchesExpanded}"
+                                         ItemsSource="{Binding ActiveTab.Branches}"
+                                         Background="Transparent"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:BranchItem">
                                             <Button Classes="it"
                                                     Classes.selected="{Binding IsSelected}"
@@ -970,10 +988,11 @@
                                                 </Grid>
                                             </Button>
                                         </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
 
-                                <Button Classes="flat"
+                                <Button Grid.Row="6"
+                                        Classes="flat"
                                         Click="OnSidebarSectionClick"
                                         Tag="Worktrees"
                                         HorizontalAlignment="Stretch"
@@ -1000,7 +1019,8 @@
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
-                                <StackPanel IsVisible="{Binding SidebarWorktreesExpanded}"
+                                <StackPanel Grid.Row="7"
+                                            IsVisible="{Binding SidebarWorktreesExpanded}"
                                             Margin="8,0,0,4"
                                             Spacing="2">
                                     <ItemsControl ItemsSource="{Binding ActiveTab.Worktrees}">
@@ -1119,7 +1139,8 @@
                                             ToolTip.Tip="Remove worktree records whose folders are gone (git worktree prune)" />
                                 </StackPanel>
 
-                                <Button Classes="flat"
+                                <Button Grid.Row="8"
+                                        Classes="flat"
                                         Click="OnSidebarSectionClick"
                                         Tag="Remotes"
                                         HorizontalAlignment="Stretch"
@@ -1147,11 +1168,17 @@
                                     </Grid>
                                 </Button>
                                 <ListBox x:Name="RemoteBranchesList"
+                                         Grid.Row="9"
                                          Classes="flat"
                                          IsVisible="{Binding SidebarRemotesExpanded}"
                                          ItemsSource="{Binding ActiveTab.RemoteBranches}"
-                                         MaxHeight="320"
-                                         Background="Transparent">
+                                         Background="Transparent"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:SidebarRefItem">
                                             <Button Classes="it"
@@ -1165,7 +1192,8 @@
                                     </ListBox.ItemTemplate>
                                 </ListBox>
 
-                                <Button Classes="flat"
+                                <Button Grid.Row="10"
+                                        Classes="flat"
                                         Click="OnSidebarSectionClick"
                                         Tag="Tags"
                                         HorizontalAlignment="Stretch"
@@ -1193,11 +1221,17 @@
                                     </Grid>
                                 </Button>
                                 <ListBox x:Name="TagsList"
+                                         Grid.Row="11"
                                          Classes="flat"
                                          IsVisible="{Binding SidebarTagsExpanded}"
                                          ItemsSource="{Binding ActiveTab.Tags}"
-                                         MaxHeight="320"
-                                         Background="Transparent">
+                                         Background="Transparent"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:SidebarRefItem">
                                             <Button Classes="it"
@@ -1211,7 +1245,8 @@
                                     </ListBox.ItemTemplate>
                                 </ListBox>
 
-                                <Button Classes="flat"
+                                <Button Grid.Row="12"
+                                        Classes="flat"
                                         Click="OnSidebarSectionClick"
                                         Tag="Stash"
                                         HorizontalAlignment="Stretch"
@@ -1238,7 +1273,8 @@
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
-                                <ItemsControl IsVisible="{Binding SidebarStashExpanded}"
+                                <ItemsControl Grid.Row="13"
+                                              IsVisible="{Binding SidebarStashExpanded}"
                                               ItemsSource="{Binding ActiveTab.Stashes}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="model:StashEntry">
@@ -1255,7 +1291,8 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                <Button Classes="flat"
+                                <Button Grid.Row="14"
+                                        Classes="flat"
                                         Click="OnSidebarSectionClick"
                                         Tag="Submodules"
                                         HorizontalAlignment="Stretch"
@@ -1282,7 +1319,8 @@
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
-                                <ItemsControl IsVisible="{Binding SidebarSubmodulesExpanded}"
+                                <ItemsControl Grid.Row="15"
+                                              IsVisible="{Binding SidebarSubmodulesExpanded}"
                                               ItemsSource="{Binding ActiveTab.Submodules}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:SubmoduleItem">
@@ -1315,7 +1353,7 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                            </StackPanel>
+                            </Grid>
                         </ScrollViewer>
                     </Border>
 

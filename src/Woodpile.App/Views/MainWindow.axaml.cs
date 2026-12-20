@@ -161,6 +161,12 @@ public sealed partial class MainWindow : Window
         {
             ApplyCommandLogRow(logViewModel.IsCommandLogVisible);
         }
+        else if (e.PropertyName is nameof(MainWindowViewModel.SidebarBranchesExpanded)
+            or nameof(MainWindowViewModel.SidebarRemotesExpanded)
+            or nameof(MainWindowViewModel.SidebarTagsExpanded))
+        {
+            UpdateSidebarLayout();
+        }
     }
 
     private void UpdateWindowTitle(MainWindowViewModel viewModel)
@@ -337,6 +343,7 @@ public sealed partial class MainWindow : Window
         ApplyHistoryColumnWidths(viewModel);
         ApplyGraphColumnWidth(viewModel.ActiveTab);
         ApplyWindowPlacement(viewModel);
+        UpdateSidebarLayout();
         _pendingSidebarScrollOffset = Math.Max(0, viewModel.SidebarScrollOffset);
         _restoreSidebarScroll = _pendingSidebarScrollOffset > 0;
         _settingsApplied = true;
@@ -984,6 +991,41 @@ public sealed partial class MainWindow : Window
             case "Submodules":
                 viewModel.SidebarSubmodulesExpanded = !viewModel.SidebarSubmodulesExpanded;
                 break;
+        }
+
+        UpdateSidebarLayout();
+    }
+
+    private void UpdateSidebarLayout()
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var hasRefList = viewModel.SidebarRemotesExpanded || viewModel.SidebarTagsExpanded;
+        var hasExpandedList = viewModel.SidebarBranchesExpanded || hasRefList;
+        SidebarScrollViewer.VerticalScrollBarVisibility = hasExpandedList
+            ? ScrollBarVisibility.Disabled
+            : ScrollBarVisibility.Auto;
+        // Keep local branches compact while a remote or tag list is open so that list gets most of the height.
+        SetSidebarListRowExpanded(LocalBranchesList, viewModel.SidebarBranchesExpanded, hasRefList ? 0.25 : 1);
+        SetSidebarListRowExpanded(RemoteBranchesList, viewModel.SidebarRemotesExpanded, 1);
+        SetSidebarListRowExpanded(TagsList, viewModel.SidebarTagsExpanded, 1);
+        if (hasExpandedList && SidebarScrollViewer.Offset.Y != 0)
+        {
+            SidebarScrollViewer.Offset = new Vector(0, 0);
+        }
+    }
+
+    private void SetSidebarListRowExpanded(Control list, bool expanded, double starWeight)
+    {
+        var row = Grid.GetRow(list);
+        if (row >= 0 && row < SidebarContentGrid.RowDefinitions.Count)
+        {
+            SidebarContentGrid.RowDefinitions[row].Height = expanded
+                ? new GridLength(starWeight, GridUnitType.Star)
+                : GridLength.Auto;
         }
     }
 
