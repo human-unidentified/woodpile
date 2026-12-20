@@ -942,14 +942,13 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             Tabs.Insert(Math.Min(insertIndex, Tabs.Count), tab);
-            _ = tab.LoadHistoryAsync();
-            _ = tab.PruneOldRewriteBackupsAsync();
-            _ = RefreshTabInfoSafeAsync(tab);
+            App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
+            App.FireAndForget(tab.PruneOldRewriteBackupsAsync(), "Prune rewrite backups");
+            App.FireAndForget(RefreshTabInfoSafeAsync(tab), "Refresh tab info");
             if (!_settingsStore.IsReadOnly)
             {
                 StatusMessage = DefaultStatusMessage;
             }
-
             return tab;
         }
         catch (GitException exception)
@@ -1063,7 +1062,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 await RefreshTabInfoAsync(tab);
             }, cancellationToken);
             tab.CancelHistoryLoad();
-            _ = tab.LoadHistoryAsync();
+            App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
             StatusMessage = DefaultStatusMessage;
             return null;
         }
@@ -1088,7 +1087,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 await RefreshTabInfoAsync(tab);
             }, cancellationToken);
             tab.CancelHistoryLoad();
-            _ = tab.LoadHistoryAsync();
+            App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
             StatusMessage = DefaultStatusMessage;
             return null;
         }

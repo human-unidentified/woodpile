@@ -89,7 +89,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         _activityTimer.Tick += (_, _) => UpdateAllWorktreeActivityDisplay();
         _activityTimer.Start();
         _autoFetchTimer = new DispatcherTimer();
-        _autoFetchTimer.Tick += (_, _) => _ = AutoFetchAsync();
+        _autoFetchTimer.Tick += (_, _) => App.FireAndForget(AutoFetchAsync(), "Auto fetch");
         _sidebarFilterTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         _sidebarFilterTimer.Tick += (_, _) =>
         {
@@ -172,7 +172,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                     if ((kind & RepoChangeKind.Refs) != 0)
                     {
                         CancelHistoryLoad();
-                        _ = LoadHistoryAsync();
+                        App.FireAndForget(LoadHistoryAsync(), "Load history");
                     }
                 }
                 catch (OperationCanceledException)
@@ -438,7 +438,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     {
         if (value)
         {
-            _ = LoadAmendInfoAsync();
+            App.FireAndForget(LoadAmendInfoAsync(), "Load amend info");
         }
         else
         {
@@ -492,7 +492,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     private DiffFile? _workingDiffFile;
     private FileChangeItem? _workingChange;
 
-    partial void OnSelectedChangeChanged(FileChangeItem? value) => _ = LoadWorkingDiffAsync(value);
+    partial void OnSelectedChangeChanged(FileChangeItem? value) => App.FireAndForget(LoadWorkingDiffAsync(value), "Load working diff");
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowChangesPlaceholder))]
@@ -737,7 +737,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        _ = LoadCommitDetailsAsync(value);
+        App.FireAndForget(LoadCommitDetailsAsync(value), "Load commit details");
     }
 
     private void UpdateBranchSelection(string? sha)
@@ -754,7 +754,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
     }
 
-    partial void OnSelectedCommitFileChanged(CommitFileItem? value) => _ = LoadFileDiffAsync(value);
+    partial void OnSelectedCommitFileChanged(CommitFileItem? value) => App.FireAndForget(LoadFileDiffAsync(value), "Load file diff");
 
     public async Task LoadHistoryAsync()
     {
@@ -1060,7 +1060,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         if (!_healthChecked)
         {
             _healthChecked = true;
-            _ = CheckRepositoryHealthAsync(statusWatch.ElapsedMilliseconds);
+            App.FireAndForget(CheckRepositoryHealthAsync(statusWatch.ElapsedMilliseconds), "Repository health check");
         }
     }
 
@@ -1511,31 +1511,33 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         var cancellation = new CancellationTokenSource();
         var delayToken = cancellation.Token;
         monitor.SetDelayCancellation(cancellation);
-        _ = Task.Run(async () =>
-        {
-            try
+        App.FireAndForget(
+            Task.Run(async () =>
             {
-                if (delay > TimeSpan.Zero)
+                try
                 {
-                    await Task.Delay(delay, delayToken).ConfigureAwait(false);
+                    if (delay > TimeSpan.Zero)
+                    {
+                        await Task.Delay(delay, delayToken).ConfigureAwait(false);
+                    }
                 }
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-
-            await Dispatcher.UIThread.InvokeAsync(async () =>
-            {
-                monitor.StatusScheduled = false;
-                if (!_worktreeMonitors.TryGetValue(path, out var current) || !ReferenceEquals(current, monitor))
+                catch (OperationCanceledException)
                 {
                     return;
                 }
 
-                await RefreshWorktreeStatusAsync(path);
-            });
-        });
+                await Dispatcher.UIThread.InvokeAsync(async () =>
+                {
+                    monitor.StatusScheduled = false;
+                    if (!_worktreeMonitors.TryGetValue(path, out var current) || !ReferenceEquals(current, monitor))
+                    {
+                        return;
+                    }
+
+                    await RefreshWorktreeStatusAsync(path);
+                });
+            }),
+            "Worktree status refresh");
     }
 
     private async Task RefreshWorktreeStatusAsync(string path)
@@ -2398,7 +2400,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             }
 
             CancelHistoryLoad();
-            _ = LoadHistoryAsync();
+            App.FireAndForget(LoadHistoryAsync(), "Load history");
             return null;
         }
         catch (OperationCanceledException)
@@ -2476,19 +2478,22 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         var cancellation = new CancellationTokenSource();
         _searchCancellation = cancellation;
         var token = cancellation.Token;
-        _ = Task.Run(async () =>
-        {
-            try
+        App.FireAndForget(
+            Task.Run(async () =>
             {
-                await Task.Delay(150, token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
+                try
+                {
+                    await Task.Delay(150, token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
 
-            await Dispatcher.UIThread.InvokeAsync(() => _ = RunSearchAsync(query, generation, token));
-        });
+                await Dispatcher.UIThread.InvokeAsync(
+                    () => App.FireAndForget(RunSearchAsync(query, generation, token), "Search"));
+            }),
+            "Search delay");
     }
 
     private void ClearSearch()

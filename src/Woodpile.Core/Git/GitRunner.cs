@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
+using Woodpile.Core.Infra;
 
 namespace Woodpile.Core.Git;
 
@@ -45,7 +46,7 @@ public sealed class GitRunner
         }
 
         TryApplyPriority(process, options);
-        using var cancellationRegistration = cancellationToken.Register(() => TryKill(process));
+        using var cancellationRegistration = cancellationToken.Register(() => process.TryKill());
 
         try
         {
@@ -126,7 +127,7 @@ public sealed class GitRunner
         }
 
         TryApplyPriority(process, options);
-        using var cancellationRegistration = cancellationToken.Register(() => TryKill(process));
+        using var cancellationRegistration = cancellationToken.Register(() => process.TryKill());
         var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
         var stdinTask = WriteStandardInputAsync(process, options.StandardInput, cancellationToken);
 
@@ -161,11 +162,7 @@ public sealed class GitRunner
         }
         finally
         {
-            if (!process.HasExited)
-            {
-                TryKill(process);
-            }
-
+            process.TryKill();
             try
             {
                 await stdinTask.ConfigureAwait(false);
@@ -312,20 +309,6 @@ public sealed class GitRunner
             process.PriorityClass = priority;
         }
         catch (Exception exception) when (exception is InvalidOperationException or PlatformNotSupportedException or Win32Exception or NotSupportedException)
-        {
-        }
-    }
-
-    private static void TryKill(Process process)
-    {
-        try
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-            }
-        }
-        catch (InvalidOperationException)
         {
         }
     }

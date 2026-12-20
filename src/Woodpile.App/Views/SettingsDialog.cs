@@ -218,7 +218,7 @@ public sealed class SettingsDialog : DialogBase
         }
 
         _initializing = false;
-        _ = UpdateGitVersionAsync(initial.GitPath);
+        App.FireAndForget(UpdateGitVersionAsync(initial.GitPath), "Check git version");
     }
 
     private async Task BrowseForGitAsync()

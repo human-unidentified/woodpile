@@ -824,14 +824,14 @@ public sealed partial class MainWindow : Window
             if (!string.Equals(tab.BaseBranch, baseBranch, StringComparison.Ordinal))
             {
                 tab.BaseBranch = baseBranch;
-                _ = tab.LoadHistoryAsync();
+                App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
             }
 
             var ignoreDirtySubmodules = viewModel.GetRepositorySettings(tab.RepoPath).IgnoreDirtySubmodules;
             if (tab.IgnoreDirtySubmodules != ignoreDirtySubmodules)
             {
                 tab.IgnoreDirtySubmodules = ignoreDirtySubmodules;
-                _ = RefreshTabInfoSafeAsync(tab);
+                App.FireAndForget(RefreshTabInfoSafeAsync(tab), "Refresh tab info");
             }
         }
     }
@@ -2250,7 +2250,7 @@ public sealed partial class MainWindow : Window
         {
             await tab.RefreshInfoAsync();
             tab.CancelHistoryLoad();
-            _ = tab.LoadHistoryAsync();
+            App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
             viewModel.StatusMessage = "Refreshed";
         }
         catch (OperationCanceledException)
@@ -2387,7 +2387,7 @@ public sealed partial class MainWindow : Window
                     && viewModel.ActiveTab is { } tab
                     && current.DataContext is SubmoduleItem submodule)
                 {
-                    _ = OpenSubmoduleAsync(viewModel, tab, submodule);
+                    App.FireAndForget(OpenSubmoduleAsync(viewModel, tab, submodule), "Open submodule");
                     return;
                 }
 
@@ -2811,7 +2811,7 @@ public sealed partial class MainWindow : Window
 
                 await tab.RefreshInfoAsync();
                 tab.CancelHistoryLoad();
-                _ = tab.LoadHistoryAsync();
+                App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
                 viewModel.StatusMessage = $"Worktree labels updated: {item.Name}";
             }
             catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or ArgumentException)
@@ -2941,7 +2941,7 @@ public sealed partial class MainWindow : Window
                 {
                     await remaining.RefreshInfoAsync(token);
                     remaining.CancelHistoryLoad();
-                    _ = remaining.LoadHistoryAsync();
+                    App.FireAndForget(remaining.LoadHistoryAsync(), "Load history");
                 }
                 catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
                 {
@@ -4463,7 +4463,7 @@ public sealed partial class MainWindow : Window
                 await viewModel.OpenWorktreeTabAsync(worktreePath);
                 await tab.RefreshInfoAsync();
                 tab.CancelHistoryLoad();
-                _ = tab.LoadHistoryAsync();
+                App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
             },
             Optional: true));
 

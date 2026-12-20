@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using Woodpile.Core.Infra;
 
 namespace Woodpile.Core.Spike;
 
@@ -34,7 +35,7 @@ public sealed class HistoryLoader
                 throw new InvalidOperationException("Failed to start git.");
             }
 
-            using var cancellationRegistration = cancellationToken.Register(() => TryKill(process));
+            using var cancellationRegistration = cancellationToken.Register(() => process.TryKill());
             var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
 
             var buffer = new byte[64 * 1024];
@@ -99,7 +100,7 @@ public sealed class HistoryLoader
             throw new InvalidOperationException("Failed to start git status.");
         }
 
-        using var cancellationRegistration = cancellationToken.Register(() => TryKill(process));
+        using var cancellationRegistration = cancellationToken.Register(() => process.TryKill());
         var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.StandardOutput.BaseStream.CopyToAsync(Stream.Null, cancellationToken).ConfigureAwait(false);
         await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
@@ -192,19 +193,5 @@ public sealed class HistoryLoader
         psi.Environment["LC_ALL"] = "C";
         psi.Environment["GIT_OPTIONAL_LOCKS"] = "0";
         return psi;
-    }
-
-    private static void TryKill(Process process)
-    {
-        try
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-            }
-        }
-        catch (InvalidOperationException)
-        {
-        }
     }
 }

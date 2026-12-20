@@ -53,7 +53,6 @@ public sealed partial class App : Application
         {
             _fileLog?.Error("task", e.Exception);
             e.SetObserved();
-            ScheduleCrashDialog(e.Exception);
         };
 
         if (PlatformSettings is { } platformSettings)
@@ -80,9 +79,29 @@ public sealed partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    internal static void FireAndForget(Task task, string context)
+    {
+        _ = ObserveAsync(task, context);
+
+        static async Task ObserveAsync(Task task, string context)
+        {
+            try
+            {
+                await task.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception exception)
+            {
+                (Application.Current as App)?.LogCritical(context, exception);
+            }
+        }
+    }
+
     private void ScheduleCrashDialog(Exception exception)
     {
-        Dispatcher.UIThread.Post(() => _ = ShowCrashDialogAsync(exception));
+        Dispatcher.UIThread.Post(() => FireAndForget(ShowCrashDialogAsync(exception), "Crash dialog"));
     }
 
     private async Task ShowCrashDialogAsync(Exception exception)

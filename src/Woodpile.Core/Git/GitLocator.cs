@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using Woodpile.Core.Infra;
 
 namespace Woodpile.Core.Git;
 
@@ -73,7 +74,7 @@ public sealed class GitLocator
                 throw new GitNotFoundException($"Failed to start git at '{executablePath}'.");
             }
 
-            using var cancellationRegistration = cancellationToken.Register(() => TryKill(process));
+            using var cancellationRegistration = cancellationToken.Register(() => process.TryKill());
             var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
             var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
             await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
@@ -135,20 +136,6 @@ public sealed class GitLocator
         if (_environment.IsMacOS)
         {
             yield return "/opt/homebrew/bin/git";
-        }
-    }
-
-    private static void TryKill(Process process)
-    {
-        try
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-            }
-        }
-        catch (InvalidOperationException)
-        {
         }
     }
 }
