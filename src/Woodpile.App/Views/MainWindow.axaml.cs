@@ -35,6 +35,11 @@ public sealed partial class MainWindow : Window
     private const double HistoryRowBaseHeight = 28;
     private const double HistoryRowCompactBaseHeight = 48;
     private const double CommandLogMinHeight = 230;
+    // One sidebar list row (Button.it) is 28 px high; keep at least four rows visible.
+    private const double SidebarListRowHeight = 28;
+    private const int SidebarListMinRows = 4;
+    private const double SidebarListMinHeight = SidebarListRowHeight * SidebarListMinRows;
+    private const double SidebarWorktreesMaxHeightRatio = 0.4;
     // The Files label and one file row stay visible below the commit header.
     private const double FilesChromeHeight = 56;
     private const double BottomCommitHeaderMaxHeightRatio = 0.45;
@@ -112,6 +117,8 @@ public sealed partial class MainWindow : Window
             SaveSessionState();
         };
         SidebarScrollViewer.LayoutUpdated += (_, _) => TryRestoreSidebarScroll();
+        SidebarScrollViewer.SizeChanged += (_, _) => UpdateSidebarLayout();
+        SidebarContentGrid.LayoutUpdated += (_, _) => UpdateSidebarLayout();
         PositionChanged += (_, _) => Dispatcher.UIThread.Post(() =>
         {
             if (_placementInitialized && WindowState == WindowState.Normal)
@@ -1000,29 +1007,102 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        var sidebarHeight = SidebarScrollViewer.Bounds.Height;
+        if (sidebarHeight > 0)
+        {
+            var maxHeight = sidebarHeight * SidebarWorktreesMaxHeightRatio;
+            if (Math.Abs(SidebarWorktreesScroll.MaxHeight - maxHeight) > 0.01)
+            {
+                SidebarWorktreesScroll.MaxHeight = maxHeight;
+            }
+        }
+
         var hasRefList = viewModel.SidebarRemotesExpanded || viewModel.SidebarTagsExpanded;
         var hasExpandedList = viewModel.SidebarBranchesExpanded || hasRefList;
-        SidebarScrollViewer.VerticalScrollBarVisibility = hasExpandedList
-            ? ScrollBarVisibility.Disabled
-            : ScrollBarVisibility.Auto;
+        if (!hasExpandedList)
+        {
+            if (SidebarScrollViewer.VerticalScrollBarVisibility != ScrollBarVisibility.Auto)
+            {
+                SidebarScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            }
+
+            SetSidebarListRowExpanded(LocalBranchesList, false, 1, false);
+            SetSidebarListRowExpanded(RemoteBranchesList, false, 1, false);
+            SetSidebarListRowExpanded(TagsList, false, 1, false);
+            return;
+        }
+
+        var useOuterScroll = sidebarHeight > 0 && GetSidebarMinimumHeight(viewModel) > sidebarHeight;
+        var scrollVisibility = useOuterScroll ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        if (SidebarScrollViewer.VerticalScrollBarVisibility != scrollVisibility)
+        {
+            SidebarScrollViewer.VerticalScrollBarVisibility = scrollVisibility;
+        }
+
         // Keep local branches compact while a remote or tag list is open so that list gets most of the height.
-        SetSidebarListRowExpanded(LocalBranchesList, viewModel.SidebarBranchesExpanded, hasRefList ? 0.25 : 1);
-        SetSidebarListRowExpanded(RemoteBranchesList, viewModel.SidebarRemotesExpanded, 1);
-        SetSidebarListRowExpanded(TagsList, viewModel.SidebarTagsExpanded, 1);
-        if (hasExpandedList && SidebarScrollViewer.Offset.Y != 0)
+        SetSidebarListRowExpanded(LocalBranchesList, viewModel.SidebarBranchesExpanded, hasRefList ? 0.25 : 1, useOuterScroll);
+        SetSidebarListRowExpanded(RemoteBranchesList, viewModel.SidebarRemotesExpanded, 1, useOuterScroll);
+        SetSidebarListRowExpanded(TagsList, viewModel.SidebarTagsExpanded, 1, useOuterScroll);
+        if (!useOuterScroll && SidebarScrollViewer.Offset.Y != 0)
         {
             SidebarScrollViewer.Offset = new Vector(0, 0);
         }
     }
 
-    private void SetSidebarListRowExpanded(Control list, bool expanded, double starWeight)
+    private double GetSidebarMinimumHeight(MainWindowViewModel viewModel)
+    {
+        var rows = SidebarContentGrid.RowDefinitions;
+        var total = SidebarContentGrid.Margin.Top + SidebarContentGrid.Margin.Bottom;
+        total += SidebarContentGrid.RowSpacing * Math.Max(0, rows.Count - 1);
+        var branchesRow = Grid.GetRow(LocalBranchesList);
+        var remotesRow = Grid.GetRow(RemoteBranchesList);
+        var tagsRow = Grid.GetRow(TagsList);
+        for (var index = 0; index < rows.Count; index++)
+        {
+            var isExpandedList = (index == branchesRow && viewModel.SidebarBranchesExpanded)
+                || (index == remotesRow && viewModel.SidebarRemotesExpanded)
+                || (index == tagsRow && viewModel.SidebarTagsExpanded);
+            total += isExpandedList ? SidebarListMinHeight : rows[index].ActualHeight;
+        }
+
+        return total;
+    }
+
+    private void SetSidebarListRowExpanded(Control list, bool expanded, double starWeight, bool useOuterScroll)
     {
         var row = Grid.GetRow(list);
-        if (row >= 0 && row < SidebarContentGrid.RowDefinitions.Count)
+        if (row < 0 || row >= SidebarContentGrid.RowDefinitions.Count)
         {
-            SidebarContentGrid.RowDefinitions[row].Height = expanded
-                ? new GridLength(starWeight, GridUnitType.Star)
-                : GridLength.Auto;
+            return;
+        }
+
+        var definition = SidebarContentGrid.RowDefinitions[row];
+        if (!expanded)
+        {
+            if (!definition.Height.Equals(GridLength.Auto))
+            {
+                definition.Height = GridLength.Auto;
+            }
+
+            if (definition.MinHeight != 0)
+            {
+                definition.MinHeight = 0;
+            }
+
+            return;
+        }
+
+        if (definition.MinHeight != SidebarListMinHeight)
+        {
+            definition.MinHeight = SidebarListMinHeight;
+        }
+
+        var height = useOuterScroll
+            ? new GridLength(SidebarListMinHeight)
+            : new GridLength(starWeight, GridUnitType.Star);
+        if (!definition.Height.Equals(height))
+        {
+            definition.Height = height;
         }
     }
 
