@@ -2481,8 +2481,15 @@ public sealed partial class MainWindow : Window
     {
         await RunUiAsync(async () =>
         {
-            var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
-            if (focused is TextBox)
+            var focused = GetFocusedControl();
+            if (FindVisualAncestor<TextBox>(focused) is not null)
+            {
+                return;
+            }
+
+            if (DataContext is not MainWindowViewModel viewModel
+                || viewModel.ActiveTab is not { } tab
+                || !viewModel.CanRunCommands)
             {
                 return;
             }
@@ -2490,25 +2497,21 @@ public sealed partial class MainWindow : Window
             if (IsContextMenuKey(e))
             {
                 var menuRow = FindSidebarRow(focused);
-                if (menuRow is null
-                    || DataContext is not MainWindowViewModel menuViewModel
-                    || menuViewModel.ActiveTab is not { } menuTab)
+                if (menuRow is null)
                 {
                     return;
                 }
 
+                CancelPendingBranchClick();
                 if (menuRow.DataContext is BranchItem menuBranch && !string.IsNullOrEmpty(menuBranch.Name))
                 {
                     e.Handled = true;
-                    if (menuRow is Button menuButton)
-                    {
-                        await ShowBranchContextMenuAsync(
-                            menuButton,
-                            menuBranch,
-                            menuViewModel,
-                            menuTab,
-                            showAtPointer: false);
-                    }
+                    await ShowBranchContextMenuAsync(
+                        menuRow,
+                        menuBranch,
+                        viewModel,
+                        tab,
+                        showAtPointer: false);
                 }
                 else if (menuRow.DataContext is SidebarRefItem refItem && !string.IsNullOrEmpty(refItem.Name))
                 {
@@ -2518,7 +2521,7 @@ public sealed partial class MainWindow : Window
                         await ShowRemoteBranchContextMenuAsync(
                             menuRow,
                             refItem,
-                            menuTab,
+                            tab,
                             showAtPointer: false);
                     }
                     else if (IsWithin(menuRow, TagsList))
@@ -2527,15 +2530,15 @@ public sealed partial class MainWindow : Window
                         await ShowTagContextMenuAsync(
                             menuRow,
                             refItem,
-                            menuViewModel,
-                            menuTab,
+                            viewModel,
+                            tab,
                             showAtPointer: false);
                     }
                 }
                 else if (menuRow.DataContext is StashEntry menuStash && menuRow is Button stashButton)
                 {
                     e.Handled = true;
-                    ShowStashContextMenu(stashButton, menuStash, menuTab, showAtPointer: false);
+                    ShowStashContextMenu(stashButton, menuStash, tab, showAtPointer: false);
                 }
 
                 return;
@@ -2548,38 +2551,47 @@ public sealed partial class MainWindow : Window
 
             if (e.Key is Key.F2 or Key.Delete)
             {
-                if (FindSidebarRow(focused)?.DataContext is not BranchItem branch
-                    || string.IsNullOrEmpty(branch.Name)
-                    || DataContext is not MainWindowViewModel viewModel
-                    || viewModel.ActiveTab is not { } tab)
+                CancelPendingBranchClick();
+                var row = FindSidebarRow(focused);
+                if (row?.DataContext is BranchItem branch
+                    && !branch.IsGroup
+                    && !string.IsNullOrEmpty(branch.Name))
                 {
+                    if (e.Key == Key.F2)
+                    {
+                        e.Handled = true;
+                        await RenameBranchWithPromptAsync(tab, branch);
+                    }
+                    else if (!branch.IsCurrent)
+                    {
+                        e.Handled = true;
+                        await DeleteBranchWithConfirmationAsync(tab, branch);
+                    }
+
                     return;
                 }
 
-                if (e.Key == Key.F2)
+                if (e.Key == Key.Delete
+                    && row?.DataContext is SidebarRefItem refItem
+                    && !refItem.IsGroup
+                    && !string.IsNullOrEmpty(refItem.Name))
                 {
-                    e.Handled = true;
-                    await RenameBranchWithPromptAsync(tab, branch);
-                }
-                else if (!branch.IsCurrent)
-                {
-                    e.Handled = true;
-                    await DeleteBranchWithConfirmationAsync(tab, branch);
+                    if (IsWithin(row, RemoteBranchesList))
+                    {
+                        e.Handled = true;
+                        await DeleteRemoteBranchWithConfirmationAsync(tab, refItem.Name);
+                    }
+                    else if (IsWithin(row, TagsList))
+                    {
+                        e.Handled = true;
+                        await DeleteTagWithDialogAsync(viewModel, tab, refItem.Name);
+                    }
                 }
 
                 return;
             }
 
             if (e.Key is not (Key.Up or Key.Down or Key.Enter))
-            {
-                return;
-            }
-
-            var rows = SidebarBorder.GetVisualDescendants()
-                .OfType<Control>()
-                .Where(IsSidebarFocusRow)
-                .ToList();
-            if (rows.Count == 0)
             {
                 return;
             }
@@ -2593,13 +2605,26 @@ public sealed partial class MainWindow : Window
                 }
 
                 e.Handled = true;
-                if (current is ListBoxItem { DataContext: SidebarRefItem refItem })
+                CancelPendingBranchClick();
+                if (current is ListBoxItem { DataContext: BranchItem enterBranch }
+                    && !enterBranch.IsGroup
+                    && !string.IsNullOrWhiteSpace(enterBranch.Name))
                 {
-                    if (!refItem.IsGroup
-                        && !string.IsNullOrEmpty(refItem.Sha)
-                        && DataContext is MainWindowViewModel { ActiveTab: { } refTab })
+                    await ActivateBranchAsync(viewModel, tab, enterBranch);
+                    return;
+                }
+
+                if (current is ListBoxItem { DataContext: SidebarRefItem enterRef }
+                    && !enterRef.IsGroup
+                    && !string.IsNullOrEmpty(enterRef.Name))
+                {
+                    if (IsWithin(current, RemoteBranchesList))
                     {
-                        await refTab.SelectCommitByShaAsync(refItem.Sha);
+                        await CheckoutRemoteBranchWithPromptAsync(tab, enterRef.Name);
+                    }
+                    else if (IsWithin(current, TagsList) && !string.IsNullOrEmpty(enterRef.Sha))
+                    {
+                        await CheckoutTagDetachedAsync(tab, enterRef.Name, enterRef.Sha);
                     }
 
                     return;
@@ -2610,21 +2635,44 @@ public sealed partial class MainWindow : Window
                     return;
                 }
 
-                if (DataContext is MainWindowViewModel viewModel
-                    && viewModel.ActiveTab is { } tab
-                    && currentButton.DataContext is SubmoduleItem submodule)
+                if (currentButton.DataContext is SubmoduleItem submodule)
                 {
                     App.FireAndForget(OpenSubmoduleAsync(viewModel, tab, submodule), "Open submodule");
                     return;
                 }
 
-                var wasChangesView = DataContext is MainWindowViewModel { ActiveTab.IsChangesView: true };
+                var wasChangesView = tab.IsChangesView;
                 currentButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, currentButton));
-                if (!wasChangesView && DataContext is MainWindowViewModel { ActiveTab.IsChangesView: true })
+                if (!wasChangesView && tab.IsChangesView)
                 {
                     DispatcherTimer.RunOnce(FocusChangesList, TimeSpan.FromMilliseconds(100));
                 }
 
+                return;
+            }
+
+            CancelPendingBranchClick();
+            var delta = e.Key == Key.Down ? 1 : -1;
+            if (current is ListBoxItem currentListItem
+                && FindOwningRefList(currentListItem) is { } ownerList
+                && FindAdjacentRefListItem(ownerList, currentListItem, delta) is { } adjacentItem)
+            {
+                e.Handled = true;
+                SelectAndFocusListRow(adjacentItem, NavigationMethod.Directional);
+                if (adjacentItem.DataContext is BranchItem targetBranch
+                    && !targetBranch.IsGroup
+                    && !string.IsNullOrWhiteSpace(targetBranch.Name))
+                {
+                    await FocusBranchFromListAsync(tab, targetBranch);
+                }
+
+                return;
+            }
+
+            var rows = GetOrderedSidebarFocusRows();
+            if (rows.Count == 0)
+            {
+                e.Handled = true;
                 return;
             }
 
@@ -2634,16 +2682,17 @@ public sealed partial class MainWindow : Window
                 : (index < 0 ? rows.Count - 1 : Math.Max(index - 1, 0));
             e.Handled = true;
             var target = rows[next];
-            if (target is ListBoxItem { DataContext: SidebarRefItem targetItem })
+            if (target is ListBoxItem listItem)
             {
-                for (var parent = target.GetVisualParent(); parent is not null; parent = parent.GetVisualParent())
+                SelectAndFocusListRow(listItem, NavigationMethod.Directional);
+                if (listItem.DataContext is BranchItem targetBranch
+                    && !targetBranch.IsGroup
+                    && !string.IsNullOrWhiteSpace(targetBranch.Name))
                 {
-                    if (parent is ListBox list)
-                    {
-                        list.SelectedItem = targetItem;
-                        break;
-                    }
+                    await FocusBranchFromListAsync(tab, targetBranch);
                 }
+
+                return;
             }
 
             target.Focus(NavigationMethod.Directional);
@@ -2652,11 +2701,159 @@ public sealed partial class MainWindow : Window
     }
 
     private bool IsSidebarFocusRow(Control control) =>
-        control.IsEffectivelyVisible
+        control.Focusable
+        && control.IsEffectivelyVisible
         && control.IsEffectivelyEnabled
-        && (control is Button
+        && ((control is Button && !IsInRefList(control))
+            || (control is ListBoxItem { DataContext: BranchItem { IsGroup: false } }
+                && IsWithin(control, LocalBranchesList))
             || (control is ListBoxItem { DataContext: SidebarRefItem { IsGroup: false } }
                 && (IsWithin(control, RemoteBranchesList) || IsWithin(control, TagsList))));
+
+    private bool IsInRefList(Control control) =>
+        IsWithin(control, LocalBranchesList)
+        || IsWithin(control, RemoteBranchesList)
+        || IsWithin(control, TagsList);
+
+    private ListBox? FindOwningRefList(ListBoxItem item)
+    {
+        for (Visual? parent = item.GetVisualParent(); parent is not null; parent = parent.GetVisualParent())
+        {
+            if (parent is ListBox list
+                && (ReferenceEquals(list, LocalBranchesList)
+                    || ReferenceEquals(list, RemoteBranchesList)
+                    || ReferenceEquals(list, TagsList)))
+            {
+                return list;
+            }
+        }
+
+        return null;
+    }
+
+    private static ListBoxItem? FindAdjacentRefListItem(ListBox list, ListBoxItem current, int delta)
+    {
+        var index = list.IndexFromContainer(current);
+        if (index < 0 && current.DataContext is not null)
+        {
+            index = list.Items.IndexOf(current.DataContext);
+        }
+
+        for (var i = index + delta; i >= 0 && i < list.ItemCount; i += delta)
+        {
+            var item = list.Items[i];
+            var isFocusableItem = item is BranchItem { IsGroup: false }
+                || item is SidebarRefItem { IsGroup: false };
+            if (!isFocusableItem || item is null)
+            {
+                continue;
+            }
+
+            list.SelectedItem = item;
+            list.ScrollIntoView(item);
+            if (list.ContainerFromItem(item) is ListBoxItem container)
+            {
+                return container;
+            }
+        }
+
+        return null;
+    }
+
+    private List<Control> GetOrderedSidebarFocusRows()
+    {
+        var entries = new List<(Control Control, double Y, double X)>();
+        foreach (var control in SidebarBorder.GetVisualDescendants().OfType<Control>().Where(IsSidebarFocusRow))
+        {
+            if (control.TranslatePoint(default, SidebarContentGrid) is { } position)
+            {
+                entries.Add((control, position.Y, position.X));
+            }
+        }
+
+        return entries
+            .OrderBy(entry => entry.Y)
+            .ThenBy(entry => entry.X)
+            .Select(entry => entry.Control)
+            .ToList();
+    }
+
+    private Control? GetFocusedControl() =>
+        TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+
+    private bool IsFocusInside(Control control) =>
+        GetFocusedControl() is { } focused && IsWithin(focused, control);
+
+    private static T? FindVisualAncestor<T>(Control? control) where T : Control
+    {
+        for (Visual? visual = control; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is T match)
+            {
+                return match;
+            }
+        }
+
+        return null;
+    }
+
+    private static void SelectAndFocusListRow(ListBoxItem item, NavigationMethod method)
+    {
+        for (Visual? parent = item.GetVisualParent(); parent is not null; parent = parent.GetVisualParent())
+        {
+            if (parent is ListBox list)
+            {
+                list.SelectedItem = item.DataContext;
+                break;
+            }
+        }
+
+        item.Focus(method);
+        item.BringIntoView();
+    }
+
+    private void RestoreLocalBranchSelection(string branchName)
+    {
+        BranchItem? item = null;
+        foreach (var candidate in LocalBranchesList.Items)
+        {
+            if (candidate is BranchItem branch
+                && !branch.IsGroup
+                && string.Equals(branch.Name, branchName, StringComparison.Ordinal))
+            {
+                item = branch;
+                break;
+            }
+        }
+
+        if (item is null)
+        {
+            return;
+        }
+
+        LocalBranchesList.SelectedItem = item;
+        if (LocalBranchesList.ContainerFromItem(item) is { } container)
+        {
+            container.Focus(NavigationMethod.Directional);
+            container.BringIntoView();
+        }
+    }
+
+    private async Task FocusBranchFromListAsync(RepoTabViewModel tab, BranchItem branch)
+    {
+        var focusWasInList = IsFocusInside(LocalBranchesList);
+        await tab.FocusBranchAsync(branch.Name);
+        if (!focusWasInList)
+        {
+            return;
+        }
+
+        var focused = GetFocusedControl();
+        if (focused is null || IsWithin(focused, LocalBranchesList))
+        {
+            RestoreLocalBranchSelection(branch.Name);
+        }
+    }
 
     private static bool IsContextMenuKey(KeyEventArgs e) =>
         (e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
@@ -2708,11 +2905,6 @@ public sealed partial class MainWindow : Window
 
     private static Control? FindSidebarRow(Control? focused)
     {
-        if (focused is Button button)
-        {
-            return button;
-        }
-
         if (focused is null)
         {
             return null;
@@ -2720,14 +2912,14 @@ public sealed partial class MainWindow : Window
 
         for (Visual? visual = focused; visual is not null; visual = visual.GetVisualParent())
         {
+            if (visual is ListBoxItem { DataContext: BranchItem or SidebarRefItem } listBoxItem)
+            {
+                return listBoxItem;
+            }
+
             if (visual is Button parentButton)
             {
                 return parentButton;
-            }
-
-            if (visual is ListBoxItem { DataContext: SidebarRefItem } listBoxItem)
-            {
-                return listBoxItem;
             }
         }
 
@@ -3812,7 +4004,7 @@ public sealed partial class MainWindow : Window
     }
 
     private async Task ShowBranchContextMenuAsync(
-        Button button,
+        Control anchor,
         BranchItem branch,
         MainWindowViewModel viewModel,
         RepoTabViewModel tab,
@@ -4036,7 +4228,7 @@ public sealed partial class MainWindow : Window
             foreground: LookupBrush("WpDangerBrush"),
             gesture: new KeyGesture(Key.Delete));
 
-        flyout.ShowAt(button, showAtPointer: showAtPointer);
+        flyout.ShowAt(anchor, showAtPointer: showAtPointer);
     }
 
     private async Task RenameBranchWithPromptAsync(RepoTabViewModel tab, BranchItem branch)
@@ -5387,6 +5579,11 @@ public sealed partial class MainWindow : Window
             }
 
             e.Handled = true;
+            if (sender is Control control && FindVisualAncestor<ListBoxItem>(control) is { } listItem)
+            {
+                SelectAndFocusListRow(listItem, NavigationMethod.Pointer);
+            }
+
             await tab.SelectCommitByShaAsync(item.Sha);
         }, "Open commit");
     }
@@ -5496,20 +5693,7 @@ public sealed partial class MainWindow : Window
             flyout.Items.Add(menuItem);
         }
 
-        AddAction("Checkout (detached HEAD)", async () =>
-        {
-            var ok = await new ConfirmDialog("Checkout detached", $"Switch to detached HEAD at {tagName}?", "Checkout")
-                .ShowDialog<bool>(this);
-            if (!ok)
-            {
-                return;
-            }
-
-            await ExecuteCommandAsync(
-                tab,
-                "Checkout detached",
-                (output, token) => tab.CheckoutDetachedAsync(item.Sha, output, token));
-        });
+        AddAction("Checkout (detached HEAD)", () => CheckoutTagDetachedAsync(tab, tagName, item.Sha));
         AddAction(
             "New branch from tag...",
             () => OpenCreateBranchDialogAsync(viewModel, tab, item.Sha, $"From tag: {tagName}"));
@@ -5529,25 +5713,51 @@ public sealed partial class MainWindow : Window
             },
             isEnabled: remote is not null);
         AddAction("Copy name", () => CopyTextAsync(tagName));
-        AddAction("Delete...", async () =>
-        {
-            var result = await new DeleteTagDialog(tagName, remote).ShowDialog<DeleteTagDialogResult?>(this);
-            if (result is null)
-            {
-                return;
-            }
-
-            await ExecuteCommandAsync(
-                tab,
-                "Delete tag",
-                (output, token) => tab.DeleteTagAsync(
-                    tagName,
-                    result.DeleteOnRemote,
-                    remote ?? string.Empty,
-                    output,
-                    token));
-        });
+        AddAction("Delete...", () => DeleteTagWithDialogAsync(tab, tagName, remote));
         flyout.ShowAt(anchor, showAtPointer: showAtPointer);
+    }
+
+    private async Task CheckoutTagDetachedAsync(RepoTabViewModel tab, string tagName, string sha)
+    {
+        var ok = await new ConfirmDialog("Checkout detached", $"Switch to detached HEAD at {tagName}?", "Checkout")
+            .ShowDialog<bool>(this);
+        if (!ok)
+        {
+            return;
+        }
+
+        await ExecuteCommandAsync(
+            tab,
+            "Checkout detached",
+            (output, token) => tab.CheckoutDetachedAsync(sha, output, token));
+    }
+
+    private async Task DeleteTagWithDialogAsync(
+        MainWindowViewModel viewModel,
+        RepoTabViewModel tab,
+        string tagName)
+    {
+        var remote = await tab.ResolveRemoteAsync(viewModel.PushRemote);
+        await DeleteTagWithDialogAsync(tab, tagName, remote);
+    }
+
+    private async Task DeleteTagWithDialogAsync(RepoTabViewModel tab, string tagName, string? remote)
+    {
+        var result = await new DeleteTagDialog(tagName, remote).ShowDialog<DeleteTagDialogResult?>(this);
+        if (result is null)
+        {
+            return;
+        }
+
+        await ExecuteCommandAsync(
+            tab,
+            "Delete tag",
+            (output, token) => tab.DeleteTagAsync(
+                tagName,
+                result.DeleteOnRemote,
+                remote ?? string.Empty,
+                output,
+                token));
     }
 
     private async void OnRemoteBranchContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -5588,22 +5798,7 @@ public sealed partial class MainWindow : Window
             flyout.Items.Add(menuItem);
         }
 
-        AddAction("Checkout as local branch...", async () =>
-        {
-            var localName = await new TextPromptDialog(
-                "Checkout remote branch",
-                $"Local branch name for '{remoteBranchName}':",
-                GetShortRemoteBranchName(remoteBranchName)).ShowDialog<string?>(this);
-            if (string.IsNullOrWhiteSpace(localName))
-            {
-                return;
-            }
-
-            await ExecuteCommandAsync(
-                tab,
-                "Checkout remote branch",
-                (output, token) => tab.CheckoutRemoteAsLocalAsync(localName, remoteBranchName, output, token));
-        });
+        AddAction("Checkout as local branch...", () => CheckoutRemoteBranchWithPromptAsync(tab, remoteBranchName));
         AddAction(
             $"Merge into {currentBranch}...",
             () => ConfirmAndMergeBranchAsync(tab, remoteBranchName));
@@ -5618,30 +5813,49 @@ public sealed partial class MainWindow : Window
         AddAction("Copy name", () => CopyTextAsync(remoteBranchName));
         AddAction(
             "Delete remote branch...",
-            async () =>
-            {
-                if (!TrySplitUpstream(remoteBranchName, out var remote, out var shortName))
-                {
-                    return;
-                }
-
-                var confirm = await new ConfirmDialog(
-                    "Delete remote branch",
-                    $"Delete remote branch \"{remoteBranchName}\" from remote \"{remote}\"?",
-                    "Delete remote branch",
-                    dangerous: true).ShowDialog<bool>(this);
-                if (!confirm)
-                {
-                    return;
-                }
-
-                await ExecuteCommandAsync(
-                    tab,
-                    "Delete remote branch",
-                    (output, token) => tab.DeleteRemoteBranchAsync(remote, shortName, output, token));
-            },
+            () => DeleteRemoteBranchWithConfirmationAsync(tab, remoteBranchName),
             foreground: LookupBrush("WpDangerBrush"));
         flyout.ShowAt(anchor, showAtPointer: showAtPointer);
+    }
+
+    private async Task CheckoutRemoteBranchWithPromptAsync(RepoTabViewModel tab, string remoteBranchName)
+    {
+        var localName = await new TextPromptDialog(
+            "Checkout remote branch",
+            $"Local branch name for '{remoteBranchName}':",
+            GetShortRemoteBranchName(remoteBranchName)).ShowDialog<string?>(this);
+        if (string.IsNullOrWhiteSpace(localName))
+        {
+            return;
+        }
+
+        await ExecuteCommandAsync(
+            tab,
+            "Checkout remote branch",
+            (output, token) => tab.CheckoutRemoteAsLocalAsync(localName, remoteBranchName, output, token));
+    }
+
+    private async Task DeleteRemoteBranchWithConfirmationAsync(RepoTabViewModel tab, string remoteBranchName)
+    {
+        if (!TrySplitUpstream(remoteBranchName, out var remote, out var shortName))
+        {
+            return;
+        }
+
+        var confirm = await new ConfirmDialog(
+            "Delete remote branch",
+            $"Delete remote branch \"{remoteBranchName}\" from remote \"{remote}\"?",
+            "Delete remote branch",
+            dangerous: true).ShowDialog<bool>(this);
+        if (!confirm)
+        {
+            return;
+        }
+
+        await ExecuteCommandAsync(
+            tab,
+            "Delete remote branch",
+            (output, token) => tab.DeleteRemoteBranchAsync(remote, shortName, output, token));
     }
 
     private async void OnStashClick(object? sender, RoutedEventArgs e)
@@ -5837,14 +6051,26 @@ public sealed partial class MainWindow : Window
         }, "Open worktree");
     }
 
+    private void CancelPendingBranchClick()
+    {
+        _branchClickTimer.Stop();
+        _pendingBranchClick = null;
+        _pendingBranchTab = null;
+    }
+
     private void OnBranchClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel
             || viewModel.ActiveTab is not { } tab
-            || sender is not Button { DataContext: BranchItem branch }
+            || sender is not Button { DataContext: BranchItem branch } button
             || string.IsNullOrEmpty(branch.Name))
         {
             return;
+        }
+
+        if (FindVisualAncestor<ListBoxItem>(button) is { } listItem)
+        {
+            SelectAndFocusListRow(listItem, NavigationMethod.Pointer);
         }
 
         _pendingBranchClick = branch;
@@ -5871,7 +6097,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            await tab.FocusBranchAsync(branch.Name);
+            await FocusBranchFromListAsync(tab, branch);
         }, "Open branch");
     }
 
@@ -5879,9 +6105,7 @@ public sealed partial class MainWindow : Window
     {
         await RunUiAsync(async () =>
         {
-            _branchClickTimer.Stop();
-            _pendingBranchClick = null;
-            _pendingBranchTab = null;
+            CancelPendingBranchClick();
             if (DataContext is not MainWindowViewModel viewModel
                 || viewModel.ActiveTab is not { } tab
                 || sender is not Button { DataContext: BranchItem branch }
@@ -5891,14 +6115,19 @@ public sealed partial class MainWindow : Window
             }
 
             e.Handled = true;
-            if (branch.IsCurrent)
-            {
-                await tab.FocusBranchAsync(branch.Name);
-                return;
-            }
-
-            await ExecuteCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token));
+            await ActivateBranchAsync(viewModel, tab, branch);
         }, "Branch");
+    }
+
+    private async Task ActivateBranchAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, BranchItem branch)
+    {
+        if (branch.IsCurrent)
+        {
+            await tab.FocusBranchAsync(branch.Name);
+            return;
+        }
+
+        await ExecuteCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token));
     }
 
     private async void OnHistoryEditsClick(object? sender, RoutedEventArgs e)
