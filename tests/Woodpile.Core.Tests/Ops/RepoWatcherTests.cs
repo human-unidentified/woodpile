@@ -21,5 +21,34 @@ public sealed class RepoWatcherTests
         var completed = await Task.WhenAny(changed.Task, Task.Delay(4000));
         Assert.Same(changed.Task, completed);
         Assert.True(changed.Task.IsCompletedSuccessfully);
+        var kind = await changed.Task;
+        Assert.Equal(RepoChangeKind.Status, kind);
+    }
+
+    [Fact]
+    public async Task RefChange_IncludesRefsFlagInEvent()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base");
+        using var watcher = new RepoWatcher(repo.RepoPath, Path.Combine(repo.RepoPath, ".git"));
+        var changed = new TaskCompletionSource<RepoChangeKind>(TaskCreationOptions.RunContinuationsAsynchronously);
+        watcher.Changed += (_, kind) =>
+        {
+            if (kind.HasFlag(RepoChangeKind.Refs))
+            {
+                changed.TrySetResult(kind);
+            }
+        };
+
+        await Task.Delay(100);
+        repo.Run("branch", "topic");
+
+        var completed = await Task.WhenAny(changed.Task, Task.Delay(4000));
+        Assert.Same(changed.Task, completed);
+        Assert.True(changed.Task.IsCompletedSuccessfully);
+        var kind = await changed.Task;
+        Assert.True(kind.HasFlag(RepoChangeKind.Refs));
+        Assert.True(kind.HasFlag(RepoChangeKind.Status));
     }
 }

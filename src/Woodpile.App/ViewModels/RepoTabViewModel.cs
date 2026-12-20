@@ -50,6 +50,8 @@ public partial class RepoTabViewModel : ViewModelBase
     private readonly Dictionary<string, WorktreeMonitor> _worktreeMonitors = new(PathComparer);
     private readonly Dictionary<string, string> _branchWorktrees = new(StringComparer.Ordinal);
     private readonly IPlatformShell _platformShell;
+    private readonly object _changeGate = new();
+    private RepoChangeKind _pendingChange;
     private bool _refreshQueued;
     private bool _healthChecked;
 
@@ -120,35 +122,73 @@ public partial class RepoTabViewModel : ViewModelBase
 
     private void OnRepositoryChanged(object? sender, RepoChangeKind kind)
     {
-        if (_refreshQueued)
+        lock (_changeGate)
         {
-            return;
+            _pendingChange |= kind;
+            if (_refreshQueued)
+            {
+                return;
+            }
+
+            _refreshQueued = true;
         }
 
-        _refreshQueued = true;
-        Dispatcher.UIThread.Post(async () =>
+        Dispatcher.UIThread.Post(async () => await RunQueuedRefreshesAsync());
+    }
+
+    private async Task RunQueuedRefreshesAsync()
+    {
+        try
         {
-            try
+            while (true)
             {
-                await RefreshInfoAsync();
-                if (kind == RepoChangeKind.Refs)
+                RepoChangeKind kind;
+                lock (_changeGate)
                 {
-                    CancelHistoryLoad();
-                    _ = LoadHistoryAsync();
+                    if (_pendingChange == RepoChangeKind.None)
+                    {
+                        return;
+                    }
+
+                    kind = _pendingChange;
+                    _pendingChange = RepoChangeKind.None;
+                }
+
+                try
+                {
+                    await RefreshInfoAsync();
+                    if ((kind & RepoChangeKind.Refs) != 0)
+                    {
+                        CancelHistoryLoad();
+                        _ = LoadHistoryAsync();
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    (Avalonia.Application.Current as App)?.LogCritical("Repository watcher refresh", exception);
                 }
             }
-            catch (OperationCanceledException)
+        }
+        finally
+        {
+            bool reschedule;
+            lock (_changeGate)
             {
+                reschedule = _pendingChange != RepoChangeKind.None;
+                if (!reschedule)
+                {
+                    _refreshQueued = false;
+                }
             }
-            catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+
+            if (reschedule)
             {
-                (Avalonia.Application.Current as App)?.LogCritical("Repository watcher refresh", exception);
+                Dispatcher.UIThread.Post(async () => await RunQueuedRefreshesAsync());
             }
-            finally
-            {
-                _refreshQueued = false;
-            }
-        });
+        }
     }
 
     public void DisposeWatcher()
@@ -688,10 +728,12 @@ public partial class RepoTabViewModel : ViewModelBase
             var worktreeAgents = await ReadWorktreeAgentMapAsync(worktrees, token).ConfigureAwait(false);
             var labelsBySha = BuildRefLabels(refs, head, worktrees, RepoPath, worktreeAgents);
             var source = new HistoryItemsSource(historyIndex, head?.Sha, labelsBySha, HistoryColumns, unpushed);
+            string? selectedSha = null;
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (!token.IsCancellationRequested)
                 {
+                    selectedSha = SelectedCommit?.Sha;
                     _historySource = source;
                     _activeSearchSource = null;
                     IsSearchActive = false;
@@ -779,6 +821,15 @@ public partial class RepoTabViewModel : ViewModelBase
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     HistorySummary = source.Count == 1 ? "1 commit" : $"{source.Count:N0} commits";
+                    if (selectedSha is not null && SelectedCommit is null)
+                    {
+                        var selectedIndex = source.IndexOfSha(selectedSha);
+                        if (selectedIndex >= 0 && selectedIndex < source.Count)
+                        {
+                            SelectedCommit = source[selectedIndex] as HistoryRow;
+                        }
+                    }
+
                     if (!string.IsNullOrWhiteSpace(SearchText))
                     {
                         ScheduleSearch(SearchText);
