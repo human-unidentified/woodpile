@@ -1,108 +1,108 @@
 # Woodpile
 
-Fast, lightweight Git GUI client written in C# (.NET 10, Avalonia 12, Native AOT) — a replacement for SourceTree.
-Windows first; Linux and macOS build from the same codebase.
+A fast Git client for Windows, built for large repositories and for work with many worktrees.
 
-## Overview
+<p align="center"><img src="docs/images/woodpile-light-dark.png" alt="Woodpile main window in light and dark theme" width="900"></p>
 
-Woodpile is designed for speed and simplicity without Electron or heavy wrapper libraries:
+Woodpile starts in well under a second, shows a history of 200 000 commits without a wait, and treats worktrees as first-class items — which helps when several AI agents work in one repository at the same time. It is a native application (C#, .NET 10, Avalonia, Native AOT): no Electron, no installer, one folder.
 
-- **Native AOT**: compiles to a standalone native binary with fast startup and low memory usage.
-- **Direct Git CLI integration**: invokes `git` directly via `ProcessStartInfo.ArgumentList` with streaming stdout parsing (no shell string concatenation, no `libgit2`).
-- **Clean architecture**: UI-independent `Woodpile.Core` library separated from the Avalonia desktop frontend (`Woodpile.App`).
+> **Status:** early (0.x). The author uses it every day, but expect rough edges. Windows is the supported platform. Linux and macOS build from the same code and are not tested yet.
 
-## Features
+## Install
 
-- **Repositories & Tabs**: multiple repository tabs, recent repositories list, live file-system watcher, persisted settings, and portable mode.
-- **History & Commit Graph**: streaming commit history with commit graph, branch/remote/tag badges, unpushed commit markers, relative dates, and `Current branch` / `All branches` scope toggle.
-- **Commit Details & Diff**: commit message and body, clickable parent commits, changed file list, and virtualized read-only diff view.
-- **Working Copy & Partial Staging**: stage/unstage all, discard changes, submodule update, hunk-level stage/discard, line-level partial staging/unstaging, and commit.
-- **Branches & Remotes**: create, checkout, rename, delete, and merge branches; fetch, pull, and push; open the remote repository in the browser (`Remote` button).
-- **Merge Conflicts**: conflict banner with `Abort` / `Continue` and per-file actions (`VS Code`, `Ours`, `Theirs`, `Resolve`).
-- **Worktrees**: sidebar list with dirty counts, branch usage badges, history `wt` markers, agent/task labels, and activity status; open worktrees as grouped tabs; create worktrees with a step-by-step dialog, `.worktrees` exclude entry, submodule init, and VS Code launch; delete, lock/unlock, prune, merge, diff, open in Explorer/VS Code/terminal; CLI `Woodpile.exe status "<text>"` for agents.
-- **History Rewrite**: reword, fixup, and drop unpublished local commits with automatic backup refs, undo notification, and a history-edits backup manager.
-- **Search & File History**: toolbar search with `author:`, `msg:`, `sha:`, and `file:` prefixes, background commit-body search, cached file path index with git fallback, and a file history panel with commit diff and comparison.
-- **Settings, Fonts & Logs**: live settings dialog (git/editor/terminal, auto-fetch, theme and accent, UI and diff font picker with family/weight/size, layouts, repository and worktree defaults), daily logs with 14-day retention and credential masking, crash dialog with log opening, and command log panel.
-- **UI & Customization**: three layouts (`Bottom`, `Right`, `Off`), collapsible/resizable sidebar (`Changes` / `History`, `Branches` / `Remotes` / `Tags` with search filter and flat/tree modes), `System` / `Light` / `Dark` themes, and command progress/error dialogs.
+1. Download `Woodpile-<version>-win-x64.zip` (or `win-arm64`) from the [Releases](https://github.com/human-unidentified/woodpile/releases) page.
+2. Extract the archive to any folder and run `Woodpile.exe`.
 
-## Roadmap
+Requirements: Windows 10 or 11, and a recent [Git for Windows](https://git-scm.com/download/win) in `PATH` (or set the path in **Settings → General**). Woodpile is developed and tested with Git 2.56.
 
-Planned features and improvements:
+The executable is not code-signed yet. Windows SmartScreen can show a warning on the first start: select **More info → Run anyway**. Each archive has a `.sha256` file; verify the download with `Get-FileHash <zip> -Algorithm SHA256`.
 
-- **Additional Git Workflows**: stash, blame, cherry-pick, commit amend, toolbar merge, interactive rebase UI, pickaxe search, and Git LFS UI.
-- **Productivity & Platform Support**: command palette, repository health checks (`fsmonitor`, `untrackedCache`, `commit-graph`), CLI mode (`woodpile open`), update checks, and Linux/macOS release packages.
+To keep settings next to the program (portable mode), create an empty file `portable.flag` in the folder with `Woodpile.exe`.
 
-## Agent Worktree Status
+## What it does
 
-Inside a Woodpile worktree, agents can report their current activity to the open Woodpile window:
+| Area | Features |
+|---|---|
+| **History** | Commit graph, branch / remote / tag badges, unpushed markers, `Current branch` / `All branches`, compare two commits, file history |
+| **Search** | By message, author, hash and file path (`author:`, `msg:`, `sha:`, `file:`), with a cached path index |
+| **Changes** | Stage and unstage by file, hunk or line; discard; commit and amend; stash; submodule changes |
+| **Diff** | Inline and side-by-side, virtualized for large files |
+| **Branches and remotes** | Create, checkout, rename, delete, merge; fetch, pull, push; tags |
+| **Conflicts** | Banner with `Abort` / `Continue`; per-file `Ours` / `Theirs` / open in editor |
+| **Worktrees** | Create, open in a tab, lock, prune, delete; agent and task labels; activity status |
+| **History editing** | Reword, fixup and drop local commits, with an automatic backup ref and undo |
+| **Interface** | Repository tabs, three layouts, light and dark theme, accent color, font settings, keyboard shortcuts |
+| **Diagnostics** | Command log panel, log files with masked credentials, repository health checks |
+
+Not there yet: interactive rebase, cherry-pick, blame, syntax highlighting in diff, Git LFS UI.
+
+## Keyboard
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+T` / `Ctrl+W` | Open repository / close tab |
+| `Ctrl+Tab` | Next tab |
+| `Ctrl+F` | Search history |
+| `Ctrl+Shift+B` | Switch or create a branch |
+| `Ctrl+Enter` | Commit |
+| `Ctrl+1` / `2` / `3` | Layout: details at the bottom / on the right / off |
+| `Ctrl+B` | Pin or auto-hide the sidebar |
+| `F5` | Refresh |
+
+The full list is in **Help → Keyboard shortcuts**. On macOS use `Cmd` instead of `Ctrl`.
+
+## Worktrees and AI agents
+
+Each worktree appears in the sidebar with its branch, the number of changed files and the time of the last activity. A worktree can carry two labels: the **agent** that works in it and the **task**.
+
+An agent can report what it does. The text appears in the Woodpile window at once:
 
 ```powershell
 Woodpile.exe status "running tests"
 ```
 
-The command runs without opening a window, finds the worktree from the current folder, writes `status` and `statusAt` to `woodpile.json` in the worktree's Git directory, and exits with code `0`. Outside a Git repository it prints an error to stderr and exits with code `1`.
+The command does not open a window. It finds the worktree from the current folder, writes the text to `woodpile.json` in the Git folder of the worktree, and exits with code `0` (code `1` outside a repository).
 
-Add this paragraph to the `CLAUDE.md` or `AGENTS.md` of an agent working in Woodpile worktrees:
+Add this paragraph to the `AGENTS.md` or `CLAUDE.md` of your project:
 
-> When working inside a Woodpile worktree, report your current activity with `Woodpile.exe status "<short description>"` (for example, `Woodpile.exe status "running tests"`) when you start a major step and when you finish it. The command writes to the worktree's `woodpile.json` and updates the Woodpile UI. If `Woodpile.exe` is not on `PATH`, use its full path.
+> When you work inside a Woodpile worktree, report your current activity with `Woodpile.exe status "<short description>"` when you start a major step and when you finish it. If `Woodpile.exe` is not in `PATH`, use its full path.
 
-## Requirements
+## Where data is stored
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/)
-- `git` available in `PATH`
-- For Native AOT publishing on Windows: Visual Studio Build Tools with **Desktop development with C++** (MSVC + Windows SDK)
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| Settings | `%APPDATA%\Woodpile\settings.json` | `~/.config/Woodpile` | `~/Library/Application Support/Woodpile` |
+| Logs | `%LOCALAPPDATA%\Woodpile\logs` | `~/.local/state/Woodpile/logs` | `~/Library/Logs/Woodpile` |
+| Cache | `%LOCALAPPDATA%\Woodpile\cache` | `~/.cache/Woodpile` | `~/Library/Caches/Woodpile` |
 
-## Build and Run
+Woodpile writes nothing into your repositories except: backup refs `refs/woodpile/backup/*` before a history edit, `woodpile.json` in the Git folder of a worktree, and a `/.worktrees/` line in `.git/info/exclude` when you create a worktree in the default location.
+
+Woodpile runs your installed `git` for every operation. It has no network code of its own and sends no telemetry.
+
+## Build from source
+
+Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download), Git, and for the Native AOT build the Visual Studio Build Tools with the **Desktop development with C++** workload.
 
 ```powershell
-# Build solution (warnings are treated as errors)
-dotnet build Woodpile.sln
-
-# Run unit and integration tests
+dotnet build Woodpile.sln                   # warnings are errors
 dotnet test Woodpile.sln
-
-# Run the app in Debug mode
-dotnet run --project src/Woodpile.App
-
-# Publish Native AOT (win-x64) to .\output
-.\build.cmd
+dotnet run --project src/Woodpile.App       # debug run
+.\build.cmd                                 # Native AOT, win-x64, into .\output
 ```
-
-Other build scripts and targets:
-
-```powershell
-# Debug build to .\output
-.\build-debug.cmd
-
-# Native AOT publish for win-arm64
-dotnet publish src/Woodpile.App/Woodpile.App.csproj -c Release -r win-arm64 -o output --nologo
-```
-
-## Project Structure
 
 ```text
-Woodpile.sln
-src/
-  Woodpile.Core/        git runner, parsers, models, graph layout, operations, settings (no UI)
-  Woodpile.App/         Avalonia desktop application (Woodpile.exe)
-tests/
-  Woodpile.Core.Tests/  xUnit unit and integration tests
-docs/                   project documentation
-.github/workflows/      CI and tag-based Native AOT release workflows
-AGENTS.md               rules for AI agents working on the repository
+src/Woodpile.Core/        Git runner, parsers, models, operations, search (no UI)
+src/Woodpile.App/         Avalonia application (Woodpile.exe)
+tests/Woodpile.Core.Tests/ xUnit tests
+docs/                     Release process and notes
 ```
 
-## Data and Portable Mode
+How Woodpile talks to Git: it starts `git` with an argument list (never a shell string), reads machine-readable output (`-z`, `--porcelain`, custom `--format`) as a stream, and logs every call. There is no `libgit2`.
 
-- **Windows**: `%APPDATA%\Woodpile\settings.json`, `%LOCALAPPDATA%\Woodpile\logs`, `%LOCALAPPDATA%\Woodpile\cache`
-- **Linux**: `~/.config/Woodpile`, `~/.local/state/Woodpile/logs`, `~/.cache/Woodpile`
-- **macOS**: `~/Library/Application Support/Woodpile`, `~/Library/Logs/Woodpile`, `~/Library/Caches/Woodpile`
-- **Portable mode**: create an empty `portable.flag` file next to the executable to store settings, logs, and cache in a local `data/` folder.
+## Contributing
 
-## Documentation and License
+Changes go through pull requests; see [docs/contributing.md](docs/contributing.md) for the workflow. [AGENTS.md](AGENTS.md) has the code conventions and the build rules (they apply to people too). Release steps are in [docs/release.md](docs/release.md), the version history is in [CHANGELOG.md](CHANGELOG.md).
 
-- [CHANGELOG.md](CHANGELOG.md) — release notes and version history.
-- [docs/README.md](docs/README.md) — project documentation index.
-- [docs/contributing.md](docs/contributing.md) — how to work through branches and pull requests.
-- [AGENTS.md](AGENTS.md) — repository conventions and rules for AI agents.
-- [LICENSE](LICENSE) — MIT License.
+## License
+
+[MIT](LICENSE)
