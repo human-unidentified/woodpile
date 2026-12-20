@@ -3067,7 +3067,14 @@ public sealed partial class MainWindow : Window
 
         e.Handled = true;
         var flyout = new MenuFlyout();
-        void Add(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
+        void AddAction(string header, Func<Task> action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += async (_, _) => await action();
+            flyout.Items.Add(item);
+        }
+
+        void AddCommand(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
         {
             var item = new MenuItem { Header = header };
             item.Click += async (_, _) => await ExecuteCommandAsync(header, action);
@@ -3076,62 +3083,73 @@ public sealed partial class MainWindow : Window
 
         if (!branch.IsCurrent)
         {
-            Add("Checkout", (_, _) => viewModel.CheckoutBranchAsync(tab, branch.Name));
-            Add("Merge into current", (output, token) => tab.MergeBranchAsync(branch.Name, false, output, token));
+            AddCommand("Checkout", (_, _) => viewModel.CheckoutBranchAsync(tab, branch.Name));
+            AddCommand("Merge into current", (output, token) => tab.MergeBranchAsync(branch.Name, false, output, token));
         }
 
-        Add("Push", async (_, _) =>
-        {
-            await ShowPushDialogAsync(viewModel, tab, branch.Name);
-            return null;
-        });
-        Add("Rename...", async (output, token) =>
+        AddAction("Push", () => ShowPushDialogAsync(viewModel, tab, branch.Name));
+        AddAction("Rename...", async () =>
         {
             var newName = await new TextPromptDialog("Rename branch", $"New name for '{branch.Name}':", branch.Name)
                 .ShowDialog<string?>(this);
-            return string.IsNullOrWhiteSpace(newName) ? null : await tab.RenameBranchAsync(branch.Name, newName, output, token);
+            if (string.IsNullOrWhiteSpace(newName))
+            {
+                return;
+            }
+
+            await ExecuteCommandAsync(
+                "Rename branch",
+                (output, token) => tab.RenameBranchAsync(branch.Name, newName, output, token));
         });
-        Add("Create worktree...", async (_, _) =>
-        {
-            await OpenCreateWorktreeDialogAsync(viewModel, tab, null, branch.Name);
-            return null;
-        });
-        Add("Delete", async (output, token) =>
+        AddAction("Create worktree...", () => OpenCreateWorktreeDialogAsync(viewModel, tab, null, branch.Name));
+        AddAction("Delete", async () =>
         {
             if (branch.IsCurrent)
             {
-                return "Cannot delete the current branch.";
+                await new ErrorDialog("Delete", "Cannot delete the current branch.").ShowDialog(this);
+                return;
             }
 
-            var error = await tab.DeleteBranchAsync(branch.Name, false, output, token);
-            if (!string.IsNullOrEmpty(error) && error.Contains("not fully merged", StringComparison.OrdinalIgnoreCase))
+            var confirm = await new ConfirmDialog(
+                "Delete branch",
+                $"Delete branch \"{branch.Name}\"?",
+                "Delete branch",
+                dangerous: true).ShowDialog<bool>(this);
+            if (!confirm)
             {
-                var force = await new ConfirmDialog(
-                    "Force delete branch?",
-                    $"Branch '{branch.Name}' is not fully merged. Delete it anyway?",
-                    "Force delete",
-                    dangerous: true).ShowDialog<bool>(this);
-                if (force)
+                return;
+            }
+
+            await ExecuteCommandAsync("Delete", async (output, token) =>
+            {
+                var error = await tab.DeleteBranchAsync(branch.Name, false, output, token);
+                if (!string.IsNullOrEmpty(error) && error.Contains("not fully merged", StringComparison.OrdinalIgnoreCase))
                 {
-                    return await tab.DeleteBranchAsync(branch.Name, force: true, output, token);
+                    var force = await new ConfirmDialog(
+                        "Force delete branch?",
+                        $"Branch '{branch.Name}' is not fully merged. Delete it anyway?",
+                        "Force delete",
+                        dangerous: true).ShowDialog<bool>(this);
+                    if (force)
+                    {
+                        return await tab.DeleteBranchAsync(branch.Name, force: true, output, token);
+                    }
+
+                    return null;
                 }
 
-                return null;
-            }
-
-            return error;
+                return error;
+            });
         });
-        Add("Copy name", async (_, _) =>
+        AddAction("Copy name", async () =>
         {
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
             if (clipboard is not null)
             {
                 await clipboard.SetTextAsync(branch.Name);
             }
-
-            return null;
         });
-        flyout.ShowAt(button);
+        flyout.ShowAt(button, showAtPointer: true);
     }
 
     private void OnHistoryContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -3146,59 +3164,62 @@ public sealed partial class MainWindow : Window
 
         e.Handled = true;
         var flyout = new MenuFlyout();
-        void Add(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
+        void AddAction(string header, Func<Task> action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += async (_, _) => await action();
+            flyout.Items.Add(item);
+        }
+
+        void AddCommand(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
         {
             var item = new MenuItem { Header = header };
             item.Click += async (_, _) => await ExecuteCommandAsync(header, action);
             flyout.Items.Add(item);
         }
 
-        Add("Copy SHA", async (_, _) =>
+        AddAction("Copy SHA", async () =>
         {
             var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
             if (clipboard is not null)
             {
                 await clipboard.SetTextAsync(commit.Sha);
             }
-
-            return null;
         });
-        Add("Create branch...", async (_, _) =>
-        {
-            await OpenCreateBranchDialogAsync(viewModel, tab);
-            return null;
-        });
-        Add("Create tag...", async (_, _) =>
-        {
-            await OpenCreateTagDialogAsync(viewModel, tab, commit.Sha, commit.ShortSha, commit.Subject);
-            return null;
-        });
-        Add("Create worktree...", async (_, _) =>
-        {
-            await OpenCreateWorktreeDialogAsync(viewModel, tab, commit.Sha, null);
-            return null;
-        });
-        Add("Checkout detached", async (output, token) =>
+        AddAction("Create branch...", () => OpenCreateBranchDialogAsync(viewModel, tab));
+        AddAction("Create tag...", () => OpenCreateTagDialogAsync(viewModel, tab, commit.Sha, commit.ShortSha, commit.Subject));
+        AddAction("Create worktree...", () => OpenCreateWorktreeDialogAsync(viewModel, tab, commit.Sha, null));
+        AddAction("Checkout detached", async () =>
         {
             var ok = await new ConfirmDialog("Checkout detached", $"Switch to detached HEAD at {commit.ShortSha}?", "Checkout")
                 .ShowDialog<bool>(this);
-            return ok ? await tab.CheckoutDetachedAsync(commit.Sha, output, token) : null;
+            if (!ok)
+            {
+                return;
+            }
+
+            await ExecuteCommandAsync(
+                "Checkout detached",
+                (output, token) => tab.CheckoutDetachedAsync(commit.Sha, output, token));
         });
-        Add("Cherry-pick", (_, token) => tab.CherryPickAsync(commit.Sha, null, token));
-        Add("Revert", (_, token) => tab.RevertAsync(commit.Sha, null, token));
-        Add("Reset soft", (_, token) => tab.ResetAsync(commit.Sha, ResetMode.Soft, null, token));
-        Add("Reset mixed", (_, token) => tab.ResetAsync(commit.Sha, ResetMode.Mixed, null, token));
-        Add("Reset hard...", async (_, token) =>
+        AddCommand("Cherry-pick", (_, token) => tab.CherryPickAsync(commit.Sha, null, token));
+        AddCommand("Revert", (_, token) => tab.RevertAsync(commit.Sha, null, token));
+        AddCommand("Reset soft", (_, token) => tab.ResetAsync(commit.Sha, ResetMode.Soft, null, token));
+        AddCommand("Reset mixed", (_, token) => tab.ResetAsync(commit.Sha, ResetMode.Mixed, null, token));
+        AddAction("Reset hard...", async () =>
         {
             var ok = await new ConfirmDialog("Reset hard", $"Reset current branch and discard changes to {commit.ShortSha}?", "Reset hard", dangerous: true)
                 .ShowDialog<bool>(this);
-            return ok ? await tab.ResetAsync(commit.Sha, ResetMode.Hard, null, token) : null;
+            if (!ok)
+            {
+                return;
+            }
+
+            await ExecuteCommandAsync(
+                "Reset hard",
+                (output, token) => tab.ResetAsync(commit.Sha, ResetMode.Hard, output, token));
         });
-        Add("History edits...", async (_, _) =>
-        {
-            await OpenHistoryEditsAsync(viewModel, tab);
-            return null;
-        });
+        AddAction("History edits...", () => OpenHistoryEditsAsync(viewModel, tab));
         flyout.ShowAt(control, showAtPointer: true);
     }
 
