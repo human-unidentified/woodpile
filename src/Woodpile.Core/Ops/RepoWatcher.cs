@@ -10,8 +10,7 @@ public sealed class RepoWatcher : IDisposable
     private readonly FileSystemWatcher? _gitWatcher;
     private readonly Timer _timer;
     private readonly object _gate = new();
-    private bool _pendingRefs;
-    private bool _pendingStatus;
+    private RepoChangeKind _pending;
     private bool _disposed;
 
     public RepoWatcher(string repoPath, string gitDir)
@@ -91,7 +90,7 @@ public sealed class RepoWatcher : IDisposable
             return;
         }
 
-        Schedule(status: true, refs: false);
+        Schedule(RepoChangeKind.Status);
     }
 
     private void OnWorkingRenamed(object sender, RenamedEventArgs e)
@@ -101,7 +100,7 @@ public sealed class RepoWatcher : IDisposable
             return;
         }
 
-        Schedule(status: true, refs: false);
+        Schedule(RepoChangeKind.Status);
     }
 
     private bool IsIgnoredWorkingPath(string fullPath)
@@ -136,11 +135,11 @@ public sealed class RepoWatcher : IDisposable
 
         if (IsRefPath(e.FullPath))
         {
-            Schedule(status: true, refs: true);
+            Schedule(RepoChangeKind.Status | RepoChangeKind.Refs);
         }
         else
         {
-            Schedule(status: true, refs: false);
+            Schedule(RepoChangeKind.Status);
         }
     }
 
@@ -152,7 +151,7 @@ public sealed class RepoWatcher : IDisposable
         }
 
         var isRef = IsRefPath(e.FullPath) || IsRefPath(e.OldFullPath);
-        Schedule(status: true, refs: isRef);
+        Schedule(isRef ? RepoChangeKind.Status | RepoChangeKind.Refs : RepoChangeKind.Status);
     }
 
     private static bool IsIgnoredGitPath(string fullPath)
@@ -181,9 +180,9 @@ public sealed class RepoWatcher : IDisposable
         return normalized.Contains(separator + "refs" + separator, StringComparison.OrdinalIgnoreCase);
     }
 
-    private void OnWatcherError(object sender, ErrorEventArgs e) => Schedule(status: true, refs: true);
+    private void OnWatcherError(object sender, ErrorEventArgs e) => Schedule(RepoChangeKind.Status | RepoChangeKind.Refs);
 
-    private void Schedule(bool status, bool refs)
+    private void Schedule(RepoChangeKind kind)
     {
         lock (_gate)
         {
@@ -192,16 +191,14 @@ public sealed class RepoWatcher : IDisposable
                 return;
             }
 
-            _pendingStatus |= status;
-            _pendingRefs |= refs;
+            _pending |= kind;
             _timer.Change(300, Timeout.Infinite);
         }
     }
 
     private void OnTimer(object? state)
     {
-        bool status;
-        bool refs;
+        RepoChangeKind pending;
         lock (_gate)
         {
             if (_disposed)
@@ -209,20 +206,13 @@ public sealed class RepoWatcher : IDisposable
                 return;
             }
 
-            status = _pendingStatus;
-            refs = _pendingRefs;
-            _pendingStatus = false;
-            _pendingRefs = false;
+            pending = _pending;
+            _pending = RepoChangeKind.None;
         }
 
-        if (status)
+        if (pending != RepoChangeKind.None)
         {
-            Changed?.Invoke(this, RepoChangeKind.Status);
-        }
-
-        if (refs)
-        {
-            Changed?.Invoke(this, RepoChangeKind.Refs);
+            Changed?.Invoke(this, pending);
         }
     }
 }
