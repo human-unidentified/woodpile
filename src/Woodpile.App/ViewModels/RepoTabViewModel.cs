@@ -1255,9 +1255,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         {
             var path = NormalizePath(worktree.Path);
             var isCurrent = PathsEqual(path, RepoPath);
-            var changesCount = currentStatus.Changes.Count;
-            IReadOnlyList<FileChange> changes = currentStatus.Changes;
-            var monitor = Directory.Exists(path) ? GetOrCreateWorktreeMonitor(path) : null;
+            var pathExists = Directory.Exists(path);
+            var changesCount = pathExists ? currentStatus.Changes.Count : 0;
+            IReadOnlyList<FileChange> changes = pathExists ? currentStatus.Changes : [];
+            var monitor = pathExists ? GetOrCreateWorktreeMonitor(path) : null;
             if (!isCurrent && monitor is not null)
             {
                 if (monitor.LastChangesCount is { } cached
@@ -1311,7 +1312,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             }
 
             var metadata = new WorktreeMetadata();
-            if (Directory.Exists(path))
+            if (pathExists)
             {
                 metadata = await operations.ReadMetadataAsync(path, cancellationToken);
             }
@@ -1329,7 +1330,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             item.IsLocked = worktree.IsLocked;
             item.IsPrunable = worktree.IsPrunable;
             item.ChangesCount = changesCount;
-            item.ChangesText = FormatChangesCount(changesCount);
+            item.ChangesText = pathExists ? FormatChangesCount(changesCount) : "—";
             item.Agent = metadata.Agent.Trim();
             item.Task = metadata.Task.Trim();
             item.Status = metadata.Status.Trim();
