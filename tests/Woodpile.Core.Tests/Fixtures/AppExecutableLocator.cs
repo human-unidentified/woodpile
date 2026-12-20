@@ -21,7 +21,8 @@ internal static class AppExecutableLocator
             ? "Release"
             : "Debug";
         var fileName = OperatingSystem.IsWindows() ? "Woodpile.exe" : "Woodpile";
-        var candidate = Path.Combine(
+        var publishCandidate = Path.Combine(directory.FullName, "publish", fileName);
+        var buildCandidate = Path.Combine(
             directory.FullName,
             "src",
             "Woodpile.App",
@@ -29,13 +30,24 @@ internal static class AppExecutableLocator
             configuration,
             "net10.0",
             fileName);
-        if (!File.Exists(candidate))
+        if (string.Equals(configuration, "Release", StringComparison.OrdinalIgnoreCase)
+            && File.Exists(publishCandidate))
         {
-            throw new FileNotFoundException(
-                $"Woodpile app executable was not built at '{candidate}'. Build the solution before running tests.",
-                candidate);
+            return publishCandidate;
         }
 
-        return candidate;
+        if (File.Exists(buildCandidate))
+        {
+            return buildCandidate;
+        }
+
+        if (File.Exists(publishCandidate))
+        {
+            return publishCandidate;
+        }
+
+        throw new FileNotFoundException(
+            $"Woodpile app executable was not found at '{publishCandidate}' or '{buildCandidate}'. Publish or build the app before running tests.",
+            buildCandidate);
     }
 }
