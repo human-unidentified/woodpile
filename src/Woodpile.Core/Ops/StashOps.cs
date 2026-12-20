@@ -19,7 +19,7 @@ public sealed class StashOps
     {
         var result = await _runner.RunAsync(
             repoPath,
-            ["stash", "list", "-z", "--format=%gd%x1f%gs%x1f%at"],
+            ["stash", "list", "-z", "--format=%gd%x1f%gs%x1f%at%x1f%H"],
             new GitOptions { BackgroundRead = true },
             cancellationToken).ConfigureAwait(false);
         return StashParser.ParseList(result.StandardOutput);
@@ -69,31 +69,64 @@ public sealed class StashOps
         return DiffParser.Parse(result.StandardOutput);
     }
 
-    public Task<GitResult> ApplyAsync(
+    public async Task<GitResult> ApplyAsync(
         string repoPath,
         string stashRef,
         CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null) =>
-        RunApplyCommandAsync(repoPath, ["stash", "apply", stashRef], cancellationToken, onOutput);
+        Action<string>? onOutput = null,
+        string? expectedSha = null)
+    {
+        await VerifyStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
+        return await RunApplyCommandAsync(repoPath, ["stash", "apply", stashRef], cancellationToken, onOutput).ConfigureAwait(false);
+    }
 
-    public Task<GitResult> PopAsync(
+    public async Task<GitResult> PopAsync(
         string repoPath,
         string stashRef,
         CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null) =>
-        RunApplyCommandAsync(repoPath, ["stash", "pop", stashRef], cancellationToken, onOutput);
+        Action<string>? onOutput = null,
+        string? expectedSha = null)
+    {
+        await VerifyStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
+        return await RunApplyCommandAsync(repoPath, ["stash", "pop", stashRef], cancellationToken, onOutput).ConfigureAwait(false);
+    }
 
     public async Task DropAsync(
         string repoPath,
         string stashRef,
         CancellationToken cancellationToken = default,
-        Action<string>? onOutput = null)
+        Action<string>? onOutput = null,
+        string? expectedSha = null)
     {
+        await VerifyStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(
             repoPath,
             ["stash", "drop", stashRef],
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    private async Task VerifyStashAsync(
+        string repoPath,
+        string stashRef,
+        string? expectedSha,
+        CancellationToken cancellationToken)
+    {
+        if (expectedSha is null)
+        {
+            return;
+        }
+
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["rev-parse", "--verify", stashRef],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken).ConfigureAwait(false);
+        var actualSha = result.StandardOutput.Trim();
+        if (result.ExitCode != 0 || !string.Equals(actualSha, expectedSha, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Stash list changed. Refresh and try again.");
+        }
     }
 
     private async Task<GitResult> RunApplyCommandAsync(

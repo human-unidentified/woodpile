@@ -17,7 +17,7 @@ public sealed class StashParser
             }
 
             var fields = record.Split('\x1f');
-            if (fields.Length < 3)
+            if (fields.Length < 4)
             {
                 continue;
             }
@@ -27,7 +27,7 @@ public sealed class StashParser
             var createdAt = long.TryParse(fields[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var unixSeconds)
                 ? DateTimeOffset.FromUnixTimeSeconds(unixSeconds)
                 : DateTimeOffset.MinValue;
-            entries.Add(new StashEntry(refName, message, createdAt));
+            entries.Add(new StashEntry(refName, message, createdAt, fields[3]));
         }
 
         return entries;
