@@ -213,17 +213,68 @@ public sealed partial class MainWindow : Window
         if (_historySelectionTab is not null)
         {
             _historySelectionTab.PropertyChanged -= OnActiveTabPropertyChanged;
+            _historySelectionTab.StatusApplied -= OnActiveTabStatusApplied;
         }
 
         _historySelectionTab = tab;
         if (tab is not null)
         {
             tab.PropertyChanged += OnActiveTabPropertyChanged;
+            tab.StatusApplied += OnActiveTabStatusApplied;
             ApplyGraphColumnWidth(tab);
         }
 
         ApplyOverlayEnabledState(tab);
         Dispatcher.UIThread.Post(SyncHistorySelectionFromViewModel);
+    }
+
+    private void OnActiveTabStatusApplied()
+    {
+        if (_historySelectionTab is { } tab)
+        {
+            RestoreChangeSelection(tab);
+        }
+    }
+
+    private void RestoreChangeSelection(RepoTabViewModel tab)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || !ReferenceEquals(viewModel.ActiveTab, tab))
+        {
+            return;
+        }
+
+        _syncingChangeSelection = true;
+        try
+        {
+            StagedChangesList.UnselectAll();
+            UnstagedChangesList.UnselectAll();
+            if (tab.SelectedChange is not { } selected)
+            {
+                tab.SelectedChangeCount = 0;
+                tab.SelectedChangesAllUntracked = false;
+                return;
+            }
+
+            var list = selected.IsStaged ? StagedChangesList : UnstagedChangesList;
+            var target = list.Items
+                .OfType<FileChangeItem>()
+                .FirstOrDefault(item => string.Equals(item.Path, selected.Path, StringComparison.Ordinal));
+            if (target is not null)
+            {
+                list.SelectedItem = target;
+                tab.SelectedChangeCount = 1;
+                tab.SelectedChangesAllUntracked = target.Status == '?';
+            }
+            else
+            {
+                tab.SelectedChangeCount = 0;
+                tab.SelectedChangesAllUntracked = false;
+            }
+        }
+        finally
+        {
+            _syncingChangeSelection = false;
+        }
     }
 
     private void OnActiveTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -5463,7 +5514,8 @@ public sealed partial class MainWindow : Window
     {
         if (_syncingChangeSelection
             || sender is not ListBox list
-            || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+            || DataContext is not MainWindowViewModel { ActiveTab: { } tab }
+            || tab.IsApplyingStatus)
         {
             return;
         }
