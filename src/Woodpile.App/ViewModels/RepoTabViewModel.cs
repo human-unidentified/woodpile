@@ -216,11 +216,17 @@ public partial class RepoTabViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStagedEmpty))]
     [NotifyPropertyChangedFor(nameof(IsWorkingCopyClean))]
+    [NotifyPropertyChangedFor(nameof(HasWorkingCopyChanges))]
+    [NotifyPropertyChangedFor(nameof(ShowChangesPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(ShowChangesLists))]
     private bool _hasStagedChanges;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsUnstagedEmpty))]
     [NotifyPropertyChangedFor(nameof(IsWorkingCopyClean))]
+    [NotifyPropertyChangedFor(nameof(HasWorkingCopyChanges))]
+    [NotifyPropertyChangedFor(nameof(ShowChangesPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(ShowChangesLists))]
     private bool _hasUnstagedChanges;
 
     public bool IsStagedEmpty => !HasStagedChanges;
@@ -228,6 +234,16 @@ public partial class RepoTabViewModel : ViewModelBase
     public bool IsUnstagedEmpty => !HasUnstagedChanges;
 
     public bool IsWorkingCopyClean => !HasStagedChanges && !HasUnstagedChanges;
+
+    public bool HasWorkingCopyChanges => !IsWorkingCopyClean;
+
+    public bool ShowChangesPlaceholder => IsWorkingCopyClean && !Amend && !HasOperationBanner;
+
+    public bool ShowChangesLists => !ShowChangesPlaceholder;
+
+    public string CleanPlaceholderSubtitle => HasAhead
+        ? Ahead == 1 ? "1 commit to push." : $"{Ahead} commits to push."
+        : "The working copy is clean.";
 
     [ObservableProperty]
     private string _stagedHeader = "STAGED";
@@ -282,6 +298,8 @@ public partial class RepoTabViewModel : ViewModelBase
     private string _commitMessage = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowChangesPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(ShowChangesLists))]
     private bool _amend;
 
     [ObservableProperty]
@@ -366,6 +384,8 @@ public partial class RepoTabViewModel : ViewModelBase
     partial void OnSelectedChangeChanged(FileChangeItem? value) => _ = LoadWorkingDiffAsync(value);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowChangesPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(ShowChangesLists))]
     private bool _hasOperationBanner;
 
     [ObservableProperty]
@@ -478,6 +498,7 @@ public partial class RepoTabViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAhead))]
+    [NotifyPropertyChangedFor(nameof(CleanPlaceholderSubtitle))]
     private int _ahead;
 
     [ObservableProperty]

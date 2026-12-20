@@ -1722,32 +1722,35 @@
                           ZIndex="10"
                           IsVisible="{Binding ActiveTab.IsChangesView}"
                           Background="{DynamicResource WpCardBrush}">
-                        <Grid x:Name="ChangesGrid">
+                        <Grid RowDefinitions="Auto,*">
+                        <Border Grid.Row="0"
+                                Padding="10,8"
+                                BorderBrush="{DynamicResource WpBorderBrush}"
+                                BorderThickness="0,0,0,1">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <TextBlock Text="Changes"
+                                           FontSize="{DynamicResource UiFont13}"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding ActiveTab.RepoPath}"
+                                           Classes="muted"
+                                           FontSize="{DynamicResource UiFont12}"
+                                           Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </Border>
+                        <Grid x:Name="ChangesGrid"
+                              Grid.Row="1"
+                              IsVisible="{Binding ActiveTab.ShowChangesLists}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="380" MinWidth="260" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" MinWidth="280" />
                             </Grid.ColumnDefinitions>
-                            <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*,Auto,*">
-                                <Border Grid.Row="0"
-                                        Padding="10,8"
-                                        BorderBrush="{DynamicResource WpBorderBrush}"
-                                        BorderThickness="0,0,0,1">
-                                    <Grid ColumnDefinitions="Auto,*">
-                                        <TextBlock Text="Changes"
-                                                   FontSize="{DynamicResource UiFont13}"
-                                                   FontWeight="SemiBold"
-                                                   VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1"
-                                                   Text="{Binding ActiveTab.RepoPath}"
-                                                   Classes="muted"
-                                                   FontSize="{DynamicResource UiFont12}"
-                                                   Margin="10,0,0,0"
-                                                   VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </Grid>
-                                </Border>
-                                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="10,8,10,4">
+                            <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,*">
+                                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="10,8,10,4">
                                     <TextBlock Text="{Binding ActiveTab.StagedHeader}"
                                                Classes="sh"
                                                VerticalAlignment="Center" />
@@ -1758,7 +1761,7 @@
                                             Padding="2,8"
                                             FontSize="{DynamicResource UiFont12}" />
                                 </Grid>
-                                <Grid Grid.Row="2">
+                                <Grid Grid.Row="1">
                                     <ListBox x:Name="StagedChangesList"
                                              Classes="flat"
                                              ItemsSource="{Binding ActiveTab.StagedChanges}"
@@ -1799,7 +1802,7 @@
                                                Margin="16,4,16,8"
                                                VerticalAlignment="Top" />
                                 </Grid>
-                                <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="10,12,10,4">
+                                <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="10,12,10,4">
                                     <TextBlock Text="{Binding ActiveTab.UnstagedHeader}"
                                                Classes="sh"
                                                VerticalAlignment="Center" />
@@ -1810,7 +1813,7 @@
                                             Padding="2,8"
                                             FontSize="{DynamicResource UiFont12}" />
                                 </Grid>
-                                <Grid Grid.Row="4">
+                                <Grid Grid.Row="3">
                                     <ListBox x:Name="UnstagedChangesList"
                                              Classes="flat"
                                              ItemsSource="{Binding ActiveTab.UnstagedChanges}"
@@ -1974,6 +1977,55 @@
                                     </Grid>
                                 </Border>
                             </Grid>
+                        </Grid>
+                        <StackPanel Grid.Row="1"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="10"
+                                    IsVisible="{Binding ActiveTab.ShowChangesPlaceholder}">
+                            <Border Width="44"
+                                    Height="44"
+                                    CornerRadius="22"
+                                    Background="{DynamicResource WpAddBgBrush}"
+                                    HorizontalAlignment="Center">
+                                <controls:StrokeIcon Data="{StaticResource IconCheck}"
+                                                     Size="20"
+                                                     StrokeThickness="1.8"
+                                                     Foreground="{DynamicResource WpOkBrush}"
+                                                     HorizontalAlignment="Center"
+                                                     VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="Nothing to commit"
+                                       FontSize="{DynamicResource UiFont14}"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding ActiveTab.CleanPlaceholderSubtitle}"
+                                       Classes="muted"
+                                       FontSize="{DynamicResource UiFont12}"
+                                       HorizontalAlignment="Center" />
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="8"
+                                        HorizontalAlignment="Center"
+                                        Margin="0,4,0,0">
+                                <Button Classes="primary"
+                                        Content="Push"
+                                        Click="OnPushClick"
+                                        IsVisible="{Binding ActiveTab.HasAhead}" />
+                                <Button x:Name="OpenFolderPlaceholderButton"
+                                        Classes="outline"
+                                        Content="Open in Explorer"
+                                        Click="OnOpenExplorerClick" />
+                                <Button Classes="outline"
+                                        Content="Show history"
+                                        Click="OnShowHistoryClick" />
+                            </StackPanel>
+                            <Button Classes="flat"
+                                    Content="Amend last commit…"
+                                    Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                    FontSize="{DynamicResource UiFont12}"
+                                    Padding="4,2"
+                                    Click="OnAmendLastCommitClick" />
+                        </StackPanel>
                         </Grid>
                     </Grid>
 

@@ -72,6 +72,9 @@ public sealed partial class MainWindow : Window
         }
         DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
 
+        OpenFolderPlaceholderButton.Content = OperatingSystem.IsWindows()
+            ? "Open in Explorer"
+            : OperatingSystem.IsMacOS() ? "Open in Finder" : "Open in Files";
         ToolTip.SetTip(BranchButton, Shortcuts.Format("Switch branch or create a new one (Ctrl+Shift+B)"));
         ToolTip.SetTip(SidebarPinButton, Shortcuts.Format("Toggle sidebar pin (Ctrl+B)"));
         WorkspaceGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
@@ -3622,6 +3625,14 @@ public sealed partial class MainWindow : Window
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
             tab.IsChangesView = false;
+        }
+    }
+
+    private void OnAmendLastCommitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        {
+            tab.Amend = true;
         }
     }
 
