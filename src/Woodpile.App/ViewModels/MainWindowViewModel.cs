@@ -900,6 +900,12 @@ public partial class MainWindowViewModel : ViewModelBase
                 ? runner
                 : new GitRunner(runner.ExecutablePath, new TabGitLog(_fileLog, string.IsNullOrEmpty(tabFolder) ? fullPath : tabFolder));
             var session = await RepoSession.OpenAsync(tabRunner, fullPath, mutatingGateFactory: GetOrCreateMutatingGate);
+            var openTab = Tabs.FirstOrDefault(tab => PathsEqual(tab.RepoPath, session.RepoPath));
+            if (openTab is not null)
+            {
+                return openTab;
+            }
+
             var repository = GetRepositorySettings(GetRepositorySettingsKey(session));
             var graphWidth = repository.HistoryGraphWidth > 0
                 ? Math.Max(60, repository.HistoryGraphWidth)
