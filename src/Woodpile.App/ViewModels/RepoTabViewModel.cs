@@ -61,6 +61,13 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     private bool _refreshQueued;
     private bool _healthChecked;
     private bool _disposed;
+    private int _statusGeneration;
+    private int _refsGeneration;
+    private int _worktreesGeneration;
+    private int _submodulesGeneration;
+    private RepoStatus? _lastStatus;
+    private string? _lastRefsOutput;
+    private bool _refsLoaded;
 
     public RepoTabViewModel(RepoSession session, IPlatformShell platformShell, PathIndexBuildCoordinator pathIndexCoordinator)
     {
@@ -170,12 +177,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
                 try
                 {
-                    await RefreshInfoAsync();
-                    if ((kind & RepoChangeKind.Refs) != 0)
-                    {
-                        CancelHistoryLoad();
-                        App.FireAndForget(LoadHistoryAsync(), "Load history");
-                    }
+                    await RefreshForChangeAsync(kind);
                 }
                 catch (OperationCanceledException)
                 {
@@ -926,11 +928,63 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
     }
 
+    private async Task RefreshForChangeAsync(RepoChangeKind kind)
+    {
+        if ((kind & RepoChangeKind.Status) != 0)
+        {
+            await RefreshStatusAsync();
+        }
+
+        if ((kind & RepoChangeKind.Worktrees) != 0)
+        {
+            await RefreshWorktreesAsync();
+        }
+
+        if ((kind & RepoChangeKind.Refs) != 0)
+        {
+            await RefreshRefsAsync();
+            CancelHistoryLoad();
+            App.FireAndForget(LoadHistoryAsync(), "Load history");
+        }
+
+        if ((kind & RepoChangeKind.Submodules) != 0)
+        {
+            await RefreshSubmodulesAsync();
+        }
+    }
+
     public async Task RefreshInfoAsync(CancellationToken cancellationToken = default)
     {
+        await RefreshStatusAsync(cancellationToken);
+        await RefreshWorktreesAsync(cancellationToken);
+        await RefreshRefsAsync(cancellationToken);
+        await RefreshSubmodulesAsync(cancellationToken);
+    }
+
+    public async Task RefreshStatusAsync(CancellationToken cancellationToken = default)
+    {
+        var generation = ++_statusGeneration;
         var statusWatch = Stopwatch.StartNew();
         var status = await Session.ReadStatusAsync(cancellationToken, IgnoreDirtySubmodules);
         statusWatch.Stop();
+        if (generation != _statusGeneration)
+        {
+            return;
+        }
+
+        _lastStatus = status;
+        ApplyStatus(status);
+        UpdateCurrentWorktreeStatus(status);
+        UpdateRewriteState();
+        if (!_healthChecked)
+        {
+            _healthChecked = true;
+            App.FireAndForget(CheckRepositoryHealthAsync(statusWatch.ElapsedMilliseconds), "Repository health check");
+        }
+    }
+
+    private void ApplyStatus(RepoStatus status)
+    {
         BranchName = status.Branch ?? "detached HEAD";
         Upstream = status.Upstream ?? string.Empty;
         Ahead = status.Ahead;
@@ -986,21 +1040,137 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             _ => HasConflicts ? $"Conflicts: {ConflictFiles.Count}" : string.Empty,
         };
 
-        var worktrees = await TryReadWorktreesAsync(cancellationToken);
-        await UpdateWorktreeItemsAsync(worktrees, status, cancellationToken);
-        UpdateBranchWorktreeMap(worktrees);
+        UpdateCurrentBranchInBranches(status);
+    }
 
-        var refs = await Session.ReadRefsAsync(cancellationToken);
+    private void UpdateCurrentBranchInBranches(RepoStatus status)
+    {
+        if (!_refsLoaded)
+        {
+            return;
+        }
+
+        var changed = false;
+        for (var i = 0; i < _allBranches.Count; i++)
+        {
+            var branch = _allBranches[i];
+            var isCurrent = status.Branch is not null
+                && string.Equals(branch.Name, status.Branch, StringComparison.Ordinal);
+            var updated = branch;
+            if (updated.IsCurrent != isCurrent)
+            {
+                updated = updated with { IsCurrent = isCurrent };
+            }
+
+            if (isCurrent
+                && (updated.Ahead != status.Ahead
+                    || updated.Behind != status.Behind
+                    || !string.Equals(updated.Upstream, status.Upstream, StringComparison.Ordinal)))
+            {
+                updated = updated with
+                {
+                    Upstream = status.Upstream,
+                    Ahead = status.Ahead,
+                    Behind = status.Behind,
+                };
+            }
+
+            if (!Equals(updated, branch))
+            {
+                _allBranches[i] = updated;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            ApplySidebarFilter();
+        }
+    }
+
+    private void UpdateCurrentWorktreeStatus(RepoStatus status)
+    {
+        var path = NormalizePath(RepoPath);
+        if (!_worktreeItemsByPath.TryGetValue(path, out var item))
+        {
+            return;
+        }
+
+        var changesCount = status.Changes.Count;
+        item.ChangesCount = changesCount;
+        item.ChangesText = FormatChangesCount(changesCount);
+        if (_worktreeMonitors.TryGetValue(path, out var monitor))
+        {
+            monitor.LastChangesCount = changesCount;
+            monitor.LastStatusUtc = DateTime.UtcNow;
+        }
+    }
+
+    public async Task RefreshWorktreesAsync(CancellationToken cancellationToken = default)
+    {
+        var generation = ++_worktreesGeneration;
+        var worktrees = await TryReadWorktreesAsync(cancellationToken);
+        if (generation != _worktreesGeneration)
+        {
+            return;
+        }
+
+        var status = _lastStatus;
+        if (status is null)
+        {
+            status = await Session.ReadStatusAsync(cancellationToken, IgnoreDirtySubmodules);
+            if (generation != _worktreesGeneration)
+            {
+                return;
+            }
+        }
+
+        await UpdateWorktreeItemsAsync(worktrees, _lastStatus ?? status, generation, cancellationToken);
+        if (generation != _worktreesGeneration)
+        {
+            return;
+        }
+
+        if (UpdateBranchWorktreeMap(worktrees) && _refsLoaded)
+        {
+            ApplySidebarFilter();
+        }
+    }
+
+    public async Task RefreshRefsAsync(CancellationToken cancellationToken = default)
+    {
+        var generation = ++_refsGeneration;
+        var snapshot = await Session.ReadRefsSnapshotAsync(cancellationToken);
+        if (generation != _refsGeneration)
+        {
+            return;
+        }
+
+        if (!_refsLoaded || !string.Equals(snapshot.RawOutput, _lastRefsOutput, StringComparison.Ordinal))
+        {
+            _lastRefsOutput = snapshot.RawOutput;
+            _refsLoaded = true;
+            BuildRefLists(snapshot.Refs);
+            ApplySidebarFilter();
+        }
+
+        await RefreshStashesAsync(generation, cancellationToken);
+    }
+
+    private void BuildRefLists(IReadOnlyList<RefInfo> refs)
+    {
         _allBranches.Clear();
         _allRemoteRefs.Clear();
         _allTags.Clear();
+        var currentBranch = _lastStatus?.Branch;
         foreach (var reference in refs)
         {
             if (reference.Kind == RefKind.LocalBranch)
             {
                 _allBranches.Add(new BranchItem(
                     reference.Name,
-                    reference.IsCurrent || string.Equals(reference.Name, status.Branch, StringComparison.Ordinal),
+                    reference.IsCurrent
+                        || (currentBranch is not null && string.Equals(reference.Name, currentBranch, StringComparison.Ordinal)),
                     Sha: reference.TargetSha,
                     Upstream: reference.Upstream,
                     Ahead: reference.Ahead,
@@ -1019,11 +1189,18 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         _allBranches.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         _allRemoteRefs.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         _allTags.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-        ApplySidebarFilter();
+    }
 
+    private async Task RefreshStashesAsync(int generation, CancellationToken cancellationToken)
+    {
         try
         {
             var stashes = await new StashOps(Session.Runner).ListAsync(RepoPath, cancellationToken);
+            if (generation != _refsGeneration)
+            {
+                return;
+            }
+
             Stashes.Clear();
             foreach (var stash in stashes)
             {
@@ -1035,14 +1212,28 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
         catch (GitException)
         {
+            if (generation != _refsGeneration)
+            {
+                return;
+            }
+
             Stashes.Clear();
             StashHeader = "STASH";
             StashCount = 0;
         }
+    }
 
+    private async Task RefreshSubmodulesAsync(CancellationToken cancellationToken = default)
+    {
+        var generation = ++_submodulesGeneration;
         try
         {
             var submodules = await Session.ReadSubmodulesAsync(cancellationToken);
+            if (generation != _submodulesGeneration)
+            {
+                return;
+            }
+
             Submodules.Clear();
             foreach (var submodule in submodules)
             {
@@ -1056,14 +1247,12 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
         catch (GitException)
         {
-            HasSubmoduleChanges = false;
-        }
+            if (generation != _submodulesGeneration)
+            {
+                return;
+            }
 
-        UpdateRewriteState();
-        if (!_healthChecked)
-        {
-            _healthChecked = true;
-            App.FireAndForget(CheckRepositoryHealthAsync(statusWatch.ElapsedMilliseconds), "Repository health check");
+            HasSubmoduleChanges = false;
         }
     }
 
@@ -1236,8 +1425,14 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     private async Task UpdateWorktreeItemsAsync(
         IReadOnlyList<WorktreeInfo> worktrees,
         RepoStatus currentStatus,
+        int generation,
         CancellationToken cancellationToken)
     {
+        if (generation != _worktreesGeneration)
+        {
+            return;
+        }
+
         var linkedWorktrees = worktrees.Where(worktree => !worktree.IsMain).ToList();
         var desiredPaths = linkedWorktrees.Select(worktree => NormalizePath(worktree.Path)).ToHashSet(PathComparer);
         foreach (var path in _worktreeMonitors.Keys.Where(path => !desiredPaths.Contains(path)).ToList())
@@ -1258,8 +1453,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             var path = NormalizePath(worktree.Path);
             var isCurrent = PathsEqual(path, RepoPath);
             var pathExists = Directory.Exists(path);
-            var changesCount = pathExists ? currentStatus.Changes.Count : 0;
-            IReadOnlyList<FileChange> changes = pathExists ? currentStatus.Changes : [];
+            var effectiveStatus = isCurrent ? _lastStatus ?? currentStatus : currentStatus;
+            var changesCount = pathExists ? effectiveStatus.Changes.Count : 0;
+            IReadOnlyList<FileChange> changes = pathExists ? effectiveStatus.Changes : [];
             var monitor = pathExists ? GetOrCreateWorktreeMonitor(path) : null;
             if (!isCurrent && monitor is not null)
             {
@@ -1275,6 +1471,11 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                     {
                         var status = await operations
                             .ReadStatusAsync(path, cancellationToken);
+                        if (generation != _worktreesGeneration)
+                        {
+                            return;
+                        }
+
                         changesCount = status.Changes.Count;
                         changes = status.Changes;
                         monitor.LastChangesCount = changesCount;
@@ -1302,7 +1503,13 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             {
                 try
                 {
-                    monitor.LastActivity = await operations.GetInitialActivityAsync(path, changes, cancellationToken);
+                    var lastActivity = await operations.GetInitialActivityAsync(path, changes, cancellationToken);
+                    if (generation != _worktreesGeneration)
+                    {
+                        return;
+                    }
+
+                    monitor.LastActivity = lastActivity;
                 }
                 catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or OperationCanceledException)
                 {
@@ -1317,6 +1524,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             if (pathExists)
             {
                 metadata = await operations.ReadMetadataAsync(path, cancellationToken);
+                if (generation != _worktreesGeneration)
+                {
+                    return;
+                }
             }
 
             if (!_worktreeItemsByPath.TryGetValue(path, out var item))
@@ -1337,6 +1548,11 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             item.Task = metadata.Task.Trim();
             item.Status = metadata.Status.Trim();
             desiredItems.Add(item);
+        }
+
+        if (generation != _worktreesGeneration)
+        {
+            return;
         }
 
         for (var i = Worktrees.Count - 1; i >= 0; i--)
@@ -1573,8 +1789,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private void UpdateBranchWorktreeMap(IReadOnlyList<WorktreeInfo> worktrees)
+    private bool UpdateBranchWorktreeMap(IReadOnlyList<WorktreeInfo> worktrees)
     {
+        var previous = new Dictionary<string, string>(_branchWorktrees, StringComparer.Ordinal);
         _branchWorktrees.Clear();
         foreach (var worktree in worktrees)
         {
@@ -1585,6 +1802,21 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 _branchWorktrees[worktree.Branch] = worktree.Path;
             }
         }
+
+        if (previous.Count != _branchWorktrees.Count)
+        {
+            return true;
+        }
+
+        foreach (var (branch, path) in previous)
+        {
+            if (!_branchWorktrees.TryGetValue(branch, out var current) || !string.Equals(current, path, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string FormatWorktreeBranch(WorktreeInfo worktree)

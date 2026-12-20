@@ -46,6 +46,25 @@ public sealed class RefParserTests
     }
 
     [Fact]
+    public async Task ReadRefsSnapshotAsync_ReturnsRawOutputAndParsedRefs()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base commit");
+        repo.Branch("topic");
+        repo.Run("tag", "v1.0");
+
+        var parser = new RefParser(repo.Runner);
+        var snapshot = await parser.ReadRefsSnapshotAsync(repo.RepoPath);
+
+        Assert.Contains("refs/heads/main", snapshot.RawOutput);
+        Assert.Contains("refs/heads/topic", snapshot.RawOutput);
+        Assert.Contains("refs/tags/v1.0", snapshot.RawOutput);
+        Assert.Equal(RefParser.ParseRefs(snapshot.RawOutput), snapshot.Refs);
+        Assert.Equal(await parser.ReadRefsAsync(repo.RepoPath), snapshot.Refs);
+    }
+
+    [Fact]
     public async Task ReadHeadAsync_DetachedHead_ReportsDetachedWithSha()
     {
         using var repo = new TempRepo();

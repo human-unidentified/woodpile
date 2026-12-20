@@ -6,6 +6,7 @@ public sealed class RepoWatcher : IDisposable
 {
     private readonly string _repoPath;
     private readonly string _gitDir;
+    private readonly string _worktreesRoot;
     private readonly FileSystemWatcher? _workingWatcher;
     private readonly FileSystemWatcher? _gitWatcher;
     private readonly FileSystemWatcher? _commonWatcher;
@@ -21,14 +22,17 @@ public sealed class RepoWatcher : IDisposable
 
         _workingWatcher = TryCreateWatcher(_repoPath);
         _gitWatcher = TryCreateWatcher(_gitDir);
+        var resolvedCommonDir = _gitDir;
         if (!string.IsNullOrWhiteSpace(commonDir))
         {
-            var resolvedCommonDir = Path.GetFullPath(commonDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            resolvedCommonDir = Path.GetFullPath(commonDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             if (!string.Equals(resolvedCommonDir, _gitDir, StringComparison.OrdinalIgnoreCase))
             {
                 _commonWatcher = TryCreateWatcher(resolvedCommonDir);
             }
         }
+
+        _worktreesRoot = Path.Combine(resolvedCommonDir, "worktrees");
         if (_workingWatcher is not null)
         {
             _workingWatcher.Changed += OnWorkingChanged;
@@ -153,7 +157,11 @@ public sealed class RepoWatcher : IDisposable
             return;
         }
 
-        if (IsRefPath(e.FullPath))
+        if (IsWorktreesPath(e.FullPath))
+        {
+            Schedule(RepoChangeKind.Status | RepoChangeKind.Worktrees);
+        }
+        else if (IsRefPath(e.FullPath))
         {
             Schedule(RepoChangeKind.Status | RepoChangeKind.Refs);
         }
@@ -170,8 +178,21 @@ public sealed class RepoWatcher : IDisposable
             return;
         }
 
+        if (IsWorktreesPath(e.FullPath) || IsWorktreesPath(e.OldFullPath))
+        {
+            Schedule(RepoChangeKind.Status | RepoChangeKind.Worktrees);
+            return;
+        }
+
         var isRef = IsRefPath(e.FullPath) || IsRefPath(e.OldFullPath);
         Schedule(isRef ? RepoChangeKind.Status | RepoChangeKind.Refs : RepoChangeKind.Status);
+    }
+
+    private bool IsWorktreesPath(string fullPath)
+    {
+        var normalized = Path.GetFullPath(fullPath);
+        return string.Equals(normalized, _worktreesRoot, StringComparison.OrdinalIgnoreCase)
+            || normalized.StartsWith(_worktreesRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsIgnoredGitPath(string fullPath)

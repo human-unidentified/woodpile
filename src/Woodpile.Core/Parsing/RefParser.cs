@@ -18,6 +18,11 @@ public sealed class RefParser
 
     public async Task<IReadOnlyList<RefInfo>> ReadRefsAsync(
         string repoPath,
+        CancellationToken cancellationToken = default) =>
+        (await ReadRefsSnapshotAsync(repoPath, cancellationToken).ConfigureAwait(false)).Refs;
+
+    public async Task<RefSnapshot> ReadRefsSnapshotAsync(
+        string repoPath,
         CancellationToken cancellationToken = default)
     {
         var result = await _runner.RunAsync(
@@ -26,7 +31,7 @@ public sealed class RefParser
             new GitOptions { BackgroundRead = true },
             cancellationToken).ConfigureAwait(false);
 
-        return ParseRefs(result.StandardOutput);
+        return new RefSnapshot(result.StandardOutput, ParseRefs(result.StandardOutput));
     }
 
     public async Task<HeadInfo> ReadHeadAsync(

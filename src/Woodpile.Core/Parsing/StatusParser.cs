@@ -16,7 +16,8 @@ public sealed class StatusParser
     public async Task<RepoStatus> ReadStatusAsync(
         string repoPath,
         CancellationToken cancellationToken = default,
-        bool ignoreDirtySubmodules = false)
+        bool ignoreDirtySubmodules = false,
+        string? gitDir = null)
     {
         var arguments = new List<string> { "status", "--porcelain=v2", "-z", "--branch" };
         if (ignoreDirtySubmodules)
@@ -30,7 +31,7 @@ public sealed class StatusParser
             new GitOptions { BackgroundRead = true },
             cancellationToken).ConfigureAwait(false);
 
-        var state = await ReadStateAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        var state = await ReadStateAsync(repoPath, cancellationToken, gitDir).ConfigureAwait(false);
         return Parse(result.StandardOutput, state);
     }
 
@@ -49,41 +50,52 @@ public sealed class StatusParser
             .Split('\0', StringSplitOptions.RemoveEmptyEntries);
     }
 
-    public async Task<RepoState> ReadStateAsync(string repoPath, CancellationToken cancellationToken = default)
+    public async Task<RepoState> ReadStateAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default,
+        string? gitDir = null)
     {
-        var result = await _runner.RunAsync(
-            repoPath,
-            ["rev-parse", "--git-dir"],
-            new GitOptions { BackgroundRead = true },
-            cancellationToken).ConfigureAwait(false);
+        string resolvedGitDir;
+        if (string.IsNullOrWhiteSpace(gitDir))
+        {
+            var result = await _runner.RunAsync(
+                repoPath,
+                ["rev-parse", "--git-dir"],
+                new GitOptions { BackgroundRead = true },
+                cancellationToken).ConfigureAwait(false);
 
-        var gitDirText = result.StandardOutput.Trim();
-        var gitDir = Path.IsPathRooted(gitDirText)
-            ? gitDirText
-            : Path.GetFullPath(Path.Combine(repoPath, gitDirText));
+            var gitDirText = result.StandardOutput.Trim();
+            resolvedGitDir = Path.IsPathRooted(gitDirText)
+                ? gitDirText
+                : Path.GetFullPath(Path.Combine(repoPath, gitDirText));
+        }
+        else
+        {
+            resolvedGitDir = Path.GetFullPath(gitDir);
+        }
 
-        if (Directory.Exists(Path.Combine(gitDir, "rebase-merge"))
-            || Directory.Exists(Path.Combine(gitDir, "rebase-apply")))
+        if (Directory.Exists(Path.Combine(resolvedGitDir, "rebase-merge"))
+            || Directory.Exists(Path.Combine(resolvedGitDir, "rebase-apply")))
         {
             return RepoState.Rebasing;
         }
 
-        if (File.Exists(Path.Combine(gitDir, "MERGE_HEAD")))
+        if (File.Exists(Path.Combine(resolvedGitDir, "MERGE_HEAD")))
         {
             return RepoState.Merging;
         }
 
-        if (File.Exists(Path.Combine(gitDir, "CHERRY_PICK_HEAD")))
+        if (File.Exists(Path.Combine(resolvedGitDir, "CHERRY_PICK_HEAD")))
         {
             return RepoState.CherryPicking;
         }
 
-        if (File.Exists(Path.Combine(gitDir, "REVERT_HEAD")))
+        if (File.Exists(Path.Combine(resolvedGitDir, "REVERT_HEAD")))
         {
             return RepoState.Reverting;
         }
 
-        if (File.Exists(Path.Combine(gitDir, "BISECT_LOG")))
+        if (File.Exists(Path.Combine(resolvedGitDir, "BISECT_LOG")))
         {
             return RepoState.Bisecting;
         }

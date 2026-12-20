@@ -144,6 +144,25 @@ public sealed class StatusParserTests
     }
 
     [Fact]
+    public async Task ReadStatusAsync_WithGitDir_SkipsRevParse()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base commit");
+        var log = new MemoryGitLog();
+        var runner = new GitRunner(repo.Runner.ExecutablePath, log);
+        var parser = new StatusParser(runner);
+
+        var status = await parser.ReadStatusAsync(repo.RepoPath, gitDir: Path.Combine(repo.RepoPath, ".git"));
+
+        Assert.Equal("main", status.Branch);
+        Assert.Equal(RepoState.Clean, status.State);
+        var entry = Assert.Single(log.Entries);
+        Assert.Contains("status", entry.Arguments);
+        Assert.DoesNotContain("rev-parse", entry.Arguments);
+    }
+
+    [Fact]
     public async Task ReadStatusAsync_IgnoreDirtySubmodules_AddsArgument()
     {
         using var repo = new TempRepo();
