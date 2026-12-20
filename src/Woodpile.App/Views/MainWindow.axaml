@@ -1997,7 +1997,7 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" MinWidth="280" />
                             </Grid.ColumnDefinitions>
-                            <Grid Grid.Column="0" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+                            <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,*,Auto">
                                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="10,8,10,4">
                                     <TextBlock Text="{Binding ActiveTab.StagedHeader}"
                                                Classes="sh"
@@ -2011,13 +2011,16 @@
                                             FontSize="{DynamicResource UiFont12}"
                                             ToolTip.Tip="Unstage all staged changes" />
                                 </Grid>
-                                <Grid Grid.Row="1">
+                                <ScrollViewer Grid.Row="1"
+                                              VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
                                     <ListBox x:Name="StagedChangesList"
                                              Classes="flat"
                                              ItemsSource="{Binding ActiveTab.StagedChanges}"
                                              SelectionMode="Multiple"
                                              SelectionChanged="OnChangesListSelectionChanged"
                                              ContextRequested="OnChangeFileContextRequested"
+                                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                              Background="Transparent">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:FileChangeItem">
@@ -2045,7 +2048,7 @@
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
-                                </Grid>
+                                </ScrollViewer>
                                 <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="10,12,10,4">
                                     <TextBlock Text="{Binding ActiveTab.UnstagedHeader}"
                                                Classes="sh"
@@ -2059,13 +2062,16 @@
                                             FontSize="{DynamicResource UiFont12}"
                                             ToolTip.Tip="Stage all unstaged changes" />
                                 </Grid>
-                                <Grid Grid.Row="3">
+                                <ScrollViewer Grid.Row="3"
+                                              VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
                                     <ListBox x:Name="UnstagedChangesList"
                                              Classes="flat"
                                              ItemsSource="{Binding ActiveTab.UnstagedChanges}"
                                              SelectionMode="Multiple"
                                              SelectionChanged="OnChangesListSelectionChanged"
                                              ContextRequested="OnChangeFileContextRequested"
+                                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                              Background="Transparent">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:FileChangeItem">
@@ -2093,8 +2099,8 @@
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
-                                </Grid>
-                                <Border Grid.Row="5"
+                                </ScrollViewer>
+                                <Border Grid.Row="4"
                                         Background="{DynamicResource WpPaneBrush}"
                                         BorderBrush="{DynamicResource WpBorderBrush}"
                                         BorderThickness="0,1,0,0"

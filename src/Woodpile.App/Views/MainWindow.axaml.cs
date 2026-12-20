@@ -95,11 +95,7 @@ public sealed partial class MainWindow : Window
         WorkspaceGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         MainContentGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         DetailsInnerGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
-        ChangesGrid.SizeChanged += (_, _) =>
-        {
-            EnforceLayoutConstraints();
-            UpdateChangesListMaxHeight();
-        };
+        ChangesGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         DetailsBorder.SizeChanged += (_, _) => UpdateCommitHeaderMaxHeight();
         FileHistoryGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         WorkspaceGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
@@ -607,15 +603,6 @@ public sealed partial class MainWindow : Window
             ChangesGrid.ColumnDefinitions[0].Width = new GridLength(
                 Math.Max(LayoutLimits.ChangesListMinWidth, viewModel.ChangesListWidth));
         }
-
-        UpdateChangesListMaxHeight();
-    }
-
-    private void UpdateChangesListMaxHeight()
-    {
-        var maxHeight = Math.Max(0, ChangesGrid.Bounds.Height * 0.6);
-        StagedChangesList.MaxHeight = maxHeight;
-        UnstagedChangesList.MaxHeight = maxHeight;
     }
 
     private void UpdateCommitHeaderMaxHeight()
