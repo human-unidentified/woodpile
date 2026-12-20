@@ -22,6 +22,23 @@ public sealed class BranchOpsTests
     }
 
     [Fact]
+    public async Task CreateAndCheckoutBranch_AtStartPoint_UpdatesHeadInOneCommand()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("First commit");
+        var first = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        repo.WriteFile("file.txt", "two");
+        repo.Commit("Second commit");
+        var operations = new BranchOps(repo.Runner);
+
+        await operations.CreateAndCheckoutAsync(repo.RepoPath, "feature/demo", first);
+
+        Assert.Equal("feature/demo", repo.Run("rev-parse", "--abbrev-ref", "HEAD").StandardOutput.Trim());
+        Assert.Equal(first, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
+    }
+
+    [Fact]
     public async Task CreateBranch_AtStartPoint_CreatesFromThatCommit()
     {
         using var repo = new TempRepo();
