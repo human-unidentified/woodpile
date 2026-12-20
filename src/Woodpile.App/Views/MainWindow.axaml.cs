@@ -283,18 +283,27 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        viewModel.LogStartup(Program.StartupWatch.ElapsedMilliseconds);
-        viewModel.LoadPreferences();
-        ApplyPendingWindowPlacement(viewModel);
-        await viewModel.InitializeAsync();
-        if (!_settingsApplied)
+        await RunUiAsync(async () =>
         {
-            ApplyLoadedSettings(viewModel);
-        }
+            viewModel.LogStartup(Program.StartupWatch.ElapsedMilliseconds);
+            viewModel.LoadPreferences();
+            ApplyPendingWindowPlacement(viewModel);
+            try
+            {
+                await viewModel.InitializeAsync();
+            }
+            finally
+            {
+                if (!_settingsApplied)
+                {
+                    ApplyLoadedSettings(viewModel);
+                }
 
-        _sidebarReady = true;
-        TryRestoreSidebarScroll();
-        Dispatcher.UIThread.Post(TryRestoreSidebarScroll);
+                _sidebarReady = true;
+                TryRestoreSidebarScroll();
+                Dispatcher.UIThread.Post(TryRestoreSidebarScroll);
+            }
+        }, "Startup");
     }
 
     private void ApplyLoadedSettings(MainWindowViewModel viewModel)
@@ -691,10 +700,13 @@ public sealed partial class MainWindow : Window
 
     private async void OnCopyCommandClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { SelectedCommand: { } command })
+        await RunUiAsync(async () =>
         {
-            await CopyTextAsync(command.CopyText);
-        }
+            if (DataContext is MainWindowViewModel { SelectedCommand: { } command })
+            {
+                await CopyTextAsync(command.CopyText);
+            }
+        }, "Copy command");
     }
 
     private async Task CopyTextAsync(string text)
@@ -719,30 +731,33 @@ public sealed partial class MainWindow : Window
 
     private async void OnOptimizeRepositoryClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+            {
+                return;
+            }
 
-        var error = await ExecuteCommandAsync(
-            tab,
-            "Optimizing repository",
-            (output, token) => tab.OptimizeRepositoryAsync(output, token));
-        if (error is not null)
-        {
-            return;
-        }
+            var error = await ExecuteCommandAsync(
+                tab,
+                "Optimizing repository",
+                (output, token) => tab.OptimizeRepositoryAsync(output, token));
+            if (error is not null)
+            {
+                return;
+            }
 
-        if (!string.IsNullOrEmpty(tab.LastHealthReport))
-        {
-            viewModel.StatusMessage = tab.LastHealthReport;
-        }
+            if (!string.IsNullOrEmpty(tab.LastHealthReport))
+            {
+                viewModel.StatusMessage = tab.LastHealthReport;
+            }
 
-        if (tab.LastOptimizationRevertedFsmonitor)
-        {
-            tab.HealthSuggestionDismissed = true;
-            viewModel.DismissRepositoryHealthSuggestion(tab.RepoPath);
-        }
+            if (tab.LastOptimizationRevertedFsmonitor)
+            {
+                tab.HealthSuggestionDismissed = true;
+                viewModel.DismissRepositoryHealthSuggestion(tab.RepoPath);
+            }
+        }, "Optimize repository");
     }
 
     private void OnDismissHealthSuggestionClick(object? sender, RoutedEventArgs e)
@@ -766,21 +781,24 @@ public sealed partial class MainWindow : Window
 
     private async void OnSettingsClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
-
-        var repoPath = viewModel.ActiveTab?.RepoPath;
-        var dialog = new SettingsDialog(
-            viewModel.CreateSettingsDialogResult(repoPath),
-            repoPath,
-            result =>
+            if (DataContext is not MainWindowViewModel viewModel)
             {
-                viewModel.ApplySettingsDialogResult(result, repoPath);
-                ApplyLiveSettings(viewModel);
-            });
-        await dialog.ShowDialog(this);
+                return;
+            }
+
+            var repoPath = viewModel.ActiveTab?.RepoPath;
+            var dialog = new SettingsDialog(
+                viewModel.CreateSettingsDialogResult(repoPath),
+                repoPath,
+                result =>
+                {
+                    viewModel.ApplySettingsDialogResult(result, repoPath);
+                    ApplyLiveSettings(viewModel);
+                });
+            await dialog.ShowDialog(this);
+        }, "Settings");
     }
 
     private void ApplyLiveSettings(MainWindowViewModel viewModel)
@@ -1031,10 +1049,13 @@ public sealed partial class MainWindow : Window
 
     private async void OnSearchViaGitClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        await RunUiAsync(async () =>
         {
-            await tab.SearchFilesViaGitAsync();
-        }
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+            {
+                await tab.SearchFilesViaGitAsync();
+            }
+        }, "Search files");
     }
 
     private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
@@ -1396,32 +1417,41 @@ public sealed partial class MainWindow : Window
 
     private async void OnOpenLogFolderClick(object? sender, RoutedEventArgs e)
     {
-        var logsDirectory = AppPaths.ForCurrentProcess().LogsDirectory;
-        await RunShellActionAsync("Open log folder", () =>
+        await RunUiAsync(async () =>
         {
-            Directory.CreateDirectory(logsDirectory);
-            _platformShell.OpenFolder(logsDirectory);
-        });
+            var logsDirectory = AppPaths.ForCurrentProcess().LogsDirectory;
+            await RunShellActionAsync("Open log folder", () =>
+            {
+                Directory.CreateDirectory(logsDirectory);
+                _platformShell.OpenFolder(logsDirectory);
+            });
+        }, "Open log folder");
     }
 
     private async void OnOpenTerminalClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+            {
+                return;
+            }
 
-        await RunShellActionAsync("Open terminal", () => _platformShell.OpenTerminal(tab.RepoPath, viewModel.TerminalCommand));
+            await RunShellActionAsync("Open terminal", () => _platformShell.OpenTerminal(tab.RepoPath, viewModel.TerminalCommand));
+        }, "Open terminal");
     }
 
     private async void OnOpenExplorerClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+            {
+                return;
+            }
 
-        await RunShellActionAsync("Open in Explorer", () => _platformShell.OpenFolder(tab.RepoPath));
+            await RunShellActionAsync("Open in Explorer", () => _platformShell.OpenFolder(tab.RepoPath));
+        }, "Open in Explorer");
     }
 
     private void OnWindowTunnelKeyDown(object? sender, KeyEventArgs e)
@@ -1441,186 +1471,192 @@ public sealed partial class MainWindow : Window
 
     private async void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
-
-        var modifier = PlatformModifier;
-        if (viewModel.ActiveTab is { Progress.IsVisible: true } progressTab)
-        {
-            if (e.Key == Key.Escape)
+            if (DataContext is not MainWindowViewModel viewModel)
             {
-                e.Handled = true;
-                if (progressTab.Progress.IsRunning)
-                {
-                    progressTab.Progress.Cancel();
-                }
-                else
-                {
-                    progressTab.Progress.Dismiss();
-                }
-
                 return;
             }
 
-            if (e.Key == Key.Enter)
+            var modifier = PlatformModifier;
+            if (viewModel.ActiveTab is { Progress.IsVisible: true } progressTab)
             {
-                e.Handled = true;
-                if (!progressTab.Progress.IsRunning)
+                if (e.Key == Key.Escape)
                 {
-                    progressTab.Progress.Dismiss();
+                    e.Handled = true;
+                    if (progressTab.Progress.IsRunning)
+                    {
+                        progressTab.Progress.Cancel();
+                    }
+                    else
+                    {
+                        progressTab.Progress.Dismiss();
+                    }
+
+                    return;
                 }
 
-                return;
-            }
-
-            if (e.KeyModifiers != modifier || (e.Key != Key.T && e.Key != Key.W))
-            {
-                return;
-            }
-        }
-
-        if (e.KeyModifiers.HasFlag(modifier))
-        {
-            var hasShift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-            var hasAlt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
-            if (e.Key == Key.T && !hasShift && !hasAlt)
-            {
-                e.Handled = true;
-                await OpenRepositoryPickerAsync();
-                return;
-            }
-
-            if (e.Key == Key.W && !hasShift && !hasAlt)
-            {
-                e.Handled = true;
-                CloseActiveTab(viewModel);
-                return;
-            }
-
-            if (e.Key == Key.F && !hasShift && !hasAlt)
-            {
-                if (viewModel.ActiveTab is { } searchTab)
+                if (e.Key == Key.Enter)
                 {
-                    searchTab.IsChangesView = false;
-                    searchTab.CloseFileHistory();
+                    e.Handled = true;
+                    if (!progressTab.Progress.IsRunning)
+                    {
+                        progressTab.Progress.Dismiss();
+                    }
+
+                    return;
                 }
 
-                SearchBox.Focus();
-                SearchBox.SelectAll();
-                e.Handled = true;
-                return;
+                if (e.KeyModifiers != modifier || (e.Key != Key.T && e.Key != Key.W))
+                {
+                    return;
+                }
             }
 
-            if (e.Key == Key.B && hasShift && !hasAlt)
+            if (e.KeyModifiers.HasFlag(modifier))
             {
-                ShowBranchPicker(BranchButton);
-                e.Handled = true;
-                return;
+                var hasShift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+                var hasAlt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+                if (e.Key == Key.T && !hasShift && !hasAlt)
+                {
+                    e.Handled = true;
+                    await OpenRepositoryPickerAsync();
+                    return;
+                }
+
+                if (e.Key == Key.W && !hasShift && !hasAlt)
+                {
+                    e.Handled = true;
+                    CloseActiveTab(viewModel);
+                    return;
+                }
+
+                if (e.Key == Key.F && !hasShift && !hasAlt)
+                {
+                    if (viewModel.ActiveTab is { } searchTab)
+                    {
+                        searchTab.IsChangesView = false;
+                        searchTab.CloseFileHistory();
+                    }
+
+                    SearchBox.Focus();
+                    SearchBox.SelectAll();
+                    e.Handled = true;
+                    return;
+                }
+
+                if (e.Key == Key.B && hasShift && !hasAlt)
+                {
+                    ShowBranchPicker(BranchButton);
+                    e.Handled = true;
+                    return;
+                }
+
+                if (e.Key == Key.B && !hasShift && !hasAlt)
+                {
+                    var next = viewModel.SidebarMode == "Pinned" ? "AutoHide" : "Pinned";
+                    SwitchSidebarMode(viewModel, next);
+                    e.Handled = true;
+                    return;
+                }
+
+                if ((e.Key is Key.D1 or Key.NumPad1) && !hasShift && !hasAlt)
+                {
+                    SwitchLayout(viewModel, "Bottom");
+                    e.Handled = true;
+                    return;
+                }
+
+                if ((e.Key is Key.D2 or Key.NumPad2) && !hasShift && !hasAlt)
+                {
+                    SwitchLayout(viewModel, "Right");
+                    e.Handled = true;
+                    return;
+                }
+
+                if ((e.Key is Key.D3 or Key.NumPad3) && !hasShift && !hasAlt)
+                {
+                    SwitchLayout(viewModel, "Off");
+                    e.Handled = true;
+                    return;
+                }
             }
 
-            if (e.Key == Key.B && !hasShift && !hasAlt)
+            if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None)
             {
-                var next = viewModel.SidebarMode == "Pinned" ? "AutoHide" : "Pinned";
-                SwitchSidebarMode(viewModel, next);
                 e.Handled = true;
+                await RefreshActiveTabAsync(viewModel);
                 return;
             }
 
-            if ((e.Key is Key.D1 or Key.NumPad1) && !hasShift && !hasAlt)
+            if (e.Key == Key.Escape && viewModel.ActiveTab is { IsFileHistoryView: true } fileHistoryTab)
             {
-                SwitchLayout(viewModel, "Bottom");
+                fileHistoryTab.CloseFileHistory();
                 e.Handled = true;
                 return;
             }
 
-            if ((e.Key is Key.D2 or Key.NumPad2) && !hasShift && !hasAlt)
+            if (e.Key == Key.Escape && _sidebarOverlayOpen)
             {
-                SwitchLayout(viewModel, "Right");
+                _sidebarOverlayOpen = false;
+                ApplySidebarMode(viewModel.SidebarMode);
                 e.Handled = true;
                 return;
             }
 
-            if ((e.Key is Key.D3 or Key.NumPad3) && !hasShift && !hasAlt)
+            if (e.Key == Key.Escape && _currentLayout == "Off" && _offDetailsOpen)
             {
-                SwitchLayout(viewModel, "Off");
+                _offDetailsOpen = false;
+                ApplyLayout(_currentLayout);
                 e.Handled = true;
-                return;
             }
-        }
-
-        if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None)
-        {
-            e.Handled = true;
-            await RefreshActiveTabAsync(viewModel);
-            return;
-        }
-
-        if (e.Key == Key.Escape && viewModel.ActiveTab is { IsFileHistoryView: true } fileHistoryTab)
-        {
-            fileHistoryTab.CloseFileHistory();
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Key == Key.Escape && _sidebarOverlayOpen)
-        {
-            _sidebarOverlayOpen = false;
-            ApplySidebarMode(viewModel.SidebarMode);
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Key == Key.Escape && _currentLayout == "Off" && _offDetailsOpen)
-        {
-            _offDetailsOpen = false;
-            ApplyLayout(_currentLayout);
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Enter && _currentLayout == "Off" && viewModel.ActiveTab?.SelectedCommit is not null)
-        {
-            _offDetailsOpen = true;
-            ApplyLayout(_currentLayout);
-            e.Handled = true;
-        }
+            else if (e.Key == Key.Enter && _currentLayout == "Off" && viewModel.ActiveTab?.SelectedCommit is not null)
+            {
+                _offDetailsOpen = true;
+                ApplyLayout(_currentLayout);
+                e.Handled = true;
+            }
+        }, "Keyboard shortcut");
     }
 
     private async void OnHistorySelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_syncingHistorySelection
-            || sender is not ListBox list
-            || DataContext is not MainWindowViewModel viewModel
-            || viewModel.ActiveTab is not { } tab)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
-
-        var selected = new List<HistoryRow>();
-        if (list.SelectedItems is not null)
-        {
-            foreach (var item in list.Items)
+            if (_syncingHistorySelection
+                || sender is not ListBox list
+                || DataContext is not MainWindowViewModel viewModel
+                || viewModel.ActiveTab is not { } tab)
             {
-                if (item is HistoryRow row && list.SelectedItems.Contains(row))
+                return;
+            }
+
+            var selected = new List<HistoryRow>();
+            if (list.SelectedItems is not null)
+            {
+                foreach (var item in list.Items)
                 {
-                    selected.Add(row);
+                    if (item is HistoryRow row && list.SelectedItems.Contains(row))
+                    {
+                        selected.Add(row);
+                    }
                 }
             }
-        }
 
-        if (selected.Count == 2)
-        {
-            await tab.ShowCommitComparisonAsync(selected[1], selected[0]);
-            return;
-        }
+            if (selected.Count == 2)
+            {
+                await tab.ShowCommitComparisonAsync(selected[1], selected[0]);
+                return;
+            }
 
-        HistoryRow? target = selected.Count switch
-        {
-            0 => null,
-            1 => selected[0],
-            _ => tab.SelectedCommit is { } current && selected.Contains(current) ? current : selected[0],
-        };
-        await tab.ShowSingleCommitAsync(target);
+            HistoryRow? target = selected.Count switch
+            {
+                0 => null,
+                1 => selected[0],
+                _ => tab.SelectedCommit is { } current && selected.Contains(current) ? current : selected[0],
+            };
+            await tab.ShowSingleCommitAsync(target);
+        }, "Commit details");
     }
 
     private void OnHistoryListDoubleTapped(object? sender, TappedEventArgs e)
@@ -2126,7 +2162,8 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnOpenRepositoryClick(object? sender, RoutedEventArgs e) => await OpenRepositoryPickerAsync();
+    private async void OnOpenRepositoryClick(object? sender, RoutedEventArgs e) =>
+        await RunUiAsync(OpenRepositoryPickerAsync, "Open repository");
 
     private async Task OpenRepositoryPickerAsync()
     {
@@ -2193,10 +2230,13 @@ public sealed partial class MainWindow : Window
 
     private async void OnRefreshClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel)
+        await RunUiAsync(async () =>
         {
-            await RefreshActiveTabAsync(viewModel);
-        }
+            if (DataContext is MainWindowViewModel viewModel)
+            {
+                await RefreshActiveTabAsync(viewModel);
+            }
+        }, "Refresh");
     }
 
     private async Task RefreshActiveTabAsync(MainWindowViewModel viewModel)
@@ -2224,146 +2264,152 @@ public sealed partial class MainWindow : Window
 
     private async void OnKeyboardShortcutsClick(object? sender, RoutedEventArgs e)
     {
-        await new KeyboardShortcutsDialog().ShowDialog(this);
+        await RunUiAsync(async () =>
+        {
+            await new KeyboardShortcutsDialog().ShowDialog(this);
+        }, "Keyboard shortcuts");
     }
 
     private async void OnSidebarKeyDown(object? sender, KeyEventArgs e)
     {
-        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
-        if (focused is TextBox)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
-
-        if (IsContextMenuKey(e))
-        {
-            var menuButton = FindSidebarButton(focused);
-            if (menuButton is null
-                || DataContext is not MainWindowViewModel menuViewModel
-                || menuViewModel.ActiveTab is not { } menuTab)
+            var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+            if (focused is TextBox)
             {
                 return;
             }
 
-            if (menuButton.DataContext is BranchItem menuBranch && !string.IsNullOrEmpty(menuBranch.Name))
+            if (IsContextMenuKey(e))
             {
-                e.Handled = true;
-                await ShowBranchContextMenuAsync(
-                    menuButton,
-                    menuBranch,
-                    menuViewModel,
-                    menuTab,
-                    showAtPointer: false);
-            }
-            else if (menuButton.DataContext is SidebarRefItem refItem && !string.IsNullOrEmpty(refItem.Name))
-            {
-                if (IsWithin(menuButton, RemoteBranchesList))
+                var menuButton = FindSidebarButton(focused);
+                if (menuButton is null
+                    || DataContext is not MainWindowViewModel menuViewModel
+                    || menuViewModel.ActiveTab is not { } menuTab)
                 {
-                    e.Handled = true;
-                    await ShowRemoteBranchContextMenuAsync(
-                        menuButton,
-                        refItem,
-                        menuTab,
-                        showAtPointer: false);
+                    return;
                 }
-                else if (IsWithin(menuButton, TagsList))
+
+                if (menuButton.DataContext is BranchItem menuBranch && !string.IsNullOrEmpty(menuBranch.Name))
                 {
                     e.Handled = true;
-                    await ShowTagContextMenuAsync(
+                    await ShowBranchContextMenuAsync(
                         menuButton,
-                        refItem,
+                        menuBranch,
                         menuViewModel,
                         menuTab,
                         showAtPointer: false);
                 }
+                else if (menuButton.DataContext is SidebarRefItem refItem && !string.IsNullOrEmpty(refItem.Name))
+                {
+                    if (IsWithin(menuButton, RemoteBranchesList))
+                    {
+                        e.Handled = true;
+                        await ShowRemoteBranchContextMenuAsync(
+                            menuButton,
+                            refItem,
+                            menuTab,
+                            showAtPointer: false);
+                    }
+                    else if (IsWithin(menuButton, TagsList))
+                    {
+                        e.Handled = true;
+                        await ShowTagContextMenuAsync(
+                            menuButton,
+                            refItem,
+                            menuViewModel,
+                            menuTab,
+                            showAtPointer: false);
+                    }
+                }
+                else if (menuButton.DataContext is StashEntry menuStash)
+                {
+                    e.Handled = true;
+                    ShowStashContextMenu(menuButton, menuStash, menuTab, showAtPointer: false);
+                }
+
+                return;
             }
-            else if (menuButton.DataContext is StashEntry menuStash)
-            {
-                e.Handled = true;
-                ShowStashContextMenu(menuButton, menuStash, menuTab, showAtPointer: false);
-            }
 
-            return;
-        }
-
-        if (e.KeyModifiers != KeyModifiers.None)
-        {
-            return;
-        }
-
-        if (e.Key is Key.F2 or Key.Delete)
-        {
-            if (FindSidebarButton(focused)?.DataContext is not BranchItem branch
-                || string.IsNullOrEmpty(branch.Name)
-                || DataContext is not MainWindowViewModel viewModel
-                || viewModel.ActiveTab is not { } tab)
+            if (e.KeyModifiers != KeyModifiers.None)
             {
                 return;
             }
 
-            if (e.Key == Key.F2)
+            if (e.Key is Key.F2 or Key.Delete)
             {
-                e.Handled = true;
-                await RenameBranchWithPromptAsync(tab, branch);
+                if (FindSidebarButton(focused)?.DataContext is not BranchItem branch
+                    || string.IsNullOrEmpty(branch.Name)
+                    || DataContext is not MainWindowViewModel viewModel
+                    || viewModel.ActiveTab is not { } tab)
+                {
+                    return;
+                }
+
+                if (e.Key == Key.F2)
+                {
+                    e.Handled = true;
+                    await RenameBranchWithPromptAsync(tab, branch);
+                }
+                else if (!branch.IsCurrent)
+                {
+                    e.Handled = true;
+                    await DeleteBranchWithConfirmationAsync(tab, branch);
+                }
+
+                return;
             }
-            else if (!branch.IsCurrent)
-            {
-                e.Handled = true;
-                await DeleteBranchWithConfirmationAsync(tab, branch);
-            }
 
-            return;
-        }
-
-        if (e.Key is not (Key.Up or Key.Down or Key.Enter))
-        {
-            return;
-        }
-
-        var buttons = SidebarBorder.GetVisualDescendants()
-            .OfType<Button>()
-            .Where(button => button.IsEffectivelyVisible && button.IsEffectivelyEnabled)
-            .ToList();
-        if (buttons.Count == 0)
-        {
-            return;
-        }
-
-        var current = FindSidebarButton(focused);
-        if (e.Key == Key.Enter)
-        {
-            if (current is null || !current.IsEffectivelyEnabled)
+            if (e.Key is not (Key.Up or Key.Down or Key.Enter))
             {
                 return;
             }
 
+            var buttons = SidebarBorder.GetVisualDescendants()
+                .OfType<Button>()
+                .Where(button => button.IsEffectivelyVisible && button.IsEffectivelyEnabled)
+                .ToList();
+            if (buttons.Count == 0)
+            {
+                return;
+            }
+
+            var current = FindSidebarButton(focused);
+            if (e.Key == Key.Enter)
+            {
+                if (current is null || !current.IsEffectivelyEnabled)
+                {
+                    return;
+                }
+
+                e.Handled = true;
+                if (DataContext is MainWindowViewModel viewModel
+                    && viewModel.ActiveTab is { } tab
+                    && current.DataContext is SubmoduleItem submodule)
+                {
+                    _ = OpenSubmoduleAsync(viewModel, tab, submodule);
+                    return;
+                }
+
+                var wasChangesView = DataContext is MainWindowViewModel { ActiveTab.IsChangesView: true };
+                current.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, current));
+                if (!wasChangesView && DataContext is MainWindowViewModel { ActiveTab.IsChangesView: true })
+                {
+                    DispatcherTimer.RunOnce(FocusChangesList, TimeSpan.FromMilliseconds(100));
+                }
+
+                return;
+            }
+
+            var index = current is null ? -1 : buttons.IndexOf(current);
+            var next = e.Key == Key.Down
+                ? (index < 0 ? 0 : Math.Min(index + 1, buttons.Count - 1))
+                : (index < 0 ? buttons.Count - 1 : Math.Max(index - 1, 0));
             e.Handled = true;
-            if (DataContext is MainWindowViewModel viewModel
-                && viewModel.ActiveTab is { } tab
-                && current.DataContext is SubmoduleItem submodule)
-            {
-                _ = OpenSubmoduleAsync(viewModel, tab, submodule);
-                return;
-            }
-
-            var wasChangesView = DataContext is MainWindowViewModel { ActiveTab.IsChangesView: true };
-            current.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, current));
-            if (!wasChangesView && DataContext is MainWindowViewModel { ActiveTab.IsChangesView: true })
-            {
-                DispatcherTimer.RunOnce(FocusChangesList, TimeSpan.FromMilliseconds(100));
-            }
-
-            return;
-        }
-
-        var index = current is null ? -1 : buttons.IndexOf(current);
-        var next = e.Key == Key.Down
-            ? (index < 0 ? 0 : Math.Min(index + 1, buttons.Count - 1))
-            : (index < 0 ? buttons.Count - 1 : Math.Max(index - 1, 0));
-        e.Handled = true;
-        var target = buttons[next];
-        target.Focus(NavigationMethod.Directional);
-        target.BringIntoView();
+            var target = buttons[next];
+            target.Focus(NavigationMethod.Directional);
+            target.BringIntoView();
+        }, "Sidebar action");
     }
 
     private static bool IsContextMenuKey(KeyEventArgs e) =>
@@ -2455,28 +2501,34 @@ public sealed partial class MainWindow : Window
 
     private async void OnShowCurrentBranchClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is ToggleButton toggle)
+        await RunUiAsync(async () =>
         {
-            toggle.IsChecked = true;
-        }
+            if (sender is ToggleButton toggle)
+            {
+                toggle.IsChecked = true;
+            }
 
-        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
-        {
-            await tab.SetHistoryScopeAsync(false);
-        }
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+            {
+                await tab.SetHistoryScopeAsync(false);
+            }
+        }, "History scope");
     }
 
     private async void OnShowAllBranchesClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is ToggleButton toggle)
+        await RunUiAsync(async () =>
         {
-            toggle.IsChecked = true;
-        }
+            if (sender is ToggleButton toggle)
+            {
+                toggle.IsChecked = true;
+            }
 
-        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
-        {
-            await tab.SetHistoryScopeAsync(true);
-        }
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+            {
+                await tab.SetHistoryScopeAsync(true);
+            }
+        }, "History scope");
     }
 
     private void OnDiffModeInlineClick(object? sender, RoutedEventArgs e)
@@ -2637,24 +2689,27 @@ public sealed partial class MainWindow : Window
 
     private async void OnFileHistorySelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is not ListBox list || DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
-
-        var selected = new List<FileHistoryEntry>();
-        if (list.SelectedItems is not null)
-        {
-            foreach (var item in list.SelectedItems)
+            if (sender is not ListBox list || DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
             {
-                if (item is FileHistoryEntry entry)
+                return;
+            }
+
+            var selected = new List<FileHistoryEntry>();
+            if (list.SelectedItems is not null)
+            {
+                foreach (var item in list.SelectedItems)
                 {
-                    selected.Add(entry);
+                    if (item is FileHistoryEntry entry)
+                    {
+                        selected.Add(entry);
+                    }
                 }
             }
-        }
 
-        await tab.ShowFileHistorySelectionAsync(selected);
+            await tab.ShowFileHistorySelectionAsync(selected);
+        }, "File history");
     }
 
     private void OnWorktreeContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -2733,88 +2788,97 @@ public sealed partial class MainWindow : Window
 
     private async Task EditWorktreeMetadataAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, WorktreeItem item)
     {
-        var operations = new WorktreeOps(tab.Session.Runner);
-        var current = await operations.ReadMetadataAsync(item.Path);
-        var result = await new WorktreeMetadataDialog(current).ShowDialog<WorktreeMetadata?>(this);
-        if (result is null)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
-
-        try
-        {
-            await tab.RunMutatingAsync(async token =>
+            var operations = new WorktreeOps(tab.Session.Runner);
+            var current = await operations.ReadMetadataAsync(item.Path);
+            var result = await new WorktreeMetadataDialog(current).ShowDialog<WorktreeMetadata?>(this);
+            if (result is null)
             {
-                await operations.WriteMetadataAsync(item.Path, result, token);
-                if (!string.IsNullOrEmpty(item.BranchName))
-                {
-                    await operations.SetBranchDescriptionAsync(item.Path, item.BranchName, result.Task, token);
-                }
-            }, CancellationToken.None);
+                return;
+            }
 
-            await tab.RefreshInfoAsync();
-            tab.CancelHistoryLoad();
-            _ = tab.LoadHistoryAsync();
-            viewModel.StatusMessage = $"Worktree labels updated: {item.Name}";
-        }
-        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            await new ErrorDialog("Worktree labels", FormatError(exception)).ShowDialog(this);
-        }
+            try
+            {
+                await tab.RunMutatingAsync(async token =>
+                {
+                    await operations.WriteMetadataAsync(item.Path, result, token);
+                    if (!string.IsNullOrEmpty(item.BranchName))
+                    {
+                        await operations.SetBranchDescriptionAsync(item.Path, item.BranchName, result.Task, token);
+                    }
+                }, CancellationToken.None);
+
+                await tab.RefreshInfoAsync();
+                tab.CancelHistoryLoad();
+                _ = tab.LoadHistoryAsync();
+                viewModel.StatusMessage = $"Worktree labels updated: {item.Name}";
+            }
+            catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                await new ErrorDialog("Worktree labels", FormatError(exception)).ShowDialog(this);
+            }
+        }, "Worktree labels");
     }
 
     private async void OnPruneWorktreesClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        await RunUiAsync(async () =>
         {
-            await ExecuteCommandAsync(tab, "Prune worktrees", (output, token) => tab.PruneWorktreesAsync(output, token));
-        }
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+            {
+                await ExecuteCommandAsync(tab, "Prune worktrees", (output, token) => tab.PruneWorktreesAsync(output, token));
+            }
+        }, "Prune worktrees");
     }
 
     private async Task DeleteWorktreeWithDialogAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, WorktreeItem item)
     {
-        var operations = new WorktreeOps(tab.Session.Runner);
-        var changesCount = item.ChangesCount;
-        string? baseBranch = null;
-        try
+        await RunUiAsync(async () =>
         {
-            var worktrees = await operations.ListAsync(tab.RepoPath);
-            baseBranch = worktrees.FirstOrDefault(worktree => worktree.IsMain)?.Branch;
-        }
-        catch (GitException exception)
-        {
-            (Application.Current as App)?.LogCritical("Delete worktree: list worktrees", exception);
-        }
+            var operations = new WorktreeOps(tab.Session.Runner);
+            var changesCount = item.ChangesCount;
+            string? baseBranch = null;
+            try
+            {
+                var worktrees = await operations.ListAsync(tab.RepoPath);
+                baseBranch = worktrees.FirstOrDefault(worktree => worktree.IsMain)?.Branch;
+            }
+            catch (GitException exception)
+            {
+                (Application.Current as App)?.LogCritical("Delete worktree: list worktrees", exception);
+            }
 
-        if (string.IsNullOrWhiteSpace(baseBranch))
-        {
-            baseBranch = "HEAD";
-        }
+            if (string.IsNullOrWhiteSpace(baseBranch))
+            {
+                baseBranch = "HEAD";
+            }
 
-        var branch = string.IsNullOrWhiteSpace(item.BranchName) ? null : item.BranchName;
-        var branchMerged = branch is not null
-            && await operations.IsBranchMergedAsync(tab.RepoPath, branch, baseBranch);
-        try
-        {
-            var status = await operations.ReadStatusAsync(item.Path);
-            changesCount = status.Changes.Count;
-        }
-        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or DirectoryNotFoundException or System.ComponentModel.Win32Exception)
-        {
-            (Application.Current as App)?.LogCritical("Delete worktree: read status", exception);
-        }
+            var branch = string.IsNullOrWhiteSpace(item.BranchName) ? null : item.BranchName;
+            var branchMerged = branch is not null
+                && await operations.IsBranchMergedAsync(tab.RepoPath, branch, baseBranch);
+            try
+            {
+                var status = await operations.ReadStatusAsync(item.Path);
+                changesCount = status.Changes.Count;
+            }
+            catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or DirectoryNotFoundException or System.ComponentModel.Win32Exception)
+            {
+                (Application.Current as App)?.LogCritical("Delete worktree: read status", exception);
+            }
 
-        var result = await new DeleteWorktreeDialog(item.Name, item.Path, changesCount, branch, branchMerged, baseBranch)
-            .ShowDialog<DeleteWorktreeDialogResult?>(this);
-        if (result is null)
-        {
-            return;
-        }
+            var result = await new DeleteWorktreeDialog(item.Name, item.Path, changesCount, branch, branchMerged, baseBranch)
+                .ShowDialog<DeleteWorktreeDialogResult?>(this);
+            if (result is null)
+            {
+                return;
+            }
 
-        await ExecuteCommandAsync(
-            tab,
-            "Remove worktree",
-            (output, token) => RemoveWorktreeAsync(viewModel, tab, item, result, output, token));
+            await ExecuteCommandAsync(
+                tab,
+                "Remove worktree",
+                (output, token) => RemoveWorktreeAsync(viewModel, tab, item, result, output, token));
+        }, "Remove worktree");
     }
 
     private async Task<string?> RemoveWorktreeAsync(
@@ -3045,10 +3109,13 @@ public sealed partial class MainWindow : Window
 
     private async void OnProgressCopyOutputClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        await RunUiAsync(async () =>
         {
-            await CopyTextAsync(tab.Progress.Log);
-        }
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+            {
+                await CopyTextAsync(tab.Progress.Log);
+            }
+        }, "Copy output");
     }
 
     private void OnProgressCancelClick(object? sender, RoutedEventArgs e)
@@ -3082,6 +3149,26 @@ public sealed partial class MainWindow : Window
             tab.Progress.ShowOutput = value;
             viewModel.ShowFullOutput = value;
             viewModel.PersistPreferences();
+        }
+    }
+
+    private async Task RunUiAsync(Func<Task> action, string what)
+    {
+        try
+        {
+            await action();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException exception)
+        {
+            await new ErrorDialog($"{what} failed", FormatError(exception)).ShowDialog(this);
+        }
+        catch (Exception exception)
+        {
+            (Application.Current as App)?.LogCritical(what, exception);
+            await new ErrorDialog($"{what} failed", exception.Message).ShowDialog(this);
         }
     }
 
@@ -3120,105 +3207,111 @@ public sealed partial class MainWindow : Window
 
     private async void OnFetchClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+            {
+                return;
+            }
 
-        var dialog = new FetchDialog(
-            viewModel.FetchFromAllRemotes,
-            viewModel.FetchPrune,
-            viewModel.FetchAllTags,
-            viewModel.FetchOverwriteTags);
-        var result = await dialog.ShowDialog<FetchDialogResult?>(this);
-        if (result is null)
-        {
-            return;
-        }
+            var dialog = new FetchDialog(
+                viewModel.FetchFromAllRemotes,
+                viewModel.FetchPrune,
+                viewModel.FetchAllTags,
+                viewModel.FetchOverwriteTags);
+            var result = await dialog.ShowDialog<FetchDialogResult?>(this);
+            if (result is null)
+            {
+                return;
+            }
 
-        viewModel.FetchFromAllRemotes = result.FetchAllRemotes;
-        viewModel.FetchPrune = result.Prune;
-        viewModel.FetchAllTags = result.FetchAllTags;
-        viewModel.FetchOverwriteTags = result.ForceTags;
-        viewModel.PersistPreferences();
-        var options = new FetchOptions(result.FetchAllRemotes, result.Prune, result.FetchAllTags, result.ForceTags);
-        await ExecuteCommandAsync(tab, "Fetching", (output, token) => tab.FetchAsync(options, output, token));
+            viewModel.FetchFromAllRemotes = result.FetchAllRemotes;
+            viewModel.FetchPrune = result.Prune;
+            viewModel.FetchAllTags = result.FetchAllTags;
+            viewModel.FetchOverwriteTags = result.ForceTags;
+            viewModel.PersistPreferences();
+            var options = new FetchOptions(result.FetchAllRemotes, result.Prune, result.FetchAllTags, result.ForceTags);
+            await ExecuteCommandAsync(tab, "Fetching", (output, token) => tab.FetchAsync(options, output, token));
+        }, "Fetch");
     }
 
     private async void OnPullClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+            {
+                return;
+            }
 
-        var remotes = await tab.GetRemotesAsync();
-        if (remotes.Count == 0)
-        {
-            await new ErrorDialog("Pull", "No remote repository configured.").ShowDialog(this);
-            return;
-        }
+            var remotes = await tab.GetRemotesAsync();
+            if (remotes.Count == 0)
+            {
+                await new ErrorDialog("Pull", "No remote repository configured.").ShowDialog(this);
+                return;
+            }
 
-        var defaultRemote = remotes.Any(remote => remote.Name == viewModel.PullRemote)
-            ? viewModel.PullRemote
-            : remotes[0].Name;
-        var branches = (await tab.GetCachedRemoteBranchNamesAsync(defaultRemote)).ToList();
-        if (branches.Count == 0)
-        {
-            branches.Add(tab.BranchName);
-        }
+            var defaultRemote = remotes.Any(remote => remote.Name == viewModel.PullRemote)
+                ? viewModel.PullRemote
+                : remotes[0].Name;
+            var branches = (await tab.GetCachedRemoteBranchNamesAsync(defaultRemote)).ToList();
+            if (branches.Count == 0)
+            {
+                branches.Add(tab.BranchName);
+            }
 
-        var defaultBranch = branches.Contains(tab.BranchName, StringComparer.Ordinal) ? tab.BranchName : branches[0];
-        var repositoryBehavior = viewModel.GetRepositorySettings(tab.RepoPath).PullBehavior;
-        var rebase = false;
-        var fastForwardOnly = false;
-        if (string.Equals(repositoryBehavior, "rebase", StringComparison.OrdinalIgnoreCase))
-        {
-            rebase = true;
-        }
-        else if (string.Equals(repositoryBehavior, "merge", StringComparison.OrdinalIgnoreCase))
-        {
-            rebase = false;
-        }
-        else
-        {
-            fastForwardOnly = true;
-        }
+            var defaultBranch = branches.Contains(tab.BranchName, StringComparer.Ordinal) ? tab.BranchName : branches[0];
+            var repositoryBehavior = viewModel.GetRepositorySettings(tab.RepoPath).PullBehavior;
+            var rebase = false;
+            var fastForwardOnly = false;
+            if (string.Equals(repositoryBehavior, "rebase", StringComparison.OrdinalIgnoreCase))
+            {
+                rebase = true;
+            }
+            else if (string.Equals(repositoryBehavior, "merge", StringComparison.OrdinalIgnoreCase))
+            {
+                rebase = false;
+            }
+            else
+            {
+                fastForwardOnly = true;
+            }
 
-        var dialog = new PullDialog(
-            remotes,
-            branches,
-            tab.BranchName,
-            defaultRemote,
-            defaultBranch,
-            viewModel.PullCommitMerged,
-            viewModel.PullIncludeMessages,
-            viewModel.PullNoFastForward,
-            rebase,
-            fastForwardOnly,
-            remote => tab.ListRemoteHeadsAsync(remote));
-        var result = await dialog.ShowDialog<PullDialogResult?>(this);
-        if (result is null)
-        {
-            return;
-        }
+            var dialog = new PullDialog(
+                remotes,
+                branches,
+                tab.BranchName,
+                defaultRemote,
+                defaultBranch,
+                viewModel.PullCommitMerged,
+                viewModel.PullIncludeMessages,
+                viewModel.PullNoFastForward,
+                rebase,
+                fastForwardOnly,
+                remote => tab.ListRemoteHeadsAsync(remote));
+            var result = await dialog.ShowDialog<PullDialogResult?>(this);
+            if (result is null)
+            {
+                return;
+            }
 
-        viewModel.PullRemote = result.Remote;
-        viewModel.PullCommitMerged = result.CommitMerged;
-        viewModel.PullIncludeMessages = result.IncludeMessages;
-        viewModel.PullNoFastForward = result.NoFastForward;
-        viewModel.PullRebase = result.Rebase;
-        viewModel.PersistPreferences();
-        var options = new PullOptions(
-            result.Remote,
-            result.RemoteBranch,
-            result.CommitMerged,
-            result.IncludeMessages,
-            result.NoFastForward,
-            result.Rebase,
-            result.FastForwardOnly);
-        var pullDetail = $"{result.Remote}/{result.RemoteBranch} → {tab.BranchName}";
-        await ExecuteCommandAsync(tab, "Pulling", (output, token) => tab.PullAsync(options, output, token), pullDetail);
+            viewModel.PullRemote = result.Remote;
+            viewModel.PullCommitMerged = result.CommitMerged;
+            viewModel.PullIncludeMessages = result.IncludeMessages;
+            viewModel.PullNoFastForward = result.NoFastForward;
+            viewModel.PullRebase = result.Rebase;
+            viewModel.PersistPreferences();
+            var options = new PullOptions(
+                result.Remote,
+                result.RemoteBranch,
+                result.CommitMerged,
+                result.IncludeMessages,
+                result.NoFastForward,
+                result.Rebase,
+                result.FastForwardOnly);
+            var pullDetail = $"{result.Remote}/{result.RemoteBranch} → {tab.BranchName}";
+            await ExecuteCommandAsync(tab, "Pulling", (output, token) => tab.PullAsync(options, output, token), pullDetail);
+        }, "Pull");
     }
 
     private async void OnPushClick(object? sender, RoutedEventArgs e)
@@ -3235,54 +3328,57 @@ public sealed partial class MainWindow : Window
         string localBranch,
         string? selectedRemote = null)
     {
-        var remotes = await tab.GetRemotesAsync();
-        if (remotes.Count == 0)
+        await RunUiAsync(async () =>
         {
-            await new ErrorDialog("Push", "No remote repository configured.").ShowDialog(this);
-            return;
-        }
+            var remotes = await tab.GetRemotesAsync();
+            if (remotes.Count == 0)
+            {
+                await new ErrorDialog("Push", "No remote repository configured.").ShowDialog(this);
+                return;
+            }
 
-        var preferredRemote = string.IsNullOrWhiteSpace(selectedRemote) ? viewModel.PushRemote : selectedRemote;
-        var defaultRemote = remotes.Any(remote => remote.Name == preferredRemote)
-            ? preferredRemote
-            : remotes[0].Name;
-        var defaultRemoteBranch = localBranch == tab.BranchName
-            ? ResolveRemoteBranch(tab.Upstream, defaultRemote, localBranch)
-            : localBranch;
-        var dialog = new PushDialog(
-            tab.Title,
-            remotes,
-            localBranch,
-            defaultRemoteBranch,
-            defaultRemote,
-            viewModel.PushTrack,
-            viewModel.PushAllTags,
-            viewModel.PushForce);
-        var result = await dialog.ShowDialog<PushDialogResult?>(this);
-        if (result is null)
-        {
-            return;
-        }
+            var preferredRemote = string.IsNullOrWhiteSpace(selectedRemote) ? viewModel.PushRemote : selectedRemote;
+            var defaultRemote = remotes.Any(remote => remote.Name == preferredRemote)
+                ? preferredRemote
+                : remotes[0].Name;
+            var defaultRemoteBranch = localBranch == tab.BranchName
+                ? ResolveRemoteBranch(tab.Upstream, defaultRemote, localBranch)
+                : localBranch;
+            var dialog = new PushDialog(
+                tab.Title,
+                remotes,
+                localBranch,
+                defaultRemoteBranch,
+                defaultRemote,
+                viewModel.PushTrack,
+                viewModel.PushAllTags,
+                viewModel.PushForce);
+            var result = await dialog.ShowDialog<PushDialogResult?>(this);
+            if (result is null)
+            {
+                return;
+            }
 
-        if (string.IsNullOrEmpty(result.Remote))
-        {
-            await new ErrorDialog("Push", "Choose a remote repository.").ShowDialog(this);
-            return;
-        }
+            if (string.IsNullOrEmpty(result.Remote))
+            {
+                await new ErrorDialog("Push", "Choose a remote repository.").ShowDialog(this);
+                return;
+            }
 
-        viewModel.PushRemote = result.Remote;
-        viewModel.PushTrack = result.Track;
-        viewModel.PushAllTags = result.PushAllTags;
-        viewModel.PushForce = result.ForcePush;
-        viewModel.PersistPreferences();
-        var options = new PushOptions(
-            result.Remote,
-            result.LocalBranch,
-            result.RemoteBranch,
-            result.Track,
-            result.PushAllTags,
-            result.ForcePush);
-        await ExecuteCommandAsync(tab, "Pushing", (output, token) => tab.PushAsync(options, output, token));
+            viewModel.PushRemote = result.Remote;
+            viewModel.PushTrack = result.Track;
+            viewModel.PushAllTags = result.PushAllTags;
+            viewModel.PushForce = result.ForcePush;
+            viewModel.PersistPreferences();
+            var options = new PushOptions(
+                result.Remote,
+                result.LocalBranch,
+                result.RemoteBranch,
+                result.Track,
+                result.PushAllTags,
+                result.ForcePush);
+            await ExecuteCommandAsync(tab, "Pushing", (output, token) => tab.PushAsync(options, output, token));
+        }, "Push");
     }
 
     private static string ResolveRemoteBranch(string upstream, string remote, string localBranch)
@@ -3306,18 +3402,24 @@ public sealed partial class MainWindow : Window
 
     private async void OnOperationAbortClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        await RunUiAsync(async () =>
         {
-            await ExecuteCommandAsync(tab, "Abort", (output, token) => tab.AbortOperationAsync(output, token));
-        }
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+            {
+                await ExecuteCommandAsync(tab, "Abort", (output, token) => tab.AbortOperationAsync(output, token));
+            }
+        }, "Abort operation");
     }
 
     private async void OnOperationContinueClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        await RunUiAsync(async () =>
         {
-            await ExecuteCommandAsync(tab, "Continue", (output, token) => tab.ContinueOperationAsync(output, token));
-        }
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+            {
+                await ExecuteCommandAsync(tab, "Continue", (output, token) => tab.ContinueOperationAsync(output, token));
+            }
+        }, "Continue operation");
     }
 
     private async Task ResolveConflictAsync(ConflictFileItem item, string action)
@@ -3363,26 +3465,35 @@ public sealed partial class MainWindow : Window
 
     private async void OnConflictOursClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: ConflictFileItem item })
+        await RunUiAsync(async () =>
         {
-            await ResolveConflictAsync(item, "ours");
-        }
+            if (sender is Button { DataContext: ConflictFileItem item })
+            {
+                await ResolveConflictAsync(item, "ours");
+            }
+        }, "Resolve conflict");
     }
 
     private async void OnConflictTheirsClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: ConflictFileItem item })
+        await RunUiAsync(async () =>
         {
-            await ResolveConflictAsync(item, "theirs");
-        }
+            if (sender is Button { DataContext: ConflictFileItem item })
+            {
+                await ResolveConflictAsync(item, "theirs");
+            }
+        }, "Resolve conflict");
     }
 
     private async void OnConflictResolveClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: ConflictFileItem item })
+        await RunUiAsync(async () =>
         {
-            await ResolveConflictAsync(item, "resolved");
-        }
+            if (sender is Button { DataContext: ConflictFileItem item })
+            {
+                await ResolveConflictAsync(item, "resolved");
+            }
+        }, "Resolve conflict");
     }
 
     private void OnConflictOpenEditorClick(object? sender, RoutedEventArgs e)
@@ -3404,16 +3515,19 @@ public sealed partial class MainWindow : Window
 
     private async void OnBranchContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is not Button { DataContext: BranchItem branch } button
-            || string.IsNullOrEmpty(branch.Name)
-            || DataContext is not MainWindowViewModel viewModel
-            || viewModel.ActiveTab is not { } tab)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (sender is not Button { DataContext: BranchItem branch } button
+                || string.IsNullOrEmpty(branch.Name)
+                || DataContext is not MainWindowViewModel viewModel
+                || viewModel.ActiveTab is not { } tab)
+            {
+                return;
+            }
 
-        e.Handled = true;
-        await ShowBranchContextMenuAsync(button, branch, viewModel, tab, showAtPointer: true);
+            e.Handled = true;
+            await ShowBranchContextMenuAsync(button, branch, viewModel, tab, showAtPointer: true);
+        }, "Branch actions");
     }
 
     private async Task ShowBranchContextMenuAsync(
@@ -3958,35 +4072,41 @@ public sealed partial class MainWindow : Window
 
     private async void OnRemoteClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
-
-        try
-        {
-            var remoteUrl = await new Woodpile.Core.Ops.RemoteOps(tab.Session.Runner).ReadRemoteUrlAsync(tab.RepoPath);
-            var webUrl = Woodpile.Core.Ops.RemoteOps.ToWebUrl(remoteUrl);
-            if (string.IsNullOrEmpty(webUrl))
+            if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
             {
-                await new ErrorDialog("Remote", "No web remote URL found for this repository.").ShowDialog(this);
                 return;
             }
 
-            await RunShellActionAsync("Open remote", () => _platformShell.OpenUrl(webUrl));
-        }
-        catch (Woodpile.Core.Git.GitException exception)
-        {
-            await new ErrorDialog("Remote failed", exception.StandardError.Trim()).ShowDialog(this);
-        }
+            try
+            {
+                var remoteUrl = await new Woodpile.Core.Ops.RemoteOps(tab.Session.Runner).ReadRemoteUrlAsync(tab.RepoPath);
+                var webUrl = Woodpile.Core.Ops.RemoteOps.ToWebUrl(remoteUrl);
+                if (string.IsNullOrEmpty(webUrl))
+                {
+                    await new ErrorDialog("Remote", "No web remote URL found for this repository.").ShowDialog(this);
+                    return;
+                }
+
+                await RunShellActionAsync("Open remote", () => _platformShell.OpenUrl(webUrl));
+            }
+            catch (Woodpile.Core.Git.GitException exception)
+            {
+                await new ErrorDialog("Remote failed", exception.StandardError.Trim()).ShowDialog(this);
+            }
+        }, "Remote");
     }
 
     private async void OnCreateBranchClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        await RunUiAsync(async () =>
         {
-            await OpenCreateBranchDialogAsync(viewModel, tab);
-        }
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+            {
+                await OpenCreateBranchDialogAsync(viewModel, tab);
+            }
+        }, "Create branch");
     }
 
     private void OnBranchPickerClick(object? sender, RoutedEventArgs e) => ShowBranchPicker(BranchButton);
@@ -4032,47 +4152,50 @@ public sealed partial class MainWindow : Window
 
     private async void OnMergeClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
-
-        var anchor = sender as Button ?? BranchButton;
-        try
-        {
-            var refs = await tab.Session.ReadRefsAsync();
-            var entries = new List<BranchPickEntry>();
-            foreach (var reference in refs
-                         .Where(reference => reference.Kind == RefKind.LocalBranch
-                             && !reference.IsCurrent
-                             && !string.Equals(reference.Name, tab.BranchName, StringComparison.Ordinal))
-                         .OrderBy(reference => reference.Name, StringComparer.OrdinalIgnoreCase))
+            if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
             {
-                var name = reference.Name;
-                entries.Add(new BranchPickEntry(name, () => ConfirmAndMergeBranchAsync(tab, name)));
-            }
-
-            foreach (var reference in refs
-                         .Where(reference => reference.Kind == RefKind.RemoteBranch
-                             && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal))
-                         .OrderBy(reference => reference.Name, StringComparer.OrdinalIgnoreCase))
-            {
-                var name = reference.Name;
-                entries.Add(new BranchPickEntry($"Remote: {name}", () => ConfirmAndMergeBranchAsync(tab, name)));
-            }
-
-            if (entries.Count == 0)
-            {
-                await new ErrorDialog("Merge", "No branches available to merge.").ShowDialog(this);
                 return;
             }
 
-            ShowPickerFlyout(anchor, entries, "Search branches...");
-        }
-        catch (GitException exception)
-        {
-            await new ErrorDialog("Merge", FormatError(exception)).ShowDialog(this);
-        }
+            var anchor = sender as Button ?? BranchButton;
+            try
+            {
+                var refs = await tab.Session.ReadRefsAsync();
+                var entries = new List<BranchPickEntry>();
+                foreach (var reference in refs
+                             .Where(reference => reference.Kind == RefKind.LocalBranch
+                                 && !reference.IsCurrent
+                                 && !string.Equals(reference.Name, tab.BranchName, StringComparison.Ordinal))
+                             .OrderBy(reference => reference.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    var name = reference.Name;
+                    entries.Add(new BranchPickEntry(name, () => ConfirmAndMergeBranchAsync(tab, name)));
+                }
+
+                foreach (var reference in refs
+                             .Where(reference => reference.Kind == RefKind.RemoteBranch
+                                 && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal))
+                             .OrderBy(reference => reference.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    var name = reference.Name;
+                    entries.Add(new BranchPickEntry($"Remote: {name}", () => ConfirmAndMergeBranchAsync(tab, name)));
+                }
+
+                if (entries.Count == 0)
+                {
+                    await new ErrorDialog("Merge", "No branches available to merge.").ShowDialog(this);
+                    return;
+                }
+
+                ShowPickerFlyout(anchor, entries, "Search branches...");
+            }
+            catch (GitException exception)
+            {
+                await new ErrorDialog("Merge", FormatError(exception)).ShowDialog(this);
+            }
+        }, "Merge");
     }
 
     private async Task ConfirmAndMergeBranchAsync(RepoTabViewModel tab, string branchName)
@@ -4124,8 +4247,11 @@ public sealed partial class MainWindow : Window
 
         async Task ActivateAsync(BranchPickEntry entry)
         {
-            flyout.Hide();
-            await entry.Action();
+            await RunUiAsync(async () =>
+            {
+                flyout.Hide();
+                await entry.Action();
+            }, "Branch picker");
         }
 
         async Task ActivateSelectedAsync()
@@ -4196,10 +4322,13 @@ public sealed partial class MainWindow : Window
 
     private async void OnCreateWorktreeClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        await RunUiAsync(async () =>
         {
-            await OpenCreateWorktreeDialogAsync(viewModel, tab, null, null);
-        }
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+            {
+                await OpenCreateWorktreeDialogAsync(viewModel, tab, null, null);
+            }
+        }, "Create worktree");
     }
 
     private async Task OpenCreateWorktreeDialogAsync(
@@ -4464,30 +4593,36 @@ public sealed partial class MainWindow : Window
 
     private async void OnChangeToggleStageClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
-            && sender is CheckBox { DataContext: FileChangeItem item })
+        await RunUiAsync(async () =>
         {
-            await ToggleStageFileAsync(tab, item);
-        }
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
+                && sender is CheckBox { DataContext: FileChangeItem item })
+            {
+                await ToggleStageFileAsync(tab, item);
+            }
+        }, "Update staging");
     }
 
     private async void OnStageSelectedChangeClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+            {
+                return;
+            }
 
-        var items = GetSelectedChangeItems(tab);
-        if (items.Count == 0 && tab.SelectedChange is { } item)
-        {
-            items.Add(item);
-        }
+            var items = GetSelectedChangeItems(tab);
+            if (items.Count == 0 && tab.SelectedChange is { } item)
+            {
+                items.Add(item);
+            }
 
-        if (items.Count > 0)
-        {
-            await ToggleStageFilesAsync(tab, items);
-        }
+            if (items.Count > 0)
+            {
+                await ToggleStageFilesAsync(tab, items);
+            }
+        }, "Update staging");
     }
 
     private async Task ToggleStageFileAsync(RepoTabViewModel tab, FileChangeItem item) =>
@@ -4558,69 +4693,72 @@ public sealed partial class MainWindow : Window
 
     private async void OnChangesListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers != KeyModifiers.None
-            || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+        await RunUiAsync(async () =>
         {
-            return;
-        }
-
-        if (e.Key == Key.Delete)
-        {
-            var selected = GetSelectedChangeItems(tab);
-            if (selected.Count == 0 && GetFocusedChangeItem() is { } focusedDeleteItem)
+            if (e.KeyModifiers != KeyModifiers.None
+                || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
             {
-                selected.Add(focusedDeleteItem);
+                return;
             }
 
-            if (selected.Count == 0)
+            if (e.Key == Key.Delete)
+            {
+                var selected = GetSelectedChangeItems(tab);
+                if (selected.Count == 0 && GetFocusedChangeItem() is { } focusedDeleteItem)
+                {
+                    selected.Add(focusedDeleteItem);
+                }
+
+                if (selected.Count == 0)
+                {
+                    return;
+                }
+
+                e.Handled = true;
+                await DiscardSelectedChangeAsync(tab, selected);
+                return;
+            }
+
+            if (e.Key != Key.Space)
+            {
+                return;
+            }
+
+            var items = GetSelectedChangeItems(tab);
+            if (items.Count == 0 && GetFocusedChangeItem() is { } focusedItem)
+            {
+                items.Add(focusedItem);
+            }
+
+            if (items.Count == 0)
             {
                 return;
             }
 
             e.Handled = true;
-            await DiscardSelectedChangeAsync(tab, selected);
-            return;
-        }
-
-        if (e.Key != Key.Space)
-        {
-            return;
-        }
-
-        var items = GetSelectedChangeItems(tab);
-        if (items.Count == 0 && GetFocusedChangeItem() is { } focusedItem)
-        {
-            items.Add(focusedItem);
-        }
-
-        if (items.Count == 0)
-        {
-            return;
-        }
-
-        e.Handled = true;
-        var sourceList = sender as ListBox;
-        await ToggleStageFilesAsync(tab, items);
-        if (sourceList is not null)
-        {
-            DispatcherTimer.RunOnce(
-                () =>
-                {
-                    if (DataContext is not MainWindowViewModel viewModel || !ReferenceEquals(viewModel.ActiveTab, tab))
+            var sourceList = sender as ListBox;
+            await ToggleStageFilesAsync(tab, items);
+            if (sourceList is not null)
+            {
+                DispatcherTimer.RunOnce(
+                    () =>
                     {
-                        return;
-                    }
+                        if (DataContext is not MainWindowViewModel viewModel || !ReferenceEquals(viewModel.ActiveTab, tab))
+                        {
+                            return;
+                        }
 
-                    if ((sourceList.IsEffectivelyVisible && FocusFirstChangeItem(sourceList))
-                        || !CommitMessageBox.IsEffectivelyVisible)
-                    {
-                        return;
-                    }
+                        if ((sourceList.IsEffectivelyVisible && FocusFirstChangeItem(sourceList))
+                            || !CommitMessageBox.IsEffectivelyVisible)
+                        {
+                            return;
+                        }
 
-                    CommitMessageBox.Focus(NavigationMethod.Tab);
-                },
-                TimeSpan.FromMilliseconds(100));
-        }
+                        CommitMessageBox.Focus(NavigationMethod.Tab);
+                    },
+                    TimeSpan.FromMilliseconds(100));
+            }
+        }, "Changes");
     }
 
     private void FocusChangesList()
@@ -4689,38 +4827,47 @@ public sealed partial class MainWindow : Window
 
     private async void OnStageHunkClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
-            && sender is Button { DataContext: HunkItem hunk })
+        await RunUiAsync(async () =>
         {
-            await RunQuietAsync(tab, "Apply hunk", token => tab.ApplyHunkAsync(hunk.Index, cancellationToken: token));
-        }
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
+                && sender is Button { DataContext: HunkItem hunk })
+            {
+                await RunQuietAsync(tab, "Apply hunk", token => tab.ApplyHunkAsync(hunk.Index, cancellationToken: token));
+            }
+        }, "Apply hunk");
     }
 
     private async void OnApplySelectedLinesClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        await RunUiAsync(async () =>
         {
-            await RunQuietAsync(tab, "Apply selected lines", token => tab.ApplySelectedLinesAsync(cancellationToken: token));
-        }
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+            {
+                await RunQuietAsync(tab, "Apply selected lines", token => tab.ApplySelectedLinesAsync(cancellationToken: token));
+            }
+        }, "Apply selected lines");
     }
 
     private async void OnDiscardChangeClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+            {
+                return;
+            }
 
-        var items = GetSelectedChangeItems(tab);
-        if (items.Count == 0 && tab.SelectedChange is { } single)
-        {
-            items.Add(single);
-        }
+            var items = GetSelectedChangeItems(tab);
+            if (items.Count == 0 && tab.SelectedChange is { } single)
+            {
+                items.Add(single);
+            }
 
-        if (items.Count > 0)
-        {
-            await DiscardSelectedChangeAsync(tab, items);
-        }
+            if (items.Count > 0)
+            {
+                await DiscardSelectedChangeAsync(tab, items);
+            }
+        }, "Discard");
     }
 
     private async Task DiscardSelectedChangeAsync(RepoTabViewModel tab, IReadOnlyList<FileChangeItem> items)
@@ -4794,67 +4941,76 @@ public sealed partial class MainWindow : Window
 
     private async void OnDiscardToolbarClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+        await RunUiAsync(async () =>
         {
-            return;
-        }
-
-        if (tab.IsChangesView)
-        {
-            var selectedItems = GetSelectedChangeItems(tab);
-            if (selectedItems.Count == 0 && tab.SelectedChange is { } selected)
+            if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
             {
-                selectedItems.Add(selected);
-            }
-
-            if (selectedItems.Count > 0)
-            {
-                await DiscardSelectedChangeAsync(tab, selectedItems);
                 return;
             }
-        }
 
-        if (tab.ChangesCount <= 0)
-        {
-            return;
-        }
+            if (tab.IsChangesView)
+            {
+                var selectedItems = GetSelectedChangeItems(tab);
+                if (selectedItems.Count == 0 && tab.SelectedChange is { } selected)
+                {
+                    selectedItems.Add(selected);
+                }
 
-        var confirm = await new ConfirmDialog(
-            "Discard all changes",
-            $"Discard ALL changes in the working copy? {tab.ChangesSummary}. Untracked files are kept. This cannot be undone.",
-            "Discard all",
-            dangerous: true).ShowDialog<bool>(this);
-        if (confirm)
-        {
-            await ExecuteCommandAsync(tab, "Discard all", (output, token) => tab.DiscardAllChangesAsync(output, token));
-        }
+                if (selectedItems.Count > 0)
+                {
+                    await DiscardSelectedChangeAsync(tab, selectedItems);
+                    return;
+                }
+            }
+
+            if (tab.ChangesCount <= 0)
+            {
+                return;
+            }
+
+            var confirm = await new ConfirmDialog(
+                "Discard all changes",
+                $"Discard ALL changes in the working copy? {tab.ChangesSummary}. Untracked files are kept. This cannot be undone.",
+                "Discard all",
+                dangerous: true).ShowDialog<bool>(this);
+            if (confirm)
+            {
+                await ExecuteCommandAsync(tab, "Discard all", (output, token) => tab.DiscardAllChangesAsync(output, token));
+            }
+        }, "Discard");
     }
 
     private async void OnDiscardHunkClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel { ActiveTab: { } tab }
-            || sender is not Button { DataContext: HunkItem hunk })
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainWindowViewModel { ActiveTab: { } tab }
+                || sender is not Button { DataContext: HunkItem hunk })
+            {
+                return;
+            }
 
-        var confirm = await new ConfirmDialog(
-            "Discard hunk",
-            $"Discard changes in hunk {hunk.Index + 1}? This cannot be undone.",
-            "Discard",
-            dangerous: true).ShowDialog<bool>(this);
-        if (confirm)
-        {
-            await RunQuietAsync(tab, "Discard hunk", token => tab.DiscardHunkAsync(hunk.Index, cancellationToken: token));
-        }
+            var confirm = await new ConfirmDialog(
+                "Discard hunk",
+                $"Discard changes in hunk {hunk.Index + 1}? This cannot be undone.",
+                "Discard",
+                dangerous: true).ShowDialog<bool>(this);
+            if (confirm)
+            {
+                await RunQuietAsync(tab, "Discard hunk", token => tab.DiscardHunkAsync(hunk.Index, cancellationToken: token));
+            }
+        }, "Discard hunk");
     }
 
     private async void OnCommitClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && tab.CanCommit)
+        await RunUiAsync(async () =>
         {
-            await ExecuteCommandAsync(tab, "Committing", (output, token) => tab.CommitAsync(output, token));
-        }
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && tab.CanCommit)
+            {
+                await ExecuteCommandAsync(tab, "Committing", (output, token) => tab.CommitAsync(output, token));
+            }
+        }, "Commit");
     }
 
     private void OnCommitMessageKeyDown(object? sender, KeyEventArgs e)
@@ -4868,80 +5024,98 @@ public sealed partial class MainWindow : Window
 
     private async void OnUpdateSubmodulesClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        await RunUiAsync(async () =>
         {
-            await ExecuteCommandAsync(tab, "Updating submodules", (output, token) => tab.UpdateSubmodulesAsync(output, token));
-        }
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+            {
+                await ExecuteCommandAsync(tab, "Updating submodules", (output, token) => tab.UpdateSubmodulesAsync(output, token));
+            }
+        }, "Update submodules");
     }
 
     private async void OnStageAllClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        await RunUiAsync(async () =>
         {
-            await RunQuietAsync(tab, "Stage all", token => tab.StageAllAsync(cancellationToken: token));
-        }
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+            {
+                await RunQuietAsync(tab, "Stage all", token => tab.StageAllAsync(cancellationToken: token));
+            }
+        }, "Stage all");
     }
 
     private async void OnUnstageAllClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        await RunUiAsync(async () =>
         {
-            await RunQuietAsync(tab, "Unstage all", token => tab.UnstageAllAsync(cancellationToken: token));
-        }
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+            {
+                await RunQuietAsync(tab, "Unstage all", token => tab.UnstageAllAsync(cancellationToken: token));
+            }
+        }, "Unstage all");
     }
 
     private async void OnParentClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
-            && sender is Button { DataContext: SidebarRefItem item }
-            && !string.IsNullOrEmpty(item.Sha))
+        await RunUiAsync(async () =>
         {
-            await tab.SelectCommitByShaAsync(item.Sha);
-        }
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
+                && sender is Button { DataContext: SidebarRefItem item }
+                && !string.IsNullOrEmpty(item.Sha))
+            {
+                await tab.SelectCommitByShaAsync(item.Sha);
+            }
+        }, "Open commit");
     }
 
     private async void OnSidebarRefClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
-            && sender is Button { DataContext: SidebarRefItem item }
-            && !string.IsNullOrEmpty(item.Sha))
+        await RunUiAsync(async () =>
         {
-            await tab.SelectCommitByShaAsync(item.Sha);
-        }
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
+                && sender is Button { DataContext: SidebarRefItem item }
+                && !string.IsNullOrEmpty(item.Sha))
+            {
+                await tab.SelectCommitByShaAsync(item.Sha);
+            }
+        }, "Open commit");
     }
 
     private async void OnCreateTagClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
-
-        var selected = tab.SelectedCommit;
-        if (selected is not null)
-        {
-            await OpenCreateTagDialogAsync(viewModel, tab, selected.Sha, selected.ShortSha, selected.Subject);
-            return;
-        }
-
-        try
-        {
-            var head = await tab.Session.ReadHeadAsync();
-            if (string.IsNullOrEmpty(head.Sha))
+            if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
             {
-                await new ErrorDialog("New tag", "Repository has no commits.").ShowDialog(this);
                 return;
             }
 
-            var body = await tab.Session.ReadBodyAsync(head.Sha);
-            var subject = body.Split('\n')[0].TrimEnd('\r');
-            var shortSha = head.Sha.Length > 7 ? head.Sha[..7] : head.Sha;
-            await OpenCreateTagDialogAsync(viewModel, tab, head.Sha, shortSha, subject);
-        }
-        catch (GitException exception)
-        {
-            await new ErrorDialog("New tag", FormatError(exception)).ShowDialog(this);
-        }
+            var selected = tab.SelectedCommit;
+            if (selected is not null)
+            {
+                await OpenCreateTagDialogAsync(viewModel, tab, selected.Sha, selected.ShortSha, selected.Subject);
+                return;
+            }
+
+            try
+            {
+                var head = await tab.Session.ReadHeadAsync();
+                if (string.IsNullOrEmpty(head.Sha))
+                {
+                    await new ErrorDialog("New tag", "Repository has no commits.").ShowDialog(this);
+                    return;
+                }
+
+                var body = await tab.Session.ReadBodyAsync(head.Sha);
+                var subject = body.Split('\n')[0].TrimEnd('\r');
+                var shortSha = head.Sha.Length > 7 ? head.Sha[..7] : head.Sha;
+                await OpenCreateTagDialogAsync(viewModel, tab, head.Sha, shortSha, subject);
+            }
+            catch (GitException exception)
+            {
+                await new ErrorDialog("New tag", FormatError(exception)).ShowDialog(this);
+            }
+        }, "New tag");
     }
 
     private async Task OpenCreateTagDialogAsync(
@@ -4981,16 +5155,19 @@ public sealed partial class MainWindow : Window
 
     private async void OnTagContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is not Button { DataContext: SidebarRefItem item } button
-            || DataContext is not MainWindowViewModel viewModel
-            || viewModel.ActiveTab is not { } tab
-            || string.IsNullOrEmpty(item.Name))
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (sender is not Button { DataContext: SidebarRefItem item } button
+                || DataContext is not MainWindowViewModel viewModel
+                || viewModel.ActiveTab is not { } tab
+                || string.IsNullOrEmpty(item.Name))
+            {
+                return;
+            }
 
-        e.Handled = true;
-        await ShowTagContextMenuAsync(button, item, viewModel, tab, showAtPointer: true);
+            e.Handled = true;
+            await ShowTagContextMenuAsync(button, item, viewModel, tab, showAtPointer: true);
+        }, "Tag actions");
     }
 
     private async Task ShowTagContextMenuAsync(
@@ -5067,16 +5244,19 @@ public sealed partial class MainWindow : Window
 
     private async void OnRemoteBranchContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is not Button { DataContext: SidebarRefItem item } button
-            || DataContext is not MainWindowViewModel viewModel
-            || viewModel.ActiveTab is not { } tab
-            || string.IsNullOrEmpty(item.Name))
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (sender is not Button { DataContext: SidebarRefItem item } button
+                || DataContext is not MainWindowViewModel viewModel
+                || viewModel.ActiveTab is not { } tab
+                || string.IsNullOrEmpty(item.Name))
+            {
+                return;
+            }
 
-        e.Handled = true;
-        await ShowRemoteBranchContextMenuAsync(button, item, tab, showAtPointer: true);
+            e.Handled = true;
+            await ShowRemoteBranchContextMenuAsync(button, item, tab, showAtPointer: true);
+        }, "Remote branch actions");
     }
 
     private async Task ShowRemoteBranchContextMenuAsync(
@@ -5158,28 +5338,31 @@ public sealed partial class MainWindow : Window
 
     private async void OnStashClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+            {
+                return;
+            }
 
-        if (sender is Button { DataContext: StashEntry entry })
-        {
-            await ShowStashDiffAsync(tab, entry);
-            return;
-        }
+            if (sender is Button { DataContext: StashEntry entry })
+            {
+                await ShowStashDiffAsync(tab, entry);
+                return;
+            }
 
-        var dialog = new StashDialog();
-        var result = await dialog.ShowDialog<StashDialogResult?>(this);
-        if (result is null)
-        {
-            return;
-        }
+            var dialog = new StashDialog();
+            var result = await dialog.ShowDialog<StashDialogResult?>(this);
+            if (result is null)
+            {
+                return;
+            }
 
-        await ExecuteCommandAsync(
-            tab,
-            "Stashing",
-            (output, token) => tab.CreateStashAsync(result.Message, result.IncludeUntracked, output, token));
+            await ExecuteCommandAsync(
+                tab,
+                "Stashing",
+                (output, token) => tab.CreateStashAsync(result.Message, result.IncludeUntracked, output, token));
+        }, "Stash");
     }
 
     private async Task ShowStashDiffAsync(RepoTabViewModel tab, StashEntry entry)
@@ -5271,15 +5454,18 @@ public sealed partial class MainWindow : Window
 
     private async void OnSubmoduleDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel
-            || viewModel.ActiveTab is not { } tab
-            || sender is not Button { DataContext: SubmoduleItem item })
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainWindowViewModel viewModel
+                || viewModel.ActiveTab is not { } tab
+                || sender is not Button { DataContext: SubmoduleItem item })
+            {
+                return;
+            }
 
-        e.Handled = true;
-        await OpenSubmoduleAsync(viewModel, tab, item);
+            e.Handled = true;
+            await OpenSubmoduleAsync(viewModel, tab, item);
+        }, "Submodule");
     }
 
     private void OnSubmoduleContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -5333,11 +5519,14 @@ public sealed partial class MainWindow : Window
 
     private async void OnWorktreeClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel
-            && sender is Button { DataContext: WorktreeItem item })
+        await RunUiAsync(async () =>
         {
-            await viewModel.OpenWorktreeTabAsync(item.Path);
-        }
+            if (DataContext is MainWindowViewModel viewModel
+                && sender is Button { DataContext: WorktreeItem item })
+            {
+                await viewModel.OpenWorktreeTabAsync(item.Path);
+            }
+        }, "Open worktree");
     }
 
     private void OnBranchClick(object? sender, RoutedEventArgs e)
@@ -5358,44 +5547,50 @@ public sealed partial class MainWindow : Window
 
     private async void OnBranchClickTimerTick(object? sender, EventArgs e)
     {
-        _branchClickTimer.Stop();
-        var branch = _pendingBranchClick;
-        var tab = _pendingBranchTab;
-        _pendingBranchClick = null;
-        _pendingBranchTab = null;
-        if (branch is null
-            || tab is null
-            || DataContext is not MainWindowViewModel viewModel
-            || !ReferenceEquals(viewModel.ActiveTab, tab)
-            || !viewModel.Tabs.Contains(tab))
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            _branchClickTimer.Stop();
+            var branch = _pendingBranchClick;
+            var tab = _pendingBranchTab;
+            _pendingBranchClick = null;
+            _pendingBranchTab = null;
+            if (branch is null
+                || tab is null
+                || DataContext is not MainWindowViewModel viewModel
+                || !ReferenceEquals(viewModel.ActiveTab, tab)
+                || !viewModel.Tabs.Contains(tab))
+            {
+                return;
+            }
 
-        await tab.FocusBranchAsync(branch.Name);
+            await tab.FocusBranchAsync(branch.Name);
+        }, "Open branch");
     }
 
     private async void OnBranchDoubleTapped(object? sender, TappedEventArgs e)
     {
-        _branchClickTimer.Stop();
-        _pendingBranchClick = null;
-        _pendingBranchTab = null;
-        if (DataContext is not MainWindowViewModel viewModel
-            || viewModel.ActiveTab is not { } tab
-            || sender is not Button { DataContext: BranchItem branch }
-            || string.IsNullOrEmpty(branch.Name))
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            _branchClickTimer.Stop();
+            _pendingBranchClick = null;
+            _pendingBranchTab = null;
+            if (DataContext is not MainWindowViewModel viewModel
+                || viewModel.ActiveTab is not { } tab
+                || sender is not Button { DataContext: BranchItem branch }
+                || string.IsNullOrEmpty(branch.Name))
+            {
+                return;
+            }
 
-        e.Handled = true;
-        if (branch.IsCurrent)
-        {
-            await tab.FocusBranchAsync(branch.Name);
-            return;
-        }
+            e.Handled = true;
+            if (branch.IsCurrent)
+            {
+                await tab.FocusBranchAsync(branch.Name);
+                return;
+            }
 
-        await ExecuteCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token));
+            await ExecuteCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token));
+        }, "Branch");
     }
 
     private async void OnHistoryEditsClick(object? sender, RoutedEventArgs e)
@@ -5408,40 +5603,43 @@ public sealed partial class MainWindow : Window
 
     private async Task OpenHistoryEditsAsync(MainWindowViewModel viewModel, RepoTabViewModel tab)
     {
-        await tab.PruneOldRewriteBackupsAsync();
-        var backups = await tab.GetRewriteBackupsAsync();
-        var action = await new RewriteBackupsDialog(backups).ShowDialog<RewriteBackupAction?>(this);
-        if (action is null)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
-
-        if (action.Restore)
-        {
-            var confirm = await new ConfirmDialog(
-                "Restore backup",
-                $"Reset the current branch and working tree to backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})? Uncommitted changes will be lost.",
-                "Restore",
-                dangerous: true).ShowDialog<bool>(this);
-            if (!confirm)
+            await tab.PruneOldRewriteBackupsAsync();
+            var backups = await tab.GetRewriteBackupsAsync();
+            var action = await new RewriteBackupsDialog(backups).ShowDialog<RewriteBackupAction?>(this);
+            if (action is null)
             {
                 return;
             }
 
-            await ExecuteCommandAsync(tab, "Restore backup", (output, token) => tab.UndoRewriteAsync(action.Backup.RefName, output, token));
-        }
-        else
-        {
-            var confirm = await new ConfirmDialog(
-                "Delete backup",
-                $"Delete history backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
-                "Delete",
-                dangerous: true).ShowDialog<bool>(this);
-            if (confirm)
+            if (action.Restore)
             {
-                await ExecuteCommandAsync(tab, "Delete backup", (output, token) => tab.DeleteRewriteBackupAsync(action.Backup.RefName, output, token));
+                var confirm = await new ConfirmDialog(
+                    "Restore backup",
+                    $"Reset the current branch and working tree to backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})? Uncommitted changes will be lost.",
+                    "Restore",
+                    dangerous: true).ShowDialog<bool>(this);
+                if (!confirm)
+                {
+                    return;
+                }
+
+                await ExecuteCommandAsync(tab, "Restore backup", (output, token) => tab.UndoRewriteAsync(action.Backup.RefName, output, token));
             }
-        }
+            else
+            {
+                var confirm = await new ConfirmDialog(
+                    "Delete backup",
+                    $"Delete history backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
+                    "Delete",
+                    dangerous: true).ShowDialog<bool>(this);
+                if (confirm)
+                {
+                    await ExecuteCommandAsync(tab, "Delete backup", (output, token) => tab.DeleteRewriteBackupAsync(action.Backup.RefName, output, token));
+                }
+            }
+        }, "History edits");
     }
 
     private async Task ShowRewriteUndoAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, string operation)
@@ -5552,145 +5750,160 @@ public sealed partial class MainWindow : Window
 
     private async void OnRewordCommitClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel
-            || viewModel.ActiveTab is not { } tab
-            || tab.SelectedCommit is not { } commit)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainWindowViewModel viewModel
+                || viewModel.ActiveTab is not { } tab
+                || tab.SelectedCommit is not { } commit)
+            {
+                return;
+            }
 
-        if (!await EnsureRewriteReadyAsync(tab))
-        {
-            return;
-        }
+            if (!await EnsureRewriteReadyAsync(tab))
+            {
+                return;
+            }
 
-        var message = string.Empty;
-        try
-        {
-            message = await tab.Session.ReadBodyAsync(commit.Sha);
-        }
-        catch (GitException exception)
-        {
-            await new ErrorDialog("Reword commit", FormatError(exception)).ShowDialog(this);
-            return;
-        }
+            var message = string.Empty;
+            try
+            {
+                message = await tab.Session.ReadBodyAsync(commit.Sha);
+            }
+            catch (GitException exception)
+            {
+                await new ErrorDialog("Reword commit", FormatError(exception)).ShowDialog(this);
+                return;
+            }
 
-        var result = await new CommitMessageDialog("Reword commit", message).ShowDialog<string?>(this);
-        if (result is null)
-        {
-            return;
-        }
+            var result = await new CommitMessageDialog("Reword commit", message).ShowDialog<string?>(this);
+            if (result is null)
+            {
+                return;
+            }
 
-        if (string.IsNullOrWhiteSpace(result))
-        {
-            await new ErrorDialog("Reword commit", "Commit message is required.").ShowDialog(this);
-            return;
-        }
+            if (string.IsNullOrWhiteSpace(result))
+            {
+                await new ErrorDialog("Reword commit", "Commit message is required.").ShowDialog(this);
+                return;
+            }
 
-        var error = await ExecuteCommandAsync(
-            tab,
-            "Reword commit",
-            (output, token) => tab.RewordCommitAsync(commit.Sha, result.TrimEnd(), GetWoodpileExecutablePath(), output, token));
-        if (string.IsNullOrEmpty(error))
-        {
-            await ShowRewriteUndoAsync(viewModel, tab, "Reword commit");
-        }
+            var error = await ExecuteCommandAsync(
+                tab,
+                "Reword commit",
+                (output, token) => tab.RewordCommitAsync(commit.Sha, result.TrimEnd(), GetWoodpileExecutablePath(), output, token));
+            if (string.IsNullOrEmpty(error))
+            {
+                await ShowRewriteUndoAsync(viewModel, tab, "Reword commit");
+            }
+        }, "Reword commit");
     }
 
     private async void OnFixupCommitClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel
-            || viewModel.ActiveTab is not { } tab
-            || tab.SelectedCommit is not { } commit)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainWindowViewModel viewModel
+                || viewModel.ActiveTab is not { } tab
+                || tab.SelectedCommit is not { } commit)
+            {
+                return;
+            }
 
-        if (!await EnsureRewriteReadyAsync(tab))
-        {
-            return;
-        }
+            if (!await EnsureRewriteReadyAsync(tab))
+            {
+                return;
+            }
 
-        var confirm = await new ConfirmDialog(
-            "Fixup with previous",
-            $"Squash commit {commit.ShortSha} '{commit.Subject}' into its previous commit and keep the previous message?",
-            "Fixup").ShowDialog<bool>(this);
-        if (!confirm)
-        {
-            return;
-        }
+            var confirm = await new ConfirmDialog(
+                "Fixup with previous",
+                $"Squash commit {commit.ShortSha} '{commit.Subject}' into its previous commit and keep the previous message?",
+                "Fixup").ShowDialog<bool>(this);
+            if (!confirm)
+            {
+                return;
+            }
 
-        var error = await ExecuteCommandAsync(
-            tab,
-            "Fixup commit",
-            (output, token) => tab.FixupCommitAsync(commit.Sha, GetWoodpileExecutablePath(), output, token));
-        if (string.IsNullOrEmpty(error))
-        {
-            await ShowRewriteUndoAsync(viewModel, tab, "Fixup commit");
-        }
+            var error = await ExecuteCommandAsync(
+                tab,
+                "Fixup commit",
+                (output, token) => tab.FixupCommitAsync(commit.Sha, GetWoodpileExecutablePath(), output, token));
+            if (string.IsNullOrEmpty(error))
+            {
+                await ShowRewriteUndoAsync(viewModel, tab, "Fixup commit");
+            }
+        }, "Fixup commit");
     }
 
     private async void OnDropCommitClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel
-            || viewModel.ActiveTab is not { } tab
-            || tab.SelectedCommit is not { } commit)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (DataContext is not MainWindowViewModel viewModel
+                || viewModel.ActiveTab is not { } tab
+                || tab.SelectedCommit is not { } commit)
+            {
+                return;
+            }
 
-        if (!await EnsureRewriteReadyAsync(tab))
-        {
-            return;
-        }
+            if (!await EnsureRewriteReadyAsync(tab))
+            {
+                return;
+            }
 
-        var files = tab.CommitFiles.Select(file => file.Path).ToList();
-        var fileList = files.Count == 0
-            ? "No file changes"
-            : string.Join(Environment.NewLine, files.Take(20)) + (files.Count > 20 ? Environment.NewLine + "..." : string.Empty);
-        var confirm = await new ConfirmDialog(
-            "Drop commit",
-            $"Drop commit {commit.ShortSha} '{commit.Subject}'?{Environment.NewLine}{Environment.NewLine}Files:{Environment.NewLine}{fileList}",
-            "Drop",
-            dangerous: true).ShowDialog<bool>(this);
-        if (!confirm)
-        {
-            return;
-        }
+            var files = tab.CommitFiles.Select(file => file.Path).ToList();
+            var fileList = files.Count == 0
+                ? "No file changes"
+                : string.Join(Environment.NewLine, files.Take(20)) + (files.Count > 20 ? Environment.NewLine + "..." : string.Empty);
+            var confirm = await new ConfirmDialog(
+                "Drop commit",
+                $"Drop commit {commit.ShortSha} '{commit.Subject}'?{Environment.NewLine}{Environment.NewLine}Files:{Environment.NewLine}{fileList}",
+                "Drop",
+                dangerous: true).ShowDialog<bool>(this);
+            if (!confirm)
+            {
+                return;
+            }
 
-        var error = await ExecuteCommandAsync(
-            tab,
-            "Drop commit",
-            (output, token) => tab.DropCommitAsync(commit.Sha, GetWoodpileExecutablePath(), output, token));
-        if (string.IsNullOrEmpty(error))
-        {
-            await ShowRewriteUndoAsync(viewModel, tab, "Drop commit");
-        }
+            var error = await ExecuteCommandAsync(
+                tab,
+                "Drop commit",
+                (output, token) => tab.DropCommitAsync(commit.Sha, GetWoodpileExecutablePath(), output, token));
+            if (string.IsNullOrEmpty(error))
+            {
+                await ShowRewriteUndoAsync(viewModel, tab, "Drop commit");
+            }
+        }, "Drop commit");
     }
 
     private async void OnCopyShaClick(object? sender, RoutedEventArgs e)
     {
-        var sha = (DataContext as MainWindowViewModel)?.ActiveTab?.SelectedCommit?.Sha;
-        if (string.IsNullOrEmpty(sha))
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            var sha = (DataContext as MainWindowViewModel)?.ActiveTab?.SelectedCommit?.Sha;
+            if (string.IsNullOrEmpty(sha))
+            {
+                return;
+            }
 
-        await CopyTextAsync(sha);
+            await CopyTextAsync(sha);
+        }, "Copy commit SHA");
     }
 
     private async void OnRecentRepositorySelected(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is not ListBox { SelectedItem: RecentRepoItem item } listBox)
+        await RunUiAsync(async () =>
         {
-            return;
-        }
+            if (sender is not ListBox { SelectedItem: RecentRepoItem item } listBox)
+            {
+                return;
+            }
 
-        listBox.SelectedItem = null;
-        if (DataContext is MainWindowViewModel viewModel)
-        {
-            await viewModel.OpenRepositoryAsync(item.Path);
-        }
+            listBox.SelectedItem = null;
+            if (DataContext is MainWindowViewModel viewModel)
+            {
+                await viewModel.OpenRepositoryAsync(item.Path);
+            }
+        }, "Open repository");
     }
 
     private async void OnRetryFailedRepositoryClick(object? sender, RoutedEventArgs e)
