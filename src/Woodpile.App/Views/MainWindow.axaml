@@ -606,7 +606,6 @@
                               Content="Errors only"
                               IsChecked="{Binding CommandLogErrorsOnly, Mode=TwoWay}"
                               FontSize="{DynamicResource UiFont11}"
-                              MinHeight="0"
                               Margin="0,0,10,0" />
                     <Button Grid.Column="2"
                             Classes="outline"
@@ -2028,6 +2027,7 @@
                                                     <CheckBox IsChecked="{Binding IsStaged, Mode=OneWay}"
                                                               Click="OnChangeToggleStageClick"
                                                               Margin="0,0,4,0"
+                                                              Padding="0"
                                                               MinHeight="0"
                                                               VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="1"
@@ -2079,6 +2079,7 @@
                                                     <CheckBox IsChecked="{Binding IsStaged, Mode=OneWay}"
                                                               Click="OnChangeToggleStageClick"
                                                               Margin="0,0,4,0"
+                                                              Padding="0"
                                                               MinHeight="0"
                                                               VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="1"
@@ -2137,7 +2138,6 @@
                                             <CheckBox Content="Amend"
                                                       IsChecked="{Binding ActiveTab.Amend, Mode=TwoWay}"
                                                       FontSize="{DynamicResource UiFont12}"
-                                                      MinHeight="0"
                                                       HorizontalAlignment="Right" />
                                             <Button Classes="primary"
                                                     Content="{Binding ActiveTab.CommitButtonText}"
@@ -2235,8 +2235,7 @@
                                                             <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
                                                                       Content="{Binding Label}"
                                                                       FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
-                                                                      FontSize="{DynamicResource UiFont11}"
-                                                                      MinHeight="0" />
+                                                                      FontSize="{DynamicResource UiFont11}" />
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
@@ -2574,10 +2573,8 @@
                         <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto,Auto,Auto">
                             <CheckBox Grid.Column="0"
                                       Content="Show output"
-                                      IsChecked="{Binding ActiveTab.Progress.ShowOutput, Mode=OneWay}"
+                                      IsChecked="{Binding ActiveTab.Progress.ShowOutput, Mode=TwoWay}"
                                       IsCheckedChanged="OnProgressShowOutputChanged"
-                                      MinHeight="0"
-                                      Padding="0"
                                       FontSize="{DynamicResource UiFont12}"
                                       VerticalAlignment="Center" />
                             <Button Grid.Column="2"
