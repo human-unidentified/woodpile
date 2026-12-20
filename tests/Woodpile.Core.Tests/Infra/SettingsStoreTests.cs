@@ -232,6 +232,37 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Load_WhenFileLocked_BecomesReadOnlyAndSaveWritesNothing()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
+        const string originalJson = """{"ui":{"theme":"Dark"}}""";
+        File.WriteAllText(_settingsPath, originalJson);
+        var store = new SettingsStore(_settingsPath);
+
+        using (new FileStream(_settingsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var exception = Record.Exception(() => store.Load());
+            Assert.True(exception is IOException or UnauthorizedAccessException);
+        }
+
+        Assert.True(store.IsReadOnly);
+        store.Save(new Settings());
+        Assert.Equal(originalJson, File.ReadAllText(_settingsPath));
+    }
+
+    [Fact]
+    public void Save_WhenMoveFails_UsesProcessSpecificTempFile()
+    {
+        Directory.CreateDirectory(_settingsPath);
+        var store = new SettingsStore(_settingsPath);
+
+        Assert.ThrowsAny<Exception>(() => store.Save(new Settings()));
+
+        Assert.True(File.Exists($"{_settingsPath}.{Environment.ProcessId}.tmp"));
+        Assert.False(File.Exists(_settingsPath + ".tmp"));
+    }
+
+    [Fact]
     public void Load_InvalidJson_BacksUpFileAndReturnsDefaults()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
