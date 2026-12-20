@@ -367,6 +367,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     public bool IsApplyingStatus { get; private set; }
 
     private bool _reloadWorkingDiffAfterStatus;
+    private long _lastOwnHistoryReloadAt;
 
     public bool HasSelectedChange => SelectedChange is not null;
 
@@ -964,9 +965,12 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
         if ((kind & RepoChangeKind.Refs) != 0)
         {
-            await RefreshRefsAsync();
-            CancelHistoryLoad();
-            App.FireAndForget(LoadHistoryAsync(), "Load history");
+            var refsChanged = await RefreshRefsAsync();
+            if (refsChanged && Environment.TickCount64 - _lastOwnHistoryReloadAt >= 1000)
+            {
+                CancelHistoryLoad();
+                App.FireAndForget(LoadHistoryAsync(), "Load history");
+            }
         }
 
         if ((kind & RepoChangeKind.Submodules) != 0)
@@ -1192,16 +1196,17 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
     }
 
-    public async Task RefreshRefsAsync(CancellationToken cancellationToken = default)
+    public async Task<bool> RefreshRefsAsync(CancellationToken cancellationToken = default)
     {
         var generation = ++_refsGeneration;
         var snapshot = await Session.ReadRefsSnapshotAsync(cancellationToken);
         if (generation != _refsGeneration)
         {
-            return;
+            return false;
         }
 
-        if (!_refsLoaded || !string.Equals(snapshot.RawOutput, _lastRefsOutput, StringComparison.Ordinal))
+        var changed = !_refsLoaded || !string.Equals(snapshot.RawOutput, _lastRefsOutput, StringComparison.Ordinal);
+        if (changed)
         {
             _lastRefsOutput = snapshot.RawOutput;
             _refsLoaded = true;
@@ -1210,6 +1215,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
 
         await RefreshStashesAsync(generation, cancellationToken);
+        return changed;
     }
 
     private void BuildRefLists(IReadOnlyList<RefInfo> refs)
@@ -2861,6 +2867,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
                 return null;
             }
 
+            _lastOwnHistoryReloadAt = Environment.TickCount64;
             CancelHistoryLoad();
             App.FireAndForget(LoadHistoryAsync(), "Load history");
             return null;
