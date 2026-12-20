@@ -150,6 +150,35 @@ public sealed class LogParserTests
     }
 
     [Fact]
+    public async Task ReadHistoryAsync_ChildWithOlderDate_ComesBeforeParent()
+    {
+        using var repo = new TempRepo();
+        var environment = new Dictionary<string, string>
+        {
+            ["GIT_AUTHOR_DATE"] = "2026-01-02T10:00:00 +0000",
+            ["GIT_COMMITTER_DATE"] = "2026-01-02T10:00:00 +0000",
+        };
+        var parent = await repo.Runner.RunAsync(
+            repo.RepoPath,
+            ["commit", "--quiet", "--allow-empty", "-m", "parent"],
+            new GitOptions { AdditionalEnvironment = environment });
+        Assert.Equal(0, parent.ExitCode);
+        repo.Run("branch", "base");
+
+        environment["GIT_AUTHOR_DATE"] = "2026-01-01T10:00:00 +0000";
+        environment["GIT_COMMITTER_DATE"] = "2026-01-01T10:00:00 +0000";
+        var child = await repo.Runner.RunAsync(
+            repo.RepoPath,
+            ["commit", "--quiet", "--allow-empty", "-m", "child"],
+            new GitOptions { AdditionalEnvironment = environment });
+        Assert.Equal(0, child.ExitCode);
+
+        var commits = await ReadAllAsync(repo);
+
+        Assert.Equal(["child", "parent"], commits.Select(commit => commit.Subject).ToArray());
+    }
+
+    [Fact]
     public async Task ReadHistoryAsync_Worktree_UsesDateOrderWhenCommitGraphExists()
     {
         using var repo = new TempRepo();
