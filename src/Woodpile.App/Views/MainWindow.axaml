@@ -613,7 +613,7 @@
                     Padding="10,6"
                     Background="{DynamicResource WpPaneBrush}"
                     IsVisible="{Binding HasActiveTab}"
-                    IsEnabled="{Binding !ActiveTab.Progress.IsVisible}"
+                    IsEnabled="{Binding CanUseWorkspace}"
                     BorderBrush="{DynamicResource WpBorderBrush}"
                     BorderThickness="0,0,0,1">
                 <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
@@ -707,7 +707,7 @@
                 <Grid x:Name="WorkspaceGrid"
                       ColumnDefinitions="260,Auto,*"
                       IsVisible="{Binding HasActiveTab}"
-                      IsEnabled="{Binding !ActiveTab.Progress.IsVisible}">
+                      IsEnabled="{Binding CanUseWorkspace}">
                     <Border x:Name="SidebarHoverEdge"
                             Grid.Column="0"
                             Width="6"
@@ -1925,7 +1925,7 @@
                           Grid.RowSpan="3"
                           Grid.ColumnSpan="3"
                           ZIndex="10"
-                          IsVisible="{Binding ActiveTab.IsChangesView}"
+                          IsVisible="{Binding IsChangesOverlayVisible}"
                           Background="{DynamicResource WpCardBrush}">
                         <Grid RowDefinitions="Auto,*">
                         <Border Grid.Row="0"
@@ -2263,7 +2263,7 @@
                           Grid.RowSpan="3"
                           Grid.ColumnSpan="3"
                           ZIndex="11"
-                          IsVisible="{Binding ActiveTab.IsFileHistoryView}"
+                          IsVisible="{Binding IsFileHistoryOverlayVisible}"
                           Background="{DynamicResource WpCardBrush}">
                         <Grid x:Name="FileHistoryGrid">
                             <Grid.ColumnDefinitions>
@@ -2457,7 +2457,7 @@
                   Grid.Row="0"
                   Grid.RowSpan="2"
                   ZIndex="20"
-                  IsVisible="{Binding ActiveTab.Progress.IsVisible}"
+                  IsVisible="{Binding IsProgressVisible}"
                   SizeChanged="OnProgressOverlaySizeChanged">
                 <Border Background="#33000000" />
                 <Border x:Name="ProgressCard"

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Keep the progress sheet and workspace overlays hidden when no repository tab is open.
+
 ## [0.1.1] - 2026-12-18
 
 ### Added
