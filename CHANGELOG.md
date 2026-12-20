@@ -6,6 +6,7 @@
 - Woodpile now requires Git 2.32 or later and checks the Git version at startup, in Settings and in the `status` command; startup offers to choose another Git executable if the found one is too old.
 
 ### Fixed
+- Menu items and other async UI handlers now show an error dialog instead of the general crash dialog when an action fails.
 - The progress sheet no longer stays open and blocked after an unexpected failure while creating a worktree or running a command.
 - Deleting a worktree from its own tab now removes it and closes the tab instead of cancelling the operation.
 - The history/details splitter now moves in both Bottom and Right layouts and saves its position after each drag; the Right layout no longer clips the details panel on the right.

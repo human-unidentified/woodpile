@@ -57,8 +57,10 @@ public sealed class SettingsDialog : DialogBase
             PlaceholderText = "Auto-detect git from PATH",
         };
         var findGitButton = new Button { Content = "Find..." };
-        findGitButton.Click += async (_, _) => await BrowseForGitAsync();
-        _gitPathBox.LostFocus += async (_, _) => await UpdateGitVersionAsync(_gitPathBox.Text);
+        findGitButton.Click += async (_, _) =>
+            await UiErrorBoundary.RunUiAsync(this, BrowseForGitAsync, "Find git executable");
+        _gitPathBox.LostFocus += async (_, _) =>
+            await UiErrorBoundary.RunUiAsync(this, () => UpdateGitVersionAsync(_gitPathBox.Text), "Check git version");
         _gitVersionText = new TextBlock
         {
             FontSize = ResourceDouble("UiFont11", 11),
@@ -80,7 +82,7 @@ public sealed class SettingsDialog : DialogBase
         _uiFontBox = new TextBox { Text = _uiFontSelection.DisplayName, IsReadOnly = true };
         _diffFontBox = new TextBox { Text = _diffFontSelection.DisplayName, IsReadOnly = true };
         var changeUiFontButton = new Button { Content = "Change Font..." };
-        changeUiFontButton.Click += async (_, _) =>
+        changeUiFontButton.Click += async (_, _) => await UiErrorBoundary.RunUiAsync(this, async () =>
         {
             var selected = await new FontPickerDialog("Choose UI Font", _uiFontSelection)
                 .ShowDialog<FontSelection?>(this);
@@ -92,9 +94,9 @@ public sealed class SettingsDialog : DialogBase
             _uiFontSelection = selected.Normalize();
             _uiFontBox.Text = _uiFontSelection.DisplayName;
             NotifyChanged();
-        };
+        }, "Change UI font");
         var changeDiffFontButton = new Button { Content = "Change Font..." };
-        changeDiffFontButton.Click += async (_, _) =>
+        changeDiffFontButton.Click += async (_, _) => await UiErrorBoundary.RunUiAsync(this, async () =>
         {
             var selected = await new FontPickerDialog("Choose Diff Font", _diffFontSelection)
                 .ShowDialog<FontSelection?>(this);
@@ -106,7 +108,7 @@ public sealed class SettingsDialog : DialogBase
             _diffFontSelection = selected.Normalize();
             _diffFontBox.Text = _diffFontSelection.DisplayName;
             NotifyChanged();
-        };
+        }, "Change diff font");
         var uiFontRow = FontRow(_uiFontBox, changeUiFontButton);
         var diffFontRow = FontRow(_diffFontBox, changeDiffFontButton);
         _layoutBox = Combo(["Bottom", "Right", "Off"], initial.LayoutMode);

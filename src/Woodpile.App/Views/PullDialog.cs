@@ -56,7 +56,7 @@ public sealed class PullDialog : DialogBase
         branchCombo.SelectedItem = branches.Contains(selectedRemoteBranch, StringComparer.Ordinal)
             ? selectedRemoteBranch
             : branches.FirstOrDefault();
-        refreshButton.Click += async (_, _) =>
+        refreshButton.Click += async (_, _) => await UiErrorBoundary.RunUiAsync(this, async () =>
         {
             var remote = remoteCombo.SelectedItem as string;
             if (string.IsNullOrEmpty(remote))
@@ -79,7 +79,7 @@ public sealed class PullDialog : DialogBase
             {
                 refreshButton.IsEnabled = true;
             }
-        };
+        }, "Refresh branches");
 
         var commitBox = new CheckBox { Content = "Commit merged changes immediately", IsChecked = commitMerged };
         var messagesBox = new CheckBox { Content = "Include messages from commits being merged in merge commit", IsChecked = includeMessages };
