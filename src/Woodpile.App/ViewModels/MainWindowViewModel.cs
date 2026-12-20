@@ -45,6 +45,9 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _hasNoRecent = true;
 
     [ObservableProperty]
+    private bool _hasFailedRepositories;
+
+    [ObservableProperty]
     private string _statusMessage = DefaultStatusMessage;
 
     [ObservableProperty]
@@ -305,6 +308,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public ObservableCollection<RecentRepoItem> RecentRepositories { get; } = [];
 
+    public ObservableCollection<FailedRepositoryItem> FailedRepositories { get; } = [];
+
     public void LogStartup(long elapsedMilliseconds) =>
         _fileLog?.Info("app", $"Startup: {elapsedMilliseconds} ms");
 
@@ -490,9 +495,14 @@ public partial class MainWindowViewModel : ViewModelBase
 
             foreach (var path in settings.OpenRepositories)
             {
-                if (!string.IsNullOrWhiteSpace(path))
+                if (string.IsNullOrWhiteSpace(path))
                 {
-                    await OpenTabInternalAsync(path);
+                    continue;
+                }
+
+                if (await OpenTabInternalAsync(path) is null)
+                {
+                    AddFailedRepository(path);
                 }
             }
 
@@ -522,8 +532,22 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        RemoveFailedRepositoryPath(tab.RepoPath);
         ActiveTab = tab;
         AddRecent(tab.RepoPath);
+        UpdateState();
+        SaveSettings();
+    }
+
+    public Task RetryFailedRepositoryAsync(FailedRepositoryItem item) => OpenRepositoryAsync(item.Path);
+
+    public void RemoveFailedRepository(FailedRepositoryItem item)
+    {
+        if (!FailedRepositories.Remove(item))
+        {
+            return;
+        }
+
         UpdateState();
         SaveSettings();
     }
@@ -536,6 +560,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        RemoveFailedRepositoryPath(tab.RepoPath);
         ActiveTab = tab;
         UpdateState();
         SaveSettings();
@@ -1089,10 +1114,33 @@ public partial class MainWindowViewModel : ViewModelBase
         return string.IsNullOrEmpty(name) ? path : name;
     }
 
+    private void AddFailedRepository(string path)
+    {
+        var fullPath = TryGetFullPath(path);
+        if (FailedRepositories.Any(item => PathsEqual(item.Path, fullPath)))
+        {
+            return;
+        }
+
+        FailedRepositories.Add(new FailedRepositoryItem(fullPath));
+    }
+
+    private void RemoveFailedRepositoryPath(string path)
+    {
+        for (var i = FailedRepositories.Count - 1; i >= 0; i--)
+        {
+            if (PathsEqual(FailedRepositories[i].Path, path))
+            {
+                FailedRepositories.RemoveAt(i);
+            }
+        }
+    }
+
     private void UpdateState()
     {
         HasActiveTab = ActiveTab is not null;
         IsEmpty = Tabs.Count == 0;
+        HasFailedRepositories = FailedRepositories.Count > 0;
         UpdateRecentState();
     }
 
@@ -1112,7 +1160,16 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             var settings = _loadedSettings ??= new Settings();
-            settings.OpenRepositories = Tabs.Select(tab => tab.RepoPath).ToList();
+            var openRepositories = Tabs.Select(tab => tab.RepoPath).ToList();
+            foreach (var failed in FailedRepositories)
+            {
+                if (!openRepositories.Any(existing => PathsEqual(existing, failed.Path)))
+                {
+                    openRepositories.Add(failed.Path);
+                }
+            }
+
+            settings.OpenRepositories = openRepositories;
             settings.ActiveRepository = ActiveTab?.RepoPath;
             settings.RecentRepositories = RecentRepositories.Select(item => item.Path).ToList();
             settings.General ??= new();
