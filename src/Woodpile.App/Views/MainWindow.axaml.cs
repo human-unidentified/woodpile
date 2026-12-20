@@ -4699,24 +4699,48 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        var untrackedFileCount = 0;
+        foreach (var item in items.Where(item => item.Status == '?'))
+        {
+            if (item.Path.EndsWith('/') || item.Path.EndsWith('\\'))
+            {
+                try
+                {
+                    untrackedFileCount += (await tab.Session.ReadUntrackedFilesAsync(item.Path)).Count;
+                }
+                catch (GitException)
+                {
+                    untrackedFileCount++;
+                }
+            }
+            else
+            {
+                untrackedFileCount++;
+            }
+        }
+
         var allUntracked = items.All(item => item.Status == '?');
+        var trashName = PlatformShell.TrashName;
         string title;
         string message;
         string confirmText;
         if (allUntracked)
         {
-            title = items.Count == 1 ? "Delete file" : "Delete files";
-            message = items.Count == 1
-                ? $"Delete '{items[0].Path}'? The file will be moved to the Recycle Bin."
-                : $"Delete {items.Count} selected files? They will be moved to the Recycle Bin.";
+            title = untrackedFileCount == 1 ? "Delete file" : "Delete files";
+            message = untrackedFileCount == 1
+                ? $"Delete '{items[0].Path}'? 1 file will be moved to the {trashName}."
+                : $"Delete {untrackedFileCount} files? All selected files will be moved to the {trashName}.";
             confirmText = "Delete";
         }
         else
         {
             title = "Discard changes";
+            var untrackedNote = untrackedFileCount > 0
+                ? $" {untrackedFileCount} untracked {(untrackedFileCount == 1 ? "file" : "files")} will be moved to the {trashName}."
+                : string.Empty;
             message = items.Count == 1
                 ? $"Discard changes to '{items[0].Path}'? This cannot be undone."
-                : $"Discard changes to {items.Count} selected files? Untracked files will be moved to the Recycle Bin. This cannot be undone.";
+                : $"Discard changes to {items.Count} selected files?{untrackedNote} This cannot be undone.";
             confirmText = "Discard";
         }
 
