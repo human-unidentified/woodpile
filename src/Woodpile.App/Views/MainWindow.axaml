@@ -1518,7 +1518,24 @@
                                                    VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
-                            <Grid x:Name="DetailsInnerGrid" Grid.Row="1" ColumnDefinitions="320,Auto,*">
+                            <StackPanel Grid.Row="1"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Spacing="4"
+                                        IsVisible="{Binding ActiveTab.ShowDetailsPlaceholder}">
+                                <TextBlock Text="Select a commit to see its details"
+                                           Classes="muted"
+                                           FontSize="{DynamicResource UiFont13}"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock x:Name="DetailsPlaceholderHint"
+                                           Classes="muted"
+                                           FontSize="{DynamicResource UiFont11}"
+                                           HorizontalAlignment="Center" />
+                            </StackPanel>
+                            <Grid x:Name="DetailsInnerGrid"
+                                  Grid.Row="1"
+                                  ColumnDefinitions="320,Auto,*"
+                                  IsVisible="{Binding !ActiveTab.ShowDetailsPlaceholder}">
                                 <Border x:Name="FilesBorder"
                                         ClipToBounds="True"
                                         BorderBrush="{DynamicResource WpBorderBrush}"
@@ -1536,7 +1553,7 @@
                                                            FontWeight="SemiBold"
                                                            TextWrapping="Wrap" />
                                                 <Grid ColumnDefinitions="*,Auto"
-                                                      IsVisible="{Binding ActiveTab.IsNormalCommitDetails}">
+                                                      IsVisible="{Binding ActiveTab.ShowCommitMeta}">
                                                     <StackPanel Grid.Column="0"
                                                                 Orientation="Horizontal"
                                                                 Spacing="6"
@@ -1560,7 +1577,7 @@
                                                 <StackPanel Orientation="Horizontal"
                                                             Spacing="4"
                                                             Margin="0,4,0,0"
-                                                            IsVisible="{Binding ActiveTab.IsNormalCommitDetails}">
+                                                            IsVisible="{Binding ActiveTab.ShowCommitMeta}">
                                                     <TextBlock Text="Parents:"
                                                                FontSize="{DynamicResource UiFont12}"
                                                                VerticalAlignment="Center"
@@ -1584,7 +1601,7 @@
                                                 </StackPanel>
                                                 <ScrollViewer MaxHeight="50"
                                                               Margin="0,4,0,0"
-                                                              IsVisible="{Binding ActiveTab.IsNormalCommitDetails}">
+                                                              IsVisible="{Binding ActiveTab.ShowCommitMeta}">
                                                     <TextBlock Text="{Binding ActiveTab.CommitBody}"
                                                                FontSize="{DynamicResource UiFont12}"
                                                                TextWrapping="Wrap"
@@ -1592,7 +1609,7 @@
                                                 </ScrollViewer>
                                                 <StackPanel Margin="0,6,0,0"
                                                             Spacing="4"
-                                                            IsVisible="{Binding ActiveTab.IsNormalCommitDetails}">
+                                                            IsVisible="{Binding ActiveTab.ShowCommitMeta}">
                                                     <StackPanel Orientation="Horizontal"
                                                                 Spacing="4"
                                                                 IsVisible="{Binding ActiveTab.CanRewriteSelectedCommit}">

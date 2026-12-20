@@ -285,6 +285,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public ObservableCollection<RecentRepoItem> RecentRepositories { get; } = [];
 
+    public void LogStartup(long elapsedMilliseconds) =>
+        _fileLog?.Info("app", $"Startup: {elapsedMilliseconds} ms");
+
     partial void OnCommandLogErrorsOnlyChanged(bool value) => RefreshCommandLog();
 
     public void CloseCommandLog() => IsCommandLogVisible = false;
