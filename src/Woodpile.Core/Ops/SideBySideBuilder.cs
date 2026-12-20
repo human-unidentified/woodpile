@@ -26,6 +26,13 @@ public static class SideBySideBuilder
                 continue;
             }
 
+            if (line.Kind == DiffLineKind.Message)
+            {
+                rows.Add(new SideBySideRow(line, null));
+                i++;
+                continue;
+            }
+
             var removed = new List<DiffLine>();
             var added = new List<DiffLine>();
             while (i < lines.Count && lines[i].Kind is DiffLineKind.Removed or DiffLineKind.Added)

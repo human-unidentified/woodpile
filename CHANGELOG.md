@@ -6,6 +6,7 @@
 - Woodpile now requires Git 2.32 or later and checks the Git version at startup, in Settings and in the `status` command; startup offers to choose another Git executable if the found one is too old.
 
 ### Fixed
+- Partially staged files count once in the Commit badge and changed-file count, the Amend button reads `Amend` or `Amend message`, and binary files show `Binary file, N bytes` centered in the diff panel.
 - Stage, unstage and discard keep the selected file open, so you can apply several hunks in a row without clicking the file again.
 - Hunk stage and discard buttons are drawn in each hunk header, so every hunk is reachable even when the file has many hunks.
 - A failed stage, unstage or discard refreshes the file list, so check boxes match the new staged state.
