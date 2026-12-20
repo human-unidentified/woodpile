@@ -6,6 +6,7 @@
 - Woodpile now requires Git 2.32 or later and checks the Git version at startup, in Settings and in the `status` command; startup offers to choose another Git executable if the found one is too old.
 
 ### Fixed
+- The progress sheet no longer stays open and blocked after an unexpected failure while creating a worktree or running a command.
 - Deleting a worktree from its own tab now removes it and closes the tab instead of cancelling the operation.
 - The history/details splitter now moves in both Bottom and Right layouts and saves its position after each drag; the Right layout no longer clips the details panel on the right.
 - Branch, remote branch and tag lists support keyboard navigation: arrows move the selection, `F2` renames the selected branch, `Enter` checks it out and `Delete` deletes it with confirmation.
