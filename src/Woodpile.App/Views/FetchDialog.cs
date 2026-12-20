@@ -7,12 +7,8 @@ namespace Woodpile.App.Views;
 public sealed class FetchDialog : DialogBase
 {
     public FetchDialog(bool fetchAllRemotes, bool prune, bool fetchAllTags, bool forceTags)
-        : base("Fetch")
+        : base("Fetch", DialogSize.Medium)
     {
-        Width = 560;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-
         var allRemotesBox = new CheckBox { Content = "Fetch from all remotes", IsChecked = fetchAllRemotes };
         var pruneBox = new CheckBox { Content = "Prune tracking branches no longer present on remote(s)", IsChecked = prune };
         var allTagsBox = new CheckBox { Content = "Fetch all tags", IsChecked = fetchAllTags };

@@ -23,14 +23,11 @@ public sealed class FontPickerDialog : DialogBase
     private bool _syncing;
 
     public FontPickerDialog(string title, FontSelection initial)
-        : base(title)
+        : base(title, DialogSize.Large)
     {
         var normalized = initial.Normalize();
         _currentSize = normalized.Size;
-        Width = 900;
         Height = 540;
-        MinWidth = 760;
-        MinHeight = 440;
 
         _families = [new FamilyEntry(SystemDefaultLabel, null)];
         try

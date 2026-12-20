@@ -8,12 +8,8 @@ namespace Woodpile.App.Views;
 public sealed class WorktreeMetadataDialog : DialogBase
 {
     public WorktreeMetadataDialog(WorktreeMetadata current)
-        : base("Worktree labels")
+        : base("Worktree labels", DialogSize.Small)
     {
-        Width = 460;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-
         var agentBox = new TextBox { Text = current.Agent, PlaceholderText = "Agent name" };
         var taskBox = new TextBox { Text = current.Task, PlaceholderText = "Task description" };
         var noteBox = new TextBox

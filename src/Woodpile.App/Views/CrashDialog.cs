@@ -12,13 +12,10 @@ public sealed class CrashDialog : DialogBase
     private readonly string _logPath;
 
     public CrashDialog(string message, string logPath, IPlatformShell platformShell)
-        : base("Something went wrong")
+        : base("Something went wrong", DialogSize.Medium)
     {
         _platformShell = platformShell;
         _logPath = logPath;
-        Width = 560;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
 
         SetBody(new StackPanel
         {

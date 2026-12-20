@@ -42,14 +42,11 @@ public sealed class SettingsDialog : DialogBase
         string? activeRepoPath,
         Action<SettingsDialogResult> onChanged,
         string? initialTab = null)
-        : base("Settings")
+        : base("Settings", DialogSize.Large)
     {
         _onChanged = onChanged;
         _initializing = true;
-        Width = 720;
         Height = 620;
-        MinWidth = 580;
-        MinHeight = 460;
 
         _acceptedGitPath = initial.GitPath?.Trim() ?? string.Empty;
         _gitPathBox = new TextBox

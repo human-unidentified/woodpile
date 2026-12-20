@@ -6,12 +6,8 @@ namespace Woodpile.App.Views;
 public sealed class TextPromptDialog : DialogBase
 {
     public TextPromptDialog(string title, string label, string initialValue = "")
-        : base(title)
+        : base(title, DialogSize.Small)
     {
-        Width = 420;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-
         var box = new TextBox { Text = initialValue };
         SetBody(new StackPanel
         {

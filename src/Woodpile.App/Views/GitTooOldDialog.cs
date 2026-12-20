@@ -8,12 +8,8 @@ namespace Woodpile.App.Views;
 public sealed class GitTooOldDialog : DialogBase
 {
     public GitTooOldDialog(string version, string executablePath)
-        : base("Git is too old")
+        : base("Git is too old", DialogSize.Small)
     {
-        Width = 460;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-
         SetBody(new TextBlock
         {
             Text = GitVersionRequirement.TooOldMessage(version, executablePath),

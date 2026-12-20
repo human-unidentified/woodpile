@@ -7,12 +7,8 @@ namespace Woodpile.App.Views;
 public sealed class MergeDialog : DialogBase
 {
     public MergeDialog(string branchName, string currentBranch)
-        : base("Merge branch")
+        : base("Merge branch", DialogSize.Medium)
     {
-        Width = 480;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-
         var noFastForwardBox = new CheckBox
         {
             Content = "Create a merge commit (--no-ff)",

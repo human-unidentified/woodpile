@@ -6,12 +6,8 @@ namespace Woodpile.App.Views;
 public sealed class BranchDialog : DialogBase
 {
     public BranchDialog(string? selectedShortSha, string? startBranch = null, string? startLabelText = null)
-        : base("Create branch")
+        : base("Create branch", DialogSize.Small)
     {
-        Width = 420;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-
         var nameBox = new TextBox { PlaceholderText = "New branch name" };
         var checkoutBox = new CheckBox { Content = "Checkout after creating", IsChecked = true };
         var startLabel = new TextBlock

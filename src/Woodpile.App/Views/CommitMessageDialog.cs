@@ -7,12 +7,8 @@ namespace Woodpile.App.Views;
 public sealed class CommitMessageDialog : DialogBase
 {
     public CommitMessageDialog(string title, string initialMessage)
-        : base(title)
+        : base(title, DialogSize.Medium)
     {
-        Width = 520;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-
         var messageBox = new TextBox
         {
             Text = initialMessage,

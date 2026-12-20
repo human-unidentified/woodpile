@@ -7,12 +7,8 @@ namespace Woodpile.App.Views;
 public sealed class ErrorDialog : DialogBase
 {
     public ErrorDialog(string title, string message)
-        : base(title)
+        : base(title, DialogSize.Medium)
     {
-        Width = 580;
-        SizeToContent = SizeToContent.Height;
-        CanResize = true;
-
         SetBody(new TextBox
         {
             Text = message,

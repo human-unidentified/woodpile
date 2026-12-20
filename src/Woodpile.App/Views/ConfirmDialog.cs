@@ -7,12 +7,8 @@ namespace Woodpile.App.Views;
 public sealed class ConfirmDialog : DialogBase
 {
     public ConfirmDialog(string title, string message, string confirmText = "OK", bool dangerous = false)
-        : base(title)
+        : base(title, DialogSize.Small)
     {
-        Width = 440;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-
         SetBody(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
         var cancelButton = AddButton(
             "Cancel",

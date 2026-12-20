@@ -15,12 +15,9 @@ public sealed class PushDialog : DialogBase
         string selectedRemote,
         bool track,
         bool pushAllTags)
-        : base($"Push : {repoTitle}")
+        : base($"Push : {repoTitle}", DialogSize.Large)
     {
-        Width = 860;
         Height = 460;
-        MinWidth = 700;
-        MinHeight = 360;
 
         var remoteNames = remotes.Select(remote => remote.Name).ToList();
         var remoteCombo = new ComboBox { ItemsSource = remoteNames, MinWidth = 180 };

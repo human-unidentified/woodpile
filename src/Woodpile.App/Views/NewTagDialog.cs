@@ -7,12 +7,8 @@ namespace Woodpile.App.Views;
 public sealed class NewTagDialog : DialogBase
 {
     public NewTagDialog(string shortSha, string subject, string? pushRemote = null)
-        : base("New tag")
+        : base("New tag", DialogSize.Medium)
     {
-        Width = 480;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-
         var nameBox = new TextBox { PlaceholderText = "Tag name" };
         var messageBox = new TextBox
         {

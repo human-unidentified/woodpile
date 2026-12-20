@@ -7,12 +7,8 @@ namespace Woodpile.App.Views;
 public sealed class DeleteTagDialog : DialogBase
 {
     public DeleteTagDialog(string tagName, string? remoteName = null)
-        : base("Delete tag", tagName)
+        : base("Delete tag", DialogSize.Small, tagName)
     {
-        Width = 440;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-
         var remoteBox = new CheckBox
         {
             Content = string.IsNullOrWhiteSpace(remoteName) ? "Also delete on remote" : $"Also delete on {remoteName}",

@@ -19,11 +19,9 @@ public sealed class PullDialog : DialogBase
         bool rebase,
         bool fastForwardOnly,
         Func<string, Task<IReadOnlyList<string>>> loadRemoteBranches)
-        : base("Pull")
+        : base("Pull", DialogSize.Large)
     {
-        Width = 760;
-        SizeToContent = SizeToContent.Height;
-        MinWidth = 620;
+        Height = 460;
 
         var remoteNames = remotes.Select(remote => remote.Name).ToList();
         var remoteCombo = new ComboBox { ItemsSource = remoteNames, HorizontalAlignment = HorizontalAlignment.Stretch };
