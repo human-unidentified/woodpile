@@ -3958,9 +3958,15 @@ public sealed partial class MainWindow : Window
     private void OnProgressShowOutputChanged(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel
-            && viewModel.ActiveTab is not null
+            && viewModel.ActiveTab is { Progress: { } progress }
             && sender is CheckBox checkBox)
         {
+            // On an error the output is shown automatically; do not store that as the user preference.
+            if (progress.HasError)
+            {
+                return;
+            }
+
             var value = checkBox.IsChecked == true;
             if (value == viewModel.ShowFullOutput)
             {

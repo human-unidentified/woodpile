@@ -205,6 +205,11 @@ public sealed partial class TabProgress : ObservableObject
         IsRunning = false;
         Succeeded = string.IsNullOrEmpty(error);
         Error = Succeeded ? null : error;
+        if (!Succeeded)
+        {
+            ShowOutput = true;
+        }
+
         Append(Succeeded ? "\nCompleted successfully.\n" : $"\n{error}\n");
         FlushLog();
     }
