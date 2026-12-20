@@ -423,4 +423,27 @@ public sealed class DiffParserTests
         Assert.Equal(new DiffLine(DiffLineKind.Removed, 7, null, "seven"), Assert.Single(hunk.Lines, line => line.Kind == DiffLineKind.Removed));
         Assert.Equal(new DiffLine(DiffLineKind.Added, null, 7, "changed"), Assert.Single(hunk.Lines, line => line.Kind == DiffLineKind.Added));
     }
+
+    [Fact]
+    public async Task ReadCommitDiffAsync_MultiplePaths_ReturnsOnlySelectedFiles()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("one.txt", "one\n");
+        repo.WriteFile("two.txt", "two\n");
+        repo.WriteFile("three.txt", "three\n");
+        repo.Commit("Base commit");
+        repo.WriteFile("one.txt", "one changed\n");
+        repo.WriteFile("two.txt", "two changed\n");
+        repo.WriteFile("three.txt", "three changed\n");
+        repo.Commit("Change all");
+        var headSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+
+        var parser = new DiffParser(repo.Runner);
+        var files = await parser.ReadCommitDiffAsync(repo.RepoPath, headSha, ["one.txt", "three.txt"]);
+
+        Assert.Equal(2, files.Count);
+        Assert.Contains(files, file => file.NewPath == "one.txt");
+        Assert.Contains(files, file => file.NewPath == "three.txt");
+        Assert.DoesNotContain(files, file => file.NewPath == "two.txt");
+    }
 }

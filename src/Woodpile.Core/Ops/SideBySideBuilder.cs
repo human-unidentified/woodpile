@@ -12,7 +12,7 @@ public static class SideBySideBuilder
         while (i < lines.Count)
         {
             var line = lines[i];
-            if (line.Kind == DiffLineKind.HunkHeader)
+            if (line.Kind is DiffLineKind.HunkHeader or DiffLineKind.FileHeader)
             {
                 rows.Add(new SideBySideRow(line, null));
                 i++;

@@ -141,6 +141,7 @@ public sealed class DiffViewControl : Decorator
         private IBrush _borderBrush = Brushes.Gray;
         private IBrush _buttonBackground = Brushes.Transparent;
         private Typeface _typeface = new(DefaultMonoFamily);
+        private Typeface _boldTypeface = new(DefaultMonoFamily, FontStyle.Normal, FontWeight.SemiBold);
         private double _fontSize = 13.0;
         private double _rowHeight = 18.0;
         private double _textHeight = 18.0;
@@ -218,6 +219,7 @@ public sealed class DiffViewControl : Decorator
         {
             var size = Math.Clamp(fontSize is > 0 and < 100 ? fontSize : 13.0, 6.0, 48.0);
             _typeface = typeface ?? new Typeface(DefaultMonoFamily);
+            _boldTypeface = new Typeface(_typeface.FontFamily, FontStyle.Normal, FontWeight.SemiBold);
             _fontSize = size;
             _rowHeight = Math.Max(10.0, Math.Ceiling(size * 1.55));
             _textHeight = new FormattedText(
@@ -306,7 +308,7 @@ public sealed class DiffViewControl : Decorator
                 {
                     context.DrawRectangle(removedBackground, null, new Rect(0, y, width, _rowHeight));
                 }
-                else if (line.Kind == DiffLineKind.HunkHeader)
+                else if (line.Kind is DiffLineKind.HunkHeader or DiffLineKind.FileHeader)
                 {
                     context.DrawRectangle(hunkBackground, null, new Rect(0, y, width, _rowHeight));
                 }
@@ -319,10 +321,11 @@ public sealed class DiffViewControl : Decorator
                     }
 
                     var bodyBrush = line.Kind is DiffLineKind.HunkHeader or DiffLineKind.Message ? muted : foreground;
+                    var bold = line.Kind == DiffLineKind.FileHeader;
                     texts = new CachedLineTexts(
                         line.OldNo is { } oldNumber ? CreateText(oldNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
                         line.NewNo is { } newNumber ? CreateText(newNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
-                        CreateText(line.Text, bodyBrush));
+                        CreateText(line.Text, bodyBrush, bold));
                     _textCache.Add(i, texts);
                 }
 
@@ -452,7 +455,7 @@ public sealed class DiffViewControl : Decorator
                 var row = _rows[i];
                 var y = i * _rowHeight;
 
-                if (row.Left?.Kind == DiffLineKind.HunkHeader)
+                if (row.Left?.Kind is DiffLineKind.HunkHeader or DiffLineKind.FileHeader)
                 {
                     context.DrawRectangle(hunkBackground, null, new Rect(0, y, width, _rowHeight));
                     if (!_sideCache.TryGetValue(i, out var headerTexts))
@@ -462,7 +465,12 @@ public sealed class DiffViewControl : Decorator
                             _sideCache.Clear();
                         }
 
-                        headerTexts = new CachedSideBySideTexts(null, CreateText(row.Left.Text, muted), null, null);
+                        var isFileHeader = row.Left.Kind == DiffLineKind.FileHeader;
+                        headerTexts = new CachedSideBySideTexts(
+                            null,
+                            CreateText(row.Left.Text, isFileHeader ? foreground : muted, isFileHeader),
+                            null,
+                            null);
                         _sideCache.Add(i, headerTexts);
                     }
 
@@ -588,7 +596,7 @@ public sealed class DiffViewControl : Decorator
             _buttonBackground = FindBrush("WpCardBrush", Brushes.White);
         }
 
-        private FormattedText CreateText(string text, IBrush foreground)
+        private FormattedText CreateText(string text, IBrush foreground, bool bold = false)
         {
             if (text.Contains('\r'))
             {
@@ -599,7 +607,7 @@ public sealed class DiffViewControl : Decorator
                 text,
                 CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight,
-                _typeface,
+                bold ? _boldTypeface : _typeface,
                 _fontSize,
                 foreground);
         }

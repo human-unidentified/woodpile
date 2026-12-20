@@ -1924,10 +1924,13 @@
                                                    FontSize="{DynamicResource UiFont11}"
                                                    FontWeight="SemiBold"
                                                    Foreground="{DynamicResource WpMutedBrush}" />
-                                        <ListBox Grid.Row="2"
+                                        <ListBox x:Name="CommitFilesList"
+                                                 Grid.Row="2"
                                                  Classes="flat"
                                                  ItemsSource="{Binding ActiveTab.CommitFiles}"
                                                  SelectedItem="{Binding ActiveTab.SelectedCommitFile, Mode=TwoWay}"
+                                                 SelectionMode="Multiple"
+                                                 SelectionChanged="OnCommitFilesSelectionChanged"
                                                  ContextRequested="OnCommitFileContextRequested"
                                                  Background="Transparent">
                                             <ListBox.ItemTemplate>
@@ -2221,11 +2224,13 @@
                                                 <Button Classes="outline"
                                                         Content="{Binding ActiveTab.SelectedChangeActionLabel}"
                                                         Click="OnStageSelectedChangeClick"
-                                                        IsEnabled="{Binding ActiveTab.HasSelectedChange}" />
+                                                        IsEnabled="{Binding ActiveTab.HasSelectedChange}"
+                                                        IsVisible="{Binding ActiveTab.CanShowWorkingDiffActions}" />
                                                 <Button Classes="outline"
                                                         Content="{Binding ActiveTab.SelectedDiscardActionLabel}"
                                                         Click="OnDiscardChangeClick"
-                                                        IsEnabled="{Binding ActiveTab.HasSelectedChange}" />
+                                                        IsEnabled="{Binding ActiveTab.HasSelectedChange}"
+                                                        IsVisible="{Binding ActiveTab.CanShowWorkingDiffActions}" />
                                                 <Button Classes="outline"
                                                         Content="Update submodules"
                                                         Click="OnUpdateSubmodulesClick"

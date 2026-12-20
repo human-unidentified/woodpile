@@ -13,11 +13,18 @@ public sealed class DiffParser
         _runner = runner;
     }
 
-    public async Task<IReadOnlyList<DiffFile>> ReadCommitDiffAsync(
+    public Task<IReadOnlyList<DiffFile>> ReadCommitDiffAsync(
         string repoPath,
         string sha,
         string? path = null,
         string? oldPath = null,
+        CancellationToken cancellationToken = default) =>
+        ReadCommitDiffAsync(repoPath, sha, BuildPathFilter(path, oldPath), cancellationToken);
+
+    public async Task<IReadOnlyList<DiffFile>> ReadCommitDiffAsync(
+        string repoPath,
+        string sha,
+        IReadOnlyList<string> paths,
         CancellationToken cancellationToken = default)
     {
         List<string> arguments =
@@ -33,7 +40,7 @@ public sealed class DiffParser
             sha,
         ];
 
-        AddPathFilter(arguments, path, oldPath);
+        AddPathFilters(arguments, paths);
 
         var result = await _runner.RunAsync(
             repoPath,
@@ -63,7 +70,7 @@ public sealed class DiffParser
             arguments.Add("--cached");
         }
 
-        AddPathFilter(arguments, path, oldPath);
+        AddPathFilters(arguments, BuildPathFilter(path, oldPath));
 
         var result = await _runner.RunAsync(
             repoPath,
@@ -103,12 +110,20 @@ public sealed class DiffParser
         return ParseNameStatus(result.StandardOutput);
     }
 
-    public async Task<IReadOnlyList<DiffFile>> ReadComparisonDiffAsync(
+    public Task<IReadOnlyList<DiffFile>> ReadComparisonDiffAsync(
         string repoPath,
         string fromSha,
         string toSha,
         string? path = null,
         string? oldPath = null,
+        CancellationToken cancellationToken = default) =>
+        ReadComparisonDiffAsync(repoPath, fromSha, toSha, BuildPathFilter(path, oldPath), cancellationToken);
+
+    public async Task<IReadOnlyList<DiffFile>> ReadComparisonDiffAsync(
+        string repoPath,
+        string fromSha,
+        string toSha,
+        IReadOnlyList<string> paths,
         CancellationToken cancellationToken = default)
     {
         List<string> arguments =
@@ -120,7 +135,7 @@ public sealed class DiffParser
             toSha,
         ];
 
-        AddPathFilter(arguments, path, oldPath);
+        AddPathFilters(arguments, paths);
 
         var result = await _runner.RunAsync(
             repoPath,
@@ -131,24 +146,42 @@ public sealed class DiffParser
         return Parse(result.StandardOutput);
     }
 
-    private static void AddPathFilter(List<string> arguments, string? path, string? oldPath)
+    private static List<string> BuildPathFilter(string? path, string? oldPath)
     {
-        if (string.IsNullOrEmpty(path) && string.IsNullOrEmpty(oldPath))
+        var paths = new List<string>(2);
+        if (!string.IsNullOrEmpty(oldPath)
+            && !string.Equals(oldPath, path, StringComparison.Ordinal))
+        {
+            paths.Add(oldPath);
+        }
+
+        if (!string.IsNullOrEmpty(path))
+        {
+            paths.Add(path);
+        }
+
+        return paths;
+    }
+
+    private static void AddPathFilters(List<string> arguments, IReadOnlyList<string> paths)
+    {
+        var filtered = new List<string>(paths.Count);
+        foreach (var path in paths)
+        {
+            if (!string.IsNullOrEmpty(path)
+                && !filtered.Contains(path, StringComparer.Ordinal))
+            {
+                filtered.Add(path);
+            }
+        }
+
+        if (filtered.Count == 0)
         {
             return;
         }
 
         arguments.Add("--");
-        if (!string.IsNullOrEmpty(oldPath)
-            && !string.Equals(oldPath, path, StringComparison.Ordinal))
-        {
-            arguments.Add(oldPath);
-        }
-
-        if (!string.IsNullOrEmpty(path))
-        {
-            arguments.Add(path);
-        }
+        arguments.AddRange(filtered);
     }
 
     public static IReadOnlyList<FileChange> ParseNameStatus(string output)
