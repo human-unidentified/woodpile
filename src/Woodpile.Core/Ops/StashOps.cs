@@ -47,8 +47,13 @@ public sealed class StashOps
         await _runner.RunAsync(
             repoPath,
             arguments,
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
+            new GitOptions
+            {
+                // git stash internally matches pathspecs, so literal pathspecs break -u.
+                AdditionalEnvironment = new Dictionary<string, string> { ["GIT_LITERAL_PATHSPECS"] = "0" },
+            },
+            cancellationToken,
+            onOutput).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<DiffFile>> ReadDiffAsync(

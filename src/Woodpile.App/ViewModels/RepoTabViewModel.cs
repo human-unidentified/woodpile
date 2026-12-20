@@ -2707,7 +2707,11 @@ public partial class RepoTabViewModel : ViewModelBase
                                RepoPath,
                                arguments,
                                '\n',
-                               new GitOptions { BackgroundRead = true },
+                               new GitOptions
+                               {
+                                   BackgroundRead = true,
+                                   AdditionalEnvironment = new Dictionary<string, string> { ["GIT_LITERAL_PATHSPECS"] = "0" },
+                               },
                                token).ConfigureAwait(false))
             {
                 token.ThrowIfCancellationRequested();

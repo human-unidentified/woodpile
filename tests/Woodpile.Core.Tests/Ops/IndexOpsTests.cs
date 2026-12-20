@@ -63,6 +63,33 @@ public sealed class IndexOpsTests
     }
 
     [Fact]
+    public async Task StageUnstageAndDiscard_TreatSpecialCharactersInPathsLiterally()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("data[1].txt", "base1");
+        repo.WriteFile("data1.txt", "base2");
+        repo.Commit("Base");
+        repo.WriteFile("data[1].txt", "changed1");
+        repo.WriteFile("data1.txt", "changed2");
+        var parser = new StatusParser(repo.Runner);
+        var index = new IndexOps(repo.Runner);
+
+        await index.StageAsync(repo.RepoPath, ["data[1].txt"]);
+        var staged = await parser.ReadStatusAsync(repo.RepoPath);
+        Assert.Contains(staged.Changes, c => c.Path == "data[1].txt" && c.IsStaged);
+        Assert.Contains(staged.Changes, c => c.Path == "data1.txt" && !c.IsStaged);
+
+        await index.UnstageAsync(repo.RepoPath, ["data[1].txt"]);
+        var unstaged = await parser.ReadStatusAsync(repo.RepoPath);
+        Assert.Contains(unstaged.Changes, c => c.Path == "data[1].txt" && !c.IsStaged);
+        Assert.Contains(unstaged.Changes, c => c.Path == "data1.txt" && !c.IsStaged);
+
+        await index.RestoreWorktreeAsync(repo.RepoPath, ["data[1].txt"]);
+        Assert.Equal("base1", File.ReadAllText(Path.Combine(repo.RepoPath, "data[1].txt")));
+        Assert.Equal("changed2", File.ReadAllText(Path.Combine(repo.RepoPath, "data1.txt")));
+    }
+
+    [Fact]
     public async Task UnstageInRepoWithoutCommits_UsesRmCachedFallback()
     {
         using var repo = new TempRepo();
