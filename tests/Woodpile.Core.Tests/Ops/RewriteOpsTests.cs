@@ -212,6 +212,30 @@ public sealed class RewriteOpsTests
     }
 
     [Fact]
+    public async Task RewordAsync_Head_DoesNotIncludeStagedChanges()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("First");
+        repo.WriteFile("staged.txt", "staged\n");
+        repo.Run("add", "staged.txt");
+        var operations = new RewriteOps(repo.Runner);
+
+        await operations.RewordAsync(
+            repo.RepoPath,
+            Head(repo),
+            "First amended\n",
+            AppExecutableLocator.Locate());
+
+        Assert.Equal(["First amended"], Subjects(repo));
+        var changed = repo.Run("show", "--name-only", "--format=", Head(repo))
+            .StandardOutput
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(["file.txt"], changed);
+        Assert.Contains("A  staged.txt", repo.Run("status", "--porcelain").StandardOutput);
+    }
+
+    [Fact]
     public async Task FixupAsync_SquashesIntoPreviousKeepingPreviousMessage()
     {
         using var repo = new TempRepo();

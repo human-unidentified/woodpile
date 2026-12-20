@@ -163,7 +163,7 @@ public sealed class RewriteOps
         {
             await _runner.RunAsync(
                 repoPath,
-                ["commit", "--amend", "-F", "-"],
+                ["commit", "--amend", "--only", "-F", "-"],
                 new GitOptions { StandardInput = editorMessage },
                 cancellationToken,
                 onOutput).ConfigureAwait(false);
