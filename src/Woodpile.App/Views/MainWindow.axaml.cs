@@ -4158,8 +4158,13 @@ public sealed partial class MainWindow : Window
         string mainPath,
         WorktreeCreateDialogResult request)
     {
+        var progress = tab.Progress;
+        if (progress.IsRunning)
+        {
+            return;
+        }
+
         var worktreePath = WorktreeOps.BuildWorktreePath(mainPath, request.BranchName, viewModel.WorktreePathTemplate);
-        WorktreeProgressDialog? progress = null;
         var created = false;
         var steps = new List<WorktreeStep>
         {
@@ -4180,7 +4185,7 @@ public sealed partial class MainWindow : Window
                             request.BasePoint,
                             request.ExistingBranch,
                             queuedToken,
-                            text => progress?.Append(text));
+                            text => progress.Append(text));
                         created = true;
                     }, token);
                 },
@@ -4194,7 +4199,7 @@ public sealed partial class MainWindow : Window
                 token => tab.RunMutatingAsync(async queuedToken =>
                 {
                     await new SubmoduleOps(tab.Session.Runner)
-                        .UpdateAsync(worktreePath, queuedToken, text => progress?.Append(text));
+                        .UpdateAsync(worktreePath, queuedToken, text => progress.Append(text));
                 }, token),
                 Optional: true));
         }
@@ -4243,78 +4248,75 @@ public sealed partial class MainWindow : Window
             },
             Optional: true));
 
-        var activeProgress = new WorktreeProgressDialog("Creating worktree", steps.Count);
-        progress = activeProgress;
-        activeProgress.Show(this);
-        var token = activeProgress.Cancellation.Token;
+        progress.ShowOutput = viewModel.ShowFullOutput;
+        progress.Begin("Creating worktree", request.BranchName);
+        var token = progress.Cancellation.Token;
         var warnings = new List<string>();
         string? error = null;
-        try
+        for (var i = 0; i < steps.Count; i++)
         {
-            for (var i = 0; i < steps.Count; i++)
+            var step = steps[i];
+            if (token.IsCancellationRequested)
             {
-                var step = steps[i];
-                if (token.IsCancellationRequested)
+                if (created)
                 {
-                    if (created)
-                    {
-                        warnings.Add("Cancelled: worktree was created, remaining steps were skipped.");
-                    }
-                    else
-                    {
-                        error = "Operation cancelled.";
-                    }
-
-                    break;
+                    warnings.Add("Cancelled: worktree was created, remaining steps were skipped.");
+                }
+                else
+                {
+                    error = "Operation cancelled.";
                 }
 
-                activeProgress.SetStep(i + 1, step.Label);
-                try
-                {
-                    await step.Execute(token);
-                }
-                catch (OperationCanceledException)
-                {
-                    if (created)
-                    {
-                        warnings.Add("Cancelled: worktree was created, remaining steps were skipped.");
-                    }
-                    else
-                    {
-                        error = "Operation cancelled.";
-                    }
-
-                    break;
-                }
-                catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
-                {
-                    var message = FormatError(exception);
-                    if (created && step.Optional)
-                    {
-                        warnings.Add($"{step.Label} failed: {message}");
-                        activeProgress.Append($"{message}\n");
-                        continue;
-                    }
-
-                    error = message;
-                    break;
-                }
+                break;
             }
 
-            activeProgress.Complete(error is null && warnings.Count == 0, error ?? warnings.FirstOrDefault());
+            progress.SetStep(i + 1, steps.Count, step.Label);
+            try
+            {
+                await step.Execute(token);
+            }
+            catch (OperationCanceledException)
+            {
+                if (created)
+                {
+                    warnings.Add("Cancelled: worktree was created, remaining steps were skipped.");
+                }
+                else
+                {
+                    error = "Operation cancelled.";
+                }
+
+                break;
+            }
+            catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                var message = FormatError(exception);
+                if (created && step.Optional)
+                {
+                    warnings.Add($"{step.Label} failed: {message}");
+                    progress.Append($"{message}\n");
+                    continue;
+                }
+
+                error = message;
+                break;
+            }
         }
-        finally
+
+        string? finalError = error;
+        if (finalError is null && warnings.Count > 0)
         {
-            activeProgress.Close();
+            finalError = string.Join(Environment.NewLine, warnings);
+        }
+
+        progress.Complete(finalError);
+        if (string.IsNullOrEmpty(finalError) && !progress.ShowOutput)
+        {
+            progress.Dismiss();
         }
 
         if (!created)
         {
-            if (!string.IsNullOrEmpty(error) && error != "Operation cancelled.")
-            {
-                await new ErrorDialog("Create worktree failed", error).ShowDialog(this);
-            }
-
             return;
         }
 
@@ -4326,15 +4328,7 @@ public sealed partial class MainWindow : Window
         {
         }
 
-        if (!string.IsNullOrEmpty(error))
-        {
-            await new ErrorDialog("Create worktree failed", error).ShowDialog(this);
-        }
-        else if (warnings.Count > 0)
-        {
-            await new ErrorDialog("Worktree created with warnings", string.Join(Environment.NewLine, warnings)).ShowDialog(this);
-        }
-        else
+        if (finalError is null)
         {
             viewModel.StatusMessage = $"Worktree created: {worktreePath}";
         }

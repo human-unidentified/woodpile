@@ -50,7 +50,20 @@ public sealed partial class TabProgress : ObservableObject
     [ObservableProperty]
     private string _elapsed = "0:00";
 
+    [ObservableProperty]
+    private int _stepIndex;
+
+    [ObservableProperty]
+    private int _stepCount;
+
+    [ObservableProperty]
+    private string _stepText = string.Empty;
+
     public CancellationTokenSource Cancellation { get; private set; } = new();
+
+    public bool HasStep => StepCount > 0 && !string.IsNullOrEmpty(StepText);
+
+    public string StepLabel => HasStep ? $"Step {StepIndex} of {StepCount}: {StepText}" : string.Empty;
 
     public bool HasError => Error is not null;
 
@@ -61,6 +74,20 @@ public sealed partial class TabProgress : ObservableObject
     partial void OnShowOutputChanged(bool value) => OnPropertyChanged(nameof(ShowLog));
 
     partial void OnIsVisibleChanged(bool value) => OnPropertyChanged(nameof(HasPendingError));
+
+    partial void OnStepIndexChanged(int value) => OnPropertyChanged(nameof(StepLabel));
+
+    partial void OnStepCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(StepLabel));
+        OnPropertyChanged(nameof(HasStep));
+    }
+
+    partial void OnStepTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(StepLabel));
+        OnPropertyChanged(nameof(HasStep));
+    }
 
     partial void OnErrorChanged(string? value)
     {
@@ -87,6 +114,9 @@ public sealed partial class TabProgress : ObservableObject
         Error = null;
         Succeeded = false;
         Elapsed = "0:00";
+        StepIndex = 0;
+        StepCount = 0;
+        StepText = string.Empty;
         IsRunning = true;
         IsVisible = true;
         Cancellation = new CancellationTokenSource();
@@ -144,6 +174,14 @@ public sealed partial class TabProgress : ObservableObject
         FlushLog();
         IsRunning = false;
         IsVisible = false;
+    }
+
+    public void SetStep(int stepIndex, int stepCount, string stepText)
+    {
+        StepIndex = stepIndex;
+        StepCount = Math.Max(1, stepCount);
+        StepText = stepText;
+        Append($"[{stepIndex}/{stepCount}] {stepText}\n");
     }
 
     public void Cancel() => Cancellation.Cancel();

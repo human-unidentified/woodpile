@@ -2263,7 +2263,7 @@
                         BorderBrush="{DynamicResource WpBorderBrush}"
                         BorderThickness="1,0,1,1"
                         CornerRadius="0,0,8,8">
-                    <Grid Margin="14,12,16,12" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
+                    <Grid Margin="14,12,16,12" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
                         <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*,Auto">
                             <TextBlock Text="{Binding ActiveTab.Progress.Title}"
                                        FontSize="{DynamicResource UiFont13}"
@@ -2292,7 +2292,13 @@
                                      Maximum="100"
                                      Value="100"
                                      IsIndeterminate="{Binding ActiveTab.Progress.IsRunning}" />
-                        <TextBox Grid.Row="2"
+                        <TextBlock Grid.Row="2"
+                                   Text="{Binding ActiveTab.Progress.StepLabel}"
+                                   IsVisible="{Binding ActiveTab.Progress.HasStep}"
+                                   FontSize="{DynamicResource UiFont12}"
+                                   Foreground="{DynamicResource WpMutedBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBox Grid.Row="3"
                                  Text="{Binding ActiveTab.Progress.Log, Mode=OneWay}"
                                  IsVisible="{Binding ActiveTab.Progress.ShowLog}"
                                  IsReadOnly="True"
@@ -2311,7 +2317,7 @@
                                  BorderBrush="{DynamicResource WpBorderBrush}"
                                  BorderThickness="1"
                                  CornerRadius="4" />
-                        <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                        <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto,Auto,Auto">
                             <CheckBox Grid.Column="0"
                                       Content="Show output"
                                       IsChecked="{Binding ActiveTab.Progress.ShowOutput, Mode=OneWay}"
