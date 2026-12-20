@@ -11,6 +11,7 @@ public sealed record SettingsDialogResult(
     FontSelection DiffFont,
     string LayoutMode,
     string SidebarMode,
+    string RepositoryDisplayName,
     string RepositoryBaseBranch,
     string RepositoryPullBehavior,
     bool RepositoryIgnoreDirtySubmodules,

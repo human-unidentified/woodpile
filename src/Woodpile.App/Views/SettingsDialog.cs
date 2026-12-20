@@ -28,6 +28,7 @@ public sealed class SettingsDialog : DialogBase
     private readonly TextBox _baseBranchBox;
     private readonly ComboBox _pullBehaviorBox;
     private readonly CheckBox _ignoreDirtySubmodulesBox;
+    private readonly TextBox _tabNameBox;
     private readonly TextBox _worktreeTemplateBox;
     private readonly TextBox _worktreeThresholdBox;
     private readonly CheckBox _worktreeInitSubmodulesBox;
@@ -115,6 +116,12 @@ public sealed class SettingsDialog : DialogBase
         _sidebarModeBox = Combo(["Pinned", "Collapsed", "AutoHide"], initial.SidebarMode);
 
         var hasRepository = !string.IsNullOrWhiteSpace(activeRepoPath);
+        _tabNameBox = new TextBox
+        {
+            Text = initial.RepositoryDisplayName,
+            PlaceholderText = "Uses folder name when empty",
+            IsEnabled = hasRepository,
+        };
         _baseBranchBox = new TextBox
         {
             Text = initial.RepositoryBaseBranch,
@@ -182,6 +189,7 @@ public sealed class SettingsDialog : DialogBase
 
         var repository = Panel(
             ("Repository", repositoryPath),
+            ("Tab name", _tabNameBox),
             ("Base branch", _baseBranchBox),
             ("Pull behavior", _pullBehaviorBox),
             (string.Empty, _ignoreDirtySubmodulesBox));
@@ -216,7 +224,7 @@ public sealed class SettingsDialog : DialogBase
         foreach (var box in new[]
                  {
                      _editorBox, _terminalBox, _autoFetchBox, _accentBox,
-                     _baseBranchBox, _worktreeTemplateBox, _worktreeThresholdBox,
+                     _tabNameBox, _baseBranchBox, _worktreeTemplateBox, _worktreeThresholdBox,
                  })
         {
             box.TextChanged += (_, _) => NotifyChanged();
@@ -339,6 +347,7 @@ public sealed class SettingsDialog : DialogBase
             _diffFontSelection,
             _layoutBox.SelectedItem as string ?? "Bottom",
             _sidebarModeBox.SelectedItem as string ?? "Pinned",
+            _tabNameBox.Text?.Trim() ?? string.Empty,
             _baseBranchBox.Text?.Trim() ?? string.Empty,
             _pullBehaviorBox.SelectedItem as string ?? "ff-only",
             _ignoreDirtySubmodulesBox.IsChecked == true,

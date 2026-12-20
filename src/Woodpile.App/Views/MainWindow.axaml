@@ -254,6 +254,7 @@
                          Margin="12,0"
                          ItemsSource="{Binding Tabs}"
                          SelectedItem="{Binding ActiveTab, Mode=TwoWay}"
+                         ContextRequested="OnTabContextRequested"
                          Background="Transparent"
                          ScrollViewer.VerticalScrollBarVisibility="Disabled">
                     <ListBox.ItemsPanel>

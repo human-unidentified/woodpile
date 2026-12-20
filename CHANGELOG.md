@@ -6,6 +6,7 @@
 - Woodpile now requires Git 2.32 or later and checks the Git version at startup, in Settings and in the `status` command; startup offers to choose another Git executable if the found one is too old.
 
 ### Added
+- Tabs can be renamed from the tab context menu or `Settings → Repository → Tab name`; the custom name is saved per repository (shared by its worktrees), and the tab menu also has `Copy path`, `Show in Explorer`, `Close` and `Close other tabs`.
 - Double-clicking or pressing Enter on a remote branch opens a Checkout dialog with a local branch name and a `Track remote branch` option; an existing local branch is checked out directly.
 
 ### Fixed

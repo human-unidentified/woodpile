@@ -87,14 +87,15 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         {
             var commonTrimmed = session.CommonDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             var mainFolder = Path.GetFileName(Path.GetDirectoryName(commonTrimmed));
-            var mainName = string.IsNullOrEmpty(mainFolder) ? commonTrimmed : mainFolder;
+            _mainFolderName = string.IsNullOrEmpty(mainFolder) ? commonTrimmed : mainFolder;
             WorktreeName = folderName;
-            Title = $"{mainName} · {folderName}";
         }
         else
         {
-            Title = folderName;
+            _mainFolderName = folderName;
         }
+
+        SetDisplayName(string.Empty);
 
         _watcher = new RepoWatcher(session.RepoPath, session.GitDir, session.CommonDir);
         _watcher.Changed += OnRepositoryChanged;
@@ -284,7 +285,17 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
 
     public TabProgress Progress { get; }
 
-    public string Title { get; }
+    private readonly string _mainFolderName;
+
+    [ObservableProperty]
+    private string _title = string.Empty;
+
+    public void SetDisplayName(string? displayName)
+    {
+        var custom = string.IsNullOrWhiteSpace(displayName) ? string.Empty : displayName.Trim();
+        var mainName = custom.Length > 0 ? custom : _mainFolderName;
+        Title = IsWorktree ? $"{mainName} \u00B7 {WorktreeName}" : mainName;
+    }
 
     public bool IsWorktree { get; }
 
