@@ -19,11 +19,8 @@ public sealed class HistoryLoader
         long firstBatchMs = -1;
 
         var logArguments = new List<string> { "log", "--no-show-signature", "--encoding=UTF-8", "--all" };
-        // Without a commit-graph, --date-order makes git walk the whole history before emitting the first row.
-        if (CommitGraph.Exists(repoPath))
-        {
-            logArguments.Add("--date-order");
-        }
+        // Keep children before parents even when a ref points directly at an older ancestor.
+        logArguments.Add("--date-order");
 
         logArguments.Add("-z");
         logArguments.Add("--format=%H%x1f%P%x1f%an%x1f%at%x1f%s");

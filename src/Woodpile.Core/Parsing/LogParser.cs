@@ -32,11 +32,8 @@ public sealed class LogParser
             arguments.AddRange(scope.Revisions);
         }
 
-        // Without a commit-graph, --date-order makes git walk the whole history before emitting the first row.
-        if (CommitGraph.Exists(repoPath))
-        {
-            arguments.Add("--date-order");
-        }
+        // Keep children before parents even when a ref points directly at an older ancestor.
+        arguments.Add("--date-order");
 
         arguments.Add("-z");
         arguments.Add(FormatArgument);
