@@ -966,6 +966,7 @@
                                          Classes="plain"
                                          IsVisible="{Binding SidebarBranchesExpanded}"
                                          ItemsSource="{Binding ActiveTab.Branches}"
+                                         SelectionMode="Single"
                                          Background="Transparent"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                     <ListBox.ItemsPanel>
@@ -979,6 +980,7 @@
                                                 <Button Classes="it"
                                                         Classes.selected="{Binding IsSelected}"
                                                         IsVisible="{Binding !IsGroup}"
+                                                        Focusable="False"
                                                         Click="OnBranchClick"
                                                         DoubleTapped="OnBranchDoubleTapped"
                                                         ContextRequested="OnBranchContextRequested"
