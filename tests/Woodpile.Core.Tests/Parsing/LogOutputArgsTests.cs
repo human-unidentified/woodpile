@@ -1,9 +1,9 @@
-using Woodpile.Core.Git;
-using Woodpile.Core.Model;
-using Woodpile.Core.Ops;
-using Woodpile.Core.Parsing;
-using Woodpile.Core.Search;
 using Woodpile.Core.Tests.Fixtures;
+using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
+using Woodpile.Git.Parsing;
+using Woodpile.Git.Running;
+using Woodpile.Git.Search;
 
 namespace Woodpile.Core.Tests.Parsing;
 

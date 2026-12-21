@@ -4,7 +4,7 @@
         xmlns:controls="using:Woodpile.App.Controls"
         xmlns:views="using:Woodpile.App.Views"
         xmlns:conv="using:Woodpile.App.Converters"
-        xmlns:model="using:Woodpile.Core.Model"
+        xmlns:model="using:Woodpile.Git.Model"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="860"

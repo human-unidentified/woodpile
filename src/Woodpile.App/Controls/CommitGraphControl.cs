@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Styling;
-using Woodpile.Core.Graph;
+using Woodpile.Git.Graph;
 
 namespace Woodpile.App.Controls;
 

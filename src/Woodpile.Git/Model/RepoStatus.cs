@@ -1,0 +1,9 @@
+namespace Woodpile.Git.Model;
+
+public sealed record RepoStatus(
+    string? Branch,
+    string? Upstream,
+    int Ahead,
+    int Behind,
+    IReadOnlyList<FileChange> Changes,
+    RepoState State);

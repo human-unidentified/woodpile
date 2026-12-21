@@ -6,7 +6,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Woodpile.App.Themes;
-using Woodpile.Core.Git;
+using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
 
 namespace Woodpile.App.Views;

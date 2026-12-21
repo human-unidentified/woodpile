@@ -1,4 +1,4 @@
-using Woodpile.Core.Graph;
+using Woodpile.Git.Graph;
 
 namespace Woodpile.App.ViewModels;
 

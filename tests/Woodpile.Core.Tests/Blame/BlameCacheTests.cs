@@ -1,4 +1,4 @@
-using Woodpile.Core.Blame;
+using Woodpile.Git.Blame;
 
 namespace Woodpile.Core.Tests.Blame;
 

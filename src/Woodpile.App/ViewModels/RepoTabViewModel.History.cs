@@ -1,9 +1,9 @@
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Woodpile.Core.Git;
-using Woodpile.Core.Graph;
-using Woodpile.Core.Model;
-using Woodpile.Core.Search;
+using Woodpile.Git.Graph;
+using Woodpile.Git.Model;
+using Woodpile.Git.Running;
+using Woodpile.Git.Search;
 
 namespace Woodpile.App.ViewModels;
 

@@ -1,0 +1,420 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using Woodpile.Git.Model;
+using Woodpile.Git.Parsing;
+using Woodpile.Git.Running;
+using Woodpile.Platform.Processes;
+
+namespace Woodpile.Git.Ops;
+
+public sealed class WorktreeOps
+{
+    private const int DefaultMaxInitialActivityFiles = 2000;
+
+    private readonly GitRunner _runner;
+    private readonly WorktreeParser _worktreeParser;
+    private readonly StatusParser _statusParser;
+    private readonly int _maxInitialActivityFiles;
+
+    public WorktreeOps(GitRunner runner, int maxInitialActivityFiles = DefaultMaxInitialActivityFiles)
+    {
+        _runner = runner;
+        _worktreeParser = new WorktreeParser(runner);
+        _statusParser = new StatusParser(runner);
+        _maxInitialActivityFiles = maxInitialActivityFiles;
+    }
+
+    public static string BuildWorktreePath(string mainPath, string branchName, string? template = null)
+    {
+        var folder = branchName.Trim().Replace('/', '-').Replace('\\', '-');
+        var pattern = string.IsNullOrWhiteSpace(template) ? ".worktrees/{branch}" : template.Trim();
+        var relative = pattern
+            .Replace("{branch}", folder)
+            .Replace('/', Path.DirectorySeparatorChar)
+            .Replace('\\', Path.DirectorySeparatorChar);
+        return Path.IsPathRooted(relative)
+            ? Path.GetFullPath(relative)
+            : Path.GetFullPath(Path.Combine(mainPath, relative));
+    }
+
+    public Task<IReadOnlyList<WorktreeInfo>> ListAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default) =>
+        _worktreeParser.ReadAsync(repoPath, cancellationToken);
+
+    public Task<RepoStatus> ReadStatusAsync(
+        string worktreePath,
+        CancellationToken cancellationToken = default) =>
+        _statusParser.ReadStatusAsync(worktreePath, cancellationToken: cancellationToken);
+
+    public async Task<bool> EnsureExcludeAsync(
+        string commonDir,
+        CancellationToken cancellationToken = default)
+    {
+        var infoDirectory = Path.Combine(commonDir, "info");
+        Directory.CreateDirectory(infoDirectory);
+        var excludePath = Path.Combine(infoDirectory, "exclude");
+        const string entry = "/.worktrees/";
+        if (File.Exists(excludePath))
+        {
+            var existing = await File.ReadAllTextAsync(excludePath, cancellationToken).ConfigureAwait(false);
+            if (existing
+                .Split('\n')
+                .Any(line => string.Equals(line.Trim(), entry, StringComparison.Ordinal)))
+            {
+                return false;
+            }
+
+            var separator = existing.Length > 0 && !existing.EndsWith('\n') ? Environment.NewLine : string.Empty;
+            await File.AppendAllTextAsync(
+                excludePath,
+                separator + entry + Environment.NewLine,
+                TextEncodings.Utf8NoBom,
+                cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+
+        await File.WriteAllTextAsync(excludePath, entry + Environment.NewLine, TextEncodings.Utf8NoBom, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    public async Task AddAsync(
+        string repoPath,
+        string branchName,
+        string worktreePath,
+        string? basePoint,
+        bool existingBranch,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(branchName))
+        {
+            throw new ArgumentException("Branch name is required.", nameof(branchName));
+        }
+
+        if (string.IsNullOrWhiteSpace(worktreePath))
+        {
+            throw new ArgumentException("Worktree path is required.", nameof(worktreePath));
+        }
+
+        var arguments = new List<string> { "worktree", "add" };
+        if (existingBranch)
+        {
+            arguments.Add(worktreePath);
+            arguments.Add(branchName);
+        }
+        else
+        {
+            arguments.Add("-b");
+            arguments.Add(branchName);
+            arguments.Add(worktreePath);
+            arguments.Add(string.IsNullOrWhiteSpace(basePoint) ? "HEAD" : basePoint);
+        }
+
+        await _runner.RunAsync(
+            repoPath,
+            arguments,
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task RemoveAsync(
+        string repoPath,
+        string worktreePath,
+        bool force,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        var arguments = new List<string> { "worktree", "remove" };
+        if (force)
+        {
+            arguments.Add("--force");
+        }
+
+        arguments.Add(worktreePath);
+        await _runner.RunAsync(
+            repoPath,
+            arguments,
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task LockAsync(
+        string repoPath,
+        string worktreePath,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["worktree", "lock", worktreePath],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task UnlockAsync(
+        string repoPath,
+        string worktreePath,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["worktree", "unlock", worktreePath],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task PruneAsync(
+        string repoPath,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["worktree", "prune"],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task<bool> IsBranchMergedAsync(
+        string repoPath,
+        string branchName,
+        string baseBranch,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(branchName) || string.IsNullOrWhiteSpace(baseBranch))
+        {
+            return false;
+        }
+
+        if (string.Equals(branchName, baseBranch, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["branch", "--merged", baseBranch, "--format=%(refname:short)"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+        {
+            return false;
+        }
+
+        return result.StandardOutput
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Any(line => string.Equals(line, branchName, StringComparison.Ordinal));
+    }
+
+    public async Task<IReadOnlyList<DiffFile>> ReadBranchDiffAsync(
+        string repoPath,
+        string baseBranch,
+        string branchName,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["diff", ..DiffArgs.Patch, "-M", $"{baseBranch}...{branchName}"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return DiffParser.Parse(result.StandardOutput);
+    }
+
+    public async Task<string> GetGitDirAsync(string worktreePath, CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            worktreePath,
+            ["rev-parse", "--git-dir"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var value = result.StandardOutput.Trim();
+        return Path.IsPathRooted(value)
+            ? Path.GetFullPath(value)
+            : Path.GetFullPath(Path.Combine(worktreePath, value));
+    }
+
+    public Task<string> GetMetadataPathAsync(string worktreePath, CancellationToken cancellationToken = default) =>
+        GetMetadataPathCoreAsync(worktreePath, cancellationToken);
+
+    private async Task<string> GetMetadataPathCoreAsync(string worktreePath, CancellationToken cancellationToken)
+    {
+        var gitDir = await GetGitDirAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+        return Path.Combine(gitDir, "woodpile.json");
+    }
+
+    public async Task<WorktreeMetadata> ReadMetadataAsync(
+        string worktreePath,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var path = await GetMetadataPathAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+            if (!File.Exists(path))
+            {
+                return new WorktreeMetadata();
+            }
+
+            var json = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+            var metadata = JsonSerializer.Deserialize(json, WorktreeMetadataJsonContext.Default.WorktreeMetadata)
+                ?? new WorktreeMetadata();
+            metadata.Agent ??= string.Empty;
+            metadata.Task ??= string.Empty;
+            metadata.Note ??= string.Empty;
+            metadata.Status ??= string.Empty;
+            metadata.StatusAt ??= string.Empty;
+            metadata.CreatedAt ??= string.Empty;
+            return metadata;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or GitException or ArgumentException or NotSupportedException)
+        {
+            return new WorktreeMetadata();
+        }
+    }
+
+    public async Task WriteMetadataAsync(
+        string worktreePath,
+        WorktreeMetadata metadata,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(metadata);
+        var path = await GetMetadataPathAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+        var directory = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var json = JsonSerializer.Serialize(metadata, WorktreeMetadataJsonContext.Default.WorktreeMetadata);
+        await File.WriteAllTextAsync(path, json + Environment.NewLine, TextEncodings.Utf8NoBom, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<WorktreeMetadata> UpdateStatusAsync(
+        string worktreePath,
+        string status,
+        CancellationToken cancellationToken = default)
+    {
+        var metadata = await ReadMetadataAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+        metadata.Status = status;
+        metadata.StatusAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        await WriteMetadataAsync(worktreePath, metadata, cancellationToken).ConfigureAwait(false);
+        return metadata;
+    }
+
+    public async Task<DateTimeOffset?> GetInitialActivityAsync(
+        string worktreePath,
+        IReadOnlyList<FileChange> changes,
+        CancellationToken cancellationToken = default)
+    {
+        var newest = await Task.Run(
+            () => FindNewestWriteTimeUtc(worktreePath, changes, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+
+        if (newest is not null)
+        {
+            return new DateTimeOffset(newest.Value, TimeSpan.Zero);
+        }
+
+        DateTimeOffset? commitTime = null;
+        var result = await _runner.RunAsync(
+            worktreePath,
+            ["log", "--no-show-signature", "--encoding=UTF-8", "-1", "--format=%ct"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode == 0
+            && long.TryParse(result.StandardOutput.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds))
+        {
+            commitTime = DateTimeOffset.FromUnixTimeSeconds(Math.Clamp(
+                seconds,
+                DateTimeOffset.MinValue.ToUnixTimeSeconds(),
+                DateTimeOffset.MaxValue.ToUnixTimeSeconds()));
+        }
+
+        try
+        {
+            var createdAt = new DateTimeOffset(Directory.GetCreationTimeUtc(worktreePath), TimeSpan.Zero);
+            if (createdAt > DateTimeOffset.UnixEpoch && (commitTime is null || createdAt > commitTime.Value))
+            {
+                return createdAt;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+        }
+
+        return commitTime;
+    }
+
+    private DateTime? FindNewestWriteTimeUtc(
+        string worktreePath,
+        IReadOnlyList<FileChange> changes,
+        CancellationToken cancellationToken)
+    {
+        DateTime? newest = null;
+        var examined = 0;
+        foreach (var change in changes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var relative = change.Path
+                .Replace('/', Path.DirectorySeparatorChar)
+                .Replace('\\', Path.DirectorySeparatorChar);
+            var fullPath = Path.Combine(worktreePath, relative);
+            try
+            {
+                if (File.Exists(fullPath))
+                {
+                    newest = MaxWriteTime(newest, fullPath);
+                    examined++;
+                    if (examined >= _maxInitialActivityFiles)
+                    {
+                        return newest;
+                    }
+                }
+                else if (Directory.Exists(fullPath))
+                {
+                    foreach (var file in Directory.EnumerateFiles(fullPath, "*", SearchOption.AllDirectories))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        newest = MaxWriteTime(newest, file);
+                        examined++;
+                        if (examined >= _maxInitialActivityFiles)
+                        {
+                            return newest;
+                        }
+                    }
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+            }
+        }
+
+        return newest;
+    }
+
+    private static DateTime MaxWriteTime(DateTime? newest, string path)
+    {
+        var writeTime = File.GetLastWriteTimeUtc(path);
+        return newest is null || writeTime > newest ? writeTime : newest.Value;
+    }
+
+    public async Task SetBranchDescriptionAsync(
+        string worktreePath,
+        string? branchName,
+        string description,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(branchName))
+        {
+            return;
+        }
+
+        await _runner.RunAsync(
+            worktreePath,
+            ["config", $"branch.{branchName}.description", description],
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+}

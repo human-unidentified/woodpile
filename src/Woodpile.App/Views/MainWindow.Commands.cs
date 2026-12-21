@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Woodpile.App.ViewModels;
-using Woodpile.Core.Ops;
+using Woodpile.Git.Ops;
 
 namespace Woodpile.App.Views;
 
@@ -365,8 +365,8 @@ public sealed partial class MainWindow
 
             try
             {
-                var remoteUrl = await new Woodpile.Core.Ops.RemoteOps(tab.Session.Runner).ReadRemoteUrlAsync(tab.RepoPath);
-                var webUrl = Woodpile.Core.Ops.RemoteOps.ToWebUrl(remoteUrl);
+                var remoteUrl = await new Woodpile.Git.Ops.RemoteOps(tab.Session.Runner).ReadRemoteUrlAsync(tab.RepoPath);
+                var webUrl = Woodpile.Git.Ops.RemoteOps.ToWebUrl(remoteUrl);
                 if (string.IsNullOrEmpty(webUrl))
                 {
                     await new ErrorDialog("Remote", "No web remote URL found for this repository.").ShowDialog(this);
@@ -375,7 +375,7 @@ public sealed partial class MainWindow
 
                 await RunShellActionAsync("Open remote", () => _platformShell.OpenUrl(webUrl));
             }
-            catch (Woodpile.Core.Git.GitException exception)
+            catch (Woodpile.Git.Running.GitException exception)
             {
                 await new ErrorDialog("Remote failed", exception.StandardError.Trim()).ShowDialog(this);
             }

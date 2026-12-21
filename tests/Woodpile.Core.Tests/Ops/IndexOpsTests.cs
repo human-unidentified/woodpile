@@ -1,6 +1,6 @@
-using Woodpile.Core.Ops;
-using Woodpile.Core.Parsing;
 using Woodpile.Core.Tests.Fixtures;
+using Woodpile.Git.Ops;
+using Woodpile.Git.Parsing;
 
 namespace Woodpile.Core.Tests.Ops;
 
@@ -59,7 +59,7 @@ public sealed class IndexOpsTests
         Assert.Equal("untracked", File.ReadAllText(Path.Combine(repo.RepoPath, "new.txt")));
         var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
         Assert.DoesNotContain(status.Changes, change => change.Path == "file.txt");
-        Assert.Contains(status.Changes, change => change.Path == "new.txt" && change.Status == Woodpile.Core.Model.FileChangeStatus.Untracked);
+        Assert.Contains(status.Changes, change => change.Path == "new.txt" && change.Status == Woodpile.Git.Model.FileChangeStatus.Untracked);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class IndexOpsTests
         await index.UnstageAsync(repo.RepoPath, ["new.txt"]);
 
         var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
-        Assert.Contains(status.Changes, c => c.Path == "new.txt" && !c.IsStaged && c.Status == Woodpile.Core.Model.FileChangeStatus.Untracked);
+        Assert.Contains(status.Changes, c => c.Path == "new.txt" && !c.IsStaged && c.Status == Woodpile.Git.Model.FileChangeStatus.Untracked);
     }
 
     [Fact]
@@ -161,8 +161,8 @@ public sealed class IndexOpsTests
 
         var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
         Assert.DoesNotContain(status.Changes, change => change.IsStaged);
-        Assert.Contains(status.Changes, change => change.Path == "file.txt" && change.Status == Woodpile.Core.Model.FileChangeStatus.Modified);
-        Assert.Contains(status.Changes, change => change.Path == "new.txt" && change.Status == Woodpile.Core.Model.FileChangeStatus.Untracked);
+        Assert.Contains(status.Changes, change => change.Path == "file.txt" && change.Status == Woodpile.Git.Model.FileChangeStatus.Modified);
+        Assert.Contains(status.Changes, change => change.Path == "new.txt" && change.Status == Woodpile.Git.Model.FileChangeStatus.Untracked);
         Assert.Equal("changed", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
     }
 
@@ -178,7 +178,7 @@ public sealed class IndexOpsTests
         await index.UnstageAllAsync(repo.RepoPath);
 
         var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
-        Assert.Equal(2, status.Changes.Count(change => !change.IsStaged && change.Status == Woodpile.Core.Model.FileChangeStatus.Untracked));
+        Assert.Equal(2, status.Changes.Count(change => !change.IsStaged && change.Status == Woodpile.Git.Model.FileChangeStatus.Untracked));
         Assert.DoesNotContain(status.Changes, change => change.IsStaged);
     }
 
