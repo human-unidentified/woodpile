@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 
 namespace Woodpile.App.Views;
 
@@ -29,10 +30,8 @@ public sealed class NewTagDialog : DialogBase
             "Pushes the tag to the remote after creating it (git push <remote> <tag>).");
         pushBox.IsVisible = !string.IsNullOrWhiteSpace(pushRemote);
 
-        var nameRow = Labeled("Name", nameBox, "Name of the new tag (git tag <name>).");
         var targetCaption = Caption("Starts at", shortSha, $"  {subject}", mono: true);
-        targetCaption.Margin = new Thickness(0, -4, 0, 0);
-        nameRow.Children.Add(targetCaption);
+        var nameRow = Labeled("Name", Below(nameBox, targetCaption), "Name of the new tag (git tag <name>).");
 
         var form = Form();
         form.Children.Add(nameRow);
@@ -43,7 +42,7 @@ public sealed class NewTagDialog : DialogBase
             "Optional annotated tag message. Leave empty for a lightweight tag.");
         var body = new StackPanel
         {
-            Spacing = 24,
+            Spacing = UiTokens.Space(24),
             Children = { form },
         };
         if (!string.IsNullOrWhiteSpace(pushRemote))

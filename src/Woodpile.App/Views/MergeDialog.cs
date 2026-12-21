@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 
 namespace Woodpile.App.Views;
 
@@ -17,7 +18,7 @@ public sealed class MergeDialog : DialogBase
             "Always creates a merge commit, also when a fast-forward is possible.");
         SetBody(new StackPanel
         {
-            Spacing = 24,
+            Spacing = UiTokens.Space(24),
             Children =
             {
                 new TextBlock
