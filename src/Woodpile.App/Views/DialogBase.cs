@@ -232,7 +232,10 @@ public abstract class DialogBase : Window
 
     protected StackPanel Form() => new() { Spacing = 16 };
 
-    protected void AddRow(StackPanel form, string label, Control control, string? hint = null)
+    protected void AddRow(StackPanel form, string label, Control control, string? hint = null) =>
+        form.Children.Add(Labeled(label, control, hint));
+
+    protected StackPanel Labeled(string label, Control control, string? hint = null)
     {
         var row = new StackPanel { Spacing = 8 };
         if (label.Length > 0)
@@ -250,7 +253,7 @@ public abstract class DialogBase : Window
             ToolTip.SetTip(row, hint);
         }
 
-        form.Children.Add(row);
+        return row;
     }
 
     protected TextBlock Hint(string text) => new()
