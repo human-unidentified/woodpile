@@ -1,0 +1,24 @@
+# Exceptions for UiStyleGuardTests.
+# Format: path | rule | exact trimmed source line (or * for every line of the file) | reason
+# Remove a line when the code no longer needs it. The test fails on a stale line.
+src/Woodpile.App/App.axaml.cs | color | private static Color ToColor(Rgb rgb, byte alpha) => Color.FromArgb(alpha, rgb.R, rgb.G, rgb.B); | converts a computed accent, not a literal color
+src/Woodpile.App/Controls/BlameViewControl.cs | font-family | private static readonly FontFamily DefaultMonoFamily = new("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"); | control default before a theme resource exists
+src/Woodpile.App/Controls/DiffViewControl.cs | font-family | private static readonly FontFamily DefaultMonoFamily = new("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"); | control default before a theme resource exists
+src/Woodpile.App/ViewModels/MainWindowViewModel.cs | font-family | private const string DefaultDiffFontFamily = "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"; | default value of a user setting
+src/Woodpile.App/ViewModels/MainWindowViewModel.cs | raw-exception | StatusMessage = exception.Message; | GitNotFoundException text is written by the app
+src/Woodpile.App/Controls/BlameViewControl.cs | spacing | BorderThickness = new Thickness(1), | hit-test button drawn by the control
+src/Woodpile.App/Controls/BlameViewControl.cs | shape | CornerRadius = new CornerRadius(4), | hit-test button drawn by the control
+src/Woodpile.App/Controls/BlameViewControl.cs | font-size | FontSize = fontSize, | size comes from the diff font setting
+src/Woodpile.App/Views/CommitMessageDialog.cs | font-size | messageBox.FontSize = messageFontSize; | size comes from the diff font setting
+src/Woodpile.App/Views/DialogBase.cs | font-weight | FontWeight = weight; | weight comes from the UI font setting
+src/Woodpile.App/Views/FontPickerDialog.cs | font-weight | _sampleBox.FontWeight = weight; | sample shows the font the user picks
+src/Woodpile.App/Views/FontPickerDialog.cs | font-size | _sampleBox.FontSize = _currentSize; | sample shows the size the user picks
+src/Woodpile.App/Views/FontPickerDialog.cs | multiline-height | TextBox with AcceptsReturn and Height | read-only sample with a fixed preview height
+src/Woodpile.App/Views/MainWindow.Appearance.cs | font-weight | FontWeight = font.Weight; | window base font comes from the UI font setting
+src/Woodpile.App/Views/MainWindow.Appearance.cs | font-size | FontSize = 14.0 * scale; | window base size comes from the UI font setting
+src/Woodpile.App/Views/MainWindow.HistoryColumns.cs | named-brush | Brushes.Black).Width; | brush is only needed to measure text
+src/Woodpile.App/Views/SettingsDialog.cs | fixed-width-field | _accentBox = WithWidth(new TextBox | hex color field has a fixed length
+src/Woodpile.App/Views/ConfirmDialog.cs | one-primary-button | AddPrimaryButton(confirmText, () => Close(true)); | the other branch of the same if, only one button is added
+src/Woodpile.App/Views/MainWindow.axaml | font-size | FontSize="{Binding DiffFontSelection.Size}" | size comes from the diff font setting
+src/Woodpile.App/Views/MainWindow.axaml | spacing | * | old numeric Margin and Padding. Spacing tokens exist only for 2, 4, 8, 12, 16 and 24. Replace in a later task
+src/Woodpile.App/Views/MainWindow.axaml | shape | * | old numeric CornerRadius and BorderThickness. Add shape tokens in a later task
