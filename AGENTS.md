@@ -72,6 +72,9 @@
 - Text that can be longer than its column has `TextTrimming` or the shared fade mask. It never draws over the next column.
 - A tree node expands and collapses on a single click.
 - Do not hard-code colors, font sizes or a remote name.
+- Before you change the look, read `docs/ui-guidelines.md`.
+- Dialogs use the shared helpers in `DialogBase` (`Form`, `AddRow`, `Option`, `SetContext`) and the font sizes 14, 12 and 16. No `UiFont11` or `UiFont13`.
+- No error before the first edit of a field. A scroll bar never lies on content: use `WpScrollBarGutter`.
 
 ## Cross-platform
 
