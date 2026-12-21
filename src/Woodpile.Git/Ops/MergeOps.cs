@@ -89,7 +89,10 @@ public sealed class MergeOps
             RepoState.CherryPicking => ["cherry-pick", "--abort"],
             RepoState.Reverting => ["revert", "--abort"],
             RepoState.Merging => ["merge", "--abort"],
-            _ => ["reset", "--merge"],
+            RepoState.Clean when await HasSquashMessageAsync(repoPath, cancellationToken).ConfigureAwait(false) => ["reset", "--merge"],
+            // Without MERGE_HEAD or SQUASH_MSG the conflicts come from somewhere else (stash pop, bisect).
+            // reset --merge would drop their staged changes, so refuse instead of guessing.
+            _ => throw new InvalidOperationException("There is no merge, rebase, cherry-pick or revert to abort."),
         };
         await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
     }
@@ -191,6 +194,12 @@ public sealed class MergeOps
         }
 
         return null;
+    }
+
+    private async Task<bool> HasSquashMessageAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(repoPath, ["rev-parse", "--git-path", "SQUASH_MSG"], cancellationToken: cancellationToken).ConfigureAwait(false);
+        return File.Exists(Path.GetFullPath(result.StandardOutput.Trim(), repoPath));
     }
 
     private async Task ThrowIfNothingStagedAsync(string repoPath, string operation, CancellationToken cancellationToken)
