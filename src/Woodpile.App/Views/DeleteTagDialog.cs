@@ -10,21 +10,21 @@ public sealed class DeleteTagDialog : DialogBase
         : base("Delete tag", DialogSize.Small)
     {
         SetContext("Tag", tagName);
-        var remoteBox = WithHint(new CheckBox
-        {
-            Content = string.IsNullOrWhiteSpace(remoteName) ? "Also delete on remote" : $"Also delete on {remoteName}",
-            IsChecked = false,
-            IsVisible = !string.IsNullOrWhiteSpace(remoteName),
-        }, "Also deletes the tag on the remote repository (git push <remote> --delete refs/tags/<tag>).");
+        var remoteBox = Option(
+            string.IsNullOrWhiteSpace(remoteName) ? "Also delete on remote" : $"Also delete on {remoteName}",
+            null,
+            false,
+            "Also deletes the tag on the remote repository (git push <remote> --delete refs/tags/<tag>).");
+        remoteBox.IsVisible = !string.IsNullOrWhiteSpace(remoteName);
         SetBody(new StackPanel
         {
-            Spacing = 10,
+            Spacing = 12,
             Children =
             {
                 new TextBlock
                 {
                     Text = $"Delete tag '{tagName}'?",
-                    FontSize = ResourceDouble("UiFont13", 13),
+                    FontSize = ResourceDouble("UiFont16", 16),
                     FontWeight = FontWeight.SemiBold,
                     TextWrapping = TextWrapping.Wrap,
                 },

@@ -26,13 +26,13 @@ public sealed class CrashDialog : DialogBase
                 {
                     Text = message,
                     TextWrapping = TextWrapping.Wrap,
-                    FontSize = ResourceDouble("UiFont12", 12),
                 },
                 new TextBlock
                 {
                     Text = logPath,
                     TextWrapping = TextWrapping.Wrap,
-                    FontSize = ResourceDouble("UiFont11", 11),
+                    FontFamily = Mono,
+                    FontSize = ResourceDouble("UiFont12", 12),
                     Foreground = ResourceBrush("WpMutedBrush"),
                 },
             },
