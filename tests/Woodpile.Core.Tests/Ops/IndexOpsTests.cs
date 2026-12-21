@@ -127,4 +127,72 @@ public sealed class IndexOpsTests
         var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
         Assert.Contains(status.Changes, c => c.Path == "new.txt" && !c.IsStaged && c.Status == Woodpile.Core.Model.FileChangeStatus.Untracked);
     }
+
+    [Fact]
+    public async Task StageAllAsync_StagesNewModifiedAndDeletedFiles()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("modified.txt", "base");
+        repo.WriteFile("deleted.txt", "base");
+        repo.Commit("Base");
+        repo.WriteFile("modified.txt", "changed");
+        File.Delete(Path.Combine(repo.RepoPath, "deleted.txt"));
+        repo.WriteFile("new.txt", "new");
+
+        await new IndexOps(repo.Runner).StageAllAsync(repo.RepoPath);
+
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(["deleted.txt", "modified.txt", "new.txt"], status.Changes.Where(c => c.IsStaged).Select(c => c.Path).Order().ToArray());
+        Assert.DoesNotContain(status.Changes, change => !change.IsStaged);
+    }
+
+    [Fact]
+    public async Task UnstageAllAsync_KeepsWorkingTreeContent()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "changed");
+        repo.WriteFile("new.txt", "new");
+        var index = new IndexOps(repo.Runner);
+        await index.StageAllAsync(repo.RepoPath);
+
+        await index.UnstageAllAsync(repo.RepoPath);
+
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.DoesNotContain(status.Changes, change => change.IsStaged);
+        Assert.Contains(status.Changes, change => change.Path == "file.txt" && change.Status == Woodpile.Core.Model.FileChangeStatus.Modified);
+        Assert.Contains(status.Changes, change => change.Path == "new.txt" && change.Status == Woodpile.Core.Model.FileChangeStatus.Untracked);
+        Assert.Equal("changed", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
+    }
+
+    [Fact]
+    public async Task UnstageAllAsync_InRepoWithoutCommits_UsesRmCachedFallback()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("one.txt", "one");
+        repo.WriteFile("two.txt", "two");
+        var index = new IndexOps(repo.Runner);
+        await index.StageAllAsync(repo.RepoPath);
+
+        await index.UnstageAllAsync(repo.RepoPath);
+
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(2, status.Changes.Count(change => !change.IsStaged && change.Status == Woodpile.Core.Model.FileChangeStatus.Untracked));
+        Assert.DoesNotContain(status.Changes, change => change.IsStaged);
+    }
+
+    [Fact]
+    public async Task StageAsync_EmptyPathList_DoesNothing()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        var index = new IndexOps(repo.Runner);
+
+        await index.StageAsync(repo.RepoPath, []);
+        await index.UnstageAsync(repo.RepoPath, []);
+
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.DoesNotContain(status.Changes, change => change.IsStaged);
+    }
 }

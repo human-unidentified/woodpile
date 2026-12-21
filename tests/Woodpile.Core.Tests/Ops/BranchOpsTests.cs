@@ -188,4 +188,40 @@ public sealed class BranchOpsTests
             }
         }
     }
+
+    [Fact]
+    public async Task DeleteAsync_UnmergedBranchWithoutForce_ThrowsAndKeepsBranch()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        repo.Branch("topic");
+        repo.Checkout("topic");
+        repo.WriteFile("topic.txt", "topic");
+        repo.Commit("Topic commit");
+        repo.Checkout("main");
+        var operations = new BranchOps(repo.Runner);
+
+        var error = await Assert.ThrowsAsync<GitException>(() => operations.DeleteAsync(repo.RepoPath, "topic"));
+
+        Assert.Contains("not fully merged", error.StandardError, StringComparison.Ordinal);
+        Assert.Contains("topic", repo.Run("branch", "--list", "topic").StandardOutput);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_UnmergedBranchWithForce_DeletesBranch()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        repo.Branch("topic");
+        repo.Checkout("topic");
+        repo.WriteFile("topic.txt", "topic");
+        repo.Commit("Topic commit");
+        repo.Checkout("main");
+
+        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "topic", force: true);
+
+        Assert.DoesNotContain("topic", repo.Run("branch", "--list", "topic").StandardOutput);
+    }
 }
