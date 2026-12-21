@@ -97,7 +97,7 @@ public partial class RepoTabViewModel
             {
                 if (!token.IsCancellationRequested)
                 {
-                    FileHistorySummary = $"History unavailable: {exception.Message}";
+                    FileHistorySummary = UiErrors.Failed("Could not load the file history. Try again.", exception);
                 }
             });
         }
@@ -207,7 +207,7 @@ public partial class RepoTabViewModel
             {
                 if (!token.IsCancellationRequested)
                 {
-                    FileHistoryDiffHeader = $"Failed to load diff: {exception.Message}";
+                    FileHistoryDiffHeader = UiErrors.Failed("Could not load the diff. Try again.", exception);
                     FileHistoryDiffLines = [];
                 }
             });

@@ -485,7 +485,7 @@ public sealed partial class MainWindow : Window
         {
             if (DataContext is MainWindowViewModel viewModel)
             {
-                viewModel.StatusMessage = $"Failed to copy to clipboard: {exception.Message}";
+                viewModel.StatusMessage = UiErrors.Failed("Could not copy to the clipboard. Try again.", exception);
             }
         }
     }

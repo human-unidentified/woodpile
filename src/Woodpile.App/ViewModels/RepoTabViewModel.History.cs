@@ -190,7 +190,7 @@ public partial class RepoTabViewModel
             {
                 if (!token.IsCancellationRequested)
                 {
-                    HistorySummary = $"History unavailable: {exception.Message}";
+                    HistorySummary = UiErrors.Failed("Could not load the history. Try again.", exception);
                 }
             });
         }
@@ -200,7 +200,7 @@ public partial class RepoTabViewModel
             {
                 if (!token.IsCancellationRequested)
                 {
-                    HistorySummary = $"History unavailable: {exception.Message}";
+                    HistorySummary = UiErrors.Failed("Could not load the history. Try again.", exception);
                 }
             });
         }

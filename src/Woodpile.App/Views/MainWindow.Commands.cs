@@ -349,7 +349,7 @@ public sealed partial class MainWindow
             }
             catch (Exception exception)
             {
-                viewModel.StatusMessage = $"Failed to open editor: {exception.Message}";
+                viewModel.StatusMessage = UiErrors.Failed("Could not open the editor. Check the editor command in Settings.", exception);
             }
         }
     }

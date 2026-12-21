@@ -26,6 +26,7 @@
 - Small texts in the repository tab list (change count, worktree activity) and in the file history list use the 11 px caption size instead of 10 px. Only counters on badges stay at 10 px.
 - Text arrows and shapes (`↑`, `↓`, `→`, `●`, `■`, `▾`) are replaced with icons or words: the ahead and behind count of a branch, the unpushed commit mark, the worktree activity line, the `Options` button and the compare header.
 - Icon-only buttons (sidebar rail, pin, close tab, new tab) and the unpushed commit mark show a tooltip and have an accessible name.
+- Error messages in the status line and the diff and history headers say what failed and what to do. The technical details go to the log file. Internal words such as "loading cache", "slow fallback" and the arrow in the speed report are replaced with plain text.
 
 ## [0.1.3] - 2026-12-21
 

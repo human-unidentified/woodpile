@@ -334,7 +334,7 @@ public partial class RepoTabViewModel
             {
                 if (!token.IsCancellationRequested)
                 {
-                    SearchStatusChanged?.Invoke("File index: loading cache...");
+                    SearchStatusChanged?.Invoke("Loading the file list...");
                 }
             });
 
@@ -368,7 +368,7 @@ public partial class RepoTabViewModel
                     {
                         if (!token.IsCancellationRequested)
                         {
-                            SearchStatusChanged?.Invoke($"File index: {percent}%");
+                            SearchStatusChanged?.Invoke($"Building the file list: {percent}%");
                         }
                     });
                 },
@@ -420,7 +420,7 @@ public partial class RepoTabViewModel
                 {
                     if (generation == _searchGeneration && ReferenceEquals(_activeSearchSource, resultSource))
                     {
-                        HistorySummary = "File index unavailable";
+                        HistorySummary = "The file list is not available. Use Search via git.";
                     }
                 });
                 return;
