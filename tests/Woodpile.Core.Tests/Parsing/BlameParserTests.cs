@@ -1,5 +1,5 @@
-using Woodpile.Core.Model;
-using Woodpile.Core.Parsing;
+using Woodpile.Git.Model;
+using Woodpile.Git.Parsing;
 
 namespace Woodpile.Core.Tests.Parsing;
 

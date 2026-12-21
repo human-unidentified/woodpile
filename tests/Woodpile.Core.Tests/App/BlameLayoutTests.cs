@@ -1,5 +1,5 @@
 using Woodpile.App.Controls;
-using Woodpile.Core.Model;
+using Woodpile.Git.Model;
 
 namespace Woodpile.Core.Tests.App;
 

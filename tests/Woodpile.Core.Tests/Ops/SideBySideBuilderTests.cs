@@ -1,5 +1,5 @@
-using Woodpile.Core.Model;
-using Woodpile.Core.Ops;
+using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
 
 namespace Woodpile.Core.Tests.Ops;
 

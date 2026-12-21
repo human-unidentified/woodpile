@@ -8,7 +8,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Woodpile.App.Themes;
-using Woodpile.Core.Model;
+using Woodpile.Git.Model;
 
 namespace Woodpile.App.Controls;
 

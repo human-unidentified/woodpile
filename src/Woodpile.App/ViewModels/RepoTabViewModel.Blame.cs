@@ -1,5 +1,5 @@
-using Woodpile.Core.Blame;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Woodpile.Git.Blame;
 
 namespace Woodpile.App.ViewModels;
 

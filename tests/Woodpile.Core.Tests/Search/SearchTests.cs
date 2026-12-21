@@ -1,5 +1,5 @@
-using Woodpile.Core.Model;
-using Woodpile.Core.Search;
+using Woodpile.Git.Model;
+using Woodpile.Git.Search;
 
 namespace Woodpile.Core.Tests.Search;
 

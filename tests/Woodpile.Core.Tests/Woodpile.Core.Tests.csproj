@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Woodpile.Core\Woodpile.Core.csproj" />
+    <ProjectReference Include="..\..\src\Woodpile.Git\Woodpile.Git.csproj" />
     <ProjectReference Include="..\..\src\Woodpile.Platform\Woodpile.Platform.csproj" />
     <!-- Builds Woodpile.exe for the rebase editor tests (AppExecutableLocator); no types are used. -->
     <ProjectReference Include="..\..\src\Woodpile.App\Woodpile.App.csproj" ReferenceOutputAssembly="false" />

@@ -1,7 +1,7 @@
-using Woodpile.Core.Model;
-using Woodpile.Core.Ops;
-using Woodpile.Core.Parsing;
 using Woodpile.Core.Tests.Fixtures;
+using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
+using Woodpile.Git.Parsing;
 
 namespace Woodpile.Core.Tests.Ops;
 

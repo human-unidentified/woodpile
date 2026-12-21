@@ -6,9 +6,9 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
-using Woodpile.Core.Git;
-using Woodpile.Core.Model;
-using Woodpile.Core.Ops;
+using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
 
 namespace Woodpile.App.Views;
 

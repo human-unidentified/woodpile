@@ -1,5 +1,5 @@
 using System.Globalization;
-using Woodpile.Core.Git;
+using Woodpile.Git.Running;
 using Woodpile.Platform.Logging;
 
 namespace Woodpile.App.ViewModels;

@@ -1,0 +1,298 @@
+using System.IO;
+
+namespace Woodpile.Git.Ops;
+
+public sealed class RepoWatcher : IDisposable
+{
+    private readonly string _repoPath;
+    private readonly string _gitDir;
+    private readonly string _worktreesRoot;
+    private readonly string _modulesRoot;
+    private readonly FileSystemWatcher? _workingWatcher;
+    private readonly FileSystemWatcher? _gitWatcher;
+    private readonly FileSystemWatcher? _commonWatcher;
+    private readonly Timer _timer;
+    private readonly object _gate = new();
+    private RepoChangeKind _pending;
+    private bool _disposed;
+
+    public RepoWatcher(string repoPath, string gitDir, string? commonDir = null)
+    {
+        _repoPath = Path.GetFullPath(repoPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        _gitDir = Path.GetFullPath(gitDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        _workingWatcher = TryCreateWatcher(_repoPath);
+        _gitWatcher = TryCreateWatcher(_gitDir);
+        var resolvedCommonDir = _gitDir;
+        if (!string.IsNullOrWhiteSpace(commonDir))
+        {
+            resolvedCommonDir = Path.GetFullPath(commonDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (!string.Equals(resolvedCommonDir, _gitDir, StringComparison.OrdinalIgnoreCase))
+            {
+                _commonWatcher = TryCreateWatcher(resolvedCommonDir);
+            }
+        }
+
+        _worktreesRoot = Path.Combine(resolvedCommonDir, "worktrees");
+        _modulesRoot = Path.Combine(resolvedCommonDir, "modules");
+        if (_workingWatcher is not null)
+        {
+            _workingWatcher.Changed += OnWorkingChanged;
+            _workingWatcher.Created += OnWorkingChanged;
+            _workingWatcher.Deleted += OnWorkingChanged;
+            _workingWatcher.Renamed += OnWorkingRenamed;
+            _workingWatcher.Error += OnWatcherError;
+            _workingWatcher.EnableRaisingEvents = true;
+        }
+
+        if (_gitWatcher is not null)
+        {
+            _gitWatcher.Changed += OnGitChanged;
+            _gitWatcher.Created += OnGitChanged;
+            _gitWatcher.Deleted += OnGitChanged;
+            _gitWatcher.Renamed += OnGitRenamed;
+            _gitWatcher.Error += OnWatcherError;
+            _gitWatcher.EnableRaisingEvents = true;
+        }
+
+        if (_commonWatcher is not null)
+        {
+            _commonWatcher.Changed += OnGitChanged;
+            _commonWatcher.Created += OnGitChanged;
+            _commonWatcher.Deleted += OnGitChanged;
+            _commonWatcher.Renamed += OnGitRenamed;
+            _commonWatcher.Error += OnWatcherError;
+            _commonWatcher.EnableRaisingEvents = true;
+        }
+
+        _timer = new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
+    }
+
+    public event EventHandler<RepoChangeKind>? Changed;
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _timer.Dispose();
+        if (_workingWatcher is not null)
+        {
+            _workingWatcher.EnableRaisingEvents = false;
+            _workingWatcher.Dispose();
+        }
+
+        if (_gitWatcher is not null)
+        {
+            _gitWatcher.EnableRaisingEvents = false;
+            _gitWatcher.Dispose();
+        }
+
+        if (_commonWatcher is not null)
+        {
+            _commonWatcher.EnableRaisingEvents = false;
+            _commonWatcher.Dispose();
+        }
+    }
+
+    private static FileSystemWatcher? TryCreateWatcher(string path)
+    {
+        try
+        {
+            return new FileSystemWatcher(path)
+            {
+                IncludeSubdirectories = true,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
+            };
+        }
+        catch (Exception exception) when (exception is IOException or ArgumentException or PlatformNotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private void OnWorkingChanged(object sender, FileSystemEventArgs e)
+    {
+        if (IsIgnoredWorkingPath(e.FullPath))
+        {
+            return;
+        }
+
+        Schedule(IsGitmodulesPath(e.FullPath)
+            ? RepoChangeKind.Status | RepoChangeKind.Submodules
+            : RepoChangeKind.Status);
+    }
+
+    private void OnWorkingRenamed(object sender, RenamedEventArgs e)
+    {
+        if (IsIgnoredWorkingPath(e.FullPath) && IsIgnoredWorkingPath(e.OldFullPath))
+        {
+            return;
+        }
+
+        Schedule(IsGitmodulesPath(e.FullPath) || IsGitmodulesPath(e.OldFullPath)
+            ? RepoChangeKind.Status | RepoChangeKind.Submodules
+            : RepoChangeKind.Status);
+    }
+
+    private bool IsGitmodulesPath(string fullPath)
+    {
+        var normalized = Path.GetFullPath(fullPath);
+        return string.Equals(
+            normalized,
+            Path.Combine(_repoPath, ".gitmodules"),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool IsIgnoredWorkingPath(string fullPath)
+    {
+        var normalized = Path.GetFullPath(fullPath);
+        if (normalized.StartsWith(_gitDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, _gitDir, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (normalized.StartsWith(Path.Combine(_repoPath, ".git") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, Path.Combine(_repoPath, ".git"), StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return normalized.StartsWith(Path.Combine(_repoPath, ".worktrees") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void OnGitChanged(object sender, FileSystemEventArgs e)
+    {
+        if (IsIgnoredGitPath(e.FullPath))
+        {
+            return;
+        }
+
+        if (IsWorktreesPath(e.FullPath))
+        {
+            Schedule(RepoChangeKind.Status | RepoChangeKind.Worktrees);
+        }
+        else if (IsSubmoduleHeadPath(e.FullPath))
+        {
+            Schedule(RepoChangeKind.Status | RepoChangeKind.Submodules);
+        }
+        else if (IsRefPath(e.FullPath))
+        {
+            Schedule(RepoChangeKind.Status | RepoChangeKind.Refs);
+        }
+        else
+        {
+            Schedule(RepoChangeKind.Status);
+        }
+    }
+
+    private void OnGitRenamed(object sender, RenamedEventArgs e)
+    {
+        if (IsIgnoredGitPath(e.FullPath))
+        {
+            return;
+        }
+
+        if (IsWorktreesPath(e.FullPath) || IsWorktreesPath(e.OldFullPath))
+        {
+            Schedule(RepoChangeKind.Status | RepoChangeKind.Worktrees);
+            return;
+        }
+
+        if (IsSubmoduleHeadPath(e.FullPath) || IsSubmoduleHeadPath(e.OldFullPath))
+        {
+            Schedule(RepoChangeKind.Status | RepoChangeKind.Submodules);
+            return;
+        }
+
+        var isRef = IsRefPath(e.FullPath) || IsRefPath(e.OldFullPath);
+        Schedule(isRef ? RepoChangeKind.Status | RepoChangeKind.Refs : RepoChangeKind.Status);
+    }
+
+    private bool IsSubmoduleHeadPath(string fullPath)
+    {
+        var normalized = Path.GetFullPath(fullPath);
+        if (!normalized.StartsWith(_modulesRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return string.Equals(
+            Path.GetFileName(normalized),
+            "HEAD",
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool IsWorktreesPath(string fullPath)
+    {
+        var normalized = Path.GetFullPath(fullPath);
+        return string.Equals(normalized, _worktreesRoot, StringComparison.OrdinalIgnoreCase)
+            || normalized.StartsWith(_worktreesRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsIgnoredGitPath(string fullPath)
+    {
+        var normalized = Path.GetFullPath(fullPath);
+        if (normalized.EndsWith(".lock", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var objects = Path.DirectorySeparatorChar + "objects" + Path.DirectorySeparatorChar;
+        return normalized.Contains(objects, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsRefPath(string fullPath)
+    {
+        var normalized = Path.GetFullPath(fullPath);
+        var name = Path.GetFileName(normalized);
+        if (string.Equals(name, "HEAD", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "packed-refs", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var separator = Path.DirectorySeparatorChar;
+        return normalized.Contains(separator + "refs" + separator, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void OnWatcherError(object sender, ErrorEventArgs e) => Schedule(RepoChangeKind.Status | RepoChangeKind.Refs);
+
+    private void Schedule(RepoChangeKind kind)
+    {
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _pending |= kind;
+            _timer.Change(300, Timeout.Infinite);
+        }
+    }
+
+    private void OnTimer(object? state)
+    {
+        RepoChangeKind pending;
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            pending = _pending;
+            _pending = RepoChangeKind.None;
+        }
+
+        if (pending != RepoChangeKind.None)
+        {
+            Changed?.Invoke(this, pending);
+        }
+    }
+}

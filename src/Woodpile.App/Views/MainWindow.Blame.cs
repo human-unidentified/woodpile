@@ -1,6 +1,6 @@
-using Woodpile.Core.Blame;
 using Avalonia.Controls;
 using Woodpile.App.ViewModels;
+using Woodpile.Git.Blame;
 
 namespace Woodpile.App.Views;
 

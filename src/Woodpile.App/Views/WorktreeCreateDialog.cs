@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Woodpile.App.Themes;
-using Woodpile.Core.Ops;
+using Woodpile.Git.Ops;
 
 namespace Woodpile.App.Views;
 
