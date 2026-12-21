@@ -60,12 +60,17 @@ public sealed partial class MainWindow
         var windowHeight = Bounds.Height > 0
             ? Bounds.Height
             : (DataContext as MainWindowViewModel)?.WindowHeight ?? 800;
-        var maxHeight = Math.Max(120, windowHeight * 0.4);
+        // The window grows with the log, so the history and the details keep their own minimum height.
+        var spaceForLog = windowHeight - _baseMinHeight - LayoutLimits.SplitterSize;
+        var maxHeight = Math.Max(CommandLogFloorHeight, Math.Min(windowHeight * CommandLogMaxHeightRatio, spaceForLog));
+        MinHeight = visible
+            ? _baseMinHeight + CommandLogFloorHeight + LayoutLimits.SplitterSize
+            : _baseMinHeight;
         if (visible)
         {
-            row.MinHeight = 0;
+            row.MinHeight = CommandLogFloorHeight;
             row.MaxHeight = maxHeight;
-            row.Height = new GridLength(Math.Min(Math.Max(120, _commandLogHeight), maxHeight));
+            row.Height = new GridLength(Math.Min(Math.Max(CommandLogFloorHeight, _commandLogHeight), maxHeight));
         }
         else
         {

@@ -28,6 +28,8 @@ public sealed partial class MainWindow : Window
     private const double HistoryRowBaseHeight = 28;
     private const double HistoryRowCompactBaseHeight = 48;
     private const double CommandLogMinHeight = 230;
+    private const double CommandLogFloorHeight = 96;
+    private const double CommandLogMaxHeightRatio = 0.4;
     // One sidebar list row (Button.it) is 28 px high; keep at least four rows visible and show short lists whole.
     private const double SidebarListRowHeight = 28;
     private const int SidebarListMinRows = 4;
@@ -65,6 +67,7 @@ public sealed partial class MainWindow : Window
     private bool _historyGraphDragMoved;
     private int _quietStatusVersion;
     private double _commandLogHeight = CommandLogMinHeight;
+    private double _baseMinHeight;
     private Control? _focusBeforeProgress;
     private bool _scrollProgressLogToEnd;
     private string _settingsPage = "General";
@@ -72,6 +75,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _baseMinHeight = MinHeight;
         _branchClickTimer.Tick += OnBranchClickTimerTick;
         ProgressOverlay.PropertyChanged += OnProgressOverlayPropertyChanged;
         ProgressCancelButton.PropertyChanged += OnProgressCancelButtonPropertyChanged;
