@@ -983,16 +983,8 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnCopyCommandClick(object? sender, RoutedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            if (DataContext is MainWindowViewModel { SelectedCommand: { } command })
-            {
-                await CopyTextAsync(command.CopyText);
-            }
-        }, "Copy command");
-    }
+    private async void OnCopyCommandClick(object? sender, RoutedEventArgs e) =>
+        await RunUiAsync(() => CopyCommandLogAsync(rows: false), "Copy command");
 
     private async Task CopyTextAsync(string text)
     {

@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Woodpile.Core\Woodpile.Core.csproj" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\CommandLogItem.cs" Link="App\CommandLogItem.cs" />
   </ItemGroup>
 
   <ItemGroup>
