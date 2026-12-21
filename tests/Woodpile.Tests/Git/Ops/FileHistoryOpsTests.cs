@@ -1,5 +1,6 @@
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Ops;
@@ -115,5 +116,118 @@ public sealed class FileHistoryOpsTests
 
         Assert.Equal(2, shas.Count);
         Assert.Contains(first, shas);
+    }
+
+    private static async Task<List<FileHistoryCommit>> ReadAsync(FileHistoryOps operations, string repoPath, PathHistoryQuery query)
+    {
+        var history = new List<FileHistoryCommit>();
+        await foreach (var commit in operations.ReadHistoryAsync(repoPath, query))
+        {
+            history.Add(commit);
+        }
+
+        return history;
+    }
+
+    [Fact]
+    public async Task ReadHistoryAsync_FolderWithRenameInside_ListsEveryCommitOfTheFolder()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("dir/old.txt", "one\ntwo\nthree\nfour\nfive\n");
+        repo.WriteFile("other.txt", "other\n");
+        repo.Commit("Add old");
+        repo.Run("mv", "dir/old.txt", "dir/new.txt");
+        repo.Commit("Rename inside");
+        repo.WriteFile("other.txt", "changed\n");
+        repo.Commit("Touch other");
+        repo.WriteFile("dir/new.txt", "one\ntwo\nthree\nfour\nsix\n");
+        repo.Commit("Edit new");
+        var operations = new FileHistoryOps(repo.Runner);
+
+        var history = await ReadAsync(operations, repo.RepoPath, new PathHistoryQuery("HEAD", "dir", IsFolder: true));
+
+        Assert.Equal(["Edit new", "Rename inside", "Add old"], history.Select(commit => commit.Commit.Subject).ToArray());
+        Assert.All(history, commit =>
+        {
+            Assert.Equal("dir", commit.Path);
+            Assert.Null(commit.OldPath);
+        });
+        var diff = await operations.ReadCommitDiffAsync(repo.RepoPath, history[1].Commit.Sha, "dir");
+        Assert.NotEmpty(diff);
+    }
+
+    [Fact]
+    public async Task ReadHistoryAsync_MergeWithSideBranchChange_DiffersByFirstParent()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("dir/a.txt", "base\n");
+        repo.WriteFile("other.txt", "base\n");
+        repo.Commit("Base");
+        var main = repo.Run("rev-parse", "--abbrev-ref", "HEAD").StandardOutput.Trim();
+        repo.Run("checkout", "--quiet", "-b", "side");
+        repo.WriteFile("dir/a.txt", "side\n");
+        repo.Commit("Side change");
+        repo.Checkout(main);
+        repo.WriteFile("other.txt", "main\n");
+        repo.Commit("Main change");
+        repo.Run("merge", "--no-ff", "--quiet", "-m", "Merge side", "side");
+        var operations = new FileHistoryOps(repo.Runner);
+
+        var full = await ReadAsync(operations, repo.RepoPath, new PathHistoryQuery("HEAD", "dir", IsFolder: true));
+        var firstParent = await ReadAsync(operations, repo.RepoPath, new PathHistoryQuery("HEAD", "dir", IsFolder: true, FirstParent: true));
+
+        Assert.Equal(["Side change", "Base"], full.Select(commit => commit.Commit.Subject).ToArray());
+        Assert.Equal(["Merge side", "Base"], firstParent.Select(commit => commit.Commit.Subject).ToArray());
+    }
+
+    [Fact]
+    public async Task ReadHistoryAsync_FileFollowFlag_ControlsRenameTracking()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("old.txt", "one\ntwo\nthree\nfour\nfive\n");
+        repo.Commit("Add old");
+        repo.Run("mv", "old.txt", "new.txt");
+        repo.Commit("Rename");
+        var operations = new FileHistoryOps(repo.Runner);
+
+        var followed = await ReadAsync(operations, repo.RepoPath, new PathHistoryQuery("HEAD", "new.txt", IsFolder: false));
+        var notFollowed = await ReadAsync(operations, repo.RepoPath, new PathHistoryQuery("HEAD", "new.txt", IsFolder: false, Follow: false));
+
+        Assert.Equal(["Rename", "Add old"], followed.Select(commit => commit.Commit.Subject).ToArray());
+        Assert.Equal("old.txt", followed[0].OldPath);
+        var single = Assert.Single(notFollowed);
+        Assert.Equal("Rename", single.Commit.Subject);
+        Assert.Equal("new.txt", single.Path);
+        Assert.Null(single.OldPath);
+    }
+
+    [Fact]
+    public async Task ReadHistoryAsync_RevisionOtherThanHead_StartsAtThatRevision()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("dir/a.txt", "one\n");
+        repo.Commit("First");
+        var first = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        repo.WriteFile("dir/a.txt", "two\n");
+        repo.Commit("Second");
+        var operations = new FileHistoryOps(repo.Runner);
+
+        var folder = await ReadAsync(operations, repo.RepoPath, new PathHistoryQuery(first, "dir", IsFolder: true));
+        var file = await ReadAsync(operations, repo.RepoPath, new PathHistoryQuery(first, "dir/a.txt", IsFolder: false));
+
+        Assert.Equal("First", Assert.Single(folder).Commit.Subject);
+        Assert.Equal("First", Assert.Single(file).Commit.Subject);
+    }
+
+    [Fact]
+    public async Task ReadHistoryAsync_RevisionLooksLikeOption_IsNotParsedAsOption()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "one\n");
+        repo.Commit("First");
+        var operations = new FileHistoryOps(repo.Runner);
+
+        await Assert.ThrowsAsync<GitException>(
+            () => ReadAsync(operations, repo.RepoPath, new PathHistoryQuery("--all", "a.txt", IsFolder: false)));
     }
 }

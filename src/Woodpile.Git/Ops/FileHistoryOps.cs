@@ -21,6 +21,12 @@ public sealed class FileHistoryOps
         CancellationToken cancellationToken = default) =>
         _logParser.ReadFileHistoryAsync(repoPath, path, cancellationToken);
 
+    public IAsyncEnumerable<FileHistoryCommit> ReadHistoryAsync(
+        string repoPath,
+        PathHistoryQuery query,
+        CancellationToken cancellationToken = default) =>
+        _logParser.ReadPathHistoryAsync(repoPath, query, cancellationToken);
+
     public Task<IReadOnlyList<DiffFile>> ReadCommitDiffAsync(
         string repoPath,
         string sha,
