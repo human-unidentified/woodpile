@@ -37,7 +37,7 @@ public sealed class CrashDialog : DialogBase
             },
         });
         AddButton("Open log", OpenLog, DialogButtonKind.Outline);
-        AddPrimaryButton("Close", () => Close(), isDefault: true, isCancel: true);
+        AddCancelButton("Close", () => Close(), isDefault: true);
     }
 
     private void OpenLog()

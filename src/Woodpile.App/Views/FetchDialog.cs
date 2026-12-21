@@ -31,7 +31,7 @@ public sealed class FetchDialog : DialogBase
 
         SetBody(Options(allRemotesBox, pruneBox, allTagsBox, forceTagsBox));
         AddCancelButton("Cancel", () => Close(null));
-        AddPrimaryButton("OK", () => Close(new FetchDialogResult(
+        AddPrimaryButton("Fetch", () => Close(new FetchDialogResult(
             allRemotesBox.IsChecked == true,
             pruneBox.IsChecked == true,
             allTagsBox.IsChecked == true,

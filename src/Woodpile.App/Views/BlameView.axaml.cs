@@ -124,7 +124,7 @@ public partial class BlameView : UserControl
             return;
         }
 
-        var answer = await new TextPromptDialog("Go to line", $"Line number (1 to {viewModel.Lines.Count})", viewModel.CurrentLine.ToString(System.Globalization.CultureInfo.InvariantCulture))
+        var answer = await new TextPromptDialog("Go to line", $"Line number (1 to {viewModel.Lines.Count})", viewModel.CurrentLine.ToString(System.Globalization.CultureInfo.InvariantCulture), "Go")
             .ShowDialog<string?>(owner);
         if (answer is null)
         {

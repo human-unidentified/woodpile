@@ -6,7 +6,7 @@ namespace Woodpile.App.Views;
 
 public sealed class TextPromptDialog : DialogBase
 {
-    public TextPromptDialog(string title, string label, string initialValue = "")
+    public TextPromptDialog(string title, string label, string initialValue = "", string confirmText = "Save")
         : base(title, DialogSize.Small)
     {
         var box = new TextBox { Text = initialValue };
@@ -22,7 +22,7 @@ public sealed class TextPromptDialog : DialogBase
         SetBody(field);
         SetInitialFocus(box, selectAll: true);
         AddCancelButton("Cancel", () => Close(null));
-        var submitButton = AddPrimaryButton("OK", () => Close(box.Text?.Trim() ?? string.Empty));
+        var submitButton = AddPrimaryButton(confirmText, () => Close(box.Text?.Trim() ?? string.Empty));
 
         void UpdateValidation()
         {
