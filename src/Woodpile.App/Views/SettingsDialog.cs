@@ -542,7 +542,11 @@ public sealed class SettingsDialog : DialogBase
 
         var layout = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("176,*"),
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = GridLength.Auto, MinWidth = 176 },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            },
         };
         layout.Children.Add(navPane);
         Grid.SetColumn(pane, 1);
