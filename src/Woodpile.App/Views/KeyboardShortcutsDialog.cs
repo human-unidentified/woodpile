@@ -8,11 +8,13 @@ namespace Woodpile.App.Views;
 
 public sealed class KeyboardShortcutsDialog : DialogBase
 {
-    public KeyboardShortcutsDialog()
-        : base("Keyboard shortcuts", DialogSize.Large)
-    {
-        Height = 520;
+    private const double SingleColumnWidth = 680;
+    private const double SingleColumnMargin = 16;
+    private const double KeyColumnWidth = 224;
 
+    public KeyboardShortcutsDialog()
+        : base("Keyboard shortcuts", new DialogSizing(880, 560, 560, 440, DialogResize.Both))
+    {
         var modifier = Shortcuts.Modifier;
         var tabs = new (string Shortcut, string Action)[]
         {
@@ -62,14 +64,30 @@ public sealed class KeyboardShortcutsDialog : DialogBase
                 CreateGroup("View", view),
             },
         };
-        var columns = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,*"),
-            ColumnSpacing = UiTokens.Space(24),
-        };
+        var columns = new Grid { ColumnSpacing = UiTokens.Space(24), RowSpacing = UiTokens.Space(16) };
         columns.Children.Add(left);
-        Grid.SetColumn(right, 1);
         columns.Children.Add(right);
+        var singleColumn = false;
+        void Arrange(bool single)
+        {
+            singleColumn = single;
+            columns.ColumnDefinitions = new ColumnDefinitions(single ? "*" : "*,*");
+            columns.RowDefinitions = new RowDefinitions(single ? "Auto,Auto" : "Auto");
+            Grid.SetColumn(right, single ? 0 : 1);
+            Grid.SetRow(right, single ? 1 : 0);
+        }
+
+        Arrange(false);
+        columns.SizeChanged += (_, e) =>
+        {
+            var single = singleColumn
+                ? e.NewSize.Width < SingleColumnWidth + SingleColumnMargin
+                : e.NewSize.Width < SingleColumnWidth;
+            if (single != singleColumn)
+            {
+                Arrange(single);
+            }
+        };
 
         SetBody(new ScrollViewer
         {
@@ -89,7 +107,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
         {
             var grid = new Grid
             {
-                ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+                ColumnDefinitions = new ColumnDefinitions($"{KeyColumnWidth},*"),
                 ColumnSpacing = UiTokens.Space(12),
             };
             grid.Children.Add(CreateShortcutKeys(row.Shortcut));
