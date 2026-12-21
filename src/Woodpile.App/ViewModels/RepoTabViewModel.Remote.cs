@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
@@ -246,7 +247,19 @@ public partial class RepoTabViewModel
         ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).AbortAsync(RepoPath, _repoState, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> ContinueOperationAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).ContinueAsync(RepoPath, _repoState, onOutput, cancellationToken: token), cancellationToken);
+        ExecuteAndRefreshAsync(async token =>
+        {
+            var message = _repoState == RepoState.Merging ? CommitMessage : null;
+            await new MergeOps(Session.Runner).ContinueAsync(RepoPath, _repoState, onOutput, message, token);
+            if (!string.IsNullOrWhiteSpace(message))
+            {
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    CommitMessage = string.Empty;
+                    _autoFilledMessage = null;
+                });
+            }
+        }, cancellationToken);
 
     public Task<string?> SkipOperationAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).SkipAsync(RepoPath, _repoState, onOutput, cancellationToken: token), cancellationToken);

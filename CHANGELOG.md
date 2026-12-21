@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- When a merge stops on conflicts or after a squash merge, the commit message box shows the message that git prepared (`MERGE_MSG` or `SQUASH_MSG`) if the box is empty. `Continue` commits a merge with the text of the box, so you can edit the message first.
 - The `Confirm Merge` window shows which branch merges into the current branch. The option `Create a new commit even if fast-forward is possible` (`--no-ff`) is off by default. A second option squashes the changes (`--squash`): git stages them and you write the commit message.
 - `Settings → External tools` sets an external diff tool and a merge tool: WinMerge, KDiff3, Beyond Compare, P4Merge, Visual Studio Code, Meld, or a custom program with its own arguments (`$LOCAL`, `$REMOTE`, `$BASE`, `$MERGED`). `Ctrl+D` and the `External diff` menu item open the selected file in the diff tool, in Changes, in the files of a commit and in a comparison of two commits. A `Merge tool` button on a conflict row opens the file in the merge tool. When the tool exits with code 0 and no conflict markers remain, Woodpile marks the file resolved. The tools run in the background and Woodpile stays usable.
 - A `Changes / History` switch in the header of the workspace, the menu items `View → Changes` and `View → History`, and the shortcuts `Ctrl+Shift+G` (Changes) and `Ctrl+Shift+H` (History) switch between the working copy changes and the history. The switch also closes blame and file history.
