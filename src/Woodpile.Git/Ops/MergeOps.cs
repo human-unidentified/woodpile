@@ -60,6 +60,9 @@ public sealed class MergeOps
             throw new ArgumentException("Branch name is required.", nameof(branchName));
         }
 
+        await new RewriteOps(_runner)
+            .CreateBackupAsync(repoPath, null, cancellationToken)
+            .ConfigureAwait(false);
         var arguments = new List<string> { "rebase", branchName };
         var result = await _runner.RunAsync(
             repoPath,

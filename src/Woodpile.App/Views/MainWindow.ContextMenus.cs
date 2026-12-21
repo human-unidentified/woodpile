@@ -417,24 +417,7 @@ public sealed partial class MainWindow
             isEnabled: !branch.IsCurrent);
         AddAction(
             $"Rebase {currentBranch} onto this branch...",
-            async () =>
-            {
-                var confirm = await new ConfirmDialog(
-                    "Rebase",
-                    $"Rebase {currentBranch} onto {branch.Name}?",
-                    $"Local commits of {currentBranch} will be rewritten.",
-                    "Rebase",
-                    dangerous: false).ShowDialog<bool>(this);
-                if (!confirm)
-                {
-                    return;
-                }
-
-                await RunProgressCommandAsync(
-                    tab,
-                    "Rebase",
-                    (output, token) => tab.RebaseBranchAsync(branch.Name, output, token));
-            },
+            () => ConfirmAndRebaseBranchAsync(tab, currentBranch, branch.Name, branch.Name),
             isEnabled: !branch.IsCurrent);
         flyout.Items.Add(new Separator());
 
