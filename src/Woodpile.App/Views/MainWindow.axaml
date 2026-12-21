@@ -1679,43 +1679,38 @@
 
                         <Border x:Name="DetailsBorder"
                                 Grid.Row="2"
+                                Classes="lineTop"
                                 ClipToBounds="True"
-                                Background="{DynamicResource WpCardBrush}"
-                                BorderBrush="{DynamicResource WpBorderBrush}"
-                                BorderThickness="0,1,0,0">
+                                Background="{DynamicResource WpCardBrush}">
                             <Grid RowDefinitions="Auto,*">
                                 <Button x:Name="OffDetailsBackButton"
                                         Grid.Row="0"
-                                        Classes="flat"
                                         Click="OnOffDetailsBackClick"
                                         IsVisible="False"
                                         HorizontalAlignment="Left"
-                                        Margin="8,8,8,0"
-                                        Padding="4,4">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        Classes="flat status"
+                                        Margin="8,8,8,0">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}">
                                         <controls:StrokeIcon Data="{StaticResource IconBack}"
                                                              Size="14"
                                                              StrokeThickness="1.6"
                                                              Foreground="{DynamicResource WoodpileAccentTextBrush}"
                                                              VerticalAlignment="Center" />
                                         <TextBlock Text="Back to history"
-                                                   FontSize="{DynamicResource UiFont12}"
-                                                   Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                                   Classes="caption accent"
                                                    VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
                             <StackPanel Grid.Row="1"
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Center"
-                                        Spacing="4"
+                                        Spacing="{StaticResource Space4}"
                                         IsVisible="{Binding ActiveTab.ShowDetailsPlaceholder}">
                                 <TextBlock Text="Select a commit to see its details"
-                                           Classes="muted"
-                                           FontSize="{DynamicResource UiFont13}"
+                                           Classes="item muted"
                                            HorizontalAlignment="Center" />
                                 <TextBlock x:Name="DetailsPlaceholderHint"
-                                           Classes="muted"
-                                           FontSize="{DynamicResource UiFont11}"
+                                           Classes="meta muted"
                                            HorizontalAlignment="Center" />
                             </StackPanel>
                             <Grid x:Name="DetailsInnerGrid"
@@ -1723,38 +1718,31 @@
                                   ColumnDefinitions="320,Auto,*"
                                   IsVisible="{Binding !ActiveTab.ShowDetailsPlaceholder}">
                                 <Border x:Name="FilesBorder"
-                                        ClipToBounds="True"
-                                        BorderBrush="{DynamicResource WpBorderBrush}"
-                                        BorderThickness="0,0,1,0"
-                                        Padding="0">
+                                        Classes="lineRight"
+                                        ClipToBounds="True">
                                     <Grid RowDefinitions="Auto,Auto,*">
                                         <Border x:Name="CommitHeaderBorder"
                                                 Grid.Row="0"
-                                                Padding="12,10"
-                                                BorderBrush="{DynamicResource WpBorderBrush}"
-                                                BorderThickness="0,0,0,1">
+                                                Classes="paneBar">
                                             <ScrollViewer x:Name="CommitHeaderScrollViewer"
                                                           Padding="{DynamicResource WpScrollBarGutter}"
                                                           HorizontalScrollBarVisibility="Disabled"
                                                           VerticalScrollBarVisibility="Auto">
-                                                <StackPanel Spacing="4">
+                                                <StackPanel Spacing="{StaticResource Space4}">
                                                     <TextBlock Text="{Binding ActiveTab.CommitSubject}"
-                                                               FontSize="{DynamicResource UiFont14}"
-                                                               FontWeight="SemiBold"
+                                                               Classes="subtitle"
                                                                TextWrapping="Wrap" />
                                                     <Grid ColumnDefinitions="*,Auto,Auto"
-                                                          ColumnSpacing="8"
+                                                          ColumnSpacing="{StaticResource Space8}"
                                                           IsVisible="{Binding ActiveTab.ShowCommitMeta}">
                                                         <TextBlock Grid.Column="0"
                                                                    Text="{Binding ActiveTab.CommitMeta}"
-                                                                   Classes="muted"
-                                                                   FontSize="{DynamicResource UiFont12}"
+                                                                   Classes="caption muted"
                                                                    VerticalAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis" />
                                                         <TextBlock Grid.Column="1"
                                                                    Text="{Binding ActiveTab.SelectedCommit.ShortSha}"
                                                                    Classes="mono muted"
-                                                                   FontSize="{DynamicResource UiFont12}"
                                                                    VerticalAlignment="Center" />
                                                         <Button Grid.Column="2"
                                                                 Classes="outline"
@@ -1763,24 +1751,22 @@
                                                                 ToolTip.Tip="Copy the full commit SHA to the clipboard" />
                                                     </Grid>
                                                     <StackPanel Orientation="Horizontal"
-                                                                Spacing="4"
+                                                                Spacing="{StaticResource Space4}"
                                                                 Margin="0,4,0,0"
                                                                 IsVisible="{Binding ActiveTab.ShowCommitMeta}">
                                                         <TextBlock Text="Parents:"
-                                                                   FontSize="{DynamicResource UiFont12}"
-                                                                   VerticalAlignment="Center"
-                                                                   Foreground="{DynamicResource WpMutedBrush}" />
+                                                                   Classes="caption muted"
+                                                                   VerticalAlignment="Center" />
                                                         <ItemsControl ItemsSource="{Binding ActiveTab.CommitParents}">
                                                             <ItemsControl.ItemsPanel>
                                                                 <ItemsPanelTemplate>
-                                                                    <StackPanel Orientation="Horizontal" />
+                                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}" />
                                                                 </ItemsPanelTemplate>
                                                             </ItemsControl.ItemsPanel>
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate x:DataType="vm:SidebarRefItem">
                                                                     <Button Classes="outline"
-                                                                            Click="OnParentClick"
-                                                                            Margin="0,0,4,0">
+                                                                            Click="OnParentClick">
                                                                         <TextBlock Text="{Binding Label}" Classes="mono" />
                                                                     </Button>
                                                                 </DataTemplate>
@@ -1792,15 +1778,14 @@
                                                                   Margin="0,4,0,0"
                                                                   IsVisible="{Binding ActiveTab.ShowCommitMeta}">
                                                         <TextBlock Text="{Binding ActiveTab.CommitBody}"
-                                                                   FontSize="{DynamicResource UiFont12}"
-                                                                   TextWrapping="Wrap"
-                                                                   Foreground="{DynamicResource WpMutedBrush}" />
+                                                                   Classes="caption muted"
+                                                                   TextWrapping="Wrap" />
                                                     </ScrollViewer>
-                                                    <StackPanel Margin="0,6,0,0"
-                                                                Spacing="4"
+                                                    <StackPanel Margin="0,8,0,0"
+                                                                Spacing="{StaticResource Space4}"
                                                                 IsVisible="{Binding ActiveTab.ShowCommitMeta}">
                                                         <StackPanel Orientation="Horizontal"
-                                                                    Spacing="4"
+                                                                    Spacing="{StaticResource Space4}"
                                                                     IsVisible="{Binding ActiveTab.CanRewriteSelectedCommit}">
                                                             <Button Classes="outline"
                                                                     Content="Reword..."
@@ -1820,8 +1805,7 @@
                                                         </StackPanel>
                                                         <TextBlock Text="{Binding ActiveTab.RewriteBlockedReason}"
                                                                    IsVisible="{Binding ActiveTab.HasRewriteBlockedReason}"
-                                                                   FontSize="{DynamicResource UiFont12}"
-                                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                                   Classes="caption muted"
                                                                    TextWrapping="Wrap" />
                                                     </StackPanel>
                                                 </StackPanel>
@@ -1829,10 +1813,8 @@
                                         </Border>
                                         <TextBlock Grid.Row="1"
                                                    Text="Files"
-                                                   Margin="12,8,12,4"
-                                                   FontSize="{DynamicResource UiFont11}"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource WpMutedBrush}" />
+                                                   Classes="sh"
+                                                   Margin="12,8,12,4" />
                                         <ListBox x:Name="CommitFilesList"
                                                  Padding="{DynamicResource WpScrollBarGutter}"
                                                  Grid.Row="2"
@@ -1856,7 +1838,7 @@
                                                                    VerticalAlignment="Center" />
                                                         <TextBlock Grid.Column="1"
                                                                    Text="{Binding DisplayPath}"
-                                                                   FontSize="{DynamicResource UiFont12}"
+                                                                   Classes="caption"
                                                                    VerticalAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis" />
                                                     </Grid>
@@ -1873,19 +1855,16 @@
 
                                 <Grid x:Name="DiffGrid" Grid.Column="2" RowDefinitions="Auto,*">
                                     <Border Grid.Row="0"
-                                            Padding="12,8"
-                                            BorderBrush="{DynamicResource WpBorderBrush}"
-                                            BorderThickness="0,0,0,1">
-                                        <Grid ColumnDefinitions="*,Auto">
+                                            Classes="paneHeader">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
                                             <TextBlock Text="{Binding ActiveTab.DiffHeader}"
                                                        Classes="mono muted"
                                                        VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis" />
                                             <Border Grid.Column="1"
                                                     Classes="seg"
-                                                    Margin="8,0,0,0"
                                                     VerticalAlignment="Center">
-                                                <StackPanel Orientation="Horizontal" Spacing="2">
+                                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
                                                     <ToggleButton Classes="seg"
                                                                   Content="Inline"
                                                                   IsChecked="{Binding IsDiffInline, Mode=OneWay}"
@@ -2292,24 +2271,21 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" MinWidth="260" />
                             </Grid.ColumnDefinitions>
-                            <Grid Margin="12" RowDefinitions="Auto,Auto,*">
+                            <Grid Margin="{StaticResource WpPanePadding}" RowDefinitions="Auto,Auto,*">
                                 <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                                     <TextBlock Text="{Binding ActiveTab.FileHistoryHeader}"
-                                               FontSize="{DynamicResource UiFont15}"
-                                               FontWeight="SemiBold"
+                                               Classes="title"
                                                VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis" />
                                     <Button Grid.Column="1"
+                                            Classes="mini"
                                             Content="Close"
-                                            Click="OnCloseFileHistoryClick"
-                                            Padding="10,3"
-                                            FontSize="{DynamicResource UiFont11}" />
+                                            Click="OnCloseFileHistoryClick" />
                                 </Grid>
                                 <TextBlock Grid.Row="1"
                                            Text="{Binding ActiveTab.FileHistorySummary}"
-                                           Margin="0,0,0,6"
-                                           FontSize="{DynamicResource UiFont11}"
-                                           Foreground="{DynamicResource WpMutedBrush}" />
+                                           Classes="meta muted"
+                                           Margin="0,0,0,8" />
                                 <ListBox Grid.Row="2"
                                          Padding="{DynamicResource WpScrollBarGutter}"
                                          ItemsSource="{Binding ActiveTab.FileHistoryEntries}"
@@ -2321,11 +2297,10 @@
                                         <DataTemplate x:DataType="vm:FileHistoryEntry">
                                             <StackPanel Margin="0,2" Spacing="1">
                                                 <TextBlock Text="{Binding Label}"
-                                                           FontSize="{DynamicResource UiFont12}"
+                                                           Classes="caption"
                                                            TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{Binding Meta}"
-                                                           FontSize="{DynamicResource UiFont10}"
-                                                           Foreground="{DynamicResource WpMutedBrush}"
+                                                           Classes="badge muted"
                                                            TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </DataTemplate>
@@ -2338,20 +2313,16 @@
                                           Background="Transparent" />
                             <Grid Grid.Column="2" RowDefinitions="Auto,*">
                                 <Border Grid.Row="0"
-                                        Padding="10,6"
-                                        BorderBrush="{DynamicResource WpBorderBrush}"
-                                        BorderThickness="0,0,0,1">
-                                    <Grid ColumnDefinitions="*,Auto">
+                                        Classes="paneHeader">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
                                         <TextBlock Text="{Binding ActiveTab.FileHistoryDiffHeader}"
-                                                   FontSize="{DynamicResource UiFont12}"
-                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                   Classes="mono muted"
                                                    VerticalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis" />
                                         <Border Grid.Column="1"
                                                 Classes="seg"
-                                                Margin="8,0,0,0"
                                                 VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
                                                 <ToggleButton Classes="seg"
                                                               Content="Inline"
                                                               IsChecked="{Binding IsDiffInline, Mode=OneWay}"
