@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 
 namespace Woodpile.App.Views;
 
@@ -40,21 +41,19 @@ public sealed class DeleteWorktreeDialog : DialogBase
                 : string.Empty,
             IsVisible = hasBranch && !branchMerged,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = ResourceBrush("WpWarnBrush"),
-            FontSize = ResourceDouble("UiFont12", 12),
+            Classes = { "caption", "warn" },
         };
 
         SetBody(new StackPanel
         {
-            Spacing = 12,
+            Spacing = UiTokens.Space(12),
             Children =
             {
                 new TextBlock
                 {
                     Text = $"Delete worktree '{name}'?",
-                    FontSize = ResourceDouble("UiFont16", 16),
-                    FontWeight = FontWeight.SemiBold,
                     TextWrapping = TextWrapping.Wrap,
+                    Classes = { "heading" },
                 },
                 new TextBlock
                 {
@@ -68,7 +67,7 @@ public sealed class DeleteWorktreeDialog : DialogBase
                     Text = "This worktree is locked.",
                     IsVisible = isLocked,
                     TextWrapping = TextWrapping.Wrap,
-                    Foreground = ResourceBrush("WpWarnBrush"),
+                    Classes = { "warn" },
                 },
                 forceBox,
                 branchBox,
