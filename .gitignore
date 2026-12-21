@@ -64,3 +64,5 @@ nunit-*.xml
 
 #Visual studio files
 .vs/
+# Agent worktrees
+/.worktree/
