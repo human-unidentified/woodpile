@@ -182,7 +182,13 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var result = await new CommitMessageDialog("Reword commit", message).ShowDialog<string?>(this);
+            var result = await new CommitMessageDialog(
+                "Reword commit",
+                message,
+                viewModel.CommitGuideColumn,
+                viewModel.ShowCommitGuide,
+                viewModel.DiffTypefaceValue.FontFamily,
+                viewModel.DiffFontSelection.Size).ShowDialog<string?>(this);
             if (result is null)
             {
                 return;

@@ -21,4 +21,8 @@ public sealed record SettingsDialogResult(
     bool WorktreeOpenInVsCode)
 {
     public string Page { get; init; } = "General";
+
+    public bool ShowCommitGuide { get; init; } = true;
+
+    public int CommitGuideColumn { get; init; } = 72;
 }
