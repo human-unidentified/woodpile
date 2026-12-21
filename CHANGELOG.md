@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.0] - 2026-12-21
+
+### Added
+- A `Confirm Merge` window with `--no-ff` and `--squash` options, and the prepared merge message in the commit box.
+- External diff and merge tools in `Settings → External tools`, plus `Ctrl+D` and the `Merge tool` button on conflicts.
+- A `Changes / History` switch, clickable branches and tags in the sidebar, a new commit area with `Options` and `Push to <upstream>`, and a commit message guide.
+- Blame view with history navigation, search and a line age strip.
+- Linux build (`build-linux.sh`).
+
+### Changed
+- The commit area layout, commit message font and subject counter, and the `Changes` header.
+- Dialogs, Settings and the command log follow the Windows 11 design system.
+
+### Fixed
+- `Merge` and `Pull` show git's message when git refuses to start.
+- `Ours` and `Theirs` ask before replacing edits, handle deleted files, and `Abort` names the operation.
+- Diff shows `+`/`-` markers, rename paths, quoted paths and submodule commits correctly.
+- Contrast, text roles, input tooltips, accessible button names, scroll bars and dialog sizing are improved across the app.
+
 ## [Unreleased]
 
 ### Added
