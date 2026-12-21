@@ -68,12 +68,16 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
-                        <controls:StrokeIcon Data="{StaticResource IconPush}"
-                                             Size="12"
-                                             Foreground="{DynamicResource WoodpileAccentTextBrush}"
-                                             VerticalAlignment="Center"
-                                             Margin="0,0,4,0"
-                                             IsVisible="{Binding IsUnpushed}" />
+                        <Border Background="Transparent"
+                                VerticalAlignment="Center"
+                                Margin="0,0,4,0"
+                                IsVisible="{Binding IsUnpushed}"
+                                ToolTip.Tip="Not pushed"
+                                AutomationProperties.Name="Not pushed">
+                            <controls:StrokeIcon Data="{StaticResource IconPush}"
+                                                 Size="12"
+                                                 Foreground="{DynamicResource WoodpileAccentTextBrush}" />
+                        </Border>
                     </controls:FadingStackPanel>
                     <controls:FadingTextBlock Grid.Column="1"
                                               Text="{Binding Subject}"
@@ -112,13 +116,17 @@
                                              IsHead="{Binding IsHead}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Space2}">
                     <DockPanel LastChildFill="True">
-                        <controls:StrokeIcon DockPanel.Dock="Left"
-                                             Data="{StaticResource IconPush}"
-                                             Size="12"
-                                             Foreground="{DynamicResource WoodpileAccentTextBrush}"
-                                             VerticalAlignment="Center"
-                                             Margin="0,0,4,0"
-                                             IsVisible="{Binding IsUnpushed}" />
+                        <Border DockPanel.Dock="Left"
+                                Background="Transparent"
+                                VerticalAlignment="Center"
+                                Margin="0,0,4,0"
+                                IsVisible="{Binding IsUnpushed}"
+                                ToolTip.Tip="Not pushed"
+                                AutomationProperties.Name="Not pushed">
+                            <controls:StrokeIcon Data="{StaticResource IconPush}"
+                                                 Size="12"
+                                                 Foreground="{DynamicResource WoodpileAccentTextBrush}" />
+                        </Border>
                         <TextBlock Text="{Binding Subject}"
                                    Classes="title"
                                    TextTrimming="CharacterEllipsis" />
@@ -339,7 +347,8 @@
                                         Padding="2"
                                         Foreground="{DynamicResource WpMutedBrush}"
                                         VerticalAlignment="Center"
-                                        ToolTip.Tip="Close tab">
+                                        ToolTip.Tip="Close tab"
+                                        AutomationProperties.Name="Close tab">
                                     <controls:StrokeIcon Data="{StaticResource IconClose}" Size="10" />
                                 </Button>
                             </StackPanel>
@@ -352,7 +361,8 @@
                         Padding="6,4"
                         Foreground="{DynamicResource WpMutedBrush}"
                         VerticalAlignment="Center"
-                        ToolTip.Tip="Open repository">
+                        ToolTip.Tip="Open repository"
+                        AutomationProperties.Name="Open repository">
                     <controls:StrokeIcon Data="{StaticResource IconPlus}" Size="14" />
                 </Button>
             </Grid>
@@ -783,7 +793,7 @@
                                     HorizontalContentAlignment="Center"
                                     VerticalContentAlignment="Center"
                                     Click="OnSidebarRevealClick"
-                                    ToolTip.Tip="Branches">
+                                    ToolTip.Tip="Branches" AutomationProperties.Name="Branches">
                                 <controls:StrokeIcon Data="{StaticResource IconBranch}" Size="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Button>
                             <Button Classes="flat icon"
@@ -813,7 +823,7 @@
                                     HorizontalContentAlignment="Center"
                                     VerticalContentAlignment="Center"
                                     Click="OnSidebarRevealClick"
-                                    ToolTip.Tip="Remotes">
+                                    ToolTip.Tip="Remotes" AutomationProperties.Name="Remotes">
                                 <controls:StrokeIcon Data="{StaticResource IconFetch}" Size="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Button>
                             <Button Classes="flat icon"
@@ -822,7 +832,7 @@
                                     HorizontalContentAlignment="Center"
                                     VerticalContentAlignment="Center"
                                     Click="OnSidebarRevealClick"
-                                    ToolTip.Tip="Tags">
+                                    ToolTip.Tip="Tags" AutomationProperties.Name="Tags">
                                 <controls:StrokeIcon Data="{StaticResource IconTag}" Size="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Button>
                             <Button Classes="flat icon"
@@ -831,7 +841,7 @@
                                     HorizontalContentAlignment="Center"
                                     VerticalContentAlignment="Center"
                                     Click="OnSidebarRevealClick"
-                                    ToolTip.Tip="Stash">
+                                    ToolTip.Tip="Stash" AutomationProperties.Name="Stash">
                                 <controls:StrokeIcon Data="{StaticResource IconStash}" Size="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Button>
                         </StackPanel>
@@ -866,7 +876,9 @@
                                             Classes="flat"
                                             Click="OnSidebarPinClick"
                                             Padding="4,6"
-                                            Foreground="{DynamicResource WpMutedBrush}">
+                                            Foreground="{DynamicResource WpMutedBrush}"
+                                            ToolTip.Tip="Keep the sidebar open or let it hide"
+                                            AutomationProperties.Name="Pin sidebar">
                                         <controls:StrokeIcon Data="{StaticResource IconPin}" Size="16" />
                                     </Button>
                                 </Grid>

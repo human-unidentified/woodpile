@@ -25,6 +25,7 @@
 - Accent colors keep their contrast: accent text is at least 4.5:1 in both themes (for example `#0078D4` is darkened in the light theme), accent fills are at least 3:1 against the dark background, and the green `ok` text is readable on selected rows.
 - Small texts in the repository tab list (change count, worktree activity) and in the file history list use the 11 px caption size instead of 10 px. Only counters on badges stay at 10 px.
 - Text arrows and shapes (`↑`, `↓`, `→`, `●`, `■`, `▾`) are replaced with icons or words: the ahead and behind count of a branch, the unpushed commit mark, the worktree activity line, the `Options` button and the compare header.
+- Icon-only buttons (sidebar rail, pin, close tab, new tab) and the unpushed commit mark show a tooltip and have an accessible name.
 
 ## [0.1.3] - 2026-12-21
 
