@@ -429,6 +429,7 @@ public sealed partial class MainWindow : Window
         {
             viewModel.LogStartup(Program.StartupWatch.ElapsedMilliseconds);
             viewModel.LoadPreferences();
+            ApplyPendingWindowPlacement(viewModel);
             if (!await EnsureSupportedGitAsync(viewModel))
             {
                 _skipSessionSaveOnClose = true;
@@ -436,7 +437,6 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            ApplyPendingWindowPlacement(viewModel);
             try
             {
                 await viewModel.InitializeAsync();
