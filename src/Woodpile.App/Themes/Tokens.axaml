@@ -6,6 +6,7 @@
         <GradientStop Offset="1" Color="#00000000" />
     </LinearGradientBrush>
     <Thickness x:Key="WpScrollBarGutter">0,0,12,0</Thickness>
+    <Thickness x:Key="WpHistoryHeaderMargin">8,0,20,0</Thickness>
     <x:Double x:Key="Space2">2</x:Double>
     <x:Double x:Key="Space4">4</x:Double>
     <x:Double x:Key="Space8">8</x:Double>
