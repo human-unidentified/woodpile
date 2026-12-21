@@ -18,21 +18,21 @@ public sealed class DeleteWorktreeDialog : DialogBase
     {
         SetContext("Path", path, mono: true);
         var dirty = changesCount > 0;
-        var forceBox = WithHint(new CheckBox
-        {
-            Content = dirty
+        var forceBox = Option(
+            dirty
                 ? $"Delete anyway (discard {FormatChanges(changesCount)})"
                 : "Delete anyway (--force)",
-            IsVisible = dirty,
-            IsChecked = false,
-        }, "Removes the worktree folder with its uncommitted changes. The changes are lost.");
+            null,
+            false,
+            "Removes the worktree folder with its uncommitted changes. The changes are lost.");
+        forceBox.IsVisible = dirty;
         var hasBranch = !string.IsNullOrWhiteSpace(branchName);
-        var branchBox = WithHint(new CheckBox
-        {
-            Content = hasBranch ? $"Delete branch '{branchName}' too" : "Delete branch too",
-            IsVisible = hasBranch && branchMerged,
-            IsChecked = false,
-        }, "Also deletes the worktree's local branch after removing the worktree (git branch -d <branch>).");
+        var branchBox = Option(
+            hasBranch ? $"Delete branch '{branchName}' too" : "Delete branch too",
+            null,
+            false,
+            "Also deletes the worktree's local branch after removing the worktree (git branch -d <branch>).");
+        branchBox.IsVisible = hasBranch && branchMerged;
         var branchNote = new TextBlock
         {
             Text = hasBranch && !branchMerged
@@ -46,13 +46,13 @@ public sealed class DeleteWorktreeDialog : DialogBase
 
         SetBody(new StackPanel
         {
-            Spacing = 10,
+            Spacing = 12,
             Children =
             {
                 new TextBlock
                 {
                     Text = $"Delete worktree '{name}'?",
-                    FontSize = ResourceDouble("UiFont13", 13),
+                    FontSize = ResourceDouble("UiFont16", 16),
                     FontWeight = FontWeight.SemiBold,
                     TextWrapping = TextWrapping.Wrap,
                 },

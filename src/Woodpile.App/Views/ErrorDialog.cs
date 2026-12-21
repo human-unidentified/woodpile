@@ -19,16 +19,16 @@ public sealed class ErrorDialog : DialogBase
             {
                 Text = message,
                 FontFamily = Mono,
-                FontSize = ResourceDouble("UiFont11", 11),
+                FontSize = ResourceDouble("UiFont12", 12),
                 Foreground = ResourceBrush("WpTextBrush"),
                 TextWrapping = TextWrapping.Wrap,
             },
         };
-        var body = new StackPanel { Spacing = 10 };
+        var body = new StackPanel { Spacing = 12 };
         body.Children.Add(new TextBlock
         {
             Text = title,
-            FontSize = ResourceDouble("UiFont13", 13),
+            FontSize = ResourceDouble("UiFont16", 16),
             FontWeight = FontWeight.SemiBold,
             TextWrapping = TextWrapping.Wrap,
         });

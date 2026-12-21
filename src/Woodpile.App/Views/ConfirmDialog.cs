@@ -20,8 +20,8 @@ public sealed class ConfirmDialog : DialogBase
     {
         var icon = WithWidth(new Border
         {
-            Height = 28,
-            CornerRadius = new CornerRadius(14),
+            Height = 32,
+            CornerRadius = new CornerRadius(16),
             Background = ResourceBrush(dangerous ? "WpDelBgBrush" : "WpSelBrush"),
             VerticalAlignment = VerticalAlignment.Top,
             Child = new TextBlock
@@ -32,13 +32,13 @@ public sealed class ConfirmDialog : DialogBase
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = ResourceBrush(dangerous ? "WpDangerBrush" : "WpTextBrush"),
             },
-        }, 28);
+        }, 32);
 
         var textStack = new StackPanel { Spacing = 4 };
         textStack.Children.Add(new TextBlock
         {
             Text = question,
-            FontSize = ResourceDouble("UiFont13", 13),
+            FontSize = ResourceDouble("UiFont16", 16),
             FontWeight = FontWeight.SemiBold,
             TextWrapping = TextWrapping.Wrap,
         });
@@ -55,7 +55,7 @@ public sealed class ConfirmDialog : DialogBase
         var header = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            ColumnSpacing = 12,
+            ColumnSpacing = 16,
         };
         header.Children.Add(icon);
         Grid.SetColumn(textStack, 1);
@@ -97,7 +97,7 @@ public sealed class ConfirmDialog : DialogBase
     {
         Text = text,
         FontFamily = Mono,
-        FontSize = ResourceDouble("UiFont11", 11),
+        FontSize = ResourceDouble("UiFont12", 12),
         Foreground = ResourceBrush("WpTextBrush"),
         TextTrimming = TextTrimming.CharacterEllipsis,
     };
