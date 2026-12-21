@@ -11,6 +11,7 @@ namespace Woodpile.App.ViewModels;
 public sealed partial class BlameViewModel : ViewModelBase, IDisposable
 {
     private const string MissingIgnoreRevsMarker = "could not open object name list";
+    private static readonly TimeSpan SlowBlameDelay = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan BatchInterval = TimeSpan.FromMilliseconds(50);
     private static readonly GitOptions ConfigOptions = new() { BackgroundRead = true, ThrowOnError = false };
 
@@ -63,6 +64,9 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     private bool _ignoreRevsDisabled;
 
     [ObservableProperty]
+    private bool _showOptimizeHint;
+
+    [ObservableProperty]
     private bool _isFindVisible;
 
     [ObservableProperty]
@@ -86,6 +90,9 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     }
 
     public event EventHandler? CloseRequested;
+
+    /// <summary>Raised when the user asks to optimize the repository. The window that shows the view runs the existing Optimize action.</summary>
+    public event EventHandler? OptimizeRequested;
 
     /// <summary>Asks the view to select a line (1-based) and scroll to it.</summary>
     public event EventHandler<int>? ScrollRequested;
@@ -119,6 +126,9 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         UpdateNavigation();
         await LoadAsync(target, allowLarge: false);
     }
+
+    [RelayCommand]
+    private void Optimize() => OptimizeRequested?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand]
     private void Close() => CloseRequested?.Invoke(this, EventArgs.Empty);
@@ -317,6 +327,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         Lines = null;
         CurrentLine = 0;
         StatusText = string.Empty;
+        ShowOptimizeHint = false;
         StateMessage = "Loading...";
         State = BlameState.Loading;
 
@@ -387,11 +398,13 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
             SelectLine(line);
         }
 
+        App.FireAndForget(SuggestOptimizeWhenSlowAsync(run, token), "Blame speed hint");
         _batchTimer.Start();
         await Task.Run(() => PumpAsync(run, target, options, token), token);
         token.ThrowIfCancellationRequested();
         _batchTimer.Stop();
         DrainRun();
+        ShowOptimizeHint = false;
 
         if (run.MaxEndLine > content.LineCount || run.Model.AnnotatedLineCount != content.LineCount)
         {
@@ -401,6 +414,27 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         var result = new BlameResult(content.Lines, run.All);
         ShowSummary(run.Model);
         return result;
+    }
+
+    private async Task SuggestOptimizeWhenSlowAsync(LoadRun run, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(SlowBlameDelay, token);
+            if (_run != run || token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            var health = await new RepositoryHealthOps(_session.Runner).ReadAsync(_session.RepoPath, token);
+            ShowOptimizeHint = !health.HasCommitGraph && _run == run;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException)
+        {
+        }
     }
 
     private async Task<BlameResult> AnnotateFromPorcelainAsync(BlameTarget target, BlameOptions options, CancellationToken token)
