@@ -17,7 +17,7 @@ public sealed class ConfirmDialog : DialogBase
         string confirmText,
         bool dangerous,
         IReadOnlyList<string>? items = null)
-        : base(title, DialogSize.Small)
+        : base(title, DialogSizing.WidthOnly(420))
     {
         var mark = new TextBlock
         {
@@ -88,10 +88,15 @@ public sealed class ConfirmDialog : DialogBase
         }
     }
 
-    private static TextBlock CreateItemText(string text) => new()
+    private static TextBlock CreateItemText(string text)
     {
-        Text = text,
-        TextTrimming = TextTrimming.CharacterEllipsis,
-        Classes = { "mono", "text" },
-    };
+        var block = new TextBlock
+        {
+            Text = text,
+            TextTrimming = TextTrimming.PrefixCharacterEllipsis,
+            Classes = { "mono", "text" },
+        };
+        ToolTip.SetTip(block, text);
+        return block;
+    }
 }
