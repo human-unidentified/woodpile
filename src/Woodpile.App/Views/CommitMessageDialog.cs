@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Woodpile.App.Themes;
 using Woodpile.App.Controls;
 
 namespace Woodpile.App.Views;
@@ -15,13 +14,13 @@ public sealed class CommitMessageDialog : DialogBase
         bool showGuide,
         FontFamily messageFontFamily,
         double messageFontSize)
-        : base(title, DialogSize.Medium)
+        : base(title, new DialogSizing(640, 420, 560, 320, DialogResize.Both))
     {
         var messageBox = new TextBox
         {
             Text = initialMessage,
             AcceptsReturn = true,
-            Height = 170,
+            MinHeight = 120,
             TextWrapping = TextWrapping.Wrap,
             Classes = { "mono" },
         };
@@ -34,15 +33,7 @@ public sealed class CommitMessageDialog : DialogBase
             Brush = ResourceBrush("WpGuideBrush"),
             IsVisible = showGuide,
         };
-        SetBody(new StackPanel
-        {
-            Spacing = UiTokens.Space(8),
-            Children =
-            {
-                new TextBlock { Text = "Commit message" },
-                new Grid { Children = { messageBox, guide } },
-            },
-        });
+        SetBody(FormRows(0, LabeledFill("Commit message", new Grid { Children = { messageBox, guide } })));
 
         void UpdateCounter()
         {

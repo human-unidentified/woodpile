@@ -13,14 +13,14 @@ public sealed class NewTagDialog : DialogBase
         string? pushRemote = null,
         IReadOnlyList<string>? existingTagNames = null,
         Func<string, CancellationToken, Task<bool>>? validateName = null)
-        : base("New tag", DialogSize.Medium)
+        : base("New tag", new DialogSizing(520, null, 520, null, DialogResize.Both))
     {
         var nameBox = new TextBox { PlaceholderText = "Tag name" };
         var messageBox = new TextBox
         {
             PlaceholderText = "Annotated tag message (optional)",
             AcceptsReturn = true,
-            Height = 70,
+            MinHeight = 70,
             TextWrapping = TextWrapping.Wrap,
         };
         var pushBox = Option(
@@ -33,21 +33,18 @@ public sealed class NewTagDialog : DialogBase
         var targetCaption = Caption("Starts at", shortSha, $"  {subject}", mono: true);
         var nameRow = Labeled("Name", Below(nameBox, targetCaption), "Name of the new tag (git tag <name>).");
 
-        var form = Form();
-        form.Children.Add(nameRow);
-        AddRow(
-            form,
+        var messageRow = LabeledFill(
             "Message (optional)",
             messageBox,
             "Optional annotated tag message. Leave empty for a lightweight tag.");
-        var body = new StackPanel
-        {
-            Spacing = UiTokens.Space(24),
-            Children = { form },
-        };
+        var body = FormRows(1, nameRow, messageRow);
         if (!string.IsNullOrWhiteSpace(pushRemote))
         {
-            body.Children.Add(Options(pushBox));
+            var options = Options(pushBox);
+            options.Margin = new Thickness(0, UiTokens.Space(8), 0, 0);
+            body.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Grid.SetRow(options, 2);
+            body.Children.Add(options);
         }
 
         SetBody(body);
