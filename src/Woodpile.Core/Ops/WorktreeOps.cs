@@ -10,17 +10,19 @@ namespace Woodpile.Core.Ops;
 
 public sealed class WorktreeOps
 {
-    private const int MaxInitialActivityFiles = 2000;
+    private const int DefaultMaxInitialActivityFiles = 2000;
 
     private readonly GitRunner _runner;
     private readonly WorktreeParser _worktreeParser;
     private readonly StatusParser _statusParser;
+    private readonly int _maxInitialActivityFiles;
 
-    public WorktreeOps(GitRunner runner)
+    public WorktreeOps(GitRunner runner, int maxInitialActivityFiles = DefaultMaxInitialActivityFiles)
     {
         _runner = runner;
         _worktreeParser = new WorktreeParser(runner);
         _statusParser = new StatusParser(runner);
+        _maxInitialActivityFiles = maxInitialActivityFiles;
     }
 
     public static string BuildWorktreePath(string mainPath, string branchName, string? template = null)
@@ -346,7 +348,7 @@ public sealed class WorktreeOps
         return commitTime;
     }
 
-    private static DateTime? FindNewestWriteTimeUtc(
+    private DateTime? FindNewestWriteTimeUtc(
         string worktreePath,
         IReadOnlyList<FileChange> changes,
         CancellationToken cancellationToken)
@@ -366,7 +368,7 @@ public sealed class WorktreeOps
                 {
                     newest = MaxWriteTime(newest, fullPath);
                     examined++;
-                    if (examined >= MaxInitialActivityFiles)
+                    if (examined >= _maxInitialActivityFiles)
                     {
                         return newest;
                     }
@@ -378,7 +380,7 @@ public sealed class WorktreeOps
                         cancellationToken.ThrowIfCancellationRequested();
                         newest = MaxWriteTime(newest, file);
                         examined++;
-                        if (examined >= MaxInitialActivityFiles)
+                        if (examined >= _maxInitialActivityFiles)
                         {
                             return newest;
                         }

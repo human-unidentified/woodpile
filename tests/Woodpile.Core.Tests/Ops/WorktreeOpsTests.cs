@@ -166,27 +166,35 @@ public sealed class WorktreeOpsTests
             () => operations.GetInitialActivityAsync(repo.RepoPath, status.Changes, cancellation.Token));
     }
 
-    [Fact]
-    public async Task GetInitialActivityAsync_CapsUntrackedFolderScan()
+    [Theory]
+    [InlineData(3, 2)]
+    [InlineData(4, 3)]
+    public async Task GetInitialActivityAsync_StopsAfterMaxFiles(int maxFiles, int expectedDay)
     {
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "one");
         repo.Commit("First commit");
-        var operations = new WorktreeOps(repo.Runner);
-        var timestamp = new DateTime(2026, 2, 3, 4, 5, 6, DateTimeKind.Utc);
-        var folder = Path.Combine(repo.RepoPath, "generated");
+        var operations = new WorktreeOps(repo.Runner, maxFiles);
+        var oldTime = new DateTime(2026, 2, 2, 4, 5, 6, DateTimeKind.Utc);
+        var newTime = new DateTime(2026, 2, 3, 4, 5, 6, DateTimeKind.Utc);
+        // Status lists "folder/" before "newer.txt", so the folder uses up the limit first.
+        var folder = Path.Combine(repo.RepoPath, "folder");
         Directory.CreateDirectory(folder);
-        for (var index = 0; index < 2500; index++)
+        for (var index = 0; index < 3; index++)
         {
-            var path = Path.Combine(folder, $"file-{index:D4}.txt");
-            await File.WriteAllTextAsync(path, "x");
-            File.SetLastWriteTimeUtc(path, timestamp);
+            var path = Path.Combine(folder, $"file-{index}.txt");
+            File.WriteAllText(path, "x");
+            File.SetLastWriteTimeUtc(path, oldTime);
         }
+
+        var newer = Path.Combine(repo.RepoPath, "newer.txt");
+        File.WriteAllText(newer, "x");
+        File.SetLastWriteTimeUtc(newer, newTime);
 
         var status = await operations.ReadStatusAsync(repo.RepoPath);
         var activity = await operations.GetInitialActivityAsync(repo.RepoPath, status.Changes);
 
-        Assert.Equal(new DateTimeOffset(timestamp, TimeSpan.Zero), activity);
+        Assert.Equal(new DateTimeOffset(2026, 2, expectedDay, 4, 5, 6, TimeSpan.Zero), activity);
     }
 
     [Fact]
