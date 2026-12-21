@@ -14,6 +14,7 @@
 - The remaining dialogs now use the shared frame and sizes: forms with footer validation, a commit subject counter, grouped keyboard shortcuts with keycaps, a compact font picker, and a worktree dialog with a New branch / Existing branch switch and an agent labels box.
 - Dialog forms now put the label above each field, use 24 px margins, one 14 px text size, 32 px buttons with a hover state, and one shared check box layout with the box centered on its label. A text field is selected on open only when you rename. The red `Force push` button in the dark theme now has dark text.
 - The Changes screen now has a line between the file lists and the diff, a header line and background for the diff, and a hint in an empty Staged or Unstaged list.
+- The Create branch, New tag, Stash, Checkout remote, Fetch, Merge and New worktree dialogs now use the shared layout and check box. Create branch and New tag show no error before you type, and Create stays off until the name is valid.
 
 ### Added
 - Help → About Woodpile shows the app version, Git version, and repository link, with a `Copy` button for a one-line version string.

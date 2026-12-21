@@ -7,6 +7,7 @@ public sealed class BranchDialog : DialogBase
 {
     public BranchDialog(
         string? selectedShortSha,
+        string? selectedSubject = null,
         string? startBranch = null,
         string? startLabelText = null,
         IReadOnlyList<string>? existingBranchNames = null,
@@ -14,43 +15,43 @@ public sealed class BranchDialog : DialogBase
         : base("Create branch", DialogSize.Medium)
     {
         var nameBox = new TextBox { PlaceholderText = "New branch name" };
-        var checkoutBox = WithHint(new CheckBox
-        {
-            Content = "Checkout after creating",
-            IsChecked = true,
-        }, "Switches the working copy to the new branch.");
-        var useSelectedBox = WithHint(new CheckBox
-        {
-            Content = $"Create at selected commit ({selectedShortSha})",
-            IsVisible = selectedShortSha is not null,
-            IsChecked = false,
-        }, "Creates the branch at the selected commit instead of the current branch.");
+        var checkoutBox = Option(
+            "Check out after creating",
+            null,
+            true,
+            "Switches the working copy to the new branch.");
+        var useSelectedBox = Option(
+            "Start at the selected commit",
+            selectedSubject,
+            false,
+            "Creates the branch at the selected commit instead of the current branch.",
+            selectedShortSha);
+        useSelectedBox.IsVisible = selectedShortSha is not null;
 
-        var form = Form();
-        AddRow(
-            form,
+        var nameRow = Labeled(
             "Branch name",
             nameBox,
             "Name of the new branch (git branch <name> or git switch -c <name>).");
         if (startBranch is not null)
         {
-            var startText = new TextBlock
-            {
-                Text = startLabelText ?? startBranch,
-                FontFamily = Mono,
-                TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-            };
-            AddRow(form, "Start from", startText);
+            var startCaption = Caption("Starts from", startLabelText ?? startBranch);
+            startCaption.Margin = new Thickness(0, -4, 0, 0);
+            nameRow.Children.Add(startCaption);
         }
 
-        AddRow(form, string.Empty, checkoutBox);
+        var form = Form();
+        form.Children.Add(nameRow);
+        var options = Options(checkoutBox);
         if (selectedShortSha is not null)
         {
-            AddRow(form, string.Empty, useSelectedBox);
+            options.Children.Add(useSelectedBox);
         }
 
-        SetBody(form);
+        SetBody(new StackPanel
+        {
+            Spacing = 24,
+            Children = { form, options },
+        });
         AddCancelButton("Cancel", () => Close(null));
         var formValid = false;
         var createButton = AddPrimaryButton("Create", () =>
@@ -63,6 +64,7 @@ public sealed class BranchDialog : DialogBase
                     useSelectedBox.IsChecked == true && selectedShortSha is not null));
             }
         });
+        createButton.IsEnabled = false;
 
         var existingNames = (existingBranchNames ?? []).ToHashSet(StringComparer.Ordinal);
         CancellationTokenSource? pending = null;
@@ -153,6 +155,5 @@ public sealed class BranchDialog : DialogBase
 
         nameBox.TextChanged += (_, _) => _ = ValidateNameAsync();
         Closed += (_, _) => CancelPending();
-        _ = ValidateNameAsync();
     }
 }

@@ -26,6 +26,7 @@ public sealed class WorktreeCreateDialog : DialogBase
     private readonly Button _createButton;
     private readonly IReadOnlyDictionary<string, string> _basePoints;
     private bool _existingMode;
+    private bool _edited;
 
     public WorktreeCreateDialog(
         string mainPath,
@@ -88,21 +89,21 @@ public sealed class WorktreeCreateDialog : DialogBase
         {
             TextWrapping = TextWrapping.Wrap,
             FontFamily = Mono,
-            FontSize = ResourceDouble("UiFont11", 11),
+            FontSize = ResourceDouble("UiFont12", 12),
             Foreground = ResourceBrush("WpMutedBrush"),
         };
         _agentBox = new TextBox { PlaceholderText = "Agent name (optional)" };
         _taskBox = new TextBox { PlaceholderText = "Task description (optional)" };
-        _initSubmodulesBox = WithHint(new CheckBox
-        {
-            Content = "Initialize submodules",
-            IsChecked = defaultInitSubmodules,
-        }, "Initializes submodules in the new worktree (git submodule update --init).");
-        _openVsCodeBox = WithHint(new CheckBox
-        {
-            Content = PlatformText.OpenInEditor(editorCommand),
-            IsChecked = defaultOpenInVsCode,
-        }, "Opens the new worktree in the editor after creation.");
+        _initSubmodulesBox = Option(
+            "Initialize submodules",
+            null,
+            defaultInitSubmodules,
+            "Initializes submodules in the new worktree (git submodule update --init).");
+        _openVsCodeBox = Option(
+            PlatformText.OpenInEditor(editorCommand),
+            null,
+            defaultOpenInVsCode,
+            "Opens the new worktree in the editor after creation.");
 
         _newBranchForm = Form();
         AddRow(
@@ -137,12 +138,7 @@ public sealed class WorktreeCreateDialog : DialogBase
             Children = { labelsHeader, agentForm },
         });
 
-        var optionPanel = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 24,
-            Children = { _initSubmodulesBox, _openVsCodeBox },
-        };
+        var optionPanel = Options(_initSubmodulesBox, _openVsCodeBox);
 
         var modeControl = Segmented(
             [NewBranchMode, ExistingBranchMode],
@@ -174,8 +170,16 @@ public sealed class WorktreeCreateDialog : DialogBase
         AddCancelButton("Cancel", () => Close(null));
         _createButton = AddPrimaryButton("Create", Submit);
 
-        _newBranchBox.TextChanged += (_, _) => UpdateState();
-        _existingBranchBox.SelectionChanged += (_, _) => UpdateState();
+        _newBranchBox.TextChanged += (_, _) =>
+        {
+            _edited = true;
+            UpdateState();
+        };
+        _existingBranchBox.SelectionChanged += (_, _) =>
+        {
+            _edited = true;
+            UpdateState();
+        };
 
         UpdateMode();
     }
@@ -209,7 +213,8 @@ public sealed class WorktreeCreateDialog : DialogBase
     private void UpdateState()
     {
         var validation = Validate();
-        if (!_existingMode && validation.Error is not null)
+        var showError = _edited && validation.Error is not null;
+        if (!_existingMode && showError)
         {
             if (!_newBranchBox.Classes.Contains("error"))
             {
@@ -221,7 +226,7 @@ public sealed class WorktreeCreateDialog : DialogBase
             _newBranchBox.Classes.Remove("error");
         }
 
-        SetFooterText(validation.Error, isError: validation.Error is not null);
+        SetFooterText(showError ? validation.Error : null, isError: showError);
         _createButton.IsEnabled = validation.Error is null;
         _pathPreview.Text = validation.Branch.Length > 0
             ? WorktreeOps.BuildWorktreePath(_mainPath, validation.Branch, _pathTemplate)

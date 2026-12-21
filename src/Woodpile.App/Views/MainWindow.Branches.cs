@@ -391,6 +391,7 @@ public sealed partial class MainWindow
         var branchOps = new BranchOps(tab.Session.Runner);
         var dialog = new BranchDialog(
             selected?.ShortSha,
+            selected?.Subject,
             startBranch,
             startLabel,
             existingBranches,
