@@ -79,6 +79,27 @@ public sealed class MergeModeTests
     }
 
     [Fact]
+    public async Task AbortAsync_StashPopConflict_RefusesAndKeepsTheStagedChange()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "stashed");
+        repo.Run("stash");
+        repo.WriteFile("file.txt", "committed");
+        repo.Commit("Change");
+        repo.WriteFile("other.txt", "staged");
+        repo.Run("add", "other.txt");
+        await repo.Runner.RunAsync(repo.RepoPath, ["stash", "apply"], new Woodpile.Git.Running.GitOptions { ThrowOnError = false });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new MergeOps(repo.Runner).AbortAsync(repo.RepoPath, RepoState.Clean));
+
+        Assert.Equal("staged", File.ReadAllText(Path.Combine(repo.RepoPath, "other.txt")));
+        Assert.Equal("other.txt", repo.Run("diff", "--cached", "--name-only", "--", "other.txt").StandardOutput.Trim());
+    }
+
+    [Fact]
     public async Task MergeAsync_SquashRefusedByLocalEdit_Throws()
     {
         using var repo = new TempRepo();
