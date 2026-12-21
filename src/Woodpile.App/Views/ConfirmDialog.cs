@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 
 namespace Woodpile.App.Views;
 
@@ -18,54 +19,48 @@ public sealed class ConfirmDialog : DialogBase
         IReadOnlyList<string>? items = null)
         : base(title, DialogSize.Small)
     {
-        var icon = WithWidth(new Border
+        var mark = new TextBlock
         {
-            Height = 32,
-            CornerRadius = new CornerRadius(16),
-            Background = ResourceBrush(dangerous ? "WpDelBgBrush" : "WpSelBrush"),
-            VerticalAlignment = VerticalAlignment.Top,
-            Child = new TextBlock
-            {
-                Text = "!",
-                FontWeight = FontWeight.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = ResourceBrush(dangerous ? "WpDangerBrush" : "WpTextBrush"),
-            },
-        }, 32);
+            Text = "!",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Classes = { "strong" },
+        };
+        mark.Classes.Set("danger", dangerous);
+        var icon = new Border { Child = mark, Classes = { "dialogIcon" } };
+        icon.Classes.Set("danger", dangerous);
 
-        var textStack = new StackPanel { Spacing = 4 };
+        var textStack = new StackPanel { Spacing = UiTokens.Space(4) };
         textStack.Children.Add(new TextBlock
         {
             Text = question,
-            FontSize = ResourceDouble("UiFont16", 16),
-            FontWeight = FontWeight.SemiBold,
             TextWrapping = TextWrapping.Wrap,
+            Classes = { "heading" },
         });
         if (!string.IsNullOrWhiteSpace(detail))
         {
             textStack.Children.Add(new TextBlock
             {
                 Text = detail,
-                Foreground = ResourceBrush("WpMutedBrush"),
                 TextWrapping = TextWrapping.Wrap,
+                Classes = { "body", "muted" },
             });
         }
 
         var header = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            ColumnSpacing = 16,
+            ColumnSpacing = UiTokens.Space(16),
         };
         header.Children.Add(icon);
         Grid.SetColumn(textStack, 1);
         header.Children.Add(textStack);
 
-        var body = new StackPanel { Spacing = 12 };
+        var body = new StackPanel { Spacing = UiTokens.Space(12) };
         body.Children.Add(header);
         if (items is { Count: > 0 })
         {
-            var lines = new StackPanel { Spacing = 2 };
+            var lines = new StackPanel { Spacing = UiTokens.Space(2) };
             foreach (var item in items.Take(MaxItems))
             {
                 lines.Children.Add(CreateItemText(item));
@@ -96,9 +91,7 @@ public sealed class ConfirmDialog : DialogBase
     private static TextBlock CreateItemText(string text) => new()
     {
         Text = text,
-        FontFamily = Mono,
-        FontSize = ResourceDouble("UiFont12", 12),
-        Foreground = ResourceBrush("WpTextBrush"),
         TextTrimming = TextTrimming.CharacterEllipsis,
+        Classes = { "mono", "text" },
     };
 }

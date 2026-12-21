@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 
 namespace Woodpile.App.Views;
 
@@ -18,15 +19,14 @@ public sealed class DeleteTagDialog : DialogBase
         remoteBox.IsVisible = !string.IsNullOrWhiteSpace(remoteName);
         SetBody(new StackPanel
         {
-            Spacing = 12,
+            Spacing = UiTokens.Space(12),
             Children =
             {
                 new TextBlock
                 {
                     Text = $"Delete tag '{tagName}'?",
-                    FontSize = ResourceDouble("UiFont16", 16),
-                    FontWeight = FontWeight.SemiBold,
                     TextWrapping = TextWrapping.Wrap,
+                    Classes = { "heading" },
                 },
                 remoteBox,
             },
