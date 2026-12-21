@@ -603,6 +603,10 @@
     <Style Selector="TextBox.compact">
         <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
     </Style>
+    <Style Selector="TextBox.mono">
+        <Setter Property="FontFamily" Value="{DynamicResource WpMonoFontFamily}" />
+        <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
+    </Style>
 
     <!-- Panels -->
     <Style Selector="Border.paneBar">
@@ -740,6 +744,13 @@
     <Style Selector="TextBlock.strong">
         <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Run.title">
+        <Setter Property="FontSize" Value="{DynamicResource UiFont13}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Run.muted">
+        <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
     </Style>
     <Style Selector="Run.mono">
         <Setter Property="FontFamily" Value="{DynamicResource WpMonoFontFamily}" />
