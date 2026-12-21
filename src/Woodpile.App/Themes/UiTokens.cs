@@ -11,6 +11,8 @@ public static class UiTokens
 
     public static double Space(int step) => Get<double>($"Space{step}");
 
+    public static double Size(string key) => Get<double>(key);
+
     public static Thickness Thickness(string key) => Get<Thickness>(key);
 
     private static T Get<T>(string key)
