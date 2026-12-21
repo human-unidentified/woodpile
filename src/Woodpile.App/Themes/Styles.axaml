@@ -61,6 +61,7 @@
     </Style>
 
     <Style Selector="Button.flat.link">
+        <Setter Property="FontSize" Value="{DynamicResource UiFont14}" />
         <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentTextBrush}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
@@ -455,6 +456,7 @@
     </Style>
     <Style Selector="Border.navStripe">
         <Setter Property="Background" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="2" />
     </Style>
     <Style Selector="Border.navStripe.selected">
         <Setter Property="Background" Value="{DynamicResource WoodpileAccentBrush}" />
@@ -506,6 +508,8 @@
 
     <Style Selector="Border.swatchRing">
         <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="CornerRadius" Value="12" />
     </Style>
     <Style Selector="Border.swatchRing.selected">
         <Setter Property="BorderBrush" Value="{DynamicResource WpTextBrush}" />
@@ -651,6 +655,13 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Padding" Value="12,8" />
+    </Style>
+    <Style Selector="Border.card.flush">
+        <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Border.divider">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource WpBorderBrush}" />
     </Style>
     <Style Selector="Border.dialogIcon">
         <Setter Property="Width" Value="32" />

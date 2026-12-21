@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.Core.Git;
 using Woodpile.Core.Infra;
@@ -24,16 +25,7 @@ public sealed class SettingsDialog : DialogBase
     private static readonly string[] LayoutLabels = ["Bottom", "Right", "Off"];
     private static readonly string[] SidebarLabels = ["Pinned", "Collapsed", "Auto-hide"];
     private static readonly string[] PullBehaviorLabels = ["Fast-forward only", "Merge", "Rebase"];
-    private static readonly string[] AccentSwatches =
-    [
-        SystemAccent,
-        "#005FB8",
-        "#0E7C86",
-        "#0F7B0F",
-        "#C15700",
-        "#B4267A",
-        "#7A4FB5",
-    ];
+    private static readonly string[] AccentSwatches = [SystemAccent, .. AccentPresets.Values];
 
     private readonly IPlatformShell _platformShell;
     private readonly Action<SettingsDialogResult> _onChanged;
@@ -104,24 +96,21 @@ public sealed class SettingsDialog : DialogBase
             await UiErrorBoundary.RunUiAsync(this, BrowseForGitAsync, "Browse git executable");
         _gitVersionText = new TextBlock
         {
-            FontSize = ResourceDouble("UiFont12", 12),
-            Foreground = ResourceBrush("WpMutedBrush"),
             Text = "Checking git...",
             TextTrimming = TextTrimming.CharacterEllipsis,
+            Classes = { "caption", "muted" },
         };
         _gitPathText = new TextBlock
         {
-            FontSize = ResourceDouble("UiFont12", 12),
-            Foreground = ResourceBrush("WpMutedBrush"),
             TextTrimming = TextTrimming.PrefixCharacterEllipsis,
-            Margin = new Thickness(4, 0, 0, 0),
+            Margin = new Thickness(UiTokens.Space(4), 0, 0, 0),
+            Classes = { "caption", "muted" },
         };
         _editorBox = WithWidth(new TextBox
         {
             Text = initial.EditorCommand,
             PlaceholderText = "code",
-            FontFamily = Mono,
-            FontSize = ResourceDouble("UiFont12", 12),
+            Classes = { "mono" },
         }, 170);
         _terminalBox = WithWidth(new TextBox { Text = initial.TerminalCommand, PlaceholderText = "Auto" }, 170);
 
@@ -131,9 +120,8 @@ public sealed class SettingsDialog : DialogBase
         {
             Text = _currentAccent == SystemAccent ? string.Empty : _currentAccent,
             PlaceholderText = "#RRGGBB",
-            FontFamily = Mono,
+            Classes = { "mono" },
         }, 86);
-        _accentBox.Classes.Add("mono");
 
         _uiFontSelection = initial.UiFont.Normalize();
         _diffFontSelection = initial.DiffFont.Normalize();
@@ -211,7 +199,7 @@ public sealed class SettingsDialog : DialogBase
         {
             Text = initial.WorktreePathTemplate,
             PlaceholderText = ".worktrees/{branch}",
-            FontFamily = Mono,
+            Classes = { "mono" },
         }, 220);
         _worktreeThresholdMinutes = initial.WorktreeActiveThresholdMinutes;
         _worktreeThresholdNumber = CreateMinutesNumber(_worktreeThresholdMinutes, 1, 1440);
@@ -238,7 +226,7 @@ public sealed class SettingsDialog : DialogBase
         var gitControl = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 8,
+            Spacing = UiTokens.Space(8),
         };
         gitControl.Children.Add(_gitPathBox);
         gitControl.Children.Add(findGitButton);
@@ -252,7 +240,7 @@ public sealed class SettingsDialog : DialogBase
             "Leave empty to use git from PATH.",
             new StackPanel
             {
-                Spacing = 4,
+                Spacing = UiTokens.Space(4),
                 Children = { gitControl, gitStatus },
             },
             "Full path to git. Leave empty to use git from PATH.");
@@ -284,7 +272,7 @@ public sealed class SettingsDialog : DialogBase
         var swatchesPanel = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 4,
+            Spacing = UiTokens.Space(4),
         };
         foreach (var swatch in AccentSwatches)
         {
@@ -294,7 +282,7 @@ public sealed class SettingsDialog : DialogBase
         var accentPanel = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 8,
+            Spacing = UiTokens.Space(8),
         };
         accentPanel.Children.Add(swatchesPanel);
         accentPanel.Children.Add(_accentBox);
@@ -384,11 +372,11 @@ public sealed class SettingsDialog : DialogBase
             var empty = new TextBlock
             {
                 Text = "Open a repository to change its settings.",
-                Foreground = ResourceBrush("WpMutedBrush"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextAlignment = TextAlignment.Center,
                 TextWrapping = TextWrapping.Wrap,
+                Classes = { "muted" },
             };
             var emptyPage = new Grid
             {
@@ -424,7 +412,7 @@ public sealed class SettingsDialog : DialogBase
         var navGrid = new Grid
         {
             RowDefinitions = new RowDefinitions("*,Auto"),
-            Margin = new Thickness(8, 12, 8, 12),
+            Margin = new Thickness(UiTokens.Space(8), UiTokens.Space(12)),
         };
         _pageList = new ListBox
         {
@@ -435,19 +423,15 @@ public sealed class SettingsDialog : DialogBase
         var navItems = new List<Control>();
         foreach (var page in Pages)
         {
-            var stripe = WithWidth(new Border
-            {
-                Background = Brushes.Transparent,
-                CornerRadius = new CornerRadius(2),
-            }, 3);
+            var stripe = WithWidth(new Border(), 3);
             stripe.Classes.Add("navStripe");
             var label = new TextBlock
             {
                 Text = page,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(10, 0, 10, 0),
-                FontSize = ResourceDouble("UiFont12", 12),
+                Margin = new Thickness(UiTokens.Space(12), 0),
                 TextTrimming = TextTrimming.CharacterEllipsis,
+                Classes = { "body" },
             };
             var item = new Grid
             {
@@ -464,7 +448,7 @@ public sealed class SettingsDialog : DialogBase
         _pageList.ItemsSource = navItems;
         navGrid.Children.Add(_pageList);
 
-        var links = new StackPanel { Spacing = 2 };
+        var links = new StackPanel { Spacing = UiTokens.Space(2) };
         var paths = AppPaths.ForCurrentProcess();
         var openSettingsButton = CreateLinkButton("Open settings file");
         openSettingsButton.Click += async (_, _) =>
@@ -495,16 +479,14 @@ public sealed class SettingsDialog : DialogBase
         var navPane = new Border
         {
             Background = ResourceBrush("WpPaneBrush"),
-            BorderBrush = ResourceBrush("WpBorderBrush"),
-            BorderThickness = new Thickness(0, 0, 1, 0),
             Child = navGrid,
+            Classes = { "lineRight" },
         };
 
         _pageTitle = new TextBlock
         {
-            FontSize = ResourceDouble("UiFont16", 16),
-            FontWeight = FontWeight.SemiBold,
-            Margin = new Thickness(0, 0, 0, 10),
+            Margin = new Thickness(0, 0, 0, UiTokens.Space(12)),
+            Classes = { "heading" },
         };
         _pageScroll = new ScrollViewer
         {
@@ -517,7 +499,7 @@ public sealed class SettingsDialog : DialogBase
         var pane = new Grid
         {
             RowDefinitions = new RowDefinitions("Auto,*"),
-            Margin = new Thickness(16, 14, 16, 0),
+            Margin = new Thickness(UiTokens.Space(16), UiTokens.Space(16), UiTokens.Space(16), 0),
         };
         pane.Children.Add(_pageTitle);
         Grid.SetRow(_pageScroll, 1);
@@ -677,7 +659,7 @@ public sealed class SettingsDialog : DialogBase
         {
             var selected = string.Equals(itemPage, page, StringComparison.Ordinal);
             SetClass(stripe, "selected", selected);
-            label.FontWeight = selected ? FontWeight.SemiBold : FontWeight.Normal;
+            label.Classes.Set("strong", selected);
         }
 
         if (notify && pageChanged)
@@ -700,8 +682,6 @@ public sealed class SettingsDialog : DialogBase
         var ring = WithWidth(new Border
         {
             Height = 24,
-            CornerRadius = new CornerRadius(12),
-            BorderThickness = new Thickness(2),
             Child = button,
         }, 24);
         ring.Classes.Add("swatchRing");
@@ -715,21 +695,12 @@ public sealed class SettingsDialog : DialogBase
     private static IBrush CreateSystemSwatchBrush()
     {
         var stops = new GradientStops();
-        var colors = new (string Color, float Offset)[]
+        var presets = AccentPresets.Values;
+        for (var index = 0; index <= presets.Count; index++)
         {
-            ("#005FB8", 0f),
-            ("#0E7C86", 0.17f),
-            ("#0F7B0F", 0.33f),
-            ("#C15700", 0.5f),
-            ("#B4267A", 0.67f),
-            ("#7A4FB5", 0.84f),
-            ("#005FB8", 1f),
-        };
-        foreach (var (hex, offset) in colors)
-        {
-            if (Color.TryParse(hex, out var color))
+            if (Color.TryParse(presets[index % presets.Count], out var color))
             {
-                stops.Add(new GradientStop(color, offset));
+                stops.Add(new GradientStop(color, (float)index / presets.Count));
             }
         }
 
@@ -885,11 +856,9 @@ public sealed class SettingsDialog : DialogBase
         var pathText = new TextBlock
         {
             Text = repoPath,
-            FontFamily = Mono,
-            FontSize = ResourceDouble("UiFont12", 12),
-            FontWeight = FontWeight.SemiBold,
             TextTrimming = TextTrimming.PrefixCharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,
+            Classes = { "mono", "strong" },
         };
         ToolTip.SetTip(pathText, repoPath);
         var grid = new Grid
@@ -899,9 +868,8 @@ public sealed class SettingsDialog : DialogBase
         var prefix = new TextBlock
         {
             Text = "These settings apply only to ",
-            Foreground = ResourceBrush("WpMutedBrush"),
-            FontSize = ResourceDouble("UiFont12", 12),
             VerticalAlignment = VerticalAlignment.Center,
+            Classes = { "caption", "muted" },
         };
         grid.Children.Add(prefix);
         Grid.SetColumn(pathText, 1);
@@ -913,8 +881,8 @@ public sealed class SettingsDialog : DialogBase
     {
         var panel = new StackPanel
         {
-            Spacing = 14,
-            Margin = new Thickness(0, 0, 4, 16),
+            Spacing = UiTokens.Space(16),
+            Margin = new Thickness(0, 0, UiTokens.Space(4), UiTokens.Space(16)),
         };
         foreach (var child in children)
         {
@@ -931,24 +899,13 @@ public sealed class SettingsDialog : DialogBase
         {
             if (index > 0)
             {
-                panel.Children.Add(new Border
-                {
-                    Height = 1,
-                    Background = ResourceBrush("WpBorderBrush"),
-                });
+                panel.Children.Add(new Border { Classes = { "divider" } });
             }
 
             panel.Children.Add(rows[index]);
         }
 
-        return new Border
-        {
-            BorderBrush = ResourceBrush("WpBorderBrush"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
-            Background = ResourceBrush("WpCardBrush"),
-            Child = panel,
-        };
+        return new Border { Child = panel, Classes = { "card", "flush" } };
     }
 
     private Control Row(string title, string? description, Control control, string? hint = null) =>
@@ -958,14 +915,14 @@ public sealed class SettingsDialog : DialogBase
     {
         var left = new StackPanel
         {
-            Spacing = 2,
+            Spacing = UiTokens.Space(2),
             VerticalAlignment = VerticalAlignment.Center,
         };
         left.Children.Add(new TextBlock
         {
             Text = title,
-            FontSize = ResourceDouble("UiFont12", 12),
             TextWrapping = TextWrapping.Wrap,
+            Classes = { "caption" },
         });
         if (description is not null)
         {
@@ -977,7 +934,7 @@ public sealed class SettingsDialog : DialogBase
         var grid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            ColumnSpacing = 12,
+            ColumnSpacing = UiTokens.Space(12),
             MinHeight = 44,
         };
         grid.Children.Add(left);
@@ -985,7 +942,7 @@ public sealed class SettingsDialog : DialogBase
         grid.Children.Add(control);
         var row = new Border
         {
-            Padding = new Thickness(10, 8),
+            Padding = new Thickness(UiTokens.Space(12), UiTokens.Space(8)),
             Child = grid,
         };
         if (hint is not null)
@@ -999,9 +956,8 @@ public sealed class SettingsDialog : DialogBase
     private TextBlock Description(string text) => new()
     {
         Text = text,
-        FontSize = ResourceDouble("UiFont12", 12),
-        Foreground = ResourceBrush("WpMutedBrush"),
         TextWrapping = TextWrapping.Wrap,
+        Classes = { "caption", "muted" },
     };
 
     private static NumericUpDown CreateMinutesNumber(int value, int min, int max)
@@ -1048,7 +1004,7 @@ public sealed class SettingsDialog : DialogBase
         var panel = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 6,
+            Spacing = UiTokens.Space(8),
         };
         if (leading is not null)
         {
@@ -1059,9 +1015,8 @@ public sealed class SettingsDialog : DialogBase
         panel.Children.Add(new TextBlock
         {
             Text = unit,
-            Foreground = ResourceBrush("WpMutedBrush"),
-            FontSize = ResourceDouble("UiFont12", 12),
             VerticalAlignment = VerticalAlignment.Center,
+            Classes = { "caption", "muted" },
         });
         return panel;
     }
@@ -1244,13 +1199,17 @@ public sealed class SettingsDialog : DialogBase
         ScheduleGitVersionCheck(delay: false);
     }
 
-    private void SetGitStatus(string text, string brushKey, string? path = null)
+    private void SetGitStatus(string text, string statusClass, string? path = null)
     {
-        var brush = ResourceBrush(brushKey);
         _gitVersionText.Text = text;
-        _gitVersionText.Foreground = brush;
         _gitPathText.Text = path ?? string.Empty;
-        _gitPathText.Foreground = brush;
+        foreach (var label in new[] { _gitVersionText, _gitPathText })
+        {
+            label.Classes.Set("muted", statusClass == "muted");
+            label.Classes.Set("ok", statusClass == "ok");
+            label.Classes.Set("danger", statusClass == "danger");
+        }
+
         var tip = path is null ? text : $"{text} {path}";
         ToolTip.SetTip(_gitVersionText, tip);
         ToolTip.SetTip(_gitPathText, tip);
@@ -1259,7 +1218,7 @@ public sealed class SettingsDialog : DialogBase
     private async Task UpdateGitVersionAsync(string? configuredPath, CancellationToken cancellationToken)
     {
         var normalizedPath = configuredPath?.Trim() ?? string.Empty;
-        SetGitStatus("Checking git...", "WpMutedBrush");
+        SetGitStatus("Checking git...", "muted");
         try
         {
             var location = await new GitLocator().LocateAsync(
@@ -1273,7 +1232,7 @@ public sealed class SettingsDialog : DialogBase
             if (!GitVersionRequirement.IsSupported(location.Version))
             {
                 SetGitPathText(_acceptedGitPath);
-                SetGitStatus(GitVersionRequirement.TooOldSettingsMessage(location.Version), "WpDangerBrush");
+                SetGitStatus(GitVersionRequirement.TooOldSettingsMessage(location.Version), "danger");
                 return;
             }
 
@@ -1284,7 +1243,7 @@ public sealed class SettingsDialog : DialogBase
                 SetGitPathText(normalizedPath);
             }
 
-            SetGitStatus($"\u2713 Git {location.Version} \u00b7", "WpOkBrush", location.ExecutablePath);
+            SetGitStatus($"\u2713 Git {location.Version} \u00b7", "ok", location.ExecutablePath);
             if (pathChanged)
             {
                 NotifyChanged();
@@ -1297,7 +1256,7 @@ public sealed class SettingsDialog : DialogBase
                 return;
             }
 
-            SetGitStatus($"Git not found: {exception.Message}", "WpDangerBrush");
+            SetGitStatus($"Git not found: {exception.Message}", "danger");
             if (!string.Equals(_acceptedGitPath, normalizedPath, StringComparison.Ordinal))
             {
                 _acceptedGitPath = normalizedPath;
@@ -1345,7 +1304,7 @@ public sealed class SettingsDialog : DialogBase
         var panel = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 6,
+            Spacing = UiTokens.Space(8),
         };
         foreach (var button in buttons)
         {
@@ -1361,7 +1320,7 @@ public sealed class SettingsDialog : DialogBase
         if (ghost)
         {
             button.Classes.Add("flat");
-            button.Padding = new Thickness(8, 4);
+            button.Padding = new Thickness(UiTokens.Space(8), UiTokens.Space(4));
         }
         else
         {
@@ -1373,7 +1332,7 @@ public sealed class SettingsDialog : DialogBase
 
     private static Button CreateLinkButton(string text)
     {
-        var button = new Button { Content = text, FontSize = ResourceDouble("UiFont12", 12) };
+        var button = new Button { Content = text };
         button.Classes.Add("flat");
         button.Classes.Add("link");
         return button;
