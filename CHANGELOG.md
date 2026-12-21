@@ -30,6 +30,7 @@
 - Dialogs that only inform (About, Shortcuts, Settings, Backups, errors) have an outline `Close` button, not an accent one. The `OK` buttons now name the action (`Fetch`, `Go`, `Rename`, `Track`, `Use font`), and `Continue` is the accent button in the merge and rebase banner.
 - The status bar shows only what needs attention. `Layout`, `Sidebar` and `Theme` moved out of it (they are in the `View` menu), `fsmonitor` and `commit-graph` show only when they are off, `0 to pull` is hidden, and an idle worktree is gray, not yellow.
 - Field hints show an example value instead of repeating the label. Toolbar tooltips explain the action, `conflict(s)` and `file(s)` use the right plural form, and `wt` reads `worktree`.
+- A pressed button is darker than a hovered one, and the commit header in the details pane has no scroll bar next to the `Copy SHA` button.
 
 ## [0.1.3] - 2026-12-21
 
