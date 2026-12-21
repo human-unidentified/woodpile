@@ -462,13 +462,6 @@ public abstract class DialogBase : Window
 
     protected static Thickness ScrollGutter => UiTokens.Thickness("WpScrollBarGutter");
 
-    protected static double ResourceDouble(string key, double fallback) =>
-        Application.Current is { } app
-        && app.TryFindResource(key, app.ActualThemeVariant, out var value)
-        && value is double number
-            ? number
-            : fallback;
-
     private void ApplyFontFromResources()
     {
         if (Application.Current is not { } app)
