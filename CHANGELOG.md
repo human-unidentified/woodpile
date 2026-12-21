@@ -22,6 +22,7 @@
 
 ### Fixed
 - Dialogs no longer appear as separate Alt+Tab or taskbar entries and have no minimize or maximize button; large dialogs still resize by their edge.
+- While the progress sheet is open, the workspace has one even dim overlay instead of grey plates on sidebar rows, the branch bar and filter box; the sheet takes focus and `Tab` stays inside it.
 - Tooltips are click-through, so a click on a tooltip reaches the control underneath instead of being lost.
 - History row text now fades only when it does not fit its column; text that fits is shown without a fade in the description, author, and ref label cells.
 - Button labels are centered in all buttons, including dialog action buttons and wide buttons.
