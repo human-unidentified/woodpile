@@ -29,6 +29,7 @@ Use the shared helpers and tokens. Do not copy a helper into a dialog.
 - The status or error of a field is under the field, in the width of the field. A long value is shortened and the tooltip shows it in full.
 - A tooltip opens at the element, not under the pointer, and does not cover the element.
 - The scroll bar does not lie on content. A scroll area that shows a vertical scroll bar has the padding `WpScrollBarGutter` (12 px on the right). Use `ScrollGutter` in code. Do not write the number in markup.
+- The author column of the blame view shows the short SHA, the author and the relative date in the diff font. Repeated lines of one commit stay empty, and a 1 px `WpBorderBrush` line separates groups. Text shows the age. The 4 px strip at the left edge (`WpBlameAge0Brush` to `WpBlameAge4Brush`, newest to oldest) is only an extra hint. A dashed strip and the word `Uncommitted` mark lines that are not committed yet.
 
 ## Check a change
 
