@@ -20,11 +20,15 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          restore-keys: ${{ runner.os }}-nuget-
+
       - name: Publish Native AOT (win-x64)
         run: dotnet publish src/Woodpile.App/Woodpile.App.csproj -c Release -r win-x64 -o publish --nologo
-
-      - name: Test
-        run: dotnet test tests/Woodpile.Tests/Woodpile.Tests.csproj -c Release --nologo
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -32,3 +36,24 @@ jobs:
           name: Woodpile-win-x64
           path: publish/
           if-no-files-found: error
+
+  test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          restore-keys: ${{ runner.os }}-nuget-
+
+      # The test project builds the App, which the rebase tests use as the git editor.
+      - name: Test
+        run: dotnet test tests/Woodpile.Tests/Woodpile.Tests.csproj -c Release --nologo
