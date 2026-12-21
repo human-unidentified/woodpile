@@ -353,7 +353,7 @@ public sealed partial class MainWindow
                 text,
                 CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight,
-                typeface,
+                FontSafety.EnsureTypeface(typeface, FontManager.Current.DefaultFontFamily),
                 fontSize,
                 Brushes.Black).Width;
 
