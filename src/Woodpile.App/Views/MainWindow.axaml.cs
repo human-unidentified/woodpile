@@ -32,6 +32,9 @@ public sealed partial class MainWindow : Window
     private const int SidebarListMinRows = 4;
     private const int SidebarListFullRows = 8;
     private const double SidebarWorktreesMaxHeightRatio = 0.4;
+    private const double ListHeightRatio = 0.4;
+    private const double RecentListMinMaxHeight = 180;
+    private const double ProgressLogMinHeight = 110;
     // The Files label and one file row stay visible below the commit header.
     private const double FilesChromeHeight = 56;
     private const double BottomCommitHeaderMaxHeightRatio = 0.45;
@@ -112,6 +115,7 @@ public sealed partial class MainWindow : Window
         FileHistoryGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         CommitHeaderBorder.SizeChanged += (_, _) => EnforceLayoutConstraints();
         BlameHost.OptimizeRequested += (_, _) => OnOptimizeRepositoryClick(this, new RoutedEventArgs());
+        SizeChanged += (_, e) => UpdateHeightLimits(e.NewSize.Height);
         Opened += OnWindowOpened;
         Closing += (_, _) =>
         {
@@ -337,6 +341,13 @@ public sealed partial class MainWindow : Window
         DetailsBorder.IsEnabled = !overlayOpen;
         FileHistoryOverlay.IsEnabled = tab is not { IsBlameView: true };
         ChangesOverlay.IsEnabled = tab is not { IsFileHistoryView: true } and not { IsBlameView: true };
+    }
+
+    private void UpdateHeightLimits(double windowHeight)
+    {
+        var limit = windowHeight * ListHeightRatio;
+        RecentList.MaxHeight = Math.Max(RecentListMinMaxHeight, limit);
+        ProgressLogBox.MaxHeight = Math.Max(ProgressLogMinHeight, limit);
     }
 
     private async void OnWindowOpened(object? sender, EventArgs e)

@@ -2369,7 +2369,9 @@
 
                 <!-- Empty state -->
                 <Border IsVisible="{Binding IsEmpty}" Padding="32">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{StaticResource Space12}" MaxWidth="420">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{StaticResource Space12}" MaxWidth="640">
                         <controls:StrokeIcon Data="{StaticResource IconLogo}"
                                              Size="48"
                                              StrokeThickness="1.4"
@@ -2425,7 +2427,6 @@
                                  ItemsSource="{Binding RecentRepositories}"
                                  SelectionChanged="OnRecentRepositorySelected"
                                  IsVisible="{Binding HasRecent}"
-                                 MaxHeight="180"
                                  MinWidth="360"
                                  Background="Transparent">
                             <ListBox.ItemTemplate>
@@ -2453,6 +2454,7 @@
                                    Classes="caption muted"
                                    HorizontalAlignment="Center" />
                     </StackPanel>
+                    </ScrollViewer>
                 </Border>
 
             </Grid>
@@ -2477,6 +2479,7 @@
                             <TextBlock Grid.Column="0"
                                        Classes="caption"
                                        VerticalAlignment="Center"
+                                       ToolTip.Tip="{Binding ActiveTab.Progress.Detail}"
                                        TextTrimming="CharacterEllipsis">
                                 <Run Text="{Binding ActiveTab.Progress.Title}"
                                      Classes="title" />
@@ -2514,8 +2517,7 @@
                                  IsReadOnly="True"
                                  AcceptsReturn="True"
                                  TextWrapping="Wrap"
-                                 Height="110"
-                                 MinHeight="0"
+                                 MinHeight="110"
                                  Padding="8,6"
                                  VerticalContentAlignment="Top"
                                  HorizontalContentAlignment="Left"
