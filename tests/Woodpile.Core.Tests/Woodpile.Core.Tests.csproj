@@ -13,6 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="Infra\TestData\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Woodpile.Core\Woodpile.Core.csproj" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\CommandLogItem.cs" Link="App\CommandLogItem.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\BlameAge.cs" Link="App\BlameAge.cs" />
