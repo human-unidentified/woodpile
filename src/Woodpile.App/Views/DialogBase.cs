@@ -183,6 +183,22 @@ public abstract class DialogBase : Window
 
     protected void SetContext(string prefix, string objectName, string? suffix = null, bool mono = false)
     {
+        _contextBlock.Inlines = BuildNameInlines(prefix, objectName, suffix, mono);
+        _contextBlock.IsVisible = true;
+        _bodyHost.Margin = new Thickness(0, 24, 0, 0);
+    }
+
+    protected TextBlock Caption(string prefix, string objectName, string? suffix = null, bool mono = false)
+    {
+        var caption = Hint(string.Empty);
+        caption.TextWrapping = TextWrapping.NoWrap;
+        caption.TextTrimming = TextTrimming.CharacterEllipsis;
+        caption.Inlines = BuildNameInlines(prefix, objectName, suffix, mono);
+        return caption;
+    }
+
+    private static InlineCollection BuildNameInlines(string prefix, string objectName, string? suffix, bool mono)
+    {
         var inlines = new InlineCollection();
         var trimmedPrefix = prefix.TrimEnd();
         if (trimmedPrefix.Length > 0)
@@ -212,9 +228,7 @@ public abstract class DialogBase : Window
             });
         }
 
-        _contextBlock.Inlines = inlines;
-        _contextBlock.IsVisible = true;
-        _bodyHost.Margin = new Thickness(0, 24, 0, 0);
+        return inlines;
     }
 
     private void SetContextText(string text)
@@ -264,14 +278,28 @@ public abstract class DialogBase : Window
         TextWrapping = TextWrapping.Wrap,
     };
 
-    protected CheckBox Option(string label, string? hint, bool isChecked, string tooltip)
+    protected CheckBox Option(string label, string? hint, bool isChecked, string tooltip, string? code = null)
     {
         var content = new StackPanel { Spacing = 2 };
-        content.Children.Add(new TextBlock
+        var labelBlock = new TextBlock
         {
             Text = label,
             TextWrapping = TextWrapping.Wrap,
-        });
+        };
+        if (code is not null)
+        {
+            labelBlock.Inlines = new InlineCollection
+            {
+                new Run($"{label} "),
+                new Run(code)
+                {
+                    FontFamily = Mono,
+                    FontSize = ResourceDouble("UiFont12", 12),
+                },
+            };
+        }
+
+        content.Children.Add(labelBlock);
         if (!string.IsNullOrWhiteSpace(hint))
         {
             content.Children.Add(Hint(hint));
