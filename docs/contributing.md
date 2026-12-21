@@ -106,6 +106,18 @@ Use the demo repository and a neutral path such as `D:\Sources\harbor-notes`, no
    .\tools\ui-shot.ps1 shot D:\Sources\woodpile-dialog.png -ProcessId $uiPid -Title Settings
    ```
 
+   To test a window size, use `resize W H`. It sets the outer window size in screen pixels (DIP times the display scale, for example 1.5 at 150 %). It does not use the mouse, does not move the window and does not change the focus. Windows clamps the size to the window minimum, so `resize 1 1` gives the minimum size. `list` prints the size of each window. Example: a minimum, a narrow and a wide shot of a dialog.
+
+   ```powershell
+   .\tools\ui-shot.ps1 resize 1 1 -ProcessId $uiPid -Title Settings
+   .\tools\ui-shot.ps1 list -ProcessId $uiPid
+   .\tools\ui-shot.ps1 shot D:\Sources\settings-min.png -ProcessId $uiPid -Title Settings
+   .\tools\ui-shot.ps1 resize 900 700 -ProcessId $uiPid -Title Settings
+   .\tools\ui-shot.ps1 shot D:\Sources\settings-narrow.png -ProcessId $uiPid -Title Settings
+   .\tools\ui-shot.ps1 resize 2000 1200 -ProcessId $uiPid -Title Settings
+   .\tools\ui-shot.ps1 shot D:\Sources\settings-wide.png -ProcessId $uiPid -Title Settings
+   ```
+
    Wait 6-7 seconds after `start` before the first click. After toggling `All branches`, wait 5 seconds before the next click. Coordinates depend on display scaling.
 
 5. Repeat steps 3 and 4 with `-Theme Dark` and save `D:\Sources\woodpile-dark.png`, then attach the light and dark screenshots to the pull request.
