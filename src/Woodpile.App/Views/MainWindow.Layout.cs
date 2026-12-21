@@ -172,6 +172,8 @@ public sealed partial class MainWindow
         Grid.SetColumnSpan(ChangesOverlay, mainColumns);
         Grid.SetRowSpan(FileHistoryOverlay, mainRows);
         Grid.SetColumnSpan(FileHistoryOverlay, mainColumns);
+        Grid.SetRowSpan(BlameOverlay, mainRows);
+        Grid.SetColumnSpan(BlameOverlay, mainColumns);
 
         OffDetailsBackButton.IsVisible = layout == "Off" && _offDetailsOpen;
         ApplyChangesLayout(sizes);

@@ -313,9 +313,13 @@ public sealed partial class MainWindow : Window
         {
             ApplyGraphColumnWidth(sender as RepoTabViewModel);
         }
-        else if (e.PropertyName is nameof(RepoTabViewModel.IsChangesView) or nameof(RepoTabViewModel.IsFileHistoryView))
+        else if (e.PropertyName is nameof(RepoTabViewModel.IsChangesView) or nameof(RepoTabViewModel.IsFileHistoryView) or nameof(RepoTabViewModel.IsBlameView))
         {
             ApplyOverlayEnabledState(sender as RepoTabViewModel);
+            if (e.PropertyName == nameof(RepoTabViewModel.IsBlameView) && (sender as RepoTabViewModel)?.IsBlameView == true)
+            {
+                Dispatcher.UIThread.Post(BlameHost.FocusLines, DispatcherPriority.Loaded);
+            }
         }
         else if (e.PropertyName == nameof(RepoTabViewModel.Title)
             && DataContext is MainWindowViewModel titleViewModel)
@@ -326,11 +330,12 @@ public sealed partial class MainWindow : Window
 
     private void ApplyOverlayEnabledState(RepoTabViewModel? tab)
     {
-        var overlayOpen = tab is not null && (tab.IsChangesView || tab.IsFileHistoryView);
+        var overlayOpen = tab is not null && (tab.IsChangesView || tab.IsFileHistoryView || tab.IsBlameView);
         HistoryGrid.IsEnabled = !overlayOpen;
         HistoryDetailsSplitter.IsEnabled = !overlayOpen;
         DetailsBorder.IsEnabled = !overlayOpen;
-        ChangesOverlay.IsEnabled = tab is not { IsFileHistoryView: true };
+        FileHistoryOverlay.IsEnabled = tab is not { IsBlameView: true };
+        ChangesOverlay.IsEnabled = tab is not { IsFileHistoryView: true } and not { IsBlameView: true };
     }
 
     private async void OnWindowOpened(object? sender, EventArgs e)

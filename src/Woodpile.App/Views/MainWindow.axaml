@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Woodpile.App.ViewModels"
         xmlns:controls="using:Woodpile.App.Controls"
+        xmlns:views="using:Woodpile.App.Views"
         xmlns:conv="using:Woodpile.App.Converters"
         xmlns:model="using:Woodpile.Core.Model"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -2226,10 +2227,17 @@
                                                Classes="title"
                                                VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis" />
-                                    <Button Grid.Column="1"
-                                            Classes="mini"
-                                            Content="Close"
-                                            Click="OnCloseFileHistoryClick" />
+                                    <StackPanel Grid.Column="1"
+                                                Orientation="Horizontal"
+                                                Spacing="{StaticResource Space8}">
+                                        <Button Classes="mini"
+                                                Content="Blame"
+                                                Click="OnBlameFileHistoryClick"
+                                                ToolTip.Tip="Show who changed each line of the selected version" />
+                                        <Button Classes="mini"
+                                                Content="Close"
+                                                Click="OnCloseFileHistoryClick" />
+                                    </StackPanel>
                                 </Grid>
                                 <TextBlock Grid.Row="1"
                                            Text="{Binding ActiveTab.FileHistorySummary}"
@@ -2293,6 +2301,20 @@
                                                            DiffFontSize="{Binding DiffFontSelection.Size}" />
                             </Grid>
                         </Grid>
+                    </Grid>
+
+                    <Grid x:Name="BlameOverlay"
+                          Grid.Row="0"
+                          Grid.Column="0"
+                          Grid.RowSpan="3"
+                          Grid.ColumnSpan="3"
+                          ZIndex="12"
+                          IsVisible="{Binding IsBlameOverlayVisible}"
+                          Background="{DynamicResource WpCardBrush}">
+                        <views:BlameView x:Name="BlameHost"
+                                         ViewModel="{Binding ActiveTab.Blame}"
+                                         DiffTypeface="{Binding DiffTypefaceValue}"
+                                         DiffFontSize="{Binding DiffFontSelection.Size}" />
                     </Grid>
                     </Grid>
                     </Grid>

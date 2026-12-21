@@ -73,7 +73,7 @@ public partial class BlameView : UserControl
         }
 
         _subscribed = viewModel;
-        DataContext = viewModel;
+        PageRoot.DataContext = viewModel;
         BlameControl.MessageProvider = viewModel is null ? null : viewModel.GetCommitMessage;
         if (viewModel is not null)
         {
