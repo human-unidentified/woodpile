@@ -5510,7 +5510,14 @@ public sealed partial class MainWindow : Window
         string? startLabel = null)
     {
         var selected = startBranch is null ? tab.SelectedCommit : null;
-        var dialog = new BranchDialog(selected?.ShortSha, startBranch, startLabel);
+        var existingBranches = await tab.GetLocalBranchNamesAsync();
+        var branchOps = new BranchOps(tab.Session.Runner);
+        var dialog = new BranchDialog(
+            selected?.ShortSha,
+            startBranch,
+            startLabel,
+            existingBranches,
+            (name, token) => branchOps.IsValidNameAsync(tab.RepoPath, name, token));
         var result = await dialog.ShowDialog<BranchDialogResult?>(this);
         if (result is null || string.IsNullOrWhiteSpace(result.Name))
         {
@@ -6615,7 +6622,14 @@ public sealed partial class MainWindow : Window
         string subject)
     {
         var remote = await tab.ResolveRemoteAsync(viewModel.PushRemote);
-        var dialog = new NewTagDialog(shortSha, subject, remote);
+        var existingTags = await tab.GetTagNamesAsync();
+        var tagOps = new TagOps(tab.Session.Runner);
+        var dialog = new NewTagDialog(
+            shortSha,
+            subject,
+            remote,
+            existingTags,
+            (name, token) => tagOps.IsValidNameAsync(tab.RepoPath, name, token));
         var result = await dialog.ShowDialog<NewTagDialogResult?>(this);
         if (result is null)
         {
@@ -6833,10 +6847,13 @@ public sealed partial class MainWindow : Window
     private async Task CheckoutRemoteBranchWithDialogAsync(RepoTabViewModel tab, string remoteBranchName)
     {
         var localBranches = await tab.GetLocalBranchNamesAsync();
+        var branchOps = new BranchOps(tab.Session.Runner);
         var result = await new CheckoutRemoteDialog(
             remoteBranchName,
             GetShortRemoteBranchName(remoteBranchName),
-            localBranches).ShowDialog<CheckoutRemoteDialogResult?>(this);
+            localBranches,
+            (name, token) => branchOps.IsValidNameAsync(tab.RepoPath, name, token))
+            .ShowDialog<CheckoutRemoteDialogResult?>(this);
         if (result is null || string.IsNullOrWhiteSpace(result.LocalBranchName))
         {
             return;

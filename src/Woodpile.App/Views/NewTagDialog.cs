@@ -6,7 +6,12 @@ namespace Woodpile.App.Views;
 
 public sealed class NewTagDialog : DialogBase
 {
-    public NewTagDialog(string shortSha, string subject, string? pushRemote = null)
+    public NewTagDialog(
+        string shortSha,
+        string subject,
+        string? pushRemote = null,
+        IReadOnlyList<string>? existingTagNames = null,
+        Func<string, CancellationToken, Task<bool>>? validateName = null)
         : base("New tag", DialogSize.Medium)
     {
         var nameBox = new TextBox { PlaceholderText = "Tag name" };
@@ -41,15 +46,32 @@ public sealed class NewTagDialog : DialogBase
 
         SetBody(form);
         AddCancelButton("Cancel", () => Close(null));
-        var createButton = AddPrimaryButton("Create", () => Close(new NewTagDialogResult(
-            nameBox.Text?.Trim() ?? string.Empty,
-            messageBox.Text?.Trim() ?? string.Empty,
-            pushBox.IsChecked == true)));
-
-        void UpdateValidation()
+        var formValid = false;
+        var createButton = AddPrimaryButton("Create", () =>
         {
-            var valid = !string.IsNullOrWhiteSpace(nameBox.Text);
-            if (valid)
+            if (formValid)
+            {
+                Close(new NewTagDialogResult(
+                    nameBox.Text?.Trim() ?? string.Empty,
+                    messageBox.Text?.Trim() ?? string.Empty,
+                    pushBox.IsChecked == true));
+            }
+        });
+
+        var existingNames = (existingTagNames ?? []).ToHashSet(StringComparer.Ordinal);
+        CancellationTokenSource? pending = null;
+
+        void CancelPending()
+        {
+            pending?.Cancel();
+            pending?.Dispose();
+            pending = null;
+        }
+
+        void ApplyValidation(string? error)
+        {
+            formValid = error is null;
+            if (error is null)
             {
                 nameBox.Classes.Remove("error");
             }
@@ -58,11 +80,73 @@ public sealed class NewTagDialog : DialogBase
                 nameBox.Classes.Add("error");
             }
 
-            SetFooterText(valid ? null : "Enter a tag name.", isError: !valid);
-            createButton.IsEnabled = valid;
+            SetFooterText(error, isError: error is not null);
+            createButton.IsEnabled = formValid;
         }
 
-        nameBox.TextChanged += (_, _) => UpdateValidation();
-        UpdateValidation();
+        async Task ValidateNameAsync()
+        {
+            CancelPending();
+            var name = nameBox.Text?.Trim() ?? string.Empty;
+            if (name.Length == 0)
+            {
+                ApplyValidation("Enter a tag name.");
+                return;
+            }
+
+            if (existingNames.Contains(name))
+            {
+                ApplyValidation($"Tag \"{name}\" already exists.");
+                return;
+            }
+
+            if (validateName is not null)
+            {
+                var cts = new CancellationTokenSource();
+                pending = cts;
+                formValid = false;
+                createButton.IsEnabled = false;
+                nameBox.Classes.Remove("error");
+                SetFooterText(null);
+                try
+                {
+                    var valid = await validateName(name, cts.Token);
+                    if (cts.IsCancellationRequested || !string.Equals(name, nameBox.Text?.Trim(), StringComparison.Ordinal))
+                    {
+                        return;
+                    }
+
+                    ApplyValidation(valid ? null : "Tag name is not valid.");
+                    return;
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (Exception)
+                {
+                    if (!cts.IsCancellationRequested)
+                    {
+                        ApplyValidation("Tag name is not valid.");
+                    }
+
+                    return;
+                }
+                finally
+                {
+                    if (ReferenceEquals(pending, cts))
+                    {
+                        pending = null;
+                        cts.Dispose();
+                    }
+                }
+            }
+
+            ApplyValidation(null);
+        }
+
+        nameBox.TextChanged += (_, _) => _ = ValidateNameAsync();
+        Closed += (_, _) => CancelPending();
+        _ = ValidateNameAsync();
     }
 }
