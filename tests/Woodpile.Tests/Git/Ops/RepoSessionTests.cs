@@ -6,6 +6,7 @@ using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Ops;
 
+[Trait("Category", "Integration")]
 public sealed class RepoSessionTests
 {
     [Fact]

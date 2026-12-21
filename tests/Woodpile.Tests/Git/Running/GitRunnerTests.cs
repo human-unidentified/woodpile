@@ -3,6 +3,7 @@ using Woodpile.Platform.Logging;
 
 namespace Woodpile.Tests.Git.Running;
 
+[Trait("Category", "Integration")]
 public sealed class GitRunnerTests : IDisposable
 {
     private readonly string _tempDirectory;

@@ -4,6 +4,7 @@ using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Parsing;
 
+[Trait("Category", "Integration")]
 public sealed class LogParserScopeTests
 {
     private static async Task<List<Commit>> ReadAsync(TempRepo repo, params string[] revisions)

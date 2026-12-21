@@ -3,6 +3,7 @@ using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Running;
 
+[Trait("Category", "Integration")]
 public sealed class CommitGraphTests
 {
     [Fact]

@@ -3,6 +3,7 @@ using Woodpile.Platform.Processes;
 
 namespace Woodpile.Tests.Platform;
 
+[Trait("Category", "Integration")]
 public sealed class ProcessRunnerTests
 {
     [Fact]

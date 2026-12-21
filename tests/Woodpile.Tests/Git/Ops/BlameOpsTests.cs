@@ -1,11 +1,11 @@
-using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
-using Woodpile.Platform.Logging;
 using Woodpile.Tests.Fixtures;
+using static Woodpile.Tests.Git.Ops.BlameTestHelpers;
 
 namespace Woodpile.Tests.Git.Ops;
 
+[Trait("Category", "Integration")]
 public sealed class BlameOpsTests
 {
     [Fact]
@@ -81,98 +81,6 @@ public sealed class BlameOpsTests
         Assert.Equal([2, 4], uncommitted.Select(e => e.FinalLine).Order());
         Assert.Equal(new string('0', first.Length), uncommitted[0].Commit.Sha);
         Assert.Equal([first, "0", first, "0", first], ShaPerLine(entries, 5).Select(s => s == first ? s : "0"));
-    }
-
-    [Fact]
-    public async Task ReadContent_CrLfFileWithAutoCrLf_HasSameLineCountAsGit()
-    {
-        using var repo = new TempRepo();
-        repo.Run("config", "--local", "core.autocrlf", "true");
-        repo.WriteFile("f.txt", "one\r\ntwo\r\nthree\r\n");
-        CommitAs(repo, "Ann", "first");
-
-        var content = await new BlameOps(repo.Runner).ReadContentAsync(repo.RepoPath, null, "f.txt");
-        var entries = await StreamAsync(repo, null, "f.txt");
-
-        Assert.Equal(BlameContentKind.Text, content.Kind);
-        Assert.Equal(3, content.LineCount);
-        Assert.Equal(3, entries.Sum(e => e.LineCount));
-        Assert.DoesNotContain(entries, e => e.Commit.IsUncommitted);
-    }
-
-    [Fact]
-    public async Task ReadContent_Revision_ReadsBlobLines()
-    {
-        using var repo = new TempRepo();
-        repo.WriteFile("f.txt", "один\ntwo\n");
-        var sha = CommitAs(repo, "Ann", "first");
-        repo.WriteFile("f.txt", "changed\n");
-
-        var content = await new BlameOps(repo.Runner).ReadContentAsync(repo.RepoPath, sha, "f.txt");
-
-        Assert.Equal(BlameContentKind.Text, content.Kind);
-        Assert.Equal(["один", "two"], content.Lines);
-    }
-
-    [Fact]
-    public async Task ReadContent_BinaryFile_ReturnsBinaryWithoutStartingBlame()
-    {
-        using var repo = new TempRepo();
-        File.WriteAllBytes(Path.Combine(repo.RepoPath, "b.bin"), [1, 2, 0, 3, 4]);
-        var sha = CommitAs(repo, "Ann", "binary");
-        var log = new RecordingLog();
-        var ops = new BlameOps(new GitRunner(repo.Runner.ExecutablePath, log));
-
-        var committed = await ops.ReadContentAsync(repo.RepoPath, sha, "b.bin");
-        var onDisk = await ops.ReadContentAsync(repo.RepoPath, null, "b.bin");
-
-        Assert.Equal(BlameContentKind.Binary, committed.Kind);
-        Assert.Equal(BlameContentKind.Binary, onDisk.Kind);
-        Assert.DoesNotContain(log.Entries, e => e.Arguments.Contains("blame"));
-    }
-
-    [Fact]
-    public async Task ReadContent_EmptyFile_ReturnsEmpty()
-    {
-        using var repo = new TempRepo();
-        repo.WriteFile("e.txt", string.Empty);
-        var sha = CommitAs(repo, "Ann", "empty");
-        var ops = new BlameOps(repo.Runner);
-
-        Assert.Equal(BlameContentKind.Empty, (await ops.ReadContentAsync(repo.RepoPath, sha, "e.txt")).Kind);
-        Assert.Equal(BlameContentKind.Empty, (await ops.ReadContentAsync(repo.RepoPath, null, "e.txt")).Kind);
-        Assert.Empty(await StreamAsync(repo, sha, "e.txt"));
-    }
-
-    [Fact]
-    public async Task ReadContent_NoTrailingNewline_KeepsLastLine()
-    {
-        using var repo = new TempRepo();
-        repo.WriteFile("f.txt", "one\ntwo");
-        var sha = CommitAs(repo, "Ann", "first");
-
-        var content = await new BlameOps(repo.Runner).ReadContentAsync(repo.RepoPath, sha, "f.txt");
-        var entries = await StreamAsync(repo, sha, "f.txt");
-
-        Assert.Equal(["one", "two"], content.Lines);
-        Assert.Equal(2, entries.Sum(e => e.LineCount));
-    }
-
-    [Fact]
-    public async Task ReadContent_TooManyLines_ReturnsTooLargeUnlessAllowed()
-    {
-        using var repo = new TempRepo();
-        repo.WriteFile("big.txt", string.Concat(Enumerable.Repeat("x\n", BlameOps.MaxLines + 1)));
-        var ops = new BlameOps(repo.Runner);
-
-        var limited = await ops.ReadContentAsync(repo.RepoPath, null, "big.txt");
-        var allowed = await ops.ReadContentAsync(repo.RepoPath, null, "big.txt", allowLarge: true);
-
-        Assert.Equal(BlameContentKind.TooLarge, limited.Kind);
-        Assert.Equal(BlameOps.MaxLines + 1, limited.LineCount);
-        Assert.Empty(limited.Lines);
-        Assert.Equal(BlameContentKind.Text, allowed.Kind);
-        Assert.Equal(BlameOps.MaxLines + 1, allowed.Lines.Count);
     }
 
     [Fact]
@@ -301,66 +209,5 @@ public sealed class BlameOpsTests
         });
 
         Assert.Equal(1, received);
-    }
-
-    [Fact]
-    public async Task ReadPorcelain_ReturnsSameLinesAndLineCountAsContent()
-    {
-        using var repo = new TempRepo();
-        repo.WriteFile("f.txt", "one\ntwo\nthree\n");
-        CommitAs(repo, "Ann", "first");
-        repo.WriteFile("f.txt", "one\nTWO\nthree\n");
-        var head = CommitAs(repo, "Bob", "second");
-        var ops = new BlameOps(repo.Runner);
-
-        var porcelain = await ops.ReadPorcelainAsync(repo.RepoPath, head, "f.txt");
-        var content = await ops.ReadContentAsync(repo.RepoPath, head, "f.txt");
-        var streamed = await StreamAsync(repo, head, "f.txt");
-
-        Assert.Equal(content.Lines, porcelain.Lines);
-        Assert.Equal(ShaPerLine(streamed, 3), ShaPerLine(porcelain.Entries, 3));
-    }
-
-    private static string CommitAs(TempRepo repo, string author, string message)
-    {
-        repo.Run("add", "-A");
-        repo.Run("-c", $"user.name={author}", "-c", $"user.email={author.ToLowerInvariant()}@example.invalid", "commit", "--quiet", "-m", message);
-        return repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-    }
-
-    private static async Task<List<BlameEntry>> StreamAsync(
-        TempRepo repo,
-        string? sha,
-        string path,
-        BlameOptions? options = null)
-    {
-        var entries = new List<BlameEntry>();
-        await foreach (var entry in new BlameOps(repo.Runner).StreamAsync(repo.RepoPath, sha, path, options))
-        {
-            entries.Add(entry);
-        }
-
-        return entries;
-    }
-
-    private static string[] ShaPerLine(IEnumerable<BlameEntry> entries, int lineCount)
-    {
-        var result = new string[lineCount];
-        foreach (var entry in entries)
-        {
-            for (var i = 0; i < entry.LineCount; i++)
-            {
-                result[entry.FinalLine - 1 + i] = entry.Commit.Sha;
-            }
-        }
-
-        return result;
-    }
-
-    private sealed class RecordingLog : ICommandLog
-    {
-        public List<CommandLogEntry> Entries { get; } = [];
-
-        public void Log(CommandLogEntry entry) => Entries.Add(entry);
     }
 }
