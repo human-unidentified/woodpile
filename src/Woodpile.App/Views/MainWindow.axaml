@@ -2531,7 +2531,6 @@
                 <Border Background="{DynamicResource WpScrimBrush}" />
                 <Border x:Name="ProgressCard"
                         KeyboardNavigation.TabNavigation="Cycle"
-                        Width="560"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Top"
                         Background="{DynamicResource WpCardBrush}"
