@@ -26,7 +26,7 @@ public sealed class PullDialog : DialogBase
         bool fastForwardOnly,
         Func<string, Task<IReadOnlyList<string>>> loadRemoteBranches,
         int? behind = null)
-        : base("Pull", DialogSize.Medium)
+        : base("Pull", DialogSizing.WidthOnly(520))
     {
         SetContext(
             "Into",

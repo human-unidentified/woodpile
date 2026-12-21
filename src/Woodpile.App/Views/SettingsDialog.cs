@@ -80,15 +80,11 @@ public sealed class SettingsDialog : DialogBase
         IPlatformShell platformShell,
         Action<SettingsDialogResult> onChanged,
         string? initialTab = null)
-        : base("Settings", DialogSize.Large)
+        : base("Settings", new DialogSizing(880, 640, 720, 520, DialogResize.Both))
     {
         _platformShell = platformShell;
         _onChanged = onChanged;
         _initializing = true;
-        Width = 880;
-        Height = 640;
-        MinWidth = 720;
-        MinHeight = 520;
 
         _acceptedGitPath = initial.GitPath?.Trim() ?? string.Empty;
         _gitPathBox = new TextBox
