@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- A revert that becomes empty after you resolve conflicts with `Ours` now shows a clear message, and the operation banner has a `Skip` button that drops the revert.
+
 ## [0.1.3] - 2026-12-21
 
 Dialogs and Settings are redesigned in the Windows 11 style.
