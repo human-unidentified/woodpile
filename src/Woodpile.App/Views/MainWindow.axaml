@@ -1731,9 +1731,9 @@
                                                           HorizontalScrollBarVisibility="Disabled"
                                                           VerticalScrollBarVisibility="Hidden">
                                                 <StackPanel Spacing="{StaticResource Space4}">
-                                                    <TextBlock Text="{Binding ActiveTab.CommitSubject}"
-                                                               Classes="subtitle"
-                                                               TextWrapping="Wrap" />
+                                                    <SelectableTextBlock Text="{Binding ActiveTab.CommitSubject}"
+                                                                         Classes="subtitle"
+                                                                         TextWrapping="Wrap" />
                                                     <Grid ColumnDefinitions="*,Auto,Auto"
                                                           ColumnSpacing="{StaticResource Space8}"
                                                           IsVisible="{Binding ActiveTab.ShowCommitMeta}">
@@ -1779,9 +1779,9 @@
                                                                   Padding="{DynamicResource WpScrollBarGutter}"
                                                                   Margin="0,4,0,0"
                                                                   IsVisible="{Binding ActiveTab.ShowCommitMeta}">
-                                                        <TextBlock Text="{Binding ActiveTab.CommitBody}"
-                                                                   Classes="caption muted"
-                                                                   TextWrapping="Wrap" />
+                                                        <SelectableTextBlock Text="{Binding ActiveTab.CommitBody}"
+                                                                             Classes="caption muted"
+                                                                             TextWrapping="Wrap" />
                                                     </ScrollViewer>
                                                     <StackPanel Margin="0,8,0,0"
                                                                 Spacing="{StaticResource Space4}"
