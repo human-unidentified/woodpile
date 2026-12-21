@@ -965,7 +965,7 @@ public sealed class SettingsDialog : DialogBase
             FormatString = "0",
             ParsingNumberStyle = NumberStyles.Integer,
             ClipValueToMinMax = false,
-        }, 100);
+        }, 120);
         number.Text = value.ToString(CultureInfo.InvariantCulture);
         return number;
     }

@@ -21,6 +21,9 @@
 
 ## [Unreleased]
 
+### Changed
+- The numeric fields in Settings use `−` and `+` buttons on the left and right of the number, with the value centered.
+
 ### Added
 - The commit subject and description in the details pane can be selected and copied with `Ctrl+C` or the context menu.
 - When a merge stops on conflicts or after a squash merge, the commit message box shows the message that git prepared (`MERGE_MSG` or `SQUASH_MSG`) if the box is empty. `Continue` commits a merge with the text of the box, so you can edit the message first.
