@@ -40,6 +40,10 @@
     <Style Selector="Button.flat:disabled">
         <Setter Property="Opacity" Value="0.45" />
     </Style>
+    <Style Selector="Button.flat:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
 
     <Style Selector="Button.flat.link">
         <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentTextBrush}" />
@@ -69,6 +73,10 @@
     <Style Selector="Button.tb:disabled">
         <Setter Property="Opacity" Value="0.45" />
     </Style>
+    <Style Selector="Button.tb:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
 
     <!-- Main toolbar big button -->
     <Style Selector="Button.tbig">
@@ -92,6 +100,10 @@
     </Style>
     <Style Selector="Button.tbig:disabled">
         <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Button.tbig:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="Button.tbig TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
@@ -119,6 +131,13 @@
     </Style>
     <Style Selector="Button.it:disabled">
         <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Button.it:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.it.selected:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
     </Style>
     <Style Selector="Button.it.selected">
         <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
