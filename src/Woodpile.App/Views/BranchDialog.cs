@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Woodpile.App.Themes;
 
 namespace Woodpile.App.Views;
 
@@ -28,16 +29,16 @@ public sealed class BranchDialog : DialogBase
             selectedShortSha);
         useSelectedBox.IsVisible = selectedShortSha is not null;
 
-        var nameRow = Labeled(
-            "Branch name",
-            nameBox,
-            "Name of the new branch (git branch <name> or git switch -c <name>).");
+        Control nameField = nameBox;
         if (startBranch is not null)
         {
-            var startCaption = Caption("Starts from", startLabelText ?? startBranch);
-            startCaption.Margin = new Thickness(0, -4, 0, 0);
-            nameRow.Children.Add(startCaption);
+            nameField = Below(nameBox, Caption("Starts from", startLabelText ?? startBranch));
         }
+
+        var nameRow = Labeled(
+            "Branch name",
+            nameField,
+            "Name of the new branch (git branch <name> or git switch -c <name>).");
 
         var form = Form();
         form.Children.Add(nameRow);
@@ -49,7 +50,7 @@ public sealed class BranchDialog : DialogBase
 
         SetBody(new StackPanel
         {
-            Spacing = 24,
+            Spacing = UiTokens.Space(24),
             Children = { form, options },
         });
         AddCancelButton("Cancel", () => Close(null));

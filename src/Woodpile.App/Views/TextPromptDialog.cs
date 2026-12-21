@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Woodpile.App.Themes;
 
 namespace Woodpile.App.Views;
 
@@ -11,7 +12,7 @@ public sealed class TextPromptDialog : DialogBase
         var box = new TextBox { Text = initialValue };
         var field = WithHint(new StackPanel
         {
-            Spacing = 10,
+            Spacing = UiTokens.Space(8),
             Children =
             {
                 new TextBlock { Text = label, TextWrapping = Avalonia.Media.TextWrapping.Wrap },

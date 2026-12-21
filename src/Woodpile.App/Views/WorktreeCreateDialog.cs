@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 using Woodpile.Core.Ops;
 
 namespace Woodpile.App.Views;
@@ -88,9 +89,7 @@ public sealed class WorktreeCreateDialog : DialogBase
         _pathPreview = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            FontFamily = Mono,
-            FontSize = ResourceDouble("UiFont12", 12),
-            Foreground = ResourceBrush("WpMutedBrush"),
+            Classes = { "mono", "muted" },
         };
         _agentBox = new TextBox { PlaceholderText = "Agent name (optional)" };
         _taskBox = new TextBox { PlaceholderText = "Task description (optional)" };
@@ -134,7 +133,7 @@ public sealed class WorktreeCreateDialog : DialogBase
         AddRow(agentForm, "Task", _taskBox, "Optional task description stored in the worktree labels.");
         var labelsBox = Box(new StackPanel
         {
-            Spacing = 8,
+            Spacing = UiTokens.Space(8),
             Children = { labelsHeader, agentForm },
         });
 
@@ -156,7 +155,7 @@ public sealed class WorktreeCreateDialog : DialogBase
 
         SetBody(new StackPanel
         {
-            Spacing = 12,
+            Spacing = UiTokens.Space(12),
             Children =
             {
                 modeControl,

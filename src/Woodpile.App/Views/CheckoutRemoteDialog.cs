@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 
 namespace Woodpile.App.Views;
 
@@ -18,10 +19,9 @@ public sealed class CheckoutRemoteDialog : DialogBase
         var localBranchBox = new TextBox { Text = initialLocalBranch, PlaceholderText = "Local branch name" };
         var existingHint = new TextBlock
         {
-            Foreground = ResourceBrush("WpWarnBrush"),
-            FontSize = ResourceDouble("UiFont12", 12),
             TextWrapping = TextWrapping.Wrap,
             IsVisible = false,
+            Classes = { "caption", "warn" },
         };
         var trackBox = Option(
             "Track remote branch",
@@ -38,7 +38,7 @@ public sealed class CheckoutRemoteDialog : DialogBase
         form.Children.Add(localRow);
         SetBody(new StackPanel
         {
-            Spacing = 24,
+            Spacing = UiTokens.Space(24),
             Children = { form, Options(trackBox) },
         });
         SetInitialFocus(localBranchBox, selectAll: true);

@@ -745,6 +745,9 @@
         <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <Style Selector="Run.caption">
+        <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
+    </Style>
     <Style Selector="Run.title">
         <Setter Property="FontSize" Value="{DynamicResource UiFont13}" />
         <Setter Property="FontWeight" Value="SemiBold" />
