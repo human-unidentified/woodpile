@@ -98,9 +98,10 @@ Native AOT cannot build for another OS. Run `./build-linux.sh` on Linux, or `bui
 Setup, runtime packages and known limits: [docs/linux](docs/linux/README.md).
 
 ```text
-src/Woodpile.Core/        Git runner, parsers, models, operations, search (no UI)
+src/Woodpile.Platform/    Processes, settings, logging, OS shell (no git, no UI)
+src/Woodpile.Git/         Git runner, parsers, models, operations, search (no UI)
 src/Woodpile.App/         Avalonia application (Woodpile.exe)
-tests/Woodpile.Core.Tests/ xUnit tests
+tests/Woodpile.Tests/     xUnit tests
 docs/                     Release process and notes
 ```
 

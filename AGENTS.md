@@ -33,11 +33,12 @@
 
 ## Layout
 
-- `src/Woodpile.Core/` — net10.0 library with no UI or OS-specific code: git, parsers, models, graph, operations, search, infra.
-- `src/Woodpile.App/` — Avalonia app (exe: `Woodpile.exe`): Views, ViewModels, Controls, Themes.
-- `tests/Woodpile.Core.Tests/` — xUnit tests.
+- `src/Woodpile.Platform/` — net10.0 library. It has no git code and no UI: process runner, settings, paths, logging, `IPlatformShell`. It has no project reference.
+- `src/Woodpile.Git/` — net10.0 library with no UI: git runner (`Running/`), parsers, models, graph, operations, search, blame. It references `Platform`.
+- `src/Woodpile.App/` — Avalonia app (exe: `Woodpile.exe`): Views, ViewModels, Controls, Themes. It references `Git` and `Platform`.
+- `tests/Woodpile.Tests/` — xUnit tests. Folders: `Platform/`, `Git/<same folder as in Woodpile.Git>`, `App/`, `Fixtures/`.
 - `docs/` — project documentation.
-- Dependency rule: `App` → `Core`.
+- Dependency rule: `App` → `Git` → `Platform`. `Platform` never references `Git`.
 
 ## Stack and code conventions
 
@@ -86,7 +87,7 @@
 
 ## Cross-platform
 
-- No OS-specific code in `Core`: no `.exe` in names, no `\\` in paths, no `%APPDATA%`. Platform-specific code goes behind `IPlatformShell` and `AppPaths`.
+- No OS-specific code in `Git`: no `.exe` in names, no `\\` in paths, no `%APPDATA%`. Platform-specific code goes behind `IPlatformShell` and `AppPaths`.
 - Build paths with `Path.Combine`; data folders come from `AppPaths`.
 - Keyboard shortcuts use the platform modifier (Ctrl/Cmd), never hard-coded `Ctrl`.
 - UI font is the system font (do not set `Segoe UI` explicitly); monospace fallback list: `Cascadia Mono`, `Consolas`, `Menlo`, `DejaVu Sans Mono`.

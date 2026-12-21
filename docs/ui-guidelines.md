@@ -52,7 +52,7 @@ Add new styles at the end of their section. If two styles of the same level set 
 ### Exceptions
 
 Some values are data, not design: the font the user picks, the hex field, a brush to measure text.
-Add such a line to `tests/Woodpile.Core.Tests/App/UiStyleAllowList.txt`:
+Add such a line to `tests/Woodpile.Tests/App/UiStyleAllowList.txt`:
 
 ```
 path | rule | exact trimmed source line (or * for the whole file) | reason
