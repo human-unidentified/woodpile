@@ -16,7 +16,7 @@ public sealed class DeleteWorktreeDialog : DialogBase
         bool isLocked = false)
         : base("Delete worktree", DialogSize.Small)
     {
-        SetContext("Path", path);
+        SetContext("Path", path, mono: true);
         var dirty = changesCount > 0;
         var forceBox = WithHint(new CheckBox
         {

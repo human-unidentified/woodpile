@@ -208,6 +208,7 @@ public sealed class PushDialog : DialogBase
             IsChecked = isChecked,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
+            Classes = { "opt" },
         }, tooltip);
     }
 

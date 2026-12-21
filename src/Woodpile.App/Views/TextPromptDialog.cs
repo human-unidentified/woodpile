@@ -19,6 +19,7 @@ public sealed class TextPromptDialog : DialogBase
             },
         }, "Enter the new value to use when you confirm.");
         SetBody(field);
+        SetInitialFocus(box, selectAll: true);
         AddCancelButton("Cancel", () => Close(null));
         var submitButton = AddPrimaryButton("OK", () => Close(box.Text?.Trim() ?? string.Empty));
 

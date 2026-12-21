@@ -24,6 +24,8 @@ public abstract class DialogBase : Window
     private readonly ContentControl _footerLeftHost;
     private readonly TextBlock _footerText;
     private readonly TextBlock _contextBlock;
+    private Control? _initialFocus;
+    private bool _selectAllOnFocus;
 
     protected DialogBase(string title, DialogSize size, string? context = null)
     {
@@ -57,7 +59,7 @@ public abstract class DialogBase : Window
         var bodyRoot = new Grid
         {
             RowDefinitions = new RowDefinitions("Auto,*"),
-            Margin = new Thickness(20),
+            Margin = new Thickness(24),
         };
         _contextBlock = new TextBlock
         {
@@ -80,6 +82,7 @@ public abstract class DialogBase : Window
         _footerText = new TextBlock
         {
             VerticalAlignment = VerticalAlignment.Center,
+            FontSize = ResourceDouble("UiFont12", 12),
             Foreground = ResourceBrush("WpMutedBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             IsVisible = false,
@@ -112,7 +115,7 @@ public abstract class DialogBase : Window
             Background = ResourceBrush("WpPaneBrush"),
             BorderBrush = ResourceBrush("WpBorderBrush"),
             BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(20, 12),
+            Padding = new Thickness(24, 16),
             Child = footerGrid,
         };
         Grid.SetRow(footer, 1);
@@ -135,22 +138,32 @@ public abstract class DialogBase : Window
     {
         ApplyFontFromResources();
         _contextBlock.FontSize = ResourceDouble("UiFont12", 12);
+        _footerText.FontSize = ResourceDouble("UiFont12", 12);
     }
 
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        if (_initialFocus is { } target)
+        {
+            target.Focus();
+            if (_selectAllOnFocus && target is TextBox targetBox)
+            {
+                targetBox.SelectAll();
+            }
+
+            return;
+        }
+
         var box = _bodyHost.GetLogicalDescendants()
             .OfType<TextBox>()
-            .FirstOrDefault(candidate => candidate.IsVisible && candidate.IsEnabled && !candidate.IsReadOnly);
+            .FirstOrDefault(candidate => candidate.IsVisible
+                && candidate.IsEnabled
+                && !candidate.IsReadOnly
+                && string.IsNullOrEmpty(candidate.Text));
         if (box is not null)
         {
             box.Focus();
-            if (!string.IsNullOrEmpty(box.Text))
-            {
-                box.SelectAll();
-            }
-
             return;
         }
 
@@ -160,9 +173,15 @@ public abstract class DialogBase : Window
             ?.Focus();
     }
 
+    protected void SetInitialFocus(Control control, bool selectAll = false)
+    {
+        _initialFocus = control;
+        _selectAllOnFocus = selectAll;
+    }
+
     protected void SetBody(Control body) => _bodyHost.Content = body;
 
-    protected void SetContext(string prefix, string objectName)
+    protected void SetContext(string prefix, string objectName, string? suffix = null, bool mono = false)
     {
         var inlines = new InlineCollection();
         var trimmedPrefix = prefix.TrimEnd();
@@ -174,15 +193,28 @@ public abstract class DialogBase : Window
             });
         }
 
-        inlines.Add(new Run(objectName)
+        var name = new Run(objectName)
         {
             Foreground = ResourceBrush("WpTextBrush"),
-            FontFamily = Mono,
             FontWeight = FontWeight.SemiBold,
-        });
+        };
+        if (mono)
+        {
+            name.FontFamily = Mono;
+        }
+
+        inlines.Add(name);
+        if (!string.IsNullOrEmpty(suffix))
+        {
+            inlines.Add(new Run(suffix)
+            {
+                Foreground = ResourceBrush("WpMutedBrush"),
+            });
+        }
+
         _contextBlock.Inlines = inlines;
         _contextBlock.IsVisible = true;
-        _bodyHost.Margin = new Thickness(0, 12, 0, 0);
+        _bodyHost.Margin = new Thickness(0, 24, 0, 0);
     }
 
     private void SetContextText(string text)
@@ -195,51 +227,69 @@ public abstract class DialogBase : Window
             },
         };
         _contextBlock.IsVisible = true;
-        _bodyHost.Margin = new Thickness(0, 12, 0, 0);
+        _bodyHost.Margin = new Thickness(0, 24, 0, 0);
     }
 
-    protected Grid Form() => new()
-    {
-        ColumnDefinitions = new ColumnDefinitions("112,*"),
-        ColumnSpacing = 12,
-        RowSpacing = 10,
-    };
+    protected StackPanel Form() => new() { Spacing = 16 };
 
-    protected void AddRow(Grid form, string label, Control control, string? hint = null)
+    protected void AddRow(StackPanel form, string label, Control control, string? hint = null)
     {
-        var row = form.RowDefinitions.Count;
-        form.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-        var labelBlock = new TextBlock
+        var row = new StackPanel { Spacing = 8 };
+        if (label.Length > 0)
         {
-            Text = label,
-            Foreground = ResourceBrush("WpMutedBrush"),
-            VerticalAlignment = VerticalAlignment.Center,
-            IsVisible = label.Length > 0,
-        };
-        if (hint is not null)
-        {
-            ToolTip.SetTip(labelBlock, hint);
-            ToolTip.SetTip(control, hint);
+            row.Children.Add(new TextBlock
+            {
+                Text = label,
+                Foreground = ResourceBrush("WpTextBrush"),
+            });
         }
 
-        Grid.SetRow(labelBlock, row);
-        Grid.SetColumn(labelBlock, 0);
-        form.Children.Add(labelBlock);
+        row.Children.Add(control);
+        if (hint is not null)
+        {
+            ToolTip.SetTip(row, hint);
+        }
 
-        control.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetRow(control, row);
-        Grid.SetColumn(control, 1);
-        form.Children.Add(control);
+        form.Children.Add(row);
     }
 
     protected TextBlock Hint(string text) => new()
     {
         Text = text,
-        FontSize = ResourceDouble("UiFont11", 11),
+        FontSize = ResourceDouble("UiFont12", 12),
         Foreground = ResourceBrush("WpMutedBrush"),
         TextWrapping = TextWrapping.Wrap,
     };
+
+    protected CheckBox Option(string label, string? hint, bool isChecked, string tooltip)
+    {
+        var content = new StackPanel { Spacing = 2 };
+        content.Children.Add(new TextBlock
+        {
+            Text = label,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        if (!string.IsNullOrWhiteSpace(hint))
+        {
+            content.Children.Add(Hint(hint));
+        }
+
+        return WithHint(new CheckBox
+        {
+            Content = content,
+            IsChecked = isChecked,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalContentAlignment = VerticalAlignment.Top,
+            Classes = { "opt" },
+        }, tooltip);
+    }
+
+    protected StackPanel Options(params Control[] items)
+    {
+        var panel = new StackPanel { Spacing = 12 };
+        panel.Children.AddRange(items);
+        return panel;
+    }
 
     protected void SetFooterText(string? text, bool isError = false)
     {
