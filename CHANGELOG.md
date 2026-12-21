@@ -25,6 +25,7 @@
 - The numeric fields in Settings use `−` and `+` buttons on the left and right of the number, with the value centered.
 
 ### Added
+- Diff views let you select lines with a click, `Shift`+click, `Ctrl`+click, a drag or the keyboard, and copy them with `Ctrl+C`. On the Changes screen, selected `+` and `-` lines can be staged, unstaged or discarded; the old `Hunks | Lines` switch and line list are gone.
 - The commit subject and description in the details pane can be selected and copied with `Ctrl+C` or the context menu.
 - When a merge stops on conflicts or after a squash merge, the commit message box shows the message that git prepared (`MERGE_MSG` or `SQUASH_MSG`) if the box is empty. `Continue` commits a merge with the text of the box, so you can edit the message first.
 - The `Confirm Merge` window shows which branch merges into the current branch. The option `Create a new commit even if fast-forward is possible` (`--no-ff`) is off by default. A second option squashes the changes (`--squash`): git stages them and you write the commit message.

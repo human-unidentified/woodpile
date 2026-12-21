@@ -45,6 +45,7 @@ public sealed class DiffViewControl : Decorator
         _canvas = new DiffCanvas();
         _canvas.StageHunkRequested += (_, hunk) => StageHunkRequested?.Invoke(this, hunk);
         _canvas.DiscardHunkRequested += (_, hunk) => DiscardHunkRequested?.Invoke(this, hunk);
+        _canvas.StageSelectedLinesRequested += (_, _) => StageSelectedLinesRequested?.Invoke(this, EventArgs.Empty);
         _canvas.SelectionChanged += (_, _) =>
         {
             var previous = _selectedLineIndexes;
@@ -107,6 +108,8 @@ public sealed class DiffViewControl : Decorator
     public event EventHandler<HunkItem>? DiscardHunkRequested;
 
     public event EventHandler? SelectionChanged;
+
+    public event EventHandler? StageSelectedLinesRequested;
 
     public void ClearSelection() => _canvas.ClearSelection();
 
@@ -188,6 +191,8 @@ public sealed class DiffViewControl : Decorator
         public event EventHandler<HunkItem>? DiscardHunkRequested;
 
         public event EventHandler? SelectionChanged;
+
+        public event EventHandler? StageSelectedLinesRequested;
 
         public IReadOnlyList<int> SelectedLineIndexes => _selectedIndexes;
 
@@ -589,6 +594,18 @@ public sealed class DiffViewControl : Decorator
                 _selection.Clear();
                 NotifySelectionChanged();
                 e.Handled = true;
+                return;
+            }
+
+            if (modifiers == KeyModifiers.None && e.Key == Key.Enter)
+            {
+                if (_selection.Count == 0)
+                {
+                    return;
+                }
+
+                e.Handled = true;
+                StageSelectedLinesRequested?.Invoke(this, EventArgs.Empty);
                 return;
             }
 

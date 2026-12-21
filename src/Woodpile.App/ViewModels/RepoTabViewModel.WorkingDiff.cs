@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Model;
@@ -27,20 +26,23 @@ public partial class RepoTabViewModel
     [NotifyPropertyChangedFor(nameof(HasWorkingDiffHunks))]
     private IReadOnlyList<HunkItem> _workingDiffHunks = [];
 
-    [ObservableProperty]
-    private ObservableCollection<SelectableDiffLine> _workingDiffChangedLines = [];
-
     public bool HasWorkingDiffHunks => WorkingDiffHunks.Count > 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PartialStagingActionLabel))]
+    [NotifyPropertyChangedFor(nameof(DiscardSelectedLinesLabel))]
     [NotifyPropertyChangedFor(nameof(CanApplySelectedLines))]
+    [NotifyPropertyChangedFor(nameof(CanDiscardSelectedLines))]
     private int _selectedWorkingDiffLinesCount;
 
     public bool CanApplySelectedLines => SelectedWorkingDiffLinesCount > 0;
 
+    public bool CanDiscardSelectedLines => CanApplySelectedLines && _workingChange is { IsStaged: false };
+
     public string PartialStagingActionLabel =>
         $"{(_workingChange?.IsStaged == true ? "Unstage" : "Stage")} selected lines ({SelectedWorkingDiffLinesCount})";
+
+    public string DiscardSelectedLinesLabel => $"Discard selected lines ({SelectedWorkingDiffLinesCount})";
 
     private Task LoadWorkingDiffAsync(FileChangeItem? change) =>
         LoadWorkingDiffSelectionAsync(change is null ? [] : [change]);
@@ -55,14 +57,15 @@ public partial class RepoTabViewModel
         CancelAndDispose(ref _changesDiffCancellation);
         ChangesDiffLines = null;
         WorkingDiffHunks = [];
-        WorkingDiffChangedLines = [];
+        _workingDiffSelectionMap = [];
+        _selectedWorkingDiffIndexes = [];
         SelectedWorkingDiffLinesCount = 0;
         _workingDiffFile = null;
         IsMultiFileDiff = false;
         if (changes.Count == 0)
         {
             _workingChange = null;
-            OnPropertyChanged(nameof(PartialStagingActionLabel));
+            NotifyWorkingDiffChange();
             ChangesDiffHeader = "Select a file";
             return;
         }
@@ -70,13 +73,13 @@ public partial class RepoTabViewModel
         if (changes.Count == 1)
         {
             _workingChange = changes[0];
-            OnPropertyChanged(nameof(PartialStagingActionLabel));
+            NotifyWorkingDiffChange();
             await LoadSingleWorkingDiffAsync(changes[0]);
             return;
         }
 
         _workingChange = null;
-        OnPropertyChanged(nameof(PartialStagingActionLabel));
+        NotifyWorkingDiffChange();
         IsMultiFileDiff = true;
         ChangesDiffHeader = $"{changes.Count} files selected";
         var cancellation = new CancellationTokenSource();
@@ -221,34 +224,18 @@ public partial class RepoTabViewModel
                 return;
             }
 
-            var diffLines = new List<DiffLine>();
             var hunkItems = new List<HunkItem>(diffFile.Hunks.Count);
-            var selectableLines = new List<SelectableDiffLine>();
             for (var hunkIndex = 0; hunkIndex < diffFile.Hunks.Count; hunkIndex++)
             {
-                var hunk = diffFile.Hunks[hunkIndex];
                 var action = change.IsStaged ? "Unstage" : "Stage";
                 hunkItems.Add(new HunkItem(hunkIndex, $"{action} hunk {hunkIndex + 1}"));
-                for (var lineIndex = 0; lineIndex < hunk.Lines.Count; lineIndex++)
-                {
-                    var line = hunk.Lines[lineIndex];
-                    diffLines.Add(line);
-                    if (line.Kind is DiffLineKind.Added or DiffLineKind.Removed)
-                    {
-                        var prefix = line.Kind == DiffLineKind.Added ? "+" : "-";
-                        var selectableLine = new SelectableDiffLine(
-                            hunkIndex,
-                            lineIndex,
-                            $"{prefix} {line.Text.TrimEnd('\r')}");
-                        selectableLine.PropertyChanged += OnWorkingDiffLinePropertyChanged;
-                        selectableLines.Add(selectableLine);
-                    }
-                }
             }
 
+            var flattened = DiffSelectionMap.Flatten(diffFile);
             WorkingDiffHunks = hunkItems;
-            WorkingDiffChangedLines = new ObservableCollection<SelectableDiffLine>(selectableLines);
-            ChangesDiffLines = diffLines;
+            _workingDiffSelectionMap = flattened.Map;
+            _selectedWorkingDiffIndexes = [];
+            ChangesDiffLines = flattened.Lines;
         }
         catch (OperationCanceledException)
         {
@@ -448,12 +435,33 @@ public partial class RepoTabViewModel
         ChangesDiffLines = diffLines;
     }
 
-    private void OnWorkingDiffLinePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    public void SetWorkingDiffSelection(IReadOnlyList<int> flatIndexes)
     {
-        if (e.PropertyName == nameof(SelectableDiffLine.IsSelected))
+        _selectedWorkingDiffIndexes = flatIndexes
+            .Where(index => index >= 0 && index < _workingDiffSelectionMap.Count)
+            .Distinct()
+            .OrderBy(index => index)
+            .ToList();
+        var groups = GetSelectedWorkingDiffGroups();
+        SelectedWorkingDiffLinesCount = groups.Sum(group => group.LineIndexes.Count);
+    }
+
+    private IReadOnlyList<(int HunkIndex, IReadOnlySet<int> LineIndexes)> GetSelectedWorkingDiffGroups()
+    {
+        if (_workingDiffFile is not { } file
+            || _workingDiffSelectionMap.Count == 0
+            || _selectedWorkingDiffIndexes.Count == 0)
         {
-            SelectedWorkingDiffLinesCount = WorkingDiffChangedLines.Count(line => line.IsSelected);
+            return [];
         }
+
+        return DiffSelectionMap.ToHunkGroups(_workingDiffSelectionMap, _selectedWorkingDiffIndexes, file);
+    }
+
+    private void NotifyWorkingDiffChange()
+    {
+        OnPropertyChanged(nameof(PartialStagingActionLabel));
+        OnPropertyChanged(nameof(CanDiscardSelectedLines));
     }
 
     private async Task<string> FormatWorkingBinaryMessageAsync(

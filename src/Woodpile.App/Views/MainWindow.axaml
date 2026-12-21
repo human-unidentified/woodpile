@@ -2152,7 +2152,7 @@
                                     IsHitTestVisible="False" />
                             <GridSplitter Focusable="False" Grid.Column="1" Width="6" ResizeDirection="Columns" Background="Transparent" />
                             <Grid Grid.Column="2">
-                                <Grid RowDefinitions="Auto,Auto,*"
+                                <Grid RowDefinitions="Auto,*"
                                       IsVisible="{Binding ActiveTab.HasSelectedChange}">
                                     <Border Grid.Row="0"
                                             Classes="paneHeader">
@@ -2165,22 +2165,15 @@
                                             <StackPanel Grid.Column="1"
                                                         Orientation="Horizontal"
                                                         Spacing="{StaticResource Space8}">
-                                                <Border Classes="seg"
-                                                        VerticalAlignment="Center"
-                                                        IsVisible="{Binding ActiveTab.HasWorkingDiffHunks}">
-                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
-                                                        <ToggleButton Classes="seg"
-                                                                      Content="Hunks"
-                                                                      IsChecked="{Binding IsWorkingDiffHunksMode, Mode=OneWay}"
-                                                                      Click="OnWorkingDiffHunksClick"
-                                                                      ToolTip.Tip="Show stage actions for each hunk" />
-                                                        <ToggleButton Classes="seg"
-                                                                      Content="Lines"
-                                                                      IsChecked="{Binding IsWorkingDiffLinesMode, Mode=OneWay}"
-                                                                      Click="OnWorkingDiffLinesClick"
-                                                                      ToolTip.Tip="Show selectable changed lines" />
-                                                    </StackPanel>
-                                                </Border>
+                                                <Button Classes="outline"
+                                                        Content="{Binding ActiveTab.PartialStagingActionLabel}"
+                                                        Click="OnApplySelectedLinesClick"
+                                                        IsEnabled="{Binding ActiveTab.CanApplySelectedLines}"
+                                                        IsVisible="{Binding ActiveTab.CanApplySelectedLines}" />
+                                                <Button Classes="outline"
+                                                        Content="{Binding ActiveTab.DiscardSelectedLinesLabel}"
+                                                        Click="OnDiscardSelectedLinesClick"
+                                                        IsVisible="{Binding ActiveTab.CanDiscardSelectedLines}" />
                                                 <Button Classes="outline"
                                                         Content="{Binding ActiveTab.SelectedChangeActionLabel}"
                                                         Click="OnStageSelectedChangeClick"
@@ -2198,37 +2191,15 @@
                                             </StackPanel>
                                         </Grid>
                                     </Border>
-                                    <Grid Grid.Row="1"
-                                          IsVisible="{Binding ActiveTab.HasWorkingDiffHunks}">
-                                        <StackPanel Margin="12,8,12,4"
-                                                    Spacing="{StaticResource Space4}"
-                                                    IsVisible="{Binding IsWorkingDiffLinesMode}">
-                                            <Button Classes="outline"
-                                                    HorizontalAlignment="Left"
-                                                    Content="{Binding ActiveTab.PartialStagingActionLabel}"
-                                                    Click="OnApplySelectedLinesClick"
-                                                    IsEnabled="{Binding ActiveTab.CanApplySelectedLines}" />
-                                            <ScrollViewer MaxHeight="160"
-                                                          Padding="{DynamicResource WpScrollBarGutter}"
-                                                          HorizontalScrollBarVisibility="Auto">
-                                                <ItemsControl ItemsSource="{Binding ActiveTab.WorkingDiffChangedLines}">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate x:DataType="vm:SelectableDiffLine">
-                                                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}">
-                                                                <TextBlock Text="{Binding Label}" Classes="mono meta" />
-                                                            </CheckBox>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </ScrollViewer>
-                                        </StackPanel>
-                                    </Grid>
-                                    <controls:DiffViewControl Grid.Row="2"
+                                    <controls:DiffViewControl x:Name="ChangesDiffView"
+                                                               Grid.Row="1"
                                                                Lines="{Binding ActiveTab.ChangesDiffLines}"
                                                                Hunks="{Binding ActiveTab.WorkingDiffHunks}"
-                                                               ShowHunkButtons="{Binding IsWorkingDiffHunksMode}"
+                                                               ShowHunkButtons="True"
+                                                               SelectionChanged="OnWorkingDiffSelectionChanged"
                                                                StageHunkRequested="OnStageHunkRequested"
                                                                DiscardHunkRequested="OnDiscardHunkRequested"
+                                                               StageSelectedLinesRequested="OnStageSelectedLinesRequested"
                                                                DiffTypeface="{Binding DiffTypefaceValue}"
                                                                DiffFontSize="{Binding DiffFontSelection.Size}" />
                                 </Grid>

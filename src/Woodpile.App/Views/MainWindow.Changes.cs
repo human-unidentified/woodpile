@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
@@ -15,29 +16,11 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow
 {
-    private void OnWorkingDiffHunksClick(object? sender, RoutedEventArgs e)
+    private void OnWorkingDiffSelectionChanged(object? sender, EventArgs e)
     {
-        if (sender is ToggleButton toggle)
+        if (sender is DiffViewControl view && DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
-            toggle.IsChecked = true;
-        }
-
-        if (DataContext is MainWindowViewModel viewModel)
-        {
-            viewModel.SetWorkingDiffMode(lines: false);
-        }
-    }
-
-    private void OnWorkingDiffLinesClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is ToggleButton toggle)
-        {
-            toggle.IsChecked = true;
-        }
-
-        if (DataContext is MainWindowViewModel viewModel)
-        {
-            viewModel.SetWorkingDiffMode(lines: true);
+            tab.SetWorkingDiffSelection(view.SelectedLineIndexes);
         }
     }
 
@@ -432,11 +415,51 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && tab.CanApplySelectedLines)
             {
-                await RunQuietAsync(tab, "Apply selected lines", token => tab.ApplySelectedLinesAsync(cancellationToken: token));
+                await ApplySelectedLinesAsync(tab);
             }
         }, "Apply selected lines");
+    }
+
+    private async void OnStageSelectedLinesRequested(object? sender, EventArgs e)
+    {
+        await RunUiAsync(async () =>
+        {
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && tab.CanApplySelectedLines)
+            {
+                await ApplySelectedLinesAsync(tab);
+            }
+        }, "Apply selected lines");
+    }
+
+    private async Task ApplySelectedLinesAsync(RepoTabViewModel tab) =>
+        await RunQuietAsync(tab, "Apply selected lines", token => tab.ApplySelectedLinesAsync(cancellationToken: token));
+
+    private async void OnDiscardSelectedLinesClick(object? sender, RoutedEventArgs e)
+    {
+        await RunUiAsync(async () =>
+        {
+            if (DataContext is not MainWindowViewModel { ActiveTab: { } tab }
+                || tab.SelectedChange is not { } change
+                || !tab.CanDiscardSelectedLines)
+            {
+                return;
+            }
+
+            var count = tab.SelectedWorkingDiffLinesCount;
+            var noun = count == 1 ? "line" : "lines";
+            var confirm = await new ConfirmDialog(
+                "Discard selected lines",
+                $"Discard {count} selected {noun} in '{change.Path}'? This cannot be undone.",
+                count == 1 ? "Your edits in this line will be lost." : "Your edits in these lines will be lost.",
+                "Discard",
+                dangerous: true).ShowDialog<bool>(this);
+            if (confirm)
+            {
+                await RunQuietAsync(tab, "Discard selected lines", token => tab.DiscardSelectedLinesAsync(cancellationToken: token));
+            }
+        }, "Discard selected lines");
     }
 
     private async void OnDiscardChangeClick(object? sender, RoutedEventArgs e)
