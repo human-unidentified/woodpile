@@ -22,15 +22,15 @@ public sealed class NewTagDialog : DialogBase
             Height = 70,
             TextWrapping = TextWrapping.Wrap,
         };
-        var pushBox = new CheckBox
+        var pushBox = WithHint(new CheckBox
         {
             Content = string.IsNullOrWhiteSpace(pushRemote) ? "Push tag" : $"Push tag to {pushRemote}",
             IsChecked = false,
             IsVisible = !string.IsNullOrWhiteSpace(pushRemote),
-        };
+        }, "Pushes the tag to the remote after creating it (git push <remote> <tag>).");
 
         var form = Form();
-        AddRow(form, "Name", nameBox);
+        AddRow(form, "Name", nameBox, "Name of the new tag (git tag <name>).");
         AddRow(form, "Target", new TextBlock
         {
             Text = $"{shortSha}  {subject}",
@@ -38,7 +38,11 @@ public sealed class NewTagDialog : DialogBase
             TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
         });
-        AddRow(form, "Message (optional)", messageBox);
+        AddRow(
+            form,
+            "Message (optional)",
+            messageBox,
+            "Optional annotated tag message. Leave empty for a lightweight tag.");
         if (!string.IsNullOrWhiteSpace(pushRemote))
         {
             AddRow(form, string.Empty, pushBox);

@@ -9,7 +9,7 @@ public sealed class TextPromptDialog : DialogBase
         : base(title, DialogSize.Small)
     {
         var box = new TextBox { Text = initialValue };
-        SetBody(new StackPanel
+        var field = WithHint(new StackPanel
         {
             Spacing = 10,
             Children =
@@ -17,7 +17,8 @@ public sealed class TextPromptDialog : DialogBase
                 new TextBlock { Text = label, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
                 box,
             },
-        });
+        }, "Enter the new value to use when you confirm.");
+        SetBody(field);
         AddCancelButton("Cancel", () => Close(null));
         var submitButton = AddPrimaryButton("OK", () => Close(box.Text?.Trim() ?? string.Empty));
 

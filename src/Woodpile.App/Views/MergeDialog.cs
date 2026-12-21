@@ -11,7 +11,7 @@ public sealed class MergeDialog : DialogBase
         : base("Merge branch", DialogSize.Small)
     {
         SetContext("Into", currentBranch);
-        var noFastForwardBox = new CheckBox
+        var noFastForwardBox = WithHint(new CheckBox
         {
             Content = new StackPanel
             {
@@ -35,7 +35,7 @@ public sealed class MergeDialog : DialogBase
             IsChecked = false,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
-        };
+        }, "Always creates a merge commit, also when a fast-forward is possible.");
         SetBody(new StackPanel
         {
             Spacing = 12,

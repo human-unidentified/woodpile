@@ -93,15 +93,35 @@ public sealed class WorktreeCreateDialog : DialogBase
         };
         _agentBox = new TextBox { PlaceholderText = "Agent name (optional)" };
         _taskBox = new TextBox { PlaceholderText = "Task description (optional)" };
-        _initSubmodulesBox = new CheckBox { Content = "Initialize submodules", IsChecked = defaultInitSubmodules };
-        _openVsCodeBox = new CheckBox { Content = PlatformText.OpenInEditor(editorCommand), IsChecked = defaultOpenInVsCode };
+        _initSubmodulesBox = WithHint(new CheckBox
+        {
+            Content = "Initialize submodules",
+            IsChecked = defaultInitSubmodules,
+        }, "Initializes submodules in the new worktree (git submodule update --init).");
+        _openVsCodeBox = WithHint(new CheckBox
+        {
+            Content = PlatformText.OpenInEditor(editorCommand),
+            IsChecked = defaultOpenInVsCode,
+        }, "Opens the new worktree in the editor after creation.");
 
         _newBranchForm = Form();
-        AddRow(_newBranchForm, "Branch name", _newBranchBox);
-        AddRow(_newBranchForm, "Start from", _basePointBox);
+        AddRow(
+            _newBranchForm,
+            "Branch name",
+            _newBranchBox,
+            "Name of the new branch for this worktree (git worktree add -b <name>).");
+        AddRow(
+            _newBranchForm,
+            "Start from",
+            _basePointBox,
+            "Branch or commit where the new branch starts (git worktree add -b <name> <start-point>).");
 
         _existingBranchForm = Form();
-        AddRow(_existingBranchForm, "Branch", _existingBranchBox);
+        AddRow(
+            _existingBranchForm,
+            "Branch",
+            _existingBranchBox,
+            "Existing local branch to check out in the new worktree (git worktree add <path> <branch>).");
 
         var folderForm = Form();
         AddRow(folderForm, "Folder", _pathPreview);
@@ -109,8 +129,8 @@ public sealed class WorktreeCreateDialog : DialogBase
         var labelsHeader = new TextBlock { Text = "AGENT LABELS (OPTIONAL)" };
         labelsHeader.Classes.Add("sh");
         var agentForm = Form();
-        AddRow(agentForm, "Agent", _agentBox);
-        AddRow(agentForm, "Task", _taskBox);
+        AddRow(agentForm, "Agent", _agentBox, "Optional agent name stored in the worktree labels.");
+        AddRow(agentForm, "Task", _taskBox, "Optional task description stored in the worktree labels.");
         var labelsBox = Box(new StackPanel
         {
             Spacing = 8,
@@ -131,6 +151,11 @@ public sealed class WorktreeCreateDialog : DialogBase
             {
                 _existingMode = string.Equals(selected, ExistingBranchMode, StringComparison.Ordinal);
                 UpdateMode();
+            },
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [NewBranchMode] = "Creates a new branch and checks it out in the new worktree (git worktree add -b <name>).",
+                [ExistingBranchMode] = "Checks out an existing local branch in the new worktree (git worktree add <path> <branch>).",
             });
 
         SetBody(new StackPanel

@@ -65,7 +65,7 @@ public sealed class PullDialog : DialogBase
         };
         refreshButton.Classes.Add("outline");
         refreshButton.Classes.Add("dlg");
-        ToolTip.SetTip(refreshButton, "Reload the branch list from the remote.");
+        WithHint(refreshButton, "Reload the branch list from the remote.");
         var branchRow = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
@@ -145,6 +145,12 @@ public sealed class PullDialog : DialogBase
                 {
                     mergeOptionsBox.IsVisible = string.Equals(selected, MergeMode, StringComparison.Ordinal);
                 }
+            },
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [FastForwardOnlyMode] = "Stops when the branches diverged. Nothing is merged or rewritten (git pull --ff-only).",
+                [MergeMode] = "Combines the remote branch into the current branch and creates a merge commit when needed (git pull).",
+                [RebaseMode] = "Replays your local commits on top of the remote branch (git pull --rebase). Rewrites local commits that are not pushed yet.",
             });
 
         var commitBox = CreateCheckBox(
@@ -173,7 +179,7 @@ public sealed class PullDialog : DialogBase
         var form = Form();
         AddRow(form, "Remote", remoteRow, "Remote repository to pull from (git pull <remote> <branch>).");
         AddRow(form, "Branch", branchRow, "Remote branch to pull from (git pull <remote> <branch>).");
-        AddRow(form, "Mode", modeControl);
+        AddRow(form, "Mode", modeControl, "Choose how the remote branch is combined with your local branch.");
 
         SetBody(new StackPanel
         {
@@ -222,14 +228,12 @@ public sealed class PullDialog : DialogBase
             });
         }
 
-        var checkBox = new CheckBox
+        return WithHint(new CheckBox
         {
             Content = content,
             IsChecked = isChecked,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
-        };
-        ToolTip.SetTip(checkBox, tooltip);
-        return checkBox;
+        }, tooltip);
     }
 }

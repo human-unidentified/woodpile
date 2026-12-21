@@ -9,9 +9,13 @@ public sealed class StashDialog : DialogBase
         : base("Stash changes", DialogSize.Small)
     {
         var messageBox = new TextBox { PlaceholderText = "Message (optional)" };
-        var untrackedBox = new CheckBox { Content = "Include untracked files", IsChecked = false };
+        var untrackedBox = WithHint(new CheckBox
+        {
+            Content = "Include untracked files",
+            IsChecked = false,
+        }, "Also stashes new files that git does not track yet (git stash -u).");
         var form = Form();
-        AddRow(form, "Message", messageBox);
+        AddRow(form, "Message", messageBox, "Optional message stored with the stash (git stash push -m <message>).");
         AddRow(form, string.Empty, untrackedBox);
         SetBody(form);
         AddCancelButton("Cancel", () => Close(null));

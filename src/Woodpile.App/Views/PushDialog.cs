@@ -202,15 +202,13 @@ public sealed class PushDialog : DialogBase
             });
         }
 
-        var checkBox = new CheckBox
+        return WithHint(new CheckBox
         {
             Content = content,
             IsChecked = isChecked,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
-        };
-        ToolTip.SetTip(checkBox, tooltip);
-        return checkBox;
+        }, tooltip);
     }
 
     private static void SetClass(Button button, string name, bool enabled)

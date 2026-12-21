@@ -13,19 +13,23 @@ public sealed class FetchDialog : DialogBase
         var allRemotesBox = CreateCheckBox(
             "Fetch from all remotes",
             "Fetches from every configured remote (git fetch --all).",
-            fetchAllRemotes);
+            fetchAllRemotes,
+            "Fetches from every configured remote (git fetch --all).");
         var pruneBox = CreateCheckBox(
             "Prune tracking branches no longer present on remote(s)",
             "Removes remote-tracking branches that no longer exist on the remote (git fetch --prune).",
-            prune);
+            prune,
+            "Removes local copies of remote branches that no longer exist on the remote (git fetch --prune). Your local branches are not touched.");
         var allTagsBox = CreateCheckBox(
             "Fetch all tags",
             "Fetches all tags from the remote (git fetch --tags).",
-            fetchAllTags);
+            fetchAllTags,
+            "Fetches all tags from the remote (git fetch --tags).");
         var forceTagsBox = CreateCheckBox(
             "Overwrite local tags (--force)",
             "Local tags that differ from the remote are replaced.",
-            forceTags);
+            forceTags,
+            "Replaces a local tag when the remote tag with the same name points to another commit.");
 
         SetBody(new StackPanel
         {
@@ -46,7 +50,7 @@ public sealed class FetchDialog : DialogBase
             forceTagsBox.IsChecked == true)));
     }
 
-    private static CheckBox CreateCheckBox(string label, string hint, bool isChecked)
+    private static CheckBox CreateCheckBox(string label, string hint, bool isChecked, string tooltip)
     {
         var content = new StackPanel { Spacing = 2 };
         content.Children.Add(new TextBlock
@@ -61,12 +65,12 @@ public sealed class FetchDialog : DialogBase
             Foreground = ResourceBrush("WpMutedBrush"),
             TextWrapping = TextWrapping.Wrap,
         });
-        return new CheckBox
+        return WithHint(new CheckBox
         {
             Content = content,
             IsChecked = isChecked,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
-        };
+        }, tooltip);
     }
 }

@@ -23,16 +23,35 @@ public sealed class CheckoutRemoteDialog : DialogBase
             TextWrapping = TextWrapping.Wrap,
             IsVisible = false,
         };
-        var trackBox = new CheckBox { Content = "Track remote branch", IsChecked = true };
+        var localRow = WithHint(new StackPanel
+        {
+            Spacing = 4,
+            Children =
+            {
+                new TextBlock { Text = "Local branch name" },
+                localBranchBox,
+            },
+        }, "Name of the local branch to create or switch to (git switch -c <local> --track <remote>).");
+        var trackBox = WithHint(new CheckBox
+        {
+            Content = "Track remote branch",
+            IsChecked = true,
+        }, "Sets the remote branch as the upstream of the new local branch (git switch --track).");
         SetBody(new StackPanel
         {
             Spacing = 8,
             Children =
             {
-                new TextBlock { Text = "Remote branch" },
-                remoteBranchBox,
-                new TextBlock { Text = "Local branch name", Margin = new Thickness(0, 4, 0, 0) },
-                localBranchBox,
+                new StackPanel
+                {
+                    Spacing = 4,
+                    Children =
+                    {
+                        new TextBlock { Text = "Remote branch" },
+                        remoteBranchBox,
+                    },
+                },
+                localRow,
                 existingHint,
                 trackBox,
             },
