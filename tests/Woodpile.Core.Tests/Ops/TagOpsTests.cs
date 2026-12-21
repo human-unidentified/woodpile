@@ -49,7 +49,10 @@ public sealed class TagOpsTests
         repo.Commit("First commit");
         var operations = new TagOps(repo.Runner);
 
+        Assert.True(await operations.IsValidNameAsync(repo.RepoPath, "release/1.0"));
         Assert.False(await operations.IsValidNameAsync(repo.RepoPath, "bad..name"));
+        Assert.False(await operations.IsValidNameAsync(repo.RepoPath, "bad name"));
+        Assert.False(await operations.IsValidNameAsync(repo.RepoPath, " "));
         await Assert.ThrowsAsync<GitException>(() => operations.CreateAsync(repo.RepoPath, "bad..name"));
     }
 

@@ -5,7 +5,12 @@ namespace Woodpile.App.Views;
 
 public sealed class BranchDialog : DialogBase
 {
-    public BranchDialog(string? selectedShortSha, string? startBranch = null, string? startLabelText = null)
+    public BranchDialog(
+        string? selectedShortSha,
+        string? startBranch = null,
+        string? startLabelText = null,
+        IReadOnlyList<string>? existingBranchNames = null,
+        Func<string, CancellationToken, Task<bool>>? validateName = null)
         : base("Create branch", DialogSize.Medium)
     {
         var nameBox = new TextBox { PlaceholderText = "New branch name" };
@@ -39,15 +44,32 @@ public sealed class BranchDialog : DialogBase
 
         SetBody(form);
         AddCancelButton("Cancel", () => Close(null));
-        var createButton = AddPrimaryButton("Create", () => Close(new BranchDialogResult(
-            nameBox.Text?.Trim() ?? string.Empty,
-            checkoutBox.IsChecked == true,
-            useSelectedBox.IsChecked == true && selectedShortSha is not null)));
-
-        void UpdateValidation()
+        var formValid = false;
+        var createButton = AddPrimaryButton("Create", () =>
         {
-            var valid = !string.IsNullOrWhiteSpace(nameBox.Text);
-            if (valid)
+            if (formValid)
+            {
+                Close(new BranchDialogResult(
+                    nameBox.Text?.Trim() ?? string.Empty,
+                    checkoutBox.IsChecked == true,
+                    useSelectedBox.IsChecked == true && selectedShortSha is not null));
+            }
+        });
+
+        var existingNames = (existingBranchNames ?? []).ToHashSet(StringComparer.Ordinal);
+        CancellationTokenSource? pending = null;
+
+        void CancelPending()
+        {
+            pending?.Cancel();
+            pending?.Dispose();
+            pending = null;
+        }
+
+        void ApplyValidation(string? error)
+        {
+            formValid = error is null;
+            if (error is null)
             {
                 nameBox.Classes.Remove("error");
             }
@@ -56,11 +78,73 @@ public sealed class BranchDialog : DialogBase
                 nameBox.Classes.Add("error");
             }
 
-            SetFooterText(valid ? null : "Enter a branch name.", isError: !valid);
-            createButton.IsEnabled = valid;
+            SetFooterText(error, isError: error is not null);
+            createButton.IsEnabled = formValid;
         }
 
-        nameBox.TextChanged += (_, _) => UpdateValidation();
-        UpdateValidation();
+        async Task ValidateNameAsync()
+        {
+            CancelPending();
+            var name = nameBox.Text?.Trim() ?? string.Empty;
+            if (name.Length == 0)
+            {
+                ApplyValidation("Enter a branch name.");
+                return;
+            }
+
+            if (existingNames.Contains(name))
+            {
+                ApplyValidation($"Branch \"{name}\" already exists.");
+                return;
+            }
+
+            if (validateName is not null)
+            {
+                var cts = new CancellationTokenSource();
+                pending = cts;
+                formValid = false;
+                createButton.IsEnabled = false;
+                nameBox.Classes.Remove("error");
+                SetFooterText(null);
+                try
+                {
+                    var valid = await validateName(name, cts.Token);
+                    if (cts.IsCancellationRequested || !string.Equals(name, nameBox.Text?.Trim(), StringComparison.Ordinal))
+                    {
+                        return;
+                    }
+
+                    ApplyValidation(valid ? null : "Branch name is not valid.");
+                    return;
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (Exception)
+                {
+                    if (!cts.IsCancellationRequested)
+                    {
+                        ApplyValidation("Branch name is not valid.");
+                    }
+
+                    return;
+                }
+                finally
+                {
+                    if (ReferenceEquals(pending, cts))
+                    {
+                        pending = null;
+                        cts.Dispose();
+                    }
+                }
+            }
+
+            ApplyValidation(null);
+        }
+
+        nameBox.TextChanged += (_, _) => _ = ValidateNameAsync();
+        Closed += (_, _) => CancelPending();
+        _ = ValidateNameAsync();
     }
 }

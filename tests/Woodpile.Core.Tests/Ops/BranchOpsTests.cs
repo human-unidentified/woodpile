@@ -56,6 +56,20 @@ public sealed class BranchOpsTests
     }
 
     [Fact]
+    public async Task IsValidNameAsync_ChecksRefFormat()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        var operations = new BranchOps(repo.Runner);
+
+        Assert.True(await operations.IsValidNameAsync(repo.RepoPath, "feature/demo"));
+        Assert.False(await operations.IsValidNameAsync(repo.RepoPath, "bad..name"));
+        Assert.False(await operations.IsValidNameAsync(repo.RepoPath, "bad name"));
+        Assert.False(await operations.IsValidNameAsync(repo.RepoPath, " "));
+    }
+
+    [Fact]
     public async Task CreateBranch_InvalidName_ThrowsGitException()
     {
         using var repo = new TempRepo();

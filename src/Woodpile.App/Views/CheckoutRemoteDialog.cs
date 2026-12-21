@@ -10,7 +10,8 @@ public sealed class CheckoutRemoteDialog : DialogBase
     public CheckoutRemoteDialog(
         string remoteBranchName,
         string initialLocalBranch,
-        IReadOnlyList<string> existingLocalBranches)
+        IReadOnlyList<string> existingLocalBranches,
+        Func<string, CancellationToken, Task<bool>>? validateName = null)
         : base("Checkout remote branch", DialogSize.Small)
     {
         var remoteBranchBox = new TextBox { Text = remoteBranchName, IsReadOnly = true };
@@ -39,27 +40,121 @@ public sealed class CheckoutRemoteDialog : DialogBase
 
         var existingNames = existingLocalBranches.ToHashSet(StringComparer.Ordinal);
         Button? checkoutButton = null;
-        bool IsExisting() => existingNames.Contains(localBranchBox.Text?.Trim() ?? string.Empty);
-        void UpdateState()
+        var formValid = false;
+        CancellationTokenSource? pending = null;
+
+        void CancelPending()
         {
-            var name = localBranchBox.Text?.Trim() ?? string.Empty;
-            var exists = name.Length > 0 && existingNames.Contains(name);
+            pending?.Cancel();
+            pending?.Dispose();
+            pending = null;
+        }
+
+        bool IsExisting() => existingNames.Contains(localBranchBox.Text?.Trim() ?? string.Empty);
+
+        void ApplyValidation(string? error, string name, bool exists)
+        {
+            formValid = error is null && name.Length > 0;
+            if (error is null)
+            {
+                localBranchBox.Classes.Remove("error");
+            }
+            else
+            {
+                localBranchBox.Classes.Add("error");
+            }
+
+            SetFooterText(error, isError: error is not null);
             existingHint.IsVisible = exists;
             existingHint.Text = exists ? $"Branch '{name}' already exists. Checkout switches to it." : string.Empty;
-            trackBox.IsEnabled = !exists && name.Length > 0;
+            trackBox.IsEnabled = !exists && formValid;
             if (checkoutButton is not null)
             {
-                checkoutButton.IsEnabled = name.Length > 0;
+                checkoutButton.IsEnabled = formValid;
             }
         }
 
-        localBranchBox.TextChanged += (_, _) => UpdateState();
+        async Task ValidateNameAsync()
+        {
+            CancelPending();
+            var name = localBranchBox.Text?.Trim() ?? string.Empty;
+            if (name.Length == 0)
+            {
+                ApplyValidation("Enter a branch name.", name, exists: false);
+                return;
+            }
+
+            if (existingNames.Contains(name))
+            {
+                ApplyValidation(null, name, exists: true);
+                return;
+            }
+
+            if (validateName is not null)
+            {
+                var cts = new CancellationTokenSource();
+                pending = cts;
+                formValid = false;
+                if (checkoutButton is not null)
+                {
+                    checkoutButton.IsEnabled = false;
+                }
+
+                localBranchBox.Classes.Remove("error");
+                SetFooterText(null);
+                existingHint.IsVisible = false;
+                trackBox.IsEnabled = false;
+                try
+                {
+                    var valid = await validateName(name, cts.Token);
+                    if (cts.IsCancellationRequested || !string.Equals(name, localBranchBox.Text?.Trim(), StringComparison.Ordinal))
+                    {
+                        return;
+                    }
+
+                    ApplyValidation(valid ? null : "Branch name is not valid.", name, exists: false);
+                    return;
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (Exception)
+                {
+                    if (!cts.IsCancellationRequested)
+                    {
+                        ApplyValidation("Branch name is not valid.", name, exists: false);
+                    }
+
+                    return;
+                }
+                finally
+                {
+                    if (ReferenceEquals(pending, cts))
+                    {
+                        pending = null;
+                        cts.Dispose();
+                    }
+                }
+            }
+
+            ApplyValidation(null, name, exists: false);
+        }
+
+        localBranchBox.TextChanged += (_, _) => _ = ValidateNameAsync();
+        Closed += (_, _) => CancelPending();
         AddCancelButton("Cancel", () => Close(null));
-        checkoutButton = AddPrimaryButton("Checkout", () => Close(new CheckoutRemoteDialogResult(
-            localBranchBox.Text?.Trim() ?? string.Empty,
-            trackBox.IsChecked == true,
-            IsExisting())));
-        UpdateState();
+        checkoutButton = AddPrimaryButton("Checkout", () =>
+        {
+            if (formValid)
+            {
+                Close(new CheckoutRemoteDialogResult(
+                    localBranchBox.Text?.Trim() ?? string.Empty,
+                    trackBox.IsChecked == true,
+                    IsExisting()));
+            }
+        });
+        _ = ValidateNameAsync();
         Opened += (_, _) =>
         {
             localBranchBox.Focus();
