@@ -28,21 +28,10 @@ public abstract class DialogBase : Window
     private Control? _initialFocus;
     private bool _selectAllOnFocus;
 
-    protected DialogBase(string title, DialogSize size, string? context = null)
+    protected DialogBase(string title, DialogSizing sizing, string? context = null)
     {
         Title = title;
-        Width = (double)size;
-        if (size == DialogSize.Large)
-        {
-            CanResize = true;
-            MinWidth = 640;
-            MinHeight = 440;
-        }
-        else
-        {
-            SizeToContent = SizeToContent.Height;
-            CanResize = false;
-        }
+        ApplySizing(sizing);
 
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
@@ -83,6 +72,8 @@ public abstract class DialogBase : Window
         _footerText = new TextBlock
         {
             VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            MaxLines = 2,
             TextTrimming = TextTrimming.CharacterEllipsis,
             IsVisible = false,
             Classes = { "caption", "muted" },
@@ -130,6 +121,39 @@ public abstract class DialogBase : Window
         {
             app.FontSettingsChanged += OnFontSettingsChanged;
             Closed += (_, _) => app.FontSettingsChanged -= OnFontSettingsChanged;
+        }
+    }
+
+    private void ApplySizing(DialogSizing sizing)
+    {
+        Width = sizing.Width;
+        MinWidth = sizing.MinWidth;
+        if (sizing.MinHeight is { } minHeight)
+        {
+            MinHeight = minHeight;
+        }
+
+        CanResize = sizing.Resize != DialogResize.Fixed;
+        if (sizing.Height is { } height)
+        {
+            Height = height;
+            SizeToContent = SizeToContent.Manual;
+        }
+        else
+        {
+            SizeToContent = SizeToContent.Height;
+        }
+
+        if (sizing.Resize == DialogResize.Width)
+        {
+            MaxWidth = UiTokens.Size("WpDialogMaxWidth");
+            Resized += (_, _) =>
+            {
+                if (SizeToContent != SizeToContent.Height)
+                {
+                    SizeToContent = SizeToContent.Height;
+                }
+            };
         }
     }
 
@@ -311,6 +335,7 @@ public abstract class DialogBase : Window
     {
         _footerText.Text = text ?? string.Empty;
         _footerText.IsVisible = !string.IsNullOrEmpty(text);
+        ToolTip.SetTip(_footerText, string.IsNullOrEmpty(text) ? null : text);
         _footerText.Classes.Set("danger", isError);
         _footerLeftHost.Content = _footerText;
     }

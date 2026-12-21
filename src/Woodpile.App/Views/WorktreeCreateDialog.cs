@@ -39,7 +39,7 @@ public sealed class WorktreeCreateDialog : DialogBase
         bool defaultInitSubmodules = true,
         bool defaultOpenInVsCode = false,
         string? editorCommand = null)
-        : base("New worktree", DialogSize.Medium)
+        : base("New worktree", DialogSizing.WidthOnly(520))
     {
         _mainPath = mainPath;
         _pathTemplate = pathTemplate;
