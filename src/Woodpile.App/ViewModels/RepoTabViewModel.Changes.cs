@@ -262,6 +262,8 @@ public partial class RepoTabViewModel
         }, cancellationToken);
 
     private DiffFile? _workingDiffFile;
+    private IReadOnlyList<(int HunkIndex, int LineIndex)> _workingDiffSelectionMap = [];
+    private IReadOnlyList<int> _selectedWorkingDiffIndexes = [];
     private FileChangeItem? _workingChange;
     private IReadOnlyList<FileChangeItem> _selectedChanges = [];
     private bool _suppressSelectedChangeLoad;
@@ -442,11 +444,7 @@ public partial class RepoTabViewModel
     {
         var change = _workingChange;
         var file = _workingDiffFile;
-        var selectedGroups = WorkingDiffChangedLines
-            .Where(line => line.IsSelected)
-            .GroupBy(line => line.HunkIndex)
-            .Select(group => (HunkIndex: group.Key, LineIndexes: group.Select(line => line.LineIndex).ToHashSet()))
-            .ToList();
+        var selectedGroups = GetSelectedWorkingDiffGroups();
         return ExecuteIndexOperationAsync(async token =>
         {
             if (change is null || file is null)
@@ -471,6 +469,45 @@ public partial class RepoTabViewModel
             {
                 var patch = PatchBuilder.Build(file, group.HunkIndex, group.LineIndexes, reverse);
                 await index.ApplyPatchToIndexAsync(RepoPath, patch, reverse, onOutput, cancellationToken: token);
+            }
+
+            _reloadWorkingDiffAfterStatus = true;
+        }, cancellationToken);
+    }
+
+    public Task<string?> DiscardSelectedLinesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    {
+        var change = _workingChange;
+        var file = _workingDiffFile;
+        var selectedGroups = GetSelectedWorkingDiffGroups();
+        return ExecuteIndexOperationAsync(async token =>
+        {
+            if (change is null || file is null)
+            {
+                return;
+            }
+
+            if (!ReferenceEquals(_workingDiffFile, file))
+            {
+                SearchStatusChanged?.Invoke("Selection changed, operation skipped");
+                return;
+            }
+
+            if (change.IsStaged)
+            {
+                throw new InvalidOperationException("Select an unstaged file to discard selected lines.");
+            }
+
+            if (selectedGroups.Count == 0)
+            {
+                throw new InvalidOperationException("Select at least one changed line.");
+            }
+
+            var index = new IndexOps(Session.Runner);
+            foreach (var group in selectedGroups)
+            {
+                var patch = PatchBuilder.Build(file, group.HunkIndex, group.LineIndexes, reverse: true);
+                await index.ApplyPatchToWorktreeAsync(RepoPath, patch, reverse: true, onOutput: onOutput, cancellationToken: token);
             }
 
             _reloadWorkingDiffAfterStatus = true;
