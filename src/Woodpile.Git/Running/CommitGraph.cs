@@ -19,13 +19,20 @@ public static class CommitGraph
         var chainFile = Path.Combine(infoDir, "commit-graphs", "commit-graph-chain");
         if (File.Exists(chainFile))
         {
-            foreach (var line in File.ReadLines(chainFile))
+            try
             {
-                var hash = line.Trim();
-                if (hash.Length > 0)
+                foreach (var line in File.ReadLines(chainFile))
                 {
-                    layers.Add(Path.Combine(infoDir, "commit-graphs", $"graph-{hash}.graph"));
+                    var hash = line.Trim();
+                    if (hash.Length > 0)
+                    {
+                        layers.Add(Path.Combine(infoDir, "commit-graphs", $"graph-{hash}.graph"));
+                    }
                 }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return false;
             }
         }
         else
