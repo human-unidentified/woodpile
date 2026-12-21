@@ -1,10 +1,12 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
 using Woodpile.Core.Infra;
@@ -186,16 +188,28 @@ public sealed partial class App : Application
     private void ApplyAccentColor(Color accent)
     {
         _accentColor = accent;
-        var luminance = (0.299 * accent.R) + (0.587 * accent.G) + (0.114 * accent.B);
-        Resources[AccentBrushKey] = new SolidColorBrush(accent);
-        Resources[AccentForegroundBrushKey] = new SolidColorBrush(luminance > 140 ? Colors.Black : Colors.White);
-        Resources[AccentTextBrushKey] = new SolidColorBrush(
-            ActualThemeVariant == ThemeVariant.Dark ? MixWithWhite(accent, 0.45) : accent);
+        var dark = ActualThemeVariant == ThemeVariant.Dark;
+        var source = new Rgb(accent.R, accent.G, accent.B);
+        var fill = AccentColors.FillColor(source, dark, ThemeColors(AccentColors.FillBackgroundKeys));
+        var text = AccentColors.TextColor(source, dark, ThemeColors(AccentColors.TextBackgroundKeys));
+        Resources[AccentBrushKey] = new SolidColorBrush(ToColor(fill, accent.A));
+        Resources[AccentForegroundBrushKey] = new SolidColorBrush(ToColor(AccentColors.ForegroundOn(fill), accent.A));
+        Resources[AccentTextBrushKey] = new SolidColorBrush(ToColor(text, accent.A));
     }
 
-    private static Color MixWithWhite(Color color, double ratio) => Color.FromArgb(
-        color.A,
-        (byte)Math.Round(color.R + ((255 - color.R) * ratio)),
-        (byte)Math.Round(color.G + ((255 - color.G) * ratio)),
-        (byte)Math.Round(color.B + ((255 - color.B) * ratio)));
+    private List<Rgb> ThemeColors(IReadOnlyList<string> keys)
+    {
+        var colors = new List<Rgb>(keys.Count);
+        foreach (var key in keys)
+        {
+            if (this.TryFindResource(key, ActualThemeVariant, out var value) && value is ISolidColorBrush brush)
+            {
+                colors.Add(new Rgb(brush.Color.R, brush.Color.G, brush.Color.B));
+            }
+        }
+
+        return colors;
+    }
+
+    private static Color ToColor(Rgb rgb, byte alpha) => Color.FromArgb(alpha, rgb.R, rgb.G, rgb.B);
 }
