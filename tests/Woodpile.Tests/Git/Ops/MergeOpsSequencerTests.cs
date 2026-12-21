@@ -74,6 +74,38 @@ public sealed class MergeOpsSequencerTests
         Assert.Equal("feature", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
     }
 
+
+    [Fact]
+    public async Task CherryPickConflict_TakeOursAndContinue_ReportsEmptyCherryPickAndKeepsState()
+    {
+        using var repo = new TempRepo();
+        var tip = CreateConflictingCommit(repo, "feature");
+        var operations = new MergeOps(repo.Runner);
+        await Assert.ThrowsAsync<GitException>(() => operations.CherryPickAsync(repo.RepoPath, tip));
+        await operations.TakeOursAsync(repo.RepoPath, "file.txt");
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => operations.ContinueAsync(repo.RepoPath, RepoState.CherryPicking));
+
+        Assert.Contains("Skip", exception.Message);
+        Assert.Equal(RepoState.CherryPicking, await ReadStateAsync(repo));
+    }
+
+    [Fact]
+    public async Task CherryPickConflict_TakeOursAndSkip_DropsCherryPickAndKeepsHead()
+    {
+        using var repo = new TempRepo();
+        var tip = CreateConflictingCommit(repo, "feature");
+        var headBefore = Head(repo, "HEAD");
+        var operations = new MergeOps(repo.Runner);
+        await Assert.ThrowsAsync<GitException>(() => operations.CherryPickAsync(repo.RepoPath, tip));
+        await operations.TakeOursAsync(repo.RepoPath, "file.txt");
+
+        await operations.SkipAsync(repo.RepoPath, RepoState.CherryPicking);
+
+        Assert.Equal(RepoState.Clean, await ReadStateAsync(repo));
+        Assert.Equal(headBefore, Head(repo, "HEAD"));
+    }
     [Fact]
     public async Task TakeTheirsAsync_InMergeConflict_UsesIncomingVersionAndStagesIt()
     {

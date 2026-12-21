@@ -23,5 +23,11 @@ public partial class RepoTabViewModel
     private bool _canSkipOperation;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SkipOperationTooltip))]
+    private string _skipOperationName = "revert";
+
+    public string SkipOperationTooltip => $"Drop this {SkipOperationName} and keep the branch as it is (git {SkipOperationName} --skip)";
+
+    [ObservableProperty]
     private string _operationBannerText = string.Empty;
 }
