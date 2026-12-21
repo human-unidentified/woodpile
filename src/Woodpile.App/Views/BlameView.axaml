@@ -74,6 +74,15 @@
                            IsVisible="{Binding HasIgnoreRevs}"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="Optimize the repository to speed up blame"
+                           Classes="meta muted"
+                           IsVisible="{Binding ShowOptimizeHint}"
+                           VerticalAlignment="Center" />
+                <Button Classes="mini"
+                        Content="Optimize"
+                        Command="{Binding OptimizeCommand}"
+                        IsVisible="{Binding ShowOptimizeHint}"
+                        ToolTip.Tip="Write the commit-graph with changed-path filters. Blame uses them to skip commits" />
                 <TextBox x:Name="FindBox"
                          Classes="compact"
                          Width="220"
