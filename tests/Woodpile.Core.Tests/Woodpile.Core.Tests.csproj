@@ -18,14 +18,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Woodpile.Core\Woodpile.Core.csproj" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\CommandLogItem.cs" Link="App\CommandLogItem.cs" />
+    <!-- Builds Woodpile.exe for the rebase editor tests (AppExecutableLocator); no types are used. -->
+    <ProjectReference Include="..\..\src\Woodpile.App\Woodpile.App.csproj" ReferenceOutputAssembly="false" />
     <Compile Include="..\..\src\Woodpile.App\Controls\BlameAge.cs" Link="App\BlameAge.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\BlameLayout.cs" Link="App\BlameLayout.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\BlameCache.cs" Link="App\BlameCache.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\BlameCacheKey.cs" Link="App\BlameCacheKey.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\BlameNavigation.cs" Link="App\BlameNavigation.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\BlameResult.cs" Link="App\BlameResult.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\BlameTarget.cs" Link="App\BlameTarget.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\MonoTextMetrics.cs" Link="App\MonoTextMetrics.cs" />
     <Compile Include="..\..\src\Woodpile.App\Themes\AccentColors.cs" Link="App\AccentColors.cs" />
     <Compile Include="..\..\src\Woodpile.App\Themes\AccentPresets.cs" Link="App\AccentPresets.cs" />
