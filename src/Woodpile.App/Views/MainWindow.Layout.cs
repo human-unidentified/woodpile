@@ -104,7 +104,7 @@ public sealed partial class MainWindow
             Grid.SetColumn(DetailsBorder, 0);
             DetailsBorder.IsVisible = true;
             DetailsBorder.ZIndex = 0;
-            DetailsBorder.BorderThickness = new Thickness(0, 1, 0, 0);
+            DetailsBorder.Classes.Set("lineTop", true);
             ConfigureDetails(horizontalSplit: false);
         }
         else if (layout == "Right")
@@ -138,7 +138,7 @@ public sealed partial class MainWindow
             Grid.SetColumn(DetailsBorder, 2);
             DetailsBorder.IsVisible = true;
             DetailsBorder.ZIndex = 0;
-            DetailsBorder.BorderThickness = new Thickness(0);
+            DetailsBorder.Classes.Set("lineTop", false);
             ConfigureDetails(horizontalSplit: true);
         }
         else
@@ -162,7 +162,7 @@ public sealed partial class MainWindow
             Grid.SetColumn(DetailsBorder, 0);
             DetailsBorder.ZIndex = 1;
             DetailsBorder.IsVisible = _offDetailsOpen;
-            DetailsBorder.BorderThickness = new Thickness(0);
+            DetailsBorder.Classes.Set("lineTop", false);
             ConfigureDetails(horizontalSplit: false);
         }
 
@@ -226,7 +226,8 @@ public sealed partial class MainWindow
             };
             Grid.SetRow(FilesBorder, 0);
             Grid.SetColumn(FilesBorder, 0);
-            FilesBorder.BorderThickness = new Thickness(0, 0, 0, 1);
+            FilesBorder.Classes.Set("lineBottom", true);
+            FilesBorder.Classes.Set("lineRight", false);
             Grid.SetRow(FilesDiffSplitter, 1);
             Grid.SetColumn(FilesDiffSplitter, 0);
             FilesDiffSplitter.ResizeDirection = GridResizeDirection.Rows;
@@ -260,7 +261,8 @@ public sealed partial class MainWindow
             };
             Grid.SetRow(FilesBorder, 0);
             Grid.SetColumn(FilesBorder, 0);
-            FilesBorder.BorderThickness = new Thickness(0, 0, 1, 0);
+            FilesBorder.Classes.Set("lineRight", true);
+            FilesBorder.Classes.Set("lineBottom", false);
             Grid.SetRow(FilesDiffSplitter, 0);
             Grid.SetColumn(FilesDiffSplitter, 1);
             FilesDiffSplitter.ResizeDirection = GridResizeDirection.Columns;
