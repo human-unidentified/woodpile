@@ -1,3 +1,4 @@
+using System.Text;
 using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Ops;
@@ -22,9 +23,12 @@ public sealed class IndexOps
             return;
         }
 
-        var arguments = new List<string> { "add", "--" };
-        arguments.AddRange(paths);
-        await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
+        await _runner.RunAsync(
+            repoPath,
+            ["add", "--pathspec-from-file=-", "--pathspec-file-nul"],
+            new GitOptions { StandardInput = BuildPathspecInput(paths) },
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 
     public async Task StageAllAsync(
@@ -50,12 +54,11 @@ public sealed class IndexOps
             return;
         }
 
-        var arguments = new List<string> { "restore", "--staged", "--" };
-        arguments.AddRange(paths);
+        var input = BuildPathspecInput(paths);
         var result = await _runner.RunAsync(
             repoPath,
-            arguments,
-            new GitOptions { ThrowOnError = false },
+            ["restore", "--staged", "--pathspec-from-file=-", "--pathspec-file-nul"],
+            new GitOptions { ThrowOnError = false, StandardInput = input },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
         if (result.ExitCode == 0)
@@ -63,9 +66,12 @@ public sealed class IndexOps
             return;
         }
 
-        var fallback = new List<string> { "rm", "--cached", "-r", "--" };
-        fallback.AddRange(paths);
-        await _runner.RunAsync(repoPath, fallback, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
+        await _runner.RunAsync(
+            repoPath,
+            ["rm", "--cached", "-r", "--pathspec-from-file=-", "--pathspec-file-nul"],
+            new GitOptions { StandardInput = input },
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 
     public async Task UnstageAllAsync(
@@ -146,9 +152,12 @@ public sealed class IndexOps
             return;
         }
 
-        var arguments = new List<string> { "restore", "--worktree", "--" };
-        arguments.AddRange(paths);
-        await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
+        await _runner.RunAsync(
+            repoPath,
+            ["restore", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
+            new GitOptions { StandardInput = BuildPathspecInput(paths) },
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 
     public async Task RestoreAllWorktreeAsync(
@@ -161,5 +170,16 @@ public sealed class IndexOps
             ["restore", "--staged", "--worktree", "--", "."],
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    private static string BuildPathspecInput(IReadOnlyList<string> paths)
+    {
+        var builder = new StringBuilder();
+        foreach (var path in paths)
+        {
+            builder.Append(path).Append('\0');
+        }
+
+        return builder.ToString();
     }
 }
