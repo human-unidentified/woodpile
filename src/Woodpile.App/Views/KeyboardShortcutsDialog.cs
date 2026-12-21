@@ -43,6 +43,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
         {
             ($"{modifier}+1 / {modifier}+2 / {modifier}+3", "Layout: Bottom / Right / Off"),
             ($"{modifier}+B", "Toggle sidebar pin and auto-hide"),
+            ($"{modifier}+Shift+G / {modifier}+Shift+H", "Show Changes / History"),
             ("Esc", "Clear search, close blame or details, or dismiss overlay"),
         };
 

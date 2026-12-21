@@ -95,6 +95,13 @@ public partial class RepoTabViewModel
 
     public bool IsIdentityMissing => CommitIdentity is { IsComplete: false };
 
+    public void ShowWorkspace(bool changes)
+    {
+        CloseBlame();
+        CloseFileHistory();
+        IsChangesView = changes;
+    }
+
     partial void OnIsChangesViewChanged(bool value)
     {
         if (value)
