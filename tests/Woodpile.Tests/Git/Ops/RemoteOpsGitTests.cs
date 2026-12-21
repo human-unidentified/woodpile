@@ -1,0 +1,157 @@
+using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
+using Woodpile.Tests.Fixtures;
+using static Woodpile.Tests.Git.Ops.RemoteTestHelpers;
+
+namespace Woodpile.Tests.Git.Ops;
+
+[Trait("Category", "Integration")]
+public sealed class RemoteOpsGitTests
+{
+    [Fact]
+    public async Task FastForwardAsync_UpdatesNonCurrentBranchWithoutCheckout()
+    {
+        using var repo = new TempRepo();
+        var barePath = CreateBareRemote(repo);
+        try
+        {
+            repo.WriteFile("file.txt", "base");
+            repo.Commit("Base commit");
+            repo.Run("remote", "add", "origin", barePath);
+            repo.Run("push", "--quiet", "origin", "main");
+            repo.Branch("feature");
+            repo.Checkout("feature");
+            repo.WriteFile("feature.txt", "remote");
+            repo.Commit("Remote feature change");
+            repo.Run("push", "--quiet", "origin", "feature");
+            var remoteSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+            repo.Run("reset", "--hard", "HEAD~1");
+            repo.Checkout("main");
+
+            await new RemoteOps(repo.Runner).FastForwardAsync(repo.RepoPath, "origin", "feature", "feature");
+
+            Assert.Equal(remoteSha, repo.Run("rev-parse", "feature").StandardOutput.Trim());
+            Assert.Equal("main", repo.Run("rev-parse", "--abbrev-ref", "HEAD").StandardOutput.Trim());
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+
+    [Fact]
+    public async Task FastForwardAsync_WhenNotFastForward_ThrowsGitException()
+    {
+        using var repo = new TempRepo();
+        var barePath = CreateBareRemote(repo);
+        try
+        {
+            repo.WriteFile("file.txt", "base");
+            repo.Commit("Base commit");
+            repo.Run("remote", "add", "origin", barePath);
+            repo.Run("push", "--quiet", "origin", "main");
+            repo.Branch("feature");
+            repo.Checkout("feature");
+            repo.WriteFile("feature.txt", "remote");
+            repo.Commit("Remote feature change");
+            repo.Run("push", "--quiet", "origin", "feature");
+            repo.Run("reset", "--hard", "HEAD~1");
+            repo.WriteFile("local.txt", "local");
+            repo.Commit("Local feature change");
+            repo.Checkout("main");
+
+            await Assert.ThrowsAsync<GitException>(() =>
+                new RemoteOps(repo.Runner).FastForwardAsync(repo.RepoPath, "origin", "feature", "feature"));
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+
+    [Fact]
+    public async Task ReadRemoteUrlAsync_ReadsOriginOrFirstRemote()
+    {
+        using var repo = new TempRepo();
+        repo.Run("remote", "add", "origin", "https://example.com/team/repo.git");
+        var operations = new RemoteOps(repo.Runner);
+
+        var url = await operations.ReadRemoteUrlAsync(repo.RepoPath);
+
+        Assert.Equal("https://example.com/team/repo.git", url);
+    }
+
+    [Fact]
+    public async Task ReadRemoteUrlAsync_NoRemotes_ReturnsNull()
+    {
+        using var repo = new TempRepo();
+        var operations = new RemoteOps(repo.Runner);
+
+        var url = await operations.ReadRemoteUrlAsync(repo.RepoPath);
+
+        Assert.Null(url);
+    }
+
+    [Fact]
+    public async Task MergeAsync_MergesRemoteTrackingBranch()
+    {
+        using var repo = new TempRepo();
+        var barePath = CreateBareRemote(repo);
+        try
+        {
+            repo.WriteFile("file.txt", "base");
+            repo.Commit("Base commit");
+            repo.Run("remote", "add", "origin", barePath);
+            repo.Run("push", "--quiet", "origin", "main");
+            repo.Branch("feature");
+            repo.Checkout("feature");
+            repo.WriteFile("feature.txt", "feature");
+            repo.Commit("Feature commit");
+            repo.Run("push", "--quiet", "origin", "feature");
+            var featureSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+            repo.Checkout("main");
+            repo.Run("branch", "-D", "feature");
+            repo.Run("fetch", "--quiet", "origin");
+
+            var result = await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "origin/feature");
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal("main", repo.Run("rev-parse", "--abbrev-ref", "HEAD").StandardOutput.Trim());
+            Assert.Equal(featureSha, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FetchWithOptionsAsync_Prune_RemovesRemoteTrackingRefOfDeletedBranch(bool prune)
+    {
+        using var repo = new TempRepo();
+        using var other = new TempRepo();
+        var barePath = CreateBareRemote(repo);
+        try
+        {
+            SeedRemote(repo, other, barePath);
+            other.Branch("topic");
+            other.Run("push", "--quiet", "origin", "topic");
+            repo.Run("fetch", "--quiet", "origin");
+            Assert.Equal(0, repo.Run("rev-parse", "--verify", "--quiet", "refs/remotes/origin/topic").ExitCode);
+            other.Run("push", "--quiet", "origin", "--delete", "topic");
+
+            await new RemoteOps(repo.Runner).FetchWithOptionsAsync(
+                repo.RepoPath,
+                new FetchOptions(Prune: prune, Tags: false, RemoteName: "origin", AllRemotes: false));
+
+            var trackingRefs = repo.Run("for-each-ref", "--format=%(refname)", "refs/remotes/origin/topic").StandardOutput;
+            Assert.Equal(!prune, trackingRefs.Contains("refs/remotes/origin/topic", StringComparison.Ordinal));
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+}

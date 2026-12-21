@@ -2,6 +2,7 @@ using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Fixtures;
 
+[Trait("Category", "Integration")]
 public sealed class TempRepoTests
 {
     [Fact]
