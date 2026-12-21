@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 
 namespace Woodpile.App.Views;
 
@@ -17,7 +18,7 @@ public enum DialogButtonKind
 
 public abstract class DialogBase : Window
 {
-    protected static FontFamily Mono { get; } = new("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono");
+    protected static FontFamily Mono => UiTokens.MonoFontFamily;
 
     private readonly ContentControl _bodyHost;
     private readonly StackPanel _buttonRow;
@@ -50,6 +51,7 @@ public abstract class DialogBase : Window
         Background = ResourceBrush("WpCardBrush");
         ActualThemeVariantChanged += (_, _) => Background = ResourceBrush("WpCardBrush");
         ApplyFontFromResources();
+        this.Bind(FontSizeProperty, this.GetResourceObservable("UiFont14"));
 
         var root = new Grid
         {
@@ -59,14 +61,13 @@ public abstract class DialogBase : Window
         var bodyRoot = new Grid
         {
             RowDefinitions = new RowDefinitions("Auto,*"),
-            Margin = new Thickness(24),
+            Margin = UiTokens.Thickness("WpDialogPadding"),
         };
         _contextBlock = new TextBlock
         {
-            FontSize = ResourceDouble("UiFont12", 12),
-            Foreground = ResourceBrush("WpMutedBrush"),
             TextWrapping = TextWrapping.Wrap,
             IsVisible = false,
+            Classes = { "caption", "muted" },
         };
         bodyRoot.Children.Add(_contextBlock);
 
@@ -82,10 +83,9 @@ public abstract class DialogBase : Window
         _footerText = new TextBlock
         {
             VerticalAlignment = VerticalAlignment.Center,
-            FontSize = ResourceDouble("UiFont12", 12),
-            Foreground = ResourceBrush("WpMutedBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             IsVisible = false,
+            Classes = { "caption", "muted" },
         };
         _footerLeftHost = new ContentControl
         {
@@ -93,7 +93,7 @@ public abstract class DialogBase : Window
             HorizontalContentAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 12, 0),
+            Margin = new Thickness(0, 0, UiTokens.Space(12), 0),
             Content = _footerText,
         };
         _buttonRow = new StackPanel
@@ -101,7 +101,7 @@ public abstract class DialogBase : Window
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-            Spacing = 8,
+            Spacing = UiTokens.Space(8),
         };
         var footerGrid = new Grid
         {
@@ -113,10 +113,9 @@ public abstract class DialogBase : Window
         var footer = new Border
         {
             Background = ResourceBrush("WpPaneBrush"),
-            BorderBrush = ResourceBrush("WpBorderBrush"),
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(24, 16),
+            Padding = UiTokens.Thickness("WpDialogFooterPadding"),
             Child = footerGrid,
+            Classes = { "lineTop" },
         };
         Grid.SetRow(footer, 1);
         root.Children.Add(footer);
@@ -137,8 +136,6 @@ public abstract class DialogBase : Window
     private void OnFontSettingsChanged()
     {
         ApplyFontFromResources();
-        _contextBlock.FontSize = ResourceDouble("UiFont12", 12);
-        _footerText.FontSize = ResourceDouble("UiFont12", 12);
     }
 
     protected override void OnOpened(EventArgs e)
@@ -185,7 +182,7 @@ public abstract class DialogBase : Window
     {
         _contextBlock.Inlines = BuildNameInlines(prefix, objectName, suffix, mono);
         _contextBlock.IsVisible = true;
-        _bodyHost.Margin = new Thickness(0, 24, 0, 0);
+        _bodyHost.Margin = new Thickness(0, UiTokens.Space(24), 0, 0);
     }
 
     protected TextBlock Caption(string prefix, string objectName, string? suffix = null, bool mono = false)
@@ -203,29 +200,19 @@ public abstract class DialogBase : Window
         var trimmedPrefix = prefix.TrimEnd();
         if (trimmedPrefix.Length > 0)
         {
-            inlines.Add(new Run($"{trimmedPrefix} ")
-            {
-                Foreground = ResourceBrush("WpMutedBrush"),
-            });
+            inlines.Add(new Run($"{trimmedPrefix} ") { Classes = { "muted" } });
         }
 
-        var name = new Run(objectName)
-        {
-            Foreground = ResourceBrush("WpTextBrush"),
-            FontWeight = FontWeight.SemiBold,
-        };
+        var name = new Run(objectName) { Classes = { "strong" } };
         if (mono)
         {
-            name.FontFamily = Mono;
+            name.Classes.Add("mono");
         }
 
         inlines.Add(name);
         if (!string.IsNullOrEmpty(suffix))
         {
-            inlines.Add(new Run(suffix)
-            {
-                Foreground = ResourceBrush("WpMutedBrush"),
-            });
+            inlines.Add(new Run(suffix) { Classes = { "muted" } });
         }
 
         return inlines;
@@ -235,23 +222,20 @@ public abstract class DialogBase : Window
     {
         _contextBlock.Inlines = new InlineCollection
         {
-            new Run(text)
-            {
-                Foreground = ResourceBrush("WpMutedBrush"),
-            },
+            new Run(text) { Classes = { "muted" } },
         };
         _contextBlock.IsVisible = true;
-        _bodyHost.Margin = new Thickness(0, 24, 0, 0);
+        _bodyHost.Margin = new Thickness(0, UiTokens.Space(24), 0, 0);
     }
 
-    protected StackPanel Form() => new() { Spacing = 16 };
+    protected StackPanel Form() => new() { Classes = { "form" } };
 
     protected void AddRow(StackPanel form, string label, Control control, string? hint = null) =>
         form.Children.Add(Labeled(label, control, hint));
 
     protected StackPanel Labeled(string label, Control control, string? hint = null)
     {
-        var row = new StackPanel { Spacing = 8 };
+        var row = new StackPanel { Classes = { "field" } };
         if (label.Length > 0)
         {
             row.Children.Add(new TextBlock
@@ -273,14 +257,19 @@ public abstract class DialogBase : Window
     protected TextBlock Hint(string text) => new()
     {
         Text = text,
-        FontSize = ResourceDouble("UiFont12", 12),
-        Foreground = ResourceBrush("WpMutedBrush"),
         TextWrapping = TextWrapping.Wrap,
+        Classes = { "caption", "muted" },
+    };
+
+    protected static StackPanel Below(Control field, Control caption) => new()
+    {
+        Spacing = UiTokens.Space(4),
+        Children = { field, caption },
     };
 
     protected CheckBox Option(string label, string? hint, bool isChecked, string tooltip, string? code = null)
     {
-        var content = new StackPanel { Spacing = 2 };
+        var content = new StackPanel { Spacing = UiTokens.Space(2) };
         var labelBlock = new TextBlock
         {
             Text = label,
@@ -291,11 +280,7 @@ public abstract class DialogBase : Window
             labelBlock.Inlines = new InlineCollection
             {
                 new Run($"{label} "),
-                new Run(code)
-                {
-                    FontFamily = Mono,
-                    FontSize = ResourceDouble("UiFont12", 12),
-                },
+                new Run(code) { Classes = { "mono", "caption" } },
             };
         }
 
@@ -317,7 +302,7 @@ public abstract class DialogBase : Window
 
     protected StackPanel Options(params Control[] items)
     {
-        var panel = new StackPanel { Spacing = 12 };
+        var panel = new StackPanel { Classes = { "options" } };
         panel.Children.AddRange(items);
         return panel;
     }
@@ -326,17 +311,14 @@ public abstract class DialogBase : Window
     {
         _footerText.Text = text ?? string.Empty;
         _footerText.IsVisible = !string.IsNullOrEmpty(text);
-        _footerText.Foreground = ResourceBrush(isError ? "WpDangerBrush" : "WpMutedBrush");
+        _footerText.Classes.Set("danger", isError);
         _footerLeftHost.Content = _footerText;
     }
 
     protected Border Box(Control child) => new()
     {
-        BorderBrush = ResourceBrush("WpBorderBrush"),
-        BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(6),
-        Padding = new Thickness(10, 12),
         Child = child,
+        Classes = { "card" },
     };
 
     protected Control Segmented(
@@ -349,7 +331,7 @@ public abstract class DialogBase : Window
         var panel = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 2,
+            Spacing = UiTokens.Space(2),
         };
         var buttons = new List<(string Item, ToggleButton Button)>();
         foreach (var item in items)
@@ -478,12 +460,7 @@ public abstract class DialogBase : Window
         return Brushes.Transparent;
     }
 
-    protected static Thickness ScrollGutter =>
-        Application.Current is { } app
-        && app.TryFindResource("WpScrollBarGutter", app.ActualThemeVariant, out var value)
-        && value is Thickness gutter
-            ? gutter
-            : new Thickness(0, 0, 12, 0);
+    protected static Thickness ScrollGutter => UiTokens.Thickness("WpScrollBarGutter");
 
     protected static double ResourceDouble(string key, double fallback) =>
         Application.Current is { } app
@@ -513,6 +490,5 @@ public abstract class DialogBase : Window
 
         FontStyle = FontStyle.Normal;
         FontStretch = FontStretch.Normal;
-        FontSize = ResourceDouble("UiFont14", 14);
     }
 }

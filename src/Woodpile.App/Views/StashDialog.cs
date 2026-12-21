@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Woodpile.App.Themes;
 
 namespace Woodpile.App.Views;
 
@@ -18,7 +19,7 @@ public sealed class StashDialog : DialogBase
         AddRow(form, "Message", messageBox, "Optional message stored with the stash (git stash push -m <message>).");
         SetBody(new StackPanel
         {
-            Spacing = 24,
+            Spacing = UiTokens.Space(24),
             Children = { form, Options(untrackedBox) },
         });
         AddCancelButton("Cancel", () => Close(null));
