@@ -23,3 +23,36 @@ jobs:
 
       - name: Test
         run: dotnet test tests/Woodpile.Core.Tests/Woodpile.Core.Tests.csproj -c Release --nologo
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Native AOT prerequisites
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+      - name: Test
+        run: dotnet test tests/Woodpile.Core.Tests/Woodpile.Core.Tests.csproj -c Release --nologo
+
+      # The build and upload run even when a test fails, so the artifact stays available.
+      - name: Publish Native AOT (linux-x64)
+        if: ${{ !cancelled() }}
+        run: ./build-linux.sh
+
+      - name: Pack tar.gz
+        if: ${{ !cancelled() }}
+        run: tar -czf woodpile-linux-x64.tar.gz -C output/linux-x64 .
+
+      - name: Upload artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: woodpile-linux-x64
+          path: woodpile-linux-x64.tar.gz
+          if-no-files-found: error
