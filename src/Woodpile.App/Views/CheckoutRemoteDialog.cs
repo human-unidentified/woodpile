@@ -13,7 +13,7 @@ public sealed class CheckoutRemoteDialog : DialogBase
         string initialLocalBranch,
         IReadOnlyList<string> existingLocalBranches,
         Func<string, CancellationToken, Task<bool>>? validateName = null)
-        : base("Checkout remote branch", DialogSize.Small)
+        : base("Checkout remote branch", DialogSizing.WidthOnly(520))
     {
         var remoteBranchBox = new TextBox { Text = remoteBranchName, IsReadOnly = true };
         var localBranchBox = new TextBox { Text = initialLocalBranch, PlaceholderText = "Local branch name" };
