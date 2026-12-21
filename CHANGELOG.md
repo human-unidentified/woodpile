@@ -21,6 +21,7 @@
 - Double-clicking or pressing Enter on a remote branch opens a Checkout dialog with a local branch name and a `Track remote branch` option; an existing local branch is checked out directly.
 
 ### Fixed
+- Button labels are centered in all buttons, including dialog action buttons and wide buttons.
 - Branch and tag dialogs now check names with Git before closing, reject names with spaces or `..` and names that already exist, show a footer error, and keep Create disabled so no raw Git error reaches the progress sheet.
 - Settings no longer silently replaces invalid auto-fetch minutes, active threshold, or accent values; invalid fields show a red border and a footer error, and the last valid value stays in use.
 - Tag creation from the toolbar always targets `HEAD` and the dialog names the target; reset asks before moving a pushed branch, lists files lost by a hard reset, and notes a locked worktree when deleting it; failed commands such as Push show a `failed` title; lock, unlock and worktree removal close the progress sheet on success; comparison and stash previews drop raw `---`/`+++` headers; the history scrollbar no longer covers the SHA column; the dark-theme search box keeps its theme background on focus; and Discard is disabled with `Nothing to discard` when there are no changes.
