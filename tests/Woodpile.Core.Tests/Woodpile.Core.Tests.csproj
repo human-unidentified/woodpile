@@ -27,6 +27,9 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\BlameResult.cs" Link="App\BlameResult.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\BlameTarget.cs" Link="App\BlameTarget.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\MonoTextMetrics.cs" Link="App\MonoTextMetrics.cs" />
+    <Compile Include="..\..\src\Woodpile.App\Themes\AccentColors.cs" Link="App\AccentColors.cs" />
+    <Compile Include="..\..\src\Woodpile.App\Themes\AccentPresets.cs" Link="App\AccentPresets.cs" />
+    <Compile Include="..\..\src\Woodpile.App\Themes\Rgb.cs" Link="App\Rgb.cs" />
   </ItemGroup>
 
   <ItemGroup>
