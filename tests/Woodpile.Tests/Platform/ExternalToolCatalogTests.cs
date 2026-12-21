@@ -29,6 +29,12 @@ public sealed class ExternalToolCatalogTests
     [Fact]
     public void Resolve_KnownToolInKnownFolder_UsesItsArguments()
     {
+        // Known folders are Windows paths with backslashes.
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
         var environment = new FakeEnvironment(programFiles: @"C:\PF");
         var files = new FakeFiles(@"C:\PF\KDiff3\kdiff3.exe");
 
@@ -42,6 +48,11 @@ public sealed class ExternalToolCatalogTests
     [Fact]
     public void Resolve_KnownToolOnPath_FindsCmdFileOnWindows()
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
         var environment = new FakeEnvironment(path: [@"C:\Tools"]);
         var files = new FakeFiles(@"C:\Tools\code.cmd");
 
@@ -62,27 +73,27 @@ public sealed class ExternalToolCatalogTests
     [Fact]
     public void Resolve_ConfiguredPath_OverridesTheSearch()
     {
-        var files = new FakeFiles(@"D:\My\diff.exe");
+        var files = new FakeFiles(Rooted("My", "diff.exe"));
 
-        var tool = ExternalToolCatalog.Resolve(new ExternalToolChoice("winmerge", @"D:\My\diff.exe", string.Empty), ExternalToolKind.Diff, new FakeEnvironment(), files, out _);
+        var tool = ExternalToolCatalog.Resolve(new ExternalToolChoice("winmerge", Rooted("My", "diff.exe"), string.Empty), ExternalToolKind.Diff, new FakeEnvironment(), files, out _);
 
-        Assert.Equal(@"D:\My\diff.exe", tool?.Program);
+        Assert.Equal(Rooted("My", "diff.exe"), tool?.Program);
     }
 
     [Fact]
     public void Resolve_ConfiguredPathMissing_ReturnsNullWithPath()
     {
-        var tool = ExternalToolCatalog.Resolve(new ExternalToolChoice("winmerge", @"D:\No\diff.exe", string.Empty), ExternalToolKind.Diff, new FakeEnvironment(), new FakeFiles(), out var error);
+        var tool = ExternalToolCatalog.Resolve(new ExternalToolChoice("winmerge", Rooted("No", "diff.exe"), string.Empty), ExternalToolKind.Diff, new FakeEnvironment(), new FakeFiles(), out var error);
 
         Assert.Null(tool);
-        Assert.Contains(@"D:\No\diff.exe", error);
+        Assert.Contains(Rooted("No", "diff.exe"), error);
     }
 
     [Fact]
     public void Resolve_CustomToolWithoutArguments_UsesDefaultsForTheKind()
     {
-        var files = new FakeFiles(@"D:\My\tool.exe");
-        var choice = new ExternalToolChoice(ExternalToolCatalog.CustomId, @"D:\My\tool.exe", string.Empty);
+        var files = new FakeFiles(Rooted("My", "tool.exe"));
+        var choice = new ExternalToolChoice(ExternalToolCatalog.CustomId, Rooted("My", "tool.exe"), string.Empty);
 
         var diff = ExternalToolCatalog.Resolve(choice, ExternalToolKind.Diff, new FakeEnvironment(), files, out _);
         var merge = ExternalToolCatalog.Resolve(choice, ExternalToolKind.Merge, new FakeEnvironment(), files, out _);
@@ -99,6 +110,9 @@ public sealed class ExternalToolCatalogTests
         Assert.Null(ExternalToolCatalog.Resolve(choice, ExternalToolKind.Diff, new FakeEnvironment(), new FakeFiles(), out var error));
         Assert.Contains("path", error);
     }
+
+    private static string Rooted(params string[] parts) =>
+        Path.Combine([OperatingSystem.IsWindows() ? @"D:\" : "/", .. parts]);
 
     private sealed class FakeFiles(params string[] existing) : IFileSystem
     {
