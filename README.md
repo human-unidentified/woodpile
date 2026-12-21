@@ -87,7 +87,8 @@ Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download), Git, and for
 dotnet build Woodpile.sln                   # warnings are errors
 dotnet test Woodpile.sln
 dotnet run --project src/Woodpile.App       # debug run
-.\build.cmd                                 # Native AOT, win-x64, into .\output
+.\build.cmd                                 # Native AOT, win-x64, into .\output\win-x64
+.\build.cmd win-arm64                       # needs the C++ ARM64 build tools
 ```
 
 ### Build on Linux

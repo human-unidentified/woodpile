@@ -9,6 +9,7 @@
 
 # Build results
 output/
+publish/
 [Dd]ebug/
 [Dd]ebugPublic/
 [Rr]elease/
@@ -50,6 +51,7 @@ CodeCoverage/
 
 # MSTest test Results
 [Tt]est[Rr]esult*/
+*.trx
 [Bb]uild[Ll]og.*
 
 # NUnit
