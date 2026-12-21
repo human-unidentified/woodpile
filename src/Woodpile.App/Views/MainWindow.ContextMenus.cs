@@ -243,6 +243,7 @@ public sealed partial class MainWindow
         var fullPath = ToRepoFullPath(tab, path);
         AddAction("File history", () => tab.OpenFileHistoryAsync(path));
         AddBlameMenuItem(flyout, tab, change, commitFile, comparison);
+        AddExternalDiffMenuItem(flyout, tab, change, commitFile);
         var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
         AddAction(openEditorLabel, () => RunShellActionAsync(openEditorLabel, () => _platformShell.OpenInEditor(viewModel.EditorCommand, fullPath)));
         if (!comparison)
@@ -264,6 +265,29 @@ public sealed partial class MainWindow
         }
 
         flyout.ShowAt(anchor, showAtPointer: true);
+    }
+
+    private void AddExternalDiffMenuItem(
+        MenuFlyout flyout,
+        RepoTabViewModel tab,
+        FileChangeItem? change,
+        CommitFileItem? commitFile)
+    {
+        var request = change is not null
+            ? RepoTabViewModel.ExternalDiffRequestFor(change)
+            : commitFile is not null ? tab.ExternalDiffRequestFor(commitFile) : null;
+        var menuItem = new MenuItem
+        {
+            Header = "External diff",
+            InputGesture = new KeyGesture(Key.D, Shortcuts.PlatformModifier),
+            IsEnabled = request is not null,
+        };
+        if (request is not null)
+        {
+            menuItem.Click += async (_, _) => await RunUiAsync(() => OpenExternalDiffAsync(tab, request), "External diff");
+        }
+
+        flyout.Items.Add(menuItem);
     }
 
     private async void OnBranchContextRequested(object? sender, ContextRequestedEventArgs e)

@@ -46,6 +46,7 @@ Not there yet: interactive rebase, syntax highlighting in diff, Git LFS UI.
 | `Ctrl+F` | Search history |
 | `Ctrl+Shift+B` | Switch or create a branch |
 | `Ctrl+Shift+A` | Blame the selected file |
+| `Ctrl+D` | Open the selected file in the external diff tool (set it in **Settings → External tools**) |
 | `Ctrl+Enter` | Commit |
 | `Space` | Stage or unstage the selected changes |
 | `Delete` | Discard or delete the selected change |

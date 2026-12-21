@@ -93,6 +93,17 @@ public sealed partial class MainWindow
                     return;
                 }
 
+                if (e.Key == Key.D && !hasShift && !hasAlt)
+                {
+                    e.Handled = true;
+                    if (viewModel.ActiveTab is { } diffTab)
+                    {
+                        await OpenExternalDiffForSelectionAsync(diffTab);
+                    }
+
+                    return;
+                }
+
                 if (e.Key == Key.F && !hasShift && !hasAlt)
                 {
                     if (viewModel.ActiveTab is { IsBlameView: true })
