@@ -234,6 +234,7 @@ public sealed class PullDialog : DialogBase
             IsChecked = isChecked,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
+            Classes = { "opt" },
         }, tooltip);
     }
 }

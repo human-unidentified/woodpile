@@ -71,6 +71,7 @@ public sealed class FetchDialog : DialogBase
             IsChecked = isChecked,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
+            Classes = { "opt" },
         }, tooltip);
     }
 }

@@ -21,8 +21,8 @@ public sealed class WorktreeCreateDialog : DialogBase
     private readonly TextBox _taskBox;
     private readonly CheckBox _initSubmodulesBox;
     private readonly CheckBox _openVsCodeBox;
-    private readonly Grid _newBranchForm;
-    private readonly Grid _existingBranchForm;
+    private readonly StackPanel _newBranchForm;
+    private readonly StackPanel _existingBranchForm;
     private readonly Button _createButton;
     private readonly IReadOnlyDictionary<string, string> _basePoints;
     private bool _existingMode;
