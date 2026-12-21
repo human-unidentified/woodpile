@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Woodpile.Core.Git;
 using Woodpile.Core.Model;
 
@@ -335,6 +336,83 @@ public sealed class DiffParser
         return path;
     }
 
+    // Returns the index of the space between the old and the new path in "diff --git" arguments.
+    private static int FindPathSeparator(string rest)
+    {
+        if (rest.StartsWith('"'))
+        {
+            var closing = FindClosingQuote(rest);
+            return closing >= 0 && closing + 1 < rest.Length && rest[closing + 1] == ' ' ? closing + 1 : -1;
+        }
+
+        var quotedSecond = rest.IndexOf(" \"b/", StringComparison.Ordinal);
+        return quotedSecond >= 0 ? quotedSecond : rest.IndexOf(" b/", StringComparison.Ordinal);
+    }
+
+    private static int FindClosingQuote(string text)
+    {
+        for (var i = 1; i < text.Length; i++)
+        {
+            if (text[i] == '\\')
+            {
+                i++;
+            }
+            else if (text[i] == '"')
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    // Git writes a path with a double quote, a backslash or a control character as a C-style quoted string.
+    private static string UnquotePath(string path)
+    {
+        if (path.Length < 2 || path[0] != '"' || path[^1] != '"')
+        {
+            return path;
+        }
+
+        var raw = Encoding.UTF8.GetBytes(path[1..^1]);
+        var bytes = new List<byte>(raw.Length);
+        for (var i = 0; i < raw.Length; i++)
+        {
+            if (raw[i] != '\\' || i + 1 >= raw.Length)
+            {
+                bytes.Add(raw[i]);
+                continue;
+            }
+
+            var escaped = raw[++i];
+            if (escaped is >= (byte)'0' and <= (byte)'7')
+            {
+                var value = escaped - '0';
+                for (var digits = 1; digits < 3 && i + 1 < raw.Length && raw[i + 1] is >= (byte)'0' and <= (byte)'7'; digits++)
+                {
+                    value = (value * 8) + (raw[++i] - '0');
+                }
+
+                bytes.Add((byte)value);
+                continue;
+            }
+
+            bytes.Add(escaped switch
+            {
+                (byte)'a' => 7,
+                (byte)'b' => 8,
+                (byte)'t' => 9,
+                (byte)'n' => 10,
+                (byte)'v' => 11,
+                (byte)'f' => 12,
+                (byte)'r' => 13,
+                _ => escaped,
+            });
+        }
+
+        return Encoding.UTF8.GetString(bytes.ToArray());
+    }
+
     private sealed class FileBuilder
     {
         private readonly List<DiffHunk> _hunks = new();
@@ -350,11 +428,11 @@ public sealed class DiffParser
         public FileBuilder(string diffLine)
         {
             var rest = diffLine["diff --git ".Length..];
-            var marker = rest.IndexOf(" b/", StringComparison.Ordinal);
+            var marker = FindPathSeparator(rest);
             if (marker >= 0)
             {
-                OldPath = StripPrefix(rest[..marker], 'a');
-                NewPath = StripPrefix(rest[(marker + 1)..], 'b');
+                OldPath = StripPrefix(UnquotePath(rest[..marker]), 'a');
+                NewPath = StripPrefix(UnquotePath(rest[(marker + 1)..]), 'b');
             }
             else
             {
@@ -381,17 +459,17 @@ public sealed class DiffParser
             }
             else if (line.StartsWith("rename from ", StringComparison.Ordinal))
             {
-                OldPath = line["rename from ".Length..];
+                OldPath = UnquotePath(line["rename from ".Length..]);
                 _isRenamed = true;
             }
             else if (line.StartsWith("rename to ", StringComparison.Ordinal))
             {
-                NewPath = line["rename to ".Length..];
+                NewPath = UnquotePath(line["rename to ".Length..]);
                 _isRenamed = true;
             }
             else if (line.StartsWith("--- ", StringComparison.Ordinal))
             {
-                var path = line[4..].TrimEnd('\t');
+                var path = UnquotePath(line[4..].TrimEnd('\t'));
                 if (path == "/dev/null")
                 {
                     _isNewFile = true;
@@ -404,7 +482,7 @@ public sealed class DiffParser
             }
             else if (line.StartsWith("+++ ", StringComparison.Ordinal))
             {
-                var path = line[4..].TrimEnd('\t');
+                var path = UnquotePath(line[4..].TrimEnd('\t'));
                 if (path == "/dev/null")
                 {
                     _isDeletedFile = true;

@@ -21,6 +21,10 @@ public sealed class RemoteOpsUrlTests
     [InlineData("https://gitlab.com/group/repo", "https://gitlab.com/group/repo")]
     [InlineData("git@gitlab.com:group/repo.git", "https://gitlab.com/group/repo")]
     [InlineData("git@gitlab.com:group/repo", "https://gitlab.com/group/repo")]
+    [InlineData("https://example.com/team/repo/", "https://example.com/team/repo")]
+    [InlineData("https://user:token@example.com/team/repo.git", "https://example.com/team/repo")]
+    [InlineData("http://user:secret@example.com/team/repo", "http://example.com/team/repo")]
+    [InlineData("ssh://git@example.com/team/repo.git", "https://example.com/team/repo")]
     public void ToWebUrl_ConvertsRemoteUrls(string input, string expected)
     {
         Assert.Equal(expected, RemoteOps.ToWebUrl(input));

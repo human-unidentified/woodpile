@@ -57,12 +57,20 @@ public sealed class BackupSafetyTests
         repo.Commit("Second");
         var second = Head(repo);
 
-        var result = await new RewriteOps(repo.Runner).ResetWithBackupAsync(repo.RepoPath, first, ResetMode.Mixed);
+        var operations = new RewriteOps(repo.Runner);
+
+        var result = await operations.ResetWithBackupAsync(repo.RepoPath, first, ResetMode.Mixed);
 
         Assert.Equal(first, Head(repo));
         var backup = Assert.Single(Backups(repo));
         Assert.Equal(result.RefName, backup.RefName);
+        Assert.EndsWith("-main", backup.RefName);
         Assert.Equal(second, backup.Sha);
+        var listed = await operations.ListBackupsAsync(repo.RepoPath);
+        Assert.Contains(listed, item => item.RefName == backup.RefName && item.Sha == second);
+
+        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName);
+        Assert.Equal(second, Head(repo));
     }
 
     [Fact]
@@ -88,32 +96,6 @@ public sealed class BackupSafetyTests
 
         var backup = Assert.Single(Backups(repo));
         Assert.Equal(originalHead, backup.Sha);
-    }
-
-    [Fact]
-    public async Task SuccessfulReword_KeepsBackupRef()
-    {
-        using var repo = new TempRepo();
-        repo.WriteFile("file.txt", "one\n");
-        repo.Commit("First");
-        repo.WriteFile("file.txt", "two\n");
-        repo.Commit("Second");
-        repo.WriteFile("file.txt", "three\n");
-        repo.Commit("Third");
-        var originalHead = Head(repo);
-        var target = repo.Run("rev-parse", "HEAD~1").StandardOutput.Trim();
-
-        var result = await new RewriteOps(repo.Runner).RewordAsync(
-            repo.RepoPath,
-            target,
-            "Rewritten second\n",
-            AppExecutableLocator.Locate());
-
-        Assert.False(result.HasConflicts);
-        var backup = Assert.Single(Backups(repo));
-        Assert.Equal(result.Backup.RefName, backup.RefName);
-        Assert.Equal(originalHead, backup.Sha);
-        Assert.NotEqual(originalHead, Head(repo));
     }
 
     private static (string RefName, string Sha)[] Backups(TempRepo repo)

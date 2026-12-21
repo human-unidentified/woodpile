@@ -63,7 +63,7 @@ public sealed class RewriteBackupTests
     }
 
     private static string ReadText(TempRepo repo, string relativePath) =>
-        File.ReadAllText(Path.Combine(repo.RepoPath, relativePath)).Replace("\r\n", "\n");
+        File.ReadAllText(Path.Combine(repo.RepoPath, relativePath));
 
     private static string Head(TempRepo repo) =>
         repo.Run("rev-parse", "HEAD").StandardOutput.Trim();

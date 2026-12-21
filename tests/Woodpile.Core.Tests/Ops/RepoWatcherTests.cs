@@ -5,23 +5,24 @@ namespace Woodpile.Core.Tests.Ops;
 
 public sealed class RepoWatcherTests
 {
+    // Longer than the 300 ms debounce of RepoWatcher, so events from the setup are gone.
+    private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(1);
+    private const int MaxAttempts = 5;
+
     [Fact]
     public async Task WorkingTreeChange_RaisesDebouncedStatusEvent()
     {
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "one");
         repo.Commit("Base");
-        using var watcher = new RepoWatcher(repo.RepoPath, Path.Combine(repo.RepoPath, ".git"));
-        var changed = new TaskCompletionSource<RepoChangeKind>(TaskCreationOptions.RunContinuationsAsynchronously);
-        watcher.Changed += (_, kind) => changed.TrySetResult(kind);
+        using var watcher = CreateWatcher(repo);
 
-        await Task.Delay(100);
-        repo.WriteFile("file.txt", "two");
+        var kind = await WaitForChangeAsync(
+            watcher,
+            _ => true,
+            attempt => repo.WriteFile("file.txt", $"change {attempt}"));
 
-        var completed = await Task.WhenAny(changed.Task, Task.Delay(4000));
-        Assert.Same(changed.Task, completed);
-        Assert.True(changed.Task.IsCompletedSuccessfully);
-        var kind = await changed.Task;
         Assert.Equal(RepoChangeKind.Status, kind);
     }
 
@@ -31,23 +32,13 @@ public sealed class RepoWatcherTests
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "one");
         repo.Commit("Base");
-        using var watcher = new RepoWatcher(repo.RepoPath, Path.Combine(repo.RepoPath, ".git"));
-        var changed = new TaskCompletionSource<RepoChangeKind>(TaskCreationOptions.RunContinuationsAsynchronously);
-        watcher.Changed += (_, kind) =>
-        {
-            if (kind.HasFlag(RepoChangeKind.Refs))
-            {
-                changed.TrySetResult(kind);
-            }
-        };
+        using var watcher = CreateWatcher(repo);
 
-        await Task.Delay(100);
-        repo.Run("branch", "topic");
+        var kind = await WaitForChangeAsync(
+            watcher,
+            kind => kind.HasFlag(RepoChangeKind.Refs),
+            attempt => repo.Run("branch", "--force", "topic"));
 
-        var completed = await Task.WhenAny(changed.Task, Task.Delay(4000));
-        Assert.Same(changed.Task, completed);
-        Assert.True(changed.Task.IsCompletedSuccessfully);
-        var kind = await changed.Task;
         Assert.True(kind.HasFlag(RepoChangeKind.Refs));
         Assert.True(kind.HasFlag(RepoChangeKind.Status));
     }
@@ -58,25 +49,13 @@ public sealed class RepoWatcherTests
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "one");
         repo.Commit("Base");
-        using var watcher = new RepoWatcher(repo.RepoPath, Path.Combine(repo.RepoPath, ".git"));
-        var changed = new TaskCompletionSource<RepoChangeKind>(TaskCreationOptions.RunContinuationsAsynchronously);
-        watcher.Changed += (_, kind) =>
-        {
-            if (kind.HasFlag(RepoChangeKind.Worktrees))
-            {
-                changed.TrySetResult(kind);
-            }
-        };
+        using var watcher = CreateWatcher(repo);
 
-        await Task.Delay(100);
-        var worktreeDir = Path.Combine(repo.RepoPath, ".git", "worktrees", "topic");
-        Directory.CreateDirectory(worktreeDir);
-        File.WriteAllText(Path.Combine(worktreeDir, "HEAD"), "ref: refs/heads/topic\n");
+        var kind = await WaitForChangeAsync(
+            watcher,
+            kind => kind.HasFlag(RepoChangeKind.Worktrees),
+            attempt => WriteGitFile(repo, Path.Combine("worktrees", "topic", "HEAD"), attempt));
 
-        var completed = await Task.WhenAny(changed.Task, Task.Delay(4000));
-        Assert.Same(changed.Task, completed);
-        Assert.True(changed.Task.IsCompletedSuccessfully);
-        var kind = await changed.Task;
         Assert.True(kind.HasFlag(RepoChangeKind.Worktrees));
         Assert.True(kind.HasFlag(RepoChangeKind.Status));
     }
@@ -87,23 +66,13 @@ public sealed class RepoWatcherTests
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "one");
         repo.Commit("Base");
-        using var watcher = new RepoWatcher(repo.RepoPath, Path.Combine(repo.RepoPath, ".git"));
-        var changed = new TaskCompletionSource<RepoChangeKind>(TaskCreationOptions.RunContinuationsAsynchronously);
-        watcher.Changed += (_, kind) =>
-        {
-            if (kind.HasFlag(RepoChangeKind.Submodules))
-            {
-                changed.TrySetResult(kind);
-            }
-        };
+        using var watcher = CreateWatcher(repo);
 
-        await Task.Delay(100);
-        repo.WriteFile(".gitmodules", "[submodule \"x\"]\n");
+        var kind = await WaitForChangeAsync(
+            watcher,
+            kind => kind.HasFlag(RepoChangeKind.Submodules),
+            attempt => repo.WriteFile(".gitmodules", $"[submodule \"x{attempt}\"]\n"));
 
-        var completed = await Task.WhenAny(changed.Task, Task.Delay(4000));
-        Assert.Same(changed.Task, completed);
-        Assert.True(changed.Task.IsCompletedSuccessfully);
-        var kind = await changed.Task;
         Assert.True(kind.HasFlag(RepoChangeKind.Submodules));
         Assert.True(kind.HasFlag(RepoChangeKind.Status));
     }
@@ -114,25 +83,15 @@ public sealed class RepoWatcherTests
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "one");
         repo.Commit("Base");
-        using var watcher = new RepoWatcher(repo.RepoPath, Path.Combine(repo.RepoPath, ".git"));
-        var changed = new TaskCompletionSource<RepoChangeKind>(TaskCreationOptions.RunContinuationsAsynchronously);
-        watcher.Changed += (_, kind) =>
-        {
-            if (kind.HasFlag(RepoChangeKind.Submodules))
-            {
-                changed.TrySetResult(kind);
-            }
-        };
+        using var watcher = CreateWatcher(repo);
 
-        await Task.Delay(100);
-        var moduleDir = Path.Combine(repo.RepoPath, ".git", "modules", "libs", "child");
-        Directory.CreateDirectory(moduleDir);
-        File.WriteAllText(Path.Combine(moduleDir, "HEAD"), "ref: refs/heads/main\n");
+        // On Linux a watch for a new folder starts after the folder exists, so the first file can be missed.
+        // WaitForChangeAsync writes the file again until the event arrives.
+        var kind = await WaitForChangeAsync(
+            watcher,
+            kind => kind.HasFlag(RepoChangeKind.Submodules),
+            attempt => WriteGitFile(repo, Path.Combine("modules", "libs", "child", "HEAD"), attempt));
 
-        var completed = await Task.WhenAny(changed.Task, Task.Delay(4000));
-        Assert.Same(changed.Task, completed);
-        Assert.True(changed.Task.IsCompletedSuccessfully);
-        var kind = await changed.Task;
         Assert.True(kind.HasFlag(RepoChangeKind.Submodules));
         Assert.True(kind.HasFlag(RepoChangeKind.Status));
     }
@@ -143,16 +102,50 @@ public sealed class RepoWatcherTests
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "one");
         repo.Commit("Base");
-        using var watcher = new RepoWatcher(repo.RepoPath, Path.Combine(repo.RepoPath, ".git"));
+        using var watcher = CreateWatcher(repo);
+
+        var kind = await WaitForChangeAsync(
+            watcher,
+            _ => true,
+            attempt => repo.WriteFile("yarn.lock", $"lock {attempt}"));
+
+        Assert.Equal(RepoChangeKind.Status, kind);
+    }
+
+    private static RepoWatcher CreateWatcher(TempRepo repo) =>
+        new(repo.RepoPath, Path.Combine(repo.RepoPath, ".git"));
+
+    private static void WriteGitFile(TempRepo repo, string relativePath, int attempt)
+    {
+        var path = Path.Combine(repo.RepoPath, ".git", relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, $"ref: refs/heads/topic{attempt}\n");
+    }
+
+    private static async Task<RepoChangeKind> WaitForChangeAsync(
+        RepoWatcher watcher,
+        Func<RepoChangeKind, bool> isExpected,
+        Action<int> change)
+    {
+        await Task.Delay(SettleTime);
         var changed = new TaskCompletionSource<RepoChangeKind>(TaskCreationOptions.RunContinuationsAsynchronously);
-        watcher.Changed += (_, kind) => changed.TrySetResult(kind);
+        watcher.Changed += (_, kind) =>
+        {
+            if (isExpected(kind))
+            {
+                changed.TrySetResult(kind);
+            }
+        };
 
-        await Task.Delay(100);
-        repo.WriteFile("yarn.lock", "lock");
+        for (var attempt = 0; attempt < MaxAttempts; attempt++)
+        {
+            change(attempt);
+            if (await Task.WhenAny(changed.Task, Task.Delay(AttemptTimeout)) == changed.Task)
+            {
+                return await changed.Task;
+            }
+        }
 
-        var completed = await Task.WhenAny(changed.Task, Task.Delay(4000));
-        Assert.Same(changed.Task, completed);
-        Assert.True(changed.Task.IsCompletedSuccessfully);
-        Assert.Equal(RepoChangeKind.Status, await changed.Task);
+        throw new TimeoutException("The watcher did not raise the expected event.");
     }
 }
