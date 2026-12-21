@@ -82,8 +82,25 @@ public sealed partial class MainWindow
                     return;
                 }
 
+                if (e.Key == Key.A && hasShift && !hasAlt)
+                {
+                    e.Handled = true;
+                    if (viewModel.ActiveTab is { } blameTab)
+                    {
+                        await OpenBlameForSelectionAsync(blameTab);
+                    }
+
+                    return;
+                }
+
                 if (e.Key == Key.F && !hasShift && !hasAlt)
                 {
+                    if (viewModel.ActiveTab is { IsBlameView: true })
+                    {
+                        e.Handled = true;
+                        return;
+                    }
+
                     if (viewModel.ActiveTab is { } searchTab)
                     {
                         searchTab.IsChangesView = false;
@@ -137,6 +154,13 @@ public sealed partial class MainWindow
             {
                 e.Handled = true;
                 await RefreshActiveTabAsync(viewModel);
+                return;
+            }
+
+            if (e.Key == Key.Escape && viewModel.ActiveTab is { IsBlameView: true } blameOpenTab)
+            {
+                blameOpenTab.CloseBlame();
+                e.Handled = true;
                 return;
             }
 

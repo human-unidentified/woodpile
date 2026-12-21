@@ -7,7 +7,7 @@
              mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="500"
              x:Class="Woodpile.App.Views.BlameView"
              x:DataType="vm:BlameViewModel">
-    <Grid RowDefinitions="Auto,Auto,*">
+    <Grid x:Name="PageRoot" RowDefinitions="Auto,Auto,*">
         <Border Grid.Row="0" Classes="paneHeader">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
                 <TextBlock Text="Blame"
