@@ -134,6 +134,39 @@ public sealed class MergeOpsSequencerTests
     }
 
     [Fact]
+    public async Task RevertConflict_TakeOursAndContinue_ReportsEmptyRevertAndKeepsState()
+    {
+        using var repo = new TempRepo();
+        var target = CreateRevertConflict(repo);
+        var operations = new MergeOps(repo.Runner);
+        await Assert.ThrowsAsync<GitException>(() => operations.RevertAsync(repo.RepoPath, target));
+        await operations.TakeOursAsync(repo.RepoPath, "file.txt");
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => operations.ContinueAsync(repo.RepoPath, RepoState.Reverting));
+
+        Assert.Contains("Skip", exception.Message);
+        Assert.Equal(RepoState.Reverting, await ReadStateAsync(repo));
+    }
+
+    [Fact]
+    public async Task RevertConflict_TakeOursAndSkip_DropsRevertAndKeepsHead()
+    {
+        using var repo = new TempRepo();
+        var target = CreateRevertConflict(repo);
+        var headBefore = Head(repo, "HEAD");
+        var operations = new MergeOps(repo.Runner);
+        await Assert.ThrowsAsync<GitException>(() => operations.RevertAsync(repo.RepoPath, target));
+        await operations.TakeOursAsync(repo.RepoPath, "file.txt");
+
+        await operations.SkipAsync(repo.RepoPath, RepoState.Reverting);
+
+        Assert.Equal(RepoState.Clean, await ReadStateAsync(repo));
+        Assert.Equal(headBefore, Head(repo, "HEAD"));
+        Assert.Equal("second", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
+    }
+
+    [Fact]
     public async Task TakeTheirsAsync_InMergeConflict_UsesIncomingVersionAndStagesIt()
     {
         using var repo = new TempRepo();

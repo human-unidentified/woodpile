@@ -170,6 +170,7 @@ public partial class RepoTabViewModel
         HasConflicts = ConflictFiles.Count > 0;
         HasOperationBanner = status.State != RepoState.Clean || HasConflicts;
         CanContinueOperation = status.State != RepoState.Clean && !HasConflicts;
+        CanSkipOperation = status.State == RepoState.Reverting;
         OperationBannerText = status.State switch
         {
             RepoState.Merging => $"Merging: {ConflictFiles.Count} conflict(s)",

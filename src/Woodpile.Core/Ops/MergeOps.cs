@@ -93,6 +93,23 @@ public sealed class MergeOps
         await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
     }
 
+    public async Task SkipAsync(string repoPath, RepoState state, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    {
+        string[] arguments = state switch
+        {
+            RepoState.Rebasing => ["rebase", "--skip"],
+            RepoState.CherryPicking => ["cherry-pick", "--skip"],
+            RepoState.Reverting => ["revert", "--skip"],
+            _ => throw new InvalidOperationException("Only a rebase, a cherry-pick or a revert can skip a commit."),
+        };
+        await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
     public async Task ContinueAsync(string repoPath, RepoState state, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
     {
         if (state == RepoState.Rebasing)
@@ -119,6 +136,16 @@ public sealed class MergeOps
 
         if (state == RepoState.Reverting)
         {
+            var staged = await _runner.RunAsync(
+                repoPath,
+                ["diff", "--cached", "--quiet"],
+                new GitOptions { ThrowOnError = false },
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (staged.ExitCode == 0)
+            {
+                throw new InvalidOperationException("The revert is empty. Use Skip to drop it.");
+            }
+
             await _runner.RunAsync(
                 repoPath,
                 ["revert", "--continue"],
