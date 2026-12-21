@@ -23,14 +23,18 @@ public sealed class MergeOps
     public async Task<GitResult> MergeAsync(
         string repoPath,
         string branchName,
-        bool noFastForward = false,
+        MergeMode mode = MergeMode.Default,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
         var arguments = new List<string> { "merge", "--no-edit" };
-        if (noFastForward)
+        if (mode == MergeMode.NoFastForward)
         {
             arguments.Add("--no-ff");
+        }
+        else if (mode == MergeMode.Squash)
+        {
+            arguments.Add("--squash");
         }
 
         arguments.Add(branchName);
@@ -41,7 +45,7 @@ public sealed class MergeOps
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
 
-        await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, cancellationToken).ConfigureAwait(false);
+        await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: mode == MergeMode.Squash, cancellationToken).ConfigureAwait(false);
         return result;
     }
 
@@ -84,7 +88,8 @@ public sealed class MergeOps
             RepoState.Rebasing => ["rebase", "--abort"],
             RepoState.CherryPicking => ["cherry-pick", "--abort"],
             RepoState.Reverting => ["revert", "--abort"],
-            _ => ["merge", "--abort"],
+            RepoState.Merging => ["merge", "--abort"],
+            _ => ["reset", "--merge"],
         };
         await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
     }

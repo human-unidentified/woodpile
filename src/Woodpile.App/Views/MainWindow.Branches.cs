@@ -296,7 +296,7 @@ public sealed partial class MainWindow
         await RunProgressCommandAsync(
             tab,
             "Merging",
-            (output, token) => tab.MergeBranchAsync(branchName, result.NoFastForward, output, token));
+            (output, token) => tab.MergeBranchAsync(branchName, result.Mode, output, token));
     }
 
     private void ShowPickerFlyout(Button? button, IReadOnlyList<BranchPickEntry> entries, string placeholder)

@@ -223,7 +223,7 @@ public sealed class RemoteOps
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
 
-        await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, cancellationToken).ConfigureAwait(false);
+        await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: false, cancellationToken).ConfigureAwait(false);
         return result;
     }
 
@@ -327,7 +327,7 @@ public sealed class RemoteOps
             new GitOptions { ThrowOnError = false },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
-        await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, cancellationToken).ConfigureAwait(false);
+        await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: false, cancellationToken).ConfigureAwait(false);
     }
 
     public static string? ToWebUrl(string? remoteUrl)
