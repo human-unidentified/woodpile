@@ -10,5 +10,5 @@
 
 - [ ] `dotnet build Woodpile.sln` has no warnings
 - [ ] `dotnet test Woodpile.sln` is green
-- [ ] UI change checked in light and dark theme
+- [ ] UI change: screenshots in light and dark theme attached (tools/ui-shot.ps1)
 - [ ] `CHANGELOG.md` → `[Unreleased]` updated (user-visible changes only)
