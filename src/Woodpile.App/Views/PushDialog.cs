@@ -18,7 +18,7 @@ public sealed class PushDialog : DialogBase
         bool track,
         bool pushAllTags,
         int? ahead = null)
-        : base("Push", DialogSize.Medium)
+        : base("Push", DialogSizing.WidthOnly(520))
     {
         SetContext(
             "Push",
