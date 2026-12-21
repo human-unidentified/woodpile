@@ -147,6 +147,37 @@ public sealed class RemoteOpsTests
         Assert.Null(url);
     }
 
+    [Theory]
+    [InlineData(true, "--rebase", "--no-rebase")]
+    [InlineData(false, "--no-rebase", "--rebase")]
+    public async Task PullWithOptionsAsync_PassesExplicitStrategyFlag(bool rebase, string expected, string unexpected)
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base commit");
+        var barePath = Directory.CreateTempSubdirectory("woodpile-pullbare-").FullName;
+        try
+        {
+            await repo.Runner.RunAsync(barePath, ["init", "--bare", "--quiet"]);
+            repo.Run("remote", "add", "origin", barePath);
+            repo.Run("push", "--quiet", "origin", "main");
+            var log = new MemoryCommandLog();
+            var runner = new GitRunner(repo.Runner.ExecutablePath, log);
+
+            await new RemoteOps(runner).PullWithOptionsAsync(
+                repo.RepoPath,
+                new PullOptions("origin", "main", Rebase: rebase));
+
+            var entry = log.Entries.Last(logEntry => logEntry.Arguments.Contains("pull"));
+            Assert.Contains(expected, entry.Arguments);
+            Assert.DoesNotContain(unexpected, entry.Arguments);
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+
     [Fact]
     public async Task PullWithOptionsAsync_FastForwardOnly_AddsFlag()
     {
@@ -416,9 +447,6 @@ public sealed class RemoteOpsTests
             other.Run("push", "--quiet", "origin", "main");
             repo.WriteFile("file.txt", "local");
             repo.Commit("Local change");
-            // PullWithOptionsAsync does not pass --no-rebase. Without this setting git 2.27+ stops with exit code 128
-            // on diverged branches before it merges.
-            repo.Run("config", "--local", "pull.rebase", "false");
 
             var result = await new RemoteOps(repo.Runner).PullWithOptionsAsync(
                 repo.RepoPath,
