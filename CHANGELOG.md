@@ -4,6 +4,9 @@
 
 ### Fixed
 - A revert that becomes empty after you resolve conflicts with `Ours` now shows a clear message, and the operation banner has a `Skip` button that drops the revert.
+- `Pull` with the merge option no longer fails on a diverged branch when git config has no `pull.rebase` setting.
+- An unstaged submodule change now shows the commits that the submodule moved to.
+- The diff shows the correct path for a file whose name git writes in quotes, for example a name with non-ASCII characters.
 
 ## [0.1.3] - 2026-12-21
 
