@@ -35,6 +35,7 @@ public partial class BlameView : UserControl
         InitializeComponent();
         BlameControl.ContextFlyout = CreateLinesMenu();
         BlameControl.CommitActivated += (_, commit) => ViewModel?.ShowCommit(commit.Sha);
+        FindBox.KeyDown += OnFindBoxKeyDown;
     }
 
     public BlameViewModel? ViewModel
@@ -75,6 +76,70 @@ public partial class BlameView : UserControl
         }
     }
 
+    /// <summary>Shows the search box and moves the focus to it.</summary>
+    public void OpenFind()
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        viewModel.IsFindVisible = true;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                FindBox.Focus();
+                FindBox.SelectAll();
+            },
+            DispatcherPriority.Loaded);
+    }
+
+    private void OnFindBoxKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            viewModel.IsFindVisible = false;
+            FocusLines();
+        }
+        else if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            viewModel.Find(forward: !e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+        }
+    }
+
+    private async Task GoToLineAsync()
+    {
+        if (ViewModel is not { Lines.Count: > 0 } viewModel || TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+
+        var answer = await new TextPromptDialog("Go to line", $"Line number (1 to {viewModel.Lines.Count})", viewModel.CurrentLine.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .ShowDialog<string?>(owner);
+        if (answer is null)
+        {
+            return;
+        }
+
+        if (int.TryParse(answer, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var line))
+        {
+            viewModel.GoToLine(line);
+        }
+        else
+        {
+            viewModel.ShowNotice("Enter a line number.");
+        }
+
+        FocusLines();
+    }
+
     protected override async void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -97,6 +162,16 @@ public partial class BlameView : UserControl
         {
             e.Handled = true;
             await viewModel.BlamePreviousAsync();
+        }
+        else if (e.KeyModifiers == Shortcuts.PlatformModifier && e.Key == Key.G)
+        {
+            e.Handled = true;
+            await GoToLineAsync();
+        }
+        else if (e.Key == Key.F3 && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
+        {
+            e.Handled = true;
+            viewModel.Find(forward: e.KeyModifiers == KeyModifiers.None);
         }
         else if (e.KeyModifiers == Shortcuts.PlatformModifier && e.Key == Key.C)
         {
