@@ -102,6 +102,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
 
         SetDisplayName(string.Empty);
+        Blame = new BlameViewModel(session, ShowCommitFromBlame);
+        Blame.CloseRequested += (_, _) => CloseBlame();
 
         _watcher = new RepoWatcher(session.RepoPath, session.GitDir, session.CommonDir);
         _watcher.Changed += OnRepositoryChanged;
@@ -243,6 +245,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         CancelAndDispose(ref _fileDiffCancellation);
         CancelAndDispose(ref _fileHistoryCancellation);
         CancelAndDispose(ref _fileHistoryDiffCancellation);
+        Blame.Dispose();
         CancelAndDispose(ref _changesDiffCancellation);
         CancelAndDispose(ref _searchCancellation);
         CancelAndDispose(ref _pathIndexCancellation);
