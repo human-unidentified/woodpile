@@ -1,6 +1,6 @@
-namespace Woodpile.Core.Git;
+namespace Woodpile.Core.Infra;
 
-public sealed record GitLogEntry(
+public sealed record CommandLogEntry(
     string ExecutablePath,
     IReadOnlyList<string> Arguments,
     string WorkingDirectory,

@@ -1,4 +1,4 @@
-namespace Woodpile.Core.Git;
+namespace Woodpile.Core.Infra;
 
 public sealed class SystemFileSystem : IFileSystem
 {

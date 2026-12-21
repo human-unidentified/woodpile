@@ -29,7 +29,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly AutoFetchCoordinator _autoFetchCoordinator = new();
     private readonly List<CommandLogItem> _allCommands = [];
     private readonly object _commandLogGate = new();
-    private readonly List<GitLogEntry> _pendingCommands = [];
+    private readonly List<CommandLogEntry> _pendingCommands = [];
     private readonly DispatcherTimer _commandLogTimer;
     private int _commandLogFlushQueued;
     private GitRunner? _gitRunner;
@@ -361,7 +361,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    private void OnGitCommandLogged(GitLogEntry entry)
+    private void OnGitCommandLogged(CommandLogEntry entry)
     {
         lock (_commandLogGate)
         {
@@ -405,7 +405,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        List<GitLogEntry> batch;
+        List<CommandLogEntry> batch;
         lock (_commandLogGate)
         {
             if (_pendingCommands.Count == 0)
@@ -1120,7 +1120,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var tabFolder = Path.GetFileName(fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             var tabRunner = _fileLog is null
                 ? runner
-                : new GitRunner(runner.ExecutablePath, new TabGitLog(_fileLog, string.IsNullOrEmpty(tabFolder) ? fullPath : tabFolder));
+                : new GitRunner(runner.ExecutablePath, new TabCommandLog(_fileLog, string.IsNullOrEmpty(tabFolder) ? fullPath : tabFolder));
             var session = await RepoSession.OpenAsync(tabRunner, fullPath, mutatingGateFactory: GetOrCreateMutatingGate);
             var openTab = Tabs.FirstOrDefault(tab => PathsEqual(tab.RepoPath, session.RepoPath));
             if (openTab is not null)

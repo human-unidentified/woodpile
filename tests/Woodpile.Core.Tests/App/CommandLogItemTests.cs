@@ -1,12 +1,13 @@
 using Woodpile.App.ViewModels;
 using Woodpile.Core.Git;
+using Woodpile.Core.Infra;
 
 namespace Woodpile.Core.Tests.App;
 
 public sealed class CommandLogItemTests
 {
     private static CommandLogItem Create(int? exitCode = 0, string? error = null, params string[] arguments) =>
-        CommandLogItem.FromEntry(new GitLogEntry(
+        CommandLogItem.FromEntry(new CommandLogEntry(
             "git",
             arguments,
             @"C:\repo",

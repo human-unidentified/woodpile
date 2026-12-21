@@ -7,12 +7,12 @@ namespace Woodpile.Core.Git;
 public sealed class GitLocator
 {
     private readonly IFileSystem _fileSystem;
-    private readonly IGitEnvironment _environment;
+    private readonly IEnvironment _environment;
 
-    public GitLocator(IFileSystem? fileSystem = null, IGitEnvironment? environment = null)
+    public GitLocator(IFileSystem? fileSystem = null, IEnvironment? environment = null)
     {
         _fileSystem = fileSystem ?? new SystemFileSystem();
-        _environment = environment ?? new GitEnvironment();
+        _environment = environment ?? new SystemEnvironment();
     }
 
     public string? FindExecutable(string? configuredPath = null)

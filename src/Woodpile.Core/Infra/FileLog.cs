@@ -1,11 +1,10 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using Woodpile.Core.Git;
 
 namespace Woodpile.Core.Infra;
 
-public sealed class FileLog : IGitLog
+public sealed class FileLog : ICommandLog
 {
     private static readonly Regex CredentialPattern = new(
         @"(?<scheme>https?://|ssh://)[^/@\s]+@",
@@ -42,7 +41,7 @@ public sealed class FileLog : IGitLog
         }
     }
 
-    public event Action<GitLogEntry>? CommandLogged;
+    public event Action<CommandLogEntry>? CommandLogged;
 
     public string LogsDirectory => _logsDirectory;
 
@@ -50,7 +49,7 @@ public sealed class FileLog : IGitLog
         _logsDirectory,
         $"woodpile-{_clock().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.log");
 
-    public void Log(GitLogEntry entry)
+    public void Log(CommandLogEntry entry)
     {
         var level = entry.ExitCode == 0 ? "INFO" : "ERROR";
         var arguments = string.Join(' ', entry.Arguments);
