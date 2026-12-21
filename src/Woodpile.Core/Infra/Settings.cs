@@ -237,6 +237,8 @@ public sealed class Settings
 
         public int GuideColumn { get; set; } = DefaultGuideColumn;
 
+        public bool PushAfterCommit { get; set; }
+
         public static int NormalizeGuideColumn(int value) =>
             value is >= MinGuideColumn and <= MaxGuideColumn ? value : DefaultGuideColumn;
     }

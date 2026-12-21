@@ -2074,6 +2074,12 @@
                                                       IsChecked="{Binding ActiveTab.Amend, Mode=TwoWay}"
                                                       ToolTip.Tip="Replaces the last commit with a new one that also contains the staged changes. A backup ref is created first."
                                                       HorizontalAlignment="Right" />
+                                            <CheckBox Classes="compact"
+                                                      Content="{Binding ActiveTab.PushAfterCommitText}"
+                                                      IsChecked="{Binding PushAfterCommit, Mode=TwoWay}"
+                                                      IsVisible="{Binding ActiveTab.HasUpstream}"
+                                                      ToolTip.Tip="Pushes the current branch to its upstream after a successful commit. If the push fails, the commit stays."
+                                                      HorizontalAlignment="Right" />
                                             <Button Classes="primary"
                                                     Content="{Binding ActiveTab.CommitButtonText}"
                                                     IsEnabled="{Binding ActiveTab.CanCommit}"

@@ -55,7 +55,13 @@ public partial class RepoTabViewModel
     private string _branchName = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpstream))]
+    [NotifyPropertyChangedFor(nameof(PushAfterCommitText))]
     private string _upstream = string.Empty;
+
+    public bool HasUpstream => !string.IsNullOrEmpty(Upstream);
+
+    public string PushAfterCommitText => $"Push to {Upstream}";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAhead))]
