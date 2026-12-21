@@ -25,16 +25,16 @@ To keep settings next to the program (portable mode), create an empty file `port
 |---|---|
 | **History** | Commit graph, branch / remote / tag badges, unpushed markers, `Current branch` / `All branches`, compare two commits, file history |
 | **Search** | By message, author, hash and file path (`author:`, `msg:`, `sha:`, `file:`), with a cached path index |
-| **Changes** | Stage and unstage by file, hunk or line; discard; commit and amend; stash; submodule changes |
-| **Diff** | Inline and side-by-side, virtualized for large files |
+| **Changes** | Stage and unstage by file, hunk or line; discard; commit and amend; stash; submodule changes; select several files for a combined diff |
+| **Diff** | Inline and side-by-side, virtualized for large files; combined diff for several files |
 | **Branches and remotes** | Create, checkout, rename, delete, merge; fetch, pull, push; tags |
 | **Conflicts** | Banner with `Abort` / `Continue`; per-file `Ours` / `Theirs` / open in editor |
 | **Worktrees** | Create, open in a tab, lock, prune, delete; agent and task labels; activity status |
 | **History editing** | Reword, fixup and drop local commits, with an automatic backup ref and undo |
-| **Interface** | Repository tabs, three layouts, light and dark theme, accent color, font settings, keyboard shortcuts |
-| **Diagnostics** | Command log panel, log files with masked credentials, repository health checks |
+| **Interface** | Repository tabs with custom names, three layouts, light and dark theme, accent color, font settings, keyboard shortcuts |
+| **Diagnostics** | Command log table with copy, log files with masked credentials, repository health checks, Git version check, About |
 
-Not there yet: interactive rebase, cherry-pick, blame, syntax highlighting in diff, Git LFS UI.
+Not there yet: interactive rebase, blame, syntax highlighting in diff, Git LFS UI.
 
 ## Keyboard
 
