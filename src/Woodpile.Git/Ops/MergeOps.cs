@@ -41,11 +41,7 @@ public sealed class MergeOps
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
 
-        if (result.ExitCode != 0 && result.ExitCode != 1)
-        {
-            throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
-        }
-
+        await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, cancellationToken).ConfigureAwait(false);
         return result;
     }
 
