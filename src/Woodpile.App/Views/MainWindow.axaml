@@ -563,28 +563,24 @@
         <Border Grid.Row="5"
                 x:Name="CommandLogBorder"
                 IsVisible="{Binding IsCommandLogVisible}"
-                Background="{DynamicResource WpCardBrush}"
-                BorderBrush="{DynamicResource WpBorderBrush}"
-                BorderThickness="0,1,0,0">
+                Classes="lineTop"
+                Background="{DynamicResource WpCardBrush}">
             <Grid RowDefinitions="Auto,Auto,*">
-                <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="10,6">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space8}" Margin="12,8">
                     <TextBlock Text="Command log"
-                               FontSize="{DynamicResource UiFont12}"
-                               FontWeight="SemiBold"
+                               Classes="caption strong"
                                VerticalAlignment="Center" />
                     <CheckBox Grid.Column="1"
+                              Classes="compact"
                               Content="Errors only"
                               IsChecked="{Binding CommandLogErrorsOnly, Mode=TwoWay}"
-                              FontSize="{DynamicResource UiFont11}"
-                              ToolTip.Tip="Shows only git commands that failed."
-                              Margin="0,0,10,0" />
+                              ToolTip.Tip="Shows only git commands that failed." />
                     <Button Grid.Column="2"
                             x:Name="CopyCommandButton"
                             Classes="outline"
                             Content="Copy command"
                             IsEnabled="False"
-                            Click="OnCopyCommandClick"
-                            Margin="0,0,6,0" />
+                            Click="OnCopyCommandClick" />
                     <Button Grid.Column="3"
                             Classes="outline"
                             Content="Close"
@@ -592,20 +588,14 @@
                 </Grid>
                 <Grid Grid.Row="1"
                       ColumnDefinitions="72,72,72,140,*,260"
-                      ColumnSpacing="12"
+                      ColumnSpacing="{StaticResource Space12}"
                       Margin="8,0,8,2">
-                    <Grid.Styles>
-                        <Style Selector="TextBlock">
-                            <Setter Property="FontSize" Value="{DynamicResource UiFont11}" />
-                            <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
-                        </Style>
-                    </Grid.Styles>
-                    <TextBlock Text="Time" />
-                    <TextBlock Grid.Column="1" Text="Duration" TextAlignment="Right" />
-                    <TextBlock Grid.Column="2" Text="Exit" />
-                    <TextBlock Grid.Column="3" Text="Repository" />
-                    <TextBlock Grid.Column="4" Text="Command" />
-                    <TextBlock Grid.Column="5" Text="Folder" />
+                    <TextBlock Text="Time" Classes="meta muted" />
+                    <TextBlock Grid.Column="1" Text="Duration" Classes="meta muted" TextAlignment="Right" />
+                    <TextBlock Grid.Column="2" Text="Exit" Classes="meta muted" />
+                    <TextBlock Grid.Column="3" Text="Repository" Classes="meta muted" />
+                    <TextBlock Grid.Column="4" Text="Command" Classes="meta muted" />
+                    <TextBlock Grid.Column="5" Text="Folder" Classes="meta muted" />
                 </Grid>
                 <ListBox Grid.Row="2"
                          x:Name="CommandLogList"
@@ -617,11 +607,6 @@
                          SelectionChanged="OnCommandLogSelectionChanged"
                          KeyDown="OnCommandLogKeyDown"
                          Background="Transparent">
-                    <ListBox.Styles>
-                        <Style Selector="TextBlock.exit.error">
-                            <Setter Property="Foreground" Value="{DynamicResource WpDangerBrush}" />
-                        </Style>
-                    </ListBox.Styles>
                     <ListBox.ContextFlyout>
                         <MenuFlyout>
                             <MenuItem Header="Copy command"
@@ -636,7 +621,7 @@
                         <DataTemplate x:DataType="vm:CommandLogItem">
                             <Grid ColumnDefinitions="72,72,72,140,*,260"
                                   RowDefinitions="Auto,Auto"
-                                  ColumnSpacing="12"
+                                  ColumnSpacing="{StaticResource Space12}"
                                   Margin="0,2">
                                 <TextBlock Text="{Binding TimeText}"
                                            Classes="mono" />
@@ -646,10 +631,11 @@
                                            TextAlignment="Right" />
                                 <TextBlock Grid.Column="2"
                                            Text="{Binding ExitText}"
-                                           Classes="mono exit"
-                                           Classes.error="{Binding IsError}" />
+                                           Classes="mono"
+                                           Classes.danger="{Binding IsError}" />
                                 <TextBlock Grid.Column="3"
                                            Text="{Binding Tab}"
+                                           Classes="body"
                                            TextTrimming="CharacterEllipsis" />
                                 <TextBlock Grid.Column="4"
                                            Text="{Binding DisplayCommand}"
@@ -658,6 +644,7 @@
                                            ToolTip.Tip="{Binding DisplayCommand}" />
                                 <TextBlock Grid.Column="5"
                                            Text="{Binding WorkingDirectory}"
+                                           Classes="body"
                                            TextTrimming="CharacterEllipsis"
                                            ToolTip.Tip="{Binding WorkingDirectory}" />
                                 <TextBlock Grid.Row="1"
@@ -666,8 +653,7 @@
                                            IsVisible="{Binding HasError}"
                                            Text="{Binding ErrorText}"
                                            MaxLines="1"
-                                           FontSize="{DynamicResource UiFont11}"
-                                           Foreground="{DynamicResource WpDangerBrush}"
+                                           Classes="meta danger"
                                            TextTrimming="CharacterEllipsis"
                                            ToolTip.Tip="{Binding ErrorText}" />
                             </Grid>
@@ -2313,20 +2299,18 @@
 
                 <!-- Empty state -->
                 <Border IsVisible="{Binding IsEmpty}" Padding="32">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="420">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{StaticResource Space12}" MaxWidth="420">
                         <controls:StrokeIcon Data="{StaticResource IconLogo}"
                                              Size="48"
                                              StrokeThickness="1.4"
                                              Foreground="{DynamicResource WoodpileAccentTextBrush}"
                                              HorizontalAlignment="Center" />
                         <TextBlock Text="Woodpile"
-                                   FontSize="{DynamicResource UiFont24}"
-                                   FontWeight="SemiBold"
+                                   Classes="display"
                                    HorizontalAlignment="Center" />
                         <TextBlock Text="Open a Git repository to get started."
-                                   FontSize="{DynamicResource UiFont14}"
-                                   HorizontalAlignment="Center"
-                                   Foreground="{DynamicResource WpMutedBrush}" />
+                                   Classes="body muted"
+                                   HorizontalAlignment="Center" />
                         <Button Classes="primary"
                                 Content="Open repository"
                                 Click="OnOpenRepositoryClick"
@@ -2335,36 +2319,35 @@
                                       IsVisible="{Binding HasFailedRepositories}"
                                       Margin="0,12,0,0"
                                       MinWidth="360">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="{StaticResource Space8}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:FailedRepositoryItem">
                                     <Grid ColumnDefinitions="*,Auto,Auto"
-                                          ColumnSpacing="6"
-                                          Margin="0,0,0,6">
+                                          ColumnSpacing="{StaticResource Space8}">
                                         <TextBlock Text="{Binding Display}"
                                                    ToolTip.Tip="{Binding Path}"
-                                                   FontSize="{DynamicResource UiFont12}"
+                                                   Classes="caption"
                                                    VerticalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis" />
                                         <Button Grid.Column="1"
+                                                Classes="mini"
                                                 Content="Retry"
-                                                Click="OnRetryFailedRepositoryClick"
-                                                Padding="8,2"
-                                                FontSize="{DynamicResource UiFont11}"
-                                                MinHeight="0" />
+                                                Click="OnRetryFailedRepositoryClick" />
                                         <Button Grid.Column="2"
+                                                Classes="mini"
                                                 Content="Remove"
-                                                Click="OnRemoveFailedRepositoryClick"
-                                                Padding="8,2"
-                                                FontSize="{DynamicResource UiFont11}"
-                                                MinHeight="0" />
+                                                Click="OnRemoveFailedRepositoryClick" />
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock Text="Recent repositories"
+                                   Classes="title"
                                    Margin="0,16,0,0"
-                                   FontSize="{DynamicResource UiFont13}"
-                                   FontWeight="SemiBold"
                                    HorizontalAlignment="Center" />
                         <ListBox x:Name="RecentList"
                                  Padding="{DynamicResource WpScrollBarGutter}"
@@ -2377,22 +2360,18 @@
                                  Background="Transparent">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:RecentRepoItem">
-                                    <Grid ColumnDefinitions="Auto,Auto,*">
+                                    <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{StaticResource Space8}">
                                         <controls:StrokeIcon Data="{StaticResource IconFolder}"
                                                              Size="14"
                                                              Foreground="{DynamicResource WpMutedBrush}"
                                                              VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="1"
                                                    Text="{Binding Name}"
-                                                   Margin="8,0,0,0"
-                                                   FontSize="{DynamicResource UiFont12}"
-                                                   FontWeight="SemiBold"
+                                                   Classes="caption strong"
                                                    VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="2"
                                                    Text="{Binding Path}"
-                                                   Margin="8,0,0,0"
-                                                   FontSize="{DynamicResource UiFont12}"
-                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                   Classes="caption muted"
                                                    VerticalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis" />
                                     </Grid>
@@ -2401,9 +2380,8 @@
                         </ListBox>
                         <TextBlock Text="No recent repositories yet."
                                    IsVisible="{Binding HasNoRecent}"
-                                   FontSize="{DynamicResource UiFont12}"
-                                   HorizontalAlignment="Center"
-                                   Foreground="{DynamicResource WpMutedBrush}" />
+                                   Classes="caption muted"
+                                   HorizontalAlignment="Center" />
                     </StackPanel>
                 </Border>
 
@@ -2424,26 +2402,23 @@
                         BorderBrush="{DynamicResource WpBorderBrush}"
                         BorderThickness="1,0,1,1"
                         CornerRadius="0,0,8,8">
-                    <Grid Margin="14,12,16,12" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                    <Grid Margin="16,12" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="{StaticResource Space8}">
                         <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
                             <TextBlock Grid.Column="0"
+                                       Classes="caption"
                                        VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis">
                                 <Run Text="{Binding ActiveTab.Progress.Title}"
-                                     FontSize="{DynamicResource UiFont13}"
-                                     FontWeight="SemiBold" />
+                                     Classes="title" />
                                 <InlineUIContainer>
                                     <Border Width="8" Height="0" />
                                 </InlineUIContainer>
                                 <Run Text="{Binding ActiveTab.Progress.Detail}"
-                                     FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
-                                     FontSize="{DynamicResource UiFont12}"
-                                     Foreground="{DynamicResource WpMutedBrush}" />
+                                     Classes="mono muted" />
                             </TextBlock>
                             <TextBlock Grid.Column="1"
                                        Text="{Binding ActiveTab.Progress.Elapsed}"
-                                       FontSize="{DynamicResource UiFont12}"
-                                       Foreground="{DynamicResource WpMutedBrush}"
+                                       Classes="caption muted"
                                        VerticalAlignment="Center" />
                         </Grid>
                         <ProgressBar Grid.Row="1"
@@ -2459,18 +2434,16 @@
                         <TextBlock Grid.Row="2"
                                    Text="{Binding ActiveTab.Progress.StepLabel}"
                                    IsVisible="{Binding ActiveTab.Progress.HasStep}"
-                                   FontSize="{DynamicResource UiFont12}"
-                                   Foreground="{DynamicResource WpMutedBrush}"
+                                   Classes="caption muted"
                                    TextTrimming="CharacterEllipsis" />
                         <TextBox x:Name="ProgressLogBox"
+                                 Classes="mono"
                                  Grid.Row="3"
                                  Text="{Binding ActiveTab.Progress.Log, Mode=OneWay}"
                                  IsVisible="{Binding ActiveTab.Progress.ShowLog}"
                                  IsReadOnly="True"
                                  AcceptsReturn="True"
                                  TextWrapping="Wrap"
-                                 FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
-                                 FontSize="{DynamicResource UiFont12}"
                                  Height="110"
                                  MinHeight="0"
                                  Padding="8,6"
@@ -2482,32 +2455,31 @@
                                  BorderBrush="{DynamicResource WpBorderBrush}"
                                  BorderThickness="1"
                                  CornerRadius="4" />
-                        <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                        <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto">
                             <CheckBox Grid.Column="0"
+                                      Classes="compact"
                                       Content="Show output"
                                       IsChecked="{Binding ActiveTab.Progress.ShowOutput, Mode=TwoWay}"
                                       IsCheckedChanged="OnProgressShowOutputChanged"
-                                      FontSize="{DynamicResource UiFont12}"
                                       VerticalAlignment="Center" />
-                            <Button Grid.Column="2"
-                                    x:Name="ProgressCancelButton"
-                                    Content="Cancel"
-                                    Classes="outline"
-                                    IsVisible="{Binding ActiveTab.Progress.IsRunning}"
-                                    Click="OnProgressCancelClick" />
-                            <Button Grid.Column="3"
-                                    Content="Copy output"
-                                    Classes="outline"
-                                    Margin="8,0,0,0"
-                                    IsVisible="{Binding !ActiveTab.Progress.IsRunning}"
-                                    Click="OnProgressCopyOutputClick" />
-                            <Button Grid.Column="4"
-                                    x:Name="ProgressCloseButton"
-                                    Content="Close"
-                                    Classes="primary"
-                                    Margin="8,0,0,0"
-                                    IsVisible="{Binding !ActiveTab.Progress.IsRunning}"
-                                    Click="OnProgressCloseClick" />
+                            <StackPanel Grid.Column="2"
+                                        Orientation="Horizontal"
+                                        Spacing="{StaticResource Space8}">
+                                <Button x:Name="ProgressCancelButton"
+                                        Content="Cancel"
+                                        Classes="outline"
+                                        IsVisible="{Binding ActiveTab.Progress.IsRunning}"
+                                        Click="OnProgressCancelClick" />
+                                <Button Content="Copy output"
+                                        Classes="outline"
+                                        IsVisible="{Binding !ActiveTab.Progress.IsRunning}"
+                                        Click="OnProgressCopyOutputClick" />
+                                <Button x:Name="ProgressCloseButton"
+                                        Content="Close"
+                                        Classes="primary"
+                                        IsVisible="{Binding !ActiveTab.Progress.IsRunning}"
+                                        Click="OnProgressCloseClick" />
+                            </StackPanel>
                         </Grid>
                     </Grid>
                 </Border>
