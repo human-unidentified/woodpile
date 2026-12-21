@@ -4,11 +4,91 @@ Read this page before you change the look of a dialog or a screen.
 The values come from the approved dialog design and are used in the code.
 Use the shared helpers and tokens. Do not copy a helper into a dialog.
 
+## Design system
+
+The look comes from `src/Woodpile.App/Themes/`. A view chooses a role. It does not set a number or a color.
+`UiStyleGuardTests` checks this rule. The test reads the app sources and fails on a violation.
+
+### Text roles
+
+Put one role class on a `TextBlock`. Add a color class when needed. Do not set `FontSize` or `FontWeight`.
+
+| Class | Size | Use |
+|---|---|---|
+| `display` | 24 semibold | Big number or title on an empty screen. |
+| `heading` | 16 semibold | Question in Confirm and Error, page title. |
+| `subtitle` | 14 semibold | Section title, commit subject. |
+| `body` | 14 | Labels, fields, options, buttons. |
+| `title` | 13 semibold | Row title in a list. |
+| `item` | 13 | Row text in a list. |
+| `caption` | 12 | Hints, URLs, footer message. |
+| `meta` | 11 | Small details: date, author, file history line. |
+| `badge` | 10 | Digits in a badge only. |
+| `mono` | 12 | SHA, paths, command output. Use `mono meta` for 11. |
+
+Color classes: `muted`, `accent`, `ok`, `warn`, `danger`, `onAccent`. Add `strong` for the text color with semibold weight.
+
+### Colors
+
+All colors are tokens in `Themes/Tokens.axaml`, for the light and the dark theme. Use `{DynamicResource WpTextBrush}` and the other `Wp...Brush` keys.
+The accent comes from the system or from Settings. Use `WoodpileAccentBrush` for fills, `WoodpileAccentTextBrush` for text and `WoodpileAccentForegroundBrush` for text on a fill. `AccentColors` makes them reach the contrast limits.
+
+### Spacing and shapes
+
+Spacing uses the 4/8 grid. Tokens: `Space2`, `Space4`, `Space8`, `Space12`, `Space16`, `Space24`.
+In markup use `{StaticResource Space8}` for `Spacing`, `ColumnSpacing` and `RowSpacing`. In code use `UiTokens.Space(8)`.
+`MainWindow.axaml` still has old numeric `Margin`, `Padding`, `CornerRadius` and `BorderThickness`. The allow list covers them. Do not add new ones. Use a token or a panel class.
+
+### Control and panel styles
+
+- Buttons: `flat`, `tb`, `tbig`, `it`, `outline`, `primary`, `danger`, `mini`, `icon`, `status`, `compact`, `link`.
+  A pressed button is darker than a hovered button (`WpPressedBrush`). `status` is gray on purpose, because the status bar is secondary.
+- Panels: `card`, `paneBar`, `paneHeader`, `banner`, `operation`, `statusBar`, `lineTop`, `lineBottom`, `lineLeft`, `lineRight`.
+- Text boxes: `compact`, `mono`, `message`, `error`.
+
+If no role fits, add it to `Themes/Styles.axaml` and to this page first. Then use it.
+Add new styles at the end of their section. If two styles of the same level set one property, the style declared later wins.
+
+### Exceptions
+
+Some values are data, not design: the font the user picks, the hex field, a brush to measure text.
+Add such a line to `tests/Woodpile.Core.Tests/App/UiStyleAllowList.txt`:
+
+```
+path | rule | exact trimmed source line (or * for the whole file) | reason
+```
+
+The test fails when a line has no reason or when the code no longer needs the line.
+Do not add a line to hide a new violation. Fix the view.
+
+### Rules for every screen
+
+- Do not pass meaning by color alone. Add a letter, a sign, an icon or a word.
+- The diff marks lines with `+` and `-` in every mode.
+- Text has at least 4.5:1 contrast in both themes on the background, pane, card and selection. Accent fills and control borders have at least 3:1. Check all accent presets and the system accent. `AccentContrastTests` does this.
+- Text is at least 11 px. 10 px is only for digits in a badge.
+- A click target is at least 24 px high.
+- A window or banner has one main button. It names the action. `Close`, `OK` and `Cancel` are never the main button.
+- Arrows and shapes, such as an up arrow, a right arrow or a dot, do not replace icons. Use `StrokeIcon` or words.
+- A button without text has `ToolTip.Tip` and `AutomationProperties.Name`.
+- A placeholder shows an example value, not the label. A tooltip adds new information.
+- Do not show raw exception text. Say what failed and what to do. Write details to the log file (`UiErrors.Failed`).
+- Do not write `(s)`. Use the right plural form.
+- The status bar shows no normal state (`0`, `off`, `idle`). The `warn` color means the user must act.
+
+### Resizable windows and forms
+
+- A path, command, URL or pattern field fills the row (`EditorWidth.Fill`). A fixed width is only for numbers, hex values and font size.
+- A settings row uses `FormRow`. Below a width of 536 the label moves above the editor.
+- A multiline field has no `Height`. Give it `MinHeight` and a `*` row in a resizable window.
+- A resizable window sets `MinWidth` and `MinHeight`. At the minimum size, labels use at most 2 lines, no row is cut and the buttons are visible.
+- Text with `TextTrimming` has a tooltip with the full text. A path is cut on the left (`PrefixCharacterEllipsis`).
+
 ## Dialogs
 
 | Topic | Rule |
 |---|---|
-| Font sizes | Body text is 14 (`UiFont14`): labels, fields, options, buttons. Caption is 12 (`UiFont12`): hints, URLs, footer message. Heading is 16 semibold (`UiFont16`): only the question in Confirm and Error. Mono is 12 (`UiFont12`, `Mono`): only SHA, paths, command output and the editor command. Do not use `UiFont11` or `UiFont13` in dialogs. |
+| Text | Use the roles from the Design system section: `body` for labels, fields, options and buttons, `caption` for hints, URLs and the footer message, `heading` only for the question in Confirm and Error, `mono` for SHA, paths, command output and the editor command. Do not use `meta` or `item` in dialogs. |
 | Spacing (4/8 grid) | Body padding 24. Label to field 8. Field to field 16. Fields to options 24. Option to option 12. Option label to its hint 2. Footer padding 24 on the sides and 16 on top and bottom. Gap between buttons 8. |
 | Labels | A label is above its field. It has the `WpTextBrush` color and normal weight. There is no label column. Options start at the same left edge as fields. Use `Form()`, `AddRow` and `Labeled`. |
 | Fields | A field has the default Fluent height (32) and full width. Two short fields can share a row: 160 px and the rest, with a 16 px gap. |
