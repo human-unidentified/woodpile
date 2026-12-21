@@ -21,7 +21,12 @@
 - Commit messages: Conventional Commits, English, imperative, max 72 characters, no period. Example: `fix: keep Cancel as default in destructive dialogs`. Put the task ID in the body: `Task: M11-04`.
 - Before you push: `dotnet build Woodpile.sln` (no warnings) and `dotnet test Woodpile.sln` (green).
 - Push the branch and open a pull request: `git push -u origin HEAD`, then `gh pr create --fill`.
-- After the `build-windows` check is green, a pull request is merged with **Rebase and merge** or **Squash and merge**. Merge commits are disabled and `main` requires a linear history. Rebase keeps the branch commits and their descriptions; squash creates one commit from the pull request title. Write the pull request title and every commit message as a Conventional Commit.
+- After the `build-windows` check is green, a pull request is merged with **Rebase and merge** or **Squash and merge**. Merge commits are disabled and `main` requires a linear history. Rebase keeps the branch commits and their descriptions; squash creates one commit from the pull request title.
+- Choose the merge method by the commits:
+  - Use rebase when each commit is a separate change that is useful in the history, for example a feature split into steps.
+  - Use squash when the pull request has many small or unimportant commits, for example test cleanup or review fixes.
+  - Before a squash, write the squash commit body. List the main changes. Give each `fix:` or `feat:` change its own line, so the changelog and `git log --grep` find it.
+- Write the pull request title and every commit message as a Conventional Commit.
 - Do not force-push a branch after a review started; add commits instead. Do not rewrite `main`. Do not create tags or releases.
 - Keep the pull request small: one logical change, no unrelated refactoring or formatting.
 - A pull request with a change that the user can see adds one line to `CHANGELOG.md` under `[Unreleased]`.
