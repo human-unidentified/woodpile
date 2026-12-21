@@ -191,12 +191,12 @@ public sealed class SettingsDialog : DialogBase
             PlaceholderText = "Auto (develop / main / master)",
             IsEnabled = hasRepository,
         }, 170);
-        _ignoreDirtySubmodulesBox = new CheckBox
+        _ignoreDirtySubmodulesBox = WithHint(new CheckBox
         {
             Content = string.Empty,
             IsChecked = initial.RepositoryIgnoreDirtySubmodules,
             IsEnabled = hasRepository,
-        };
+        }, "Does not show a submodule as changed when only its working copy has changes.");
 
         _worktreeTemplateBox = WithWidth(new TextBox
         {
@@ -206,23 +206,23 @@ public sealed class SettingsDialog : DialogBase
         }, 220);
         _worktreeThresholdMinutes = initial.WorktreeActiveThresholdMinutes;
         _worktreeThresholdNumber = CreateMinutesNumber(_worktreeThresholdMinutes, 1, 1440);
-        _worktreeInitSubmodulesBox = new CheckBox
+        _worktreeInitSubmodulesBox = WithHint(new CheckBox
         {
             Content = string.Empty,
             IsChecked = initial.WorktreeInitSubmodules,
-        };
-        _worktreeOpenVsCodeBox = new CheckBox
+        }, "Initializes submodules when a new worktree is created.");
+        _worktreeOpenVsCodeBox = WithHint(new CheckBox
         {
             Content = string.Empty,
             IsChecked = initial.WorktreeOpenInVsCode,
-        };
+        }, "Opens a new worktree in the editor by default.");
 
         _autoFetchMinutes = initial.AutoFetchMinutes;
-        _autoFetchCheck = new CheckBox
+        _autoFetchCheck = WithHint(new CheckBox
         {
             Content = string.Empty,
             IsChecked = _autoFetchMinutes > 0,
-        };
+        }, "Background fetch of all remotes. 0 turns it off.");
         _autoFetchNumber = CreateMinutesNumber(_autoFetchMinutes, 0, 1440);
         _autoFetchNumber.IsEnabled = _autoFetchCheck.IsChecked == true;
 

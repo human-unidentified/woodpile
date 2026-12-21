@@ -23,10 +23,10 @@ public sealed class WorktreeMetadataDialog : DialogBase
         var statusBox = new TextBox { Text = current.Status, PlaceholderText = "Agent status message" };
 
         var form = Form();
-        AddRow(form, "Agent", agentBox);
-        AddRow(form, "Task", taskBox);
-        AddRow(form, "Note", noteBox);
-        AddRow(form, "Status", statusBox);
+        AddRow(form, "Agent", agentBox, "Optional agent name stored in the worktree labels.");
+        AddRow(form, "Task", taskBox, "Optional task description stored in the worktree labels.");
+        AddRow(form, "Note", noteBox, "Optional free-form note stored in the worktree labels.");
+        AddRow(form, "Status", statusBox, "Short status message shown for the worktree.");
         SetBody(form);
         AddCancelButton("Cancel", () => Close(null));
         AddPrimaryButton("Save", () =>

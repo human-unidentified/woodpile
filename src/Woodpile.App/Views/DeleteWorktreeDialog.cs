@@ -18,21 +18,21 @@ public sealed class DeleteWorktreeDialog : DialogBase
     {
         SetContext("Path", path);
         var dirty = changesCount > 0;
-        var forceBox = new CheckBox
+        var forceBox = WithHint(new CheckBox
         {
             Content = dirty
                 ? $"Delete anyway (discard {FormatChanges(changesCount)})"
                 : "Delete anyway (--force)",
             IsVisible = dirty,
             IsChecked = false,
-        };
+        }, "Removes the worktree folder with its uncommitted changes. The changes are lost.");
         var hasBranch = !string.IsNullOrWhiteSpace(branchName);
-        var branchBox = new CheckBox
+        var branchBox = WithHint(new CheckBox
         {
             Content = hasBranch ? $"Delete branch '{branchName}' too" : "Delete branch too",
             IsVisible = hasBranch && branchMerged,
             IsChecked = false,
-        };
+        }, "Also deletes the worktree's local branch after removing the worktree (git branch -d <branch>).");
         var branchNote = new TextBlock
         {
             Text = hasBranch && !branchMerged

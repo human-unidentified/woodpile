@@ -634,6 +634,7 @@
                               Content="Errors only"
                               IsChecked="{Binding CommandLogErrorsOnly, Mode=TwoWay}"
                               FontSize="{DynamicResource UiFont11}"
+                              ToolTip.Tip="Shows only git commands that failed."
                               Margin="0,0,10,0" />
                     <Button Grid.Column="2"
                             Classes="outline"
@@ -2177,6 +2178,7 @@
                                             <CheckBox Content="Amend"
                                                       IsChecked="{Binding ActiveTab.Amend, Mode=TwoWay}"
                                                       FontSize="{DynamicResource UiFont12}"
+                                                      ToolTip.Tip="Replaces the last commit with a new one that also contains the staged changes. A backup ref is created first."
                                                       HorizontalAlignment="Right" />
                                             <Button Classes="primary"
                                                     Content="{Binding ActiveTab.CommitButtonText}"

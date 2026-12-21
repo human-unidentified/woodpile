@@ -43,10 +43,10 @@ public sealed class FontPickerDialog : DialogBase
         {
         }
 
-        _filterBox = new TextBox
+        _filterBox = WithHint(new TextBox
         {
             PlaceholderText = "Filter fonts...",
-        };
+        }, "Filter the font list by name.");
         _familyList = new ListBox { Background = Avalonia.Media.Brushes.Transparent };
         _weightList = new ListBox { Background = Avalonia.Media.Brushes.Transparent };
         _familyList.Classes.Add("flat");
@@ -71,10 +71,10 @@ public sealed class FontPickerDialog : DialogBase
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        _sizeBox = new TextBox
+        _sizeBox = WithHint(new TextBox
         {
             Text = _currentSize.ToString("0.#", CultureInfo.InvariantCulture),
-        };
+        }, "Font size in points, from 8 to 32.");
 
         var familyPanel = new Grid
         {
@@ -97,6 +97,7 @@ public sealed class FontPickerDialog : DialogBase
         sizeRow.Children.Add(_sizeSlider);
         Grid.SetColumn(_sizeBox, 2);
         sizeRow.Children.Add(_sizeBox);
+        WithHint(sizeRow, "Font size in points, from 8 to 32.");
 
         var rightPanel = new Grid
         {

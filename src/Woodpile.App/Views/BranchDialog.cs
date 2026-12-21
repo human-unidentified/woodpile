@@ -14,16 +14,24 @@ public sealed class BranchDialog : DialogBase
         : base("Create branch", DialogSize.Medium)
     {
         var nameBox = new TextBox { PlaceholderText = "New branch name" };
-        var checkoutBox = new CheckBox { Content = "Checkout after creating", IsChecked = true };
-        var useSelectedBox = new CheckBox
+        var checkoutBox = WithHint(new CheckBox
+        {
+            Content = "Checkout after creating",
+            IsChecked = true,
+        }, "Switches the working copy to the new branch.");
+        var useSelectedBox = WithHint(new CheckBox
         {
             Content = $"Create at selected commit ({selectedShortSha})",
             IsVisible = selectedShortSha is not null,
             IsChecked = false,
-        };
+        }, "Creates the branch at the selected commit instead of the current branch.");
 
         var form = Form();
-        AddRow(form, "Branch name", nameBox);
+        AddRow(
+            form,
+            "Branch name",
+            nameBox,
+            "Name of the new branch (git branch <name> or git switch -c <name>).");
         if (startBranch is not null)
         {
             var startText = new TextBlock

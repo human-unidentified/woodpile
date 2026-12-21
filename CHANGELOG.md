@@ -14,6 +14,7 @@
 ### Added
 - Help → About Woodpile shows the app version, Git version, and repository link, with a `Copy` button for a one-line version string.
 - Woodpile now requires Git 2.32 or later and checks the Git version at startup, in Settings and in the `status` command; startup offers to choose another Git executable if the found one is too old.
+- Check boxes, text fields, combo boxes, and dialog choices now show tooltips that explain the action and the Git option, including Amend and Errors only in the main window and the Settings fields.
 
 ### Added
 - Tabs can be renamed from the tab context menu or `Settings → Repository → Tab name`; the custom name is saved per repository (shared by its worktrees), and the tab menu also has `Copy path`, `Show in Explorer`, `Close` and `Close other tabs`.

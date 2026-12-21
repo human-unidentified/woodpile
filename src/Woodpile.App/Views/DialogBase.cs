@@ -255,7 +255,11 @@ public abstract class DialogBase : Window
         Child = child,
     };
 
-    protected Control Segmented(IReadOnlyList<string> items, string selected, Action<string> onChanged)
+    protected Control Segmented(
+        IReadOnlyList<string> items,
+        string selected,
+        Action<string> onChanged,
+        IReadOnlyDictionary<string, string>? hints = null)
     {
         var current = items.Contains(selected, StringComparer.Ordinal) ? selected : items.FirstOrDefault() ?? string.Empty;
         var panel = new StackPanel
@@ -272,6 +276,11 @@ public abstract class DialogBase : Window
                 Content = itemName,
                 IsChecked = string.Equals(itemName, current, StringComparison.Ordinal),
             };
+            if (hints is not null && hints.TryGetValue(itemName, out var hint))
+            {
+                ToolTip.SetTip(button, hint);
+            }
+
             button.Classes.Add("seg");
             button.Click += (_, _) =>
             {
