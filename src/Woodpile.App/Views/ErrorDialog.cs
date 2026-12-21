@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 
 namespace Woodpile.App.Views;
 
@@ -19,19 +20,16 @@ public sealed class ErrorDialog : DialogBase
             Content = new TextBlock
             {
                 Text = message,
-                FontFamily = Mono,
-                FontSize = ResourceDouble("UiFont12", 12),
-                Foreground = ResourceBrush("WpTextBrush"),
                 TextWrapping = TextWrapping.Wrap,
+                Classes = { "mono", "text" },
             },
         };
-        var body = new StackPanel { Spacing = 12 };
+        var body = new StackPanel { Spacing = UiTokens.Space(12) };
         body.Children.Add(new TextBlock
         {
             Text = title,
-            FontSize = ResourceDouble("UiFont16", 16),
-            FontWeight = FontWeight.SemiBold,
             TextWrapping = TextWrapping.Wrap,
+            Classes = { "heading" },
         });
         body.Children.Add(Box(output));
         SetBody(body);

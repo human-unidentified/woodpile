@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 
 namespace Woodpile.App.Views;
 
@@ -15,12 +16,11 @@ public sealed class CommitMessageDialog : DialogBase
             AcceptsReturn = true,
             Height = 170,
             TextWrapping = TextWrapping.Wrap,
-            FontFamily = Mono,
-            FontSize = ResourceDouble("UiFont12", 12),
+            Classes = { "mono" },
         };
         SetBody(new StackPanel
         {
-            Spacing = 10,
+            Spacing = UiTokens.Space(8),
             Children =
             {
                 new TextBlock { Text = "Commit message" },

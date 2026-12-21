@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 using Woodpile.Core.Infra;
 
 namespace Woodpile.App.Views;
@@ -19,7 +20,7 @@ public sealed class CrashDialog : DialogBase
 
         SetBody(new StackPanel
         {
-            Spacing = 12,
+            Spacing = UiTokens.Space(12),
             Children =
             {
                 new TextBlock
@@ -31,9 +32,7 @@ public sealed class CrashDialog : DialogBase
                 {
                     Text = logPath,
                     TextWrapping = TextWrapping.Wrap,
-                    FontFamily = Mono,
-                    FontSize = ResourceDouble("UiFont12", 12),
-                    Foreground = ResourceBrush("WpMutedBrush"),
+                    Classes = { "mono", "muted" },
                 },
             },
         });

@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 using Woodpile.Core.Git;
 using Woodpile.Core.Infra;
 
@@ -31,23 +32,20 @@ public sealed class AboutDialog : DialogBase
         _gitVersionText = new TextBlock
         {
             Text = "Checking Git version...",
-            FontSize = ResourceDouble("UiFont12", 12),
-            Foreground = ResourceBrush("WpMutedBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
+            Classes = { "caption", "muted" },
         };
 
-        var info = new StackPanel { Spacing = 4 };
+        var info = new StackPanel { Spacing = UiTokens.Space(4) };
         info.Children.Add(new TextBlock
         {
             Text = "Woodpile",
-            FontSize = ResourceDouble("UiFont16", 16),
-            FontWeight = FontWeight.SemiBold,
+            Classes = { "heading" },
         });
         info.Children.Add(new TextBlock
         {
             Text = $"Version {_version}",
-            FontSize = ResourceDouble("UiFont12", 12),
-            Foreground = ResourceBrush("WpMutedBrush"),
+            Classes = { "caption", "muted" },
         });
         info.Children.Add(_gitVersionText);
 
@@ -69,7 +67,7 @@ public sealed class AboutDialog : DialogBase
 
         var body = new StackPanel
         {
-            Spacing = 12,
+            Spacing = UiTokens.Space(12),
             Children = { info, linkButton },
         };
         SetBody(body);
@@ -114,7 +112,8 @@ public sealed class AboutDialog : DialogBase
 
             _gitVersion = location.Version;
             _gitVersionText.Text = $"Git {location.Version}";
-            _gitVersionText.Foreground = ResourceBrush("WpTextBrush");
+            _gitVersionText.Classes.Set("muted", false);
+            _gitVersionText.Classes.Set("text", true);
             ToolTip.SetTip(_gitVersionText, location.ExecutablePath);
         }
         catch (OperationCanceledException)
@@ -129,7 +128,6 @@ public sealed class AboutDialog : DialogBase
 
             _gitVersion = "not found";
             _gitVersionText.Text = "Git not found";
-            _gitVersionText.Foreground = ResourceBrush("WpMutedBrush");
             ToolTip.SetTip(_gitVersionText, exception.Message);
         }
     }
