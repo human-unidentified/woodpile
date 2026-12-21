@@ -6,7 +6,7 @@ A fast Git client for Windows, built for large repositories and for work with ma
 
 Woodpile starts in well under a second, shows a history of 200 000 commits without a wait, and treats worktrees as first-class items — which helps when several AI agents work in one repository at the same time. It is a native application (C#, .NET 10, Avalonia, Native AOT): no Electron, no installer, one folder.
 
-> **Status:** early (0.x). The author uses it every day, but expect rough edges. Windows is the supported platform. Release archives exist for Windows only. Linux and macOS build from the same code and are not tested yet. For Linux, see [Build on Linux](#build-on-linux).
+> **Status:** early (0.x). The author uses it every day, but expect rough edges. Windows is the supported platform. Release archives exist for Windows only. Linux and macOS build from the same code and are not tested yet. For Linux, see [docs/linux](docs/linux/README.md).
 
 ## Install
 
@@ -92,15 +92,9 @@ dotnet run --project src/Woodpile.App       # debug run
 
 ### Build on Linux
 
-Native AOT cannot build for another OS. Run the build on Linux, or in WSL on Windows. Ubuntu 22.04 or later is expected.
+Native AOT cannot build for another OS. Run `./build-linux.sh` on Linux, or `build-linux.cmd` on Windows with WSL. The result is in `output/linux-x64`. Every pull request also builds a Linux package in CI.
 
-1. Install the [.NET 10 SDK](https://learn.microsoft.com/dotnet/core/install/linux).
-2. Run `sudo apt-get install -y clang zlib1g-dev`. The Microsoft [Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/?tabs=linux-ubuntu#prerequisites) list `clang`. Install `zlib1g-dev` too if the linker reports a missing `-lz`.
-3. Run `./build-linux.sh`. The result is in `output/linux-x64`. On Windows with WSL, run `build-linux.cmd`.
-
-To run the app, the machine needs `git`, a desktop session (X11 or Wayland), and the Avalonia libraries. On Debian and Ubuntu, run `sudo apt install libx11-6 libice6 libsm6 libfontconfig1` (see the [Avalonia docs](https://docs.avaloniaui.net/docs/deployment/debian-ubuntu)). The .NET [runtime dependencies](https://learn.microsoft.com/dotnet/core/install/linux-ubuntu-decision#dependencies) are also needed.
-
-Every pull request builds a Linux package in CI. To get it, open the **CI** run of the pull request on GitHub and download the `woodpile-linux-x64` artifact. Unzip it, run `tar -xzf woodpile-linux-x64.tar.gz`, and start `./Woodpile`. The author has not tested the Linux build yet.
+Setup, runtime packages and known limits: [docs/linux](docs/linux/README.md).
 
 ```text
 src/Woodpile.Core/        Git runner, parsers, models, operations, search (no UI)
