@@ -620,7 +620,7 @@
                 Background="{DynamicResource WpCardBrush}"
                 BorderBrush="{DynamicResource WpBorderBrush}"
                 BorderThickness="0,1,0,0">
-            <Grid RowDefinitions="Auto,*">
+            <Grid RowDefinitions="Auto,Auto,*">
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="10,6">
                     <TextBlock Text="Command log"
                                FontSize="{DynamicResource UiFont12}"
@@ -633,8 +633,10 @@
                               ToolTip.Tip="Shows only git commands that failed."
                               Margin="0,0,10,0" />
                     <Button Grid.Column="2"
+                            x:Name="CopyCommandButton"
                             Classes="outline"
                             Content="Copy command"
+                            IsEnabled="False"
                             Click="OnCopyCommandClick"
                             Margin="0,0,6,0" />
                     <Button Grid.Column="3"
@@ -642,22 +644,86 @@
                             Content="Close"
                             Click="OnCloseCommandLogClick" />
                 </Grid>
-                <ListBox Grid.Row="1"
+                <Grid Grid.Row="1"
+                      ColumnDefinitions="72,72,72,140,*,260"
+                      ColumnSpacing="12"
+                      Margin="8,0,8,2">
+                    <Grid.Styles>
+                        <Style Selector="TextBlock">
+                            <Setter Property="FontSize" Value="{DynamicResource UiFont11}" />
+                            <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
+                        </Style>
+                    </Grid.Styles>
+                    <TextBlock Text="Time" />
+                    <TextBlock Grid.Column="1" Text="Duration" TextAlignment="Right" />
+                    <TextBlock Grid.Column="2" Text="Exit" />
+                    <TextBlock Grid.Column="3" Text="Repository" />
+                    <TextBlock Grid.Column="4" Text="Command" />
+                    <TextBlock Grid.Column="5" Text="Folder" />
+                </Grid>
+                <ListBox Grid.Row="2"
+                         x:Name="CommandLogList"
                          Classes="flat"
+                         SelectionMode="Multiple"
                          ItemsSource="{Binding CommandLogItems}"
                          SelectedItem="{Binding SelectedCommand, Mode=TwoWay}"
+                         SelectionChanged="OnCommandLogSelectionChanged"
+                         KeyDown="OnCommandLogKeyDown"
                          Background="Transparent">
+                    <ListBox.Styles>
+                        <Style Selector="TextBlock.exit.error">
+                            <Setter Property="Foreground" Value="{DynamicResource WpDangerBrush}" />
+                        </Style>
+                    </ListBox.Styles>
+                    <ListBox.ContextFlyout>
+                        <MenuFlyout>
+                            <MenuItem Header="Copy command"
+                                      InputGesture="Ctrl+C"
+                                      Click="OnCopyLogCommandMenuClick" />
+                            <MenuItem Header="Copy row"
+                                      InputGesture="Ctrl+Shift+C"
+                                      Click="OnCopyLogRowMenuClick" />
+                        </MenuFlyout>
+                    </ListBox.ContextFlyout>
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:CommandLogItem">
-                            <StackPanel Margin="0,2" Spacing="1">
-                                <TextBlock Text="{Binding Summary}"
+                            <Grid ColumnDefinitions="72,72,72,140,*,260"
+                                  RowDefinitions="Auto,Auto"
+                                  ColumnSpacing="12"
+                                  Margin="0,2">
+                                <TextBlock Text="{Binding TimeText}"
+                                           Classes="mono" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding DurationText}"
                                            Classes="mono"
+                                           TextAlignment="Right" />
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding ExitText}"
+                                           Classes="mono exit"
+                                           Classes.error="{Binding IsError}" />
+                                <TextBlock Grid.Column="3"
+                                           Text="{Binding Tab}"
                                            TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding Detail}"
+                                <TextBlock Grid.Column="4"
+                                           Text="{Binding Command}"
+                                           Classes="mono"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Command}" />
+                                <TextBlock Grid.Column="5"
+                                           Text="{Binding WorkingDirectory}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding WorkingDirectory}" />
+                                <TextBlock Grid.Row="1"
+                                           Grid.Column="4"
+                                           Grid.ColumnSpan="2"
+                                           IsVisible="{Binding HasError}"
+                                           Text="{Binding ErrorText}"
+                                           MaxLines="1"
                                            FontSize="{DynamicResource UiFont11}"
-                                           Foreground="{DynamicResource WpMutedBrush}"
-                                           TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
+                                           Foreground="{DynamicResource WpDangerBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding ErrorText}" />
+                            </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
