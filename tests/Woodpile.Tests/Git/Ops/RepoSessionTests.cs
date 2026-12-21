@@ -1,5 +1,6 @@
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Logging;
 using Woodpile.Tests.Fixtures;
@@ -130,8 +131,10 @@ public sealed class RepoSessionTests
             .Where(entry => entry.Arguments.Contains("add"))
             .ToList();
         Assert.Equal(2, stageEntries.Count);
-        Assert.Contains("a.txt", stageEntries[0].Arguments);
-        Assert.Contains("b.txt", stageEntries[1].Arguments);
+        Assert.All(stageEntries, entry => Assert.Contains("--pathspec-from-file=-", entry.Arguments));
+        var status = await new StatusParser(runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Contains(status.Changes, change => change.Path == "a.txt" && change.IsStaged);
+        Assert.Contains(status.Changes, change => change.Path == "b.txt" && change.IsStaged);
     }
 
     [Fact]
