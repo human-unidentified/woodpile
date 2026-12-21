@@ -41,9 +41,7 @@ jobs:
       - name: Build App for the rebase tests
         run: dotnet build src/Woodpile.App/Woodpile.App.csproj -c Release --nologo
 
-      # Keep continue-on-error until a run on Linux shows that all tests pass (plan M26-09).
       - name: Test
-        continue-on-error: true
         run: dotnet test tests/Woodpile.Core.Tests/Woodpile.Core.Tests.csproj -c Release --nologo
 
       # The build and upload run even when a test fails, so the artifact stays available.
