@@ -77,6 +77,7 @@ public partial class RepoTabViewModel
 
         _lastStatus = status;
         ApplyStatus(status);
+        await FillPendingMessageAsync(cancellationToken);
         UpdateCurrentWorktreeStatus(status);
         UpdateRewriteState();
         if (!_healthChecked)
