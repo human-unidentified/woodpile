@@ -111,7 +111,13 @@ public sealed class MergeOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
-    public async Task ContinueAsync(string repoPath, RepoState state, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    /// <param name="message">For a merge: the commit message to use. Null or blank keeps the message that git prepared.</param>
+    public async Task ContinueAsync(
+        string repoPath,
+        RepoState state,
+        Action<string>? onOutput = null,
+        string? message = null,
+        CancellationToken cancellationToken = default)
     {
         if (state == RepoState.Rebasing)
         {
@@ -148,12 +154,43 @@ public sealed class MergeOps
             return;
         }
 
+        var hasMessage = !string.IsNullOrWhiteSpace(message);
         await _runner.RunAsync(
             repoPath,
-            ["commit", "--no-edit"],
-            new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
+            hasMessage ? ["commit", "-F", "-"] : ["commit", "--no-edit"],
+            new GitOptions
+            {
+                AdditionalEnvironment = NoEditorEnvironment,
+                StandardInput = hasMessage ? message : null,
+            },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Reads the message that git prepared for the next commit: MERGE_MSG, or SQUASH_MSG after a squash merge.
+    /// Comment lines are removed. Returns null when there is no message.
+    /// </summary>
+    public static async Task<string?> ReadPendingMessageAsync(string gitDir, CancellationToken cancellationToken = default)
+    {
+        foreach (var name in new[] { "MERGE_MSG", "SQUASH_MSG" })
+        {
+            var path = Path.Combine(gitDir, name);
+            if (!File.Exists(path))
+            {
+                continue;
+            }
+
+            var text = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+            var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').Where(line => !line.StartsWith('#'));
+            var message = string.Join('\n', lines).Trim();
+            if (message.Length > 0)
+            {
+                return message;
+            }
+        }
+
+        return null;
     }
 
     private async Task ThrowIfNothingStagedAsync(string repoPath, string operation, CancellationToken cancellationToken)

@@ -174,6 +174,46 @@ public partial class RepoTabViewModel
         UpdateCommitState();
     }
 
+    private string? _autoFilledMessage;
+    private string? _offeredPendingMessage;
+
+    /// <summary>
+    /// Shows the message that git prepared for a merge or a squash in the commit box.
+    /// The box is changed only when it is empty or still holds the text that this method put there.
+    /// Each prepared message is offered once, so a box that the user cleared stays empty.
+    /// </summary>
+    private async Task FillPendingMessageAsync(CancellationToken cancellationToken)
+    {
+        string? pending;
+        try
+        {
+            pending = await MergeOps.ReadPendingMessageAsync(Session.GitDir, cancellationToken);
+        }
+        catch (IOException)
+        {
+            return;
+        }
+
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (pending is not null && pending == _offeredPendingMessage)
+            {
+                return;
+            }
+
+            _offeredPendingMessage = pending;
+            var untouched = string.IsNullOrWhiteSpace(CommitMessage) || CommitMessage == _autoFilledMessage;
+            if (!untouched)
+            {
+                _autoFilledMessage = null;
+                return;
+            }
+
+            CommitMessage = pending ?? string.Empty;
+            _autoFilledMessage = pending;
+        });
+    }
+
     private async Task LoadAmendInfoAsync()
     {
         try
