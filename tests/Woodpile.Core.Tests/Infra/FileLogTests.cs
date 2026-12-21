@@ -19,7 +19,7 @@ public sealed class FileLogTests : IDisposable
         var log = new FileLog(Path.Combine(_tempDirectory, "logs"), clock: () => now);
 
         log.Info("repo", "hello");
-        log.Log(new GitLogEntry(
+        log.Log(new CommandLogEntry(
             "git",
             ["fetch", "https://user:pass@example.com/repo.git"],
             @"C:\repo",
@@ -27,7 +27,7 @@ public sealed class FileLogTests : IDisposable
             0,
             null,
             "repo"));
-        log.Log(new GitLogEntry(
+        log.Log(new CommandLogEntry(
             "git",
             ["push", "ssh://token@example.com/repo.git"],
             @"C:\repo",
@@ -126,9 +126,9 @@ public sealed class FileLogTests : IDisposable
     public void Log_RaisesCommandLoggedEvent()
     {
         var log = new FileLog(Path.Combine(_tempDirectory, "logs"), clock: () => DateTimeOffset.Now);
-        GitLogEntry? received = null;
+        CommandLogEntry? received = null;
         log.CommandLogged += entry => received = entry;
-        var entry = new GitLogEntry("git", ["status"], _tempDirectory, TimeSpan.FromMilliseconds(3), 0, null, "repo");
+        var entry = new CommandLogEntry("git", ["status"], _tempDirectory, TimeSpan.FromMilliseconds(3), 0, null, "repo");
 
         log.Log(entry);
 

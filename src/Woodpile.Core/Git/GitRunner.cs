@@ -7,10 +7,10 @@ namespace Woodpile.Core.Git;
 public sealed class GitRunner
 {
     private readonly string _executablePath;
-    private readonly IGitLog? _log;
+    private readonly ICommandLog? _log;
     private readonly ProcessRunner _processRunner = new();
 
-    public GitRunner(string executablePath, IGitLog? log = null)
+    public GitRunner(string executablePath, ICommandLog? log = null)
     {
         if (string.IsNullOrWhiteSpace(executablePath))
         {
@@ -43,11 +43,11 @@ public sealed class GitRunner
         catch (OperationCanceledException)
         {
             watch.Stop();
-            _log?.Log(new GitLogEntry(_executablePath, fullArguments, repoPath, watch.Elapsed, null, "Cancelled"));
+            _log?.Log(new CommandLogEntry(_executablePath, fullArguments, repoPath, watch.Elapsed, null, "Cancelled"));
             throw;
         }
 
-        _log?.Log(new GitLogEntry(
+        _log?.Log(new CommandLogEntry(
             _executablePath,
             fullArguments,
             repoPath,
@@ -76,7 +76,7 @@ public sealed class GitRunner
 
         void OnExited(ProcessResult result)
         {
-            _log?.Log(new GitLogEntry(
+            _log?.Log(new CommandLogEntry(
                 _executablePath,
                 fullArguments,
                 repoPath,

@@ -1,4 +1,5 @@
 using Woodpile.Core.Git;
+using Woodpile.Core.Infra;
 
 namespace Woodpile.Core.Tests.Git;
 
@@ -18,7 +19,7 @@ public sealed class GitRunnerTests : IDisposable
     public async Task RunAsync_Success_ReturnsOutputAndLogsCommand()
     {
         await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
-        var log = new MemoryGitLog();
+        var log = new MemoryCommandLog();
         var runner = new GitRunner(_runner.ExecutablePath, log);
 
         var result = await runner.RunAsync(_tempDirectory, ["rev-parse", "--is-inside-work-tree"], new GitOptions { BackgroundRead = true });

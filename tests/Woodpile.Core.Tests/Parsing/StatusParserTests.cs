@@ -1,4 +1,5 @@
 using Woodpile.Core.Git;
+using Woodpile.Core.Infra;
 using Woodpile.Core.Model;
 using Woodpile.Core.Parsing;
 using Woodpile.Core.Tests.Fixtures;
@@ -149,7 +150,7 @@ public sealed class StatusParserTests
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "one");
         repo.Commit("Base commit");
-        var log = new MemoryGitLog();
+        var log = new MemoryCommandLog();
         var runner = new GitRunner(repo.Runner.ExecutablePath, log);
         var parser = new StatusParser(runner);
 
@@ -168,7 +169,7 @@ public sealed class StatusParserTests
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "one");
         repo.Commit("Base commit");
-        var log = new MemoryGitLog();
+        var log = new MemoryCommandLog();
         var runner = new GitRunner(repo.Runner.ExecutablePath, log);
         var parser = new StatusParser(runner);
 

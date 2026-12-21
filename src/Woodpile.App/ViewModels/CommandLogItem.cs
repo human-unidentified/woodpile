@@ -42,7 +42,7 @@ public sealed record CommandLogItem(
         WorkingDirectory,
         ErrorText.ReplaceLineEndings(" ").Replace('\t', ' '));
 
-    public static CommandLogItem FromEntry(GitLogEntry entry)
+    public static CommandLogItem FromEntry(CommandLogEntry entry)
     {
         var arguments = entry.Arguments.Select(QuoteArgument);
         var command = FileLog.MaskSecrets(string.Join(' ', arguments));

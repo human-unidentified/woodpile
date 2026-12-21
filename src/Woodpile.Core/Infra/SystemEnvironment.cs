@@ -1,6 +1,6 @@
-namespace Woodpile.Core.Git;
+namespace Woodpile.Core.Infra;
 
-public sealed class GitEnvironment : IGitEnvironment
+public sealed class SystemEnvironment : IEnvironment
 {
     public bool IsWindows => OperatingSystem.IsWindows();
 

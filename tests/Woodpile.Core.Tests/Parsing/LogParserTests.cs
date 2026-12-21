@@ -1,4 +1,5 @@
 using Woodpile.Core.Git;
+using Woodpile.Core.Infra;
 using Woodpile.Core.Model;
 using Woodpile.Core.Parsing;
 using Woodpile.Core.Search;
@@ -187,7 +188,7 @@ public sealed class LogParserTests
         repo.Run("commit-graph", "write", "--reachable");
         var worktreePath = Path.Combine(repo.RepoPath, ".worktrees", "feature");
         repo.Run("worktree", "add", "--quiet", "-b", "feature", worktreePath);
-        var log = new MemoryGitLog();
+        var log = new MemoryCommandLog();
         var parser = new LogParser(new GitRunner(repo.Runner.ExecutablePath, log));
 
         var commits = new List<Commit>();

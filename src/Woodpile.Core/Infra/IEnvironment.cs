@@ -1,6 +1,6 @@
-namespace Woodpile.Core.Git;
+namespace Woodpile.Core.Infra;
 
-public interface IGitEnvironment
+public interface IEnvironment
 {
     bool IsWindows { get; }
 

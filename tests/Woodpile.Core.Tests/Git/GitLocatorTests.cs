@@ -1,4 +1,5 @@
 using Woodpile.Core.Git;
+using Woodpile.Core.Infra;
 
 namespace Woodpile.Core.Tests.Git;
 
@@ -88,7 +89,7 @@ public sealed class GitLocatorTests
         public bool FileExists(string path) => _files.Contains(path);
     }
 
-    private sealed class FakeEnvironment : IGitEnvironment
+    private sealed class FakeEnvironment : IEnvironment
     {
         public bool IsWindows { get; init; }
 

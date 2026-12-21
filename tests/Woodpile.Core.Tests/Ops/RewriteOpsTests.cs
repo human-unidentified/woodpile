@@ -1,4 +1,5 @@
 using Woodpile.Core.Git;
+using Woodpile.Core.Infra;
 using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
 using Woodpile.Core.Tests.Fixtures;
@@ -93,7 +94,7 @@ public sealed class RewriteOpsTests
         var first = Head(repo);
         repo.WriteFile("file.txt", "two\n");
         repo.Commit("Second");
-        var log = new MemoryGitLog();
+        var log = new MemoryCommandLog();
         var operations = new RewriteOps(new GitRunner(repo.Runner.ExecutablePath, log));
 
         var eligibility = await operations.CheckEligibilityAsync(repo.RepoPath, first);

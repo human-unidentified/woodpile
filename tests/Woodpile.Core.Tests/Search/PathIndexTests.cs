@@ -1,5 +1,6 @@
 using System.Text;
 using Woodpile.Core.Git;
+using Woodpile.Core.Infra;
 using Woodpile.Core.Search;
 using Woodpile.Core.Tests.Fixtures;
 
@@ -100,7 +101,7 @@ public sealed class PathIndexTests : IDisposable
         var thirdSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
         var cachePath = Path.Combine(_tempDirectory, "repo-cache", "paths.bin");
-        var log = new MemoryGitLog();
+        var log = new MemoryCommandLog();
         var builder = new PathIndexBuilder(new GitRunner(repo.Runner.ExecutablePath, log));
         var index = new PathIndex();
         await builder.BuildAsync(repo.RepoPath, index, cachePath);
@@ -147,7 +148,7 @@ public sealed class PathIndexTests : IDisposable
         var oldSecondSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
         var cachePath = Path.Combine(_tempDirectory, "repo-cache", "paths.bin");
-        var log = new MemoryGitLog();
+        var log = new MemoryCommandLog();
         var builder = new PathIndexBuilder(new GitRunner(repo.Runner.ExecutablePath, log));
         var index = new PathIndex();
         await builder.BuildAsync(repo.RepoPath, index, cachePath);
@@ -228,7 +229,7 @@ public sealed class PathIndexTests : IDisposable
         Assert.Contains(secondSha, first.Search("second"));
     }
 
-    private static bool IsNameOnlyLog(GitLogEntry entry) =>
+    private static bool IsNameOnlyLog(CommandLogEntry entry) =>
         entry.Arguments.Contains("log") && entry.Arguments.Contains("--name-only");
 
     public void Dispose()
