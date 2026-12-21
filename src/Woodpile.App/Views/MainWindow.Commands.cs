@@ -41,72 +41,93 @@ public sealed partial class MainWindow
 
     private async void OnPullClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
-            if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
-            {
-                return;
-            }
+            await RunUiAsync(() => ShowPullDialogAsync(viewModel, tab), "Pull");
+        }
+    }
 
-            var remotes = await tab.GetRemotesAsync();
-            if (remotes.Count == 0)
-            {
-                await new ErrorDialog("Pull", "No remote repository configured.").ShowDialog(this);
-                return;
-            }
+    private async Task ShowPullDialogAsync(
+        MainWindowViewModel viewModel,
+        RepoTabViewModel tab,
+        string? selectedRemoteBranch = null)
+    {
+        var remotes = await tab.GetRemotesAsync();
+        if (remotes.Count == 0)
+        {
+            await new ErrorDialog("Pull", "No remote repository configured.").ShowDialog(this);
+            return;
+        }
 
-            var defaultRemote = remotes.Any(remote => remote.Name == viewModel.PullRemote)
-                ? viewModel.PullRemote
-                : remotes[0].Name;
-            var branches = (await tab.GetCachedRemoteBranchNamesAsync(defaultRemote)).ToList();
-            if (branches.Count == 0)
-            {
-                branches.Add(tab.BranchName);
-            }
+        var selectedRemote = selectedRemoteBranch is null
+            ? null
+            : remotes.Where(remote => selectedRemoteBranch.StartsWith(remote.Name + "/", StringComparison.Ordinal))
+                .OrderByDescending(remote => remote.Name.Length)
+                .FirstOrDefault();
+        if (selectedRemoteBranch is not null && selectedRemote is null)
+        {
+            await new ErrorDialog("Pull", "The selected branch has no configured remote.").ShowDialog(this);
+            return;
+        }
 
-            var defaultBranch = branches.Contains(tab.BranchName, StringComparer.Ordinal) ? tab.BranchName : branches[0];
-            var repositoryBehavior = viewModel.GetRepositorySettings(tab.RepoPath).PullBehavior;
-            var rebase = viewModel.PullRebase
-                || string.Equals(repositoryBehavior, "rebase", StringComparison.OrdinalIgnoreCase);
-            var fastForwardOnly = !rebase
-                && !string.Equals(repositoryBehavior, "merge", StringComparison.OrdinalIgnoreCase);
+        var defaultRemote = selectedRemote?.Name ?? (remotes.Any(remote => remote.Name == viewModel.PullRemote)
+            ? viewModel.PullRemote
+            : remotes[0].Name);
+        var selectedBranch = selectedRemoteBranch?[(defaultRemote.Length + 1)..];
+        var branches = (await tab.GetCachedRemoteBranchNamesAsync(defaultRemote)).ToList();
+        if (selectedBranch is not null && !branches.Contains(selectedBranch, StringComparer.Ordinal))
+        {
+            branches.Add(selectedBranch);
+        }
 
-            var dialog = new PullDialog(
-                remotes,
-                branches,
-                tab.BranchName,
-                defaultRemote,
-                defaultBranch,
-                viewModel.PullCommitMerged,
-                viewModel.PullIncludeMessages,
-                viewModel.PullNoFastForward,
-                rebase,
-                fastForwardOnly,
-                remote => tab.ListRemoteHeadsAsync(remote),
-                behind: tab.HasBehind ? tab.Behind : null);
-            var result = await dialog.ShowDialog<PullDialogResult?>(this);
-            if (result is null)
-            {
-                return;
-            }
+        if (branches.Count == 0)
+        {
+            branches.Add(tab.BranchName);
+        }
 
-            viewModel.PullRemote = result.Remote;
-            viewModel.PullCommitMerged = result.CommitMerged;
-            viewModel.PullIncludeMessages = result.IncludeMessages;
-            viewModel.PullNoFastForward = result.NoFastForward;
-            viewModel.PullRebase = result.Rebase;
-            viewModel.PersistPreferences();
-            var options = new PullOptions(
-                result.Remote,
-                result.RemoteBranch,
-                result.CommitMerged,
-                result.IncludeMessages,
-                result.NoFastForward,
-                result.Rebase,
-                result.FastForwardOnly);
-            var pullDetail = $"{result.Remote}/{result.RemoteBranch} into {tab.BranchName}";
-            await RunProgressCommandAsync(tab, "Pulling", (output, token) => tab.PullAsync(options, output, token), pullDetail);
-        }, "Pull");
+        var defaultBranch = selectedBranch
+            ?? (branches.Contains(tab.BranchName, StringComparer.Ordinal) ? tab.BranchName : branches[0]);
+        var repositoryBehavior = viewModel.GetRepositorySettings(tab.RepoPath).PullBehavior;
+        var rebase = viewModel.PullRebase
+            || string.Equals(repositoryBehavior, "rebase", StringComparison.OrdinalIgnoreCase);
+        var fastForwardOnly = !rebase
+            && !string.Equals(repositoryBehavior, "merge", StringComparison.OrdinalIgnoreCase);
+
+        var dialog = new PullDialog(
+            remotes,
+            branches,
+            tab.BranchName,
+            defaultRemote,
+            defaultBranch,
+            viewModel.PullCommitMerged,
+            viewModel.PullIncludeMessages,
+            viewModel.PullNoFastForward,
+            rebase,
+            fastForwardOnly,
+            remote => tab.ListRemoteHeadsAsync(remote),
+            behind: selectedRemoteBranch is null && tab.HasBehind ? tab.Behind : null);
+        var result = await dialog.ShowDialog<PullDialogResult?>(this);
+        if (result is null)
+        {
+            return;
+        }
+
+        viewModel.PullRemote = result.Remote;
+        viewModel.PullCommitMerged = result.CommitMerged;
+        viewModel.PullIncludeMessages = result.IncludeMessages;
+        viewModel.PullNoFastForward = result.NoFastForward;
+        viewModel.PullRebase = result.Rebase;
+        viewModel.PersistPreferences();
+        var options = new PullOptions(
+            result.Remote,
+            result.RemoteBranch,
+            result.CommitMerged,
+            result.IncludeMessages,
+            result.NoFastForward,
+            result.Rebase,
+            result.FastForwardOnly);
+        var pullDetail = $"{result.Remote}/{result.RemoteBranch} into {tab.BranchName}";
+        await RunProgressCommandAsync(tab, "Pulling", (output, token) => tab.PullAsync(options, output, token), pullDetail);
     }
 
     private async void OnPushClick(object? sender, RoutedEventArgs e)

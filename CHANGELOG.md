@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Remote branch menus can open the Pull dialog with the selected remote and branch.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
