@@ -1137,7 +1137,7 @@
                                                         <TextBlock Grid.Row="0"
                                                                    Grid.Column="2"
                                                                    Text="{Binding ChangesText}"
-                                                                   Classes="badge muted"
+                                                                   Classes="meta muted"
                                                                    Margin="6,0,0,0"
                                                                    VerticalAlignment="Center" />
                                                         <TextBlock Grid.Row="1"
@@ -1155,12 +1155,12 @@
                                                               Margin="0,1,0,0">
                                                             <TextBlock Grid.Column="0"
                                                                        Text="{Binding ActivityGlyph}"
-                                                                       Classes="badge activity"
+                                                                       Classes="meta activity"
                                                                        Classes.active="{Binding IsActive}"
                                                                        VerticalAlignment="Center" />
                                                             <TextBlock Grid.Column="1"
                                                                        Text="{Binding ActivityText}"
-                                                                       Classes="badge activity"
+                                                                       Classes="meta activity"
                                                                        Classes.active="{Binding IsActive}"
                                                                        TextTrimming="CharacterEllipsis"
                                                                        VerticalAlignment="Center" />
@@ -2304,7 +2304,7 @@
                                                            Classes="caption"
                                                            TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{Binding Meta}"
-                                                           Classes="badge muted"
+                                                           Classes="meta muted"
                                                            TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </DataTemplate>
