@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.Core.Git;
 using Woodpile.Core.Model;
@@ -308,7 +309,7 @@ public sealed partial class MainWindow
         var searchBox = new TextBox
         {
             PlaceholderText = placeholder,
-            Margin = new Thickness(0, 0, 0, 6),
+            Margin = new Thickness(0, 0, 0, UiTokens.Space(8)),
         };
         var listBox = new ListBox { MaxHeight = 300, MinWidth = 320 };
         listBox[!ListBox.PaddingProperty] = new DynamicResourceExtension("WpScrollBarGutter");
