@@ -5,6 +5,7 @@
         <GradientStop Offset="0.92" Color="#FF000000" />
         <GradientStop Offset="1" Color="#00000000" />
     </LinearGradientBrush>
+    <Thickness x:Key="WpScrollBarGutter">0,0,12,0</Thickness>
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="WpBgBrush" Color="#F3F3F3" />

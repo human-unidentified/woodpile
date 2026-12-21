@@ -478,6 +478,13 @@ public abstract class DialogBase : Window
         return Brushes.Transparent;
     }
 
+    protected static Thickness ScrollGutter =>
+        Application.Current is { } app
+        && app.TryFindResource("WpScrollBarGutter", app.ActualThemeVariant, out var value)
+        && value is Thickness gutter
+            ? gutter
+            : new Thickness(0, 0, 12, 0);
+
     protected static double ResourceDouble(string key, double fallback) =>
         Application.Current is { } app
         && app.TryFindResource(key, app.ActualThemeVariant, out var value)

@@ -72,6 +72,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
         SetBody(new ScrollViewer
         {
             Content = columns,
+            Padding = ScrollGutter,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
         });
         AddPrimaryButton("Close", () => Close(null), isDefault: true, isCancel: true);

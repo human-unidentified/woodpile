@@ -47,8 +47,8 @@ public sealed class FontPickerDialog : DialogBase
         {
             PlaceholderText = "Filter fonts...",
         }, "Filter the font list by name.");
-        _familyList = new ListBox { Background = Avalonia.Media.Brushes.Transparent };
-        _weightList = new ListBox { Background = Avalonia.Media.Brushes.Transparent };
+        _familyList = new ListBox { Background = Avalonia.Media.Brushes.Transparent, Padding = ScrollGutter };
+        _weightList = new ListBox { Background = Avalonia.Media.Brushes.Transparent, Padding = ScrollGutter };
         _familyList.Classes.Add("flat");
         _weightList.Classes.Add("flat");
         _sampleBox = new TextBox
