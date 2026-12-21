@@ -96,15 +96,16 @@ public sealed class GitRunner
         }
     }
 
+    internal static readonly string[] DefaultConfig = ["core.quotepath=false", "color.ui=false"];
+
     private static List<string> BuildArguments(IReadOnlyList<string> arguments)
     {
-        var result = new List<string>(arguments.Count + 4)
+        var result = new List<string>(arguments.Count + (DefaultConfig.Length * 2));
+        foreach (var setting in DefaultConfig)
         {
-            "-c",
-            "core.quotepath=false",
-            "-c",
-            "color.ui=false",
-        };
+            result.Add("-c");
+            result.Add(setting);
+        }
 
         result.AddRange(arguments);
         return result;

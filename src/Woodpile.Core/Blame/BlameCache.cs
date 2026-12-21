@@ -1,4 +1,4 @@
-namespace Woodpile.App.ViewModels;
+namespace Woodpile.Core.Blame;
 
 /// <summary>Keeps the last finished results. The least recently used result goes out first.</summary>
 public sealed class BlameCache

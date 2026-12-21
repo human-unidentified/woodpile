@@ -1,6 +1,6 @@
-using Woodpile.App.ViewModels;
+using Woodpile.Core.Blame;
 
-namespace Woodpile.Core.Tests.App;
+namespace Woodpile.Core.Tests.Blame;
 
 public sealed class BlameNavigationTests
 {
