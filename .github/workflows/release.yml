@@ -45,7 +45,7 @@ jobs:
                   throw "Tag $env:GITHUB_REF_NAME is not newer than the latest tag v$latest. Bump the version."
               }
           } else {
-              $version = '0.1.0-dev'
+              $version = '0.2.0-dev'
           }
           "VERSION=$version" >> $env:GITHUB_ENV
           Write-Output "Building version $version"
@@ -57,6 +57,7 @@ jobs:
         shell: pwsh
         run: |
           Get-ChildItem publish -Filter *.pdb -File | Remove-Item -Force
+          Copy-Item -Path LICENSE, README.md -Destination publish
           $asset = "Woodpile-${{ env.VERSION }}-${{ matrix.rid }}.zip"
           Compress-Archive -Path publish/* -DestinationPath $asset
           $hash = (Get-FileHash $asset -Algorithm SHA256).Hash.ToLowerInvariant()
