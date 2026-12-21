@@ -30,6 +30,8 @@ public sealed class Settings
 
     public PushSettings Push { get; set; } = new();
 
+    public CommitSettings Commit { get; set; } = new();
+
     public WorktreeSettings Worktree { get; set; } = new();
 
     public Dictionary<string, RepositorySettings> Repositories { get; set; } = new();
@@ -220,6 +222,23 @@ public sealed class Settings
         public bool AllTags { get; set; }
 
         public bool Force { get; set; }
+    }
+
+    public sealed class CommitSettings
+    {
+        public const int DefaultGuideColumn = 72;
+        public const int MinGuideColumn = 20;
+        public const int MaxGuideColumn = 200;
+
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
+        public bool ShowColumnGuide { get; set; } = true;
+
+        public int GuideColumn { get; set; } = DefaultGuideColumn;
+
+        public static int NormalizeGuideColumn(int value) =>
+            value is >= MinGuideColumn and <= MaxGuideColumn ? value : DefaultGuideColumn;
     }
 
     public sealed class WorktreeSettings

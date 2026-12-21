@@ -42,6 +42,8 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         Assert.Equal("System", settings.Ui.Accent);
         Assert.Equal(".worktrees/{branch}", settings.Worktree.PathTemplate);
         Assert.Equal(string.Empty, settings.General.GitPath);
+        Assert.True(settings.Commit.ShowColumnGuide);
+        Assert.Equal(72, settings.Commit.GuideColumn);
         if (hasRepositories)
         {
             Assert.Equal("develop", settings.Repositories["/home/user/second"].BaseBranch);
@@ -131,6 +133,33 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         Assert.Equal("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono", settings.Ui.DiffFontFamily);
         Assert.Equal("Inline", settings.Ui.DiffViewMode);
         Assert.Equal(".worktrees/{branch}", settings.Worktree.PathTemplate);
+    }
+
+    [Theory]
+    [InlineData(19, 72)]
+    [InlineData(20, 20)]
+    [InlineData(100, 100)]
+    [InlineData(200, 200)]
+    [InlineData(201, 72)]
+    [InlineData(0, 72)]
+    [InlineData(-5, 72)]
+    public void Load_CommitGuideColumn_FallsBackToDefaultOutsideRange(int stored, int expected)
+    {
+        var path = WriteSettings($$"""{ "commit": { "showColumnGuide": false, "guideColumn": {{stored}} } }""");
+
+        var settings = CreateStore(path).Load();
+
+        Assert.False(settings.Commit.ShowColumnGuide);
+        Assert.Equal(expected, settings.Commit.GuideColumn);
+    }
+
+    [Fact]
+    public void Load_CommitSectionSetToNull_UsesDefaults()
+    {
+        var settings = CreateStore(WriteSettings("""{ "commit": null }""")).Load();
+
+        Assert.True(settings.Commit.ShowColumnGuide);
+        Assert.Equal(72, settings.Commit.GuideColumn);
     }
 
     [Fact]

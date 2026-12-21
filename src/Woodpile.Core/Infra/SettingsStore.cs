@@ -123,6 +123,8 @@ public sealed class SettingsStore
         settings.Fetch ??= new();
         settings.Pull ??= new();
         settings.Push ??= new();
+        settings.Commit ??= new();
+        settings.Commit.GuideColumn = Settings.CommitSettings.NormalizeGuideColumn(settings.Commit.GuideColumn);
         settings.Worktree ??= new();
         settings.Worktree.PathTemplate ??= ".worktrees/{branch}";
         settings.Repositories ??= new();
