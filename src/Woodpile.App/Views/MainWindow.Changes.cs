@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 using Woodpile.Core.Git;
+using Woodpile.Core.Ops;
 
 namespace Woodpile.App.Views;
 
@@ -607,11 +608,39 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && tab.CanCommit)
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel && tab.CanCommit)
             {
-                await RunProgressCommandAsync(tab, "Committing", (output, token) => tab.CommitAsync(output, token));
+                var push = viewModel.PushAfterCommit && tab.HasUpstream;
+                var error = await RunProgressCommandAsync(tab, "Committing", (output, token) => tab.CommitAsync(output, token));
+                if (push && string.IsNullOrEmpty(error))
+                {
+                    await PushAfterCommitAsync(viewModel, tab);
+                }
             }
         }, "Commit");
+    }
+
+    private async Task PushAfterCommitAsync(MainWindowViewModel viewModel, RepoTabViewModel tab)
+    {
+        var upstream = tab.Upstream;
+        var remotes = await tab.GetRemotesAsync();
+        var remote = remotes
+            .Select(item => item.Name)
+            .Where(name => upstream.StartsWith(name + "/", StringComparison.Ordinal))
+            .OrderByDescending(name => name.Length)
+            .FirstOrDefault();
+        if (remote is null)
+        {
+            return;
+        }
+
+        var options = new PushOptions(
+            remote,
+            tab.BranchName,
+            ResolveRemoteBranch(upstream, remote, tab.BranchName),
+            viewModel.PushTrack,
+            viewModel.PushAllTags);
+        await RunProgressCommandAsync(tab, "Pushing", (output, token) => tab.PushAsync(options, output, token));
     }
 
     private void OnCommitMessageKeyDown(object? sender, KeyEventArgs e)

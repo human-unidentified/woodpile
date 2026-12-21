@@ -220,6 +220,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private int _commitGuideColumn = Settings.CommitSettings.DefaultGuideColumn;
 
+    [ObservableProperty]
+    private bool _pushAfterCommit;
+
     public int WorktreeActiveThresholdMinutes { get; private set; } = 10;
 
     public string GitPath { get; private set; } = string.Empty;
@@ -357,6 +360,14 @@ public partial class MainWindowViewModel : ViewModelBase
         _fileLog?.Info("app", $"Startup: {elapsedMilliseconds} ms");
 
     partial void OnCommandLogErrorsOnlyChanged(bool value) => RefreshCommandLog();
+
+    partial void OnPushAfterCommitChanged(bool value)
+    {
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
 
     partial void OnCommitGuideColumnChanged(int value)
     {
@@ -612,6 +623,7 @@ public partial class MainWindowViewModel : ViewModelBase
             ShowFullOutput = settings.Ui.ShowFullOutput;
             ShowCommitGuide = settings.Commit.ShowColumnGuide;
             CommitGuideColumn = Settings.CommitSettings.NormalizeGuideColumn(settings.Commit.GuideColumn);
+            PushAfterCommit = settings.Commit.PushAfterCommit;
             WorktreeActiveThresholdMinutes = settings.Worktree.ActiveThresholdMinutes is > 0 and <= 1440
                 ? settings.Worktree.ActiveThresholdMinutes
                 : 10;
@@ -1496,6 +1508,7 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Commit ??= new();
             settings.Commit.ShowColumnGuide = ShowCommitGuide;
             settings.Commit.GuideColumn = CommitGuideColumn;
+            settings.Commit.PushAfterCommit = PushAfterCommit;
             settings.Worktree ??= new();
             settings.Worktree.ActiveThresholdMinutes = WorktreeActiveThresholdMinutes;
             settings.Worktree.PathTemplate = WorktreePathTemplate;
