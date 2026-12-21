@@ -11,6 +11,7 @@ using Woodpile.Git.Search;
 using Woodpile.Platform.Logging;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
+using Woodpile.Platform.Tools;
 
 namespace Woodpile.App.ViewModels;
 
@@ -299,6 +300,10 @@ public partial class MainWindowViewModel : ViewModelBase
     public bool WorktreeInitSubmodules { get; private set; } = true;
 
     public bool WorktreeOpenInVsCode { get; private set; }
+
+    public ExternalToolChoice DiffTool { get; private set; } = ExternalToolChoice.None;
+
+    public ExternalToolChoice MergeTool { get; private set; } = ExternalToolChoice.None;
 
     [ObservableProperty]
     private bool _isCommandLogVisible;
@@ -623,6 +628,8 @@ public partial class MainWindowViewModel : ViewModelBase
                 : settings.Worktree.PathTemplate.Trim();
             WorktreeInitSubmodules = settings.Worktree.InitSubmodules;
             WorktreeOpenInVsCode = settings.Worktree.OpenInVsCode;
+            DiffTool = new ExternalToolChoice(settings.ExternalTools.DiffTool.Trim(), settings.ExternalTools.DiffPath.Trim(), settings.ExternalTools.DiffArguments.Trim());
+            MergeTool = new ExternalToolChoice(settings.ExternalTools.MergeTool.Trim(), settings.ExternalTools.MergePath.Trim(), settings.ExternalTools.MergeArguments.Trim());
             _repositorySettings = settings.Repositories ?? new Dictionary<string, Settings.RepositorySettings>();
         }
         finally
@@ -791,6 +798,8 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             ShowCommitGuide = ShowCommitGuide,
             CommitGuideColumn = CommitGuideColumn,
+            DiffTool = DiffTool,
+            MergeTool = MergeTool,
         };
     }
 
@@ -821,6 +830,8 @@ public partial class MainWindowViewModel : ViewModelBase
         WorktreeOpenInVsCode = result.WorktreeOpenInVsCode;
         ShowCommitGuide = result.ShowCommitGuide;
         CommitGuideColumn = Settings.CommitSettings.NormalizeGuideColumn(result.CommitGuideColumn);
+        DiffTool = result.DiffTool;
+        MergeTool = result.MergeTool;
         if (!string.IsNullOrWhiteSpace(repoPath))
         {
             UpdateRepositorySettings(
@@ -1503,6 +1514,13 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Worktree.PathTemplate = WorktreePathTemplate;
             settings.Worktree.InitSubmodules = WorktreeInitSubmodules;
             settings.Worktree.OpenInVsCode = WorktreeOpenInVsCode;
+            settings.ExternalTools ??= new();
+            settings.ExternalTools.DiffTool = DiffTool.ToolId;
+            settings.ExternalTools.DiffPath = DiffTool.Path;
+            settings.ExternalTools.DiffArguments = DiffTool.Arguments;
+            settings.ExternalTools.MergeTool = MergeTool.ToolId;
+            settings.ExternalTools.MergePath = MergeTool.Path;
+            settings.ExternalTools.MergeArguments = MergeTool.Arguments;
             settings.Repositories = _repositorySettings;
             _settingsStore.Save(settings);
         }

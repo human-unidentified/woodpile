@@ -1,3 +1,5 @@
+using Woodpile.Platform.Tools;
+
 namespace Woodpile.App.ViewModels;
 
 public sealed record SettingsDialogResult(
@@ -25,4 +27,8 @@ public sealed record SettingsDialogResult(
     public bool ShowCommitGuide { get; init; } = true;
 
     public int CommitGuideColumn { get; init; } = 72;
+
+    public ExternalToolChoice DiffTool { get; init; } = ExternalToolChoice.None;
+
+    public ExternalToolChoice MergeTool { get; init; } = ExternalToolChoice.None;
 }
