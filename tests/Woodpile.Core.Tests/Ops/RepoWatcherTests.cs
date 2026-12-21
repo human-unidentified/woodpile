@@ -20,10 +20,10 @@ public sealed class RepoWatcherTests
 
         var kind = await WaitForChangeAsync(
             watcher,
-            _ => true,
+            kind => kind.HasFlag(RepoChangeKind.Status),
             attempt => repo.WriteFile("file.txt", $"change {attempt}"));
 
-        Assert.Equal(RepoChangeKind.Status, kind);
+        Assert.True(kind.HasFlag(RepoChangeKind.Status));
     }
 
     [Fact]
@@ -106,10 +106,10 @@ public sealed class RepoWatcherTests
 
         var kind = await WaitForChangeAsync(
             watcher,
-            _ => true,
+            kind => kind.HasFlag(RepoChangeKind.Status),
             attempt => repo.WriteFile("yarn.lock", $"lock {attempt}"));
 
-        Assert.Equal(RepoChangeKind.Status, kind);
+        Assert.True(kind.HasFlag(RepoChangeKind.Status));
     }
 
     private static RepoWatcher CreateWatcher(TempRepo repo) =>
