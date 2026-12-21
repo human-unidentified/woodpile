@@ -1,4 +1,4 @@
-namespace Woodpile.Core.Infra;
+namespace Woodpile.Platform.Logging;
 
 public sealed class MemoryCommandLog : ICommandLog
 {

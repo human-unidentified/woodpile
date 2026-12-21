@@ -1,7 +1,8 @@
 using System.Text;
 using System.Text.Json;
+using Woodpile.Platform.Processes;
 
-namespace Woodpile.Core.Infra;
+namespace Woodpile.Platform.Storage;
 
 public sealed class SettingsStore
 {

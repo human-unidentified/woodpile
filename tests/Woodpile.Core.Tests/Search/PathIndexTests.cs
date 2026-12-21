@@ -1,8 +1,8 @@
 using System.Text;
 using Woodpile.Core.Git;
-using Woodpile.Core.Infra;
 using Woodpile.Core.Search;
 using Woodpile.Core.Tests.Fixtures;
+using Woodpile.Platform.Logging;
 
 namespace Woodpile.Core.Tests.Search;
 

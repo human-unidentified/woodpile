@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace Woodpile.Core.Infra;
+namespace Woodpile.Platform.Processes;
 
 public sealed record ProcessRequest(
     string FileName,

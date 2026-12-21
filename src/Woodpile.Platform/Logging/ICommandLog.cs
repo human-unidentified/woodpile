@@ -1,4 +1,4 @@
-namespace Woodpile.Core.Infra;
+namespace Woodpile.Platform.Logging;
 
 public interface ICommandLog
 {

@@ -1,3 +1,3 @@
-namespace Woodpile.Core.Infra;
+namespace Woodpile.Platform.Processes;
 
 public sealed record ProcessResult(string StandardOutput, string StandardError, int ExitCode, TimeSpan Duration);

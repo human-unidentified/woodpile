@@ -10,7 +10,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 using Woodpile.Core.Git;
-using Woodpile.Core.Infra;
+using Woodpile.Platform.Shell;
+using Woodpile.Platform.Storage;
 
 namespace Woodpile.App.Views;
 

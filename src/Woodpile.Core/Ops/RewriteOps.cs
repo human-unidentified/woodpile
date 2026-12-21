@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Woodpile.Core.Git;
-using Woodpile.Core.Infra;
 using Woodpile.Core.Model;
+using Woodpile.Platform.Processes;
 
 namespace Woodpile.Core.Ops;
 

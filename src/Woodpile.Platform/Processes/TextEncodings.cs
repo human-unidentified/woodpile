@@ -1,8 +1,8 @@
 using System.Text;
 
-namespace Woodpile.Core.Infra;
+namespace Woodpile.Platform.Processes;
 
-internal static class TextEncodings
+public static class TextEncodings
 {
     public static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 }

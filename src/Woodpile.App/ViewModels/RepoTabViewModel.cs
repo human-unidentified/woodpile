@@ -1,10 +1,10 @@
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Core.Git;
-using Woodpile.Core.Infra;
 using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
 using Woodpile.Core.Search;
+using Woodpile.Platform.Shell;
 
 namespace Woodpile.App.ViewModels;
 

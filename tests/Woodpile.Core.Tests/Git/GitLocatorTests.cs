@@ -1,5 +1,5 @@
 using Woodpile.Core.Git;
-using Woodpile.Core.Infra;
+using Woodpile.Platform.Shell;
 
 namespace Woodpile.Core.Tests.Git;
 

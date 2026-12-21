@@ -5,4 +5,8 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Woodpile.Platform\Woodpile.Platform.csproj" />
+  </ItemGroup>
+
 </Project>
