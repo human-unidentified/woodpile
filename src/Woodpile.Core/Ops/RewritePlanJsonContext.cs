@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using Woodpile.Core.Model;
 
-namespace Woodpile.Core.Infra;
+namespace Woodpile.Core.Ops;
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(RewritePlan))]

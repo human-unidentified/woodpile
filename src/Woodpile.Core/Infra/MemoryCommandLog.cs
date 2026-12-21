@@ -1,11 +1,11 @@
-namespace Woodpile.Core.Git;
+namespace Woodpile.Core.Infra;
 
-public sealed class MemoryGitLog : IGitLog
+public sealed class MemoryCommandLog : ICommandLog
 {
-    private readonly List<GitLogEntry> _entries = new();
+    private readonly List<CommandLogEntry> _entries = new();
     private readonly object _gate = new();
 
-    public IReadOnlyList<GitLogEntry> Entries
+    public IReadOnlyList<CommandLogEntry> Entries
     {
         get
         {
@@ -16,7 +16,7 @@ public sealed class MemoryGitLog : IGitLog
         }
     }
 
-    public void Log(GitLogEntry entry)
+    public void Log(CommandLogEntry entry)
     {
         lock (_gate)
         {

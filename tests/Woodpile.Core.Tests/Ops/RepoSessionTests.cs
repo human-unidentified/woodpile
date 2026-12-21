@@ -1,4 +1,5 @@
 using Woodpile.Core.Git;
+using Woodpile.Core.Infra;
 using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
 using Woodpile.Core.Tests.Fixtures;
@@ -93,7 +94,7 @@ public sealed class RepoSessionTests
         repo.Commit("Base commit");
         repo.WriteFile("a.txt", "a");
         repo.WriteFile("b.txt", "b");
-        var log = new MemoryGitLog();
+        var log = new MemoryCommandLog();
         var runner = new GitRunner(repo.Runner.ExecutablePath, log);
         var session = await RepoSession.OpenAsync(runner, repo.RepoPath);
         var active = 0;

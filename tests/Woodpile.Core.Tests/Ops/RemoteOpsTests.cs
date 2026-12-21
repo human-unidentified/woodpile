@@ -1,4 +1,5 @@
 using Woodpile.Core.Git;
+using Woodpile.Core.Infra;
 using Woodpile.Core.Ops;
 using Woodpile.Core.Tests.Fixtures;
 
@@ -169,7 +170,7 @@ public sealed class RemoteOpsTests
             await repo.Runner.RunAsync(barePath, ["init", "--bare", "--quiet"]);
             repo.Run("remote", "add", "origin", barePath);
             repo.Run("push", "--quiet", "origin", "main");
-            var log = new MemoryGitLog();
+            var log = new MemoryCommandLog();
             var runner = new GitRunner(repo.Runner.ExecutablePath, log);
 
             await new RemoteOps(runner).PullWithOptionsAsync(
