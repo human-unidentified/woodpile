@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
@@ -79,9 +80,9 @@ public sealed class FontPickerDialog : DialogBase
         var familyPanel = new Grid
         {
             RowDefinitions = new RowDefinitions("Auto,Auto,*"),
-            RowSpacing = 6,
+            RowSpacing = UiTokens.Space(8),
         };
-        familyPanel.Children.Add(new TextBlock { Text = "Font Family", FontWeight = FontWeight.SemiBold });
+        familyPanel.Children.Add(new TextBlock { Text = "Font Family", Classes = { "strong" } });
         Grid.SetRow(_filterBox, 1);
         familyPanel.Children.Add(_filterBox);
         Grid.SetRow(_familyList, 2);
@@ -90,7 +91,7 @@ public sealed class FontPickerDialog : DialogBase
         var sizeRow = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*,64"),
-            ColumnSpacing = 8,
+            ColumnSpacing = UiTokens.Space(8),
         };
         sizeRow.Children.Add(new TextBlock { Text = "Size:", VerticalAlignment = VerticalAlignment.Center });
         Grid.SetColumn(_sizeSlider, 1);
@@ -102,27 +103,27 @@ public sealed class FontPickerDialog : DialogBase
         var rightPanel = new Grid
         {
             RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"),
-            RowSpacing = 6,
+            RowSpacing = UiTokens.Space(8),
         };
-        rightPanel.Children.Add(new TextBlock { Text = "Weight", FontWeight = FontWeight.SemiBold });
+        rightPanel.Children.Add(new TextBlock { Text = "Weight", Classes = { "strong" } });
         Grid.SetRow(_weightList, 1);
         rightPanel.Children.Add(_weightList);
-        var sizeLabel = new TextBlock { Text = "Size", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
+        var sizeLabel = new TextBlock { Text = "Size", Margin = new Thickness(0, UiTokens.Space(4), 0, 0), Classes = { "strong" } };
         Grid.SetRow(sizeLabel, 2);
         rightPanel.Children.Add(sizeLabel);
         Grid.SetRow(sizeRow, 3);
         rightPanel.Children.Add(sizeRow);
 
-        var samplePanel = new StackPanel { Spacing = 6 };
-        samplePanel.Children.Add(new TextBlock { Text = "Sample Text", FontWeight = FontWeight.SemiBold });
+        var samplePanel = new StackPanel { Spacing = UiTokens.Space(8) };
+        samplePanel.Children.Add(new TextBlock { Text = "Sample Text", Classes = { "strong" } });
         samplePanel.Children.Add(_sampleBox);
 
         var contentGrid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,*"),
             RowDefinitions = new RowDefinitions("*,Auto"),
-            ColumnSpacing = 16,
-            RowSpacing = 12,
+            ColumnSpacing = UiTokens.Space(16),
+            RowSpacing = UiTokens.Space(12),
         };
         contentGrid.Children.Add(familyPanel);
         Grid.SetColumn(rightPanel, 1);
