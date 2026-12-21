@@ -2,6 +2,7 @@ using Woodpile.Core.Git;
 using Woodpile.Core.Infra;
 using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
+using Woodpile.Core.Parsing;
 using Woodpile.Core.Tests.Fixtures;
 
 namespace Woodpile.Core.Tests.Ops;
@@ -374,6 +375,66 @@ public sealed class RewriteOpsTests
 
         await operations.UndoBackupAsync(repo.RepoPath, backup.RefName);
         Assert.Equal(second, Head(repo));
+    }
+
+    [Fact]
+    public async Task DropAsync_WhenLaterCommitConflicts_StopsRebaseAndKeepsBackup()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base\n");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("One");
+        var target = Head(repo);
+        repo.WriteFile("file.txt", "two\n");
+        repo.Commit("Two");
+        var originalHead = Head(repo);
+        var operations = new RewriteOps(repo.Runner);
+
+        var result = await operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate());
+
+        Assert.True(result.HasConflicts);
+        Assert.Equal(RepoState.Rebasing, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath));
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Equal(result.Backup.RefName, backup.RefName);
+        Assert.Equal(originalHead, backup.Sha);
+
+        await new MergeOps(repo.Runner).AbortAsync(repo.RepoPath, RepoState.Rebasing);
+        Assert.Equal(originalHead, Head(repo));
+    }
+
+    [Fact]
+    public async Task RewordAsync_RootCommit_ChangesMessageOfFirstCommit()
+    {
+        using var repo = new TempRepo();
+        await CreateFourCommitsAsync(repo);
+        var root = repo.Run("rev-list", "--max-parents=0", "HEAD").StandardOutput.Trim();
+        var operations = new RewriteOps(repo.Runner);
+
+        var result = await operations.RewordAsync(
+            repo.RepoPath,
+            root,
+            "First rewritten\n",
+            AppExecutableLocator.Locate());
+
+        Assert.False(result.HasConflicts);
+        Assert.Equal(["First rewritten", "Second", "Third", "Fourth"], Subjects(repo));
+        Assert.Equal("four\n", ReadText(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task FixupAsync_RootCommit_ThrowsAndCreatesNoBackup()
+    {
+        using var repo = new TempRepo();
+        await CreateFourCommitsAsync(repo);
+        var root = repo.Run("rev-list", "--max-parents=0", "HEAD").StandardOutput.Trim();
+        var operations = new RewriteOps(repo.Runner);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            operations.FixupAsync(repo.RepoPath, root, AppExecutableLocator.Locate()));
+
+        Assert.Empty(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Equal(["First", "Second", "Third", "Fourth"], Subjects(repo));
     }
 
     private static async Task CreateFourCommitsAsync(TempRepo repo)
