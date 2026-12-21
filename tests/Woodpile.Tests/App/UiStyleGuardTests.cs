@@ -30,6 +30,7 @@ public sealed class UiStyleGuardTests
         new("plural", "*", new Regex(@"\w\(s\)")),
         new("raw-exception", ".cs", new Regex(@"(StatusMessage|Header|Summary)\s*=.*\bexception\.Message\b"), "ViewModels"),
         new("fixed-width-field", ".cs", new Regex(@"WithWidth\(new (TextBox|ComboBox|AutoCompleteBox)\b"), "Views"),
+        new("form-row-stacked", ".cs", new Regex(@"SetNarrow|StackBreakpoint"), "Views"),
     ];
 
     [Fact]

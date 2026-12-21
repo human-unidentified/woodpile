@@ -9,7 +9,7 @@ public sealed class FormPage : Grid
 {
     private const double BreakpointMargin = 16;
     private readonly StackPanel _stack;
-    private bool _narrow;
+    private bool _compact;
 
     public FormPage(params Control[] cards)
     {
@@ -33,22 +33,22 @@ public sealed class FormPage : Grid
         }
 
         Children.Add(_stack);
-        _stack.SizeChanged += (_, e) => UpdateMode(e.NewSize.Width);
+        _stack.SizeChanged += (_, e) => UpdateLabelWidth(e.NewSize.Width);
     }
 
-    private void UpdateMode(double width)
+    private void UpdateLabelWidth(double width)
     {
-        var breakpoint = UiTokens.Size("WpFormStackBreakpoint");
-        var narrow = _narrow ? width < breakpoint + BreakpointMargin : width < breakpoint;
-        if (narrow == _narrow)
+        var breakpoint = UiTokens.Size("WpFormCompactBreakpoint");
+        var compact = _compact ? width < breakpoint + BreakpointMargin : width < breakpoint;
+        if (compact == _compact)
         {
             return;
         }
 
-        _narrow = narrow;
+        _compact = compact;
         foreach (var row in this.GetLogicalDescendants().OfType<FormRow>())
         {
-            row.SetNarrow(narrow);
+            row.SetCompact(compact);
         }
     }
 }
