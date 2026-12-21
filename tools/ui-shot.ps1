@@ -13,10 +13,14 @@ param(
     [ValidateSet('Light', 'Dark', 'System')]
     [string]$Theme = 'Light',
     [int]$Width = 1400,
-    [int]$Height = 860
+    [int]$Height = 860,
+    [string]$Title = '',
+    [switch]$Main
 )
 # Drives the built app without taking focus: posts mouse/key messages to its window and captures windows with PrintWindow.
 # start runs a temporary portable copy; click, key, and shot target a running process by -ProcessId.
+# By default they use the top-most window of the process. -Title <text> picks the first window whose title contains the text.
+# -Main picks the main window (title ends with '- Woodpile', else the largest window), even if a tooltip or dialog is on top.
 
 $ErrorActionPreference = 'Stop'
 
@@ -161,9 +165,6 @@ if ($wins.Count -eq 0) {
     throw "No visible window found for process $ProcessId."
 }
 
-# The first enumerated visible window is the top-most one (a dialog or tooltip, if open).
-$h = $wins[0]
-
 function Get-WindowRect([IntPtr]$Handle) {
     $r = New-Object W2+RECT
     if (-not [W2]::GetWindowRect($Handle, [ref]$r)) {
@@ -171,6 +172,38 @@ function Get-WindowRect([IntPtr]$Handle) {
     }
 
     return $r
+}
+
+# The first enumerated visible window is the top-most one (a dialog or tooltip, if open).
+$h = $wins[0]
+if (-not [string]::IsNullOrEmpty($Title)) {
+    $h = [IntPtr]::Zero
+    foreach ($w in $wins) {
+        if ([W2]::Title($w).Contains($Title, [System.StringComparison]::OrdinalIgnoreCase)) {
+            $h = $w
+            break
+        }
+    }
+
+    if ($h -eq [IntPtr]::Zero) {
+        throw "No window of process $ProcessId has '$Title' in its title. Run list to see the windows."
+    }
+}
+elseif ($Main) {
+    $mainSuffix = [string][char]0x2014 + ' Woodpile'
+    $best = [long]-1
+    foreach ($w in $wins) {
+        $r = Get-WindowRect $w
+        $area = [long]($r.R - $r.L) * ($r.B - $r.T)
+        if ([W2]::Title($w).EndsWith($mainSuffix, [System.StringComparison]::Ordinal)) {
+            $area += [int]::MaxValue
+        }
+
+        if ($area -gt $best) {
+            $best = $area
+            $h = $w
+        }
+    }
 }
 
 switch ($Action) {
@@ -186,9 +219,9 @@ switch ($Action) {
         $r = Get-WindowRect $h
         $width = $r.R - $r.L
         $height = $r.B - $r.T
-        # The top window can be a small tooltip, so never post a click outside it.
+        # The target window can be a small tooltip, so never post a click outside it.
         if ($x -lt 0 -or $y -lt 0 -or $x -ge $width -or $y -ge $height) {
-            throw "Click point ($x,$y) is outside the top window '$([W2]::Title($h))' ($($width)x$($height)). No click was sent."
+            throw "Click point ($x,$y) is outside the target window '$([W2]::Title($h))' ($($width)x$($height)). No click was sent."
         }
 
         # X,Y are window-relative pixels as seen in a capture of that window.
