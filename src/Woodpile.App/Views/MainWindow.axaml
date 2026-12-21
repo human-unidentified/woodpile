@@ -1468,8 +1468,8 @@
                                                    Classes="caption"
                                                    VerticalAlignment="Center"
                                                    Foreground="{DynamicResource WpTextBrush}" />
-                                        <Button Grid.Column="1" Classes="mini" Content="Abort" Click="OnOperationAbortClick" VerticalAlignment="Center" />
-                                        <Button Grid.Column="2" Classes="mini" Content="Continue" Click="OnOperationContinueClick" IsEnabled="{Binding ActiveTab.CanContinueOperation}" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Classes="mini banner" Content="Abort" Click="OnOperationAbortClick" VerticalAlignment="Center" />
+                                        <Button Grid.Column="2" Classes="mini banner" Content="Continue" Click="OnOperationContinueClick" IsEnabled="{Binding ActiveTab.CanContinueOperation}" VerticalAlignment="Center" />
                                     </Grid>
                                     <ListBox Classes="plain"
                                              ItemsSource="{Binding ActiveTab.ConflictFiles}"
@@ -1480,10 +1480,10 @@
                                             <DataTemplate x:DataType="vm:ConflictFileItem">
                                                 <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space8}" Margin="0,2">
                                                     <TextBlock Text="{Binding Path}" Classes="caption" VerticalAlignment="Center" Foreground="{DynamicResource WpTextBrush}" TextTrimming="CharacterEllipsis" />
-                                                    <Button Grid.Column="1" Classes="mini" Content="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenInEditorLabel}" Click="OnConflictOpenEditorClick" VerticalAlignment="Center" ToolTip.Tip="Open the conflicted file in the configured editor" />
-                                                    <Button Grid.Column="2" Classes="mini" Content="Ours" Click="OnConflictOursClick" VerticalAlignment="Center" ToolTip.Tip="Keep our version of the file" />
-                                                    <Button Grid.Column="3" Classes="mini" Content="Theirs" Click="OnConflictTheirsClick" VerticalAlignment="Center" ToolTip.Tip="Keep their version of the file" />
-                                                    <Button Grid.Column="4" Classes="mini" Content="Resolve" Click="OnConflictResolveClick" VerticalAlignment="Center" ToolTip.Tip="Mark the conflict as resolved" />
+                                                    <Button Grid.Column="1" Classes="mini banner" Content="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenInEditorLabel}" Click="OnConflictOpenEditorClick" VerticalAlignment="Center" ToolTip.Tip="Open the conflicted file in the configured editor" />
+                                                    <Button Grid.Column="2" Classes="mini banner" Content="Ours" Click="OnConflictOursClick" VerticalAlignment="Center" ToolTip.Tip="Keep our version of the file" />
+                                                    <Button Grid.Column="3" Classes="mini banner" Content="Theirs" Click="OnConflictTheirsClick" VerticalAlignment="Center" ToolTip.Tip="Keep their version of the file" />
+                                                    <Button Grid.Column="4" Classes="mini banner" Content="Resolve" Click="OnConflictResolveClick" VerticalAlignment="Center" ToolTip.Tip="Mark the conflict as resolved" />
                                                 </Grid>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
