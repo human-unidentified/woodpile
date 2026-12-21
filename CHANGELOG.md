@@ -25,6 +25,7 @@
 - While the progress sheet is open, the workspace has one even dim overlay instead of grey plates on sidebar rows, the branch bar and filter box; the sheet takes focus and `Tab` stays inside it.
 - The progress sheet is 60% of the window width, between 560 and 1100 px, so error text is easier to read.
 - Disabled toolbar and sidebar buttons look pale without a grey fill or border, for example during a command and on the start screen.
+- The tab spinner now turns in place instead of circling around its top-left corner and leaving the tab.
 - Tooltips are click-through, so a click on a tooltip reaches the control underneath instead of being lost.
 - History row text now fades only when it does not fit its column; text that fits is shown without a fade in the description, author, and ref label cells.
 - Button labels are centered in all buttons, including dialog action buttons and wide buttons.
