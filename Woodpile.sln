@@ -11,7 +11,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Woodpile.App", "src\Woodpil
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Woodpile.Core.Tests", "tests\Woodpile.Core.Tests\Woodpile.Core.Tests.csproj", "{22C89A7B-8471-4E64-9AA5-5B27AEDF0249}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Woodpile.Tests", "tests\Woodpile.Tests\Woodpile.Tests.csproj", "{22C89A7B-8471-4E64-9AA5-5B27AEDF0249}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Woodpile.Platform", "src\Woodpile.Platform\Woodpile.Platform.csproj", "{5BCE4A52-7B6C-413C-BA8B-7128881D5C2A}"
 EndProject
