@@ -23,28 +23,46 @@ public sealed class NewTagDialog : DialogBase
             IsChecked = false,
             IsVisible = !string.IsNullOrWhiteSpace(pushRemote),
         };
-        SetBody(new StackPanel
+
+        var form = Form();
+        AddRow(form, "Name", nameBox);
+        AddRow(form, "Target", new TextBlock
         {
-            Spacing = 10,
-            Children =
-            {
-                new TextBlock { Text = "Name" },
-                nameBox,
-                new TextBlock
-                {
-                    Text = $"Target: {shortSha}  {subject}",
-                    Foreground = ResourceBrush("WpMutedBrush"),
-                    TextWrapping = TextWrapping.Wrap,
-                },
-                new TextBlock { Text = "Message (optional)" },
-                messageBox,
-                pushBox,
-            },
+            Text = $"{shortSha}  {subject}",
+            Foreground = ResourceBrush("WpMutedBrush"),
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
         });
+        AddRow(form, "Message (optional)", messageBox);
+        if (!string.IsNullOrWhiteSpace(pushRemote))
+        {
+            AddRow(form, string.Empty, pushBox);
+        }
+
+        SetBody(form);
         AddCancelButton("Cancel", () => Close(null));
-        AddPrimaryButton("Create", () => Close(new NewTagDialogResult(
+        var createButton = AddPrimaryButton("Create", () => Close(new NewTagDialogResult(
             nameBox.Text?.Trim() ?? string.Empty,
             messageBox.Text?.Trim() ?? string.Empty,
             pushBox.IsChecked == true)));
+
+        void UpdateValidation()
+        {
+            var valid = !string.IsNullOrWhiteSpace(nameBox.Text);
+            if (valid)
+            {
+                nameBox.Classes.Remove("error");
+            }
+            else
+            {
+                nameBox.Classes.Add("error");
+            }
+
+            SetFooterText(valid ? null : "Enter a tag name.", isError: !valid);
+            createButton.IsEnabled = valid;
+        }
+
+        nameBox.TextChanged += (_, _) => UpdateValidation();
+        UpdateValidation();
     }
 }

@@ -8,84 +8,144 @@ namespace Woodpile.App.Views;
 public sealed class KeyboardShortcutsDialog : DialogBase
 {
     public KeyboardShortcutsDialog()
-        : base("Keyboard shortcuts", DialogSize.Medium)
+        : base("Keyboard shortcuts", DialogSize.Large)
     {
+        Height = 520;
 
         var modifier = Shortcuts.Modifier;
-        var rows = new (string Shortcut, string Action)[]
+        var tabs = new (string Shortcut, string Action)[]
         {
             ($"{modifier}+T", "Open repository"),
             ($"{modifier}+W", "Close tab"),
             ($"{modifier}+Tab", "Next tab"),
             ($"{modifier}+Shift+Tab", "Previous tab"),
-            ("F5", "Refresh repository"),
-            ($"{modifier}+F", "Search history"),
-            ("Esc", "Clear search, close details, or dismiss overlay"),
-            ($"{modifier}+Enter", "Commit changes from the commit message box"),
-            ($"{modifier}+1 / {modifier}+2 / {modifier}+3", "Layout: Bottom / Right / Off"),
-            ($"{modifier}+B", "Toggle sidebar pin and auto-hide"),
             ($"{modifier}+Shift+B", "Switch branch or create a branch"),
+        };
+        var history = new (string Shortcut, string Action)[]
+        {
+            ($"{modifier}+F", "Search history"),
+            ("F5", "Refresh repository"),
             ("Enter", "Open commit details in Off layout; activate a sidebar item"),
-            ("Space", "Select the focused history commit; stage or unstage selected changes"),
-            ("Delete", "Delete or discard the selected change"),
+            ("Space", "Select the focused history commit"),
             ("Up / Down", "Move through sidebar lists"),
         };
-
-        var panel = new StackPanel();
-        AddRow(panel, "Shortcut", "Action", header: true);
-        foreach (var row in rows)
+        var changes = new (string Shortcut, string Action)[]
         {
-            AddRow(panel, row.Shortcut, row.Action, header: false);
-        }
+            ($"{modifier}+Enter", "Commit changes from the commit message box"),
+            ("Space", "Stage or unstage selected changes"),
+            ("Delete", "Delete or discard the selected change"),
+        };
+        var view = new (string Shortcut, string Action)[]
+        {
+            ($"{modifier}+1 / {modifier}+2 / {modifier}+3", "Layout: Bottom / Right / Off"),
+            ($"{modifier}+B", "Toggle sidebar pin and auto-hide"),
+            ("Esc", "Clear search, close details, or dismiss overlay"),
+        };
+
+        var left = new StackPanel
+        {
+            Spacing = 18,
+            Children =
+            {
+                CreateGroup("Tabs", tabs),
+                CreateGroup("Changes", changes),
+            },
+        };
+        var right = new StackPanel
+        {
+            Spacing = 18,
+            Children =
+            {
+                CreateGroup("History", history),
+                CreateGroup("View", view),
+            },
+        };
+        var columns = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*"),
+            ColumnSpacing = 24,
+        };
+        columns.Children.Add(left);
+        Grid.SetColumn(right, 1);
+        columns.Children.Add(right);
 
         SetBody(new ScrollViewer
         {
-            Content = panel,
+            Content = columns,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
         });
         AddPrimaryButton("Close", () => Close(null), isDefault: true, isCancel: true);
     }
 
-    private static void AddRow(StackPanel panel, string shortcut, string action, bool header)
+    private static Control CreateGroup(string title, IReadOnlyList<(string Shortcut, string Action)> rows)
     {
-        var textBrush = header ? ResourceBrush("WpMutedBrush") : ResourceBrush("WpTextBrush");
-        var row = new Grid
+        var panel = new StackPanel { Spacing = 8 };
+        var header = new TextBlock { Text = title };
+        header.Classes.Add("sh");
+        panel.Children.Add(header);
+        foreach (var row in rows)
         {
-            ColumnDefinitions = new ColumnDefinitions("210,*"),
-        };
-
-        var shortcutBlock = new TextBlock
-        {
-            Text = shortcut,
-            FontSize = ResourceDouble("UiFont12", 12),
-            FontWeight = header ? FontWeight.SemiBold : FontWeight.Normal,
-            Foreground = textBrush,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        if (!header)
-        {
-            shortcutBlock.Classes.Add("mono");
+            var grid = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+                ColumnSpacing = 12,
+            };
+            grid.Children.Add(CreateShortcutKeys(row.Shortcut));
+            var action = new TextBlock
+            {
+                Text = row.Action,
+                FontSize = ResourceDouble("UiFont12", 12),
+                Foreground = ResourceBrush("WpTextBrush"),
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            Grid.SetColumn(action, 1);
+            grid.Children.Add(action);
+            panel.Children.Add(grid);
         }
 
-        var actionBlock = new TextBlock
+        return panel;
+    }
+
+    private static Control CreateShortcutKeys(string shortcut)
+    {
+        var tokens = shortcut.Split(" / ", StringSplitOptions.RemoveEmptyEntries);
+        var panel = new StackPanel
         {
-            Text = action,
-            FontSize = ResourceDouble("UiFont12", 12),
-            FontWeight = header ? FontWeight.SemiBold : FontWeight.Normal,
-            Foreground = textBrush,
-            TextWrapping = TextWrapping.Wrap,
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        Grid.SetColumn(actionBlock, 1);
-
-        row.Children.Add(shortcutBlock);
-        row.Children.Add(actionBlock);
-        panel.Children.Add(new Border
+        for (var index = 0; index < tokens.Length; index++)
         {
-            BorderBrush = ResourceBrush("WpBorderBrush"),
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(0, 4, 0, 6),
-            Child = row,
-        });
+            if (index > 0)
+            {
+                panel.Children.Add(new TextBlock
+                {
+                    Text = "/",
+                    Foreground = ResourceBrush("WpMutedBrush"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+            }
+
+            panel.Children.Add(new Border
+            {
+                BorderBrush = ResourceBrush("WpBorderBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(3),
+                Background = ResourceBrush("WpPaneBrush"),
+                Padding = new Thickness(4, 1),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = tokens[index],
+                    FontFamily = Mono,
+                    FontSize = ResourceDouble("UiFont11", 11),
+                    Foreground = ResourceBrush("WpTextBrush"),
+                },
+            });
+        }
+
+        return panel;
     }
 }

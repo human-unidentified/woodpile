@@ -367,6 +367,12 @@ public abstract class DialogBase : Window
         return control;
     }
 
+    protected static T WithWidth<T>(T control, double width) where T : Control
+    {
+        control.Width = width;
+        return control;
+    }
+
     protected static IBrush ResourceBrush(string key)
     {
         if (Application.Current is { } app

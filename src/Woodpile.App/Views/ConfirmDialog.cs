@@ -18,9 +18,8 @@ public sealed class ConfirmDialog : DialogBase
         IReadOnlyList<string>? items = null)
         : base(title, DialogSize.Small)
     {
-        var icon = new Border
+        var icon = WithWidth(new Border
         {
-            Width = 28,
             Height = 28,
             CornerRadius = new CornerRadius(14),
             Background = ResourceBrush(dangerous ? "WpDelBgBrush" : "WpSelBrush"),
@@ -33,7 +32,7 @@ public sealed class ConfirmDialog : DialogBase
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = ResourceBrush(dangerous ? "WpDangerBrush" : "WpTextBrush"),
             },
-        };
+        }, 28);
 
         var textStack = new StackPanel { Spacing = 4 };
         textStack.Children.Add(new TextBlock

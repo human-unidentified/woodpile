@@ -8,20 +8,24 @@ namespace Woodpile.App.Views;
 
 public sealed class WorktreeCreateDialog : DialogBase
 {
+    private const string NewBranchMode = "New branch";
+    private const string ExistingBranchMode = "Existing branch";
+
     private readonly string _mainPath;
     private readonly string? _pathTemplate;
-    private readonly RadioButton _newBranchRadio;
-    private readonly RadioButton _existingBranchRadio;
     private readonly TextBox _newBranchBox;
     private readonly ComboBox _existingBranchBox;
     private readonly ComboBox _basePointBox;
     private readonly TextBlock _pathPreview;
-    private readonly TextBlock _errorText;
     private readonly TextBox _agentBox;
     private readonly TextBox _taskBox;
     private readonly CheckBox _initSubmodulesBox;
     private readonly CheckBox _openVsCodeBox;
+    private readonly Grid _newBranchForm;
+    private readonly Grid _existingBranchForm;
+    private readonly Button _createButton;
     private readonly IReadOnlyDictionary<string, string> _basePoints;
+    private bool _existingMode;
 
     public WorktreeCreateDialog(
         string mainPath,
@@ -56,18 +60,8 @@ public sealed class WorktreeCreateDialog : DialogBase
 
         _basePoints = basePoints.ToDictionary(pair => pair.Display, pair => pair.Value, StringComparer.Ordinal);
 
-        _newBranchRadio = new RadioButton { Content = "New branch", GroupName = "WorktreeBranchMode", IsChecked = true };
-        _existingBranchRadio = new RadioButton
-        {
-            Content = "Existing branch",
-            GroupName = "WorktreeBranchMode",
-            IsEnabled = localBranches.Count > 0,
-        };
-        if (!string.IsNullOrWhiteSpace(preselectedExistingBranch) && localBranches.Contains(preselectedExistingBranch, StringComparer.Ordinal))
-        {
-            _existingBranchRadio.IsChecked = true;
-            _newBranchRadio.IsChecked = false;
-        }
+        _existingMode = !string.IsNullOrWhiteSpace(preselectedExistingBranch)
+            && localBranches.Contains(preselectedExistingBranch, StringComparer.Ordinal);
 
         _newBranchBox = new TextBox { PlaceholderText = "feature/my-task" };
         _existingBranchBox = new ComboBox
@@ -75,7 +69,7 @@ public sealed class WorktreeCreateDialog : DialogBase
             ItemsSource = localBranches,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
-        if (!string.IsNullOrWhiteSpace(preselectedExistingBranch) && localBranches.Contains(preselectedExistingBranch, StringComparer.Ordinal))
+        if (_existingMode && preselectedExistingBranch is not null)
         {
             _existingBranchBox.SelectedItem = preselectedExistingBranch;
         }
@@ -93,98 +87,135 @@ public sealed class WorktreeCreateDialog : DialogBase
         _pathPreview = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            FontFamily = new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"),
+            FontFamily = Mono,
             FontSize = ResourceDouble("UiFont11", 11),
-        };
-        _errorText = new TextBlock
-        {
-            Foreground = ResourceBrush("WpDangerBrush"),
-            TextWrapping = TextWrapping.Wrap,
-            IsVisible = false,
+            Foreground = ResourceBrush("WpMutedBrush"),
         };
         _agentBox = new TextBox { PlaceholderText = "Agent name (optional)" };
         _taskBox = new TextBox { PlaceholderText = "Task description (optional)" };
         _initSubmodulesBox = new CheckBox { Content = "Initialize submodules", IsChecked = defaultInitSubmodules };
         _openVsCodeBox = new CheckBox { Content = PlatformText.OpenInEditor(editorCommand), IsChecked = defaultOpenInVsCode };
 
-        _newBranchBox.TextChanged += (_, _) => UpdatePathPreview();
-        _existingBranchBox.SelectionChanged += (_, _) => UpdatePathPreview();
-        _newBranchRadio.IsCheckedChanged += (_, _) => UpdateMode();
-        _existingBranchRadio.IsCheckedChanged += (_, _) => UpdateMode();
+        _newBranchForm = Form();
+        AddRow(_newBranchForm, "Branch name", _newBranchBox);
+        AddRow(_newBranchForm, "Start from", _basePointBox);
+
+        _existingBranchForm = Form();
+        AddRow(_existingBranchForm, "Branch", _existingBranchBox);
+
+        var folderForm = Form();
+        AddRow(folderForm, "Folder", _pathPreview);
+
+        var labelsHeader = new TextBlock { Text = "AGENT LABELS (OPTIONAL)" };
+        labelsHeader.Classes.Add("sh");
+        var agentForm = Form();
+        AddRow(agentForm, "Agent", _agentBox);
+        AddRow(agentForm, "Task", _taskBox);
+        var labelsBox = Box(new StackPanel
+        {
+            Spacing = 8,
+            Children = { labelsHeader, agentForm },
+        });
+
+        var optionPanel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 24,
+            Children = { _initSubmodulesBox, _openVsCodeBox },
+        };
+
+        var modeControl = Segmented(
+            [NewBranchMode, ExistingBranchMode],
+            _existingMode ? ExistingBranchMode : NewBranchMode,
+            selected =>
+            {
+                _existingMode = string.Equals(selected, ExistingBranchMode, StringComparison.Ordinal);
+                UpdateMode();
+            });
 
         SetBody(new StackPanel
         {
-            Spacing = 8,
+            Spacing = 12,
             Children =
             {
-                new TextBlock { Text = "Branch" },
-                _newBranchRadio,
-                _newBranchBox,
-                _existingBranchRadio,
-                _existingBranchBox,
-                new TextBlock { Text = "Base point" },
-                _basePointBox,
-                new TextBlock { Text = "Path" },
-                _pathPreview,
-                new TextBlock { Text = "Agent" },
-                _agentBox,
-                new TextBlock { Text = "Task" },
-                _taskBox,
-                _initSubmodulesBox,
-                _openVsCodeBox,
-                _errorText,
+                modeControl,
+                _newBranchForm,
+                _existingBranchForm,
+                folderForm,
+                labelsBox,
+                optionPanel,
             },
         });
         AddCancelButton("Cancel", () => Close(null));
-        AddPrimaryButton("Create", Submit);
+        _createButton = AddPrimaryButton("Create", Submit);
+
+        _newBranchBox.TextChanged += (_, _) => UpdateState();
+        _existingBranchBox.SelectionChanged += (_, _) => UpdateState();
 
         UpdateMode();
-        UpdatePathPreview();
     }
 
     private void UpdateMode()
     {
-        var existing = _existingBranchRadio.IsChecked == true;
-        _newBranchBox.IsEnabled = !existing;
-        _existingBranchBox.IsEnabled = existing;
-        _basePointBox.IsEnabled = !existing;
-        UpdatePathPreview();
+        _newBranchForm.IsVisible = !_existingMode;
+        _existingBranchForm.IsVisible = _existingMode;
+        UpdateState();
     }
 
-    private void UpdatePathPreview()
+    private (string Branch, string Path, string? Error) Validate()
     {
-        var existing = _existingBranchRadio.IsChecked == true;
-        var branch = existing
+        var branch = _existingMode
             ? _existingBranchBox.SelectedItem as string ?? string.Empty
             : _newBranchBox.Text?.Trim() ?? string.Empty;
-        _pathPreview.Text = branch.Length > 0
-            ? WorktreeOps.BuildWorktreePath(_mainPath, branch, _pathTemplate)
-            : WorktreeOps.BuildWorktreePath(_mainPath, "<branch>", _pathTemplate);
-    }
-
-    private void Submit()
-    {
-        var existing = _existingBranchRadio.IsChecked == true;
-        var branch = existing
-            ? _existingBranchBox.SelectedItem as string
-            : _newBranchBox.Text?.Trim();
         if (string.IsNullOrWhiteSpace(branch))
         {
-            ShowError(existing ? "Choose an existing branch." : "Enter a new branch name.");
-            return;
+            return (branch, string.Empty, _existingMode ? "Choose an existing branch." : "Enter a new branch name.");
         }
 
         var path = WorktreeOps.BuildWorktreePath(_mainPath, branch, _pathTemplate);
         if (Directory.Exists(path))
         {
-            ShowError($"Folder already exists: {path}");
+            return (branch, path, $"Folder already exists: {path}");
+        }
+
+        return (branch, path, null);
+    }
+
+    private void UpdateState()
+    {
+        var validation = Validate();
+        if (!_existingMode && validation.Error is not null)
+        {
+            if (!_newBranchBox.Classes.Contains("error"))
+            {
+                _newBranchBox.Classes.Add("error");
+            }
+        }
+        else
+        {
+            _newBranchBox.Classes.Remove("error");
+        }
+
+        SetFooterText(validation.Error, isError: validation.Error is not null);
+        _createButton.IsEnabled = validation.Error is null;
+        _pathPreview.Text = validation.Branch.Length > 0
+            ? WorktreeOps.BuildWorktreePath(_mainPath, validation.Branch, _pathTemplate)
+            : WorktreeOps.BuildWorktreePath(_mainPath, "<branch>", _pathTemplate);
+    }
+
+    private void Submit()
+    {
+        var validation = Validate();
+        if (validation.Error is not null)
+        {
+            UpdateState();
             return;
         }
 
-        var basePoint = existing ? null : GetSelectedBasePoint();
+        var basePoint = _existingMode ? null : GetSelectedBasePoint();
         Close(new WorktreeCreateDialogResult(
-            branch,
-            existing,
+            validation.Branch,
+            _existingMode,
             basePoint,
             _agentBox.Text?.Trim() ?? string.Empty,
             _taskBox.Text?.Trim() ?? string.Empty,
@@ -201,11 +232,5 @@ public sealed class WorktreeCreateDialog : DialogBase
         }
 
         return null;
-    }
-
-    private void ShowError(string message)
-    {
-        _errorText.Text = message;
-        _errorText.IsVisible = true;
     }
 }

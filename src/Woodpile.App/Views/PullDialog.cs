@@ -30,12 +30,11 @@ public sealed class PullDialog : DialogBase
         SetContext("Into", localBranch);
 
         var remoteNames = remotes.Select(remote => remote.Name).ToList();
-        var remoteCombo = new ComboBox
+        var remoteCombo = WithWidth(new ComboBox
         {
             ItemsSource = remoteNames,
-            Width = 150,
             HorizontalAlignment = HorizontalAlignment.Left,
-        };
+        }, 150);
         var urlText = new TextBlock
         {
             Foreground = ResourceBrush("WpMutedBrush"),

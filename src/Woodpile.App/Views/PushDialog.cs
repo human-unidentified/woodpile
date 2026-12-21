@@ -20,12 +20,11 @@ public sealed class PushDialog : DialogBase
         : base($"Push : {repoTitle}", DialogSize.Medium)
     {
         var remoteNames = remotes.Select(remote => remote.Name).ToList();
-        var remoteCombo = new ComboBox
+        var remoteCombo = WithWidth(new ComboBox
         {
             ItemsSource = remoteNames,
-            Width = 150,
             HorizontalAlignment = HorizontalAlignment.Left,
-        };
+        }, 150);
         var urlText = new TextBlock
         {
             Foreground = ResourceBrush("WpMutedBrush"),

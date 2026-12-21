@@ -10,16 +10,10 @@ public sealed class StashDialog : DialogBase
     {
         var messageBox = new TextBox { PlaceholderText = "Message (optional)" };
         var untrackedBox = new CheckBox { Content = "Include untracked files", IsChecked = false };
-        SetBody(new StackPanel
-        {
-            Spacing = 10,
-            Children =
-            {
-                new TextBlock { Text = "Message" },
-                messageBox,
-                untrackedBox,
-            },
-        });
+        var form = Form();
+        AddRow(form, "Message", messageBox);
+        AddRow(form, string.Empty, untrackedBox);
+        SetBody(form);
         AddCancelButton("Cancel", () => Close(null));
         AddPrimaryButton("Stash", () => Close(new StashDialogResult(
             messageBox.Text?.Trim() ?? string.Empty,
