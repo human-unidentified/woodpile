@@ -25,7 +25,8 @@ public sealed class RepositoryHealthOps
         return new RepositoryHealth(
             IsEnabledValue(fsmonitor),
             IsEnabledValue(untrackedCache),
-            CommitGraph.Exists(repoPath));
+            CommitGraph.Exists(repoPath),
+            CommitGraph.HasChangedPathFilters(repoPath));
     }
 
     public async Task<RepositoryHealthOptimizationResult> OptimizeAsync(
@@ -43,7 +44,7 @@ public sealed class RepositoryHealthOps
             onOutput: onOutput).ConfigureAwait(false);
 
         var health = await ReadAsync(repoPath, cancellationToken).ConfigureAwait(false);
-        if (!health.HasCommitGraph)
+        if (!health.HasChangedPathFilters)
         {
             onOutput?.Invoke("Writing commit-graph...\n");
             await _runner.RunAsync(

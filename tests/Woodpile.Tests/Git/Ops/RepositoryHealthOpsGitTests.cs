@@ -31,6 +31,7 @@ public sealed class RepositoryHealthOpsGitTests
         Assert.True(present.FsmonitorEnabled);
         Assert.True(present.UntrackedCacheEnabled);
         Assert.True(present.HasCommitGraph);
+        Assert.False(present.HasChangedPathFilters);
     }
 
     [Fact]
@@ -61,6 +62,31 @@ public sealed class RepositoryHealthOpsGitTests
         var commitGraph = Path.Combine(commonDir, "objects", "info", "commit-graph");
         var commitGraphDir = Path.Combine(commonDir, "objects", "info", "commit-graphs");
         Assert.True(File.Exists(commitGraph) || Directory.Exists(commitGraphDir));
+    }
+
+    [Fact]
+    public async Task OptimizeAsync_GraphWithoutFilters_WritesFiltersAndKeepsRefsIndexAndTree()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "changed");
+        repo.WriteFile("staged.txt", "staged");
+        repo.Run("add", "staged.txt");
+        repo.Run("commit-graph", "write", "--reachable");
+        var operations = new RepositoryHealthOps(repo.Runner);
+        Assert.False((await operations.ReadAsync(repo.RepoPath)).HasChangedPathFilters);
+        var refsBefore = repo.Run("for-each-ref", "--format=%(refname) %(objectname)").StandardOutput;
+        var statusBefore = repo.Run("status", "--porcelain=v2").StandardOutput;
+        var indexBefore = repo.Run("ls-files", "--stage").StandardOutput;
+
+        var result = await operations.OptimizeAsync(repo.RepoPath, allowFsmonitor: false, statusBeforeMs: 0);
+
+        Assert.True(result.Health.HasChangedPathFilters);
+        Assert.Equal(refsBefore, repo.Run("for-each-ref", "--format=%(refname) %(objectname)").StandardOutput);
+        Assert.Equal(statusBefore, repo.Run("status", "--porcelain=v2").StandardOutput);
+        Assert.Equal(indexBefore, repo.Run("ls-files", "--stage").StandardOutput);
+        Assert.Equal("changed", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
     }
 
     [Fact]
