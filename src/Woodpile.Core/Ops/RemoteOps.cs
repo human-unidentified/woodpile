@@ -195,6 +195,7 @@ public sealed class RemoteOps
         }
         else
         {
+            arguments.Add("--no-rebase");
             if (!options.CommitMerged)
             {
                 arguments.Add("--no-commit");
