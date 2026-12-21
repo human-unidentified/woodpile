@@ -15,14 +15,27 @@ public sealed record CommandLogItem(
 {
     public bool IsError => ExitCode != 0;
 
-    public string Summary =>
-        $"{Time.LocalDateTime.ToString("HH:mm:ss", CultureInfo.InvariantCulture)}  ·  {Duration.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture)} ms  ·  exit {(ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "cancelled")}  ·  {Tab}  ·  {Command}";
+    public string TimeText => Time.LocalDateTime.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
 
-    public string Detail => string.IsNullOrWhiteSpace(Error)
-        ? WorkingDirectory
-        : $"{WorkingDirectory}  ·  {Error.Trim()}";
+    public string DurationText => $"{Duration.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture)} ms";
+
+    public string ExitText => ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "cancelled";
+
+    public bool HasError => !string.IsNullOrWhiteSpace(Error);
+
+    public string ErrorText => Error?.Trim() ?? string.Empty;
 
     public string CopyText => $"git {Command}";
+
+    public string RowText => string.Join(
+        '\t',
+        TimeText,
+        DurationText,
+        ExitText,
+        Tab,
+        CopyText,
+        WorkingDirectory,
+        ErrorText.ReplaceLineEndings(" ").Replace('\t', ' '));
 
     public static CommandLogItem FromEntry(GitLogEntry entry)
     {
