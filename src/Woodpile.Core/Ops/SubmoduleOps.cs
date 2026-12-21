@@ -67,6 +67,21 @@ public sealed class SubmoduleOps
 
         var commits = new List<string>();
         var submodulePath = Path.Combine(repoPath, path.Replace('/', Path.DirectorySeparatorChar));
+        // Git reports the new side of an unstaged change as all zeros. The real value is HEAD of the submodule.
+        if (!staged && oldSha.Length > 0 && newSha.Length > 0 && newSha.Trim('0').Length == 0
+            && Directory.Exists(submodulePath))
+        {
+            var head = await _runner.RunAsync(
+                submodulePath,
+                new[] { "rev-parse", "HEAD" },
+                new GitOptions { BackgroundRead = true, ThrowOnError = false },
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (head.ExitCode == 0 && head.StandardOutput.Trim().Length > 0)
+            {
+                newSha = head.StandardOutput.Trim();
+            }
+        }
+
         if (!string.IsNullOrEmpty(oldSha) && !string.IsNullOrEmpty(newSha)
             && oldSha.Trim('0').Length > 0 && newSha.Trim('0').Length > 0
             && Directory.Exists(submodulePath))

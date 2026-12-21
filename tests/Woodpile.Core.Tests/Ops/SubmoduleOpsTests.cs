@@ -37,19 +37,21 @@ public sealed class SubmoduleOpsTests
         Assert.EndsWith("Child second", commit);
     }
 
-    // Git reports the new side of an unstaged submodule change as all zeros, so there is no commit list.
+    // Git reports the new side of an unstaged submodule change as all zeros. The code reads HEAD of the submodule.
     [Fact]
-    public async Task ReadChangeAsync_Unstaged_ReturnsOldShaWithoutCommits()
+    public async Task ReadChangeAsync_Unstaged_ReturnsSubmoduleHeadAndCommits()
     {
         using var child = CreateChild();
         using var parent = CreateParentWithSubmodule(child);
         var oldSha = child.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        MoveSubmoduleToNewCommit(parent, child);
+        var newSha = MoveSubmoduleToNewCommit(parent, child);
 
         var change = await new SubmoduleOps(parent.Runner).ReadChangeAsync(parent.RepoPath, SubmodulePath, staged: false);
 
         Assert.StartsWith(change.OldSha, oldSha);
-        Assert.Empty(change.Commits);
+        Assert.Equal(newSha, change.NewSha);
+        var commit = Assert.Single(change.Commits);
+        Assert.EndsWith("Child second", commit);
     }
 
     [Fact]
