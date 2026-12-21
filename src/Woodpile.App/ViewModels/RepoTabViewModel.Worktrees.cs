@@ -351,7 +351,6 @@ public partial class RepoTabViewModel
         if (lastActivity is null)
         {
             item.IsActive = false;
-            item.ActivityGlyph = string.Empty;
             item.ActivityText = status;
             return;
         }
@@ -365,7 +364,6 @@ public partial class RepoTabViewModel
         var threshold = TimeSpan.FromMinutes(Math.Max(1, WorktreeActiveThresholdMinutes));
         var isActive = age < threshold;
         item.IsActive = isActive;
-        item.ActivityGlyph = isActive ? "●" : "■";
         var ageText = isActive ? FormatActiveAge(age) : FormatIdleAge(age);
         var text = $"{(isActive ? "active" : "idle")} · {ageText}";
         if (status.Length > 0)

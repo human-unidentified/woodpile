@@ -57,9 +57,6 @@ public sealed partial class WorktreeItem : ObservableObject
     private bool _isActive;
 
     [ObservableProperty]
-    private string _activityGlyph = string.Empty;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasActivityText))]
     private string _activityText = string.Empty;
 

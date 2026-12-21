@@ -68,11 +68,12 @@
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
-                        <TextBlock Text="●"
-                                   Classes="badge accent"
-                                   VerticalAlignment="Center"
-                                   Margin="0,0,4,0"
-                                   IsVisible="{Binding IsUnpushed}" />
+                        <controls:StrokeIcon Data="{StaticResource IconPush}"
+                                             Size="12"
+                                             Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                             VerticalAlignment="Center"
+                                             Margin="0,0,4,0"
+                                             IsVisible="{Binding IsUnpushed}" />
                     </controls:FadingStackPanel>
                     <controls:FadingTextBlock Grid.Column="1"
                                               Text="{Binding Subject}"
@@ -111,12 +112,13 @@
                                              IsHead="{Binding IsHead}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Space2}">
                     <DockPanel LastChildFill="True">
-                        <TextBlock DockPanel.Dock="Left"
-                                   Text="●"
-                                   Classes="badge accent"
-                                   VerticalAlignment="Center"
-                                   Margin="0,0,4,0"
-                                   IsVisible="{Binding IsUnpushed}" />
+                        <controls:StrokeIcon DockPanel.Dock="Left"
+                                             Data="{StaticResource IconPush}"
+                                             Size="12"
+                                             Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                             VerticalAlignment="Center"
+                                             Margin="0,0,4,0"
+                                             IsVisible="{Binding IsUnpushed}" />
                         <TextBlock Text="{Binding Subject}"
                                    Classes="title"
                                    TextTrimming="CharacterEllipsis" />
@@ -706,16 +708,12 @@
                     <StackPanel Grid.Column="2"
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center">
-                        <TextBlock Classes="caption">
-                            <Run Classes="strong" Text="↑" />
-                            <Run Classes="strong" Text="{Binding ActiveTab.Ahead}" />
-                        </TextBlock>
+                        <TextBlock Classes="caption strong"
+                                   Text="{Binding ActiveTab.Ahead}" />
                         <TextBlock Text=" to push · "
                                    Classes="caption muted" />
-                        <TextBlock Classes="caption">
-                            <Run Classes="strong" Text="↓" />
-                            <Run Classes="strong" Text="{Binding ActiveTab.Behind}" />
-                        </TextBlock>
+                        <TextBlock Classes="caption strong"
+                                   Text="{Binding ActiveTab.Behind}" />
                         <TextBlock Text=" to pull"
                                    Classes="caption muted" />
                     </StackPanel>
@@ -741,8 +739,10 @@
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}">
                             <TextBlock Text="{Binding ActiveTab.ChangesSummary}"
                                        Classes="caption accent" />
-                            <TextBlock Text="→"
-                                       Classes="caption accent" />
+                            <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
+                                                 Size="12"
+                                                 Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                                 VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </Grid>
@@ -995,10 +995,30 @@
                                                                     Orientation="Horizontal"
                                                                     Spacing="{StaticResource Space8}"
                                                                     VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding UpstreamDeltaText}"
-                                                                       IsVisible="{Binding HasUpstreamDelta}"
-                                                                       Classes="meta muted"
-                                                                       VerticalAlignment="Center" />
+                                                            <StackPanel Orientation="Horizontal"
+                                                                        Spacing="{StaticResource Space4}"
+                                                                        IsVisible="{Binding HasUpstreamDelta}"
+                                                                        ToolTip.Tip="{Binding UpstreamDeltaTooltip}"
+                                                                        VerticalAlignment="Center">
+                                                                <controls:StrokeIcon Data="{StaticResource IconPush}"
+                                                                                     Size="12"
+                                                                                     Foreground="{DynamicResource WpMutedBrush}"
+                                                                                     IsVisible="{Binding HasAhead}"
+                                                                                     VerticalAlignment="Center" />
+                                                                <TextBlock Text="{Binding Ahead}"
+                                                                           Classes="meta muted"
+                                                                           IsVisible="{Binding HasAhead}"
+                                                                           VerticalAlignment="Center" />
+                                                                <controls:StrokeIcon Data="{StaticResource IconPull}"
+                                                                                     Size="12"
+                                                                                     Foreground="{DynamicResource WpMutedBrush}"
+                                                                                     IsVisible="{Binding HasBehind}"
+                                                                                     VerticalAlignment="Center" />
+                                                                <TextBlock Text="{Binding Behind}"
+                                                                           Classes="meta muted"
+                                                                           IsVisible="{Binding HasBehind}"
+                                                                           VerticalAlignment="Center" />
+                                                            </StackPanel>
                                                             <StackPanel Orientation="Horizontal"
                                                                         Spacing="{StaticResource Space4}"
                                                                         IsVisible="{Binding IsInWorktree}"
@@ -1146,25 +1166,15 @@
                                                                    Text="{Binding Subtitle}"
                                                                    Classes="caption muted"
                                                                    TextTrimming="CharacterEllipsis" />
-                                                        <Grid Grid.Row="2"
-                                                              Grid.Column="1"
-                                                              Grid.ColumnSpan="2"
-                                                              ColumnDefinitions="Auto,*"
-                                                              ColumnSpacing="{StaticResource Space4}"
-                                                              IsVisible="{Binding HasActivityText}"
-                                                              Margin="0,1,0,0">
-                                                            <TextBlock Grid.Column="0"
-                                                                       Text="{Binding ActivityGlyph}"
-                                                                       Classes="meta activity"
-                                                                       Classes.active="{Binding IsActive}"
-                                                                       VerticalAlignment="Center" />
-                                                            <TextBlock Grid.Column="1"
-                                                                       Text="{Binding ActivityText}"
-                                                                       Classes="meta activity"
-                                                                       Classes.active="{Binding IsActive}"
-                                                                       TextTrimming="CharacterEllipsis"
-                                                                       VerticalAlignment="Center" />
-                                                        </Grid>
+                                                        <TextBlock Grid.Row="2"
+                                                                   Grid.Column="1"
+                                                                   Grid.ColumnSpan="2"
+                                                                   Text="{Binding ActivityText}"
+                                                                   Classes="meta activity"
+                                                                   Classes.active="{Binding IsActive}"
+                                                                   IsVisible="{Binding HasActivityText}"
+                                                                   Margin="0,1,0,0"
+                                                                   TextTrimming="CharacterEllipsis" />
                                                     </Grid>
                                                 </Button>
                                             </DataTemplate>
@@ -2049,8 +2059,13 @@
                                                        IsVisible="{Binding ActiveTab.IsIdentityMissing}" />
                                             <Button Grid.Column="1"
                                                     Classes="flat compact"
-                                                    Content="Options ▾"
                                                     ToolTip.Tip="Options for the next commit. They reset after the commit.">
+                                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}">
+                                                    <TextBlock Text="Options" VerticalAlignment="Center" />
+                                                    <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
+                                                                         Size="10"
+                                                                         VerticalAlignment="Center" />
+                                                </StackPanel>
                                                 <Button.Flyout>
                                                     <MenuFlyout Placement="BottomEdgeAlignedRight">
                                                         <MenuItem Header="Bypass commit hooks"

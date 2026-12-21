@@ -162,7 +162,7 @@ public partial class RepoTabViewModel
         DiffHeader = "Select a file";
         CommitMeta = string.Empty;
         CommitBody = string.Empty;
-        CommitSubject = $"Comparing {older.ShortSha} → {newer.ShortSha}";
+        CommitSubject = $"Comparing {older.ShortSha} to {newer.ShortSha}";
 
         var cancellation = new CancellationTokenSource();
         _detailsCancellation = cancellation;

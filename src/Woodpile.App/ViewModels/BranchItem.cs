@@ -23,24 +23,28 @@ public sealed record BranchItem(
 
     public bool IsInWorktree => !string.IsNullOrEmpty(WorktreePath);
 
+    public bool HasAhead => Ahead > 0;
+
+    public bool HasBehind => Behind > 0;
+
     public bool HasUpstreamDelta => Ahead > 0 || Behind > 0;
 
-    public string UpstreamDeltaText
+    public string UpstreamDeltaTooltip
     {
         get
         {
             var parts = new List<string>(2);
             if (Ahead > 0)
             {
-                parts.Add($"↑{Ahead}");
+                parts.Add($"{Ahead} to push");
             }
 
             if (Behind > 0)
             {
-                parts.Add($"↓{Behind}");
+                parts.Add($"{Behind} to pull");
             }
 
-            return string.Join(' ', parts);
+            return string.Join(", ", parts);
         }
     }
 
