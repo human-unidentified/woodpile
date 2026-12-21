@@ -1,5 +1,5 @@
-using Woodpile.Core.Ops;
 using Woodpile.Core.Tests.Fixtures;
+using Woodpile.Git.Ops;
 
 namespace Woodpile.Core.Tests.Ops;
 
@@ -50,7 +50,7 @@ public sealed class CommitOpsTests
         repo.Run("add", "file.txt");
         var commits = new CommitOps(repo.Runner);
 
-        await Assert.ThrowsAsync<Woodpile.Core.Git.GitException>(
+        await Assert.ThrowsAsync<Woodpile.Git.Running.GitException>(
             () => commits.CommitAsync(repo.RepoPath, "Blocked"));
         await commits.CommitAsync(repo.RepoPath, "Allowed", noVerify: true);
 

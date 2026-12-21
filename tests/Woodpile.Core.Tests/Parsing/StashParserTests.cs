@@ -1,4 +1,4 @@
-using Woodpile.Core.Parsing;
+using Woodpile.Git.Parsing;
 
 namespace Woodpile.Core.Tests.Parsing;
 

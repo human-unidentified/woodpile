@@ -1,4 +1,4 @@
-using Woodpile.Core.Git;
+using Woodpile.Git.Running;
 
 namespace Woodpile.Core.Tests.Git;
 

@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Woodpile.Core.Git;
-using Woodpile.Core.Model;
-using Woodpile.Core.Ops;
+using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
 
 namespace Woodpile.App.ViewModels;
 

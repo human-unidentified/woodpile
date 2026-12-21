@@ -9,7 +9,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
-using Woodpile.Core.Git;
+using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
 

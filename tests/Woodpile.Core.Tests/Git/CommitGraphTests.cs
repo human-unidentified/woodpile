@@ -1,5 +1,5 @@
-using Woodpile.Core.Git;
 using Woodpile.Core.Tests.Fixtures;
+using Woodpile.Git.Running;
 
 namespace Woodpile.Core.Tests.Git;
 

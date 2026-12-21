@@ -1,7 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
-using Woodpile.Core.Model;
+using Woodpile.Git.Model;
 
 namespace Woodpile.App.Views;
 

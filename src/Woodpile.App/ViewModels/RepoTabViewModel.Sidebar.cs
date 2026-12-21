@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Woodpile.Core.Git;
-using Woodpile.Core.Model;
+using Woodpile.Git.Model;
+using Woodpile.Git.Running;
 
 namespace Woodpile.App.ViewModels;
 

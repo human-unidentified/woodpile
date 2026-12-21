@@ -1,4 +1,4 @@
-using Woodpile.Core.Git;
+using Woodpile.Git.Running;
 using Woodpile.Platform.Processes;
 
 namespace Woodpile.Core.Tests.Infra;

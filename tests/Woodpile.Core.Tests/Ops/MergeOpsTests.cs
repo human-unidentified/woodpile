@@ -1,6 +1,6 @@
-using Woodpile.Core.Git;
-using Woodpile.Core.Ops;
 using Woodpile.Core.Tests.Fixtures;
+using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
 
 namespace Woodpile.Core.Tests.Ops;
 
@@ -23,8 +23,8 @@ public sealed class MergeOpsTests
         Assert.Equal(0, result.ExitCode);
         var parents = repo.Run("show", "-s", "--format=%P", "HEAD").StandardOutput.Trim();
         Assert.Equal(2, parents.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
-        var status = await new Woodpile.Core.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
-        Assert.Equal(Woodpile.Core.Model.RepoState.Clean, status.State);
+        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Git.Model.RepoState.Clean, status.State);
         Assert.Empty(status.Changes);
     }
 
@@ -45,15 +45,15 @@ public sealed class MergeOpsTests
         var operations = new MergeOps(repo.Runner);
         var result = await operations.MergeAsync(repo.RepoPath, "feature");
         Assert.Equal(1, result.ExitCode);
-        var status = await new Woodpile.Core.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
-        Assert.Equal(Woodpile.Core.Model.RepoState.Merging, status.State);
-        Assert.Contains(status.Changes, c => c.Path == "file.txt" && c.Status == Woodpile.Core.Model.FileChangeStatus.Unmerged);
+        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Git.Model.RepoState.Merging, status.State);
+        Assert.Contains(status.Changes, c => c.Path == "file.txt" && c.Status == Woodpile.Git.Model.FileChangeStatus.Unmerged);
 
         await operations.TakeOursAsync(repo.RepoPath, "file.txt");
         Assert.Equal("main", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
-        await operations.ContinueAsync(repo.RepoPath, Woodpile.Core.Model.RepoState.Merging);
-        var after = await new Woodpile.Core.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
-        Assert.Equal(Woodpile.Core.Model.RepoState.Clean, after.State);
+        await operations.ContinueAsync(repo.RepoPath, Woodpile.Git.Model.RepoState.Merging);
+        var after = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Git.Model.RepoState.Clean, after.State);
         Assert.Empty(after.Changes);
     }
 
@@ -74,9 +74,9 @@ public sealed class MergeOpsTests
         var operations = new MergeOps(repo.Runner);
         var result = await operations.MergeAsync(repo.RepoPath, "feature");
         Assert.Equal(1, result.ExitCode);
-        await operations.AbortAsync(repo.RepoPath, Woodpile.Core.Model.RepoState.Merging);
-        var status = await new Woodpile.Core.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
-        Assert.Equal(Woodpile.Core.Model.RepoState.Clean, status.State);
+        await operations.AbortAsync(repo.RepoPath, Woodpile.Git.Model.RepoState.Merging);
+        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Git.Model.RepoState.Clean, status.State);
         Assert.Empty(status.Changes);
     }
 
@@ -158,13 +158,13 @@ public sealed class MergeOpsTests
 
         var operations = new MergeOps(repo.Runner);
         await operations.RebaseAsync(repo.RepoPath, "main");
-        var status = await new Woodpile.Core.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
-        Assert.Equal(Woodpile.Core.Model.RepoState.Rebasing, status.State);
-        Assert.Contains(status.Changes, change => change.Path == "file.txt" && change.Status == Woodpile.Core.Model.FileChangeStatus.Unmerged);
+        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Git.Model.RepoState.Rebasing, status.State);
+        Assert.Contains(status.Changes, change => change.Path == "file.txt" && change.Status == Woodpile.Git.Model.FileChangeStatus.Unmerged);
 
-        await operations.AbortAsync(repo.RepoPath, Woodpile.Core.Model.RepoState.Rebasing);
-        var after = await new Woodpile.Core.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
-        Assert.Equal(Woodpile.Core.Model.RepoState.Clean, after.State);
+        await operations.AbortAsync(repo.RepoPath, Woodpile.Git.Model.RepoState.Rebasing);
+        var after = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Git.Model.RepoState.Clean, after.State);
         Assert.Equal(featureSha, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
     }
 }

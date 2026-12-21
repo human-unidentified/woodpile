@@ -1,0 +1,282 @@
+using System.Text;
+using Woodpile.Git.Model;
+using Woodpile.Git.Parsing;
+using Woodpile.Git.Running;
+
+namespace Woodpile.Git.Ops;
+
+public sealed class MergeOps
+{
+    private const long MaxConflictMarkerCheckFileSize = 5 * 1024 * 1024;
+    private const int BinarySniffLength = 8192;
+
+    private static readonly IReadOnlyDictionary<string, string> NoEditorEnvironment =
+        new Dictionary<string, string> { ["GIT_EDITOR"] = "true" };
+
+    private readonly GitRunner _runner;
+
+    public MergeOps(GitRunner runner)
+    {
+        _runner = runner;
+    }
+
+    public async Task<GitResult> MergeAsync(
+        string repoPath,
+        string branchName,
+        bool noFastForward = false,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        var arguments = new List<string> { "merge", "--no-edit" };
+        if (noFastForward)
+        {
+            arguments.Add("--no-ff");
+        }
+
+        arguments.Add(branchName);
+        var result = await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { ThrowOnError = false },
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+
+        if (result.ExitCode != 0 && result.ExitCode != 1)
+        {
+            throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
+        }
+
+        return result;
+    }
+
+    public async Task RebaseAsync(
+        string repoPath,
+        string branchName,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(branchName))
+        {
+            throw new ArgumentException("Branch name is required.", nameof(branchName));
+        }
+
+        var arguments = new List<string> { "rebase", branchName };
+        var result = await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { ThrowOnError = false },
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+        if (result.ExitCode == 0)
+        {
+            return;
+        }
+
+        var state = await new StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode == 1 && state == RepoState.Rebasing)
+        {
+            return;
+        }
+
+        throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
+    }
+
+    public async Task AbortAsync(string repoPath, RepoState state, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    {
+        string[] arguments = state switch
+        {
+            RepoState.Rebasing => ["rebase", "--abort"],
+            RepoState.CherryPicking => ["cherry-pick", "--abort"],
+            RepoState.Reverting => ["revert", "--abort"],
+            _ => ["merge", "--abort"],
+        };
+        await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task SkipAsync(string repoPath, RepoState state, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    {
+        string[] arguments = state switch
+        {
+            RepoState.Rebasing => ["rebase", "--skip"],
+            RepoState.CherryPicking => ["cherry-pick", "--skip"],
+            RepoState.Reverting => ["revert", "--skip"],
+            _ => throw new InvalidOperationException("Only a rebase, a cherry-pick or a revert can skip a commit."),
+        };
+        await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task ContinueAsync(string repoPath, RepoState state, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    {
+        if (state == RepoState.Rebasing)
+        {
+            await _runner.RunAsync(
+                repoPath,
+                ["rebase", "--continue"],
+                new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
+                cancellationToken: cancellationToken,
+                onOutput: onOutput).ConfigureAwait(false);
+            return;
+        }
+
+        if (state == RepoState.CherryPicking)
+        {
+            await _runner.RunAsync(
+                repoPath,
+                ["cherry-pick", "--continue"],
+                new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
+                cancellationToken: cancellationToken,
+                onOutput: onOutput).ConfigureAwait(false);
+            return;
+        }
+
+        if (state == RepoState.Reverting)
+        {
+            var staged = await _runner.RunAsync(
+                repoPath,
+                ["diff", "--cached", "--quiet"],
+                new GitOptions { ThrowOnError = false },
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (staged.ExitCode == 0)
+            {
+                throw new InvalidOperationException("The revert is empty. Use Skip to drop it.");
+            }
+
+            await _runner.RunAsync(
+                repoPath,
+                ["revert", "--continue"],
+                new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
+                cancellationToken: cancellationToken,
+                onOutput: onOutput).ConfigureAwait(false);
+            return;
+        }
+
+        await _runner.RunAsync(
+            repoPath,
+            ["commit", "--no-edit"],
+            new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    public async Task TakeOursAsync(string repoPath, string path, CancellationToken cancellationToken = default)
+    {
+        await _runner.RunAsync(repoPath, ["checkout", "--ours", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
+        await _runner.RunAsync(repoPath, ["add", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task TakeTheirsAsync(string repoPath, string path, CancellationToken cancellationToken = default)
+    {
+        await _runner.RunAsync(repoPath, ["checkout", "--theirs", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
+        await _runner.RunAsync(repoPath, ["add", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task MarkResolvedAsync(
+        string repoPath,
+        string path,
+        bool allowConflictMarkers = false,
+        CancellationToken cancellationToken = default)
+    {
+        if (!allowConflictMarkers && await HasConflictMarkersAsync(repoPath, path, cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException("File still contains conflict markers. Resolve them first.");
+        }
+
+        await _runner.RunAsync(repoPath, ["add", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<bool> HasConflictMarkersAsync(string repoPath, string path, CancellationToken cancellationToken = default)
+    {
+        var fullPath = Path.Combine(repoPath, path);
+        if (!File.Exists(fullPath))
+        {
+            return false;
+        }
+
+        var info = new FileInfo(fullPath);
+        if (info.Length > MaxConflictMarkerCheckFileSize)
+        {
+            return false;
+        }
+
+        await using var stream = new FileStream(
+            fullPath,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete,
+            bufferSize: 4096,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        var sniff = new byte[BinarySniffLength];
+        var sniffed = await stream.ReadAsync(sniff.AsMemory(0, sniff.Length), cancellationToken).ConfigureAwait(false);
+        if (Array.IndexOf(sniff, (byte)0, 0, sniffed) >= 0)
+        {
+            return false;
+        }
+
+        stream.Position = 0;
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: 4096, leaveOpen: true);
+        var sawStart = false;
+        while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+        {
+            if (!sawStart)
+            {
+                if (line.StartsWith("<<<<<<< ", StringComparison.Ordinal))
+                {
+                    sawStart = true;
+                }
+            }
+            else if (line.StartsWith(">>>>>>> ", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public async Task CherryPickAsync(string repoPath, string sha, CancellationToken cancellationToken = default)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["cherry-pick", "--no-edit", sha],
+            new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task RevertAsync(string repoPath, string sha, CancellationToken cancellationToken = default)
+    {
+        await _runner.RunAsync(
+            repoPath,
+            ["revert", "--no-edit", sha],
+            new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task ResetAsync(string repoPath, string sha, ResetMode mode, CancellationToken cancellationToken = default)
+    {
+        await new RewriteOps(_runner)
+            .CreateBackupAsync(repoPath, null, cancellationToken)
+            .ConfigureAwait(false);
+        await ApplyResetAsync(repoPath, sha, mode, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal async Task ApplyResetAsync(string repoPath, string sha, ResetMode mode, CancellationToken cancellationToken)
+    {
+        var flag = mode switch
+        {
+            ResetMode.Soft => "--soft",
+            ResetMode.Hard => "--hard",
+            _ => "--mixed",
+        };
+        await _runner.RunAsync(repoPath, ["reset", flag, sha], cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task CheckoutDetachedAsync(string repoPath, string sha, CancellationToken cancellationToken = default)
+    {
+        await _runner.RunAsync(repoPath, ["switch", "--detach", sha], cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+}

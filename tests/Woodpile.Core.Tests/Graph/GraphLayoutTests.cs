@@ -1,5 +1,5 @@
-using Woodpile.Core.Graph;
-using Woodpile.Core.Model;
+using Woodpile.Git.Graph;
+using Woodpile.Git.Model;
 
 namespace Woodpile.Core.Tests.Graph;
 

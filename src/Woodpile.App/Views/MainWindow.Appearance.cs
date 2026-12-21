@@ -4,7 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Woodpile.App.ViewModels;
-using Woodpile.Core.Git;
+using Woodpile.Git.Running;
 
 namespace Woodpile.App.Views;
 

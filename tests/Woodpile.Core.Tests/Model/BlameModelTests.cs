@@ -1,4 +1,4 @@
-using Woodpile.Core.Model;
+using Woodpile.Git.Model;
 
 namespace Woodpile.Core.Tests.Model;
 

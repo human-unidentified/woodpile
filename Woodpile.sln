@@ -5,7 +5,7 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Woodpile.Core", "src\Woodpile.Core\Woodpile.Core.csproj", "{C17A89FB-3A44-4C16-A995-A52137F9FB00}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Woodpile.Git", "src\Woodpile.Git\Woodpile.Git.csproj", "{C17A89FB-3A44-4C16-A995-A52137F9FB00}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Woodpile.App", "src\Woodpile.App\Woodpile.App.csproj", "{B2D4E6F8-1A3C-4E5F-9A7B-2C4D6E8F0A1B}"
 EndProject

@@ -6,8 +6,8 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Woodpile.App.ViewModels;
-using Woodpile.Core.Model;
-using Woodpile.Core.Ops;
+using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
 
 namespace Woodpile.App.Controls;
 

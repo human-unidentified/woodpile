@@ -1,8 +1,8 @@
 using System.Collections;
 using System.Collections.Specialized;
-using Woodpile.Core.Graph;
-using Woodpile.Core.Model;
-using Woodpile.Core.Search;
+using Woodpile.Git.Graph;
+using Woodpile.Git.Model;
+using Woodpile.Git.Search;
 
 namespace Woodpile.App.ViewModels;
 

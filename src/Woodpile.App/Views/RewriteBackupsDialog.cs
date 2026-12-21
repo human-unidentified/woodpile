@@ -1,10 +1,10 @@
-using Avalonia;
 using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Woodpile.App.Themes;
-using Woodpile.Core.Model;
+using Woodpile.Git.Model;
 
 namespace Woodpile.App.Views;
 

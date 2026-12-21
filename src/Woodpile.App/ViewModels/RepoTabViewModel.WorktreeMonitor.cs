@@ -1,4 +1,4 @@
-using Woodpile.Core.Ops;
+using Woodpile.Git.Ops;
 
 namespace Woodpile.App.ViewModels;
 
