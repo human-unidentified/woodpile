@@ -21,6 +21,11 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\CommandLogItem.cs" Link="App\CommandLogItem.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\BlameAge.cs" Link="App\BlameAge.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\BlameLayout.cs" Link="App\BlameLayout.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\BlameCache.cs" Link="App\BlameCache.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\BlameCacheKey.cs" Link="App\BlameCacheKey.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\BlameNavigation.cs" Link="App\BlameNavigation.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\BlameResult.cs" Link="App\BlameResult.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\BlameTarget.cs" Link="App\BlameTarget.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\MonoTextMetrics.cs" Link="App\MonoTextMetrics.cs" />
   </ItemGroup>
 

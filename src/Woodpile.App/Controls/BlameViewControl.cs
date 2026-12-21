@@ -96,6 +96,9 @@ public sealed class BlameViewControl : Decorator
     /// <summary>Raised on a double click in the author column and on Enter. The argument is the commit of the current line.</summary>
     public event EventHandler<BlameCommit>? CommitActivated;
 
+    /// <summary>Builds an open tooltip again, for example when the full commit message has arrived.</summary>
+    public void RefreshToolTip() => _canvas.RefreshToolTip();
+
     /// <summary>Selects the line (1-based) and scrolls so that it is visible.</summary>
     public void ScrollToLine(int line)
     {
@@ -584,6 +587,14 @@ public sealed class BlameViewControl : Decorator
             ToolTipPopup.PlacementRect = new Rect(0, top, _columns.AuthorWidth, _rowHeight);
             ToolTipPopup.Child = BuildToolTip(commit);
             ToolTipPopup.IsOpen = true;
+        }
+
+        public void RefreshToolTip()
+        {
+            if (ToolTipPopup.IsOpen && CommitAtLine(_toolTipLine) is { } commit)
+            {
+                ToolTipPopup.Child = BuildToolTip(commit);
+            }
         }
 
         private void HideToolTip()
