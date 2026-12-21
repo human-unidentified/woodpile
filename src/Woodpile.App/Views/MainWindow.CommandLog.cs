@@ -48,4 +48,54 @@ public sealed partial class MainWindow
 
     private async void OnCopyLogRowMenuClick(object? sender, RoutedEventArgs e) =>
         await RunUiAsync(() => CopyCommandLogAsync(rows: true), "Copy row");
+
+    private void ApplyCommandLogRow(bool visible)
+    {
+        if (RootGrid.RowDefinitions.Count < 7)
+        {
+            return;
+        }
+
+        var row = RootGrid.RowDefinitions[5];
+        var windowHeight = Bounds.Height > 0
+            ? Bounds.Height
+            : (DataContext as MainWindowViewModel)?.WindowHeight ?? 800;
+        var maxHeight = Math.Max(120, windowHeight * 0.4);
+        if (visible)
+        {
+            row.MinHeight = 0;
+            row.MaxHeight = maxHeight;
+            row.Height = new GridLength(Math.Min(Math.Max(120, _commandLogHeight), maxHeight));
+        }
+        else
+        {
+            if (row.ActualHeight > 0)
+            {
+                _commandLogHeight = Math.Min(row.ActualHeight, maxHeight);
+            }
+
+            row.MinHeight = 0;
+            row.MaxHeight = double.PositiveInfinity;
+            row.Height = new GridLength(0);
+        }
+    }
+
+    private void OnToggleCommandLogClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.ToggleCommandLog();
+        }
+    }
+
+    private void OnCloseCommandLogClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.CloseCommandLog();
+        }
+    }
+
+    private async void OnCopyCommandClick(object? sender, RoutedEventArgs e) =>
+        await RunUiAsync(() => CopyCommandLogAsync(rows: false), "Copy command");
 }

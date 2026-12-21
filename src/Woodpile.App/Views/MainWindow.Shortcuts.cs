@@ -1,0 +1,174 @@
+using Avalonia.Input;
+using Woodpile.App.ViewModels;
+
+namespace Woodpile.App.Views;
+
+public sealed partial class MainWindow
+{
+    private void OnWindowTunnelKeyDown(object? sender, KeyEventArgs e)
+    {
+        // Tab navigation runs before the bubbling KeyDown handler, so tab switching must be intercepted here.
+        if (e.Key != Key.Tab
+            || e.KeyModifiers.HasFlag(KeyModifiers.Alt)
+            || !e.KeyModifiers.HasFlag(PlatformModifier)
+            || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        SwitchTab(viewModel, e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
+    }
+
+    private async void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        await RunUiAsync(async () =>
+        {
+            if (DataContext is not MainWindowViewModel viewModel)
+            {
+                return;
+            }
+
+            var modifier = PlatformModifier;
+            if (viewModel.ActiveTab is { Progress.IsVisible: true } progressTab)
+            {
+                if (e.Key == Key.Escape)
+                {
+                    e.Handled = true;
+                    if (progressTab.Progress.IsRunning)
+                    {
+                        progressTab.Progress.Cancel();
+                    }
+                    else
+                    {
+                        progressTab.Progress.Dismiss();
+                    }
+
+                    return;
+                }
+
+                if (e.Key == Key.Enter)
+                {
+                    e.Handled = true;
+                    if (!progressTab.Progress.IsRunning)
+                    {
+                        progressTab.Progress.Dismiss();
+                    }
+
+                    return;
+                }
+
+                if (e.KeyModifiers != modifier || (e.Key != Key.T && e.Key != Key.W))
+                {
+                    return;
+                }
+            }
+
+            if (e.KeyModifiers.HasFlag(modifier))
+            {
+                var hasShift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+                var hasAlt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+                if (e.Key == Key.T && !hasShift && !hasAlt)
+                {
+                    e.Handled = true;
+                    await OpenRepositoryPickerAsync();
+                    return;
+                }
+
+                if (e.Key == Key.W && !hasShift && !hasAlt)
+                {
+                    e.Handled = true;
+                    CloseActiveTab(viewModel);
+                    return;
+                }
+
+                if (e.Key == Key.F && !hasShift && !hasAlt)
+                {
+                    if (viewModel.ActiveTab is { } searchTab)
+                    {
+                        searchTab.IsChangesView = false;
+                        searchTab.CloseFileHistory();
+                    }
+
+                    SearchBox.Focus();
+                    SearchBox.SelectAll();
+                    e.Handled = true;
+                    return;
+                }
+
+                if (e.Key == Key.B && hasShift && !hasAlt)
+                {
+                    ShowBranchPicker(BranchButton);
+                    e.Handled = true;
+                    return;
+                }
+
+                if (e.Key == Key.B && !hasShift && !hasAlt)
+                {
+                    var next = viewModel.SidebarMode == "Pinned" ? "AutoHide" : "Pinned";
+                    SwitchSidebarMode(viewModel, next);
+                    e.Handled = true;
+                    return;
+                }
+
+                if ((e.Key is Key.D1 or Key.NumPad1) && !hasShift && !hasAlt)
+                {
+                    SwitchLayout(viewModel, "Bottom");
+                    e.Handled = true;
+                    return;
+                }
+
+                if ((e.Key is Key.D2 or Key.NumPad2) && !hasShift && !hasAlt)
+                {
+                    SwitchLayout(viewModel, "Right");
+                    e.Handled = true;
+                    return;
+                }
+
+                if ((e.Key is Key.D3 or Key.NumPad3) && !hasShift && !hasAlt)
+                {
+                    SwitchLayout(viewModel, "Off");
+                    e.Handled = true;
+                    return;
+                }
+            }
+
+            if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None)
+            {
+                e.Handled = true;
+                await RefreshActiveTabAsync(viewModel);
+                return;
+            }
+
+            if (e.Key == Key.Escape && viewModel.ActiveTab is { IsFileHistoryView: true } fileHistoryTab)
+            {
+                fileHistoryTab.CloseFileHistory();
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key == Key.Escape && _sidebarOverlayOpen)
+            {
+                _sidebarOverlayOpen = false;
+                ApplySidebarMode(viewModel.SidebarMode);
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key == Key.Escape && _currentLayout == "Off" && _offDetailsOpen)
+            {
+                _offDetailsOpen = false;
+                ApplyLayout(_currentLayout);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Enter && _currentLayout == "Off" && viewModel.ActiveTab?.SelectedCommit is not null)
+            {
+                _offDetailsOpen = true;
+                ApplyLayout(_currentLayout);
+                e.Handled = true;
+            }
+        }, "Keyboard shortcut");
+    }
+
+    private static KeyModifiers PlatformModifier => Shortcuts.PlatformModifier;
+}

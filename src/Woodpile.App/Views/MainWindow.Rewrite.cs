@@ -1,0 +1,293 @@
+using Avalonia;
+using Avalonia.Interactivity;
+using Woodpile.App.ViewModels;
+using Woodpile.Core.Git;
+
+namespace Woodpile.App.Views;
+
+public sealed partial class MainWindow
+{
+    private async void OnHistoryEditsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+        {
+            await OpenHistoryEditsAsync(viewModel, tab);
+        }
+    }
+
+    private async Task OpenHistoryEditsAsync(MainWindowViewModel viewModel, RepoTabViewModel tab)
+    {
+        await RunUiAsync(async () =>
+        {
+            await tab.PruneOldRewriteBackupsAsync();
+            var backups = await tab.GetRewriteBackupsAsync();
+            var action = await new RewriteBackupsDialog(backups).ShowDialog<RewriteBackupAction?>(this);
+            if (action is null)
+            {
+                return;
+            }
+
+            if (action.Restore)
+            {
+                var confirm = await new ConfirmDialog(
+                    "Restore backup",
+                    $"Reset the current branch and working tree to backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
+                    "Uncommitted changes will be lost.",
+                    "Restore",
+                    dangerous: true).ShowDialog<bool>(this);
+                if (!confirm)
+                {
+                    return;
+                }
+
+                await RunProgressCommandAsync(tab, "Restore backup", (output, token) => tab.UndoRewriteAsync(action.Backup.RefName, output, token));
+            }
+            else
+            {
+                var confirm = await new ConfirmDialog(
+                    "Delete backup",
+                    $"Delete history backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
+                    null,
+                    "Delete",
+                    dangerous: true).ShowDialog<bool>(this);
+                if (confirm)
+                {
+                    await RunProgressCommandAsync(tab, "Delete backup", (output, token) => tab.DeleteRewriteBackupAsync(action.Backup.RefName, output, token));
+                }
+            }
+        }, "Backups");
+    }
+
+    private async Task ShowRewriteUndoAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, string operation)
+    {
+        if (!ReferenceEquals(viewModel.ActiveTab, tab))
+        {
+            return;
+        }
+
+        var result = tab.LastRewriteResult;
+        if (result is null)
+        {
+            return;
+        }
+
+        if (result.HasConflicts)
+        {
+            await new ErrorDialog(
+                "History rewrite conflict",
+                "The rebase stopped with conflicts. Resolve them and press Continue or Abort in the banner.").ShowDialog(this);
+            return;
+        }
+
+        var undo = await new ConfirmDialog(
+            operation,
+            $"{operation} completed. Undo the rewrite and return to {result.Backup.ShortSha}?",
+            null,
+            "Undo",
+            dangerous: false).ShowDialog<bool>(this);
+        if (!undo)
+        {
+            viewModel.StatusMessage = $"{operation} completed. Backup: {result.Backup.RefName}";
+            return;
+        }
+
+        try
+        {
+            var head = await tab.Session.ReadHeadAsync();
+            var status = await tab.Session.ReadStatusAsync();
+            var changed = !string.Equals(head.Sha, result.HeadSha, StringComparison.OrdinalIgnoreCase)
+                || status.Changes.Count > 0;
+            if (changed)
+            {
+                var confirm = await new ConfirmDialog(
+                    "Undo history edit",
+                    "There are new commits or changes since the rewrite.",
+                    "Reset hard to the backup and discard them?",
+                    "Undo",
+                    dangerous: true).ShowDialog<bool>(this);
+                if (!confirm)
+                {
+                    return;
+                }
+            }
+        }
+        catch (GitException exception)
+        {
+            await new ErrorDialog("Undo history edit", FormatError(exception)).ShowDialog(this);
+            return;
+        }
+        catch (Exception exception)
+        {
+            (Application.Current as App)?.LogCritical("Undo history edit", exception);
+            await new ErrorDialog("Undo history edit", FormatError(exception)).ShowDialog(this);
+            return;
+        }
+
+        await RunProgressCommandAsync(tab, "Undo history edit", (output, token) => tab.UndoRewriteAsync(result.Backup.RefName, output, token));
+    }
+
+    private static string GetWoodpileExecutablePath()
+    {
+        var processPath = Environment.ProcessPath;
+        if (!string.IsNullOrEmpty(processPath)
+            && !string.Equals(Path.GetFileNameWithoutExtension(processPath), "dotnet", StringComparison.OrdinalIgnoreCase))
+        {
+            return processPath;
+        }
+
+        var fileName = OperatingSystem.IsWindows() ? "Woodpile.exe" : "Woodpile";
+        return Path.Combine(AppContext.BaseDirectory, fileName);
+    }
+
+    private async Task<bool> EnsureRewriteReadyAsync(RepoTabViewModel tab)
+    {
+        if (tab.HasOperationBanner)
+        {
+            await new ErrorDialog(
+                "Rewrite history",
+                "Finish or abort the current merge/rebase before rewriting history.").ShowDialog(this);
+            return false;
+        }
+
+        return true;
+    }
+
+    private async void OnRewordCommitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel
+            && viewModel.ActiveTab is { } tab
+            && tab.SelectedCommit is { } commit)
+        {
+            await RewordCommitAsync(viewModel, tab, commit);
+        }
+    }
+
+    private async Task RewordCommitAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, HistoryRow commit)
+    {
+        await RunUiAsync(async () =>
+        {
+            if (!await EnsureRewriteReadyAsync(tab))
+            {
+                return;
+            }
+
+            var message = string.Empty;
+            try
+            {
+                message = await tab.Session.ReadBodyAsync(commit.Sha);
+            }
+            catch (GitException exception)
+            {
+                await new ErrorDialog("Reword commit", FormatError(exception)).ShowDialog(this);
+                return;
+            }
+
+            var result = await new CommitMessageDialog("Reword commit", message).ShowDialog<string?>(this);
+            if (result is null)
+            {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(result))
+            {
+                await new ErrorDialog("Reword commit", "Commit message is required.").ShowDialog(this);
+                return;
+            }
+
+            var error = await RunProgressCommandAsync(
+                tab,
+                "Reword commit",
+                (output, token) => tab.RewordCommitAsync(commit.Sha, result.TrimEnd(), GetWoodpileExecutablePath(), output, token));
+            if (string.IsNullOrEmpty(error))
+            {
+                await ShowRewriteUndoAsync(viewModel, tab, "Reword commit");
+            }
+        }, "Reword commit");
+    }
+
+    private async void OnFixupCommitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel
+            && viewModel.ActiveTab is { } tab
+            && tab.SelectedCommit is { } commit)
+        {
+            await FixupCommitAsync(viewModel, tab, commit);
+        }
+    }
+
+    private async Task FixupCommitAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, HistoryRow commit)
+    {
+        await RunUiAsync(async () =>
+        {
+            if (!await EnsureRewriteReadyAsync(tab))
+            {
+                return;
+            }
+
+            var confirm = await new ConfirmDialog(
+                "Fixup with previous",
+                $"Squash commit {commit.ShortSha} '{commit.Subject}' into its previous commit?",
+                "The previous commit message is kept.",
+                "Fixup",
+                dangerous: false).ShowDialog<bool>(this);
+            if (!confirm)
+            {
+                return;
+            }
+
+            var error = await RunProgressCommandAsync(
+                tab,
+                "Fixup commit",
+                (output, token) => tab.FixupCommitAsync(commit.Sha, GetWoodpileExecutablePath(), output, token));
+            if (string.IsNullOrEmpty(error))
+            {
+                await ShowRewriteUndoAsync(viewModel, tab, "Fixup commit");
+            }
+        }, "Fixup commit");
+    }
+
+    private async void OnDropCommitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel
+            && viewModel.ActiveTab is { } tab
+            && tab.SelectedCommit is { } commit)
+        {
+            await DropCommitAsync(viewModel, tab, commit);
+        }
+    }
+
+    private async Task DropCommitAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, HistoryRow commit)
+    {
+        await RunUiAsync(async () =>
+        {
+            if (!await EnsureRewriteReadyAsync(tab))
+            {
+                return;
+            }
+
+            var files = string.Equals(tab.SelectedCommit?.Sha, commit.Sha, StringComparison.OrdinalIgnoreCase)
+                ? tab.CommitFiles.Select(file => file.Path).ToList()
+                : (await tab.Session.ReadCommitFileChangesAsync(commit.Sha)).Select(change => change.Path).ToList();
+            var confirm = await new ConfirmDialog(
+                "Drop commit",
+                $"Drop commit {commit.ShortSha} '{commit.Subject}'?",
+                files.Count == 0 ? "This commit has no file changes." : "Files changed by this commit:",
+                "Drop commit",
+                dangerous: true,
+                files.Count == 0 ? null : files).ShowDialog<bool>(this);
+            if (!confirm)
+            {
+                return;
+            }
+
+            var error = await RunProgressCommandAsync(
+                tab,
+                "Drop commit",
+                (output, token) => tab.DropCommitAsync(commit.Sha, GetWoodpileExecutablePath(), output, token));
+            if (string.IsNullOrEmpty(error))
+            {
+                await ShowRewriteUndoAsync(viewModel, tab, "Drop commit");
+            }
+        }, "Drop commit");
+    }
+}
