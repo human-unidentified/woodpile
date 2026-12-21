@@ -87,7 +87,14 @@ Use the demo repository and a neutral path such as `D:\Sources\harbor-notes`, no
    .\tools\ui-shot.ps1 stop -ProcessId $uiPid
    ```
 
-   Click coordinates are pixels of the window screenshot. If the point is outside the top application window (for example, a small tooltip is on top), `click` returns an error and sends no click.
+   Click coordinates are pixels of the window screenshot. If the point is outside the target window (for example, a small tooltip is on top), `click` returns an error and sends no click.
+   By default `shot`, `click` and `key` use the top window of the process. An open tooltip or dialog hides the main window. To pick another window, add `-Main` (the main window) or `-Title <text>` (the first window with that text in its title). Run `list` to see the titles. Example:
+
+   ```powershell
+   .\tools\ui-shot.ps1 shot D:\Sources\woodpile-main.png -ProcessId $uiPid -Main
+   .\tools\ui-shot.ps1 shot D:\Sources\woodpile-dialog.png -ProcessId $uiPid -Title Settings
+   ```
+
    Wait 6-7 seconds after `start` before the first click. After toggling `All branches`, wait 5 seconds before the next click. Coordinates depend on display scaling.
 
 5. Repeat steps 3 and 4 with `-Theme Dark` and save `D:\Sources\woodpile-dark.png`, then attach the light and dark screenshots to the pull request.
