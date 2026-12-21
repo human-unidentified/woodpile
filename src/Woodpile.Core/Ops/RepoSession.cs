@@ -34,8 +34,6 @@ public sealed class RepoSession
         _submoduleParser = new SubmoduleParser(runner);
     }
 
-    public event EventHandler<RepoChangeKind>? Changed;
-
     public string RepoPath { get; }
 
     public string GitDir { get; }
@@ -84,8 +82,6 @@ public sealed class RepoSession
 
         return new RepoSession(repoPath, gitDir, commonDir, runner, mutatingGate);
     }
-
-    public void NotifyChanged(RepoChangeKind kind) => Changed?.Invoke(this, kind);
 
     public async Task<T> RunMutatingAsync<T>(
         Func<CancellationToken, Task<T>> action,

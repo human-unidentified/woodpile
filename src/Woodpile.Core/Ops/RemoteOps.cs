@@ -327,46 +327,6 @@ public sealed class RemoteOps
         await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
     }
 
-    public async Task PushAsync(
-        string repoPath,
-        string? branchName = null,
-        string? upstream = null,
-        Action<string>? onOutput = null,
-        string? preferredRemote = null,
-        CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(upstream) && !string.IsNullOrWhiteSpace(branchName))
-        {
-            var remote = await ResolveRemoteAsync(repoPath, preferredRemote, upstream, cancellationToken).ConfigureAwait(false);
-            if (string.IsNullOrEmpty(remote))
-            {
-                throw new InvalidOperationException("No remote repository configured.");
-            }
-
-            await _runner.RunAsync(
-                repoPath,
-                ["push", "-u", remote, branchName],
-                cancellationToken: cancellationToken,
-                onOutput: onOutput).ConfigureAwait(false);
-            return;
-        }
-
-        await _runner.RunAsync(
-            repoPath,
-            ["push", "--progress"],
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
-    }
-
-    public async Task ForcePushWithLeaseAsync(string repoPath, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
-    {
-        await _runner.RunAsync(
-            repoPath,
-            ["push", "--force-with-lease", "--force-if-includes", "--progress"],
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
-    }
-
     public static string? ToWebUrl(string? remoteUrl)
     {
         if (string.IsNullOrWhiteSpace(remoteUrl))

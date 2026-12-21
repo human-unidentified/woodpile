@@ -8,8 +8,6 @@ public sealed class SettingsStore
     private const int ReadAttempts = 3;
     private const int RetryDelayMilliseconds = 100;
 
-    private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-
     private readonly string _settingsPath;
     private bool _isReadOnly;
 
@@ -83,7 +81,7 @@ public sealed class SettingsStore
 
         var json = JsonSerializer.Serialize(settings, SettingsJsonContext.Default.Settings);
         var tempPath = $"{_settingsPath}.{Environment.ProcessId}.tmp";
-        File.WriteAllText(tempPath, json, Utf8NoBom);
+        File.WriteAllText(tempPath, json, TextEncodings.Utf8NoBom);
         File.Move(tempPath, _settingsPath, overwrite: true);
     }
 

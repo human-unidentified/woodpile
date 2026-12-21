@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Woodpile.Core.Spike;
+namespace Woodpile.Core.Search;
 
 public sealed class CompactCommitStore
 {
