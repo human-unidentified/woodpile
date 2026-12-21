@@ -1712,7 +1712,7 @@
                                             <ScrollViewer x:Name="CommitHeaderScrollViewer"
                                                           Padding="{DynamicResource WpScrollBarGutter}"
                                                           HorizontalScrollBarVisibility="Disabled"
-                                                          VerticalScrollBarVisibility="Auto">
+                                                          VerticalScrollBarVisibility="Hidden">
                                                 <StackPanel Spacing="{StaticResource Space4}">
                                                     <TextBlock Text="{Binding ActiveTab.CommitSubject}"
                                                                Classes="subtitle"
