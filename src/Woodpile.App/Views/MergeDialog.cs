@@ -35,6 +35,7 @@ public sealed class MergeDialog : DialogBase
             IsChecked = false,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
+            Classes = { "opt" },
         }, "Always creates a merge commit, also when a fast-forward is possible.");
         SetBody(new StackPanel
         {

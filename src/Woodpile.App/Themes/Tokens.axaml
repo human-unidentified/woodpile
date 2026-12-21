@@ -51,7 +51,7 @@
             <SolidColorBrush x:Key="WpWarnBrush" Color="#FCE100" />
             <SolidColorBrush x:Key="WpWarnBgBrush" Color="#433519" />
             <SolidColorBrush x:Key="WpDangerBrush" Color="#FF99A4" />
-            <SolidColorBrush x:Key="WpDangerForegroundBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="WpDangerForegroundBrush" Color="#1B1B1B" />
             <SolidColorBrush x:Key="WpWtBgBrush" Color="#3C2F55" />
             <SolidColorBrush x:Key="WpLane0Brush" Color="#60CDFF" />
             <SolidColorBrush x:Key="WpLane1Brush" Color="#FF9A4D" />
