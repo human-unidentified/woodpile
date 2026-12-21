@@ -15,10 +15,10 @@ public sealed class NewTagDialog : DialogBase
         Func<string, CancellationToken, Task<bool>>? validateName = null)
         : base("New tag", new DialogSizing(520, null, 520, null, DialogResize.Both))
     {
-        var nameBox = new TextBox { PlaceholderText = "Tag name" };
+        var nameBox = new TextBox { PlaceholderText = "v1.2.0" };
         var messageBox = new TextBox
         {
-            PlaceholderText = "Annotated tag message (optional)",
+            PlaceholderText = "Release 1.2.0",
             AcceptsReturn = true,
             MinHeight = 70,
             TextWrapping = TextWrapping.Wrap,

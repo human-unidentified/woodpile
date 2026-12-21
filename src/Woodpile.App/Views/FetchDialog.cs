@@ -14,7 +14,7 @@ public sealed class FetchDialog : DialogBase
             fetchAllRemotes,
             "Fetches from every configured remote (git fetch --all).");
         var pruneBox = Option(
-            "Prune tracking branches no longer present on remote(s)",
+            "Prune tracking branches that no longer exist on the remote",
             "Removes remote-tracking branches that no longer exist on the remote (git fetch --prune).",
             prune,
             "Removes local copies of remote branches that no longer exist on the remote (git fetch --prune). Your local branches are not touched.");

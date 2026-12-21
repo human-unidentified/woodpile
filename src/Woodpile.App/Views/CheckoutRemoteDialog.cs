@@ -16,7 +16,7 @@ public sealed class CheckoutRemoteDialog : DialogBase
         : base("Checkout remote branch", DialogSizing.WidthOnly(520))
     {
         var remoteBranchBox = new TextBox { Text = remoteBranchName, IsReadOnly = true };
-        var localBranchBox = new TextBox { Text = initialLocalBranch, PlaceholderText = "Local branch name" };
+        var localBranchBox = new TextBox { Text = initialLocalBranch, PlaceholderText = "feature/my-task" };
         var existingHint = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,

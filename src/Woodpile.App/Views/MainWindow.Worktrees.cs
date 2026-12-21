@@ -357,7 +357,7 @@ public sealed partial class MainWindow
                 lines.Add(new DiffLine(DiffLineKind.Context, null, null, "No differences against base."));
             }
 
-            var header = $"{baseBranch}...{branchName} · {files.Count} file(s)";
+            var header = $"{baseBranch}...{branchName} · {(files.Count == 1 ? "1 file" : $"{files.Count} files")}";
             await new DiffPreviewDialog(title, header, lines).ShowDialog(this);
         }
         catch (GitException exception)
