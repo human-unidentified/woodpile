@@ -1,0 +1,170 @@
+using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
+using Woodpile.Tests.Fixtures;
+
+namespace Woodpile.Tests.Git.Ops;
+
+public sealed class MergeOpsTests
+{
+    [Fact]
+    public async Task MergeAsync_NoFastForward_CreatesMergeCommit()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.Branch("feature");
+        repo.Checkout("feature");
+        repo.WriteFile("feature.txt", "feature");
+        repo.Commit("Feature change");
+        repo.Checkout("main");
+
+        var result = await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", noFastForward: true);
+
+        Assert.Equal(0, result.ExitCode);
+        var parents = repo.Run("show", "-s", "--format=%P", "HEAD").StandardOutput.Trim();
+        Assert.Equal(2, parents.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
+        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Git.Model.RepoState.Clean, status.State);
+        Assert.Empty(status.Changes);
+    }
+
+    [Fact]
+    public async Task MergeConflict_CanResolveAndContinue()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.Branch("feature");
+        repo.Checkout("feature");
+        repo.WriteFile("file.txt", "feature");
+        repo.Commit("Feature change");
+        repo.Checkout("main");
+        repo.WriteFile("file.txt", "main");
+        repo.Commit("Main change");
+
+        var operations = new MergeOps(repo.Runner);
+        var result = await operations.MergeAsync(repo.RepoPath, "feature");
+        Assert.Equal(1, result.ExitCode);
+        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Git.Model.RepoState.Merging, status.State);
+        Assert.Contains(status.Changes, c => c.Path == "file.txt" && c.Status == Woodpile.Git.Model.FileChangeStatus.Unmerged);
+
+        await operations.TakeOursAsync(repo.RepoPath, "file.txt");
+        Assert.Equal("main", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
+        await operations.ContinueAsync(repo.RepoPath, Woodpile.Git.Model.RepoState.Merging);
+        var after = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Git.Model.RepoState.Clean, after.State);
+        Assert.Empty(after.Changes);
+    }
+
+    [Fact]
+    public async Task MergeConflict_AbortRestoresCleanState()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.Branch("feature");
+        repo.Checkout("feature");
+        repo.WriteFile("file.txt", "feature");
+        repo.Commit("Feature change");
+        repo.Checkout("main");
+        repo.WriteFile("file.txt", "main");
+        repo.Commit("Main change");
+
+        var operations = new MergeOps(repo.Runner);
+        var result = await operations.MergeAsync(repo.RepoPath, "feature");
+        Assert.Equal(1, result.ExitCode);
+        await operations.AbortAsync(repo.RepoPath, Woodpile.Git.Model.RepoState.Merging);
+        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Git.Model.RepoState.Clean, status.State);
+        Assert.Empty(status.Changes);
+    }
+
+    [Fact]
+    public async Task MarkResolved_WithConflictMarkers_Throws()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.Branch("feature");
+        repo.Checkout("feature");
+        repo.WriteFile("file.txt", "feature");
+        repo.Commit("Feature change");
+        repo.Checkout("main");
+        repo.WriteFile("file.txt", "main");
+        repo.Commit("Main change");
+        await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "file.txt"));
+        Assert.Contains("conflict markers", error.Message);
+    }
+
+    [Fact]
+    public async Task MarkResolved_WithMarkerInMiddleOfLine_MarksResolved()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("docs.md", "A conflict marker looks like <<<<<<< HEAD in documentation.\n");
+
+        await new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "docs.md");
+
+        Assert.Contains("docs.md", repo.Run("diff", "--cached", "--name-only").StandardOutput);
+    }
+
+    [Fact]
+    public async Task MarkResolved_AllowingConflictMarkers_StagesFileWithMarkers()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> feature\n");
+
+        await new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "file.txt", allowConflictMarkers: true);
+
+        Assert.Contains("file.txt", repo.Run("diff", "--cached", "--name-only").StandardOutput);
+    }
+
+    [Fact]
+    public async Task RebaseAsync_ReplaysCurrentBranchOntoTarget()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.Branch("feature");
+        repo.WriteFile("main.txt", "main");
+        repo.Commit("Main change");
+        repo.Checkout("feature");
+        repo.WriteFile("feature.txt", "feature");
+        repo.Commit("Feature change");
+        var mainSha = repo.Run("rev-parse", "main").StandardOutput.Trim();
+
+        await new MergeOps(repo.Runner).RebaseAsync(repo.RepoPath, "main");
+
+        Assert.Equal(mainSha, repo.Run("rev-parse", "feature~1").StandardOutput.Trim());
+        Assert.Equal("Feature change", repo.Run("log", "-1", "--format=%s").StandardOutput.Trim());
+    }
+
+    [Fact]
+    public async Task RebaseConflict_StopsInRebasingStateAndCanAbort()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.Branch("feature");
+        repo.WriteFile("file.txt", "main");
+        repo.Commit("Main change");
+        repo.Checkout("feature");
+        repo.WriteFile("file.txt", "feature");
+        repo.Commit("Feature change");
+        var featureSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+
+        var operations = new MergeOps(repo.Runner);
+        await operations.RebaseAsync(repo.RepoPath, "main");
+        var status = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Git.Model.RepoState.Rebasing, status.State);
+        Assert.Contains(status.Changes, change => change.Path == "file.txt" && change.Status == Woodpile.Git.Model.FileChangeStatus.Unmerged);
+
+        await operations.AbortAsync(repo.RepoPath, Woodpile.Git.Model.RepoState.Rebasing);
+        var after = await new Woodpile.Git.Parsing.StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(Woodpile.Git.Model.RepoState.Clean, after.State);
+        Assert.Equal(featureSha, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
+    }
+}

@@ -1,0 +1,293 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Woodpile.Tests.Fixtures;
+
+namespace Woodpile.Tests.App;
+
+public sealed class UiStyleGuardTests
+{
+    private static readonly string AppRoot = Path.Combine(RepositoryRoot.Locate(), "src", "Woodpile.App");
+
+    private static readonly string AllowListPath = Path.Combine(
+        RepositoryRoot.Locate(), "tests", "Woodpile.Tests", "App", "UiStyleAllowList.txt");
+
+    private static readonly string[] SkippedFolders = ["Themes", "bin", "obj"];
+
+    private static readonly SourceRule[] SourceRules =
+    [
+        new("font-size", ".axaml", new Regex(@"\bFontSize=""")),
+        new("font-size", ".cs", new Regex(@"\bFontSize\s*=(?!=)")),
+        new("font-weight", ".axaml", new Regex(@"\bFontWeight=""")),
+        new("font-weight", ".cs", new Regex(@"\bFontWeight\s*=(?!=)")),
+        new("font-family", "*", new Regex(@"Cascadia Mono")),
+        new("spacing", ".axaml", new Regex(@"\b(Margin|Padding|Spacing|ColumnSpacing|RowSpacing)=""-?\d")),
+        new("spacing", ".cs", new Regex(@"new Thickness\((?![^)]*UiTokens)\s*-?\d|\b(Spacing|ColumnSpacing|RowSpacing)\s*=\s*\d")),
+        new("shape", ".axaml", new Regex(@"\b(CornerRadius|BorderThickness)=""\d")),
+        new("shape", ".cs", new Regex(@"new CornerRadius\(\s*\d")),
+        new("color", "*", new Regex(@"""#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?""|Color\.(Parse|FromRgb|FromArgb)")),
+        new("named-brush", ".cs", new Regex(@"Brushes\.(?!Transparent\b)\w+"), "Views", "ViewModels"),
+        new("symbol", "*", new Regex("[\u2190-\u21FF\u25A0-\u25FF\u2600-\u27BF]|\\uD83C[\\uDC00-\\uDFFF]|\\uD83D[\\uDC00-\\uDFFF]|\\uD83E[\\uDC00-\\uDFFF]")),
+        new("plural", "*", new Regex(@"\w\(s\)")),
+        new("raw-exception", ".cs", new Regex(@"(StatusMessage|Header|Summary)\s*=.*\bexception\.Message\b"), "ViewModels"),
+        new("fixed-width-field", ".cs", new Regex(@"WithWidth\(new (TextBox|ComboBox|AutoCompleteBox)\b"), "Views"),
+    ];
+
+    [Fact]
+    public void Sources_FollowTheDesignSystemAndUiRules()
+    {
+        var violations = new List<Violation>();
+        foreach (var file in SourceFiles())
+        {
+            var relative = Relative(file);
+            var extension = Path.GetExtension(file);
+            var lines = File.ReadAllLines(file);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var trimmed = lines[i].Trim();
+                if (trimmed.StartsWith("//", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                foreach (var rule in SourceRules)
+                {
+                    if (rule.Applies(relative, extension) && rule.Pattern.IsMatch(lines[i]))
+                    {
+                        violations.Add(new Violation(relative, i + 1, rule.Name, trimmed));
+                    }
+                }
+            }
+
+            if (extension == ".cs")
+            {
+                AddMultiLineCsViolations(relative, string.Join('\n', lines), violations);
+            }
+        }
+
+        AddIconOnlyButtonViolations(violations);
+        AddStyleSizeViolations(violations);
+        AddDialogButtonViolations(violations);
+        AddPlaceholderViolations(violations);
+        AddSettingsRowViolations(violations);
+        AssertAgainstAllowList(violations);
+    }
+
+    private static void AddMultiLineCsViolations(string relative, string text, List<Violation> violations)
+    {
+        if (!relative.StartsWith("src/Woodpile.App/Views/", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        foreach (Match match in Regex.Matches(text, @"new TextBox\s*\{[^;]*?AcceptsReturn\s*=\s*true[^;]*?\}", RegexOptions.Singleline))
+        {
+            if (Regex.IsMatch(match.Value, @"\bHeight\s*="))
+            {
+                violations.Add(new Violation(relative, LineOf(text, match.Index), "multiline-height", "TextBox with AcceptsReturn and Height"));
+            }
+        }
+
+        foreach (Match match in Regex.Matches(text, @"base\([^;{]*DialogResize\.Both[^;{]*\)", RegexOptions.Singleline))
+        {
+            // A null height means DialogBase fits the height to the content and uses it as the minimum.
+            var hasMinHeight = Regex.IsMatch(match.Value, @"new DialogSizing\([^,]+,[^,]+,[^,]+,\s*(?!\s*null)[^,]+,\s*DialogResize\.Both");
+            var fitsContent = Regex.IsMatch(match.Value, @"new DialogSizing\([^,]+,\s*null\s*,");
+            if (!hasMinHeight && !fitsContent)
+            {
+                violations.Add(new Violation(relative, LineOf(text, match.Index), "resize-min-size", "DialogResize.Both without a minimum height"));
+            }
+        }
+    }
+
+    private static void AddIconOnlyButtonViolations(List<Violation> violations)
+    {
+        var path = Path.Combine(AppRoot, "Views", "MainWindow.axaml");
+        var document = XDocument.Load(path, LoadOptions.SetLineInfo);
+        foreach (var button in document.Descendants().Where(e => e.Name.LocalName is "Button" or "ToggleButton"))
+        {
+            var hasText = button.Attribute("Content") is not null
+                || button.Descendants().Any(e => e.Name.LocalName is "TextBlock" or "Run" or "FadingTextBlock");
+            if (hasText)
+            {
+                continue;
+            }
+
+            var hasTip = button.Attributes().Any(a => a.Name.LocalName == "ToolTip.Tip");
+            var hasName = button.Attributes().Any(a => a.Name.LocalName == "AutomationProperties.Name");
+            if (!hasTip || !hasName)
+            {
+                var line = ((System.Xml.IXmlLineInfo)button).LineNumber;
+                var source = File.ReadAllLines(path)[line - 1].Trim();
+                violations.Add(new Violation("src/Woodpile.App/Views/MainWindow.axaml", line, "icon-button-name", source));
+            }
+        }
+    }
+
+    private static void AddStyleSizeViolations(List<Violation> violations)
+    {
+        var path = Path.Combine(AppRoot, "Themes", "Styles.axaml");
+        var relative = Relative(path);
+        var document = XDocument.Load(path, LoadOptions.SetLineInfo);
+        foreach (var style in document.Descendants().Where(e => e.Name.LocalName == "Style"))
+        {
+            var selector = (string?)style.Attribute("Selector") ?? string.Empty;
+            var line = ((System.Xml.IXmlLineInfo)style).LineNumber;
+            foreach (var setter in style.Elements().Where(e => e.Name.LocalName == "Setter"))
+            {
+                var property = (string?)setter.Attribute("Property");
+                var value = (string?)setter.Attribute("Value") ?? string.Empty;
+                if (property == "FontSize" && (value.Contains("UiFont9") || value.Contains("UiFont10"))
+                    && !selector.StartsWith("TextBlock.badge", StringComparison.Ordinal))
+                {
+                    violations.Add(new Violation(relative, line, "text-size", $"{selector}: {value}"));
+                }
+
+                if (property == "MinHeight" && selector.StartsWith("Button.", StringComparison.Ordinal)
+                    && int.TryParse(value, out var minHeight) && minHeight is > 0 and < 24)
+                {
+                    violations.Add(new Violation(relative, line, "target-size", $"{selector}: MinHeight {value}"));
+                }
+            }
+        }
+    }
+
+    private static void AddDialogButtonViolations(List<Violation> violations)
+    {
+        var weakTexts = new[] { "Close", "OK", "Cancel" };
+        foreach (var file in Directory.GetFiles(Path.Combine(AppRoot, "Views"), "*Dialog.cs"))
+        {
+            var lines = File.ReadAllLines(file);
+            var primary = lines
+                .Select((text, index) => (text, index))
+                .Where(x => Regex.IsMatch(x.text, @"\b(AddPrimaryButton|AddDangerButton)\(|DialogButtonKind\.(Primary|Danger)\b")
+                    && !x.text.Contains("DialogButtonKind.Primary => ", StringComparison.Ordinal))
+                .ToList();
+            var isBase = Path.GetFileName(file) == "DialogBase.cs";
+            if (isBase)
+            {
+                continue;
+            }
+
+            if (primary.Count > 1)
+            {
+                // ConfirmDialog picks one of two buttons at run time.
+                foreach (var (text, index) in primary.Skip(1))
+                {
+                    violations.Add(new Violation(Relative(file), index + 1, "one-primary-button", text.Trim()));
+                }
+            }
+
+            foreach (var (text, index) in primary)
+            {
+                if (weakTexts.Any(w => text.Contains($"\"{w}\"", StringComparison.Ordinal)))
+                {
+                    violations.Add(new Violation(Relative(file), index + 1, "primary-button-text", text.Trim()));
+                }
+            }
+        }
+    }
+
+    private static void AddPlaceholderViolations(List<Violation> violations)
+    {
+        foreach (var file in Directory.GetFiles(Path.Combine(AppRoot, "Views"), "*Dialog.cs"))
+        {
+            var text = File.ReadAllText(file);
+            var placeholders = Regex.Matches(text, @"PlaceholderText\s*=\s*""([^""]+)""").Select(m => m.Groups[1].Value);
+            var labels = Regex.Matches(text, @"(?:Labeled|LabeledFill|AddRow)\(\s*(?:[\w.]+,\s*)?""([^""]+)""").Select(m => m.Groups[1].Value)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var placeholder in placeholders)
+            {
+                if (labels.Contains(placeholder))
+                {
+                    var index = Array.FindIndex(File.ReadAllLines(file), l => l.Contains($"\"{placeholder}\"") && l.Contains("PlaceholderText"));
+                    violations.Add(new Violation(Relative(file), index + 1, "placeholder-is-label", placeholder));
+                }
+            }
+        }
+    }
+
+    private static void AddSettingsRowViolations(List<Violation> violations)
+    {
+        var path = Path.Combine(AppRoot, "Views", "SettingsDialog.cs");
+        var lines = File.ReadAllLines(path);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (Regex.IsMatch(lines[i], @"(?<![\w.])Row\("))
+            {
+                violations.Add(new Violation(Relative(path), i + 1, "settings-form-row", lines[i].Trim()));
+            }
+        }
+    }
+
+    private static void AssertAgainstAllowList(List<Violation> violations)
+    {
+        var allowed = File.ReadAllLines(AllowListPath)
+            .Select((text, index) => (text, index))
+            .Where(x => x.text.Trim().Length > 0 && !x.text.TrimStart().StartsWith('#'))
+            .Select(x => (Entry: x.text.Split(" | ", 4), x.index))
+            .ToList();
+        var problems = new List<string>();
+        foreach (var (entry, index) in allowed)
+        {
+            if (entry.Length != 4 || entry[3].Trim().Length == 0)
+            {
+                problems.Add($"UiStyleAllowList.txt:{index + 1}: use 'path | rule | line | reason' and give a reason.");
+            }
+        }
+
+        var entries = allowed.Where(x => x.Entry.Length == 4).Select(x => x.Entry).ToList();
+        var used = new HashSet<int>();
+        foreach (var violation in violations)
+        {
+            var match = entries.FindIndex(e => e[0] == violation.Path && e[1] == violation.Rule && (e[2] == "*" || e[2] == violation.Text));
+            if (match >= 0 && entries[match][2] == "*")
+            {
+                used.Add(match);
+                continue;
+            }
+
+            if (match >= 0)
+            {
+                used.Add(match);
+            }
+            else
+            {
+                problems.Add($"{violation.Path}:{violation.Line}: {violation.Rule}: {violation.Text}");
+            }
+        }
+
+        for (var i = 0; i < entries.Count; i++)
+        {
+            if (!used.Contains(i))
+            {
+                problems.Add($"Stale allow list entry: {entries[i][0]} | {entries[i][1]} | {entries[i][2]}");
+            }
+        }
+
+        Assert.True(problems.Count == 0, Environment.NewLine + string.Join(Environment.NewLine, problems));
+    }
+
+    private static IEnumerable<string> SourceFiles() =>
+        Directory.EnumerateFiles(AppRoot, "*.*", SearchOption.AllDirectories)
+            .Where(f => f.EndsWith(".axaml", StringComparison.Ordinal) || f.EndsWith(".cs", StringComparison.Ordinal))
+            .Where(f => !Relative(f).Split('/').Skip(2).Take(1).Any(folder => SkippedFolders.Contains(folder))
+                && !Relative(f).Contains("/bin/") && !Relative(f).Contains("/obj/"));
+
+    private static string Relative(string path) =>
+        Path.GetRelativePath(RepositoryRoot.Locate(), path).Replace('\\', '/');
+
+    private static int LineOf(string text, int index) => text.AsSpan(0, index).Count('\n') + 1;
+
+    private sealed record Violation(string Path, int Line, string Rule, string Text);
+
+    private sealed class SourceRule(string name, string extension, Regex pattern, params string[] folders)
+    {
+        public string Name { get; } = name;
+
+        public Regex Pattern { get; } = pattern;
+
+        public bool Applies(string relativePath, string fileExtension) =>
+            (extension == "*" || extension == fileExtension)
+            && (folders.Length == 0 || folders.Any(f => relativePath.Contains($"/{f}/", StringComparison.Ordinal)));
+    }
+}

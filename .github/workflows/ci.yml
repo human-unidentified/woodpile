@@ -22,7 +22,7 @@ jobs:
         run: dotnet publish src/Woodpile.App/Woodpile.App.csproj -c Release -r win-x64 -o publish --nologo
 
       - name: Test
-        run: dotnet test tests/Woodpile.Core.Tests/Woodpile.Core.Tests.csproj -c Release --nologo
+        run: dotnet test tests/Woodpile.Tests/Woodpile.Tests.csproj -c Release --nologo
 
   build-linux:
     runs-on: ubuntu-latest
@@ -42,7 +42,7 @@ jobs:
         run: dotnet build src/Woodpile.App/Woodpile.App.csproj -c Release --nologo
 
       - name: Test
-        run: dotnet test tests/Woodpile.Core.Tests/Woodpile.Core.Tests.csproj -c Release --nologo
+        run: dotnet test tests/Woodpile.Tests/Woodpile.Tests.csproj -c Release --nologo
 
       # The build and upload run even when a test fails, so the artifact stays available.
       - name: Publish Native AOT (linux-x64)

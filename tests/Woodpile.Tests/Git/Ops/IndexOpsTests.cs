@@ -1,0 +1,198 @@
+using Woodpile.Git.Ops;
+using Woodpile.Git.Parsing;
+using Woodpile.Tests.Fixtures;
+
+namespace Woodpile.Tests.Git.Ops;
+
+public sealed class IndexOpsTests
+{
+    [Fact]
+    public async Task StageAndUnstageFile_MovesBetweenLists()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "changed");
+        var parser = new StatusParser(repo.Runner);
+        var index = new IndexOps(repo.Runner);
+
+        await index.StageAsync(repo.RepoPath, ["file.txt"]);
+        var stagedStatus = await parser.ReadStatusAsync(repo.RepoPath);
+        Assert.Contains(stagedStatus.Changes, c => c.Path == "file.txt" && c.IsStaged);
+
+        await index.UnstageAsync(repo.RepoPath, ["file.txt"]);
+        var unstagedStatus = await parser.ReadStatusAsync(repo.RepoPath);
+        Assert.DoesNotContain(unstagedStatus.Changes, c => c.IsStaged);
+        Assert.Contains(unstagedStatus.Changes, c => c.Path == "file.txt" && !c.IsStaged);
+    }
+
+    [Fact]
+    public async Task RestoreWorktree_DiscardsTrackedChange()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "changed");
+
+        await new IndexOps(repo.Runner).RestoreWorktreeAsync(repo.RepoPath, ["file.txt"]);
+
+        Assert.Equal("base", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Empty(status.Changes);
+    }
+
+    [Fact]
+    public async Task RestoreAllWorktree_DiscardsTrackedChangesAndKeepsUntracked()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "changed");
+        repo.WriteFile("new.txt", "untracked");
+        var index = new IndexOps(repo.Runner);
+        await index.StageAsync(repo.RepoPath, ["file.txt"]);
+        repo.WriteFile("file.txt", "changed again");
+
+        await index.RestoreAllWorktreeAsync(repo.RepoPath);
+
+        Assert.Equal("base", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
+        Assert.Equal("untracked", File.ReadAllText(Path.Combine(repo.RepoPath, "new.txt")));
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.DoesNotContain(status.Changes, change => change.Path == "file.txt");
+        Assert.Contains(status.Changes, change => change.Path == "new.txt" && change.Status == Woodpile.Git.Model.FileChangeStatus.Untracked);
+    }
+
+    [Fact]
+    public async Task StageUnstageAndDiscard_TreatSpecialCharactersInPathsLiterally()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("data[1].txt", "base1");
+        repo.WriteFile("data1.txt", "base2");
+        repo.Commit("Base");
+        repo.WriteFile("data[1].txt", "changed1");
+        repo.WriteFile("data1.txt", "changed2");
+        var parser = new StatusParser(repo.Runner);
+        var index = new IndexOps(repo.Runner);
+
+        await index.StageAsync(repo.RepoPath, ["data[1].txt"]);
+        var staged = await parser.ReadStatusAsync(repo.RepoPath);
+        Assert.Contains(staged.Changes, c => c.Path == "data[1].txt" && c.IsStaged);
+        Assert.Contains(staged.Changes, c => c.Path == "data1.txt" && !c.IsStaged);
+
+        await index.UnstageAsync(repo.RepoPath, ["data[1].txt"]);
+        var unstaged = await parser.ReadStatusAsync(repo.RepoPath);
+        Assert.Contains(unstaged.Changes, c => c.Path == "data[1].txt" && !c.IsStaged);
+        Assert.Contains(unstaged.Changes, c => c.Path == "data1.txt" && !c.IsStaged);
+
+        await index.RestoreWorktreeAsync(repo.RepoPath, ["data[1].txt"]);
+        Assert.Equal("base1", File.ReadAllText(Path.Combine(repo.RepoPath, "data[1].txt")));
+        Assert.Equal("changed2", File.ReadAllText(Path.Combine(repo.RepoPath, "data1.txt")));
+    }
+
+    [Fact]
+    public async Task CrlfFile_DiscardHunk_RestoresOnlyThatHunk()
+    {
+        using var repo = new TempRepo();
+        var baseText = string.Concat(Enumerable.Range(1, 30).Select(i => $"line {i}\r\n"));
+        repo.WriteFile("file.txt", baseText);
+        repo.Commit("Base");
+        var modified = baseText
+            .Replace("line 2\r\n", "changed one\r\n")
+            .Replace("line 15\r\n", "changed two\r\n");
+        repo.WriteFile("file.txt", modified);
+
+        var parser = new DiffParser(repo.Runner);
+        var diff = (await parser.ReadWorkingDiffAsync(repo.RepoPath)).Single();
+        Assert.Equal(2, diff.Hunks.Count);
+        var patch = PatchBuilder.BuildHunk(diff, 0, reverse: false);
+        await new IndexOps(repo.Runner).ApplyPatchToWorktreeAsync(repo.RepoPath, patch, reverse: true);
+
+        var content = File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt"));
+        Assert.Contains("line 2\r\n", content);
+        Assert.DoesNotContain("changed one", content);
+        Assert.Contains("changed two\r\n", content);
+        Assert.Contains("line 1\r\n", content);
+    }
+
+    [Fact]
+    public async Task UnstageInRepoWithoutCommits_UsesRmCachedFallback()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("new.txt", "content");
+        var index = new IndexOps(repo.Runner);
+        await index.StageAsync(repo.RepoPath, ["new.txt"]);
+
+        await index.UnstageAsync(repo.RepoPath, ["new.txt"]);
+
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Contains(status.Changes, c => c.Path == "new.txt" && !c.IsStaged && c.Status == Woodpile.Git.Model.FileChangeStatus.Untracked);
+    }
+
+    [Fact]
+    public async Task StageAllAsync_StagesNewModifiedAndDeletedFiles()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("modified.txt", "base");
+        repo.WriteFile("deleted.txt", "base");
+        repo.Commit("Base");
+        repo.WriteFile("modified.txt", "changed");
+        File.Delete(Path.Combine(repo.RepoPath, "deleted.txt"));
+        repo.WriteFile("new.txt", "new");
+
+        await new IndexOps(repo.Runner).StageAllAsync(repo.RepoPath);
+
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(["deleted.txt", "modified.txt", "new.txt"], status.Changes.Where(c => c.IsStaged).Select(c => c.Path).Order().ToArray());
+        Assert.DoesNotContain(status.Changes, change => !change.IsStaged);
+    }
+
+    [Fact]
+    public async Task UnstageAllAsync_KeepsWorkingTreeContent()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "changed");
+        repo.WriteFile("new.txt", "new");
+        var index = new IndexOps(repo.Runner);
+        await index.StageAllAsync(repo.RepoPath);
+
+        await index.UnstageAllAsync(repo.RepoPath);
+
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.DoesNotContain(status.Changes, change => change.IsStaged);
+        Assert.Contains(status.Changes, change => change.Path == "file.txt" && change.Status == Woodpile.Git.Model.FileChangeStatus.Modified);
+        Assert.Contains(status.Changes, change => change.Path == "new.txt" && change.Status == Woodpile.Git.Model.FileChangeStatus.Untracked);
+        Assert.Equal("changed", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
+    }
+
+    [Fact]
+    public async Task UnstageAllAsync_InRepoWithoutCommits_UsesRmCachedFallback()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("one.txt", "one");
+        repo.WriteFile("two.txt", "two");
+        var index = new IndexOps(repo.Runner);
+        await index.StageAllAsync(repo.RepoPath);
+
+        await index.UnstageAllAsync(repo.RepoPath);
+
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(2, status.Changes.Count(change => !change.IsStaged && change.Status == Woodpile.Git.Model.FileChangeStatus.Untracked));
+        Assert.DoesNotContain(status.Changes, change => change.IsStaged);
+    }
+
+    [Fact]
+    public async Task StageAsync_EmptyPathList_DoesNothing()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        var index = new IndexOps(repo.Runner);
+
+        await index.StageAsync(repo.RepoPath, []);
+        await index.UnstageAsync(repo.RepoPath, []);
+
+        var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
+        Assert.DoesNotContain(status.Changes, change => change.IsStaged);
+    }
+}

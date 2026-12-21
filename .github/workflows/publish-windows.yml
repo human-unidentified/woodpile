@@ -24,7 +24,7 @@ jobs:
         run: dotnet publish src/Woodpile.App/Woodpile.App.csproj -c Release -r win-x64 -o publish --nologo
 
       - name: Test
-        run: dotnet test tests/Woodpile.Core.Tests/Woodpile.Core.Tests.csproj -c Release --nologo
+        run: dotnet test tests/Woodpile.Tests/Woodpile.Tests.csproj -c Release --nologo
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
