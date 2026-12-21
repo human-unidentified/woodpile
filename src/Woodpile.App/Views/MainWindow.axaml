@@ -42,15 +42,19 @@
             <Grid MinHeight="{DynamicResource HistoryRowHeight}" Margin="{DynamicResource WpScrollBarGutter}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{Binding Columns.GraphWidth}" />
+                    <ColumnDefinition Width="6" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="6" />
                     <ColumnDefinition Width="{Binding Columns.AuthorWidth}" />
+                    <ColumnDefinition Width="6" />
                     <ColumnDefinition Width="{Binding Columns.DateWidth}" />
+                    <ColumnDefinition Width="6" />
                     <ColumnDefinition Width="{Binding Columns.CommitWidth}" />
                 </Grid.ColumnDefinitions>
                 <controls:CommitGraphControl Grid.Column="0"
                                              Graph="{Binding Graph}"
                                              IsHead="{Binding IsHead}" />
-                <Grid Grid.Column="1"
+                <Grid Grid.Column="2"
                       VerticalAlignment="Center"
                       ClipToBounds="True"
                       ColumnDefinitions="Auto,*">
@@ -85,20 +89,20 @@
                                               MinWidth="120"
                                               VerticalAlignment="Center" />
                 </Grid>
-                <controls:FadingTextBlock Grid.Column="2"
+                <controls:FadingTextBlock Grid.Column="4"
                                           Text="{Binding Author}"
                                           Classes="caption muted"
                                           VerticalAlignment="Center" />
-                <TextBlock Grid.Column="3"
+                <TextBlock Grid.Column="6"
                            Text="{Binding Date}"
                            Classes="caption muted"
                            VerticalAlignment="Center" />
-                <TextBlock Grid.Column="4"
+                <TextBlock Grid.Column="8"
                            Text="{Binding ShortSha}"
                            Classes="mono muted"
                            VerticalAlignment="Center" />
-                <Border Grid.Column="1"
-                        Grid.ColumnSpan="4"
+                <Border Grid.Column="2"
+                        Grid.ColumnSpan="7"
                         Height="1"
                         VerticalAlignment="Bottom"
                         Background="{DynamicResource WpBorderBrush}" />
@@ -1589,7 +1593,7 @@
 
                             <Border Grid.Row="1"
                                     Classes="lineBottom">
-                                <Grid x:Name="HistoryHeaderGrid" LayoutUpdated="OnHistoryHeaderLayoutUpdated">
+                                <Grid x:Name="HistoryHeaderGrid" Margin="{DynamicResource WpHistoryHeaderMargin}" LayoutUpdated="OnHistoryHeaderLayoutUpdated">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="120" MinWidth="60" />
                                         <ColumnDefinition Width="6" />

@@ -774,7 +774,7 @@
         <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
-        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="Padding" Value="0,4" />
     </Style>
     <Style Selector="TextBlock.mono.meta">
         <Setter Property="FontSize" Value="{DynamicResource UiFont11}" />
