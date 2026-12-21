@@ -81,7 +81,7 @@ public sealed class SettingsDialog : DialogBase
         IPlatformShell platformShell,
         Action<SettingsDialogResult> onChanged,
         string? initialTab = null)
-        : base("Settings", new DialogSizing(880, 640, 720, 520, DialogResize.Both))
+        : base("Settings", new DialogSizing(880, 640, 800, 520, DialogResize.Both))
     {
         _platformShell = platformShell;
         _onChanged = onChanged;
