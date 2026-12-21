@@ -611,6 +611,15 @@
         <Setter Property="FontFamily" Value="{DynamicResource WpMonoFontFamily}" />
         <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
     </Style>
+    <Style Selector="TextBox.message">
+        <Setter Property="Background" Value="{DynamicResource WpInputBrush}" />
+    </Style>
+    <Style Selector="TextBox.message:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource WpInputBrush}" />
+    </Style>
+    <Style Selector="TextBox.message:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource WpInputBrush}" />
+    </Style>
 
     <!-- Panels -->
     <Style Selector="Border.paneBar">

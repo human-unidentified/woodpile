@@ -50,10 +50,14 @@
             <SolidColorBrush x:Key="WpBlameAge3Brush" Color="#B3CCE6" />
             <SolidColorBrush x:Key="WpBlameAge4Brush" Color="#D2DEEC" />
             <SolidColorBrush x:Key="WpScrimBrush" Color="#33000000" />
+            <SolidColorBrush x:Key="WpInputBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="WpGuideBrush" Color="#D6D6D6" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="WpBgBrush" Color="#1F1F1F" />
             <SolidColorBrush x:Key="WpScrimBrush" Color="#66000000" />
+            <SolidColorBrush x:Key="WpInputBrush" Color="#2D2D2D" />
+            <SolidColorBrush x:Key="WpGuideBrush" Color="#4A4A4A" />
             <SolidColorBrush x:Key="WpPaneBrush" Color="#262626" />
             <SolidColorBrush x:Key="WpCardBrush" Color="#2B2B2B" />
             <SolidColorBrush x:Key="WpTextBrush" Color="#F3F3F3" />
