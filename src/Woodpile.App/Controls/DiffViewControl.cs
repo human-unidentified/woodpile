@@ -140,12 +140,15 @@ public sealed class DiffViewControl : Decorator
         private IBrush _paneBackground = Brushes.Transparent;
         private IBrush _borderBrush = Brushes.Gray;
         private IBrush _buttonBackground = Brushes.Transparent;
+        private IBrush _addedMarker = Brushes.Green;
+        private IBrush _removedMarker = Brushes.Red;
         private Typeface _typeface = new(DefaultMonoFamily);
         private Typeface _boldTypeface = new(DefaultMonoFamily, FontStyle.Normal, FontWeight.SemiBold);
         private double _fontSize = 13.0;
         private double _rowHeight = 18.0;
         private double _textHeight = 18.0;
         private double _gutterWidth = 48.0;
+        private double _markerWidth = 8.0;
         private double _textLeft = 104.0;
 
         public DiffCanvas()
@@ -230,7 +233,14 @@ public sealed class DiffViewControl : Decorator
                 _fontSize,
                 Brushes.Black).Height;
             _gutterWidth = Math.Max(30.0, Math.Round(size * (40.0 / 12.0)));
-            _textLeft = (_gutterWidth * 2) + 8.0;
+            _markerWidth = Math.Ceiling(new FormattedText(
+                "+",
+                CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight,
+                _boldTypeface,
+                _fontSize,
+                Brushes.Black).Width);
+            _textLeft = (_gutterWidth * 2) + _markerWidth + 8.0;
             _textCache.Clear();
             _sideCache.Clear();
             InvalidateMeasure();
@@ -325,7 +335,8 @@ public sealed class DiffViewControl : Decorator
                     texts = new CachedLineTexts(
                         line.OldNo is { } oldNumber ? CreateText(oldNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
                         line.NewNo is { } newNumber ? CreateText(newNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
-                        CreateText(line.Text, bodyBrush, bold));
+                        CreateText(line.Text, bodyBrush, bold),
+                        CreateMarker(line.Kind));
                     _textCache.Add(i, texts);
                 }
 
@@ -365,6 +376,11 @@ public sealed class DiffViewControl : Decorator
                 if (texts.NewLine is not null)
                 {
                     context.DrawText(texts.NewLine, new Point((_gutterWidth * 2) - 6 - texts.NewLine.Width, textY));
+                }
+
+                if (texts.Marker is not null)
+                {
+                    context.DrawText(texts.Marker, new Point((_gutterWidth * 2) + 4, textY));
                 }
 
                 var textWidth = Math.Max(0, headerTextRight - _textLeft);
@@ -447,8 +463,8 @@ public sealed class DiffViewControl : Decorator
             var width = Bounds.Width;
             var columnWidth = Math.Floor(width / 2.0);
             var rightWidth = Math.Max(0, width - columnWidth);
-            var leftTextLeft = _gutterWidth + 8.0;
-            var rightTextLeft = columnWidth + _gutterWidth + 8.0;
+            var leftTextLeft = _gutterWidth + _markerWidth + 8.0;
+            var rightTextLeft = columnWidth + _gutterWidth + _markerWidth + 8.0;
 
             for (var i = first; i <= last; i++)
             {
@@ -469,6 +485,8 @@ public sealed class DiffViewControl : Decorator
                         headerTexts = new CachedSideBySideTexts(
                             null,
                             CreateText(row.Left.Text, isFileHeader ? foreground : muted, isFileHeader),
+                            null,
+                            null,
                             null,
                             null);
                         _sideCache.Add(i, headerTexts);
@@ -530,7 +548,9 @@ public sealed class DiffViewControl : Decorator
                         row.Left?.OldNo is { } oldNumber ? CreateText(oldNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
                         row.Left is { } leftLine ? CreateText(leftLine.Text, foreground) : null,
                         row.Right?.NewNo is { } newNumber ? CreateText(newNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
-                        row.Right is { } rightLine ? CreateText(rightLine.Text, foreground) : null);
+                        row.Right is { } rightLine ? CreateText(rightLine.Text, foreground) : null,
+                        row.Left is { } markedLeft ? CreateMarker(markedLeft.Kind) : null,
+                        row.Right is { } markedRight ? CreateMarker(markedRight.Kind) : null);
                     _sideCache.Add(i, texts);
                 }
 
@@ -539,6 +559,16 @@ public sealed class DiffViewControl : Decorator
                 if (texts.LeftNumber is not null)
                 {
                     context.DrawText(texts.LeftNumber, new Point(_gutterWidth - 6 - texts.LeftNumber.Width, textY));
+                }
+
+                if (texts.LeftMarker is not null)
+                {
+                    context.DrawText(texts.LeftMarker, new Point(_gutterWidth + 4, textY));
+                }
+
+                if (texts.RightMarker is not null)
+                {
+                    context.DrawText(texts.RightMarker, new Point(columnWidth + _gutterWidth + 4, textY));
                 }
 
                 if (texts.LeftBody is not null)
@@ -594,7 +624,16 @@ public sealed class DiffViewControl : Decorator
             _paneBackground = FindBrush("WpPaneBrush", Brushes.Transparent);
             _borderBrush = FindBrush("WpBorderBrush", Brushes.Gray);
             _buttonBackground = FindBrush("WpCardBrush", Brushes.White);
+            _addedMarker = FindBrush("WpOkBrush", Brushes.Green);
+            _removedMarker = FindBrush("WpDangerBrush", Brushes.Red);
         }
+
+        private FormattedText? CreateMarker(DiffLineKind kind) => kind switch
+        {
+            DiffLineKind.Added => CreateText("+", _addedMarker, bold: true),
+            DiffLineKind.Removed => CreateText("-", _removedMarker, bold: true),
+            _ => null,
+        };
 
         private FormattedText CreateText(string text, IBrush foreground, bool bold = false)
         {
@@ -617,13 +656,19 @@ public sealed class DiffViewControl : Decorator
                 ? brush
                 : fallback;
 
-        private readonly record struct CachedLineTexts(FormattedText? OldLine, FormattedText? NewLine, FormattedText Body);
+        private readonly record struct CachedLineTexts(
+            FormattedText? OldLine,
+            FormattedText? NewLine,
+            FormattedText Body,
+            FormattedText? Marker);
 
         private readonly record struct CachedSideBySideTexts(
             FormattedText? LeftNumber,
             FormattedText? LeftBody,
             FormattedText? RightNumber,
-            FormattedText? RightBody);
+            FormattedText? RightBody,
+            FormattedText? LeftMarker,
+            FormattedText? RightMarker);
 
         private readonly record struct HunkHitTarget(Rect Rect, HunkItem Hunk, bool IsDiscard);
     }
