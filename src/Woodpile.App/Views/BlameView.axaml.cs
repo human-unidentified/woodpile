@@ -38,6 +38,9 @@ public partial class BlameView : UserControl
         FindBox.KeyDown += OnFindBoxKeyDown;
     }
 
+    /// <summary>Raised when the user asks to optimize the repository to speed up blame.</summary>
+    public event EventHandler? OptimizeRequested;
+
     public BlameViewModel? ViewModel
     {
         get => GetValue(ViewModelProperty);
@@ -242,6 +245,7 @@ public partial class BlameView : UserControl
         {
             _subscribed.ScrollRequested -= OnScrollRequested;
             _subscribed.CommitMessageLoaded -= OnCommitMessageLoaded;
+            _subscribed.OptimizeRequested -= OnOptimizeRequested;
         }
 
         _subscribed = viewModel;
@@ -251,8 +255,11 @@ public partial class BlameView : UserControl
         {
             viewModel.ScrollRequested += OnScrollRequested;
             viewModel.CommitMessageLoaded += OnCommitMessageLoaded;
+            viewModel.OptimizeRequested += OnOptimizeRequested;
         }
     }
+
+    private void OnOptimizeRequested(object? sender, EventArgs e) => OptimizeRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnScrollRequested(object? sender, int line) =>
         Dispatcher.UIThread.Post(() => BlameControl.ScrollToLine(line), DispatcherPriority.Loaded);

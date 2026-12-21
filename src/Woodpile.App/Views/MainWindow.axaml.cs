@@ -111,6 +111,7 @@ public sealed partial class MainWindow : Window
         ChangesGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         FileHistoryGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         CommitHeaderBorder.SizeChanged += (_, _) => EnforceLayoutConstraints();
+        BlameHost.OptimizeRequested += (_, _) => OnOptimizeRepositoryClick(this, new RoutedEventArgs());
         Opened += OnWindowOpened;
         Closing += (_, _) =>
         {
