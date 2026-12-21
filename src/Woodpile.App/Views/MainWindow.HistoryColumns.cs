@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Woodpile.App.Controls;
+using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
@@ -337,7 +338,7 @@ public sealed partial class MainWindow
             HistoryCommitHeader.FontStyle,
             HistoryCommitHeader.FontWeight);
         var rowTypeface = new Typeface(
-            new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"),
+            UiTokens.MonoFontFamily,
             FontStyle.Normal,
             FontWeight.Normal);
         return Math.Max(
