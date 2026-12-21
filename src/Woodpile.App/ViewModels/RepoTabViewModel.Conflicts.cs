@@ -20,5 +20,8 @@ public partial class RepoTabViewModel
     private bool _canContinueOperation;
 
     [ObservableProperty]
+    private bool _canSkipOperation;
+
+    [ObservableProperty]
     private string _operationBannerText = string.Empty;
 }

@@ -229,6 +229,28 @@ public sealed partial class MainWindow
         }, "Abort operation");
     }
 
+    private async void OnOperationSkipClick(object? sender, RoutedEventArgs e)
+    {
+        await RunUiAsync(async () =>
+        {
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+            {
+                var confirm = await new ConfirmDialog(
+                    "Skip revert",
+                    "Skip this revert?",
+                    "The revert is dropped. Resolved conflicts and staged changes of this operation are lost.",
+                    "Skip",
+                    dangerous: true).ShowDialog<bool>(this);
+                if (!confirm)
+                {
+                    return;
+                }
+
+                await RunProgressCommandAsync(tab, "Skip", (output, token) => tab.SkipOperationAsync(output, token));
+            }
+        }, "Skip revert");
+    }
+
     private async void OnOperationContinueClick(object? sender, RoutedEventArgs e)
     {
         await RunUiAsync(async () =>

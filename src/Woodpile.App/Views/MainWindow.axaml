@@ -1449,13 +1449,14 @@
                             <Border Classes="operation"
                                     IsVisible="{Binding ActiveTab.HasOperationBanner}">
                                 <StackPanel Spacing="{StaticResource Space8}">
-                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
+                                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
                                         <TextBlock Text="{Binding ActiveTab.OperationBannerText}"
                                                    Classes="caption"
                                                    VerticalAlignment="Center"
                                                    Foreground="{DynamicResource WpTextBrush}" />
                                         <Button Grid.Column="1" Classes="mini banner" Content="Abort" Click="OnOperationAbortClick" VerticalAlignment="Center" />
-                                        <Button Grid.Column="2" Classes="mini banner" Content="Continue" Click="OnOperationContinueClick" IsEnabled="{Binding ActiveTab.CanContinueOperation}" VerticalAlignment="Center" />
+                                        <Button Grid.Column="2" Classes="mini banner" Content="Skip" Click="OnOperationSkipClick" IsVisible="{Binding ActiveTab.CanSkipOperation}" VerticalAlignment="Center" ToolTip.Tip="Drop this revert and keep the branch as it is (git revert --skip)" />
+                                        <Button Grid.Column="3" Classes="mini banner" Content="Continue" Click="OnOperationContinueClick" IsEnabled="{Binding ActiveTab.CanContinueOperation}" VerticalAlignment="Center" />
                                     </Grid>
                                     <ListBox Classes="plain"
                                              ItemsSource="{Binding ActiveTab.ConflictFiles}"
