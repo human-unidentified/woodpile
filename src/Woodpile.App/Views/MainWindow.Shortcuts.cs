@@ -114,6 +114,17 @@ public sealed partial class MainWindow
                     return;
                 }
 
+                if ((e.Key is Key.G or Key.H) && hasShift && !hasAlt)
+                {
+                    e.Handled = true;
+                    if (viewModel is { CanRunCommands: true, ActiveTab: { } workspaceTab })
+                    {
+                        workspaceTab.ShowWorkspace(changes: e.Key == Key.G);
+                    }
+
+                    return;
+                }
+
                 if (e.Key == Key.B && hasShift && !hasAlt)
                 {
                     ShowBranchPicker(BranchButton);

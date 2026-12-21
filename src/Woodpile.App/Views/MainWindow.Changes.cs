@@ -43,17 +43,27 @@ public sealed partial class MainWindow
 
     private void OnShowChangesClick(object? sender, RoutedEventArgs e)
     {
+        if (sender is ToggleButton toggle)
+        {
+            toggle.IsChecked = true;
+        }
+
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
-            tab.IsChangesView = true;
+            tab.ShowWorkspace(changes: true);
         }
     }
 
     private void OnShowHistoryClick(object? sender, RoutedEventArgs e)
     {
+        if (sender is ToggleButton toggle)
+        {
+            toggle.IsChecked = true;
+        }
+
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
-            tab.IsChangesView = false;
+            tab.ShowWorkspace(changes: false);
         }
     }
 
