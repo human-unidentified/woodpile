@@ -21,6 +21,7 @@
 - `Pull` with the merge option no longer fails on a diverged branch when git config has no `pull.rebase` setting.
 - An unstaged submodule change now shows the commits that the submodule moved to.
 - The diff shows the correct path for a file whose name git writes in quotes, for example a name with non-ASCII characters.
+- The diff shows a `+` or `-` marker in front of each added or removed line in inline and side-by-side mode, so the change does not depend on the line color.
 
 ## [0.1.3] - 2026-12-21
 
