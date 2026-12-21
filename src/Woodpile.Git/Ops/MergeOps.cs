@@ -164,15 +164,50 @@ public sealed class MergeOps
         }
     }
 
-    public async Task TakeOursAsync(string repoPath, string path, CancellationToken cancellationToken = default)
+    public async Task<ConflictSides> ReadConflictSidesAsync(string repoPath, string path, CancellationToken cancellationToken = default)
     {
-        await _runner.RunAsync(repoPath, ["checkout", "--ours", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
-        await _runner.RunAsync(repoPath, ["add", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["ls-files", "--unmerged", "-z", "--", path],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        var hasOurs = false;
+        var hasTheirs = false;
+        foreach (var entry in result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var tab = entry.IndexOf('\t');
+            var fields = (tab < 0 ? entry : entry[..tab]).Split(' ');
+            if (fields.Length < 3)
+            {
+                continue;
+            }
+
+            hasOurs |= fields[2] == "2";
+            hasTheirs |= fields[2] == "3";
+        }
+
+        return new ConflictSides(hasOurs, hasTheirs);
     }
 
-    public async Task TakeTheirsAsync(string repoPath, string path, CancellationToken cancellationToken = default)
+    public Task TakeOursAsync(string repoPath, string path, CancellationToken cancellationToken = default) =>
+        TakeSideAsync(repoPath, path, "--ours", cancellationToken);
+
+    public Task TakeTheirsAsync(string repoPath, string path, CancellationToken cancellationToken = default) =>
+        TakeSideAsync(repoPath, path, "--theirs", cancellationToken);
+
+    // A side that deleted the file has no index entry to check out: taking that side means deleting the file.
+    private async Task TakeSideAsync(string repoPath, string path, string side, CancellationToken cancellationToken)
     {
-        await _runner.RunAsync(repoPath, ["checkout", "--theirs", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
+        var sides = await ReadConflictSidesAsync(repoPath, path, cancellationToken).ConfigureAwait(false);
+        var sideExists = side == "--ours" ? sides.HasOurs : sides.HasTheirs;
+        if (!sideExists)
+        {
+            await _runner.RunAsync(repoPath, ["rm", "--quiet", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        await _runner.RunAsync(repoPath, ["checkout", side, "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(repoPath, ["add", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 

@@ -15,6 +15,7 @@
 
 ### Fixed
 - A commit-graph without changed-path filters now shows `commit-graph: no path filters` in the status bar. `Optimize` writes the filters, and the blame hint `Optimize the repository to speed up blame` shows in such a repository. `Optimize` does not change refs, the index or files.
+- `Ours` and `Theirs` on a conflict file ask for confirmation first, because they replace your edits in the file. When one side deleted the file, the choice deletes it or keeps it as before. Before, it failed with a git error. The `Abort` button and its question name the operation: merge, rebase, cherry-pick or revert.
 - `Merge` and `Pull` show git's message when git refuses to start, for example when a local edit of the same file would be overwritten. Before, the progress sheet closed with no message.
 - An empty cherry-pick after you resolve conflicts with `Ours` shows a clear message, and the operation banner has a `Skip` button that drops the cherry-pick, as for a revert.
 - In Settings, the navigation column grows with the interface font, so `Open settings file` is not cut at font size 16.
