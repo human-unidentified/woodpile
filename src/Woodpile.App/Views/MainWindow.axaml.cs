@@ -78,6 +78,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         _branchClickTimer.Tick += OnBranchClickTimerTick;
         ProgressOverlay.PropertyChanged += OnProgressOverlayPropertyChanged;
+        ProgressCancelButton.PropertyChanged += OnProgressCancelButtonPropertyChanged;
         ProgressLogBox.TextChanged += (_, _) => _scrollProgressLogToEnd = true;
         ProgressLogBox.PropertyChanged += (_, e) =>
         {
@@ -4204,6 +4205,22 @@ public sealed partial class MainWindow : Window
             if (target.IsEffectivelyEnabled && target.IsEffectivelyVisible)
             {
                 target.Focus();
+            }
+        });
+    }
+
+    private void OnProgressCancelButtonPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != IsVisibleProperty || ProgressCancelButton.IsVisible || !ProgressCancelButton.IsFocused)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (ProgressOverlay.IsVisible)
+            {
+                ProgressCloseButton.Focus();
             }
         });
     }
