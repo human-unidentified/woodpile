@@ -877,12 +877,11 @@
                             <Grid x:Name="SidebarContentGrid"
                                   Margin="0,8"
                                   RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
-                                  RowSpacing="2">
+                                  RowSpacing="{StaticResource Space2}">
                                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="8,0,8,2">
                                     <TextBlock Text="{Binding ActiveTab.Title}"
                                                Margin="4,0,0,0"
-                                               FontSize="{DynamicResource UiFont13}"
-                                               FontWeight="SemiBold"
+                                               Classes="title"
                                                VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis" />
                                     <Button x:Name="SidebarPinButton"
@@ -897,18 +896,15 @@
                                 <TextBox x:Name="SidebarFilterBox"
                                          Grid.Row="1"
                                          Margin="8,0,8,6"
-                                         FontSize="{DynamicResource UiFont12}"
+                                         Classes="compact"
                                          PlaceholderText="Filter branches, tags..."
                                          Text="{Binding ActiveTab.SidebarFilter, Mode=TwoWay}"
                                          KeyDown="OnSidebarFilterKeyDown" />
                                 <Button Grid.Row="2"
-                                        Classes="flat"
+                                        Classes="flat section"
                                         Click="OnSidebarSectionClick"
-                                        Tag="WorkingCopy"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Stretch"
-                                        Padding="12,10,8,4">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        Tag="WorkingCopy">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
                                         <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
                                                              Size="10"
                                                              IsVisible="{Binding SidebarWorkingCopyExpanded}"
@@ -920,18 +916,16 @@
                                         <TextBlock Grid.Column="1"
                                                    Text="WORKING COPY"
                                                    Classes="sh"
-                                                   Margin="6,0,0,0"
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
                                 <StackPanel Grid.Row="3"
                                             IsVisible="{Binding SidebarWorkingCopyExpanded}"
-                                            Margin="8,0,0,4">
+                                            Margin="{StaticResource WpListBlock}">
                                     <Button Classes="it"
                                             Classes.selected="{Binding ActiveTab.IsChangesView}"
                                             Click="OnShowChangesClick"
-                                            HorizontalContentAlignment="Stretch"
-                                            FontSize="{DynamicResource UiFont13}">
+                                            HorizontalContentAlignment="Stretch">
                                         <Grid ColumnDefinitions="Auto,*,Auto">
                                             <controls:StrokeIcon Data="{StaticResource IconFile}"
                                                                  Size="14"
@@ -942,16 +936,14 @@
                                                        VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="2"
                                                        Text="{Binding ActiveTab.ChangesCount}"
-                                                       FontSize="{DynamicResource UiFont11}"
-                                                       Foreground="{DynamicResource WpMutedBrush}"
+                                                       Classes="meta muted"
                                                        VerticalAlignment="Center" />
                                         </Grid>
                                     </Button>
                                     <Button Classes="it"
                                             Classes.selected="{Binding !ActiveTab.IsChangesView}"
-                                            Click="OnShowHistoryClick"
-                                            FontSize="{DynamicResource UiFont13}">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            Click="OnShowHistoryClick">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                                             <controls:StrokeIcon Data="{StaticResource IconClock}"
                                                                  Size="14"
                                                                  VerticalAlignment="Center" />
@@ -961,13 +953,10 @@
                                 </StackPanel>
 
                                 <Button Grid.Row="4"
-                                        Classes="flat"
+                                        Classes="flat section"
                                         Click="OnSidebarSectionClick"
-                                        Tag="Branches"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Stretch"
-                                        Padding="12,10,8,4">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        Tag="Branches">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
                                         <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
                                                              Size="10"
                                                              IsVisible="{Binding SidebarBranchesExpanded}"
@@ -979,19 +968,17 @@
                                         <TextBlock Grid.Column="1"
                                                    Text="LOCAL BRANCHES"
                                                    Classes="sh"
-                                                   Margin="6,0,0,0"
                                                    VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="2"
                                                    Text="{Binding ActiveTab.BranchesCount}"
-                                                   FontSize="{DynamicResource UiFont11}"
-                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                   Classes="meta muted"
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
                                 <ListBox x:Name="LocalBranchesList"
                                          Padding="{DynamicResource WpScrollBarGutter}"
                                          Grid.Row="5"
-                                         Margin="8,0,0,0"
+                                         Margin="{StaticResource WpListIndent}"
                                          Classes="plain"
                                          IsVisible="{Binding SidebarBranchesExpanded}"
                                          ItemsSource="{Binding ActiveTab.Branches}"
@@ -1013,8 +1000,7 @@
                                                         Click="OnBranchClick"
                                                         DoubleTapped="OnBranchDoubleTapped"
                                                         ContextRequested="OnBranchContextRequested"
-                                                        HorizontalContentAlignment="Stretch"
-                                                        FontSize="{DynamicResource UiFont13}">
+                                                        HorizontalContentAlignment="Stretch">
                                                     <Grid ColumnDefinitions="14,*,Auto"
                                                           Margin="{Binding IndentMargin}">
                                                         <controls:StrokeIcon Data="{StaticResource IconCheck}"
@@ -1030,15 +1016,14 @@
                                                                    TextTrimming="CharacterEllipsis" />
                                                         <StackPanel Grid.Column="2"
                                                                     Orientation="Horizontal"
-                                                                    Spacing="6"
+                                                                    Spacing="{StaticResource Space8}"
                                                                     VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding UpstreamDeltaText}"
                                                                        IsVisible="{Binding HasUpstreamDelta}"
-                                                                       FontSize="{DynamicResource UiFont11}"
-                                                                       Foreground="{DynamicResource WpMutedBrush}"
+                                                                       Classes="meta muted"
                                                                        VerticalAlignment="Center" />
                                                             <StackPanel Orientation="Horizontal"
-                                                                        Spacing="3"
+                                                                        Spacing="{StaticResource Space4}"
                                                                         IsVisible="{Binding IsInWorktree}"
                                                                         ToolTip.Tip="{Binding WorktreeTooltip}"
                                                                         VerticalAlignment="Center">
@@ -1047,8 +1032,7 @@
                                                                                      Foreground="{DynamicResource WpMutedBrush}"
                                                                                      VerticalAlignment="Center" />
                                                                 <TextBlock Text="wt"
-                                                                           FontSize="{DynamicResource UiFont11}"
-                                                                           Foreground="{DynamicResource WpMutedBrush}"
+                                                                           Classes="meta muted"
                                                                            VerticalAlignment="Center" />
                                                             </StackPanel>
                                                         </StackPanel>
@@ -1082,7 +1066,6 @@
                                                         <TextBlock Grid.Column="2"
                                                                    Classes="group"
                                                                    Text="{Binding Label}"
-                                                                   FontSize="{DynamicResource UiFont13}"
                                                                    Margin="8,0,0,0"
                                                                    VerticalAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis" />
@@ -1094,13 +1077,10 @@
                                 </ListBox>
 
                                 <Button Grid.Row="6"
-                                        Classes="flat"
+                                        Classes="flat section"
                                         Click="OnSidebarSectionClick"
-                                        Tag="Worktrees"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Stretch"
-                                        Padding="12,10,8,4">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        Tag="Worktrees">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
                                         <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
                                                              Size="10"
                                                              IsVisible="{Binding SidebarWorktreesExpanded}"
@@ -1112,12 +1092,10 @@
                                         <TextBlock Grid.Column="1"
                                                    Text="WORKTREES"
                                                    Classes="sh"
-                                                   Margin="6,0,0,0"
                                                    VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="2"
                                                    Text="{Binding ActiveTab.WorktreesCount}"
-                                                   FontSize="{DynamicResource UiFont11}"
-                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                   Classes="meta muted"
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
@@ -1127,16 +1105,15 @@
                                               IsVisible="{Binding SidebarWorktreesExpanded}"
                                               VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled">
-                                    <StackPanel Margin="8,0,0,4"
-                                                Spacing="2">
+                                    <StackPanel Margin="{StaticResource WpListBlock}"
+                                                Spacing="{StaticResource Space2}">
                                     <ItemsControl ItemsSource="{Binding ActiveTab.Worktrees}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:WorktreeItem">
-                                                <Button Classes="it"
+                                                <Button Classes="it caption"
                                                         Click="OnWorktreeClick"
                                                         ContextRequested="OnWorktreeContextRequested"
                                                         HorizontalContentAlignment="Stretch"
-                                                        FontSize="{DynamicResource UiFont12}"
                                                         Padding="10,6"
                                                         ToolTip.Tip="{Binding Path}">
                                                     <Grid ColumnDefinitions="14,*,Auto"
@@ -1166,7 +1143,7 @@
                                                               VerticalAlignment="Center">
                                                             <TextBlock Grid.Column="0"
                                                                        Text="{Binding Name}"
-                                                                       FontWeight="SemiBold"
+                                                                       Classes="caption strong"
                                                                        VerticalAlignment="Center"
                                                                        TextTrimming="CharacterEllipsis" />
                                                             <Border Grid.Column="1"
@@ -1177,42 +1154,37 @@
                                                                     Padding="6,0"
                                                                     VerticalAlignment="Center">
                                                                 <TextBlock Text="{Binding Agent}"
-                                                                           FontSize="{DynamicResource UiFont11}"
-                                                                           Foreground="{DynamicResource WpTextBrush}" />
+                                                                           Classes="meta" />
                                                             </Border>
                                                         </Grid>
                                                         <TextBlock Grid.Row="0"
                                                                    Grid.Column="2"
                                                                    Text="{Binding ChangesText}"
-                                                                   FontSize="{DynamicResource UiFont10}"
+                                                                   Classes="badge muted"
                                                                    Margin="6,0,0,0"
-                                                                   VerticalAlignment="Center"
-                                                                   Foreground="{DynamicResource WpMutedBrush}" />
+                                                                   VerticalAlignment="Center" />
                                                         <TextBlock Grid.Row="1"
                                                                    Grid.Column="1"
                                                                    Grid.ColumnSpan="2"
                                                                    Text="{Binding Subtitle}"
-                                                                   FontSize="{DynamicResource UiFont12}"
-                                                                   TextTrimming="CharacterEllipsis"
-                                                                   Foreground="{DynamicResource WpMutedBrush}" />
+                                                                   Classes="caption muted"
+                                                                   TextTrimming="CharacterEllipsis" />
                                                         <Grid Grid.Row="2"
                                                               Grid.Column="1"
                                                               Grid.ColumnSpan="2"
                                                               ColumnDefinitions="Auto,*"
-                                                              ColumnSpacing="4"
+                                                              ColumnSpacing="{StaticResource Space4}"
                                                               IsVisible="{Binding HasActivityText}"
                                                               Margin="0,1,0,0">
                                                             <TextBlock Grid.Column="0"
                                                                        Text="{Binding ActivityGlyph}"
-                                                                       Classes="activity"
+                                                                       Classes="badge activity"
                                                                        Classes.active="{Binding IsActive}"
-                                                                       FontSize="{DynamicResource UiFont10}"
                                                                        VerticalAlignment="Center" />
                                                             <TextBlock Grid.Column="1"
                                                                        Text="{Binding ActivityText}"
-                                                                       Classes="activity"
+                                                                       Classes="badge activity"
                                                                        Classes.active="{Binding IsActive}"
-                                                                       FontSize="{DynamicResource UiFont10}"
                                                                        TextTrimming="CharacterEllipsis"
                                                                        VerticalAlignment="Center" />
                                                         </Grid>
@@ -1221,39 +1193,34 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <Button Classes="it"
+                                    <Button Classes="it caption"
                                             Click="OnCreateWorktreeClick"
                                             Foreground="{DynamicResource WoodpileAccentTextBrush}"
-                                            HorizontalContentAlignment="Left"
-                                            FontSize="{DynamicResource UiFont12}">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            HorizontalContentAlignment="Left">
+                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                                             <controls:StrokeIcon Data="{StaticResource IconPlus}"
                                                                  Size="14"
                                                                  Foreground="{DynamicResource WoodpileAccentTextBrush}"
                                                                  VerticalAlignment="Center" />
                                             <TextBlock Text="New worktree..."
-                                                       Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                                       Classes="accent"
                                                        VerticalAlignment="Center" />
                                         </StackPanel>
                                     </Button>
-                                    <Button Classes="it"
+                                    <Button Classes="it caption"
                                             Click="OnPruneWorktreesClick"
                                             Content="Prune missing"
                                             IsVisible="{Binding ActiveTab.HasPrunableWorktrees}"
                                             HorizontalContentAlignment="Left"
-                                            FontSize="{DynamicResource UiFont12}"
                                             ToolTip.Tip="Remove worktree records whose folders are gone (git worktree prune)" />
                                     </StackPanel>
                                 </ScrollViewer>
 
                                 <Button Grid.Row="8"
-                                        Classes="flat"
+                                        Classes="flat section"
                                         Click="OnSidebarSectionClick"
-                                        Tag="Remotes"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Stretch"
-                                        Padding="12,10,8,4">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        Tag="Remotes">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
                                         <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
                                                              Size="10"
                                                              IsVisible="{Binding SidebarRemotesExpanded}"
@@ -1265,12 +1232,10 @@
                                         <TextBlock Grid.Column="1"
                                                    Text="REMOTES"
                                                    Classes="sh"
-                                                   Margin="6,0,0,0"
                                                    VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="2"
                                                    Text="{Binding ActiveTab.RemotesCount}"
-                                                   FontSize="{DynamicResource UiFont11}"
-                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                   Classes="meta muted"
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
@@ -1290,9 +1255,7 @@
                                     </ListBox.ItemsPanel>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:SidebarRefItem">
-                                            <Border Background="Transparent"
-                                                    Padding="32,4"
-                                                    MinHeight="28"
+                                            <Border Classes="nestedRow"
                                                     Tapped="OnSidebarRefTapped"
                                                     DoubleTapped="OnRemoteBranchDoubleTapped"
                                                     ContextRequested="OnRemoteBranchContextRequested">
@@ -1311,9 +1274,9 @@
                                                                              IsVisible="{Binding !IsExpanded}" />
                                                     </Panel>
                                                     <TextBlock Grid.Column="1"
+                                                               Classes="caption"
                                                                Classes.group="{Binding IsGroup}"
                                                                Text="{Binding Label}"
-                                                               FontSize="{DynamicResource UiFont12}"
                                                                Margin="6,0,0,0"
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis" />
@@ -1324,13 +1287,10 @@
                                 </ListBox>
 
                                 <Button Grid.Row="10"
-                                        Classes="flat"
+                                        Classes="flat section"
                                         Click="OnSidebarSectionClick"
-                                        Tag="Tags"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Stretch"
-                                        Padding="12,10,8,4">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        Tag="Tags">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
                                         <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
                                                              Size="10"
                                                              IsVisible="{Binding SidebarTagsExpanded}"
@@ -1342,12 +1302,10 @@
                                         <TextBlock Grid.Column="1"
                                                    Text="TAGS"
                                                    Classes="sh"
-                                                   Margin="6,0,0,0"
                                                    VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="2"
                                                    Text="{Binding ActiveTab.TagsCount}"
-                                                   FontSize="{DynamicResource UiFont11}"
-                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                   Classes="meta muted"
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
@@ -1367,9 +1325,7 @@
                                     </ListBox.ItemsPanel>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate x:DataType="vm:SidebarRefItem">
-                                            <Border Background="Transparent"
-                                                    Padding="32,4"
-                                                    MinHeight="28"
+                                            <Border Classes="nestedRow"
                                                     Tapped="OnSidebarRefTapped"
                                                     ContextRequested="OnTagContextRequested">
                                                 <Grid ColumnDefinitions="14,*"
@@ -1387,9 +1343,9 @@
                                                                              IsVisible="{Binding !IsExpanded}" />
                                                     </Panel>
                                                     <TextBlock Grid.Column="1"
+                                                               Classes="caption"
                                                                Classes.group="{Binding IsGroup}"
                                                                Text="{Binding Label}"
-                                                               FontSize="{DynamicResource UiFont12}"
                                                                Margin="6,0,0,0"
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis" />
@@ -1400,13 +1356,10 @@
                                 </ListBox>
 
                                 <Button Grid.Row="12"
-                                        Classes="flat"
+                                        Classes="flat section"
                                         Click="OnSidebarSectionClick"
-                                        Tag="Stash"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Stretch"
-                                        Padding="12,10,8,4">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        Tag="Stash">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
                                         <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
                                                              Size="10"
                                                              IsVisible="{Binding SidebarStashExpanded}"
@@ -1418,12 +1371,10 @@
                                         <TextBlock Grid.Column="1"
                                                    Text="STASH"
                                                    Classes="sh"
-                                                   Margin="6,0,0,0"
                                                    VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="2"
                                                    Text="{Binding ActiveTab.StashCount}"
-                                                   FontSize="{DynamicResource UiFont11}"
-                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                   Classes="meta muted"
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
@@ -1432,14 +1383,12 @@
                                               ItemsSource="{Binding ActiveTab.Stashes}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="model:StashEntry">
-                                            <Button Classes="it"
+                                            <Button Classes="it caption nested"
                                                     Click="OnStashClick"
                                                     ContextRequested="OnStashContextRequested"
                                                     HorizontalContentAlignment="Stretch"
-                                                    Padding="32,4"
-                                                    ToolTip.Tip="{Binding Display}"
-                                                    FontSize="{DynamicResource UiFont12}">
-                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    ToolTip.Tip="{Binding Display}">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
                                                     <TextBlock Grid.Column="0"
                                                                Text="{Binding Message}"
                                                                TextTrimming="CharacterEllipsis" />
@@ -1454,13 +1403,10 @@
                                 </ItemsControl>
 
                                 <Button Grid.Row="14"
-                                        Classes="flat"
+                                        Classes="flat section"
                                         Click="OnSidebarSectionClick"
-                                        Tag="Submodules"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Stretch"
-                                        Padding="12,10,8,4">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        Tag="Submodules">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
                                         <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
                                                              Size="10"
                                                              IsVisible="{Binding SidebarSubmodulesExpanded}"
@@ -1472,12 +1418,10 @@
                                         <TextBlock Grid.Column="1"
                                                    Text="SUBMODULES"
                                                    Classes="sh"
-                                                   Margin="6,0,0,0"
                                                    VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="2"
                                                    Text="{Binding ActiveTab.SubmodulesCount}"
-                                                   FontSize="{DynamicResource UiFont11}"
-                                                   Foreground="{DynamicResource WpMutedBrush}"
+                                                   Classes="meta muted"
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                 </Button>
@@ -1486,13 +1430,11 @@
                                               ItemsSource="{Binding ActiveTab.Submodules}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:SubmoduleItem">
-                                            <Button Classes="it"
+                                            <Button Classes="it caption nested"
                                                     DoubleTapped="OnSubmoduleDoubleTapped"
                                                     ContextRequested="OnSubmoduleContextRequested"
-                                                    Padding="32,4"
                                                     HorizontalContentAlignment="Stretch"
-                                                    ToolTip.Tip="{Binding Path}"
-                                                    FontSize="{DynamicResource UiFont12}">
+                                                    ToolTip.Tip="{Binding Path}">
                                                 <Grid ColumnDefinitions="*,Auto">
                                                     <TextBlock Grid.Column="0"
                                                                Text="{Binding Path}"
@@ -1501,13 +1443,13 @@
                                                     <TextBlock Grid.Column="1"
                                                                Text="{Binding ShortSha}"
                                                                Margin="8,0,0,0"
-                                                               Foreground="{DynamicResource WpMutedBrush}"
+                                                               Classes="muted"
                                                                IsVisible="{Binding IsClean}"
                                                                VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="1"
                                                                Text="pointer changed"
                                                                Margin="8,0,0,0"
-                                                               Foreground="{DynamicResource WpWarnBrush}"
+                                                               Classes="warn"
                                                                IsVisible="{Binding !IsClean}"
                                                                VerticalAlignment="Center" />
                                                 </Grid>

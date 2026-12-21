@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.Core.Git;
 using Woodpile.Core.Model;
@@ -128,7 +129,7 @@ public sealed partial class MainWindow
             Header = new TextBlock
             {
                 Text = tagName,
-                FontFamily = new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"),
+                FontFamily = UiTokens.MonoFontFamily,
             },
             IsEnabled = false,
         });

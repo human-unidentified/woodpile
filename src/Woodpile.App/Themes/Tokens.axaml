@@ -16,6 +16,7 @@
     <Thickness x:Key="WpDialogFooterPadding">24,16</Thickness>
     <Thickness x:Key="WpPanePadding">12</Thickness>
     <Thickness x:Key="WpListIndent">8,0,0,0</Thickness>
+    <Thickness x:Key="WpListBlock">8,0,0,4</Thickness>
     <FontFamily x:Key="WpMonoFontFamily">Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono</FontFamily>
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">

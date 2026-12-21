@@ -424,6 +424,7 @@
         <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
     </Style>
     <Style Selector="TextBlock.group">
+        <Setter Property="FontSize" Value="{DynamicResource UiFont13}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
     </Style>
@@ -572,6 +573,15 @@
     </Style>
 
     <!-- Control roles. Use them together with flat or outline, which add the hover and base look. -->
+    <Style Selector="Button.it">
+        <Setter Property="FontSize" Value="{DynamicResource UiFont13}" />
+    </Style>
+    <Style Selector="Button.it.caption">
+        <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
+    </Style>
+    <Style Selector="Button.it.nested">
+        <Setter Property="Padding" Value="32,4" />
+    </Style>
     <Style Selector="Button.status">
         <Setter Property="Padding" Value="4,2" />
         <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
@@ -585,7 +595,7 @@
     <Style Selector="Button.section">
         <Setter Property="Padding" Value="12,8,8,4" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
     <Style Selector="Button.icon">
         <Setter Property="Padding" Value="0" />
@@ -609,6 +619,11 @@
         <Setter Property="Background" Value="{DynamicResource WpPaneBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource WpBorderBrush}" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="Border.nestedRow">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="32,4" />
+        <Setter Property="MinHeight" Value="28" />
     </Style>
     <Style Selector="Border.badge">
         <Setter Property="Background" Value="{DynamicResource WoodpileAccentBrush}" />
