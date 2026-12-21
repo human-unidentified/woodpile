@@ -184,6 +184,30 @@ public sealed class IndexOpsTests
     }
 
     [Fact]
+    public async Task StageAndUnstageAsync_LongPathList_PassesPathspecThroughStdin()
+    {
+        using var repo = new TempRepo();
+        var paths = new List<string>();
+        for (var i = 0; i < 3000; i++)
+        {
+            var path = $"d{i / 50:D2}/{i:D4}{new string('x', 88)}.txt";
+            Assert.Equal(100, path.Length);
+            paths.Add(path);
+            repo.WriteFile(path, "content");
+        }
+
+        var parser = new StatusParser(repo.Runner);
+        var index = new IndexOps(repo.Runner);
+        await index.StageAsync(repo.RepoPath, paths);
+        var staged = await parser.ReadStatusAsync(repo.RepoPath);
+        Assert.Equal(3000, staged.Changes.Count(change => change.IsStaged));
+
+        await index.UnstageAsync(repo.RepoPath, paths);
+        var unstaged = await parser.ReadStatusAsync(repo.RepoPath);
+        Assert.DoesNotContain(unstaged.Changes, change => change.IsStaged);
+    }
+
+    [Fact]
     public async Task StageAsync_EmptyPathList_DoesNothing()
     {
         using var repo = new TempRepo();
