@@ -11,6 +11,7 @@
 - The Push dialog now uses a compact Remote and Branch form, a `↑ N to push` footer counter, and a warning banner with a red `Force push` button that confirms before using `--force-with-lease`.
 
 ### Added
+- Help → About Woodpile shows the app version, Git version, and repository link, with a `Copy` button for a one-line version string.
 - Woodpile now requires Git 2.32 or later and checks the Git version at startup, in Settings and in the `status` command; startup offers to choose another Git executable if the found one is too old.
 
 ### Added

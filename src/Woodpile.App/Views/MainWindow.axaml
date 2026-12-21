@@ -239,7 +239,7 @@
             <MenuItem Header="_Help">
                 <MenuItem Header="_Keyboard shortcuts" Click="OnKeyboardShortcutsClick" />
                 <MenuItem Header="_Open log folder" Click="OnOpenLogFolderClick" />
-                <MenuItem Header="_About" IsEnabled="False" />
+                <MenuItem Header="_About Woodpile" Click="OnAboutClick" />
             </MenuItem>
         </Menu>
 

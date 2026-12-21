@@ -2886,6 +2886,15 @@ public sealed partial class MainWindow : Window
         }, "Keyboard shortcuts");
     }
 
+    private async void OnAboutClick(object? sender, RoutedEventArgs e)
+    {
+        await RunUiAsync(async () =>
+        {
+            var gitPath = (DataContext as MainWindowViewModel)?.GitPath;
+            await new AboutDialog(gitPath, _platformShell).ShowDialog(this);
+        }, "About Woodpile");
+    }
+
     private async void OnSidebarKeyDown(object? sender, KeyEventArgs e)
     {
         await RunUiAsync(async () =>
