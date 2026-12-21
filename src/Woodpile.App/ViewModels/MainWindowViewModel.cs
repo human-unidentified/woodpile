@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -63,14 +63,12 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsLayoutBottom))]
     [NotifyPropertyChangedFor(nameof(IsLayoutRight))]
     [NotifyPropertyChangedFor(nameof(IsLayoutOff))]
-    [NotifyPropertyChangedFor(nameof(LayoutStatus))]
     private string _layout = "Bottom";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSidebarPinned))]
     [NotifyPropertyChangedFor(nameof(IsSidebarCollapsed))]
     [NotifyPropertyChangedFor(nameof(IsSidebarAutoHide))]
-    [NotifyPropertyChangedFor(nameof(SidebarStatus))]
     private string _sidebarMode = "Pinned";
 
     [ObservableProperty]
@@ -103,25 +101,17 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsThemeDark))]
     private string _theme = "System";
 
-    [ObservableProperty]
-    private string _themeStatus = "Theme: System";
-
     public bool IsLayoutBottom => Layout == "Bottom";
 
     public bool IsLayoutRight => Layout == "Right";
 
     public bool IsLayoutOff => Layout == "Off";
 
-    public string LayoutStatus => $"Layout: {Layout} · {Shortcuts.Modifier}+1/2/3";
-
     public bool IsSidebarPinned => SidebarMode == "Pinned";
 
     public bool IsSidebarCollapsed => SidebarMode == "Collapsed";
 
     public bool IsSidebarAutoHide => SidebarMode == "AutoHide";
-
-    public string SidebarStatus =>
-        $"Sidebar: {(SidebarMode == "AutoHide" ? "Auto-hide" : SidebarMode)} · {Shortcuts.Modifier}+B";
 
     public bool CanRunCommands => ActiveTab is { Progress.IsVisible: false };
 
@@ -566,7 +556,6 @@ public partial class MainWindowViewModel : ViewModelBase
             SidebarSubmodulesExpanded = settings.Sidebar.Sections.Submodules;
             SidebarScrollOffset = settings.Sidebar.ScrollOffset is > 0 and < 100000 ? settings.Sidebar.ScrollOffset : 0;
             Theme = NormalizeTheme(settings.Ui.Theme);
-            ThemeStatus = $"Theme: {Theme}";
             Accent = NormalizeAccent(settings.Ui.Accent);
             UiFontSelection = new FontSelection(
                 settings.Ui.UiFontFamily.Trim(),
@@ -769,7 +758,6 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         Theme = normalized;
-        ThemeStatus = $"Theme: {normalized}";
         if (!_suppressSave)
         {
             SaveSettings();
@@ -817,7 +805,6 @@ public partial class MainWindowViewModel : ViewModelBase
         TerminalCommand = result.TerminalCommand?.Trim() ?? string.Empty;
         AutoFetchMinutes = Math.Clamp(result.AutoFetchMinutes, 0, 1440);
         Theme = NormalizeTheme(result.Theme);
-        ThemeStatus = $"Theme: {Theme}";
         Accent = NormalizeAccent(result.Accent);
         UiFontSelection = result.UiFont.Normalize();
         DiffFontSelection = result.DiffFont.Normalize();
