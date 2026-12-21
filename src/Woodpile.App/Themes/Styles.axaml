@@ -711,6 +711,10 @@
         <Setter Property="TextAlignment" Value="Center" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
+    <Style Selector="TextBlock.strong">
+        <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
     <Style Selector="Run.mono">
         <Setter Property="FontFamily" Value="{DynamicResource WpMonoFontFamily}" />
     </Style>
