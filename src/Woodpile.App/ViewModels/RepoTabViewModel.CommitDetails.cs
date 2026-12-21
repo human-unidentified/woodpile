@@ -1,0 +1,525 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Woodpile.Core.Git;
+using Woodpile.Core.Model;
+
+namespace Woodpile.App.ViewModels;
+
+public partial class RepoTabViewModel
+{
+    [ObservableProperty]
+    private ObservableCollection<CommitFileItem> _commitFiles = [];
+
+    [ObservableProperty]
+    private ObservableCollection<SidebarRefItem> _commitParents = [];
+
+    private IReadOnlyList<CommitFileItem> _selectedCommitFiles = [];
+    public IReadOnlyList<CommitFileItem> SelectedCommitFiles => _selectedCommitFiles;
+
+    public void SetSelectedCommitFiles(IReadOnlyList<CommitFileItem> files)
+    {
+        if (files.Count == _selectedCommitFiles.Count && files.SequenceEqual(_selectedCommitFiles))
+        {
+            return;
+        }
+
+        _selectedCommitFiles = files;
+        App.FireAndForget(LoadCommitFilesDiffAsync(files), "Load file diff");
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowCommitMeta))]
+    [NotifyPropertyChangedFor(nameof(ShowDetailsPlaceholder))]
+    private HistoryRow? _selectedCommit;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowCommitMeta))]
+    [NotifyPropertyChangedFor(nameof(ShowDetailsPlaceholder))]
+    private bool _isComparingCommits;
+
+    public bool ShowCommitMeta => SelectedCommit is not null && !IsComparingCommits;
+
+    public bool ShowDetailsPlaceholder => SelectedCommit is null && !IsComparingCommits;
+
+    private string? _comparisonFromSha;
+    private string? _comparisonToSha;
+
+    [ObservableProperty]
+    private CommitFileItem? _selectedCommitFile;
+
+    [ObservableProperty]
+    private string _commitSubject = "Select a commit";
+
+    [ObservableProperty]
+    private string _commitMeta = string.Empty;
+
+    [ObservableProperty]
+    private string _commitBody = string.Empty;
+
+    [ObservableProperty]
+    private string _diffHeader = "Select a file";
+
+    [ObservableProperty]
+    private IReadOnlyList<DiffLine>? _diffLines;
+
+    partial void OnSelectedCommitChanged(HistoryRow? value)
+    {
+        UpdateBranchSelection(value?.Sha);
+        if (IsComparingCommits)
+        {
+            return;
+        }
+
+        App.FireAndForget(LoadCommitDetailsAsync(value), "Load commit details");
+    }
+
+    private async Task<string> FormatCommitBinaryMessageAsync(
+        string sha,
+        string? comparisonFrom,
+        string? comparisonTo,
+        CommitFileItem file,
+        DiffFile diffFile,
+        CancellationToken cancellationToken)
+    {
+        long? size = null;
+        var newPath = diffFile.NewPath.Length > 0 ? diffFile.NewPath : file.Path;
+        var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : file.OldPath ?? file.Path;
+        if (comparisonFrom is not null && comparisonTo is not null)
+        {
+            if (!diffFile.IsDeletedFile)
+            {
+                size = await TryReadBlobSizeAsync($"{comparisonTo}:{newPath}", cancellationToken);
+            }
+
+            if (size is null)
+            {
+                size = await TryReadBlobSizeAsync($"{comparisonFrom}:{oldPath}", cancellationToken);
+            }
+        }
+        else
+        {
+            if (!diffFile.IsDeletedFile)
+            {
+                size = await TryReadBlobSizeAsync($"{sha}:{newPath}", cancellationToken);
+            }
+
+            if (size is null)
+            {
+                size = await TryReadBlobSizeAsync($"{sha}^:{oldPath}", cancellationToken);
+            }
+        }
+
+        return FormatBinarySize(size);
+    }
+
+    private void ResetCommitComparison()
+    {
+        if (!IsComparingCommits && _comparisonFromSha is null && _comparisonToSha is null)
+        {
+            return;
+        }
+
+        IsComparingCommits = false;
+        _comparisonFromSha = null;
+        _comparisonToSha = null;
+        CancelAndDispose(ref _detailsCancellation);
+        CancelAndDispose(ref _fileDiffCancellation);
+        CancelEligibilityCheck();
+        _selectedRewriteEligibility = null;
+        UpdateRewriteState();
+        CommitFiles = [];
+        CommitParents = [];
+        _selectedCommitFiles = [];
+        SelectedCommitFile = null;
+        DiffLines = null;
+        DiffHeader = "Select a file";
+        CommitMeta = string.Empty;
+        CommitBody = string.Empty;
+        CommitSubject = "Select a commit";
+    }
+
+    public async Task ShowCommitComparisonAsync(HistoryRow older, HistoryRow newer)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancelAndDispose(ref _detailsCancellation);
+        CancelAndDispose(ref _fileDiffCancellation);
+        CancelEligibilityCheck();
+
+        IsComparingCommits = true;
+        _comparisonFromSha = older.Sha;
+        _comparisonToSha = newer.Sha;
+        _selectedRewriteEligibility = null;
+        UpdateRewriteState();
+        CommitFiles = [];
+        CommitParents = [];
+        _selectedCommitFiles = [];
+        SelectedCommitFile = null;
+        DiffLines = null;
+        DiffHeader = "Select a file";
+        CommitMeta = string.Empty;
+        CommitBody = string.Empty;
+        CommitSubject = $"Comparing {older.ShortSha} → {newer.ShortSha}";
+
+        var cancellation = new CancellationTokenSource();
+        _detailsCancellation = cancellation;
+        var token = cancellation.Token;
+        try
+        {
+            var files = await Session.ReadComparisonFileChangesAsync(older.Sha, newer.Sha, token);
+            token.ThrowIfCancellationRequested();
+            var fileItems = files
+                .Select(change => new CommitFileItem(
+                    change.Path,
+                    change.OldPath,
+                    $"{StatusLetter(change.Status)}  {change.Path}",
+                    change.Status))
+                .ToList();
+            CommitFiles = new ObservableCollection<CommitFileItem>(fileItems);
+
+            if (fileItems.Count > 0)
+            {
+                SelectFirstCommitFile(fileItems[0]);
+            }
+            else
+            {
+                DiffHeader = "No file changes";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException exception)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                DiffHeader = $"Failed to load comparison: {exception.Message}";
+            }
+        }
+    }
+
+    public Task ShowSingleCommitAsync(HistoryRow? row)
+    {
+        IsComparingCommits = false;
+        _comparisonFromSha = null;
+        _comparisonToSha = null;
+        if (!ReferenceEquals(SelectedCommit, row))
+        {
+            var previous = SelectedCommit;
+            SelectedCommit = row;
+            if (!Equals(previous, row))
+            {
+                return Task.CompletedTask;
+            }
+        }
+
+        return LoadCommitDetailsAsync(row);
+    }
+
+    private async Task LoadCommitDetailsAsync(HistoryRow? row)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancelAndDispose(ref _detailsCancellation);
+        CancelAndDispose(ref _fileDiffCancellation);
+        CancelEligibilityCheck();
+        IsComparingCommits = false;
+        _comparisonFromSha = null;
+        _comparisonToSha = null;
+        _selectedSha = row?.Sha;
+
+        CommitFiles = [];
+        CommitParents = [];
+        _selectedCommitFiles = [];
+        SelectedCommitFile = null;
+        DiffLines = null;
+        DiffHeader = "Select a file";
+
+        if (row is null)
+        {
+            CommitSubject = "Select a commit";
+            CommitMeta = string.Empty;
+            CommitBody = string.Empty;
+            _selectedRewriteEligibility = null;
+            UpdateRewriteState();
+            return;
+        }
+
+        CommitSubject = row.Subject;
+        CommitMeta = $"{row.Author} · {row.Date}";
+        CommitBody = string.Empty;
+        _selectedRewriteEligibility = null;
+        UpdateRewriteState();
+
+        var eligibilityCancellation = new CancellationTokenSource();
+        _eligibilityCancellation = eligibilityCancellation;
+        _ = LoadEligibilityAsync(row, eligibilityCancellation, eligibilityCancellation.Token);
+
+        var cancellation = new CancellationTokenSource();
+        _detailsCancellation = cancellation;
+        var token = cancellation.Token;
+
+        try
+        {
+            var bodyTask = Session.ReadBodyAsync(row.Sha, token);
+            var filesTask = Session.ReadCommitFileChangesAsync(row.Sha, token);
+            var parentsTask = Session.Runner.RunAsync(
+                RepoPath,
+                ["show", "--no-show-signature", "--encoding=UTF-8", "-s", "--format=%P", row.Sha],
+                new GitOptions { BackgroundRead = true },
+                cancellationToken: token);
+            var body = await bodyTask;
+            var files = await filesTask;
+            var parentsResult = await parentsTask;
+            token.ThrowIfCancellationRequested();
+
+            var parentItems = parentsResult.StandardOutput
+                .Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(parentSha => new SidebarRefItem(parentSha[..Math.Min(7, parentSha.Length)], parentSha))
+                .ToList();
+            CommitParents = new ObservableCollection<SidebarRefItem>(parentItems);
+
+            if (body.StartsWith(row.Subject, StringComparison.Ordinal))
+            {
+                body = body[row.Subject.Length..].TrimStart('\r', '\n');
+            }
+
+            CommitBody = body;
+            var fileItems = files
+                .Select(change => new CommitFileItem(
+                    change.Path,
+                    change.OldPath,
+                    $"{StatusLetter(change.Status)}  {change.Path}",
+                    change.Status))
+                .ToList();
+            CommitFiles = new ObservableCollection<CommitFileItem>(fileItems);
+
+            if (fileItems.Count > 0)
+            {
+                SelectFirstCommitFile(fileItems[0]);
+            }
+            else
+            {
+                DiffHeader = "No file changes";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException exception)
+        {
+            DiffHeader = $"Failed to load commit: {exception.Message}";
+        }
+    }
+
+    private void SelectFirstCommitFile(CommitFileItem first)
+    {
+        _selectedCommitFiles = [first];
+        SelectedCommitFile = first;
+        App.FireAndForget(LoadCommitFilesDiffAsync(_selectedCommitFiles), "Load file diff");
+    }
+
+    private async Task LoadCommitFilesDiffAsync(IReadOnlyList<CommitFileItem> files)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancelAndDispose(ref _fileDiffCancellation);
+
+        DiffLines = null;
+        var sha = _selectedSha;
+        var comparisonFrom = IsComparingCommits ? _comparisonFromSha : null;
+        var comparisonTo = IsComparingCommits ? _comparisonToSha : null;
+        if (files.Count == 0 || (sha is null && (comparisonFrom is null || comparisonTo is null)))
+        {
+            DiffHeader = "Select a file";
+            return;
+        }
+
+        if (files.Count == 1)
+        {
+            await LoadSingleCommitFileDiffAsync(files[0], sha, comparisonFrom, comparisonTo);
+            return;
+        }
+
+        DiffHeader = $"{files.Count} files selected";
+        var cancellation = new CancellationTokenSource();
+        _fileDiffCancellation = cancellation;
+        var token = cancellation.Token;
+        try
+        {
+            var paths = new List<string>();
+            foreach (var file in files)
+            {
+                if (!string.IsNullOrEmpty(file.OldPath)
+                    && !string.Equals(file.OldPath, file.Path, StringComparison.Ordinal)
+                    && !paths.Contains(file.OldPath, StringComparer.Ordinal))
+                {
+                    paths.Add(file.OldPath);
+                }
+
+                if (!paths.Contains(file.Path, StringComparer.Ordinal))
+                {
+                    paths.Add(file.Path);
+                }
+            }
+
+            var diffFiles = comparisonFrom is not null && comparisonTo is not null
+                ? await Session.ReadComparisonDiffAsync(comparisonFrom, comparisonTo, paths, token)
+                : await Session.ReadCommitDiffAsync(sha!, paths, token);
+            token.ThrowIfCancellationRequested();
+            var lines = new List<DiffLine>();
+            var totalLines = 0;
+            var notShown = 0;
+            for (var i = 0; i < files.Count; i++)
+            {
+                if (i >= MultiFileMaxFiles || totalLines >= MultiFileMaxLines)
+                {
+                    notShown = files.Count - i;
+                    break;
+                }
+
+                var file = files[i];
+                lines.Add(new DiffLine(DiffLineKind.FileHeader, null, null, file.DisplayPath));
+                totalLines++;
+                var diffFile = diffFiles.FirstOrDefault(candidate =>
+                    string.Equals(candidate.NewPath, file.Path, StringComparison.Ordinal)
+                    || string.Equals(candidate.OldPath, file.Path, StringComparison.Ordinal)
+                    || (!string.IsNullOrEmpty(file.OldPath)
+                        && (string.Equals(candidate.NewPath, file.OldPath, StringComparison.Ordinal)
+                            || string.Equals(candidate.OldPath, file.OldPath, StringComparison.Ordinal))));
+                var fileLines = new List<DiffLine>();
+                if (diffFile is null)
+                {
+                    fileLines.Add(new DiffLine(DiffLineKind.Context, null, null, "No diff"));
+                }
+                else if (diffFile.IsBinary)
+                {
+                    fileLines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
+                }
+                else if (diffFile.IsRenamed && diffFile.Hunks.Count == 0)
+                {
+                    var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : file.OldPath ?? string.Empty;
+                    fileLines.Add(new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {oldPath}. No content changes."));
+                }
+                else
+                {
+                    foreach (var hunk in diffFile.Hunks)
+                    {
+                        fileLines.AddRange(hunk.Lines);
+                    }
+                }
+
+                var available = MultiFileMaxLines - totalLines;
+                if (fileLines.Count > available)
+                {
+                    lines.AddRange(fileLines.Take(available));
+                    totalLines = MultiFileMaxLines;
+                    notShown = files.Count - i - 1;
+                    break;
+                }
+
+                lines.AddRange(fileLines);
+                totalLines += fileLines.Count;
+            }
+
+            if (notShown > 0)
+            {
+                lines.Add(new DiffLine(DiffLineKind.Message, null, null, $"\u2026 {notShown} more files not shown"));
+            }
+
+            DiffLines = lines;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException exception)
+        {
+            DiffHeader = $"Failed to load diff: {exception.Message}";
+            DiffLines = [];
+        }
+    }
+
+    private async Task LoadSingleCommitFileDiffAsync(
+        CommitFileItem file,
+        string? sha,
+        string? comparisonFrom,
+        string? comparisonTo)
+    {
+        DiffHeader = file.DisplayPath;
+        var cancellation = new CancellationTokenSource();
+        _fileDiffCancellation = cancellation;
+        var token = cancellation.Token;
+
+        try
+        {
+            var files = comparisonFrom is not null && comparisonTo is not null
+                ? await Session.ReadComparisonDiffAsync(comparisonFrom, comparisonTo, file.Path, file.OldPath, token)
+                : await Session.ReadCommitDiffAsync(sha!, file.Path, file.OldPath, token);
+            token.ThrowIfCancellationRequested();
+
+            var diffFile = files.FirstOrDefault();
+            if (diffFile is null)
+            {
+                DiffHeader = $"{file.DisplayPath} (no diff)";
+                DiffLines = [];
+                return;
+            }
+
+            if (diffFile.IsBinary)
+            {
+                DiffHeader = file.DisplayPath;
+                DiffLines =
+                [
+                    new DiffLine(
+                        DiffLineKind.Message,
+                        null,
+                        null,
+                        await FormatCommitBinaryMessageAsync(
+                            sha ?? string.Empty,
+                            comparisonFrom,
+                            comparisonTo,
+                            file,
+                            diffFile,
+                            token)),
+                ];
+                return;
+            }
+
+            if (diffFile.IsRenamed && diffFile.Hunks.Count == 0)
+            {
+                var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : file.OldPath ?? string.Empty;
+                DiffHeader = file.DisplayPath;
+                DiffLines =
+                [
+                    new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {oldPath}. No content changes."),
+                ];
+                return;
+            }
+
+            var lines = new List<DiffLine>();
+            foreach (var hunk in diffFile.Hunks)
+            {
+                lines.AddRange(hunk.Lines);
+            }
+
+            DiffLines = lines;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (GitException exception)
+        {
+            DiffHeader = $"Failed to load diff: {exception.Message}";
+            DiffLines = [];
+        }
+    }
+}

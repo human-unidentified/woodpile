@@ -1,0 +1,405 @@
+using System.Collections.ObjectModel;
+using Avalonia.Media;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Woodpile.Core.Git;
+using Woodpile.Core.Model;
+using Woodpile.Core.Ops;
+
+namespace Woodpile.App.ViewModels;
+
+public partial class RepoTabViewModel
+{
+    [ObservableProperty]
+    private ObservableCollection<FileChangeItem> _stagedChanges = [];
+
+    [ObservableProperty]
+    private ObservableCollection<FileChangeItem> _unstagedChanges = [];
+
+    [ObservableProperty]
+    private bool _isChangesView;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWorkingCopyClean))]
+    [NotifyPropertyChangedFor(nameof(ShowChangesPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(ShowChangesLists))]
+    private bool _hasStagedChanges;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWorkingCopyClean))]
+    [NotifyPropertyChangedFor(nameof(ShowChangesPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(ShowChangesLists))]
+    private bool _hasUnstagedChanges;
+
+    public bool IsWorkingCopyClean => !HasStagedChanges && !HasUnstagedChanges;
+
+    public bool ShowChangesPlaceholder => IsWorkingCopyClean && !Amend && !HasOperationBanner;
+
+    public bool ShowChangesLists => !ShowChangesPlaceholder;
+
+    public string CleanPlaceholderSubtitle => HasAhead
+        ? Ahead == 1 ? "1 commit to push." : $"{Ahead} commits to push."
+        : "The working copy is clean.";
+
+    [ObservableProperty]
+    private string _stagedHeader = "STAGED";
+
+    [ObservableProperty]
+    private string _unstagedHeader = "UNSTAGED";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedChange))]
+    [NotifyPropertyChangedFor(nameof(SelectedChangeActionLabel))]
+    private FileChangeItem? _selectedChange;
+
+    public bool HasSelectedChange => SelectedChange is not null;
+
+    [ObservableProperty]
+    private int _selectedChangeCount;
+
+    public string SelectedChangeActionLabel
+    {
+        get
+        {
+            var action = SelectedChange?.IsStaged == true ? "Unstage" : "Stage";
+            var count = Math.Max(1, SelectedChangeCount);
+            return count > 1 ? $"{action} {count} files" : $"{action} file";
+        }
+    }
+
+    partial void OnSelectedChangeCountChanged(int value) => OnPropertyChanged(nameof(SelectedChangeActionLabel));
+
+    [ObservableProperty]
+    private bool _selectedChangesAllUntracked;
+
+    public string SelectedDiscardActionLabel => SelectedChangesAllUntracked ? "Delete" : "Discard";
+
+    [ObservableProperty]
+    private bool _hasSubmoduleChanges;
+
+    [ObservableProperty]
+    private string _commitMessage = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowChangesPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(ShowChangesLists))]
+    private bool _amend;
+
+    [ObservableProperty]
+    private string _subjectLengthText = "0/72";
+
+    [ObservableProperty]
+    private IBrush _subjectLengthBrush = Brushes.Gray;
+
+    [ObservableProperty]
+    private bool _canCommit;
+
+    [ObservableProperty]
+    private string _commitButtonText = "Commit (0)";
+
+    [ObservableProperty]
+    private string _amendWarning = string.Empty;
+
+    partial void OnCommitMessageChanged(string value)
+    {
+        var subject = value.Split('\n')[0].TrimEnd('\r');
+        SubjectLengthText = $"{subject.Length}/72";
+        SubjectLengthBrush = subject.Length > 72 ? Brushes.Red : Brushes.Gray;
+        UpdateCommitState();
+    }
+
+    partial void OnAmendChanged(bool value)
+    {
+        if (value)
+        {
+            App.FireAndForget(LoadAmendInfoAsync(), "Load amend info");
+        }
+        else
+        {
+            AmendWarning = string.Empty;
+        }
+
+        UpdateCommitState();
+    }
+
+    private async Task LoadAmendInfoAsync()
+    {
+        try
+        {
+            var operations = new CommitOps(Session.Runner);
+            var message = await operations.ReadLastCommitMessageAsync(RepoPath);
+            if (!string.IsNullOrWhiteSpace(message) && string.IsNullOrWhiteSpace(CommitMessage))
+            {
+                CommitMessage = message;
+            }
+
+            AmendWarning = await operations.IsHeadOnRemoteAsync(RepoPath)
+                ? "Warning: the last commit is already on a remote."
+                : string.Empty;
+        }
+        catch (GitException)
+        {
+        }
+    }
+
+    private void UpdateCommitState()
+    {
+        CommitButtonText = Amend
+            ? StagedChanges.Count > 0 ? "Amend" : "Amend message"
+            : $"Commit ({StagedChanges.Count})";
+        CanCommit = (StagedChanges.Count > 0 || Amend) && !string.IsNullOrWhiteSpace(CommitMessage);
+    }
+
+    public Task<string?> CommitAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(async token =>
+        {
+            var message = CommitMessage;
+            var amend = Amend;
+            await new CommitOps(Session.Runner).CommitAsync(RepoPath, message, amend, onOutput, cancellationToken: token);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                CommitMessage = string.Empty;
+                Amend = false;
+                AmendWarning = string.Empty;
+                SelectedChange = null;
+            });
+        }, cancellationToken);
+
+    private DiffFile? _workingDiffFile;
+    private FileChangeItem? _workingChange;
+    private IReadOnlyList<FileChangeItem> _selectedChanges = [];
+    private bool _suppressSelectedChangeLoad;
+
+    public IReadOnlyList<FileChangeItem> SelectedChanges => _selectedChanges;
+
+    public void SetSelectedChanges(IReadOnlyList<FileChangeItem> changes, FileChangeItem? selected)
+    {
+        var ordered = changes
+            .OrderByDescending(change => change.IsStaged)
+            .ToList();
+        if (ordered.Count == _selectedChanges.Count
+            && ordered.SequenceEqual(_selectedChanges)
+            && Equals(SelectedChange, selected))
+        {
+            return;
+        }
+
+        _selectedChanges = ordered;
+        if (!Equals(SelectedChange, selected))
+        {
+            _suppressSelectedChangeLoad = true;
+            try
+            {
+                SelectedChange = selected;
+            }
+            finally
+            {
+                _suppressSelectedChangeLoad = false;
+            }
+        }
+
+        App.FireAndForget(LoadWorkingDiffSelectionAsync(ordered), "Load working diff");
+    }
+
+    partial void OnSelectedChangeChanged(FileChangeItem? value)
+    {
+        if (_suppressSelectedChangeLoad)
+        {
+            return;
+        }
+
+        _selectedChanges = value is null ? [] : [value];
+        App.FireAndForget(LoadWorkingDiffSelectionAsync(_selectedChanges), "Load working diff");
+    }
+
+    public Task<string?> StageFilesAsync(IReadOnlyList<string> paths, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).StageAsync(RepoPath, paths, onOutput, cancellationToken: token), cancellationToken);
+
+    public Task<string?> UnstageFilesAsync(IReadOnlyList<string> paths, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).UnstageAsync(RepoPath, paths, onOutput, cancellationToken: token), cancellationToken);
+
+    public Task<string?> DiscardChangesAsync(IReadOnlyList<FileChangeItem> items, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(async token =>
+        {
+            if (items.Any(item => item.IsStaged))
+            {
+                throw new InvalidOperationException("Unstage staged files before discarding them.");
+            }
+
+            var tracked = items.Where(item => item.Status != '?').Select(item => item.Path).ToList();
+            if (tracked.Count > 0)
+            {
+                await new IndexOps(Session.Runner).RestoreWorktreeAsync(RepoPath, tracked, onOutput, cancellationToken: token);
+                return;
+            }
+
+            await Task.Run(async () =>
+            {
+                foreach (var item in items.Where(item => item.Status == '?'))
+                {
+                    token.ThrowIfCancellationRequested();
+                    var fullPath = ToFullPath(item.Path);
+                    if (item.Path.EndsWith('/') || item.Path.EndsWith('\\'))
+                    {
+                        var files = await Session.ReadUntrackedFilesAsync(item.Path, token);
+                        foreach (var file in files)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            _platformShell.DeleteToRecycleBin(ToFullPath(file));
+                        }
+
+                        DeleteEmptyDirectories(fullPath);
+                    }
+                    else
+                    {
+                        _platformShell.DeleteToRecycleBin(fullPath);
+                    }
+                }
+            }, token);
+        }, cancellationToken);
+
+    private string ToFullPath(string relativePath) =>
+        Path.Combine(
+            RepoPath,
+            relativePath.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
+
+    private static void DeleteEmptyDirectories(string path)
+    {
+        if (!Directory.Exists(path))
+        {
+            return;
+        }
+
+        foreach (var directory in Directory.EnumerateDirectories(path))
+        {
+            DeleteEmptyDirectories(directory);
+        }
+
+        if (!Directory.EnumerateFileSystemEntries(path).Any())
+        {
+            Directory.Delete(path, recursive: false);
+        }
+    }
+
+    public Task<string?> DiscardAllChangesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).RestoreAllWorktreeAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
+
+    public Task<string?> DiscardHunkAsync(int hunkIndex, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    {
+        var change = _workingChange;
+        var file = _workingDiffFile;
+        return ExecuteIndexOperationAsync(async token =>
+        {
+            if (change is null || file is null)
+            {
+                return;
+            }
+
+            if (!ReferenceEquals(_workingDiffFile, file))
+            {
+                SearchStatusChanged?.Invoke("Selection changed, operation skipped");
+                return;
+            }
+
+            if (change.IsStaged)
+            {
+                throw new InvalidOperationException("Select an unstaged file to discard a hunk.");
+            }
+
+            var patch = PatchBuilder.BuildHunk(file, hunkIndex, reverse: false);
+            await new IndexOps(Session.Runner).ApplyPatchToWorktreeAsync(RepoPath, patch, reverse: true, onOutput: onOutput, cancellationToken: token);
+            _reloadWorkingDiffAfterStatus = true;
+        }, cancellationToken);
+    }
+
+    public Task<string?> StageAllAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).StageAllAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
+
+    public Task<string?> UnstageAllAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).UnstageAllAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
+
+    public Task<string?> ApplyHunkAsync(int hunkIndex, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    {
+        var change = _workingChange;
+        var file = _workingDiffFile;
+        return ExecuteIndexOperationAsync(async token =>
+        {
+            if (change is null || file is null)
+            {
+                return;
+            }
+
+            if (!ReferenceEquals(_workingDiffFile, file))
+            {
+                SearchStatusChanged?.Invoke("Selection changed, operation skipped");
+                return;
+            }
+
+            var reverse = change.IsStaged;
+            var patch = PatchBuilder.BuildHunk(file, hunkIndex, reverse);
+            await new IndexOps(Session.Runner).ApplyPatchToIndexAsync(RepoPath, patch, reverse, onOutput, cancellationToken: token);
+            _reloadWorkingDiffAfterStatus = true;
+        }, cancellationToken);
+    }
+
+    public Task<string?> ApplySelectedLinesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    {
+        var change = _workingChange;
+        var file = _workingDiffFile;
+        var selectedGroups = WorkingDiffChangedLines
+            .Where(line => line.IsSelected)
+            .GroupBy(line => line.HunkIndex)
+            .Select(group => (HunkIndex: group.Key, LineIndexes: group.Select(line => line.LineIndex).ToHashSet()))
+            .ToList();
+        return ExecuteIndexOperationAsync(async token =>
+        {
+            if (change is null || file is null)
+            {
+                return;
+            }
+
+            if (!ReferenceEquals(_workingDiffFile, file))
+            {
+                SearchStatusChanged?.Invoke("Selection changed, operation skipped");
+                return;
+            }
+
+            var reverse = change.IsStaged;
+            if (selectedGroups.Count == 0)
+            {
+                throw new InvalidOperationException("Select at least one changed line.");
+            }
+
+            var index = new IndexOps(Session.Runner);
+            foreach (var group in selectedGroups)
+            {
+                var patch = PatchBuilder.Build(file, group.HunkIndex, group.LineIndexes, reverse);
+                await index.ApplyPatchToIndexAsync(RepoPath, patch, reverse, onOutput, cancellationToken: token);
+            }
+
+            _reloadWorkingDiffAfterStatus = true;
+        }, cancellationToken);
+    }
+
+    private async Task<string?> ExecuteIndexOperationAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
+    {
+        await RunMutatingAsync(async token =>
+        {
+            await action(token);
+            await RefreshInfoAsync(token);
+        }, cancellationToken);
+        return null;
+    }
+
+    private static char StatusLetter(FileChangeStatus status) => status switch
+    {
+        FileChangeStatus.Added => 'A',
+        FileChangeStatus.Deleted => 'D',
+        FileChangeStatus.Renamed => 'R',
+        FileChangeStatus.Copied => 'C',
+        FileChangeStatus.TypeChanged => 'T',
+        FileChangeStatus.Unmerged => 'U',
+        FileChangeStatus.Untracked => '?',
+        _ => 'M',
+    };
+}
