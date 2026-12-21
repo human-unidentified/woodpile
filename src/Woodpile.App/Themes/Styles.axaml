@@ -364,7 +364,7 @@
 
     <!-- Worktree activity -->
     <Style Selector="TextBlock.activity">
-        <Setter Property="Foreground" Value="{DynamicResource WpWarnBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
     </Style>
     <Style Selector="TextBlock.activity.active">
         <Setter Property="Foreground" Value="{DynamicResource WpOkBrush}" />

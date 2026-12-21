@@ -515,51 +515,19 @@
                 <StackPanel Grid.Column="1"
                             Orientation="Horizontal"
                             Spacing="{StaticResource Space16}">
-                    <Button x:Name="StatusLayoutButton"
-                            Classes="flat status"
-                            Content="{Binding LayoutStatus}"
-                            ToolTip.Tip="Change layout">
-                        <Button.Flyout>
-                            <MenuFlyout Placement="Top">
-                                <MenuItem Header="Bottom" Tag="Bottom" InputGesture="Ctrl+D1" ToggleType="Radio" GroupName="StatusLayout" IsChecked="{Binding IsLayoutBottom, Mode=OneWay}" Click="OnMenuLayoutClick" />
-                                <MenuItem Header="Right" Tag="Right" InputGesture="Ctrl+D2" ToggleType="Radio" GroupName="StatusLayout" IsChecked="{Binding IsLayoutRight, Mode=OneWay}" Click="OnMenuLayoutClick" />
-                                <MenuItem Header="Off" Tag="Off" InputGesture="Ctrl+D3" ToggleType="Radio" GroupName="StatusLayout" IsChecked="{Binding IsLayoutOff, Mode=OneWay}" Click="OnMenuLayoutClick" />
-                            </MenuFlyout>
-                        </Button.Flyout>
-                    </Button>
-                    <Button Classes="flat status"
-                            Content="{Binding SidebarStatus}"
-                            ToolTip.Tip="Change sidebar mode">
-                        <Button.Flyout>
-                            <MenuFlyout Placement="Top">
-                                <MenuItem Header="Pinned" Tag="Pinned" ToggleType="Radio" GroupName="StatusSidebar" IsChecked="{Binding IsSidebarPinned, Mode=OneWay}" Click="OnMenuSidebarClick" />
-                                <MenuItem Header="Collapsed" Tag="Collapsed" ToggleType="Radio" GroupName="StatusSidebar" IsChecked="{Binding IsSidebarCollapsed, Mode=OneWay}" Click="OnMenuSidebarClick" />
-                                <MenuItem Header="Auto-hide" Tag="AutoHide" ToggleType="Radio" GroupName="StatusSidebar" IsChecked="{Binding IsSidebarAutoHide, Mode=OneWay}" Click="OnMenuSidebarClick" />
-                            </MenuFlyout>
-                        </Button.Flyout>
-                    </Button>
                     <Button Classes="flat status"
                             Content="{Binding ActiveTab.FsmonitorStatus}"
-                            IsVisible="{Binding HasActiveTab}"
+                            IsVisible="{Binding ActiveTab.HasFsmonitorStatus}"
+                            ToolTip.Tip="Git does not use the file system monitor in this repository. Select to change it."
                             Click="OnStatusRepositorySettingsClick" />
                     <Button Classes="flat status"
                             Content="{Binding ActiveTab.CommitGraphStatus}"
-                            IsVisible="{Binding HasActiveTab}"
+                            IsVisible="{Binding ActiveTab.HasCommitGraphStatus}"
+                            ToolTip.Tip="Git has no commit-graph file in this repository. Select to change it."
                             Click="OnStatusRepositorySettingsClick" />
                     <Button Classes="flat status"
                             Content="{Binding CommandLogButtonText}"
                             Click="OnToggleCommandLogClick" />
-                    <Button Classes="flat status"
-                            Content="{Binding ThemeStatus}"
-                            ToolTip.Tip="Change theme">
-                        <Button.Flyout>
-                            <MenuFlyout Placement="Top">
-                                <MenuItem Header="Light" Tag="Light" ToggleType="Radio" GroupName="StatusTheme" IsChecked="{Binding IsThemeLight, Mode=OneWay}" Click="OnMenuThemeClick" />
-                                <MenuItem Header="Dark" Tag="Dark" ToggleType="Radio" GroupName="StatusTheme" IsChecked="{Binding IsThemeDark, Mode=OneWay}" Click="OnMenuThemeClick" />
-                                <MenuItem Header="System" Tag="System" ToggleType="Radio" GroupName="StatusTheme" IsChecked="{Binding IsThemeSystem, Mode=OneWay}" Click="OnMenuThemeClick" />
-                            </MenuFlyout>
-                        </Button.Flyout>
-                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
@@ -717,15 +685,22 @@
                                VerticalAlignment="Center" />
                     <StackPanel Grid.Column="2"
                                 Orientation="Horizontal"
+                                Spacing="{StaticResource Space8}"
                                 VerticalAlignment="Center">
-                        <TextBlock Classes="caption strong"
-                                   Text="{Binding ActiveTab.Ahead}" />
-                        <TextBlock Text=" to push · "
-                                   Classes="caption muted" />
-                        <TextBlock Classes="caption strong"
-                                   Text="{Binding ActiveTab.Behind}" />
-                        <TextBlock Text=" to pull"
-                                   Classes="caption muted" />
+                        <StackPanel Orientation="Horizontal"
+                                    IsVisible="{Binding ActiveTab.HasAhead}">
+                            <TextBlock Classes="caption strong"
+                                       Text="{Binding ActiveTab.Ahead}" />
+                            <TextBlock Text=" to push"
+                                       Classes="caption muted" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal"
+                                    IsVisible="{Binding ActiveTab.HasBehind}">
+                            <TextBlock Classes="caption strong"
+                                       Text="{Binding ActiveTab.Behind}" />
+                            <TextBlock Text=" to pull"
+                                       Classes="caption muted" />
+                        </StackPanel>
                     </StackPanel>
                     <Grid Grid.Column="3"
                           ColumnDefinitions="Auto,*"
