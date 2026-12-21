@@ -140,7 +140,6 @@ public sealed partial class MainWindow
                 ? ResolveRemoteBranch(tab.Upstream, defaultRemote, localBranch)
                 : localBranch;
             var dialog = new PushDialog(
-                tab.Title,
                 remotes,
                 localBranch,
                 defaultRemoteBranch,

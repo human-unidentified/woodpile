@@ -10,7 +10,7 @@
 - Dialogs share one frame: the title appears only in the window title bar, footers have a grey band with 28 px buttons, and forms use one shared layout.
 - Confirmation dialogs now show a clear question, verb button labels, affected files, and keep Cancel as the default for dangerous actions; error dialogs show git output in a scrollable box with a `Copy` button, and moving untracked files to the Recycle Bin uses the normal primary button.
 - The Pull dialog now uses a compact form with Remote and Branch selectors, a Fast-forward only / Merge / Rebase switch, merge-only options, and a `↓ N to pull` counter in the footer.
-- The Push dialog now uses a compact Remote and Branch form, a `↑ N to push` footer counter, and a warning banner with a red `Force push` button that confirms before using `--force-with-lease`.
+- The Push dialog now shows the branch and the commit count on top, Remote and Remote branch side by side with the URL below, and a warning banner with a red `Force push` button that confirms before using `--force-with-lease`. The window title is `Push`.
 - The remaining dialogs now use the shared frame and sizes: forms with footer validation, a commit subject counter, grouped keyboard shortcuts with keycaps, a compact font picker, and a worktree dialog with a New branch / Existing branch switch and an agent labels box.
 - Dialog forms now put the label above each field, use 24 px margins, one 14 px text size, 32 px buttons with a hover state, and one shared check box layout with the box centered on its label. A text field is selected on open only when you rename. The red `Force push` button in the dark theme now has dark text.
 
