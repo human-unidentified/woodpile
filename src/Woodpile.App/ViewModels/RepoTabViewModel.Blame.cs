@@ -1,3 +1,4 @@
+using Woodpile.Core.Blame;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Woodpile.App.ViewModels;

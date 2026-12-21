@@ -1,4 +1,4 @@
-namespace Woodpile.App.ViewModels;
+namespace Woodpile.Core.Blame;
 
 /// <summary>The back and forward steps between blame targets, like a browser history.</summary>
 public sealed class BlameNavigation

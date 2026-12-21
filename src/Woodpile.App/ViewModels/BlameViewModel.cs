@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Woodpile.Core.Blame;
 using Woodpile.Core.Git;
 using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
