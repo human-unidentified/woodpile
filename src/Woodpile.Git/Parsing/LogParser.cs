@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Parsing;
@@ -53,23 +54,41 @@ public sealed class LogParser
         }
     }
 
-    public async IAsyncEnumerable<FileHistoryCommit> ReadFileHistoryAsync(
+    public IAsyncEnumerable<FileHistoryCommit> ReadFileHistoryAsync(
         string repoPath,
         string path,
+        CancellationToken cancellationToken = default) =>
+        ReadPathHistoryAsync(repoPath, new PathHistoryQuery("HEAD", path, IsFolder: false, Follow: true), cancellationToken);
+
+    public async IAsyncEnumerable<FileHistoryCommit> ReadPathHistoryAsync(
+        string repoPath,
+        PathHistoryQuery query,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var arguments = new List<string>
+        var path = query.Path;
+        var trackRenames = query.Follow && !query.IsFolder;
+        var arguments = new List<string> { "log", "--no-show-signature", "--encoding=UTF-8" };
+        if (trackRenames)
         {
-            "log",
-            "--no-show-signature",
-            "--encoding=UTF-8",
-            "--follow",
-            "--name-status",
-            "-z",
-            FormatArgument,
-            "--",
-            path,
-        };
+            arguments.Add("--follow");
+            arguments.Add("--name-status");
+        }
+
+        if (query.FirstParent)
+        {
+            arguments.Add("--first-parent");
+        }
+
+        arguments.Add("-z");
+        arguments.Add(FormatArgument);
+        arguments.Add("--end-of-options");
+        arguments.Add(query.Revision);
+        arguments.Add("--");
+        if (path.Length > 0)
+        {
+            arguments.Add(path);
+        }
+
         var options = new GitOptions { BackgroundRead = true };
         await using var enumerator = _runner
             .StreamAsync(repoPath, arguments, '\0', options, cancellationToken)
