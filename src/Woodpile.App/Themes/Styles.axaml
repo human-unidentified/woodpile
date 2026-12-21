@@ -6,6 +6,11 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
+    <!-- Anchor tooltips to the control, not to the pointer, so they never cover the pointer. -->
+    <Style Selector="Button, ListBoxItem, TabItem, TextBlock">
+        <Setter Property="ToolTip.Placement" Value="Bottom" />
+    </Style>
+
     <!-- Check boxes and radio buttons: gap between glyph and label -->
     <Style Selector="CheckBox">
         <Setter Property="Padding" Value="8,0,0,0" />
