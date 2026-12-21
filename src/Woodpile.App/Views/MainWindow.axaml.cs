@@ -625,7 +625,7 @@ public sealed partial class MainWindow : Window
         var name = await new TextPromptDialog(
             "Rename tab",
             $"Tab name for '{tab.RepoPath}':",
-            current).ShowDialog<string?>(this);
+            current, "Rename").ShowDialog<string?>(this);
         if (name is null)
         {
             return;

@@ -549,7 +549,7 @@ public sealed class SettingsDialog : DialogBase
         SetBody(layout);
 
         SetFooterText(DefaultFooterText);
-        AddPrimaryButton("Close", () => Close(), isDefault: true, isCancel: true);
+        AddCancelButton("Close", () => Close(), isDefault: true);
 
         _pageList.SelectionChanged += (_, _) =>
         {

@@ -14,6 +14,6 @@ public sealed class DiffPreviewDialog : DialogBase
         MinHeight = 400;
 
         SetBody(new DiffViewControl { Lines = lines });
-        AddPrimaryButton("Close", () => Close(), isDefault: true, isCancel: true);
+        AddCancelButton("Close", () => Close(), isDefault: true);
     }
 }

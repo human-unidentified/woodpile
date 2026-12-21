@@ -57,6 +57,6 @@ public sealed class ErrorDialog : DialogBase
             {
             }
         };
-        AddPrimaryButton("Close", () => Close(), isDefault: true, isCancel: true);
+        AddCancelButton("Close", () => Close(), isDefault: true);
     }
 }
