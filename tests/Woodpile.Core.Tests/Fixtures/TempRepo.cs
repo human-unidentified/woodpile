@@ -7,14 +7,17 @@ public sealed class TempRepo : IDisposable
 {
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
+    private static readonly Lazy<string> GitPath = new(
+        () => new GitLocator().LocateAsync().GetAwaiter().GetResult().ExecutablePath);
+
     public TempRepo()
     {
-        var location = new GitLocator().LocateAsync().GetAwaiter().GetResult();
-        Runner = new GitRunner(location.ExecutablePath);
+        Runner = new GitRunner(GitPath.Value);
         RepoPath = Directory.CreateTempSubdirectory("woodpile-temprepo-").FullName;
         Run("init", "--quiet", "-b", "main");
-        Run("config", "--local", "user.name", "Woodpile Test");
-        Run("config", "--local", "user.email", "woodpile@example.invalid");
+        File.AppendAllText(
+            Path.Combine(RepoPath, ".git", "config"),
+            "[user]\n\tname = Woodpile Test\n\temail = woodpile@example.invalid\n");
     }
 
     public string RepoPath { get; }
@@ -64,6 +67,18 @@ public sealed class TempRepo : IDisposable
             File.SetAttributes(file, FileAttributes.Normal);
         }
 
-        Directory.Delete(RepoPath, recursive: true);
+        // A watcher or a git process can hold a file for a moment. A leftover temp folder must not fail a test.
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                Directory.Delete(RepoPath, recursive: true);
+                return;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(50);
+            }
+        }
     }
 }

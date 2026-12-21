@@ -62,34 +62,34 @@ public sealed class RepositoryHealthOpsTests
         Assert.True(File.Exists(commitGraph) || Directory.Exists(commitGraphDir));
     }
 
+    [Theory]
+    [InlineData(100, 50, true)]
+    [InlineData(100, 100, true)]
+    [InlineData(100, 101, false)]
+    [InlineData(0, 0, true)]
+    public void ShouldKeepFsmonitor_KeepsItUnlessStatusGotSlower(long before, long after, bool expected)
+    {
+        Assert.Equal(expected, RepositoryHealthOps.ShouldKeepFsmonitor(before, after));
+    }
+
     [Fact]
-    public async Task OptimizeAsync_WithFsmonitor_KeepsItOrRestoresPreviousValue()
+    public async Task OptimizeAsync_WithFsmonitor_AppliesTheKeepOrRestoreDecision()
     {
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "content");
         repo.Commit("Base");
         repo.Run("config", "--local", "core.fsmonitor", "false");
         repo.Run("config", "--local", "core.untrackedCache", "false");
-        var commonDir = Path.Combine(repo.RepoPath, ".git");
         var operations = new RepositoryHealthOps(repo.Runner);
 
         var result = await operations.OptimizeAsync(
             repo.RepoPath,
             allowFsmonitor: true,
             statusBeforeMs: 650);
-        var localValue = repo.Run("config", "--local", "--get", "core.fsmonitor").StandardOutput.Trim();
 
-        if (result.FsmonitorReverted)
-        {
-            Assert.True(result.FsmonitorAfterMs > result.FsmonitorBeforeMs);
-            Assert.Equal("false", localValue);
-            Assert.False(result.Health.FsmonitorEnabled);
-        }
-        else
-        {
-            Assert.True(result.FsmonitorAfterMs <= result.FsmonitorBeforeMs);
-            Assert.Equal("true", localValue);
-            Assert.True(result.Health.FsmonitorEnabled);
-        }
+        var keep = RepositoryHealthOps.ShouldKeepFsmonitor(result.FsmonitorBeforeMs, result.FsmonitorAfterMs);
+        Assert.Equal(!keep, result.FsmonitorReverted);
+        Assert.Equal(keep, result.Health.FsmonitorEnabled);
+        Assert.Equal(keep ? "true" : "false", repo.Run("config", "--local", "--get", "core.fsmonitor").StandardOutput.Trim());
     }
 }

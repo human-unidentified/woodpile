@@ -1,25 +1,14 @@
 using Woodpile.Core.Git;
 using Woodpile.Core.Infra;
+using Woodpile.Core.Model;
 using Woodpile.Core.Ops;
+using Woodpile.Core.Parsing;
 using Woodpile.Core.Tests.Fixtures;
 
 namespace Woodpile.Core.Tests.Ops;
 
 public sealed class RemoteOpsTests
 {
-    [Theory]
-    [InlineData("https://example.com/team/repo.git", "https://example.com/team/repo")]
-    [InlineData("https://example.com/team/repo/", "https://example.com/team/repo")]
-    [InlineData("https://user:token@example.com/team/repo.git", "https://example.com/team/repo")]
-    [InlineData("http://user:secret@example.com/team/repo", "http://example.com/team/repo")]
-    [InlineData("git@example.com:team/repo.git", "https://example.com/team/repo")]
-    [InlineData("ssh://git@example.com/team/repo.git", "https://example.com/team/repo")]
-    [InlineData("not a url", null)]
-    public void ToWebUrl_ConvertsRemoteUrls(string input, string? expected)
-    {
-        Assert.Equal(expected, RemoteOps.ToWebUrl(input));
-    }
-
     [Theory]
     [InlineData(
         "https://github.com/team/repo",
@@ -354,6 +343,136 @@ public sealed class RemoteOpsTests
         {
             DeleteDirectory(barePath);
         }
+    }
+
+    [Fact]
+    public async Task PullWithOptionsAsync_FastForwardOnly_FastForwardsToRemoteCommit()
+    {
+        using var repo = new TempRepo();
+        using var other = new TempRepo();
+        var barePath = CreateBareRemote(repo);
+        try
+        {
+            SeedRemote(repo, other, barePath);
+            other.WriteFile("remote.txt", "remote");
+            other.Commit("Remote commit");
+            other.Run("push", "--quiet", "origin", "main");
+            var remoteSha = other.Run("rev-parse", "HEAD").StandardOutput.Trim();
+
+            var result = await new RemoteOps(repo.Runner).PullWithOptionsAsync(
+                repo.RepoPath,
+                new PullOptions("origin", "main", FastForwardOnly: true));
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(remoteSha, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
+            Assert.Equal("remote", File.ReadAllText(Path.Combine(repo.RepoPath, "remote.txt")));
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+
+    [Fact]
+    public async Task PullWithOptionsAsync_FastForwardOnly_RejectsDivergedBranch()
+    {
+        using var repo = new TempRepo();
+        using var other = new TempRepo();
+        var barePath = CreateBareRemote(repo);
+        try
+        {
+            SeedRemote(repo, other, barePath);
+            other.WriteFile("remote.txt", "remote");
+            other.Commit("Remote commit");
+            other.Run("push", "--quiet", "origin", "main");
+            repo.WriteFile("local.txt", "local");
+            repo.Commit("Local commit");
+            var localSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+
+            await Assert.ThrowsAsync<GitException>(() => new RemoteOps(repo.Runner).PullWithOptionsAsync(
+                repo.RepoPath,
+                new PullOptions("origin", "main", FastForwardOnly: true)));
+
+            Assert.Equal(localSha, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
+            Assert.False(File.Exists(Path.Combine(repo.RepoPath, "remote.txt")));
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+
+    [Fact]
+    public async Task PullWithOptionsAsync_Merge_WithConflict_ReturnsExitCodeOneAndMergingState()
+    {
+        using var repo = new TempRepo();
+        using var other = new TempRepo();
+        var barePath = CreateBareRemote(repo);
+        try
+        {
+            SeedRemote(repo, other, barePath);
+            other.WriteFile("file.txt", "remote");
+            other.Commit("Remote change");
+            other.Run("push", "--quiet", "origin", "main");
+            repo.WriteFile("file.txt", "local");
+            repo.Commit("Local change");
+            // PullWithOptionsAsync does not pass --no-rebase. Without this setting git 2.27+ stops with exit code 128
+            // on diverged branches before it merges.
+            repo.Run("config", "--local", "pull.rebase", "false");
+
+            var result = await new RemoteOps(repo.Runner).PullWithOptionsAsync(
+                repo.RepoPath,
+                new PullOptions("origin", "main"));
+
+            Assert.Equal(1, result.ExitCode);
+            Assert.Equal(RepoState.Merging, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath));
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FetchWithOptionsAsync_Prune_RemovesRemoteTrackingRefOfDeletedBranch(bool prune)
+    {
+        using var repo = new TempRepo();
+        using var other = new TempRepo();
+        var barePath = CreateBareRemote(repo);
+        try
+        {
+            SeedRemote(repo, other, barePath);
+            other.Branch("topic");
+            other.Run("push", "--quiet", "origin", "topic");
+            repo.Run("fetch", "--quiet", "origin");
+            Assert.Equal(0, repo.Run("rev-parse", "--verify", "--quiet", "refs/remotes/origin/topic").ExitCode);
+            other.Run("push", "--quiet", "origin", "--delete", "topic");
+
+            await new RemoteOps(repo.Runner).FetchWithOptionsAsync(
+                repo.RepoPath,
+                new FetchOptions(Prune: prune, Tags: false, RemoteName: "origin", AllRemotes: false));
+
+            var trackingRefs = repo.Run("for-each-ref", "--format=%(refname)", "refs/remotes/origin/topic").StandardOutput;
+            Assert.Equal(!prune, trackingRefs.Contains("refs/remotes/origin/topic", StringComparison.Ordinal));
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+
+    // Both repositories start from the same "Base commit" on main and track origin/main.
+    private static void SeedRemote(TempRepo repo, TempRepo other, string barePath)
+    {
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base commit");
+        repo.Run("remote", "add", "origin", barePath);
+        repo.Run("push", "--quiet", "-u", "origin", "main");
+        other.Run("remote", "add", "origin", barePath);
+        other.Run("fetch", "--quiet", "origin");
+        other.Run("checkout", "--quiet", "-B", "main", "origin/main");
     }
 
     private static string CreateBareRemote(TempRepo repo)

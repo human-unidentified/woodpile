@@ -13,6 +13,9 @@ public sealed class RepositoryHealthOps
         _runner = runner;
     }
 
+    public static bool ShouldKeepFsmonitor(long statusBeforeMs, long statusAfterMs) =>
+        statusAfterMs <= statusBeforeMs;
+
     public async Task<RepositoryHealth> ReadAsync(
         string repoPath,
         CancellationToken cancellationToken = default)
@@ -84,7 +87,7 @@ public sealed class RepositoryHealthOps
                 throw;
             }
 
-            if (fsmonitorAfterMs > fsmonitorBeforeMs)
+            if (!ShouldKeepFsmonitor(fsmonitorBeforeMs, fsmonitorAfterMs))
             {
                 await RestoreLocalConfigValueAsync(repoPath, "core.fsmonitor", hadLocalValue, localValue)
                     .ConfigureAwait(false);

@@ -1,0 +1,100 @@
+{
+  "openRepositories": [
+    "C:\\repos\\\u043F\u0435\u0440\u0432\u044B\u0439",
+    "/home/user/second"
+  ],
+  "activeRepository": "/home/user/second",
+  "recentRepositories": [
+    "C:\\repos\\\u043F\u0435\u0440\u0432\u044B\u0439",
+    "/home/user/second",
+    "/home/user/third"
+  ],
+  "general": {
+    "gitPath": "",
+    "editorCommand": "cursor",
+    "terminalCommand": "",
+    "autoFetchMinutes": 15
+  },
+  "window": {
+    "x": 40,
+    "y": 60,
+    "width": 1280.5,
+    "height": 720,
+    "maximized": true
+  },
+  "layout": {
+    "mode": "Right",
+    "historyHeight": 230,
+    "filesWidth": 320,
+    "rightDetailsWidth": 380,
+    "rightFilesHeight": 170,
+    "offFilesWidth": 320,
+    "changesListWidth": 380,
+    "historyColumns": {
+      "graph": 120,
+      "author": 180,
+      "date": 140,
+      "commit": 80
+    }
+  },
+  "sidebar": {
+    "mode": "Pinned",
+    "width": 300,
+    "scrollOffset": 0,
+    "sections": {
+      "workingCopy": true,
+      "branches": true,
+      "worktrees": true,
+      "remotes": true,
+      "tags": false,
+      "stash": false,
+      "submodules": false
+    }
+  },
+  "ui": {
+    "theme": "Dark",
+    "accent": "System",
+    "uiFontFamily": "",
+    "uiFontSize": 12,
+    "uiFontWeight": "Normal",
+    "diffFontFamily": "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono",
+    "diffFontSize": 13,
+    "diffFontWeight": "Normal",
+    "diffViewMode": "Inline",
+    "showFullOutput": false
+  },
+  "fetch": {
+    "fromAllRemotes": true,
+    "prune": false,
+    "allTags": true,
+    "overwriteTags": false
+  },
+  "pull": {
+    "remote": "upstream",
+    "commitMerged": true,
+    "includeMessages": false,
+    "noFastForward": false,
+    "rebase": true
+  },
+  "push": {
+    "remote": "origin",
+    "track": true,
+    "allTags": false,
+    "force": true
+  },
+  "worktree": {
+    "activeThresholdMinutes": 25,
+    "pathTemplate": ".worktrees/{branch}",
+    "initSubmodules": true,
+    "openInVsCode": false
+  },
+  "repositories": {
+    "/home/user/second": {
+      "baseBranch": "develop",
+      "pullBehavior": "ff-only",
+      "ignoreDirtySubmodules": false,
+      "healthSuggestionDismissed": false,
+      "historyGraphWidth": 0
+    }
+  }
+}

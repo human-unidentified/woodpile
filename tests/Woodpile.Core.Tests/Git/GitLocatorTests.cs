@@ -5,6 +5,9 @@ namespace Woodpile.Core.Tests.Git;
 
 public sealed class GitLocatorTests
 {
+    // Paths are built with Path.Combine, because the locator does the same on every OS.
+    private static readonly string Root = Path.Combine(Path.GetTempPath(), "woodpile-locator-test");
+
     [Fact]
     public void FindExecutable_PrefersConfiguredPath()
     {
@@ -20,39 +23,44 @@ public sealed class GitLocatorTests
     [Fact]
     public void FindExecutable_SearchesPathBeforePlatformCandidates()
     {
-        var fs = new FakeFileSystem(@"C:\Program Files\Git\cmd\git.exe", @"C:\tools\git.exe");
+        var programFiles = Path.Combine(Root, "Program Files");
+        var tools = Path.Combine(Root, "tools");
+        var toolsGit = Path.Combine(tools, "git.exe");
+        var fs = new FakeFileSystem(Path.Combine(programFiles, "Git", "cmd", "git.exe"), toolsGit);
         var env = new FakeEnvironment
         {
             IsWindows = true,
-            PathDirectories = [@"C:\missing", @"C:\tools"],
-            Variables = { ["ProgramFiles"] = @"C:\Program Files" },
+            PathDirectories = [Path.Combine(Root, "missing"), tools],
+            Variables = { ["ProgramFiles"] = programFiles },
         };
         var locator = new GitLocator(fs, env);
 
         var result = locator.FindExecutable();
 
-        Assert.Equal(@"C:\tools\git.exe", result);
+        Assert.Equal(toolsGit, result);
     }
 
     [Fact]
     public void FindExecutable_ChecksWindowsProgramLocations()
     {
-        var fs = new FakeFileSystem(@"C:\Users\test\AppData\Local\Programs\Git\cmd\git.exe");
+        var localAppData = Path.Combine(Root, "local");
+        var expected = Path.Combine(localAppData, "Programs", "Git", "cmd", "git.exe");
+        var fs = new FakeFileSystem(expected);
         var env = new FakeEnvironment
         {
             IsWindows = true,
             Variables =
             {
-                ["ProgramFiles"] = @"C:\Program Files",
-                ["ProgramFiles(x86)"] = @"C:\Program Files (x86)",
-                ["LOCALAPPDATA"] = @"C:\Users\test\AppData\Local",
+                ["ProgramFiles"] = Path.Combine(Root, "Program Files"),
+                ["ProgramFiles(x86)"] = Path.Combine(Root, "Program Files (x86)"),
+                ["LOCALAPPDATA"] = localAppData,
             },
         };
         var locator = new GitLocator(fs, env);
 
         var result = locator.FindExecutable();
 
-        Assert.Equal(@"C:\Users\test\AppData\Local\Programs\Git\cmd\git.exe", result);
+        Assert.Equal(expected, result);
     }
 
     [Fact]

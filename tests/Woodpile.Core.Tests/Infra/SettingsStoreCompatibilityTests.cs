@@ -1,0 +1,165 @@
+using Woodpile.Core.Infra;
+
+namespace Woodpile.Core.Tests.Infra;
+
+public sealed class SettingsStoreCompatibilityTests : IDisposable
+{
+    private readonly string _tempDirectory = Directory.CreateTempSubdirectory("woodpile-settings-compat-").FullName;
+
+    public void Dispose() => Directory.Delete(_tempDirectory, recursive: true);
+
+    // The files in TestData are settings.json files written by the released versions.
+    [Theory]
+    [InlineData("v0.1.1", "code", false)]
+    [InlineData("v0.1.2", "cursor", true)]
+    [InlineData("v0.1.3", "cursor", true)]
+    public void Load_SettingsFileOfReleasedVersion_KeepsValuesAndFillsNewFieldsWithDefaults(
+        string version,
+        string expectedEditor,
+        bool hasRepositories)
+    {
+        var settings = CreateStore(CopyGolden(version)).Load();
+
+        Assert.Equal([@"C:\repos\первый", "/home/user/second"], settings.OpenRepositories);
+        Assert.Equal("/home/user/second", settings.ActiveRepository);
+        Assert.Equal(3, settings.RecentRepositories.Count);
+        Assert.Equal(40, settings.Window.X);
+        Assert.Equal(1280.5, settings.Window.Width);
+        Assert.True(settings.Window.Maximized);
+        Assert.Equal("Right", settings.Layout.Mode);
+        Assert.Equal(230, settings.Layout.HistoryHeight);
+        Assert.Equal(300, settings.Sidebar.Width);
+        Assert.True(settings.Sidebar.Sections.Remotes);
+        Assert.Equal("Dark", settings.Ui.Theme);
+        Assert.False(settings.Fetch.Prune);
+        Assert.Equal("upstream", settings.Pull.Remote);
+        Assert.True(settings.Pull.Rebase);
+        Assert.True(settings.Push.Force);
+        Assert.Equal(25, settings.Worktree.ActiveThresholdMinutes);
+        Assert.Equal(expectedEditor, settings.General.EditorCommand);
+
+        Assert.Equal("Inline", settings.Ui.DiffViewMode);
+        Assert.Equal("System", settings.Ui.Accent);
+        Assert.Equal(".worktrees/{branch}", settings.Worktree.PathTemplate);
+        Assert.Equal(string.Empty, settings.General.GitPath);
+        if (hasRepositories)
+        {
+            Assert.Equal("develop", settings.Repositories["/home/user/second"].BaseBranch);
+        }
+        else
+        {
+            Assert.Empty(settings.Repositories);
+        }
+    }
+
+    [Theory]
+    [InlineData("v0.1.1")]
+    [InlineData("v0.1.2")]
+    [InlineData("v0.1.3")]
+    public void SaveAfterLoad_SettingsFileOfReleasedVersion_KeepsValues(string version)
+    {
+        var path = CopyGolden(version);
+        var store = CreateStore(path);
+
+        store.Save(store.Load());
+        var reloaded = CreateStore(path).Load();
+
+        Assert.Equal("Dark", reloaded.Ui.Theme);
+        Assert.Equal([@"C:\repos\первый", "/home/user/second"], reloaded.OpenRepositories);
+        Assert.Equal(25, reloaded.Worktree.ActiveThresholdMinutes);
+        Assert.Contains("\"general\"", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Load_SectionsSetToNull_UsesDefaults()
+    {
+        var path = WriteSettings("""
+            {
+              "openRepositories": null,
+              "recentRepositories": null,
+              "general": null,
+              "window": null,
+              "layout": null,
+              "sidebar": null,
+              "ui": null,
+              "fetch": null,
+              "pull": null,
+              "push": null,
+              "worktree": null,
+              "repositories": null
+            }
+            """);
+
+        var settings = CreateStore(path).Load();
+
+        Assert.Empty(settings.OpenRepositories);
+        Assert.Empty(settings.RecentRepositories);
+        Assert.Equal("code", settings.General.EditorCommand);
+        Assert.Equal("System", settings.Ui.Theme);
+        Assert.Equal("Inline", settings.Ui.DiffViewMode);
+        Assert.Equal("Bottom", settings.Layout.Mode);
+        Assert.Equal(120, settings.Layout.HistoryColumns.Graph);
+        Assert.True(settings.Sidebar.Sections.WorkingCopy);
+        Assert.Equal("origin", settings.Pull.Remote);
+        Assert.Equal(".worktrees/{branch}", settings.Worktree.PathTemplate);
+        Assert.Empty(settings.Repositories);
+    }
+
+    [Fact]
+    public void Load_NestedSectionsAndStringsSetToNull_UsesDefaults()
+    {
+        var path = WriteSettings("""
+            {
+              "general": { "gitPath": null, "editorCommand": null, "terminalCommand": null },
+              "layout": { "historyColumns": null },
+              "sidebar": { "sections": null },
+              "ui": { "theme": null, "accent": null, "uiFontFamily": null, "diffFontFamily": null, "diffViewMode": null },
+              "worktree": { "pathTemplate": null }
+            }
+            """);
+
+        var settings = CreateStore(path).Load();
+
+        Assert.Equal(string.Empty, settings.General.GitPath);
+        Assert.Equal("code", settings.General.EditorCommand);
+        Assert.Equal(string.Empty, settings.General.TerminalCommand);
+        Assert.Equal(120, settings.Layout.HistoryColumns.Graph);
+        Assert.True(settings.Sidebar.Sections.Branches);
+        Assert.Equal("System", settings.Ui.Theme);
+        Assert.Equal("System", settings.Ui.Accent);
+        Assert.Equal(string.Empty, settings.Ui.UiFontFamily);
+        Assert.Equal("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono", settings.Ui.DiffFontFamily);
+        Assert.Equal("Inline", settings.Ui.DiffViewMode);
+        Assert.Equal(".worktrees/{branch}", settings.Worktree.PathTemplate);
+    }
+
+    [Fact]
+    public void Load_FileWithNullLiteral_BacksUpFileAndReturnsDefaults()
+    {
+        var path = WriteSettings("null");
+
+        var settings = CreateStore(path).Load();
+
+        Assert.Empty(settings.OpenRepositories);
+        Assert.Equal("code", settings.General.EditorCommand);
+        Assert.False(File.Exists(path));
+        Assert.True(File.Exists(path + ".bak"));
+    }
+
+    private string CopyGolden(string version)
+    {
+        var source = Path.Combine(AppContext.BaseDirectory, "Infra", "TestData", $"settings-{version}.json");
+        var target = Path.Combine(_tempDirectory, $"settings-{version}.json");
+        File.Copy(source, target);
+        return target;
+    }
+
+    private string WriteSettings(string json)
+    {
+        var path = Path.Combine(_tempDirectory, "settings.json");
+        File.WriteAllText(path, json);
+        return path;
+    }
+
+    private static SettingsStore CreateStore(string path) => new(path);
+}

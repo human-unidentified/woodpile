@@ -122,7 +122,6 @@ public sealed class PatchBuilderTests
     public async Task CrlfFile_StageHunk_StagesOnlyThatHunk()
     {
         using var repo = new TempRepo();
-        repo.Run("config", "--local", "core.autocrlf", "false");
         var baseText = string.Concat(Enumerable.Range(1, 30).Select(i => $"line {i}\r\n"));
         repo.WriteFile("file.txt", baseText);
         repo.Commit("Base");
@@ -149,7 +148,6 @@ public sealed class PatchBuilderTests
     public async Task CrlfFile_StageLine_StagesOnlySelectedLine()
     {
         using var repo = new TempRepo();
-        repo.Run("config", "--local", "core.autocrlf", "false");
         repo.WriteFile("file.txt", "a\r\nb\r\n");
         repo.Commit("Base");
         repo.WriteFile("file.txt", "a\r\nb\r\nnew1\r\nnew2\r\nnew3\r\n");
@@ -180,7 +178,6 @@ public sealed class PatchBuilderTests
     public async Task SuppressBlankEmpty_StagesHunkWithBlankContextLine()
     {
         using var repo = new TempRepo();
-        repo.Run("config", "--local", "core.autocrlf", "false");
         repo.Run("config", "--local", "diff.suppressBlankEmpty", "true");
         repo.WriteFile("file.txt", "a\n\nb\n");
         repo.Commit("Base");
