@@ -21,6 +21,8 @@ param(
 # start runs a temporary portable copy; click, key, and shot target a running process by -ProcessId.
 # By default they use the top-most window of the process. -Title <text> picks the first window whose title contains the text.
 # -Main picks the main window (title ends with '- Woodpile', else the largest window), even if a tooltip or dialog is on top.
+# resize W H sets the outer window size in screen pixels (DIP x scale, for example x1.5 at 150 %) with SetWindowPos and SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE: no mouse, no focus change.
+# Windows clamps the size to the minimum (WM_GETMINMAXINFO), so 'resize 1 1' gives the minimum size. list prints the window sizes.
 
 $ErrorActionPreference = 'Stop'
 
@@ -119,8 +121,8 @@ if ($Action -eq 'stop') {
     return
 }
 
-if ($Action -notin @('list', 'click', 'key', 'shot')) {
-    throw "Unknown action '$Action'. Use start, stop, list, click X Y, key VK, or shot Out."
+if ($Action -notin @('list', 'click', 'key', 'shot', 'resize')) {
+    throw "Unknown action '$Action'. Use start, stop, list, click X Y, key VK, shot Out, or resize W H."
 }
 if ($ProcessId -le 0) {
     throw 'ProcessId is required: pass -ProcessId <pid> printed by start.'
@@ -149,6 +151,7 @@ public static class W2 {
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
   public static List<IntPtr> Windows(uint pid) {
     var list = new List<IntPtr>();
     EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h)) list.Add(h); return true; }, IntPtr.Zero);
@@ -212,6 +215,22 @@ switch ($Action) {
             $r = Get-WindowRect $w
             "$w '$([W2]::Title($w))' $($r.R - $r.L)x$($r.B - $r.T)"
         }
+    }
+    'resize' {
+        $newWidth = ConvertTo-Integer -Text $Arg1 -Name 'Width'
+        $newHeight = ConvertTo-Integer -Text $Arg2 -Name 'Height'
+        if ($newWidth -le 0 -or $newHeight -le 0) {
+            throw 'resize needs a positive width and height in pixels.'
+        }
+
+        # SWP_NOSIZE is not set. SWP_NOMOVE 0x2, SWP_NOZORDER 0x4, SWP_NOACTIVATE 0x10.
+        if (-not [W2]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, $newWidth, $newHeight, 0x16)) {
+            throw "SetWindowPos failed for window $h."
+        }
+
+        Start-Sleep -Milliseconds 200
+        $r = Get-WindowRect $h
+        "resized '$([W2]::Title($h))' to $($r.R - $r.L)x$($r.B - $r.T)"
     }
     'click' {
         $x = ConvertTo-Integer -Text $Arg1 -Name 'X'
