@@ -2097,19 +2097,25 @@
                                 <ColumnDefinition Width="*" MinWidth="280" />
                             </Grid.ColumnDefinitions>
                             <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,*,Auto">
-                                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="10,8,10,4">
-                                    <TextBlock Text="{Binding ActiveTab.StagedHeader}"
-                                               Classes="sh"
-                                               VerticalAlignment="Center" />
-                                    <Button Grid.Column="1"
-                                            Classes="flat"
-                                            Content="Unstage all"
-                                            Click="OnUnstageAllClick"
-                                            IsEnabled="{Binding ActiveTab.HasStagedChanges}"
-                                            Padding="2,8"
-                                            FontSize="{DynamicResource UiFont12}"
-                                            ToolTip.Tip="Unstage all staged changes" />
-                                </Grid>
+                                <Border Grid.Row="0"
+                                        MinHeight="44"
+                                        Padding="10,0"
+                                        BorderBrush="{DynamicResource WpBorderBrush}"
+                                        BorderThickness="0,0,0,1">
+                                    <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding ActiveTab.StagedHeader}"
+                                                   Classes="sh"
+                                                   VerticalAlignment="Center" />
+                                        <Button Grid.Column="1"
+                                                Classes="flat"
+                                                Content="Unstage all"
+                                                Click="OnUnstageAllClick"
+                                                IsEnabled="{Binding ActiveTab.HasStagedChanges}"
+                                                Padding="2,8"
+                                                FontSize="{DynamicResource UiFont12}"
+                                                ToolTip.Tip="Unstage all staged changes" />
+                                    </Grid>
+                                </Border>
                                 <ScrollViewer Grid.Row="1"
                                               VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled">
@@ -2149,6 +2155,17 @@
                                         </ListBox.ItemTemplate>
                                     </ListBox>
                                 </ScrollViewer>
+                                <TextBlock Grid.Row="1"
+                                           Text="No staged files. Select files below and press Space or Stage all."
+                                           Classes="muted"
+                                           FontSize="{DynamicResource UiFont12}"
+                                           Margin="16,0"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           TextAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           IsHitTestVisible="False"
+                                           IsVisible="{Binding !ActiveTab.HasStagedChanges}" />
                                 <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="10,12,10,4">
                                     <TextBlock Text="{Binding ActiveTab.UnstagedHeader}"
                                                Classes="sh"
@@ -2201,6 +2218,17 @@
                                         </ListBox.ItemTemplate>
                                     </ListBox>
                                 </ScrollViewer>
+                                <TextBlock Grid.Row="3"
+                                           Text="No unstaged changes."
+                                           Classes="muted"
+                                           FontSize="{DynamicResource UiFont12}"
+                                           Margin="16,0"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           TextAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           IsHitTestVisible="False"
+                                           IsVisible="{Binding !ActiveTab.HasUnstagedChanges}" />
                                 <Border Grid.Row="4"
                                         Background="{DynamicResource WpPaneBrush}"
                                         BorderBrush="{DynamicResource WpBorderBrush}"
@@ -2249,15 +2277,21 @@
                                     </Grid>
                                 </Border>
                             </Grid>
+                            <Border Grid.Column="0"
+                                    BorderBrush="{DynamicResource WpBorderBrush}"
+                                    BorderThickness="0,0,1,0"
+                                    IsHitTestVisible="False" />
                             <GridSplitter Focusable="False" Grid.Column="1" Width="6" ResizeDirection="Columns" Background="Transparent" />
                             <Grid Grid.Column="2">
                                 <Grid RowDefinitions="Auto,Auto,*"
                                       IsVisible="{Binding ActiveTab.HasSelectedChange}">
                                     <Border Grid.Row="0"
-                                            Padding="12,6"
+                                            MinHeight="44"
+                                            Padding="12,0"
+                                            Background="{DynamicResource WpPaneBrush}"
                                             BorderBrush="{DynamicResource WpBorderBrush}"
                                             BorderThickness="0,0,0,1">
-                                        <Grid ColumnDefinitions="*,Auto">
+                                        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
                                             <TextBlock Grid.Column="0"
                                                        Text="{Binding ActiveTab.ChangesDiffHeader}"
                                                        Classes="mono muted"

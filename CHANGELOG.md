@@ -13,6 +13,7 @@
 - The Push dialog now shows the branch and the commit count on top, Remote and Remote branch side by side with the URL below, and a warning banner with a red `Force push` button that confirms before using `--force-with-lease`. The window title is `Push`.
 - The remaining dialogs now use the shared frame and sizes: forms with footer validation, a commit subject counter, grouped keyboard shortcuts with keycaps, a compact font picker, and a worktree dialog with a New branch / Existing branch switch and an agent labels box.
 - Dialog forms now put the label above each field, use 24 px margins, one 14 px text size, 32 px buttons with a hover state, and one shared check box layout with the box centered on its label. A text field is selected on open only when you rename. The red `Force push` button in the dark theme now has dark text.
+- The Changes screen now has a line between the file lists and the diff, a header line and background for the diff, and a hint in an empty Staged or Unstaged list.
 
 ### Added
 - Help → About Woodpile shows the app version, Git version, and repository link, with a `Copy` button for a one-line version string.
