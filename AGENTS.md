@@ -7,10 +7,24 @@
 ## Build and verify
 
 - `dotnet build Woodpile.sln` — must be warning-free (`TreatWarningsAsErrors` is on).
-- `dotnet test Woodpile.sln` — must pass.
+- `dotnet test Woodpile.sln` — must pass. Run it before you push.
 - `.\build.cmd` — Native AOT publish for `win-x64` into `output\win-x64\` (no trim/AOT warnings). `.\build.cmd win-arm64` needs the C++ ARM64 build tools.
 - `dotnet run --project src/Woodpile.App` — run the app.
 - Releases, version bumps, and tags are created by the user only, following `docs/release.md`. Do not tag or publish on your own.
+
+Test commands:
+
+| What | Command | Time |
+|---|---|---|
+| Fast tests, no `git` started | `dotnet test tests/Woodpile.Tests --filter "Category!=Integration"` | about 2-5 s |
+| Tests of one area | `dotnet test tests/Woodpile.Tests --filter "FullyQualifiedName~Woodpile.Tests.Git.Ops.Rewrite"` | 10-20 s |
+| All tests, before you push | `dotnet test Woodpile.sln` | about 35-50 s |
+
+When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
+
+- Run it once before you push if the pull request changes `src/Woodpile.App/` (`.cs` or `.axaml`), any `.csproj`, `Directory.Build.props`, package versions, a `JsonSerializerContext`, `Program.cs` or `CliMode.cs`.
+- Do not run it if the pull request changes only tests, docs, `tools/`, `.github/`, `src/Woodpile.Platform` or `src/Woodpile.Git`. The analyzers check those projects in `dotnet build`, and CI does the final check.
+- Between edits inside a task, run `dotnet build`, not the AOT publish.
 
 ## Git workflow
 
@@ -33,9 +47,16 @@
 
 ## Layout
 
-- `src/Woodpile.Platform/` — net10.0 library. It has no git code and no UI: process runner, settings, paths, logging, `IPlatformShell`. It has no project reference.
-- `src/Woodpile.Git/` — net10.0 library with no UI: git runner (`Running/`), parsers, models, graph, operations, search, blame. It references `Platform`.
-- `src/Woodpile.App/` — Avalonia app (exe: `Woodpile.exe`): Views, ViewModels, Controls, Themes. It references `Git` and `Platform`.
+- `src/Woodpile.Platform/` — net10.0 library. It has no git code and no UI: process runner, settings, paths, logging, `IPlatformShell`. It has no project reference. Tests: `--filter "FullyQualifiedName~Woodpile.Tests.Platform"`.
+- `src/Woodpile.Git/` — net10.0 library with no UI. It references `Platform`. Folders and their tests (`--filter "FullyQualifiedName~<namespace>"`):
+  - `Running/` — `GitRunner`, `GitLocator`, options, results, command log text. Tests: `Woodpile.Tests.Git.Running`.
+  - `Model/` — records for commits, refs, changes, blame. Tests: `Woodpile.Tests.Git.Model`.
+  - `Parsing/` — read git output and parse it. Tests: `Woodpile.Tests.Git.Parsing`.
+  - `Graph/` — commit graph layout. Tests: `Woodpile.Tests.Git.Graph`.
+  - `Search/` — path index and search. Tests: `Woodpile.Tests.Git.Search`.
+  - `Ops/` — high-level operations (commit, merge, rewrite, remote, worktree, blame). Tests: `Woodpile.Tests.Git.Ops`.
+  - `Blame/` — blame cache, navigation and targets. Tests: `Woodpile.Tests.Git.Blame`.
+- `src/Woodpile.App/` — Avalonia app (exe: `Woodpile.exe`): Views, ViewModels, Controls, Themes. It references `Git` and `Platform`. Tests: `Woodpile.Tests.App`.
 - `tests/Woodpile.Tests/` — xUnit tests. Folders: `Platform/`, `Git/<same folder as in Woodpile.Git>`, `App/`, `Fixtures/`.
 - `docs/` — project documentation.
 - Dependency rule: `App` → `Git` → `Platform`. `Platform` never references `Git`.
@@ -94,6 +115,7 @@
 
 ## Tests
 
+- A test that starts `git` or `Woodpile.exe` has `[Trait("Category", "Integration")]` on its class. `IntegrationTraitTests` checks this. A class that mixes string tests and git tests is split into `<Name>Tests` and `<Name>GitTests`.
 - Parsers: a test for every format with a sample git output, including empty output, paths with spaces and Cyrillic, renames.
 - Integration: `TempRepo` fixture creates a repository in a temp folder, makes commits through `GitRunner`, removes the folder on `Dispose`.
 - UI is not covered by automated tests. Every pull request that changes a view has screenshots in light and dark theme, made with `tools/ui-shot.ps1` on the demo repository (see `docs/contributing.md`). "Manual check was not performed" is not an accepted result.

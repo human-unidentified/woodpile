@@ -16,14 +16,22 @@ Use lower case with words joined by `-`.
 
 ## 2. Work, verify, commit
 
+While you work, use the fast loop. It builds the solution and runs the tests that do not start `git`:
+
 ```powershell
 dotnet build Woodpile.sln
+dotnet test tests/Woodpile.Tests --filter "Category!=Integration"
+```
+
+To test one area, filter by namespace, for example `--filter "FullyQualifiedName~Woodpile.Tests.Git.Ops.Rewrite"`. Before you push, run all tests and commit:
+
+```powershell
 dotnet test Woodpile.sln
 git add -A
 git commit -m "fix: show one empty state on a clean Changes screen"
 ```
 
-Before you push, the build must have no warnings and all tests must pass.
+Before you push, the build must have no warnings and all tests must pass. Run `.\build.cmd` once if the change touches the App, a project file or a package version (see `AGENTS.md`).
 Write commit messages as Conventional Commits in English, imperative mood, at most 72 characters, with no period.
 Put the task ID in the commit body: `Task: M11-04`.
 
@@ -50,7 +58,7 @@ Before a squash, write the commit body. List the main changes. Give each `fix:` 
 gh pr merge --squash --subject "test: clean up the test suite" --body-file squash-body.md
 ```
 Write the pull request title and every commit message as a Conventional Commit.
-Wait for the `build-windows` check to pass; the branch is deleted after merge.
+Wait for the `build-windows` and `test-windows` checks to pass; the branch is deleted after merge.
 Without `gh`, `git push` prints a link to open the pull request in a browser.
 
 ## 4. Return to `main`
