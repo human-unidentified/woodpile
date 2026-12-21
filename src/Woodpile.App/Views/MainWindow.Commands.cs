@@ -235,10 +235,11 @@ public sealed partial class MainWindow
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
+                var operation = tab.SkipOperationName;
                 var confirm = await new ConfirmDialog(
-                    "Skip revert",
-                    "Skip this revert?",
-                    "The revert is dropped. Resolved conflicts and staged changes of this operation are lost.",
+                    $"Skip {operation}",
+                    $"Skip this {operation}?",
+                    $"The {operation} is dropped. Resolved conflicts and staged changes of this operation are lost.",
                     "Skip",
                     dangerous: true).ShowDialog<bool>(this);
                 if (!confirm)
@@ -248,7 +249,7 @@ public sealed partial class MainWindow
 
                 await RunProgressCommandAsync(tab, "Skip", (output, token) => tab.SkipOperationAsync(output, token));
             }
-        }, "Skip revert");
+        }, "Skip operation");
     }
 
     private async void OnOperationContinueClick(object? sender, RoutedEventArgs e)

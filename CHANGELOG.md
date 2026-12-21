@@ -13,6 +13,7 @@
 - Blame shows who changed each line of a file: short SHA, author and relative date per group of lines, an age strip, and the commit message in a tooltip. Open it with `Ctrl+Shift+A` or the `Blame` item in the Changes, commit file and file history views. `[` opens the previous revision of a line, `Alt+Left` and `Alt+Right` go back and forward, `Ctrl+G` goes to a line and `Ctrl+F` searches the file.
 
 ### Fixed
+- An empty cherry-pick after you resolve conflicts with `Ours` shows a clear message, and the operation banner has a `Skip` button that drops the cherry-pick, as for a revert.
 - In Settings, the navigation column grows with the interface font, so `Open settings file` is not cut at font size 16.
 - With the command log open, the main window grows so that the history and the details keep their minimum height. The log is at least 96 pixels and at most 40 percent of the window high.
 - The column titles of the History list line up with the text of the cells.
