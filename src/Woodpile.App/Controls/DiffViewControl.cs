@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Woodpile.App.ViewModels;
@@ -31,13 +32,26 @@ public sealed class DiffViewControl : Decorator
     public static readonly StyledProperty<bool> ShowHunkButtonsProperty =
         AvaloniaProperty.Register<DiffViewControl, bool>(nameof(ShowHunkButtons));
 
+    public static readonly DirectProperty<DiffViewControl, IReadOnlyList<int>> SelectedLineIndexesProperty =
+        AvaloniaProperty.RegisterDirect<DiffViewControl, IReadOnlyList<int>>(
+            nameof(SelectedLineIndexes),
+            control => control.SelectedLineIndexes);
+
     private readonly DiffCanvas _canvas;
+    private IReadOnlyList<int> _selectedLineIndexes = [];
 
     public DiffViewControl()
     {
         _canvas = new DiffCanvas();
         _canvas.StageHunkRequested += (_, hunk) => StageHunkRequested?.Invoke(this, hunk);
         _canvas.DiscardHunkRequested += (_, hunk) => DiscardHunkRequested?.Invoke(this, hunk);
+        _canvas.SelectionChanged += (_, _) =>
+        {
+            var previous = _selectedLineIndexes;
+            _selectedLineIndexes = _canvas.SelectedLineIndexes;
+            RaisePropertyChanged(SelectedLineIndexesProperty, previous, _selectedLineIndexes);
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
+        };
         var scrollViewer = new ScrollViewer
         {
             Content = _canvas,
@@ -86,9 +100,15 @@ public sealed class DiffViewControl : Decorator
         set => SetValue(ShowHunkButtonsProperty, value);
     }
 
+    public IReadOnlyList<int> SelectedLineIndexes => _selectedLineIndexes;
+
     public event EventHandler<HunkItem>? StageHunkRequested;
 
     public event EventHandler<HunkItem>? DiscardHunkRequested;
+
+    public event EventHandler? SelectionChanged;
+
+    public void ClearSelection() => _canvas.ClearSelection();
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -123,6 +143,9 @@ public sealed class DiffViewControl : Decorator
         private readonly Dictionary<int, CachedLineTexts> _textCache = new();
         private readonly Dictionary<int, CachedSideBySideTexts> _sideCache = new();
         private readonly List<HunkHitTarget> _hunkHitTargets = [];
+        private readonly DiffSelection _selection = new();
+        private IReadOnlyList<int> _selectedIndexes = [];
+        private bool _dragging;
         private IReadOnlyList<DiffLine> _lines = [];
         private IReadOnlyList<SideBySideRow> _rows = [];
         private IReadOnlyList<HunkItem> _hunks = [];
@@ -135,6 +158,7 @@ public sealed class DiffViewControl : Decorator
         private IBrush _addedBackground = Brushes.Transparent;
         private IBrush _removedBackground = Brushes.Transparent;
         private IBrush _hunkBackground = Brushes.Transparent;
+        private IBrush _selectionBackground = Brushes.Transparent;
         private IBrush _paneBackground = Brushes.Transparent;
         private IBrush _borderBrush = Brushes.Gray;
         private IBrush _buttonBackground = Brushes.Transparent;
@@ -151,13 +175,27 @@ public sealed class DiffViewControl : Decorator
 
         public DiffCanvas()
         {
+            Focusable = true;
             ActualThemeVariantChanged += (_, _) => InvalidateVisual();
             PointerPressed += OnPointerPressed;
+            PointerMoved += OnPointerMoved;
+            PointerReleased += OnPointerReleased;
+            PointerCaptureLost += (_, _) => _dragging = false;
         }
 
         public event EventHandler<HunkItem>? StageHunkRequested;
 
         public event EventHandler<HunkItem>? DiscardHunkRequested;
+
+        public event EventHandler? SelectionChanged;
+
+        public IReadOnlyList<int> SelectedLineIndexes => _selectedIndexes;
+
+        public void ClearSelection()
+        {
+            _selection.Clear();
+            NotifySelectionChanged();
+        }
 
         public IReadOnlyList<HunkItem> Hunks
         {
@@ -191,6 +229,8 @@ public sealed class DiffViewControl : Decorator
             {
                 _lines = value;
                 _rows = SideBySideBuilder.Build(value);
+                _selection.Clear();
+                NotifySelectionChanged();
                 _textCache.Clear();
                 _sideCache.Clear();
                 InvalidateMeasure();
@@ -209,6 +249,12 @@ public sealed class DiffViewControl : Decorator
                 }
 
                 _mode = value;
+                if (_mode != DiffViewMode.Inline)
+                {
+                    _selection.Clear();
+                    NotifySelectionChanged();
+                }
+
                 _textCache.Clear();
                 _sideCache.Clear();
                 InvalidateMeasure();
@@ -287,6 +333,7 @@ public sealed class DiffViewControl : Decorator
             var addedBackground = _addedBackground;
             var removedBackground = _removedBackground;
             var hunkBackground = _hunkBackground;
+            var selectionBackground = _selectionBackground;
             var buttonBackground = _buttonBackground;
             var borderBrush = _borderBrush;
             var buttonPen = new Pen(borderBrush, 1);
@@ -321,6 +368,11 @@ public sealed class DiffViewControl : Decorator
                 else if (line.Kind is DiffLineKind.HunkHeader or DiffLineKind.FileHeader)
                 {
                     context.DrawRectangle(hunkBackground, null, new Rect(0, y, width, _rowHeight));
+                }
+
+                if (_selection.Contains(i))
+                {
+                    context.DrawRectangle(selectionBackground, null, new Rect(0, y, width, _rowHeight));
                 }
 
                 if (!_textCache.TryGetValue(i, out var texts))
@@ -410,32 +462,287 @@ public sealed class DiffViewControl : Decorator
 
         private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
         {
-            if (!_showHunkButtons
-                || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
-                || _mode != DiffViewMode.Inline)
+            if (_mode != DiffViewMode.Inline || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             {
                 return;
             }
 
             var point = e.GetPosition(this);
-            foreach (var target in _hunkHitTargets)
+            if (_showHunkButtons)
             {
-                if (!target.Rect.Contains(point))
+                foreach (var target in _hunkHitTargets)
                 {
-                    continue;
+                    if (!target.Rect.Contains(point))
+                    {
+                        continue;
+                    }
+
+                    e.Handled = true;
+                    if (target.IsDiscard)
+                    {
+                        DiscardHunkRequested?.Invoke(this, target.Hunk);
+                    }
+                    else
+                    {
+                        StageHunkRequested?.Invoke(this, target.Hunk);
+                    }
+
+                    return;
+                }
+            }
+
+            var index = RowIndexAt(point.Y);
+            if (index < 0)
+            {
+                return;
+            }
+
+            Focus();
+            if (e.KeyModifiers.HasFlag(Shortcuts.PlatformModifier))
+            {
+                _selection.Toggle(index);
+            }
+            else if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            {
+                var anchor = _selection.Anchor >= 0 ? _selection.Anchor : index;
+                _selection.SetRange(anchor, index);
+            }
+            else
+            {
+                _selection.SetSingle(index);
+            }
+
+            _dragging = true;
+            e.Pointer.Capture(this);
+            e.Handled = true;
+            NotifySelectionChanged();
+        }
+
+        private void OnPointerMoved(object? sender, PointerEventArgs e)
+        {
+            if (!_dragging || _mode != DiffViewMode.Inline)
+            {
+                return;
+            }
+
+            var target = DragTargetIndex(e.GetPosition(this).Y);
+            if (target < 0)
+            {
+                return;
+            }
+
+            var anchor = _selection.Anchor >= 0 ? _selection.Anchor : target;
+            _selection.SetRange(anchor, target);
+            NotifySelectionChanged();
+            e.Handled = true;
+        }
+
+        private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
+        {
+            if (!_dragging)
+            {
+                return;
+            }
+
+            _dragging = false;
+            e.Pointer.Capture(null);
+            e.Handled = true;
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.Handled || _mode != DiffViewMode.Inline || _lines.Count == 0)
+            {
+                return;
+            }
+
+            var modifiers = e.KeyModifiers;
+            var platform = Shortcuts.PlatformModifier;
+            if (modifiers == platform && e.Key == Key.A)
+            {
+                _selection.SelectAll(_lines.Count);
+                NotifySelectionChanged();
+                e.Handled = true;
+                return;
+            }
+
+            if (modifiers == platform && e.Key == Key.C)
+            {
+                if (_selection.Count == 0)
+                {
+                    return;
                 }
 
                 e.Handled = true;
-                if (target.IsDiscard)
+                _ = CopySelectionAsync();
+                return;
+            }
+
+            if (modifiers == KeyModifiers.None && e.Key == Key.Escape)
+            {
+                if (_selection.Count == 0)
                 {
-                    DiscardHunkRequested?.Invoke(this, target.Hunk);
-                }
-                else
-                {
-                    StageHunkRequested?.Invoke(this, target.Hunk);
+                    return;
                 }
 
+                _selection.Clear();
+                NotifySelectionChanged();
+                e.Handled = true;
                 return;
+            }
+
+            if (modifiers is KeyModifiers.None or KeyModifiers.Shift && e.Key is Key.Up or Key.Down)
+            {
+                MoveCaret(e.Key == Key.Down ? 1 : -1, modifiers == KeyModifiers.Shift);
+                e.Handled = true;
+            }
+        }
+
+        private void MoveCaret(int delta, bool extend)
+        {
+            var count = _lines.Count;
+            if (count == 0)
+            {
+                return;
+            }
+
+            var current = _selection.Caret;
+            var target = current < 0
+                ? (delta > 0 ? 0 : count - 1)
+                : Math.Clamp(current + delta, 0, count - 1);
+            if (extend)
+            {
+                var anchor = _selection.Anchor >= 0
+                    ? _selection.Anchor
+                    : current >= 0 ? current : target;
+                _selection.SetRange(anchor, target);
+            }
+            else
+            {
+                _selection.SetSingle(target);
+            }
+
+            NotifySelectionChanged();
+            ScrollIndexIntoView(target);
+        }
+
+        private void ScrollIndexIntoView(int index)
+        {
+            if (_scrollViewer is null || index < 0)
+            {
+                return;
+            }
+
+            var viewport = _scrollViewer.Viewport.Height;
+            if (viewport <= 0)
+            {
+                return;
+            }
+
+            var top = index * _rowHeight;
+            var bottom = top + _rowHeight;
+            var offset = _scrollViewer.Offset;
+            var y = offset.Y;
+            if (top < y)
+            {
+                y = top;
+            }
+            else if (bottom > y + viewport)
+            {
+                y = bottom - viewport;
+            }
+            else
+            {
+                return;
+            }
+
+            var max = Math.Max(0, _scrollViewer.Extent.Height - viewport);
+            _scrollViewer.Offset = new Vector(offset.X, Math.Clamp(y, 0, max));
+        }
+
+        private int RowIndexAt(double y)
+        {
+            if (_rowHeight <= 0)
+            {
+                return -1;
+            }
+
+            var index = (int)Math.Floor(y / _rowHeight);
+            return index >= 0 && index < _lines.Count ? index : -1;
+        }
+
+        private int DragTargetIndex(double y)
+        {
+            var count = _lines.Count;
+            if (count == 0)
+            {
+                return -1;
+            }
+
+            var viewport = ViewportHeight();
+            if (_scrollViewer is not null && viewport > 0)
+            {
+                var offset = _scrollViewer.Offset.Y;
+                if (y < offset)
+                {
+                    ScrollBy(-_rowHeight);
+                    return Math.Clamp((int)Math.Floor(_scrollViewer.Offset.Y / _rowHeight), 0, count - 1);
+                }
+
+                if (y >= offset + viewport)
+                {
+                    ScrollBy(_rowHeight);
+                    return Math.Clamp(
+                        (int)Math.Ceiling((_scrollViewer.Offset.Y + viewport) / _rowHeight) - 1,
+                        0,
+                        count - 1);
+                }
+            }
+
+            return Math.Clamp((int)Math.Floor(y / _rowHeight), 0, count - 1);
+        }
+
+        private void ScrollBy(double delta)
+        {
+            if (_scrollViewer is null)
+            {
+                return;
+            }
+
+            var offset = _scrollViewer.Offset;
+            var max = Math.Max(0, _scrollViewer.Extent.Height - _scrollViewer.Viewport.Height);
+            _scrollViewer.Offset = new Vector(offset.X, Math.Clamp(offset.Y + delta, 0, max));
+        }
+
+        private void NotifySelectionChanged()
+        {
+            var indexes = _selection.Indexes;
+            if (_selectedIndexes.SequenceEqual(indexes))
+            {
+                return;
+            }
+
+            _selectedIndexes = indexes;
+            InvalidateVisual();
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private async Task CopySelectionAsync()
+        {
+            var text = DiffSelection.BuildCopyText(_lines, _selection.Indexes);
+            if (text.Length == 0 || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+            {
+                return;
+            }
+
+            try
+            {
+                await clipboard.SetTextAsync(text);
+            }
+            catch (Exception exception) when (exception is InvalidOperationException
+                or System.Runtime.InteropServices.COMException)
+            {
             }
         }
 
@@ -621,6 +928,7 @@ public sealed class DiffViewControl : Decorator
             _addedBackground = FindBrush("WpAddBgBrush", Brushes.Transparent);
             _removedBackground = FindBrush("WpDelBgBrush", Brushes.Transparent);
             _hunkBackground = FindBrush("WpHunkBrush", Brushes.Transparent);
+            _selectionBackground = FindBrush("WpSelectionBrush", Brushes.Transparent);
             _paneBackground = FindBrush("WpPaneBrush", Brushes.Transparent);
             _borderBrush = FindBrush("WpBorderBrush", Brushes.Gray);
             _buttonBackground = FindBrush("WpCardBrush", Brushes.White);
