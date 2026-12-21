@@ -309,17 +309,18 @@ public sealed class SettingsStoreTests : IDisposable
     [Fact]
     public void AppPaths_PortableFlag_PlacesSettingsInDataFolder()
     {
+        var appDirectory = Path.Combine(Path.GetTempPath(), "woodpile-app");
         var paths = AppPaths.Create(
-            @"C:\app",
+            appDirectory,
             _ => null,
             isWindows: true,
             isLinux: false,
             isMacOS: false,
-            fileExists: path => path == @"C:\app\portable.flag");
+            fileExists: path => path == Path.Combine(appDirectory, "portable.flag"));
 
         Assert.True(paths.IsPortable);
-        Assert.Equal(Path.Combine(@"C:\app", "data", "settings.json"), paths.SettingsPath);
-        Assert.Equal(Path.Combine(@"C:\app", "data", "logs"), paths.LogsDirectory);
+        Assert.Equal(Path.Combine(appDirectory, "data", "settings.json"), paths.SettingsPath);
+        Assert.Equal(Path.Combine(appDirectory, "data", "logs"), paths.LogsDirectory);
     }
 
     [Fact]
