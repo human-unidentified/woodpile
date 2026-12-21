@@ -3,6 +3,7 @@ using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Ops;
 
+[Trait("Category", "Integration")]
 public sealed class RepoWatcherTests
 {
     // Longer than the 300 ms debounce of RepoWatcher, so events from the setup are gone.

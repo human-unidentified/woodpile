@@ -7,6 +7,7 @@ using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Parsing;
 
+[Trait("Category", "Integration")]
 public sealed class LogOutputArgsTests
 {
     private const string CyrillicPath = "файл.txt";
