@@ -1,7 +1,5 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using System.Text;
 using Woodpile.Core.Infra;
 
 namespace Woodpile.Core.Git;
@@ -10,6 +8,7 @@ public sealed class GitRunner
 {
     private readonly string _executablePath;
     private readonly IGitLog? _log;
+    private readonly ProcessRunner _processRunner = new();
 
     public GitRunner(string executablePath, IGitLog? log = null)
     {
@@ -33,70 +32,13 @@ public sealed class GitRunner
     {
         options ??= GitOptions.Default;
         var fullArguments = BuildArguments(arguments);
-        var psi = CreateStartInfo(repoPath, fullArguments, options, redirectStandardInput: options.StandardInput is not null);
-
-        using var process = new Process { StartInfo = psi };
+        var request = CreateRequest(repoPath, fullArguments, options);
         var watch = Stopwatch.StartNew();
 
-        if (!process.Start())
-        {
-            throw new InvalidOperationException($"Failed to start git at '{_executablePath}'.");
-        }
-
-        TryApplyPriority(process, options);
-        using var cancellationRegistration = cancellationToken.Register(() => process.TryKill());
-
+        ProcessResult result;
         try
         {
-            var stdoutTask = onOutput is null
-                ? process.StandardOutput.ReadToEndAsync(cancellationToken)
-                : ReadWithOutputAsync(process.StandardOutput, onOutput, cancellationToken);
-            var stderrTask = onOutput is null
-                ? process.StandardError.ReadToEndAsync(cancellationToken)
-                : ReadWithOutputAsync(process.StandardError, onOutput, cancellationToken);
-
-            if (options.StandardInput is not null)
-            {
-                try
-                {
-                    await process.StandardInput.WriteAsync(options.StandardInput.AsMemory(), cancellationToken).ConfigureAwait(false);
-                    await process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
-                }
-                catch (IOException)
-                {
-                    // The process exited before consuming all input; its exit code and stderr describe the failure.
-                }
-                finally
-                {
-                    try
-                    {
-                        process.StandardInput.Close();
-                    }
-                    catch (IOException)
-                    {
-                    }
-                }
-            }
-
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-            var stdout = await stdoutTask.ConfigureAwait(false);
-            var stderr = await stderrTask.ConfigureAwait(false);
-            watch.Stop();
-
-            _log?.Log(new GitLogEntry(
-                _executablePath,
-                fullArguments,
-                repoPath,
-                watch.Elapsed,
-                process.ExitCode,
-                process.ExitCode == 0 ? null : stderr));
-
-            if (process.ExitCode != 0 && options.ThrowOnError)
-            {
-                throw new GitException(_executablePath, fullArguments, repoPath, process.ExitCode, stderr);
-            }
-
-            return new GitResult(stdout, stderr, process.ExitCode);
+            result = await _processRunner.RunAsync(request, onOutput, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -104,6 +46,21 @@ public sealed class GitRunner
             _log?.Log(new GitLogEntry(_executablePath, fullArguments, repoPath, watch.Elapsed, null, "Cancelled"));
             throw;
         }
+
+        _log?.Log(new GitLogEntry(
+            _executablePath,
+            fullArguments,
+            repoPath,
+            result.Duration,
+            result.ExitCode,
+            result.ExitCode == 0 ? null : result.StandardError));
+
+        if (result.ExitCode != 0 && options.ThrowOnError)
+        {
+            throw new GitException(_executablePath, fullArguments, repoPath, result.ExitCode, result.StandardError);
+        }
+
+        return new GitResult(result.StandardOutput, result.StandardError, result.ExitCode);
     }
 
     public async IAsyncEnumerable<string> StreamAsync(
@@ -115,76 +72,27 @@ public sealed class GitRunner
     {
         options ??= GitOptions.Default;
         var fullArguments = BuildArguments(arguments);
-        var psi = CreateStartInfo(repoPath, fullArguments, options, redirectStandardInput: options.StandardInput is not null);
-        var watch = Stopwatch.StartNew();
+        var request = CreateRequest(repoPath, fullArguments, options);
 
-        using var process = new Process { StartInfo = psi };
-        if (!process.Start())
+        void OnExited(ProcessResult result)
         {
-            throw new InvalidOperationException($"Failed to start git at '{_executablePath}'.");
-        }
+            _log?.Log(new GitLogEntry(
+                _executablePath,
+                fullArguments,
+                repoPath,
+                result.Duration,
+                result.ExitCode,
+                result.ExitCode == 0 ? null : result.StandardError));
 
-        TryApplyPriority(process, options);
-        using var cancellationRegistration = cancellationToken.Register(() => process.TryKill());
-        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-        var stdinTask = WriteStandardInputAsync(process, options.StandardInput, cancellationToken);
-
-        try
-        {
-            var reader = process.StandardOutput;
-            var buffer = new char[8192];
-            var current = new StringBuilder();
-            int read;
-
-            while ((read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
+            if (result.ExitCode != 0 && options.ThrowOnError)
             {
-                for (var i = 0; i < read; i++)
-                {
-                    var value = buffer[i];
-                    if (value == separator)
-                    {
-                        yield return current.ToString();
-                        current.Clear();
-                    }
-                    else
-                    {
-                        current.Append(value);
-                    }
-                }
-            }
-
-            if (current.Length > 0)
-            {
-                yield return current.ToString();
-            }
-        }
-        finally
-        {
-            process.TryKill();
-            try
-            {
-                await stdinTask.ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
+                throw new GitException(_executablePath, fullArguments, repoPath, result.ExitCode, result.StandardError);
             }
         }
 
-        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-        var stderr = await stderrTask.ConfigureAwait(false);
-        watch.Stop();
-
-        _log?.Log(new GitLogEntry(
-            _executablePath,
-            fullArguments,
-            repoPath,
-            watch.Elapsed,
-            process.ExitCode,
-            process.ExitCode == 0 ? null : stderr));
-
-        if (process.ExitCode != 0 && options.ThrowOnError)
+        await foreach (var item in _processRunner.StreamAsync(request, separator, OnExited, cancellationToken).ConfigureAwait(false))
         {
-            throw new GitException(_executablePath, fullArguments, repoPath, process.ExitCode, stderr);
+            yield return item;
         }
     }
 
@@ -202,112 +110,32 @@ public sealed class GitRunner
         return result;
     }
 
-    private ProcessStartInfo CreateStartInfo(
-        string repoPath,
-        IReadOnlyList<string> arguments,
-        GitOptions options,
-        bool redirectStandardInput)
+    private ProcessRequest CreateRequest(string repoPath, IReadOnlyList<string> arguments, GitOptions options)
     {
-        var psi = new ProcessStartInfo
+        var environment = new Dictionary<string, string>
         {
-            FileName = _executablePath,
-            WorkingDirectory = repoPath,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            RedirectStandardInput = redirectStandardInput,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            StandardOutputEncoding = TextEncodings.Utf8NoBom,
-            StandardErrorEncoding = TextEncodings.Utf8NoBom,
+            ["GIT_TERMINAL_PROMPT"] = "0",
+            ["GIT_LITERAL_PATHSPECS"] = "1",
+            ["LC_ALL"] = "C",
         };
-
-        psi.Environment["GIT_TERMINAL_PROMPT"] = "0";
-        psi.Environment["GIT_LITERAL_PATHSPECS"] = "1";
-        psi.Environment["LC_ALL"] = "C";
         if (options.BackgroundRead)
         {
-            psi.Environment["GIT_OPTIONAL_LOCKS"] = "0";
+            environment["GIT_OPTIONAL_LOCKS"] = "0";
         }
 
         if (options.AdditionalEnvironment is not null)
         {
             foreach (var pair in options.AdditionalEnvironment)
             {
-                psi.Environment[pair.Key] = pair.Value;
+                environment[pair.Key] = pair.Value;
             }
         }
 
-        if (redirectStandardInput && options.StandardInput is not null)
+        return new ProcessRequest(_executablePath, arguments, repoPath)
         {
-            psi.StandardInputEncoding = TextEncodings.Utf8NoBom;
-        }
-
-        foreach (var argument in arguments)
-        {
-            psi.ArgumentList.Add(argument);
-        }
-
-        return psi;
-    }
-
-    private static async Task WriteStandardInputAsync(Process process, string? input, CancellationToken cancellationToken)
-    {
-        if (input is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await process.StandardInput.WriteAsync(input.AsMemory(), cancellationToken).ConfigureAwait(false);
-            await process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (IOException)
-        {
-            // The process exited before consuming all input; its exit code and stderr describe the failure.
-        }
-        finally
-        {
-            try
-            {
-                process.StandardInput.Close();
-            }
-            catch (IOException)
-            {
-            }
-        }
-    }
-
-    private static async Task<string> ReadWithOutputAsync(
-        StreamReader reader,
-        Action<string> onOutput,
-        CancellationToken cancellationToken)
-    {
-        var buffer = new char[2048];
-        var builder = new StringBuilder();
-        int read;
-        while ((read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
-        {
-            builder.Append(buffer, 0, read);
-            onOutput(new string(buffer, 0, read));
-        }
-
-        return builder.ToString();
-    }
-
-    private static void TryApplyPriority(Process process, GitOptions options)
-    {
-        if (options.PriorityClass is not { } priority)
-        {
-            return;
-        }
-
-        try
-        {
-            process.PriorityClass = priority;
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or PlatformNotSupportedException or Win32Exception or NotSupportedException)
-        {
-        }
+            Environment = environment,
+            StandardInput = options.StandardInput,
+            PriorityClass = options.PriorityClass,
+        };
     }
 }
