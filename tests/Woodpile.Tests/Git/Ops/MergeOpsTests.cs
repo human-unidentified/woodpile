@@ -19,7 +19,7 @@ public sealed class MergeOpsTests
         repo.Commit("Feature change");
         repo.Checkout("main");
 
-        var result = await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", noFastForward: true);
+        var result = await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, "feature", MergeMode.NoFastForward);
 
         Assert.Equal(0, result.ExitCode);
         var parents = repo.Run("show", "-s", "--format=%P", "HEAD").StandardOutput.Trim();
