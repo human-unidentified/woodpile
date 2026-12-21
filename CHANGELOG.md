@@ -21,6 +21,7 @@
 - Double-clicking or pressing Enter on a remote branch opens a Checkout dialog with a local branch name and a `Track remote branch` option; an existing local branch is checked out directly.
 
 ### Fixed
+- History row text now fades only when it does not fit its column; text that fits is shown without a fade in the description, author, and ref label cells.
 - Button labels are centered in all buttons, including dialog action buttons and wide buttons.
 - Branch and tag dialogs now check names with Git before closing, reject names with spaces or `..` and names that already exist, show a footer error, and keep Create disabled so no raw Git error reaches the progress sheet.
 - Settings no longer silently replaces invalid auto-fetch minutes, active threshold, or accent values; invalid fields show a red border and a footer error, and the last valid value stays in use.

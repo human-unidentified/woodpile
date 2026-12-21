@@ -52,14 +52,12 @@
                 <Grid Grid.Column="1"
                       VerticalAlignment="Center"
                       ClipToBounds="True"
-                      ColumnDefinitions="Auto,*"
-                      OpacityMask="{DynamicResource WpFadeRightMask}">
-                    <StackPanel Grid.Column="0"
-                                Orientation="Horizontal"
-                                VerticalAlignment="Center"
-                                ClipToBounds="True"
-                                MaxWidth="{Binding $parent[Grid].Bounds.Width, Converter={StaticResource HalfWidthConverter}}"
-                                OpacityMask="{DynamicResource WpFadeRightMask}">
+                      ColumnDefinitions="Auto,*">
+                    <controls:FadingStackPanel Grid.Column="0"
+                                               Orientation="Horizontal"
+                                               VerticalAlignment="Center"
+                                               ClipToBounds="True"
+                                               MaxWidth="{Binding $parent[Grid].Bounds.Width, Converter={StaticResource HalfWidthConverter}}">
                         <ItemsControl ItemsSource="{Binding Labels}"
                                       ItemTemplate="{StaticResource RefBadgeTemplate}"
                                       VerticalAlignment="Center">
@@ -75,20 +73,18 @@
                                    Margin="0,0,3,0"
                                    Foreground="{DynamicResource WoodpileAccentTextBrush}"
                                    IsVisible="{Binding IsUnpushed}" />
-                    </StackPanel>
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding Subject}"
-                               FontSize="{DynamicResource UiFont13}"
-                               MinWidth="120"
-                               VerticalAlignment="Center" />
+                    </controls:FadingStackPanel>
+                    <controls:FadingTextBlock Grid.Column="1"
+                                              Text="{Binding Subject}"
+                                              FontSize="{DynamicResource UiFont13}"
+                                              MinWidth="120"
+                                              VerticalAlignment="Center" />
                 </Grid>
-                <TextBlock Grid.Column="2"
-                           Text="{Binding Author}"
-                           FontSize="{DynamicResource UiFont12}"
-                           VerticalAlignment="Center"
-                           Foreground="{DynamicResource WpMutedBrush}"
-                           ClipToBounds="True"
-                           OpacityMask="{DynamicResource WpFadeRightMask}" />
+                <controls:FadingTextBlock Grid.Column="2"
+                                          Text="{Binding Author}"
+                                          FontSize="{DynamicResource UiFont12}"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource WpMutedBrush}" />
                 <TextBlock Grid.Column="3"
                            Text="{Binding Date}"
                            FontSize="{DynamicResource UiFont12}"
