@@ -85,14 +85,17 @@ public sealed class SettingsDialog : DialogBase
         _platformShell = platformShell;
         _onChanged = onChanged;
         _initializing = true;
-        Height = 560;
+        Width = 880;
+        Height = 640;
+        MinWidth = 720;
+        MinHeight = 520;
 
         _acceptedGitPath = initial.GitPath?.Trim() ?? string.Empty;
-        _gitPathBox = WithWidth(new TextBox
+        _gitPathBox = new TextBox
         {
             Text = _acceptedGitPath,
             PlaceholderText = "Auto-detect from PATH",
-        }, 170);
+        };
         var findGitButton = CreateRowButton("Browse…");
         findGitButton.Click += async (_, _) =>
             await UiErrorBoundary.RunUiAsync(this, BrowseForGitAsync, "Browse git executable");
@@ -100,6 +103,7 @@ public sealed class SettingsDialog : DialogBase
         {
             Text = "Checking git...",
             TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxLines = 2,
             Classes = { "caption", "muted" },
         };
         _gitPathText = new TextBlock
@@ -108,13 +112,13 @@ public sealed class SettingsDialog : DialogBase
             Margin = new Thickness(UiTokens.Space(4), 0, 0, 0),
             Classes = { "caption", "muted" },
         };
-        _editorBox = WithWidth(new TextBox
+        _editorBox = new TextBox
         {
             Text = initial.EditorCommand,
             PlaceholderText = "code",
             Classes = { "mono" },
-        }, 170);
-        _terminalBox = WithWidth(new TextBox { Text = initial.TerminalCommand, PlaceholderText = "Auto" }, 170);
+        };
+        _terminalBox = new TextBox { Text = initial.TerminalCommand, PlaceholderText = "Auto" };
 
         _theme = NormalizeOption(initial.Theme, ThemeLabels, "System");
         _currentAccent = NormalizeAccentValue(initial.Accent);
@@ -123,7 +127,7 @@ public sealed class SettingsDialog : DialogBase
             Text = _currentAccent == SystemAccent ? string.Empty : _currentAccent,
             PlaceholderText = "#RRGGBB",
             Classes = { "mono" },
-        }, 86);
+        }, 96);
 
         _uiFontSelection = initial.UiFont.Normalize();
         _diffFontSelection = initial.DiffFont.Normalize();
@@ -179,17 +183,17 @@ public sealed class SettingsDialog : DialogBase
         _pullBehavior = NormalizePullValue(initial.RepositoryPullBehavior);
 
         var hasRepository = !string.IsNullOrWhiteSpace(activeRepoPath);
-        _tabNameBox = WithWidth(new TextBox
+        _tabNameBox = new TextBox
         {
             Text = initial.RepositoryDisplayName,
             PlaceholderText = "Uses folder name when empty",
-        }, 170);
-        _baseBranchBox = WithWidth(new TextBox
+        };
+        _baseBranchBox = new TextBox
         {
             Text = initial.RepositoryBaseBranch,
             PlaceholderText = "Auto (develop / main / master)",
             IsEnabled = hasRepository,
-        }, 170);
+        };
         _ignoreDirtySubmodulesBox = WithHint(new CheckBox
         {
             Content = string.Empty,
@@ -197,12 +201,12 @@ public sealed class SettingsDialog : DialogBase
             IsEnabled = hasRepository,
         }, "Does not show a submodule as changed when only its working copy has changes.");
 
-        _worktreeTemplateBox = WithWidth(new TextBox
+        _worktreeTemplateBox = new TextBox
         {
             Text = initial.WorktreePathTemplate,
             PlaceholderText = ".worktrees/{branch}",
             Classes = { "mono" },
-        }, 220);
+        };
         _worktreeThresholdMinutes = initial.WorktreeActiveThresholdMinutes;
         _worktreeThresholdNumber = CreateMinutesNumber(_worktreeThresholdMinutes, 1, 1440);
         _worktreeInitSubmodulesBox = WithHint(new CheckBox
@@ -234,19 +238,16 @@ public sealed class SettingsDialog : DialogBase
         _commitGuideNumber.ClipValueToMinMax = true;
         _commitGuideNumber.IsEnabled = _commitGuideCheck.IsChecked == true;
 
-        var gitControl = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = UiTokens.Space(8),
-        };
+        var gitControl = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         gitControl.Children.Add(_gitPathBox);
+        Grid.SetColumn(findGitButton, 1);
+        findGitButton.Margin = new Thickness(UiTokens.Space(8), 0, 0, 0);
         gitControl.Children.Add(findGitButton);
         var gitStatus = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
         gitStatus.Children.Add(_gitVersionText);
         Grid.SetColumn(_gitPathText, 1);
         gitStatus.Children.Add(_gitPathText);
-        gitControl.SizeChanged += (_, e) => gitStatus.Width = e.NewSize.Width;
-        var gitRow = Row(
+        var gitRow = new FormRow(
             "Git executable",
             "Leave empty to use git from PATH.",
             new StackPanel
@@ -254,24 +255,29 @@ public sealed class SettingsDialog : DialogBase
                 Spacing = UiTokens.Space(4),
                 Children = { gitControl, gitStatus },
             },
-            "Full path to git. Leave empty to use git from PATH.");
-        var editorRow = Row(
+            EditorWidth.Fill,
+            "Full path to git. Leave empty to use git from PATH.",
+            alignTop: true);
+        var editorRow = new FormRow(
             "Editor command",
             "Opens files and conflicts. Example: code",
             _editorBox,
+            EditorWidth.Fill,
             "Command that opens a file or folder, for example: code, rider, \"C:\\Tools\\ed.exe\" -n.");
-        var terminalRow = Row(
+        var terminalRow = new FormRow(
             "Terminal command",
             "Empty = system default terminal.",
             _terminalBox,
+            EditorWidth.Fill,
             "Command that opens a terminal in the repository folder. Leave empty to use the system terminal.");
         var autoFetchControl = NumberWithUnit(_autoFetchCheck, _autoFetchNumber, "min");
-        var autoFetchRow = Row(
+        var autoFetchRow = new FormRow(
             "Fetch automatically",
             "Runs git fetch for open tabs in the background.",
             autoFetchControl,
+            EditorWidth.Auto,
             "Background fetch of all remotes. 0 turns it off.");
-        _pageContent["General"] = Page(
+        _pageContent["General"] = new FormPage(
             Card(gitRow, editorRow, terminalRow),
             Card(autoFetchRow));
 
@@ -297,35 +303,40 @@ public sealed class SettingsDialog : DialogBase
         };
         accentPanel.Children.Add(swatchesPanel);
         accentPanel.Children.Add(_accentBox);
-        var themeRow = Row(
+        var themeRow = new FormRow(
             "Theme",
             "System follows the Windows setting.",
             themeControl,
+            EditorWidth.Auto,
             "Color theme of the application. System follows the operating system setting.");
-        var accentRow = Row(
+        var accentRow = new FormRow(
             "Accent color",
             "Used for the primary button, HEAD badge and links.",
             accentPanel,
+            EditorWidth.Auto,
             "Accent color for the primary button, HEAD badge and links. Use System or a #RRGGBB value.");
-        var uiFontSettingRow = Row(
+        var uiFontSettingRow = new FormRow(
             "Interface font",
             _uiFontDescription,
             uiFontButtons,
+            EditorWidth.Auto,
             "Font used for interface text. Reset returns the default font.");
-        var diffFontSettingRow = Row(
+        var diffFontSettingRow = new FormRow(
             "Diff font",
             _diffFontDescription,
             diffFontButtons,
+            EditorWidth.Auto,
             "Font used for diffs and file contents. Reset returns the default font.");
         var layoutControl = Segmented(LayoutLabels, _layoutMode, selected =>
         {
             _layoutMode = selected;
             NotifyChanged();
         });
-        var layoutRow = Row(
+        var layoutRow = new FormRow(
             "Details panel",
             $"Where commit details and diff appear. {Shortcuts.Modifier}+1 / 2 / 3",
             layoutControl,
+            EditorWidth.Auto,
             "Where commit details and diff appear.");
         var sidebarControl = Segmented(
             SidebarLabels,
@@ -335,17 +346,19 @@ public sealed class SettingsDialog : DialogBase
                 _sidebarMode = NormalizeSidebarValue(selected);
                 NotifyChanged();
             });
-        var sidebarRow = Row(
+        var sidebarRow = new FormRow(
             "Sidebar",
             $"Auto-hide shows the sidebar on hover. {Shortcuts.Modifier}+B",
             sidebarControl,
+            EditorWidth.Auto,
             "How the sidebar is shown. Auto-hide shows it on hover.");
-        var commitGuideRow = Row(
+        var commitGuideRow = new FormRow(
             "Commit message guide",
             "Line and subject counter limit, in characters.",
             NumberWithUnit(_commitGuideCheck, _commitGuideNumber, "characters"),
+            EditorWidth.Auto,
             "Shows a vertical line in the commit message box. The same number is the limit of the subject counter.");
-        _pageContent["Appearance"] = Page(
+        _pageContent["Appearance"] = new FormPage(
             Card(themeRow, accentRow),
             Card(uiFontSettingRow, diffFontSettingRow),
             Card(commitGuideRow),
@@ -354,15 +367,17 @@ public sealed class SettingsDialog : DialogBase
         if (hasRepository)
         {
             var context = RepositoryContext(activeRepoPath!);
-            var tabNameRow = Row(
+            var tabNameRow = new FormRow(
                 "Tab name",
                 "Name shown on the tab. Empty = folder name.",
                 _tabNameBox,
+                EditorWidth.Medium,
                 "Name shown on the repository tab. Leave empty to use the folder name.");
-            var baseBranchRow = Row(
+            var baseBranchRow = new FormRow(
                 "Base branch",
                 "Target for \"merge into base\" and worktree diff.",
                 _baseBranchBox,
+                EditorWidth.Medium,
                 "Branch used as the default base for new worktrees and for comparison. Usually main or develop.");
             var pullBehaviorControl = Segmented(
                 PullBehaviorLabels,
@@ -372,17 +387,19 @@ public sealed class SettingsDialog : DialogBase
                     _pullBehavior = PullValue(selected);
                     NotifyChanged();
                 });
-            var pullBehaviorRow = Row(
+            var pullBehaviorRow = new FormRow(
                 "Pull behavior",
                 "Default mode in the Pull dialog.",
                 pullBehaviorControl,
+                EditorWidth.Auto,
                 "Default mode in the Pull dialog.");
-            var ignoreDirtyRow = Row(
+            var ignoreDirtyRow = new FormRow(
                 "Ignore dirty submodules",
                 "Faster status in repositories with many submodules.",
                 _ignoreDirtySubmodulesBox,
+                EditorWidth.Auto,
                 "Does not show a submodule as changed when only its working copy has changes.");
-            _pageContent["Repository"] = Page(context, Card(tabNameRow, baseBranchRow, pullBehaviorRow, ignoreDirtyRow));
+            _pageContent["Repository"] = new FormPage(context, Card(tabNameRow, baseBranchRow, pullBehaviorRow, ignoreDirtyRow));
         }
         else
         {
@@ -402,27 +419,31 @@ public sealed class SettingsDialog : DialogBase
             _pageContent["Repository"] = emptyPage;
         }
 
-        var folderTemplateRow = Row(
+        var folderTemplateRow = new FormRow(
             "Folder template",
             "{branch} is replaced with the branch name. / becomes -.",
             _worktreeTemplateBox,
+            EditorWidth.Fill,
             "Folder for new worktrees. {repo} is the repository folder, {branch} is the branch name with \"/\" replaced by \"-\".");
-        var thresholdRow = Row(
+        var thresholdRow = new FormRow(
             "Active threshold",
             "A worktree is \"active\" if it changed in the last N minutes.",
             NumberWithUnit(_worktreeThresholdNumber, "min"),
+            EditorWidth.Auto,
             "A worktree is shown as active when a file in it changed within this time.");
-        var initSubmodulesRow = Row(
+        var initSubmodulesRow = new FormRow(
             "Initialize submodules",
             "Default for the New worktree dialog.",
             _worktreeInitSubmodulesBox,
+            EditorWidth.Auto,
             "Initializes submodules when a new worktree is created.");
-        var openVsCodeRow = Row(
+        var openVsCodeRow = new FormRow(
             "Open in VS Code",
             "Default for the New worktree dialog.",
             _worktreeOpenVsCodeBox,
+            EditorWidth.Auto,
             "Opens a new worktree in the editor by default.");
-        _pageContent["Worktrees"] = Page(
+        _pageContent["Worktrees"] = new FormPage(
             Card(folderTemplateRow, thresholdRow),
             Card(initSubmodulesRow, openVsCodeRow));
 
@@ -900,22 +921,6 @@ public sealed class SettingsDialog : DialogBase
         grid.Children.Add(pathText);
         return grid;
     }
-
-    private Control Page(params Control[] children)
-    {
-        var panel = new StackPanel
-        {
-            Spacing = UiTokens.Space(16),
-            Margin = new Thickness(0, 0, UiTokens.Space(4), UiTokens.Space(16)),
-        };
-        foreach (var child in children)
-        {
-            panel.Children.Add(child);
-        }
-
-        return panel;
-    }
-
     private Border Card(params Control[] rows)
     {
         var panel = new StackPanel();
@@ -930,51 +935,6 @@ public sealed class SettingsDialog : DialogBase
         }
 
         return new Border { Child = panel, Classes = { "card", "flush" } };
-    }
-
-    private Control Row(string title, string? description, Control control, string? hint = null) =>
-        Row(title, description is null ? null : Description(description), control, hint);
-
-    private Control Row(string title, TextBlock? description, Control control, string? hint = null)
-    {
-        var left = new StackPanel
-        {
-            Spacing = UiTokens.Space(2),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        left.Children.Add(new TextBlock
-        {
-            Text = title,
-            TextWrapping = TextWrapping.Wrap,
-            Classes = { "caption" },
-        });
-        if (description is not null)
-        {
-            left.Children.Add(description);
-        }
-
-        control.VerticalAlignment = VerticalAlignment.Center;
-        control.HorizontalAlignment = HorizontalAlignment.Right;
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            ColumnSpacing = UiTokens.Space(12),
-            MinHeight = 44,
-        };
-        grid.Children.Add(left);
-        Grid.SetColumn(control, 1);
-        grid.Children.Add(control);
-        var row = new Border
-        {
-            Padding = new Thickness(UiTokens.Space(12), UiTokens.Space(8)),
-            Child = grid,
-        };
-        if (hint is not null)
-        {
-            WithHint(row, hint);
-        }
-
-        return row;
     }
 
     private TextBlock Description(string text) => new()
@@ -995,7 +955,6 @@ public sealed class SettingsDialog : DialogBase
             FormatString = "0",
             ParsingNumberStyle = NumberStyles.Integer,
             ClipValueToMinMax = false,
-            HorizontalAlignment = HorizontalAlignment.Right,
         }, 100);
         number.Text = value.ToString(CultureInfo.InvariantCulture);
         return number;
@@ -1225,6 +1184,9 @@ public sealed class SettingsDialog : DialogBase
 
     private void SetGitStatus(string text, string statusClass, string? path = null)
     {
+        var isMessage = path is null;
+        Grid.SetColumnSpan(_gitVersionText, isMessage ? 2 : 1);
+        _gitVersionText.TextWrapping = isMessage ? TextWrapping.Wrap : TextWrapping.NoWrap;
         _gitVersionText.Text = text;
         _gitPathText.Text = path ?? string.Empty;
         foreach (var label in new[] { _gitVersionText, _gitPathText })
