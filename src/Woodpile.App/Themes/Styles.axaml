@@ -516,6 +516,18 @@
     <Style Selector="TextBox.error:focus /template/ Border#PART_BorderElement">
         <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
     </Style>
+    <Style Selector="NumericUpDown.error">
+        <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
+    </Style>
+    <Style Selector="NumericUpDown.error /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
+    </Style>
+    <Style Selector="NumericUpDown.error:pointerover /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
+    </Style>
+    <Style Selector="NumericUpDown.error:focus /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
+    </Style>
 
     <!-- Dialog action buttons -->
     <Style Selector="Button.dlg">

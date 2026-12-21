@@ -16,6 +16,8 @@ public sealed class SettingsDialog : DialogBase
     private const int GitCheckDelayMilliseconds = 400;
     private const string DefaultFooterText = "Changes are applied and saved at once.";
     private const string AccentErrorText = "Accent color must be a color in #RRGGBB format.";
+    private const string AutoFetchErrorText = "Fetch automatically must be a whole number from 0 to 1440.";
+    private const string ThresholdErrorText = "Active threshold must be a whole number from 1 to 1440.";
     private const string SystemAccent = "System";
     private static readonly string[] Pages = ["General", "Appearance", "Repository", "Worktrees"];
     private static readonly string[] ThemeLabels = ["System", "Light", "Dark"];
@@ -49,6 +51,8 @@ public sealed class SettingsDialog : DialogBase
     private readonly NumericUpDown _autoFetchNumber;
     private int _autoFetchMinutes;
     private int _worktreeThresholdMinutes;
+    private bool _autoFetchInvalid;
+    private bool _thresholdInvalid;
     private bool _syncingNumber;
     private string _theme;
     private readonly TextBox _accentBox;
@@ -536,6 +540,7 @@ public sealed class SettingsDialog : DialogBase
         SelectPage(initialPage, notify: false);
         _pageList.SelectedIndex = Array.IndexOf(Pages, initialPage);
         UpdateAccentSwatches();
+        UpdateValidationState();
 
         _gitPathBox.TextChanged += (_, _) =>
         {
@@ -575,7 +580,7 @@ public sealed class SettingsDialog : DialogBase
         _autoFetchCheck.IsCheckedChanged += (_, _) =>
         {
             _autoFetchNumber.IsEnabled = _autoFetchCheck.IsChecked == true;
-            NotifyChanged();
+            ValidateAutoFetchText(forceNotify: true);
         };
 
         _autoFetchNumber.ValueChanged += (_, e) =>
@@ -585,16 +590,25 @@ public sealed class SettingsDialog : DialogBase
                 return;
             }
 
-            _autoFetchMinutes = (int)Math.Clamp(e.NewValue ?? _autoFetchMinutes, 0, 1440);
-            SyncNumberText(_autoFetchNumber, _autoFetchMinutes);
-            NotifyChanged();
+            if (e.NewValue is decimal raw && TryConvertMinutes(raw, 0, 1440, out var value))
+            {
+                _autoFetchMinutes = value;
+                _autoFetchInvalid = false;
+                SyncNumberText(_autoFetchNumber, value);
+                UpdateValidationState();
+                NotifyChanged();
+            }
+            else if (e.NewValue is not null)
+            {
+                _autoFetchInvalid = true;
+                UpdateValidationState();
+            }
         };
         _autoFetchNumber.PropertyChanged += (_, e) =>
         {
-            if (e.Property == NumericUpDown.TextProperty && !_syncingNumber && _autoFetchCheck.IsChecked == true)
+            if (e.Property == NumericUpDown.TextProperty && !_syncingNumber)
             {
-                _autoFetchMinutes = ParseInt(_autoFetchNumber.Text, _autoFetchMinutes, 0, 1440);
-                NotifyChanged();
+                ValidateAutoFetchText(forceNotify: false);
             }
         };
         _worktreeThresholdNumber.ValueChanged += (_, e) =>
@@ -604,16 +618,25 @@ public sealed class SettingsDialog : DialogBase
                 return;
             }
 
-            _worktreeThresholdMinutes = (int)Math.Clamp(e.NewValue ?? _worktreeThresholdMinutes, 1, 1440);
-            SyncNumberText(_worktreeThresholdNumber, _worktreeThresholdMinutes);
-            NotifyChanged();
+            if (e.NewValue is decimal raw && TryConvertMinutes(raw, 1, 1440, out var value))
+            {
+                _worktreeThresholdMinutes = value;
+                _thresholdInvalid = false;
+                SyncNumberText(_worktreeThresholdNumber, value);
+                UpdateValidationState();
+                NotifyChanged();
+            }
+            else if (e.NewValue is not null)
+            {
+                _thresholdInvalid = true;
+                UpdateValidationState();
+            }
         };
         _worktreeThresholdNumber.PropertyChanged += (_, e) =>
         {
             if (e.Property == NumericUpDown.TextProperty && !_syncingNumber)
             {
-                _worktreeThresholdMinutes = ParseInt(_worktreeThresholdNumber.Text, _worktreeThresholdMinutes, 1, 1440);
-                NotifyChanged();
+                ValidateThresholdText(forceNotify: false);
             }
         };
 
@@ -725,7 +748,7 @@ public sealed class SettingsDialog : DialogBase
         }
 
         UpdateAccentSwatches();
-        UpdateAccentError();
+        UpdateValidationState();
         NotifyChanged();
     }
 
@@ -748,8 +771,58 @@ public sealed class SettingsDialog : DialogBase
         }
 
         UpdateAccentSwatches();
-        UpdateAccentError();
+        UpdateValidationState();
         if (!_accentInvalid)
+        {
+            NotifyChanged();
+        }
+    }
+
+    private void ValidateAutoFetchText(bool forceNotify)
+    {
+        if (_autoFetchCheck.IsChecked != true)
+        {
+            _autoFetchInvalid = false;
+            UpdateValidationState();
+            if (forceNotify)
+            {
+                NotifyChanged();
+            }
+
+            return;
+        }
+
+        if (!TryParseMinutes(_autoFetchNumber.Text, 0, 1440, out var value))
+        {
+            _autoFetchInvalid = true;
+            UpdateValidationState();
+            return;
+        }
+
+        var changed = _autoFetchMinutes != value;
+        _autoFetchMinutes = value;
+        _autoFetchInvalid = false;
+        UpdateValidationState();
+        if (changed || forceNotify)
+        {
+            NotifyChanged();
+        }
+    }
+
+    private void ValidateThresholdText(bool forceNotify)
+    {
+        if (!TryParseMinutes(_worktreeThresholdNumber.Text, 1, 1440, out var value))
+        {
+            _thresholdInvalid = true;
+            UpdateValidationState();
+            return;
+        }
+
+        var changed = _worktreeThresholdMinutes != value;
+        _worktreeThresholdMinutes = value;
+        _thresholdInvalid = false;
+        UpdateValidationState();
+        if (changed || forceNotify)
         {
             NotifyChanged();
         }
@@ -766,17 +839,31 @@ public sealed class SettingsDialog : DialogBase
         }
     }
 
-    private void UpdateAccentError()
+    private void UpdateValidationState()
     {
         SetClass(_accentBox, "error", _accentInvalid);
+        SetClass(_autoFetchNumber, "error", _autoFetchInvalid);
+        SetClass(_worktreeThresholdNumber, "error", _thresholdInvalid);
         UpdateFooter();
     }
 
     private void UpdateFooter()
     {
+        if (_autoFetchInvalid)
+        {
+            SetFooterText(AutoFetchErrorText, isError: true);
+            return;
+        }
+
         if (_accentInvalid)
         {
             SetFooterText(AccentErrorText, isError: true);
+            return;
+        }
+
+        if (_thresholdInvalid)
+        {
+            SetFooterText(ThresholdErrorText, isError: true);
             return;
         }
 
@@ -1294,8 +1381,29 @@ public sealed class SettingsDialog : DialogBase
         }
     }
 
-    private static int ParseInt(string? text, int fallback, int min, int max) =>
-        int.TryParse(text?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
-            ? Math.Clamp(value, min, max)
-            : fallback;
+    private static bool TryParseMinutes(string? text, int min, int max, out int value)
+    {
+        value = 0;
+        if (!int.TryParse(text?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+            || parsed < min
+            || parsed > max)
+        {
+            return false;
+        }
+
+        value = parsed;
+        return true;
+    }
+
+    private static bool TryConvertMinutes(decimal value, int min, int max, out int result)
+    {
+        result = 0;
+        if (value != decimal.Truncate(value) || value < min || value > max)
+        {
+            return false;
+        }
+
+        result = (int)value;
+        return true;
+    }
 }
