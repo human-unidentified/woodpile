@@ -2,9 +2,8 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
-using Woodpile.Core.Infra;
 
-namespace Woodpile.App;
+namespace Woodpile.Platform.Shell;
 
 public sealed class PlatformShell : IPlatformShell
 {

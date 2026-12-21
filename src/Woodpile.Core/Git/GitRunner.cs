@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using Woodpile.Core.Infra;
+using Woodpile.Platform.Logging;
+using Woodpile.Platform.Processes;
 
 namespace Woodpile.Core.Git;
 

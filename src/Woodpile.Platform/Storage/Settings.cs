@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Woodpile.Core.Infra;
+namespace Woodpile.Platform.Storage;
 
 public sealed class Settings
 {

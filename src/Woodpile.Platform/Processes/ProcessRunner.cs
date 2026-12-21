@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
 
-namespace Woodpile.Core.Infra;
+namespace Woodpile.Platform.Processes;
 
 public sealed class ProcessRunner
 {

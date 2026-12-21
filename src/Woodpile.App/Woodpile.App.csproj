@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Woodpile.Core\Woodpile.Core.csproj" />
+    <ProjectReference Include="..\Woodpile.Platform\Woodpile.Platform.csproj" />
   </ItemGroup>
 
 </Project>

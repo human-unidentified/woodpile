@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
-using Woodpile.Core.Infra;
+using Woodpile.Platform.Processes;
+using Woodpile.Platform.Shell;
 
 namespace Woodpile.Core.Git;
 
