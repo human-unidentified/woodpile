@@ -17,7 +17,7 @@
 - The `Keyboard shortcuts` and `Backups` dialogs grow with the window. Shortcuts use one column in a narrow window, and a backup row cuts a long subject with `...` and shows the full row in a tooltip. The file list in the `Discard` confirmation cuts the start of a long path, not the file name, and shows the full path in a tooltip. The `Checkout remote branch` and confirmation dialogs can be made wider.
 - The font picker dialog can be resized, and its font and weight lists show more rows in a larger window.
 - The message fields in the `Edit commit message`, `New tag` and `Worktree labels` dialogs and the output in the error dialog grow when you resize the dialog.
-- The `Push`, `Pull` and `New worktree` dialogs can be made wider (up to 960 pixels), and a message in the dialog footer wraps to two lines and shows the full text in a tooltip.
+- The `Push`, `Pull` and `New worktree` dialogs are 600 pixels wide and cannot be resized, and a message in the dialog footer wraps to two lines and shows the full text in a tooltip.
 - Settings fields for paths and commands grow with the window. The field is always in the same row as its label. The label column is 240 pixels wide, or 180 pixels on a narrow page, and a label wraps to at most 2 lines. The window has a larger minimum size, and General fits in it.
 - A revert that becomes empty after you resolve conflicts with `Ours` now shows a clear message, and the operation banner has a `Skip` button that drops the revert.
 - `Pull` with the merge option no longer fails on a diverged branch when git config has no `pull.rebase` setting.
