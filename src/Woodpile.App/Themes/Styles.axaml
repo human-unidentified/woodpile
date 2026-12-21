@@ -410,6 +410,9 @@
     <Style Selector="TextBlock.muted">
         <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
     </Style>
+    <Style Selector="SelectableTextBlock.muted">
+        <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
+    </Style>
     <Style Selector="TextBlock.group">
         <Setter Property="FontSize" Value="{DynamicResource UiFont13}" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -751,6 +754,10 @@
         <Setter Property="FontSize" Value="{DynamicResource UiFont14}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <Style Selector="SelectableTextBlock.subtitle">
+        <Setter Property="FontSize" Value="{DynamicResource UiFont14}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
     <Style Selector="TextBlock.body">
         <Setter Property="FontSize" Value="{DynamicResource UiFont14}" />
     </Style>
@@ -762,6 +769,9 @@
         <Setter Property="FontSize" Value="{DynamicResource UiFont13}" />
     </Style>
     <Style Selector="TextBlock.caption">
+        <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
+    </Style>
+    <Style Selector="SelectableTextBlock.caption">
         <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
     </Style>
     <Style Selector="TextBlock.meta">
