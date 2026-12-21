@@ -93,10 +93,6 @@ public sealed partial class MainWindow : Window
         if (Shortcuts.IsMacOS)
         {
             ApplyPlatformMenuGestures(MainMenu.Items);
-            if (StatusLayoutButton.Flyout is MenuFlyout layoutFlyout)
-            {
-                ApplyPlatformMenuGestures(layoutFlyout.Items);
-            }
         }
         DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
 

@@ -8,10 +8,16 @@ namespace Woodpile.App.ViewModels;
 public partial class RepoTabViewModel
 {
     [ObservableProperty]
-    private string _fsmonitorStatus = "fsmonitor: off";
+    [NotifyPropertyChangedFor(nameof(HasFsmonitorStatus))]
+    private string _fsmonitorStatus = string.Empty;
 
     [ObservableProperty]
-    private string _commitGraphStatus = "commit-graph: off";
+    [NotifyPropertyChangedFor(nameof(HasCommitGraphStatus))]
+    private string _commitGraphStatus = string.Empty;
+
+    public bool HasFsmonitorStatus => FsmonitorStatus.Length > 0;
+
+    public bool HasCommitGraphStatus => CommitGraphStatus.Length > 0;
 
     [ObservableProperty]
     private bool _isHealthBannerVisible;
@@ -61,8 +67,8 @@ public partial class RepoTabViewModel
 
     private void ApplyHealth(RepositoryHealth health)
     {
-        FsmonitorStatus = $"fsmonitor: {(health.FsmonitorEnabled ? "on" : "off")}";
-        CommitGraphStatus = $"commit-graph: {(health.HasCommitGraph ? "on" : "off")}";
+        FsmonitorStatus = health.FsmonitorEnabled || OperatingSystem.IsLinux() ? string.Empty : "fsmonitor: off";
+        CommitGraphStatus = health.HasCommitGraph ? string.Empty : "commit-graph: off";
     }
 
     public void DismissHealthSuggestion()

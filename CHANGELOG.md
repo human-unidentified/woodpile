@@ -28,6 +28,7 @@
 - Icon-only buttons (sidebar rail, pin, close tab, new tab) and the unpushed commit mark show a tooltip and have an accessible name.
 - Error messages in the status line and the diff and history headers say what failed and what to do. The technical details go to the log file. Internal words such as "loading cache", "slow fallback" and the arrow in the speed report are replaced with plain text.
 - Dialogs that only inform (About, Shortcuts, Settings, Backups, errors) have an outline `Close` button, not an accent one. The `OK` buttons now name the action (`Fetch`, `Go`, `Rename`, `Track`, `Use font`), and `Continue` is the accent button in the merge and rebase banner.
+- The status bar shows only what needs attention. `Layout`, `Sidebar` and `Theme` moved out of it (they are in the `View` menu), `fsmonitor` and `commit-graph` show only when they are off, `0 to pull` is hidden, and an idle worktree is gray, not yellow.
 
 ## [0.1.3] - 2026-12-21
 
