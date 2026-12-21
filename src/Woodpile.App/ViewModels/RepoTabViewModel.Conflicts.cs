@@ -26,6 +26,15 @@ public partial class RepoTabViewModel
     [NotifyPropertyChangedFor(nameof(SkipOperationTooltip))]
     private string _skipOperationName = "revert";
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AbortOperationText))]
+    [NotifyPropertyChangedFor(nameof(AbortOperationTooltip))]
+    private string _abortOperationName = "merge";
+
+    public string AbortOperationText => $"Abort {AbortOperationName}";
+
+    public string AbortOperationTooltip => $"Cancel the {AbortOperationName} and return to the state before it (git {AbortOperationName} --abort)";
+
     public string SkipOperationTooltip => $"Drop this {SkipOperationName} and keep the branch as it is (git {SkipOperationName} --skip)";
 
     [ObservableProperty]

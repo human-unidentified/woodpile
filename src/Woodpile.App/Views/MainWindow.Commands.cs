@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Woodpile.App.ViewModels;
+using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 
 namespace Woodpile.App.Views;
@@ -213,11 +214,12 @@ public sealed partial class MainWindow
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
+                var operation = tab.AbortOperationName;
                 var confirm = await new ConfirmDialog(
-                    "Abort operation",
-                    "Abort the merge?",
-                    "Resolved conflicts and staged changes of this operation are lost.",
-                    "Abort",
+                    $"Abort {operation}",
+                    $"Abort the {operation}?",
+                    $"Resolved conflicts and staged changes of this {operation} are lost.",
+                    $"Abort {operation}",
                     dangerous: true).ShowDialog<bool>(this);
                 if (!confirm)
                 {
@@ -298,11 +300,42 @@ public sealed partial class MainWindow
                 }
             }
 
+            if (action is "ours" or "theirs" && !await ConfirmTakeSideAsync(tab, item, action))
+            {
+                return;
+            }
+
             await RunProgressCommandAsync(
                 tab,
                 "Resolve conflict",
                 (output, token) => tab.ResolveConflictAsync(item.Path, action, allowConflictMarkers, output, token));
         }
+    }
+
+    private async Task<bool> ConfirmTakeSideAsync(RepoTabViewModel tab, ConflictFileItem item, string action)
+    {
+        ConflictSides sides;
+        try
+        {
+            sides = await tab.ReadConflictSidesAsync(item.Path);
+        }
+        catch (Exception exception)
+        {
+            await new ErrorDialog("Resolve conflict", UiErrors.Failed("Could not read the conflict.", exception)).ShowDialog(this);
+            return false;
+        }
+
+        var side = action == "ours" ? "our" : "their";
+        var sideExists = action == "ours" ? sides.HasOurs : sides.HasTheirs;
+        var (question, confirmText) = sideExists
+            ? ($"Replace the file with {side} version?", action == "ours" ? "Use ours" : "Use theirs")
+            : ($"Delete the file? {(action == "ours" ? "Our" : "Their")} side deleted it.", "Delete file");
+        return await new ConfirmDialog(
+            "Resolve conflict",
+            question,
+            $"Your edits in \"{item.Path}\" are lost.",
+            confirmText,
+            dangerous: true).ShowDialog<bool>(this);
     }
 
     private async void OnConflictOursClick(object? sender, RoutedEventArgs e)
