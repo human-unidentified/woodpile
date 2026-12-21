@@ -1,5 +1,6 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Woodpile.App.Controls"
              x:Class="Woodpile.App.App"
              RequestedThemeVariant="Default">
     <Application.Resources>
@@ -24,5 +25,8 @@
     <Application.Styles>
         <FluentTheme />
         <StyleInclude Source="avares://Woodpile/Themes/Styles.axaml" />
+        <Style Selector="ToolTip">
+            <Setter Property="controls:ClickThroughToolTip.IsEnabled" Value="True" />
+        </Style>
     </Application.Styles>
 </Application>
