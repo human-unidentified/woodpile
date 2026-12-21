@@ -15,7 +15,7 @@ public sealed class BranchDialog : DialogBase
         Func<string, CancellationToken, Task<bool>>? validateName = null)
         : base("Create branch", DialogSize.Medium)
     {
-        var nameBox = new TextBox { PlaceholderText = "New branch name" };
+        var nameBox = new TextBox { PlaceholderText = "feature/my-task" };
         var checkoutBox = Option(
             "Check out after creating",
             null,

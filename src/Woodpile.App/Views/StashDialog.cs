@@ -9,7 +9,7 @@ public sealed class StashDialog : DialogBase
     public StashDialog()
         : base("Stash changes", DialogSize.Small)
     {
-        var messageBox = new TextBox { PlaceholderText = "Message (optional)" };
+        var messageBox = new TextBox { PlaceholderText = "Half-done login form" };
         var untrackedBox = Option(
             "Include untracked files",
             null,
