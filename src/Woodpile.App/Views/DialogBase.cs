@@ -27,6 +27,7 @@ public abstract class DialogBase : Window
     private readonly TextBlock _contextBlock;
     private Control? _initialFocus;
     private bool _selectAllOnFocus;
+    private bool _fitHeightOnOpen;
 
     protected DialogBase(string title, DialogSizing sizing, string? context = null)
     {
@@ -144,6 +145,8 @@ public abstract class DialogBase : Window
             SizeToContent = SizeToContent.Height;
         }
 
+        _fitHeightOnOpen = sizing.Resize == DialogResize.Both && sizing.Height is null;
+
         if (sizing.Resize == DialogResize.Width)
         {
             MaxWidth = UiTokens.Size("WpDialogMaxWidth");
@@ -165,6 +168,18 @@ public abstract class DialogBase : Window
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        if (_fitHeightOnOpen)
+        {
+            var startHeight = ClientSize.Height;
+            SizeToContent = SizeToContent.Manual;
+            Height = startHeight;
+            MaxHeight = double.PositiveInfinity;
+            if (MinHeight <= 0)
+            {
+                MinHeight = startHeight;
+            }
+        }
+
         if (_initialFocus is { } target)
         {
             target.Focus();
@@ -253,6 +268,41 @@ public abstract class DialogBase : Window
     }
 
     protected StackPanel Form() => new() { Classes = { "form" } };
+
+    protected Grid FormRows(int fillIndex, params Control[] rows)
+    {
+        var grid = new Grid { RowSpacing = UiTokens.Space(16) };
+        for (var index = 0; index < rows.Length; index++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition(index == fillIndex ? GridLength.Star : GridLength.Auto));
+            Grid.SetRow(rows[index], index);
+            grid.Children.Add(rows[index]);
+        }
+
+        return grid;
+    }
+
+    protected Grid LabeledFill(string label, Control control, string? hint = null)
+    {
+        var grid = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*"),
+            RowSpacing = UiTokens.Space(8),
+        };
+        grid.Children.Add(new TextBlock
+        {
+            Text = label,
+            Foreground = ResourceBrush("WpTextBrush"),
+        });
+        Grid.SetRow(control, 1);
+        grid.Children.Add(control);
+        if (hint is not null)
+        {
+            ToolTip.SetTip(grid, hint);
+        }
+
+        return grid;
+    }
 
     protected void AddRow(StackPanel form, string label, Control control, string? hint = null) =>
         form.Children.Add(Labeled(label, control, hint));

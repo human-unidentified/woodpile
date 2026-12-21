@@ -8,7 +8,7 @@ namespace Woodpile.App.Views;
 public sealed class WorktreeMetadataDialog : DialogBase
 {
     public WorktreeMetadataDialog(WorktreeMetadata current)
-        : base("Worktree labels", DialogSize.Medium)
+        : base("Worktree labels", new DialogSizing(520, null, 520, null, DialogResize.Both))
     {
         var agentBox = new TextBox { Text = current.Agent, PlaceholderText = "Agent name" };
         var taskBox = new TextBox { Text = current.Task, PlaceholderText = "Task description" };
@@ -17,17 +17,17 @@ public sealed class WorktreeMetadataDialog : DialogBase
             Text = current.Note,
             PlaceholderText = "Note",
             AcceptsReturn = true,
-            Height = 70,
+            MinHeight = 70,
             TextWrapping = Avalonia.Media.TextWrapping.Wrap,
         };
         var statusBox = new TextBox { Text = current.Status, PlaceholderText = "Agent status message" };
 
-        var form = Form();
-        AddRow(form, "Agent", agentBox, "Optional agent name stored in the worktree labels.");
-        AddRow(form, "Task", taskBox, "Optional task description stored in the worktree labels.");
-        AddRow(form, "Note", noteBox, "Optional free-form note stored in the worktree labels.");
-        AddRow(form, "Status", statusBox, "Short status message shown for the worktree.");
-        SetBody(form);
+        SetBody(FormRows(
+            2,
+            Labeled("Agent", agentBox, "Optional agent name stored in the worktree labels."),
+            Labeled("Task", taskBox, "Optional task description stored in the worktree labels."),
+            LabeledFill("Note", noteBox, "Optional free-form note stored in the worktree labels."),
+            Labeled("Status", statusBox, "Short status message shown for the worktree.")));
         AddCancelButton("Cancel", () => Close(null));
         AddPrimaryButton("Save", () =>
         {
