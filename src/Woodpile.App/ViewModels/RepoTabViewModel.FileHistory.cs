@@ -148,7 +148,7 @@ public partial class RepoTabViewModel
                 var ordered = selected
                     .OrderByDescending(entry => FileHistoryEntries.IndexOf(entry))
                     .ToList();
-                header = $"{ordered[0].ShortSha} → {ordered[1].ShortSha}";
+                header = $"{ordered[0].ShortSha} to {ordered[1].ShortSha}";
                 var oldPath = string.Equals(ordered[0].Path, ordered[1].Path, StringComparison.Ordinal)
                     ? null
                     : ordered[0].Path;

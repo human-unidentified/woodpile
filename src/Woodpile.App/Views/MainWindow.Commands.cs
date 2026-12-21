@@ -103,7 +103,7 @@ public sealed partial class MainWindow
                 result.NoFastForward,
                 result.Rebase,
                 result.FastForwardOnly);
-            var pullDetail = $"{result.Remote}/{result.RemoteBranch} → {tab.BranchName}";
+            var pullDetail = $"{result.Remote}/{result.RemoteBranch} into {tab.BranchName}";
             await RunProgressCommandAsync(tab, "Pulling", (output, token) => tab.PullAsync(options, output, token), pullDetail);
         }, "Pull");
     }
