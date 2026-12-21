@@ -1238,7 +1238,7 @@ public sealed class SettingsDialog : DialogBase
                 return;
             }
 
-            SetGitStatus($"Git not found: {exception.Message}", "danger");
+            SetGitStatus(UiErrors.Failed("Git was not found at this path. Choose the git executable.", exception), "danger");
             if (!string.Equals(_acceptedGitPath, normalizedPath, StringComparison.Ordinal))
             {
                 _acceptedGitPath = normalizedPath;

@@ -45,7 +45,7 @@ public partial class RepoTabViewModel
                 && statusDurationMs > HealthSuggestionThresholdMs
                 && !HealthSuggestionDismissed)
             {
-                HealthBannerText = $"This repository can be faster — git status took {statusDurationMs:N0} ms.";
+                HealthBannerText = $"Git status takes {statusDurationMs:N0} ms in this repository. Select Optimize to make it faster.";
                 IsHealthSuggestion = true;
                 IsHealthBannerVisible = true;
             }
@@ -102,11 +102,11 @@ public partial class RepoTabViewModel
             {
                 ApplyHealth(result.Health);
                 HealthStatusDurationMs = result.StatusAfterMs;
-                var report = $"Repository optimized: git status {result.StatusBeforeMs:N0} ms → {result.StatusAfterMs:N0} ms.";
+                var report = $"Repository optimized. Git status now takes {result.StatusAfterMs:N0} ms (before: {result.StatusBeforeMs:N0} ms).";
                 if (result.FsmonitorReverted)
                 {
                     LastOptimizationRevertedFsmonitor = true;
-                    report += $" fsmonitor was turned off again because status slowed from {result.FsmonitorBeforeMs:N0} ms to {result.FsmonitorAfterMs:N0} ms.";
+                    report += $" The file system monitor made git status slower ({result.FsmonitorBeforeMs:N0} ms before, {result.FsmonitorAfterMs:N0} ms after), so it was turned off again.";
                 }
 
                 LastHealthReport = report;

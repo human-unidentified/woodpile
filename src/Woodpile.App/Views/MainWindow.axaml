@@ -1595,7 +1595,7 @@
                                                 Margin="8,0,0,0"
                                                 Click="OnSearchViaGitClick"
                                                 IsVisible="{Binding ActiveTab.IsFileSearch}"
-                                                ToolTip.Tip="Search file names through git (slow fallback)" />
+                                                ToolTip.Tip="Search file names with git. This is slower, but it does not need the file list." />
                                     </Grid>
                                 </Grid>
                             </Border>

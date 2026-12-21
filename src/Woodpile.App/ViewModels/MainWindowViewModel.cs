@@ -544,7 +544,7 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             settings = new Settings();
-            StatusMessage = $"Failed to load settings; changes will not be saved: {exception.Message}";
+            StatusMessage = UiErrors.Failed("Could not load the settings, so changes will not be saved. Check that the settings folder is readable.", exception);
         }
 
         _loadedSettings = settings;
@@ -988,7 +988,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            StatusMessage = $"Failed to save settings: {exception.Message}";
+            StatusMessage = UiErrors.Failed("Could not save the settings. Check that the settings folder is writable.", exception);
         }
     }
 
@@ -1237,7 +1237,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or DirectoryNotFoundException or System.ComponentModel.Win32Exception)
         {
-            StatusMessage = $"Cannot open repository: {exception.Message}";
+            StatusMessage = UiErrors.Failed("Could not open the repository. Check that the folder exists and that you can read it.", exception);
             return null;
         }
     }
@@ -1519,7 +1519,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            StatusMessage = $"Failed to save settings: {exception.Message}";
+            StatusMessage = UiErrors.Failed("Could not save the settings. Check that the settings folder is writable.", exception);
         }
     }
 
