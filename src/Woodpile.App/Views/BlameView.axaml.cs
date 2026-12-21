@@ -1,9 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
+using Woodpile.Core.Model;
 
 namespace Woodpile.App.Views;
 
@@ -21,9 +24,17 @@ public partial class BlameView : UserControl
 
     private BlameViewModel? _subscribed;
 
+    private readonly MenuItem _showInHistory = new() { Header = "Show in History" };
+    private readonly MenuItem _blamePrevious = new() { Header = "Blame previous revision" };
+    private readonly MenuItem _showChange = new() { Header = "Show change" };
+    private readonly MenuItem _copySha = new() { Header = "Copy SHA" };
+    private readonly MenuItem _copyLine = new() { Header = "Copy line" };
+
     public BlameView()
     {
         InitializeComponent();
+        BlameControl.ContextFlyout = CreateLinesMenu();
+        BlameControl.CommitActivated += (_, commit) => ViewModel?.ShowCommit(commit.Sha);
     }
 
     public BlameViewModel? ViewModel
@@ -61,6 +72,92 @@ public partial class BlameView : UserControl
         else if (change.Property == DiffFontSizeProperty)
         {
             BlameControl.DiffFontSize = DiffFontSize;
+        }
+    }
+
+    protected override async void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.Left)
+        {
+            e.Handled = true;
+            await viewModel.GoBackCommand.ExecuteAsync(null);
+        }
+        else if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.Right)
+        {
+            e.Handled = true;
+            await viewModel.GoForwardCommand.ExecuteAsync(null);
+        }
+        else if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.OemOpenBrackets)
+        {
+            e.Handled = true;
+            await viewModel.BlamePreviousAsync();
+        }
+        else if (e.KeyModifiers == Shortcuts.PlatformModifier && e.Key == Key.C)
+        {
+            e.Handled = true;
+            await CopyAsync(viewModel.CurrentLineText);
+        }
+    }
+
+    private MenuFlyout CreateLinesMenu()
+    {
+        _showInHistory.Click += (_, _) => ViewModel?.ShowCommit(ViewModel.CurrentCommit!.Sha);
+        _blamePrevious.Click += async (_, _) =>
+        {
+            if (ViewModel is { } viewModel)
+            {
+                await viewModel.BlamePreviousAsync();
+            }
+        };
+        _showChange.Click += async (_, _) => await ShowChangeAsync();
+        _copySha.Click += async (_, _) => await CopyAsync(ViewModel?.CurrentCommit?.Sha);
+        _copyLine.Click += async (_, _) => await CopyAsync(ViewModel?.CurrentLineText);
+        var flyout = new MenuFlyout { Items = { _showInHistory, _blamePrevious, _showChange, _copySha, _copyLine } };
+        flyout.Opening += (_, _) =>
+        {
+            var commit = ViewModel?.CurrentCommit;
+            var committed = commit is { IsUncommitted: false };
+            _showInHistory.IsEnabled = committed;
+            _showChange.IsEnabled = committed;
+            _copySha.IsEnabled = committed;
+            _blamePrevious.IsEnabled = committed && ViewModel!.CanBlamePrevious;
+            _copyLine.IsEnabled = ViewModel?.CurrentLineText is not null;
+        };
+        return flyout;
+    }
+
+    private async Task ShowChangeAsync()
+    {
+        if (ViewModel is not { CurrentCommit: { IsUncommitted: false } commit } viewModel
+            || TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+
+        var lines = await viewModel.ReadChangeAsync(commit);
+        await new DiffPreviewDialog("Change", $"{commit.ShortSha}  {commit.Summary}", lines).ShowDialog(owner);
+    }
+
+    private async Task CopyAsync(string? text)
+    {
+        if (text is null || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        try
+        {
+            await clipboard.SetTextAsync(text);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            ViewModel?.ShowNotice("Could not copy to the clipboard.");
         }
     }
 

@@ -93,6 +93,14 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
 
     public BlameTarget? CurrentTarget => _navigation.Current;
 
+    public BlameCommit? CurrentCommit =>
+        Model is { } model && CurrentLine > 0 && CurrentLine <= model.LineCount ? model.CommitAt(CurrentLine - 1) : null;
+
+    public bool CanBlamePrevious => CurrentCommit is { PreviousSha: not null, PreviousPath: not null };
+
+    public string? CurrentLineText =>
+        Lines is { } lines && CurrentLine > 0 && CurrentLine <= lines.Count ? lines[CurrentLine - 1].TrimEnd('\r') : null;
+
     public async Task OpenAsync(BlameTarget target)
     {
         _navigation.Push(target, CurrentLine);
@@ -120,6 +128,17 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         {
             UpdateNavigation();
             await LoadAsync(target, allowLarge: false);
+        }
+    }
+
+    /// <summary>Opens the file as it was before the commit of the current line. The line keeps its place.</summary>
+    [RelayCommand]
+    public async Task BlamePreviousAsync()
+    {
+        if (CurrentCommit is { PreviousSha: { } sha, PreviousPath: { } path } && Model is { } model)
+        {
+            var sourceLine = model.SourceLineAt(CurrentLine - 1);
+            await OpenAsync(new BlameTarget(path, sha, sourceLine > 0 ? sourceLine : null));
         }
     }
 
@@ -173,6 +192,25 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     }
 
     public void ShowCommit(string sha) => _showCommit(sha);
+
+    /// <summary>Reads the diff that the commit made to the file. A failure gives one line of text, not an exception.</summary>
+    public async Task<IReadOnlyList<DiffLine>> ReadChangeAsync(BlameCommit commit, CancellationToken cancellationToken = default)
+    {
+        var oldPath = commit.PreviousPath is { } previous && !string.Equals(previous, commit.Path, StringComparison.Ordinal) ? previous : null;
+        try
+        {
+            var files = await new FileHistoryOps(_session.Runner)
+                .ReadCommitDiffAsync(_session.RepoPath, commit.Sha, commit.Path, oldPath, cancellationToken);
+            var lines = files.Where(file => !file.IsBinary).SelectMany(file => file.Hunks).SelectMany(hunk => hunk.Lines).ToList();
+            return lines.Count > 0 ? lines : [new DiffLine(DiffLineKind.Context, null, null, "No changes for this file.")];
+        }
+        catch (GitException)
+        {
+            return [new DiffLine(DiffLineKind.Context, null, null, "Could not read the change. Details are in the command log.")];
+        }
+    }
+
+    public void ShowNotice(string text) => StatusText = text;
 
     partial void OnIgnoreWhitespaceChanged(bool value) => ReloadForOptions();
 
