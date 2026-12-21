@@ -76,9 +76,12 @@
 - Every check box, radio button, combo box and editable text box in a dialog has a tooltip. The tooltip says what the option does and names the git option in brackets. Set it on the row container so it shows over the label too.
 - Text that can be longer than its column has `TextTrimming` or the shared fade mask. It never draws over the next column.
 - A tree node expands and collapses on a single click.
-- Do not hard-code colors, font sizes or a remote name.
+- A control gets a role class, not `FontSize`, `FontWeight`, `Margin`, `Padding` or a color. `UiStyleGuardTests` checks this.
+- If no role fits, add it to `Themes/Styles.axaml` and `docs/ui-guidelines.md` first.
+- Do not hard-code a remote name.
+- Follow the screen rules in `docs/ui-guidelines.md`: contrast, one main button, no raw error text, a name for icon-only buttons.
 - Before you change the look, read `docs/ui-guidelines.md`.
-- Dialogs use the shared helpers in `DialogBase` (`Form`, `AddRow`, `Option`, `SetContext`) and the font sizes 14, 12 and 16. No `UiFont11` or `UiFont13`.
+- Dialogs use the shared helpers in `DialogBase` (`Form`, `AddRow`, `Option`, `SetContext`) and the text roles `body`, `caption` and `heading`.
 - No error before the first edit of a field. A scroll bar never lies on content: use `WpScrollBarGutter`.
 
 ## Cross-platform
