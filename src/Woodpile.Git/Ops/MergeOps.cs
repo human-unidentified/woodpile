@@ -125,6 +125,7 @@ public sealed class MergeOps
 
         if (state == RepoState.CherryPicking)
         {
+            await ThrowIfNothingStagedAsync(repoPath, "cherry-pick", cancellationToken).ConfigureAwait(false);
             await _runner.RunAsync(
                 repoPath,
                 ["cherry-pick", "--continue"],
@@ -136,16 +137,7 @@ public sealed class MergeOps
 
         if (state == RepoState.Reverting)
         {
-            var staged = await _runner.RunAsync(
-                repoPath,
-                ["diff", "--cached", "--quiet"],
-                new GitOptions { ThrowOnError = false },
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (staged.ExitCode == 0)
-            {
-                throw new InvalidOperationException("The revert is empty. Use Skip to drop it.");
-            }
-
+            await ThrowIfNothingStagedAsync(repoPath, "revert", cancellationToken).ConfigureAwait(false);
             await _runner.RunAsync(
                 repoPath,
                 ["revert", "--continue"],
@@ -161,6 +153,19 @@ public sealed class MergeOps
             new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    private async Task ThrowIfNothingStagedAsync(string repoPath, string operation, CancellationToken cancellationToken)
+    {
+        var staged = await _runner.RunAsync(
+            repoPath,
+            ["diff", "--cached", "--quiet"],
+            new GitOptions { ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (staged.ExitCode == 0)
+        {
+            throw new InvalidOperationException($"The {operation} is empty. Use Skip to drop it.");
+        }
     }
 
     public async Task TakeOursAsync(string repoPath, string path, CancellationToken cancellationToken = default)
