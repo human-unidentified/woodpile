@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Controls;
 
@@ -59,7 +60,9 @@ public sealed class FadingTextBlock : TextBlock
             return _cachedTextWidth;
         }
 
-        var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
+        var typeface = FontSafety.EnsureTypeface(
+            new Typeface(FontFamily, FontStyle, FontWeight, FontStretch),
+            FontFamily.Default);
         _cachedTextWidth = new FormattedText(
             text,
             CultureInfo.InvariantCulture,

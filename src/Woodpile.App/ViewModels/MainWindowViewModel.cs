@@ -19,8 +19,6 @@ public partial class MainWindowViewModel : ViewModelBase
 {
     private const string DefaultStatusMessage = "";
 
-    private const string DefaultDiffFontFamily = "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono";
-
     private const int MaxCommandLogItems = 200;
 
     private readonly SettingsStore _settingsStore;
@@ -245,13 +243,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     private FontSelection _diffFontSelection = new(
-        DefaultDiffFontFamily,
+        FontSafety.DefaultDiffFontFamily,
         13,
         FontWeight.Normal);
 
     [ObservableProperty]
     private Typeface _diffTypefaceValue = new(
-        new FontFamily(DefaultDiffFontFamily),
+        FontSafety.DefaultDiffFamily,
         FontStyle.Normal,
         FontWeight.Normal,
         FontStretch.Normal);
@@ -568,10 +566,10 @@ public partial class MainWindowViewModel : ViewModelBase
                 settings.Ui.UiFontFamily.Trim(),
                 settings.Ui.UiFontSize is >= 8 and <= 32 ? settings.Ui.UiFontSize : 12,
                 FontSelection.ParseWeight(settings.Ui.UiFontWeight)).Normalize();
-            DiffFontSelection = new FontSelection(
-                string.IsNullOrWhiteSpace(settings.Ui.DiffFontFamily) ? DefaultDiffFontFamily : settings.Ui.DiffFontFamily.Trim(),
+            DiffFontSelection = FontSafety.ResolveDiffSelection(new FontSelection(
+                string.IsNullOrWhiteSpace(settings.Ui.DiffFontFamily) ? FontSafety.DefaultDiffFontFamily : settings.Ui.DiffFontFamily.Trim(),
                 settings.Ui.DiffFontSize is >= 8 and <= 32 ? settings.Ui.DiffFontSize : 13,
-                FontSelection.ParseWeight(settings.Ui.DiffFontWeight)).Normalize();
+                FontSelection.ParseWeight(settings.Ui.DiffFontWeight)));
             DiffTypefaceValue = DiffFontSelection.ToTypeface();
             DiffMode = ParseDiffMode(settings.Ui.DiffViewMode);
             SidebarWidth = settings.Sidebar.Width > 0
@@ -818,7 +816,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Theme = NormalizeTheme(result.Theme);
         Accent = NormalizeAccent(result.Accent);
         UiFontSelection = result.UiFont.Normalize();
-        DiffFontSelection = result.DiffFont.Normalize();
+        DiffFontSelection = FontSafety.ResolveDiffSelection(result.DiffFont);
         DiffTypefaceValue = DiffFontSelection.ToTypeface();
         Layout = NormalizeLayout(result.LayoutMode);
         SidebarMode = NormalizeSidebarMode(result.SidebarMode);

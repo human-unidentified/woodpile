@@ -120,8 +120,6 @@ public sealed class DiffViewControl : Decorator
     {
         private const int MaxCachedLineSets = 1024;
 
-        private static readonly FontFamily DefaultMonoFamily = new("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono");
-
         private readonly Dictionary<int, CachedLineTexts> _textCache = new();
         private readonly Dictionary<int, CachedSideBySideTexts> _sideCache = new();
         private readonly List<HunkHitTarget> _hunkHitTargets = [];
@@ -142,8 +140,8 @@ public sealed class DiffViewControl : Decorator
         private IBrush _buttonBackground = Brushes.Transparent;
         private IBrush _addedMarker = Brushes.Green;
         private IBrush _removedMarker = Brushes.Red;
-        private Typeface _typeface = new(DefaultMonoFamily);
-        private Typeface _boldTypeface = new(DefaultMonoFamily, FontStyle.Normal, FontWeight.SemiBold);
+        private Typeface _typeface = new(FontSafety.DefaultDiffFamily);
+        private Typeface _boldTypeface = new(FontSafety.DefaultDiffFamily, FontStyle.Normal, FontWeight.SemiBold);
         private double _fontSize = 13.0;
         private double _rowHeight = 18.0;
         private double _textHeight = 18.0;
@@ -221,8 +219,10 @@ public sealed class DiffViewControl : Decorator
         public void SetFont(Typeface? typeface, double fontSize)
         {
             var size = Math.Clamp(fontSize is > 0 and < 100 ? fontSize : 13.0, 6.0, 48.0);
-            _typeface = typeface ?? new Typeface(DefaultMonoFamily);
-            _boldTypeface = new Typeface(_typeface.FontFamily, FontStyle.Normal, FontWeight.SemiBold);
+            _typeface = FontSafety.EnsureTypeface(typeface, FontSafety.DefaultDiffFamily);
+            _boldTypeface = FontSafety.EnsureTypeface(
+                new Typeface(_typeface.FontFamily, FontStyle.Normal, FontWeight.SemiBold),
+                FontSafety.DefaultDiffFamily);
             _fontSize = size;
             _rowHeight = Math.Max(10.0, Math.Ceiling(size * 1.55));
             _textHeight = new FormattedText(

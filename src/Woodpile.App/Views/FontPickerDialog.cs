@@ -18,6 +18,7 @@ public sealed class FontPickerDialog : DialogBase
     private readonly TextBox _sampleBox;
     private readonly Slider _sizeSlider;
     private readonly TextBox _sizeBox;
+    private readonly Button _useFontButton;
     private readonly List<FamilyEntry> _families;
     private readonly List<FontWeight> _weights = [];
     private double _currentSize;
@@ -35,8 +36,9 @@ public sealed class FontPickerDialog : DialogBase
             _families.AddRange(FontManager.Current.SystemFonts
                 .GroupBy(family => family.Name, StringComparer.OrdinalIgnoreCase)
                 .Select(group => group.First())
+                .Where(family => FontSafety.CanLoadFamilyName(family.Name))
                 .OrderBy(family => family.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(family => new FamilyEntry(family.Name, family)));
+                .Select(family => new FamilyEntry(family.Name, new FontFamily(family.Name))));
         }
         catch (Exception exception) when (exception is InvalidOperationException or PlatformNotSupportedException)
         {
@@ -132,7 +134,7 @@ public sealed class FontPickerDialog : DialogBase
 
         SetBody(contentGrid);
         AddCancelButton("Cancel", () => Close(null));
-        AddPrimaryButton("Use font", Submit);
+        _useFontButton = AddPrimaryButton("Use font", Submit);
 
         var initialFamily = ResolveInitialFamily(normalized.Family);
         UpdateFamilyFilter(initialFamily);
@@ -293,9 +295,22 @@ public sealed class FontPickerDialog : DialogBase
 
     private void UpdateSample()
     {
-        var family = GetSelectedFamily()?.Family ?? FontFamily.Default;
+        var selected = GetSelectedFamily();
         var weight = GetSelectedWeight() ?? FontWeight.Normal;
-        _sampleBox.FontFamily = family;
+        var usable = selected?.Family is null
+            || FontSafety.CanLoadFamilyName(selected.Family.Name, FontStyle.Normal, weight, FontStretch.Normal);
+        if (usable)
+        {
+            SetFooterText(null);
+            _useFontButton.IsEnabled = true;
+        }
+        else
+        {
+            SetFooterText("This font cannot be loaded. Choose another font.", isError: true);
+            _useFontButton.IsEnabled = false;
+        }
+
+        _sampleBox.FontFamily = usable ? selected?.Family ?? FontFamily.Default : FontFamily.Default;
         _sampleBox.FontStyle = FontStyle.Normal;
         _sampleBox.FontWeight = weight;
         _sampleBox.FontStretch = FontStretch.Normal;
@@ -304,6 +319,11 @@ public sealed class FontPickerDialog : DialogBase
 
     private void Submit()
     {
+        if (!_useFontButton.IsEnabled)
+        {
+            return;
+        }
+
         var selectedFamily = GetSelectedFamily();
         var weight = GetSelectedWeight() ?? FontWeight.Normal;
         Close(new FontSelection(
