@@ -3,7 +3,7 @@ namespace Woodpile.App.ViewModels;
 public sealed record FileChangeItem(string Path, string? OldPath, char Status, bool IsStaged)
 {
     public string DisplayPath => IsRenamed && !string.IsNullOrEmpty(OldPath)
-        ? $"{OldPath} → {Path}"
+        ? $"{OldPath} -> {Path}"
         : Path;
 
     public string Label => $"{Status}  {DisplayPath}";

@@ -347,7 +347,7 @@ public partial class RepoTabViewModel
             {
                 if (reference.IsCurrent || string.Equals(reference.Name, currentBranch, StringComparison.Ordinal))
                 {
-                    Add(reference.TargetSha, new RefBadge($"HEAD → {reference.Name}", RefBadgeKind.Head));
+                    Add(reference.TargetSha, new RefBadge($"HEAD -> {reference.Name}", RefBadgeKind.Head));
                 }
                 else
                 {
