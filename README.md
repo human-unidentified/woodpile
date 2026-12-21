@@ -34,7 +34,7 @@ To keep settings next to the program (portable mode), create an empty file `port
 | **Interface** | Repository tabs with custom names, three layouts, light and dark theme, accent color, font settings, keyboard shortcuts |
 | **Diagnostics** | Command log table with copy, log files with masked credentials, repository health checks, Git version check, About |
 
-Not there yet: interactive rebase, blame, syntax highlighting in diff, Git LFS UI.
+Not there yet: interactive rebase, syntax highlighting in diff, Git LFS UI.
 
 ## Keyboard
 

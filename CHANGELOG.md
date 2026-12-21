@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Blame shows who changed each line of a file: short SHA, author and relative date per group of lines, an age strip, and the commit message in a tooltip. Open it with `Ctrl+Shift+A` or the `Blame` item in the Changes, commit file and file history views. `[` opens the previous revision of a line, `Alt+Left` and `Alt+Right` go back and forward, `Ctrl+G` goes to a line and `Ctrl+F` searches the file.
+
 ### Fixed
 - A revert that becomes empty after you resolve conflicts with `Ours` now shows a clear message, and the operation banner has a `Skip` button that drops the revert.
 - `Pull` with the merge option no longer fails on a diverged branch when git config has no `pull.rebase` setting.
