@@ -1812,10 +1812,12 @@
                                                  SelectionMode="Multiple"
                                                  SelectionChanged="OnCommitFilesSelectionChanged"
                                                  ContextRequested="OnCommitFileContextRequested"
+                                                 DoubleTapped="OnFileRowDoubleTapped"
                                                  Background="Transparent">
                                             <ListBox.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:CommitFileItem">
-                                                    <Grid ColumnDefinitions="16,*">
+                                                    <Grid ColumnDefinitions="16,*"
+                                                          ToolTip.Tip="Double-click to open in editor">
                                                         <TextBlock Text="{Binding StatusText}"
                                                                    Classes="mono strong"
                                                                    Classes.statusA="{Binding IsAdded}"
@@ -1933,11 +1935,13 @@
                                              SelectionMode="Multiple"
                                              SelectionChanged="OnChangesListSelectionChanged"
                                              ContextRequested="OnChangeFileContextRequested"
+                                             DoubleTapped="OnFileRowDoubleTapped"
                                              ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                              Background="Transparent">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:FileChangeItem">
-                                                <Grid ColumnDefinitions="Auto,16,*">
+                                                <Grid ColumnDefinitions="Auto,16,*"
+                                                      ToolTip.Tip="Double-click to open in editor">
                                                     <CheckBox Classes="row"
                                                               IsChecked="{Binding IsStaged, Mode=OneWay}"
                                                               Click="OnChangeToggleStageClick"
@@ -1990,11 +1994,13 @@
                                              SelectionMode="Multiple"
                                              SelectionChanged="OnChangesListSelectionChanged"
                                              ContextRequested="OnChangeFileContextRequested"
+                                             DoubleTapped="OnFileRowDoubleTapped"
                                              ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                              Background="Transparent">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:FileChangeItem">
-                                                <Grid ColumnDefinitions="Auto,16,*">
+                                                <Grid ColumnDefinitions="Auto,16,*"
+                                                      ToolTip.Tip="Double-click to open in editor">
                                                     <CheckBox Classes="row"
                                                               IsChecked="{Binding IsStaged, Mode=OneWay}"
                                                               Click="OnChangeToggleStageClick"

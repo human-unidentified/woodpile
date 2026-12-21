@@ -175,6 +175,33 @@ public sealed partial class MainWindow
         flyout.ShowAt(anchor, showAtPointer: true);
     }
 
+    private async void OnFileRowDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Source is not Visual source
+            || source.FindAncestorOfType<CheckBox>(includeSelf: true) is not null
+            || DataContext is not MainWindowViewModel { ActiveTab: { } tab } viewModel)
+        {
+            return;
+        }
+
+        var row = source.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        var (path, isDeleted) = row?.DataContext switch
+        {
+            FileChangeItem change => (change.Path, change.IsDeleted),
+            CommitFileItem file => (file.Path, file.IsDeleted),
+            _ => (null, false),
+        };
+        if (path is null || isDeleted || path.EndsWith('/') || path.EndsWith('\\'))
+        {
+            return;
+        }
+
+        var fullPath = ToRepoFullPath(tab, path);
+        await RunShellActionAsync(
+            PlatformText.OpenInEditor(viewModel.EditorCommand),
+            () => _platformShell.OpenInEditor(viewModel.EditorCommand, fullPath));
+    }
+
     private static string ToRepoFullPath(RepoTabViewModel tab, string path) =>
         Path.Combine(
             tab.RepoPath,
