@@ -13,6 +13,7 @@ internal static class MergeExitCheck
         string repoPath,
         IReadOnlyList<string> arguments,
         GitResult result,
+        bool allowUnmergedIndex,
         CancellationToken cancellationToken)
     {
         if (result.ExitCode == 0)
@@ -27,8 +28,24 @@ internal static class MergeExitCheck
             {
                 return;
             }
+
+            // A squash merge with conflicts has no merge state. It leaves unmerged files in the index.
+            if (allowUnmergedIndex && await HasUnmergedFilesAsync(runner, repoPath, cancellationToken).ConfigureAwait(false))
+            {
+                return;
+            }
         }
 
         throw new GitException(runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
+    }
+
+    private static async Task<bool> HasUnmergedFilesAsync(GitRunner runner, string repoPath, CancellationToken cancellationToken)
+    {
+        var result = await runner.RunAsync(
+            repoPath,
+            ["ls-files", "--unmerged"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return result.StandardOutput.Length > 0;
     }
 }

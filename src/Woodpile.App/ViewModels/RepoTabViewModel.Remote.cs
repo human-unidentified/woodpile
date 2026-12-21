@@ -150,10 +150,10 @@ public partial class RepoTabViewModel
     public Task<string?> PullAsync(PullStrategy strategy, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullAsync(RepoPath, strategy, onOutput, cancellationToken: token), cancellationToken);
 
-    public Task<string?> MergeBranchAsync(string branchName, bool noFastForward = false, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+    public Task<string?> MergeBranchAsync(string branchName, MergeMode mode = MergeMode.Default, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(async token =>
         {
-            await new MergeOps(Session.Runner).MergeAsync(RepoPath, branchName, noFastForward, onOutput, cancellationToken: token);
+            await new MergeOps(Session.Runner).MergeAsync(RepoPath, branchName, mode, onOutput, cancellationToken: token);
             await RefreshInfoAsync(token);
         }, cancellationToken);
 

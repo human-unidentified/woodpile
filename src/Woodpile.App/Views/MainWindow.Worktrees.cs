@@ -51,7 +51,7 @@ public sealed partial class MainWindow
         {
             AddCommand(
                 $"Merge {item.BranchName} into current",
-                (output, token) => tab.MergeBranchAsync(item.BranchName, false, output, token));
+                (output, token) => tab.MergeBranchAsync(item.BranchName, MergeMode.Default, output, token));
         }
 
         if (!item.IsMain && !string.IsNullOrEmpty(item.BranchName))

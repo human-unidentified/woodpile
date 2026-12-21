@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- The `Confirm Merge` window shows which branch merges into the current branch. The option `Create a new commit even if fast-forward is possible` (`--no-ff`) is off by default. A second option squashes the changes (`--squash`): git stages them and you write the commit message.
 - `Settings → External tools` sets an external diff tool and a merge tool: WinMerge, KDiff3, Beyond Compare, P4Merge, Visual Studio Code, Meld, or a custom program with its own arguments (`$LOCAL`, `$REMOTE`, `$BASE`, `$MERGED`). `Ctrl+D` and the `External diff` menu item open the selected file in the diff tool, in Changes, in the files of a commit and in a comparison of two commits. A `Merge tool` button on a conflict row opens the file in the merge tool. When the tool exits with code 0 and no conflict markers remain, Woodpile marks the file resolved. The tools run in the background and Woodpile stays usable.
 - A `Changes / History` switch in the header of the workspace, the menu items `View → Changes` and `View → History`, and the shortcuts `Ctrl+Shift+G` (Changes) and `Ctrl+Shift+H` (History) switch between the working copy changes and the history. The switch also closes blame and file history.
 - A click on a branch, remote branch or tag in the sidebar opens History and selects the commit of that name. If the commit is not in the current branch, History switches to `All branches`. The click does not check out the branch.
@@ -16,6 +17,7 @@
 
 ### Fixed
 - A commit-graph without changed-path filters now shows `commit-graph: no path filters` in the status bar. `Optimize` writes the filters, and the blame hint `Optimize the repository to speed up blame` shows in such a repository. `Optimize` does not change refs, the index or files.
+- `Abort` works after a squash merge that stopped on conflicts. Before, git refused because no merge was in progress.
 - `Ours` and `Theirs` on a conflict file ask for confirmation first, because they replace your edits in the file. When one side deleted the file, the choice deletes it or keeps it as before. Before, it failed with a git error. The `Abort` button and its question name the operation: merge, rebase, cherry-pick or revert.
 - `Merge` and `Pull` show git's message when git refuses to start, for example when a local edit of the same file would be overwritten. Before, the progress sheet closed with no message.
 - An empty cherry-pick after you resolve conflicts with `Ours` shows a clear message, and the operation banner has a `Skip` button that drops the cherry-pick, as for a revert.
