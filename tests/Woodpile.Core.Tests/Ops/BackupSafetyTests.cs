@@ -57,12 +57,20 @@ public sealed class BackupSafetyTests
         repo.Commit("Second");
         var second = Head(repo);
 
-        var result = await new RewriteOps(repo.Runner).ResetWithBackupAsync(repo.RepoPath, first, ResetMode.Mixed);
+        var operations = new RewriteOps(repo.Runner);
+
+        var result = await operations.ResetWithBackupAsync(repo.RepoPath, first, ResetMode.Mixed);
 
         Assert.Equal(first, Head(repo));
         var backup = Assert.Single(Backups(repo));
         Assert.Equal(result.RefName, backup.RefName);
+        Assert.EndsWith("-main", backup.RefName);
         Assert.Equal(second, backup.Sha);
+        var listed = await operations.ListBackupsAsync(repo.RepoPath);
+        Assert.Contains(listed, item => item.RefName == backup.RefName && item.Sha == second);
+
+        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName);
+        Assert.Equal(second, Head(repo));
     }
 
     [Fact]
