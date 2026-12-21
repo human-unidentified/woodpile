@@ -219,7 +219,10 @@ public partial class RepoTabViewModel
         }
 
         var index = _historySource.IndexOfSha(sha);
-        if (index < 0 && !ShowAllBranches)
+        CloseBlame();
+        CloseFileHistory();
+        IsChangesView = false;
+        if (HistoryReveal.NeedsAllBranches(index >= 0, ShowAllBranches))
         {
             ShowAllBranches = true;
             await LoadHistoryAsync();

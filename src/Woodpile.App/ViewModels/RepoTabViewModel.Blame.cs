@@ -55,9 +55,6 @@ public partial class RepoTabViewModel
 
     private void ShowCommitFromBlame(string sha)
     {
-        CloseBlame();
-        CloseFileHistory();
-        IsChangesView = false;
         App.FireAndForget(SelectCommitByShaAsync(sha), "Show commit from blame");
     }
 }
