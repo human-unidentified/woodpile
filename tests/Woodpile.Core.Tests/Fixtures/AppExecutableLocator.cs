@@ -4,26 +4,16 @@ internal static class AppExecutableLocator
 {
     public static string Locate()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Woodpile.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        if (directory is null)
-        {
-            throw new InvalidOperationException("Could not find Woodpile.sln above the test output directory.");
-        }
-
+        var root = RepositoryRoot.Locate();
         var configuration = AppContext.BaseDirectory.Contains(
             $"{Path.DirectorySeparatorChar}Release{Path.DirectorySeparatorChar}",
             StringComparison.OrdinalIgnoreCase)
             ? "Release"
             : "Debug";
         var fileName = OperatingSystem.IsWindows() ? "Woodpile.exe" : "Woodpile";
-        var publishCandidate = Path.Combine(directory.FullName, "publish", fileName);
+        var publishCandidate = Path.Combine(root, "publish", fileName);
         var buildCandidate = Path.Combine(
-            directory.FullName,
+            root,
             "src",
             "Woodpile.App",
             "bin",

@@ -37,7 +37,7 @@
             <SolidColorBrush x:Key="WpAddBgBrush" Color="#E3F4E6" />
             <SolidColorBrush x:Key="WpDelBgBrush" Color="#FBE7E8" />
             <SolidColorBrush x:Key="WpHunkBrush" Color="#EEF1F6" />
-            <SolidColorBrush x:Key="WpOkBrush" Color="#0F7B0F" />
+            <SolidColorBrush x:Key="WpOkBrush" Color="#0E7A0E" />
             <SolidColorBrush x:Key="WpWarnBrush" Color="#8A5300" />
             <SolidColorBrush x:Key="WpWarnBgBrush" Color="#FFF4CE" />
             <SolidColorBrush x:Key="WpDangerBrush" Color="#C42B1C" />

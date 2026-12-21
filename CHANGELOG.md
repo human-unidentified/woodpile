@@ -22,6 +22,7 @@
 - An unstaged submodule change now shows the commits that the submodule moved to.
 - The diff shows the correct path for a file whose name git writes in quotes, for example a name with non-ASCII characters.
 - The diff shows a `+` or `-` marker in front of each added or removed line in inline and side-by-side mode, so the change does not depend on the line color.
+- Accent colors keep their contrast: accent text is at least 4.5:1 in both themes (for example `#0078D4` is darkened in the light theme), accent fills are at least 3:1 against the dark background, and the green `ok` text is readable on selected rows.
 
 ## [0.1.3] - 2026-12-21
 
