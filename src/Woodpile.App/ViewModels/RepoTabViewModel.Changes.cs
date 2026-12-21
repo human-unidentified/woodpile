@@ -85,6 +85,42 @@ public partial class RepoTabViewModel
     private bool _amend;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CommitAsText))]
+    [NotifyPropertyChangedFor(nameof(IsIdentityMissing))]
+    private CommitIdentity? _commitIdentity;
+
+    public string CommitAsText => CommitIdentity is { IsComplete: true } identity
+        ? $"Commit as {identity.Name} <{identity.Email}>"
+        : string.Empty;
+
+    public bool IsIdentityMissing => CommitIdentity is { IsComplete: false };
+
+    partial void OnIsChangesViewChanged(bool value)
+    {
+        if (value)
+        {
+            App.FireAndForget(LoadCommitIdentityAsync(), "Load commit identity");
+        }
+    }
+
+    private async Task LoadCommitIdentityAsync()
+    {
+        try
+        {
+            CommitIdentity = await new CommitOps(Session.Runner).ReadIdentityAsync(RepoPath);
+        }
+        catch (GitException)
+        {
+        }
+    }
+
+    [ObservableProperty]
+    private bool _bypassHooks;
+
+    [ObservableProperty]
+    private bool _signOff;
+
+    [ObservableProperty]
     private string _subjectLengthText = "0/72";
 
     [ObservableProperty]
@@ -164,11 +200,15 @@ public partial class RepoTabViewModel
         {
             var message = CommitMessage;
             var amend = Amend;
-            await new CommitOps(Session.Runner).CommitAsync(RepoPath, message, amend, onOutput, cancellationToken: token);
+            var noVerify = BypassHooks;
+            var signOff = SignOff;
+            await new CommitOps(Session.Runner).CommitAsync(RepoPath, message, amend, onOutput, noVerify, signOff, cancellationToken: token);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 CommitMessage = string.Empty;
                 Amend = false;
+                BypassHooks = false;
+                SignOff = false;
                 AmendWarning = string.Empty;
                 SelectedChange = null;
             });

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- The commit area has a new layout: a `Commit as Name <email>` line, an `Options` menu with `Bypass commit hooks` and `Sign off`, a full-width message box, and a bottom row with `Amend`, `Push to <upstream>`, the subject counter and the `Commit` button. A warning shows when the git user name or email is not set.
 - A `Push to <upstream>` check box next to `Amend` pushes the branch after a successful commit. It is off by default, Woodpile remembers it, and a failed push keeps the commit.
 - Double-click a file in Changes or in the commit files list to open it in the editor from Settings.
 - `Settings → Appearance → Commit message guide` turns the guide line on or off and sets its column (20 to 200).

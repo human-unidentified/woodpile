@@ -2035,58 +2035,85 @@
                                         Classes="lineTop"
                                         Background="{DynamicResource WpPaneBrush}"
                                         Padding="{StaticResource WpPanePadding}">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space12}">
-                                        <StackPanel Grid.Column="0" Spacing="{StaticResource Space4}">
-                                            <TextBlock Text="Commit message"
-                                                       Classes="caption muted" />
-                                            <Grid>
-                                                <TextBox x:Name="CommitMessageBox"
-                                                         Classes="compact message"
-                                                         FontFamily="{Binding DiffTypefaceValue.FontFamily}"
-                                                         FontSize="{Binding DiffFontSelection.Size}"
-                                                         Text="{Binding ActiveTab.CommitMessage, Mode=TwoWay}"
-                                                         AcceptsReturn="True"
-                                                         MinHeight="70"
-                                                         PlaceholderText="Subject: ..." />
-                                                <controls:ColumnGuideLine Target="{Binding #CommitMessageBox}"
-                                                                          Column="{Binding CommitGuideColumn}"
-                                                                          Brush="{DynamicResource WpGuideBrush}"
-                                                                          IsVisible="{Binding ShowCommitGuide}" />
-                                            </Grid>
-                                            <Grid ColumnDefinitions="*,Auto">
-                                                <TextBlock Text="{Binding ActiveTab.AmendWarning}"
-                                                           Classes="caption warn"
-                                                           TextWrapping="Wrap"
-                                                           VerticalAlignment="Center" />
-                                                <TextBlock Grid.Column="1"
-                                                           Text="{Binding ActiveTab.SubjectLengthText}"
-                                                           Classes="caption muted"
+                                    <StackPanel Spacing="{StaticResource Space8}">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                                            <TextBlock Text="{Binding ActiveTab.CommitAsText}"
+                                                       Classes="caption muted"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       IsVisible="{Binding !ActiveTab.IsIdentityMissing}" />
+                                            <TextBlock Text="Git user name or email is not set. Set user.name and user.email in git config."
+                                                       Classes="caption warn"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       IsVisible="{Binding ActiveTab.IsIdentityMissing}" />
+                                            <Button Grid.Column="1"
+                                                    Classes="flat compact"
+                                                    Content="Options ▾"
+                                                    ToolTip.Tip="Options for the next commit. They reset after the commit.">
+                                                <Button.Flyout>
+                                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                        <MenuItem Header="Bypass commit hooks"
+                                                                  ToggleType="CheckBox"
+                                                                  IsChecked="{Binding ActiveTab.BypassHooks, Mode=TwoWay}"
+                                                                  ToolTip.Tip="Skips the pre-commit and commit-msg hooks (--no-verify)." />
+                                                        <MenuItem Header="Sign off"
+                                                                  ToggleType="CheckBox"
+                                                                  IsChecked="{Binding ActiveTab.SignOff, Mode=TwoWay}"
+                                                                  ToolTip.Tip="Adds a Signed-off-by line to the message (--signoff)." />
+                                                    </MenuFlyout>
+                                                </Button.Flyout>
+                                            </Button>
+                                        </Grid>
+                                        <Grid>
+                                            <TextBox x:Name="CommitMessageBox"
+                                                     Classes="compact message"
+                                                     FontFamily="{Binding DiffTypefaceValue.FontFamily}"
+                                                     FontSize="{Binding DiffFontSelection.Size}"
+                                                     Text="{Binding ActiveTab.CommitMessage, Mode=TwoWay}"
+                                                     AcceptsReturn="True"
+                                                     TextWrapping="Wrap"
+                                                     MinLines="4"
+                                                     MaxLines="10"
+                                                     PlaceholderText="Subject: ..." />
+                                            <controls:ColumnGuideLine Target="{Binding #CommitMessageBox}"
+                                                                      Column="{Binding CommitGuideColumn}"
+                                                                      Brush="{DynamicResource WpGuideBrush}"
+                                                                      IsVisible="{Binding ShowCommitGuide}" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding ActiveTab.AmendWarning}"
+                                                   Classes="caption warn"
+                                                   TextWrapping="Wrap"
+                                                   IsVisible="{Binding ActiveTab.AmendWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space12}">
+                                            <WrapPanel ItemSpacing="{StaticResource Space12}"
+                                                       LineSpacing="{StaticResource Space4}"
+                                                       VerticalAlignment="Center">
+                                                <CheckBox Classes="compact"
+                                                          Content="Amend"
+                                                          IsChecked="{Binding ActiveTab.Amend, Mode=TwoWay}"
+                                                          ToolTip.Tip="Replaces the last commit with a new one that also contains the staged changes. A backup ref is created first." />
+                                                <CheckBox Classes="compact"
+                                                          Content="{Binding ActiveTab.PushAfterCommitText}"
+                                                          IsChecked="{Binding PushAfterCommit, Mode=TwoWay}"
+                                                          IsVisible="{Binding ActiveTab.HasUpstream}"
+                                                          ToolTip.Tip="Pushes the current branch to its upstream after a successful commit. If the push fails, the commit stays." />
+                                            </WrapPanel>
+                                            <StackPanel Grid.Column="1"
+                                                        Orientation="Horizontal"
+                                                        Spacing="{StaticResource Space8}"
+                                                        VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ActiveTab.SubjectLengthText}"
+                                                           Classes="meta muted"
                                                            Classes.danger="{Binding ActiveTab.IsSubjectTooLong}"
                                                            VerticalAlignment="Center" />
-                                            </Grid>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="1"
-                                                    Spacing="{StaticResource Space8}"
-                                                    VerticalAlignment="Bottom"
-                                                    HorizontalAlignment="Right">
-                                            <CheckBox Classes="compact"
-                                                      Content="Amend"
-                                                      IsChecked="{Binding ActiveTab.Amend, Mode=TwoWay}"
-                                                      ToolTip.Tip="Replaces the last commit with a new one that also contains the staged changes. A backup ref is created first."
-                                                      HorizontalAlignment="Right" />
-                                            <CheckBox Classes="compact"
-                                                      Content="{Binding ActiveTab.PushAfterCommitText}"
-                                                      IsChecked="{Binding PushAfterCommit, Mode=TwoWay}"
-                                                      IsVisible="{Binding ActiveTab.HasUpstream}"
-                                                      ToolTip.Tip="Pushes the current branch to its upstream after a successful commit. If the push fails, the commit stays."
-                                                      HorizontalAlignment="Right" />
-                                            <Button Classes="primary"
-                                                    Content="{Binding ActiveTab.CommitButtonText}"
-                                                    IsEnabled="{Binding ActiveTab.CanCommit}"
-                                                    Click="OnCommitClick"
-                                                    HorizontalAlignment="Right" />
-                                        </StackPanel>
-                                    </Grid>
+                                                <Button Classes="primary"
+                                                        Content="{Binding ActiveTab.CommitButtonText}"
+                                                        IsEnabled="{Binding ActiveTab.CanCommit}"
+                                                        Click="OnCommitClick" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
                                 </Border>
                             </Grid>
                             <Border Grid.Column="0"
