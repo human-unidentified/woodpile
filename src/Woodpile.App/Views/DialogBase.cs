@@ -42,6 +42,9 @@ public abstract class DialogBase : Window
         }
 
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar = false;
+        CanMinimize = false;
+        CanMaximize = false;
         Background = ResourceBrush("WpCardBrush");
         ActualThemeVariantChanged += (_, _) => Background = ResourceBrush("WpCardBrush");
         ApplyFontFromResources();
