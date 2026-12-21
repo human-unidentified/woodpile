@@ -203,8 +203,8 @@
                     <MenuItem Header="_Dark" Tag="Dark" ToggleType="Radio" GroupName="ViewTheme" IsChecked="{Binding IsThemeDark, Mode=OneWay}" Click="OnMenuThemeClick" />
                 </MenuItem>
                 <Separator />
-                <MenuItem Header="_Changes" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
-                <MenuItem Header="_History" IsEnabled="{Binding CanRunCommands}" Click="OnShowHistoryClick" />
+                <MenuItem Header="_Changes" InputGesture="Ctrl+Shift+G" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
+                <MenuItem Header="_History" InputGesture="Ctrl+Shift+H" IsEnabled="{Binding CanRunCommands}" Click="OnShowHistoryClick" />
                 <MenuItem Header="_Find in history" InputGesture="Ctrl+F" IsEnabled="{Binding CanRunCommands}" Click="OnFindInHistoryClick" />
                 <Separator />
                 <MenuItem Header="Co_mmand log" Click="OnToggleCommandLogClick" />
@@ -1512,9 +1512,21 @@
                             <Border Classes="paneBar">
                                 <Grid RowDefinitions="Auto,Auto" RowSpacing="{StaticResource Space8}">
                                     <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="{StaticResource Space12}">
-                                        <TextBlock Text="History"
-                                                   Classes="title"
-                                                   VerticalAlignment="Center" />
+                                        <Border Classes="seg"
+                                                VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
+                                                <ToggleButton Classes="seg"
+                                                              Content="Changes"
+                                                              IsChecked="{Binding ActiveTab.IsChangesView, Mode=OneWay}"
+                                                              Click="OnShowChangesClick"
+                                                              ToolTip.Tip="Show the working copy changes" />
+                                                <ToggleButton Classes="seg"
+                                                              Content="History"
+                                                              IsChecked="{Binding !ActiveTab.IsChangesView, Mode=OneWay}"
+                                                              Click="OnShowHistoryClick"
+                                                              ToolTip.Tip="Show the commit history" />
+                                            </StackPanel>
+                                        </Border>
                                         <Border Grid.Column="1"
                                                 Classes="seg"
                                                 VerticalAlignment="Center">
@@ -1887,9 +1899,21 @@
                         <Border Grid.Row="0"
                                 Classes="paneBar">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space12}">
-                                <TextBlock Text="Changes"
-                                           Classes="title"
-                                           VerticalAlignment="Center" />
+                                <Border Classes="seg"
+                                        VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
+                                        <ToggleButton Classes="seg"
+                                                      Content="Changes"
+                                                      IsChecked="{Binding ActiveTab.IsChangesView, Mode=OneWay}"
+                                                      Click="OnShowChangesClick"
+                                                      ToolTip.Tip="Show the working copy changes" />
+                                        <ToggleButton Classes="seg"
+                                                      Content="History"
+                                                      IsChecked="{Binding !ActiveTab.IsChangesView, Mode=OneWay}"
+                                                      Click="OnShowHistoryClick"
+                                                      ToolTip.Tip="Show the commit history" />
+                                    </StackPanel>
+                                </Border>
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding ActiveTab.RepoPath}"
                                            Classes="caption muted"
