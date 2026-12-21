@@ -15,6 +15,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Woodpile.Core\Woodpile.Core.csproj" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\CommandLogItem.cs" Link="App\CommandLogItem.cs" />
+    <Compile Include="..\..\src\Woodpile.App\Controls\BlameAge.cs" Link="App\BlameAge.cs" />
+    <Compile Include="..\..\src\Woodpile.App\Controls\BlameLayout.cs" Link="App\BlameLayout.cs" />
+    <Compile Include="..\..\src\Woodpile.App\Controls\MonoTextMetrics.cs" Link="App\MonoTextMetrics.cs" />
   </ItemGroup>
 
   <ItemGroup>
