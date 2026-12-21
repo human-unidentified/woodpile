@@ -705,10 +705,10 @@
                                            Text="{Binding Tab}"
                                            TextTrimming="CharacterEllipsis" />
                                 <TextBlock Grid.Column="4"
-                                           Text="{Binding Command}"
+                                           Text="{Binding DisplayCommand}"
                                            Classes="mono"
                                            TextTrimming="CharacterEllipsis"
-                                           ToolTip.Tip="{Binding Command}" />
+                                           ToolTip.Tip="{Binding DisplayCommand}" />
                                 <TextBlock Grid.Column="5"
                                            Text="{Binding WorkingDirectory}"
                                            TextTrimming="CharacterEllipsis"

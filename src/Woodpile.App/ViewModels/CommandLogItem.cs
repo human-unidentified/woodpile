@@ -13,6 +13,9 @@ public sealed record CommandLogItem(
     int? ExitCode,
     string? Error)
 {
+    // The options that GitRunner.BuildArguments adds to every call.
+    private static readonly string[] DefaultOptions = ["-c core.quotepath=false ", "-c color.ui=false "];
+
     public bool IsError => ExitCode != 0;
 
     public string TimeText => Time.LocalDateTime.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
@@ -24,6 +27,8 @@ public sealed record CommandLogItem(
     public bool HasError => !string.IsNullOrWhiteSpace(Error);
 
     public string ErrorText => Error?.Trim() ?? string.Empty;
+
+    public string DisplayCommand => StripDefaultOptions(Command);
 
     public string CopyText => $"git {Command}";
 
@@ -49,6 +54,25 @@ public sealed record CommandLogItem(
             entry.Duration,
             entry.ExitCode,
             entry.Error is null ? null : FileLog.MaskSecrets(entry.Error));
+    }
+
+    private static string StripDefaultOptions(string command)
+    {
+        var stripped = true;
+        while (stripped)
+        {
+            stripped = false;
+            foreach (var option in DefaultOptions)
+            {
+                if (command.StartsWith(option, StringComparison.Ordinal))
+                {
+                    command = command[option.Length..];
+                    stripped = true;
+                }
+            }
+        }
+
+        return command;
     }
 
     private static string QuoteArgument(string argument)

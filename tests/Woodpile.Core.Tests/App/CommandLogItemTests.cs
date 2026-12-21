@@ -51,4 +51,22 @@ public sealed class CommandLogItemTests
         Assert.False(Create(0, "  ", "status").HasError);
         Assert.True(Create(1, "boom", "status").HasError);
     }
+
+    [Fact]
+    public void DisplayCommand_HidesLeadingDefaultOptionsButCopyTextKeepsThem()
+    {
+        var item = Create(0, null, "-c", "core.quotepath=false", "-c", "color.ui=false", "log", "-n", "5");
+
+        Assert.Equal("log -n 5", item.DisplayCommand);
+        Assert.Equal("git -c core.quotepath=false -c color.ui=false log -n 5", item.CopyText);
+        Assert.StartsWith("git -c core.quotepath=false", item.RowText.Split('\t')[4], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DisplayCommand_KeepsOtherOptions()
+    {
+        var item = Create(0, null, "-c", "core.quotepath=false", "-c", "user.name=x", "log");
+
+        Assert.Equal("-c user.name=x log", item.DisplayCommand);
+    }
 }
