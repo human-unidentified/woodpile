@@ -11,6 +11,7 @@
 - `Settings → Appearance → Commit message guide` turns the guide line on or off and sets its column (20 to 200).
 - The commit message box uses the diff font and shows a vertical guide line after 72 characters. The subject counter uses the same number.
 - Blame shows who changed each line of a file: short SHA, author and relative date per group of lines, an age strip, and the commit message in a tooltip. Open it with `Ctrl+Shift+A` or the `Blame` item in the Changes, commit file and file history views. `[` opens the previous revision of a line, `Alt+Left` and `Alt+Right` go back and forward, `Ctrl+G` goes to a line and `Ctrl+F` searches the file.
+- Woodpile builds for Linux. Run `build-linux.sh` on Linux to get `output/linux-x64`. The CI build also uploads a `woodpile-linux-x64.tar.gz` artifact. The guide is in `docs/linux/README.md`.
 
 ### Fixed
 - An empty cherry-pick after you resolve conflicts with `Ours` shows a clear message, and the operation banner has a `Skip` button that drops the cherry-pick, as for a revert.
