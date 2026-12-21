@@ -90,32 +90,6 @@ public sealed class BackupSafetyTests
         Assert.Equal(originalHead, backup.Sha);
     }
 
-    [Fact]
-    public async Task SuccessfulReword_KeepsBackupRef()
-    {
-        using var repo = new TempRepo();
-        repo.WriteFile("file.txt", "one\n");
-        repo.Commit("First");
-        repo.WriteFile("file.txt", "two\n");
-        repo.Commit("Second");
-        repo.WriteFile("file.txt", "three\n");
-        repo.Commit("Third");
-        var originalHead = Head(repo);
-        var target = repo.Run("rev-parse", "HEAD~1").StandardOutput.Trim();
-
-        var result = await new RewriteOps(repo.Runner).RewordAsync(
-            repo.RepoPath,
-            target,
-            "Rewritten second\n",
-            AppExecutableLocator.Locate());
-
-        Assert.False(result.HasConflicts);
-        var backup = Assert.Single(Backups(repo));
-        Assert.Equal(result.Backup.RefName, backup.RefName);
-        Assert.Equal(originalHead, backup.Sha);
-        Assert.NotEqual(originalHead, Head(repo));
-    }
-
     private static (string RefName, string Sha)[] Backups(TempRepo repo)
     {
         var output = repo.Run(

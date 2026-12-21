@@ -8,6 +8,9 @@ namespace Woodpile.Core.Tests.Ops;
 
 public sealed class RewriteOpsTests
 {
+    // Reword of HEAD uses "commit --amend" and never starts the editor.
+    private const string UnusedEditor = "unused-editor";
+
     [Fact]
     public async Task CheckEligibility_LocalLinearCommits_AreRewritableAndRootIsMarked()
     {
@@ -149,56 +152,6 @@ public sealed class RewriteOpsTests
     }
 
     [Fact]
-    public async Task ServiceEditors_RewordCommitDuringInteractiveRebase()
-    {
-        using var repo = new TempRepo();
-        repo.WriteFile("file.txt", "one\n");
-        repo.Commit("First");
-        repo.WriteFile("file.txt", "two\n");
-        repo.Commit("Second");
-        var target = Head(repo);
-        repo.WriteFile("file.txt", "three\n");
-        repo.Commit("Third");
-
-        var executable = AppExecutableLocator.Locate();
-        var planJson = RewriteOps.SerializePlan(new RewritePlan(target, "reword"));
-        var messageFile = Path.Combine(Path.GetTempPath(), $"woodpile-rebase-msg-{Guid.NewGuid():N}.txt");
-        await File.WriteAllTextAsync(messageFile, "Rewritten second\n");
-        try
-        {
-            var environment = new Dictionary<string, string>
-            {
-                ["GIT_SEQUENCE_EDITOR"] = RewriteOps.FormatEditorCommand(executable, "--seq-edit"),
-                ["GIT_EDITOR"] = RewriteOps.FormatEditorCommand(executable, "--msg-edit"),
-                ["WOODPILE_REBASE_PLAN"] = planJson,
-                ["WOODPILE_REBASE_MSG_FILE"] = messageFile,
-            };
-            var parent = repo.Run("rev-parse", $"{target}^").StandardOutput.Trim();
-
-            var result = await repo.Runner.RunAsync(
-                repo.RepoPath,
-                ["rebase", "-i", "--rebase-merges", parent],
-                new GitOptions { AdditionalEnvironment = environment });
-
-            Assert.Equal(0, result.ExitCode);
-            var subjects = repo.Run("log", "--reverse", "--format=%s")
-                .StandardOutput
-                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
-            Assert.Equal(["First", "Rewritten second", "Third"], subjects);
-            Assert.Equal(
-                "three\n",
-                File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
-        }
-        finally
-        {
-            if (File.Exists(messageFile))
-            {
-                File.Delete(messageFile);
-            }
-        }
-    }
-
-    [Fact]
     public async Task RewordAsync_ThirdFromEnd_ChangesMessageAndUndoRestoresHead()
     {
         using var repo = new TempRepo();
@@ -216,6 +169,11 @@ public sealed class RewriteOpsTests
         Assert.False(result.HasConflicts);
         Assert.Equal(["First", "Second rewritten", "Third", "Fourth"], Subjects(repo));
         Assert.Equal("four\n", ReadText(repo, "file.txt"));
+        Assert.NotEqual(originalHead, Head(repo));
+        var backupRefs = repo.Run("for-each-ref", "--format=%(refname) %(objectname)", "refs/woodpile/backup/")
+            .StandardOutput
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal([$"{result.Backup.RefName} {originalHead}"], backupRefs);
         await operations.UndoBackupAsync(repo.RepoPath, result.Backup.RefName);
         Assert.Equal(originalHead, Head(repo));
     }
@@ -252,7 +210,7 @@ public sealed class RewriteOpsTests
             repo.RepoPath,
             Head(repo),
             "First amended\n",
-            AppExecutableLocator.Locate());
+            UnusedEditor);
 
         Assert.Equal(["First amended"], Subjects(repo));
         Assert.Equal("one\n", ReadText(repo, "file.txt"));
@@ -272,7 +230,7 @@ public sealed class RewriteOpsTests
             repo.RepoPath,
             Head(repo),
             "First amended\n",
-            AppExecutableLocator.Locate());
+            UnusedEditor);
 
         Assert.Equal(["First amended"], Subjects(repo));
         var changed = repo.Run("show", "--name-only", "--format=", Head(repo))
@@ -296,7 +254,7 @@ public sealed class RewriteOpsTests
             repo.RepoPath,
             Head(repo),
             "First rewritten\n",
-            AppExecutableLocator.Locate());
+            UnusedEditor);
 
         Assert.Equal(["First rewritten"], Subjects(repo));
         Assert.Equal("user edit\n", ReadText(repo, "file.txt"));
