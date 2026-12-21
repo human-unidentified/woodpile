@@ -44,6 +44,11 @@
             <SolidColorBrush x:Key="WpLane3Brush" Color="#0F7B0F" />
             <SolidColorBrush x:Key="WpLane4Brush" Color="#0E7C86" />
             <SolidColorBrush x:Key="WpLane5Brush" Color="#B4267A" />
+            <SolidColorBrush x:Key="WpBlameAge0Brush" Color="#005FB8" />
+            <SolidColorBrush x:Key="WpBlameAge1Brush" Color="#4D8FCF" />
+            <SolidColorBrush x:Key="WpBlameAge2Brush" Color="#86B1DB" />
+            <SolidColorBrush x:Key="WpBlameAge3Brush" Color="#B3CCE6" />
+            <SolidColorBrush x:Key="WpBlameAge4Brush" Color="#D2DEEC" />
             <SolidColorBrush x:Key="WpScrimBrush" Color="#33000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
@@ -72,6 +77,11 @@
             <SolidColorBrush x:Key="WpLane3Brush" Color="#6CCB5F" />
             <SolidColorBrush x:Key="WpLane4Brush" Color="#4CC2D0" />
             <SolidColorBrush x:Key="WpLane5Brush" Color="#F27DB8" />
+            <SolidColorBrush x:Key="WpBlameAge0Brush" Color="#60CDFF" />
+            <SolidColorBrush x:Key="WpBlameAge1Brush" Color="#4BA3D1" />
+            <SolidColorBrush x:Key="WpBlameAge2Brush" Color="#3A7AA0" />
+            <SolidColorBrush x:Key="WpBlameAge3Brush" Color="#2D566F" />
+            <SolidColorBrush x:Key="WpBlameAge4Brush" Color="#27394A" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>
