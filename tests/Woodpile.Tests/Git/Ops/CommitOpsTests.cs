@@ -47,6 +47,11 @@ public sealed class CommitOpsTests
         var hook = Path.Combine(repo.RepoPath, ".git", "hooks", "pre-commit");
         Directory.CreateDirectory(Path.GetDirectoryName(hook)!);
         File.WriteAllText(hook, "#!/bin/sh\nexit 1\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            // Git skips a hook without the execute bit.
+            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
         repo.WriteFile("file.txt", "content");
         repo.Run("add", "file.txt");
         var commits = new CommitOps(repo.Runner);
