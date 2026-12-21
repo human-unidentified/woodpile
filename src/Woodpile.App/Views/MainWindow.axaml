@@ -527,7 +527,7 @@
                     <Button Classes="flat status"
                             Content="{Binding ActiveTab.CommitGraphStatus}"
                             IsVisible="{Binding ActiveTab.HasCommitGraphStatus}"
-                            ToolTip.Tip="Git has no commit-graph file in this repository. Select to change it."
+                            ToolTip.Tip="{Binding ActiveTab.CommitGraphStatusTip}"
                             Click="OnStatusRepositorySettingsClick" />
                     <Button Classes="flat status"
                             Content="{Binding CommandLogButtonText}"

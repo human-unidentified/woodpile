@@ -429,7 +429,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
             }
 
             var health = await new RepositoryHealthOps(_session.Runner).ReadAsync(_session.RepoPath, token);
-            ShowOptimizeHint = !health.HasCommitGraph && _run == run && !run.IsFinished;
+            ShowOptimizeHint = !health.HasChangedPathFilters && _run == run && !run.IsFinished;
         }
         catch (OperationCanceledException)
         {
