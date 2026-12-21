@@ -28,6 +28,8 @@ public sealed class FadingTextBlock : TextBlock
         Background = Brushes.Transparent;
     }
 
+    protected override Type StyleKeyOverride => typeof(TextBlock);
+
     protected override Size ArrangeOverride(Size finalSize)
     {
         var size = base.ArrangeOverride(finalSize);
