@@ -1,9 +1,9 @@
 using System.ComponentModel;
 using System.Diagnostics;
 
-namespace Woodpile.Core.Infra;
+namespace Woodpile.Platform.Processes;
 
-internal static class ProcessExtensions
+public static class ProcessExtensions
 {
     public static void TryKill(this Process process)
     {

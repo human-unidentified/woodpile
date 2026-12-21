@@ -1,6 +1,6 @@
 using System.Globalization;
 using Woodpile.Core.Git;
-using Woodpile.Core.Infra;
+using Woodpile.Platform.Logging;
 
 namespace Woodpile.App.ViewModels;
 

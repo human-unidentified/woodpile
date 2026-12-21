@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Woodpile.Core.Infra;
+namespace Woodpile.Platform.Storage;
 
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(Settings))]

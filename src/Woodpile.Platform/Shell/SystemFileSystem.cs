@@ -1,4 +1,4 @@
-namespace Woodpile.Core.Infra;
+namespace Woodpile.Platform.Shell;
 
 public sealed class SystemFileSystem : IFileSystem
 {

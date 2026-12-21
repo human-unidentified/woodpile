@@ -9,7 +9,9 @@ using Avalonia.Threading;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
-using Woodpile.Core.Infra;
+using Woodpile.Platform.Logging;
+using Woodpile.Platform.Shell;
+using Woodpile.Platform.Storage;
 
 namespace Woodpile.App;
 

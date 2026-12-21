@@ -1,8 +1,9 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Woodpile.Platform.Processes;
 
-namespace Woodpile.Core.Infra;
+namespace Woodpile.Platform.Logging;
 
 public sealed class FileLog : ICommandLog
 {
