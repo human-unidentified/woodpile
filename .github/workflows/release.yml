@@ -50,6 +50,10 @@ jobs:
           "VERSION=$version" >> $env:GITHUB_ENV
           Write-Output "Building version $version"
 
+      - name: Test
+        if: matrix.rid == 'win-x64'
+        run: dotnet test tests/Woodpile.Tests/Woodpile.Tests.csproj -c Release --nologo
+
       - name: Publish Native AOT (${{ matrix.rid }})
         run: dotnet publish src/Woodpile.App/Woodpile.App.csproj -c Release -r ${{ matrix.rid }} -o publish -p:Version=${{ env.VERSION }}
 
@@ -90,14 +94,18 @@ jobs:
           path: dist
           merge-multiple: true
 
-      # The top changelog section becomes the release notes (see docs/release.md).
+      # The changelog section of this tag becomes the release notes (see docs/release.md).
       - name: Extract release notes
         shell: pwsh
         run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
           $text = Get-Content CHANGELOG.md -Raw
-          $sections = [regex]::Matches($text, '(?ms)^## \[(?!Unreleased\])[^\]]*\].*?(?=^## \[|\z)')
-          $section = if ($sections.Count -gt 0) { $sections[0].Value } else { '' }
-          Set-Content release-notes.md $section -Encoding utf8
+          $pattern = '(?ms)^## \[' + [regex]::Escape($version) + '\].*?(?=^## \[|\z)'
+          $match = [regex]::Match($text, $pattern)
+          if (-not $match.Success) {
+              throw "CHANGELOG.md has no section '## [$version]'. Rename [Unreleased] before tagging (see docs/release.md)."
+          }
+          Set-Content release-notes.md $match.Value.Trim() -Encoding utf8
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
