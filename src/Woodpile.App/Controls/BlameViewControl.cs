@@ -345,6 +345,8 @@ public sealed class BlameViewControl : Decorator
         public override void Render(DrawingContext context)
         {
             base.Render(context);
+            // A transparent fill makes the canvas receive pointer events.
+            context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
             if (_lines.Count == 0)
             {
                 return;
