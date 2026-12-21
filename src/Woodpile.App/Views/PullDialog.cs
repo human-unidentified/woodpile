@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
@@ -51,17 +52,16 @@ public sealed class PullDialog : DialogBase
         var refreshButton = new Button
         {
             Content = "\u21BB",
-            MinWidth = 32,
-            Padding = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Center,
         };
         refreshButton.Classes.Add("outline");
         refreshButton.Classes.Add("dlg");
+        refreshButton.Classes.Add("icon");
         WithHint(refreshButton, "Reload the branch list from the remote.");
         var branchRow = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            ColumnSpacing = 8,
+            ColumnSpacing = UiTokens.Space(8),
         };
         branchRow.Children.Add(branchCombo);
         Grid.SetColumn(refreshButton, 1);
@@ -167,7 +167,7 @@ public sealed class PullDialog : DialogBase
         var fieldRow = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("160,*"),
-            ColumnSpacing = 16,
+            ColumnSpacing = UiTokens.Space(16),
         };
         fieldRow.Children.Add(Labeled(
             "Remote",
@@ -181,21 +181,21 @@ public sealed class PullDialog : DialogBase
         fieldRow.Children.Add(branchColumn);
         var fields = new StackPanel
         {
-            Spacing = 8,
+            Spacing = UiTokens.Space(8),
             Children = { fieldRow, urlText },
         };
         var modeColumn = Labeled(
             "Mode",
             new StackPanel
             {
-                Spacing = 8,
+                Spacing = UiTokens.Space(8),
                 Children = { modeControl, modeHintText },
             },
             "Choose how the remote branch is combined with your local branch.");
 
         SetBody(new StackPanel
         {
-            Spacing = 24,
+            Spacing = UiTokens.Space(24),
             Children = { fields, modeColumn, mergeOptionsBox },
         });
         AddCancelButton("Cancel", () => Close(null));

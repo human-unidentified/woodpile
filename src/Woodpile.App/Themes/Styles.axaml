@@ -662,15 +662,29 @@
     <Style Selector="Border.dialogIcon.danger">
         <Setter Property="Background" Value="{DynamicResource WpDelBgBrush}" />
     </Style>
+    <Style Selector="Border.warnDot">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Background" Value="{DynamicResource WpWarnBrush}" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="Border.warnDot TextBlock">
+        <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource WpWarnBgBrush}" />
+    </Style>
     <Style Selector="Border.keycap">
         <Setter Property="BorderBrush" Value="{DynamicResource WpBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Padding" Value="4,2" />
+        <Setter Property="Background" Value="{DynamicResource WpPaneBrush}" />
     </Style>
     <Style Selector="Border.keycap TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource WpMonoFontFamily}" />
         <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
     </Style>
     <Style Selector="Border.statusBar">
         <Setter Property="Background" Value="{DynamicResource WpPaneBrush}" />
@@ -823,6 +837,10 @@
         <Setter Property="MinWidth" Value="96" />
         <Setter Property="Padding" Value="16,0" />
         <Setter Property="FontSize" Value="{DynamicResource UiFont14}" />
+    </Style>
+    <Style Selector="Button.dlg.icon">
+        <Setter Property="MinWidth" Value="32" />
+        <Setter Property="Padding" Value="0" />
     </Style>
     <Style Selector="Button.dlg.primary:pointerover, Button.dlg.danger:pointerover">
         <Setter Property="Opacity" Value="0.9" />
