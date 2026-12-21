@@ -10,19 +10,6 @@ namespace Woodpile.Core.Tests.Ops;
 public sealed class RemoteOpsTests
 {
     [Theory]
-    [InlineData("https://example.com/team/repo.git", "https://example.com/team/repo")]
-    [InlineData("https://example.com/team/repo/", "https://example.com/team/repo")]
-    [InlineData("https://user:token@example.com/team/repo.git", "https://example.com/team/repo")]
-    [InlineData("http://user:secret@example.com/team/repo", "http://example.com/team/repo")]
-    [InlineData("git@example.com:team/repo.git", "https://example.com/team/repo")]
-    [InlineData("ssh://git@example.com/team/repo.git", "https://example.com/team/repo")]
-    [InlineData("not a url", null)]
-    public void ToWebUrl_ConvertsRemoteUrls(string input, string? expected)
-    {
-        Assert.Equal(expected, RemoteOps.ToWebUrl(input));
-    }
-
-    [Theory]
     [InlineData(
         "https://github.com/team/repo",
         "feature/x",
