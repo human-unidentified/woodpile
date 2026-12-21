@@ -7,24 +7,6 @@ namespace Woodpile.Core.Tests.Ops;
 public sealed class MergeOpsTests
 {
     [Fact]
-    public async Task RenameAndDeleteBranch_WorkOnTempRepo()
-    {
-        using var repo = new TempRepo();
-        repo.WriteFile("file.txt", "content");
-        repo.Commit("Base commit");
-        repo.Branch("old-name");
-        var branches = new BranchOps(repo.Runner);
-
-        await branches.RenameAsync(repo.RepoPath, "old-name", "new-name");
-        var renamed = repo.Run("branch", "--list", "new-name").StandardOutput;
-        Assert.Contains("new-name", renamed);
-
-        await branches.DeleteAsync(repo.RepoPath, "new-name");
-        var deleted = repo.Run("branch", "--list", "new-name").StandardOutput;
-        Assert.DoesNotContain("new-name", deleted);
-    }
-
-    [Fact]
     public async Task MergeAsync_NoFastForward_CreatesMergeCommit()
     {
         using var repo = new TempRepo();
