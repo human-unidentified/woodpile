@@ -857,22 +857,6 @@ public sealed partial class MainWindow : Window
         viewModel.SaveLayoutSizes(sidebarWidth, historyHeight, filesWidth, rightDetailsWidth, rightFilesHeight, offFilesWidth, changesListWidth);
     }
 
-    private void OnCycleThemeClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel viewModel)
-        {
-            return;
-        }
-
-        var next = viewModel.Theme switch
-        {
-            "System" => "Light",
-            "Light" => "Dark",
-            _ => "System",
-        };
-        SwitchTheme(viewModel, next);
-    }
-
     private void OnMenuThemeClick(object? sender, RoutedEventArgs e)
     {
         if (sender is MenuItem { Tag: string theme } && DataContext is MainWindowViewModel viewModel)
@@ -1016,7 +1000,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            var error = await ExecuteCommandAsync(
+            var error = await RunProgressCommandAsync(
                 tab,
                 "Optimizing repository",
                 (output, token) => tab.OptimizeRepositoryAsync(output, token));
@@ -1140,22 +1124,6 @@ public sealed partial class MainWindow : Window
         {
             (Application.Current as App)?.LogCritical("Refresh tab info", exception);
         }
-    }
-
-    private void OnSidebarModeClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel viewModel)
-        {
-            return;
-        }
-
-        var next = viewModel.SidebarMode switch
-        {
-            "Pinned" => "Collapsed",
-            "Collapsed" => "AutoHide",
-            _ => "Pinned",
-        };
-        SwitchSidebarMode(viewModel, next);
     }
 
     private void OnMenuSidebarClick(object? sender, RoutedEventArgs e)
@@ -1940,14 +1908,6 @@ public sealed partial class MainWindow : Window
         return result;
     }
 
-
-    private void OnSetLayoutClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string layout } && DataContext is MainWindowViewModel viewModel)
-        {
-            SwitchLayout(viewModel, layout);
-        }
-    }
 
     private void OnMenuLayoutClick(object? sender, RoutedEventArgs e)
     {
@@ -3747,7 +3707,7 @@ public sealed partial class MainWindow : Window
         {
             var menuItem = new MenuItem { Header = header };
             menuItem.Click += async (_, _) => await RunUiAsync(
-                () => ExecuteCommandAsync(tab, header, action, closeOnSuccess: closeOnSuccess),
+                () => RunProgressCommandAsync(tab, header, action, closeOnSuccess: closeOnSuccess),
                 header);
             flyout.Items.Add(menuItem);
         }
@@ -3844,7 +3804,7 @@ public sealed partial class MainWindow : Window
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
-                await ExecuteCommandAsync(tab, "Prune worktrees", (output, token) => tab.PruneWorktreesAsync(output, token));
+                await RunProgressCommandAsync(tab, "Prune worktrees", (output, token) => tab.PruneWorktreesAsync(output, token));
             }
         }, "Prune worktrees");
     }
@@ -3904,7 +3864,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            await ExecuteCommandAsync(
+            await RunProgressCommandAsync(
                 commandTab,
                 "Remove worktree",
                 (output, token) => RemoveWorktreeAsync(viewModel, commandTab, item, result, output, token),
@@ -4153,16 +4113,6 @@ public sealed partial class MainWindow : Window
         _ => title.EndsWith(" failed", StringComparison.OrdinalIgnoreCase) ? title : $"{title} failed",
     };
 
-    private async Task<string?> ExecuteCommandAsync(
-        RepoTabViewModel tab,
-        string title,
-        Func<Action<string>, CancellationToken, Task<string?>> action,
-        string? detail = null,
-        bool closeOnSuccess = false)
-    {
-        return await RunProgressCommandAsync(tab, title, action, detail, closeOnSuccess);
-    }
-
     private void OnProgressOverlaySizeChanged(object? sender, SizeChangedEventArgs e)
     {
         ProgressCard.Width = ProgressSheetWidth.For(e.NewSize.Width);
@@ -4372,7 +4322,7 @@ public sealed partial class MainWindow : Window
             viewModel.FetchOverwriteTags = result.ForceTags;
             viewModel.PersistPreferences();
             var options = new FetchOptions(result.FetchAllRemotes, result.Prune, result.FetchAllTags, result.ForceTags);
-            await ExecuteCommandAsync(tab, "Fetching", (output, token) => tab.FetchAsync(options, output, token));
+            await RunProgressCommandAsync(tab, "Fetching", (output, token) => tab.FetchAsync(options, output, token));
         }, "Fetch");
     }
 
@@ -4442,7 +4392,7 @@ public sealed partial class MainWindow : Window
                 result.Rebase,
                 result.FastForwardOnly);
             var pullDetail = $"{result.Remote}/{result.RemoteBranch} → {tab.BranchName}";
-            await ExecuteCommandAsync(tab, "Pulling", (output, token) => tab.PullAsync(options, output, token), pullDetail);
+            await RunProgressCommandAsync(tab, "Pulling", (output, token) => tab.PullAsync(options, output, token), pullDetail);
         }, "Pull");
     }
 
@@ -4523,7 +4473,7 @@ public sealed partial class MainWindow : Window
                 result.Track,
                 result.PushAllTags,
                 result.ForcePush);
-            await ExecuteCommandAsync(tab, "Pushing", (output, token) => tab.PushAsync(options, output, token));
+            await RunProgressCommandAsync(tab, "Pushing", (output, token) => tab.PushAsync(options, output, token));
         }, "Push");
     }
 
@@ -4563,7 +4513,7 @@ public sealed partial class MainWindow : Window
                     return;
                 }
 
-                await ExecuteCommandAsync(tab, "Abort", (output, token) => tab.AbortOperationAsync(output, token));
+                await RunProgressCommandAsync(tab, "Abort", (output, token) => tab.AbortOperationAsync(output, token));
             }
         }, "Abort operation");
     }
@@ -4574,7 +4524,7 @@ public sealed partial class MainWindow : Window
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
-                await ExecuteCommandAsync(tab, "Continue", (output, token) => tab.ContinueOperationAsync(output, token));
+                await RunProgressCommandAsync(tab, "Continue", (output, token) => tab.ContinueOperationAsync(output, token));
             }
         }, "Continue operation");
     }
@@ -4614,7 +4564,7 @@ public sealed partial class MainWindow : Window
                 }
             }
 
-            await ExecuteCommandAsync(
+            await RunProgressCommandAsync(
                 tab,
                 "Resolve conflict",
                 (output, token) => tab.ResolveConflictAsync(item.Path, action, allowConflictMarkers, output, token));
@@ -4749,7 +4699,7 @@ public sealed partial class MainWindow : Window
                 item.InputGesture = gesture;
             }
 
-            item.Click += async (_, _) => await RunUiAsync(() => ExecuteCommandAsync(tab, title ?? header, action), title ?? header);
+            item.Click += async (_, _) => await RunUiAsync(() => RunProgressCommandAsync(tab, title ?? header, action), title ?? header);
             flyout.Items.Add(item);
         }
 
@@ -4773,7 +4723,7 @@ public sealed partial class MainWindow : Window
             Func<Action<string>, CancellationToken, Task<string?>> action)
         {
             var item = new MenuItem { Header = header };
-            item.Click += async (_, _) => await RunUiAsync(() => ExecuteCommandAsync(tab, header, action), header);
+            item.Click += async (_, _) => await RunUiAsync(() => RunProgressCommandAsync(tab, header, action), header);
             parent.Items.Add(item);
         }
 
@@ -4811,7 +4761,7 @@ public sealed partial class MainWindow : Window
                     return;
                 }
 
-                await ExecuteCommandAsync(
+                await RunProgressCommandAsync(
                     tab,
                     "Rebase",
                     (output, token) => tab.RebaseBranchAsync(branch.Name, output, token));
@@ -4927,7 +4877,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        await ExecuteCommandAsync(
+        await RunProgressCommandAsync(
             tab,
             "Rename branch",
             (output, token) => tab.RenameBranchAsync(branch.Name, newName, output, token));
@@ -4953,7 +4903,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        await ExecuteCommandAsync(tab, merged ? "Delete" : "Force delete", (output, token) =>
+        await RunProgressCommandAsync(tab, merged ? "Delete" : "Force delete", (output, token) =>
             tab.DeleteBranchAsync(branch.Name, !merged, output, token));
     }
 
@@ -4983,7 +4933,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        await ExecuteCommandAsync(
+        await RunProgressCommandAsync(
             tab,
             "Track remote branch",
             (output, token) => tab.TrackBranchAsync(branch.Name, value, output, token));
@@ -5164,7 +5114,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            await ExecuteCommandAsync(
+            await RunProgressCommandAsync(
                 tab,
                 "Checkout detached",
                 (output, token) => tab.CheckoutDetachedAsync(commit.Sha, output, token));
@@ -5182,7 +5132,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            await ExecuteCommandAsync(tab, "Cherry-pick", (_, token) => tab.CherryPickAsync(commit.Sha, null, token));
+            await RunProgressCommandAsync(tab, "Cherry-pick", (_, token) => tab.CherryPickAsync(commit.Sha, null, token));
         }, isEnabled: !commit.IsHead);
         AddAction("Revert", async () =>
         {
@@ -5197,7 +5147,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            await ExecuteCommandAsync(tab, "Revert", (_, token) => tab.RevertAsync(commit.Sha, null, token));
+            await RunProgressCommandAsync(tab, "Revert", (_, token) => tab.RevertAsync(commit.Sha, null, token));
         });
         AddAction("Reset soft", () => ConfirmAndResetAsync(tab, commit, ResetMode.Soft, "Changes stay staged."));
         AddAction("Reset mixed", () => ConfirmAndResetAsync(tab, commit, ResetMode.Mixed, "Changes stay in the working tree."));
@@ -5285,7 +5235,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        await ExecuteCommandAsync(
+        await RunProgressCommandAsync(
             tab,
             label,
             (output, token) => tab.ResetAsync(commit.Sha, mode, output, token));
@@ -5351,7 +5301,7 @@ public sealed partial class MainWindow : Window
 
             var name = branch.Name;
             entries.Add(new BranchPickEntry(name, async () =>
-                await ExecuteCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, name, token))));
+                await RunProgressCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, name, token))));
         }
 
         foreach (var remote in tab.RemoteBranches)
@@ -5428,7 +5378,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        await ExecuteCommandAsync(
+        await RunProgressCommandAsync(
             tab,
             "Merging",
             (output, token) => tab.MergeBranchAsync(branchName, result.NoFastForward, output, token));
@@ -5541,7 +5491,7 @@ public sealed partial class MainWindow : Window
         }
 
         var startPoint = result.UseSelectedCommit ? selected?.Sha : startBranch;
-        await ExecuteCommandAsync(tab, "Create branch", (_, token) =>
+        await RunProgressCommandAsync(tab, "Create branch", (_, token) =>
             viewModel.CreateBranchAsync(tab, result.Name, result.Checkout, startPoint, token));
     }
 
@@ -6346,7 +6296,7 @@ public sealed partial class MainWindow : Window
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)
             {
-                await ExecuteCommandAsync(tab, "Discard all", (output, token) => tab.DiscardAllChangesAsync(output, token));
+                await RunProgressCommandAsync(tab, "Discard all", (output, token) => tab.DiscardAllChangesAsync(output, token));
             }
         }, "Discard");
     }
@@ -6379,7 +6329,7 @@ public sealed partial class MainWindow : Window
         {
             if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && tab.CanCommit)
             {
-                await ExecuteCommandAsync(tab, "Committing", (output, token) => tab.CommitAsync(output, token));
+                await RunProgressCommandAsync(tab, "Committing", (output, token) => tab.CommitAsync(output, token));
             }
         }, "Commit");
     }
@@ -6399,7 +6349,7 @@ public sealed partial class MainWindow : Window
         {
             if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
             {
-                await ExecuteCommandAsync(tab, "Updating submodules", (output, token) => tab.UpdateSubmodulesAsync(output, token));
+                await RunProgressCommandAsync(tab, "Updating submodules", (output, token) => tab.UpdateSubmodulesAsync(output, token));
             }
         }, "Update submodules");
     }
@@ -6658,7 +6608,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        await ExecuteCommandAsync(
+        await RunProgressCommandAsync(
             tab,
             "Create tag",
             (output, token) => tab.CreateTagAsync(
@@ -6728,7 +6678,7 @@ public sealed partial class MainWindow : Window
                     return;
                 }
 
-                await ExecuteCommandAsync(
+                await RunProgressCommandAsync(
                     tab,
                     "Push tag",
                     (output, token) => tab.PushTagAsync(tagName, remote, output, token));
@@ -6752,7 +6702,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        await ExecuteCommandAsync(
+        await RunProgressCommandAsync(
             tab,
             "Checkout detached",
             (output, token) => tab.CheckoutDetachedAsync(sha, output, token));
@@ -6775,7 +6725,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        await ExecuteCommandAsync(
+        await RunProgressCommandAsync(
             tab,
             "Delete tag",
             (output, token) => tab.DeleteTagAsync(
@@ -6877,14 +6827,14 @@ public sealed partial class MainWindow : Window
 
         if (result.CheckoutExisting && DataContext is MainWindowViewModel viewModel)
         {
-            await ExecuteCommandAsync(
+            await RunProgressCommandAsync(
                 tab,
                 "Checkout remote branch",
                 (_, token) => viewModel.CheckoutBranchAsync(tab, result.LocalBranchName, token));
             return;
         }
 
-        await ExecuteCommandAsync(
+        await RunProgressCommandAsync(
             tab,
             "Checkout remote branch",
             (output, token) => tab.CheckoutRemoteAsLocalAsync(
@@ -6913,7 +6863,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        await ExecuteCommandAsync(
+        await RunProgressCommandAsync(
             tab,
             "Delete remote branch",
             (output, token) => tab.DeleteRemoteBranchAsync(remote, shortName, output, token));
@@ -6941,7 +6891,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            await ExecuteCommandAsync(
+            await RunProgressCommandAsync(
                 tab,
                 "Stashing",
                 (output, token) => tab.CreateStashAsync(result.Message, result.IncludeUntracked, output, token));
@@ -7011,7 +6961,7 @@ public sealed partial class MainWindow : Window
         void AddCommand(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
         {
             var item = new MenuItem { Header = header };
-            item.Click += async (_, _) => await RunUiAsync(() => ExecuteCommandAsync(tab, header, action), header);
+            item.Click += async (_, _) => await RunUiAsync(() => RunProgressCommandAsync(tab, header, action), header);
             flyout.Items.Add(item);
         }
 
@@ -7028,7 +6978,7 @@ public sealed partial class MainWindow : Window
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)
             {
-                await ExecuteCommandAsync(tab, "Drop stash", (output, token) => tab.DropStashAsync(entry.RefName, output, entry.Sha, cancellationToken: token));
+                await RunProgressCommandAsync(tab, "Drop stash", (output, token) => tab.DropStashAsync(entry.RefName, output, entry.Sha, cancellationToken: token));
             }
         });
         flyout.ShowAt(button, showAtPointer: showAtPointer);
@@ -7087,7 +7037,7 @@ public sealed partial class MainWindow : Window
                 dangerous: false).ShowDialog<bool>(this);
             if (confirm)
             {
-                await ExecuteCommandAsync(tab, "Updating submodules", (output, token) => tab.UpdateSubmodulesAsync(output, token));
+                await RunProgressCommandAsync(tab, "Updating submodules", (output, token) => tab.UpdateSubmodulesAsync(output, token));
             }
 
             return;
@@ -7189,7 +7139,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        await ExecuteCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token));
+        await RunProgressCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token));
     }
 
     private async void OnHistoryEditsClick(object? sender, RoutedEventArgs e)
@@ -7225,7 +7175,7 @@ public sealed partial class MainWindow : Window
                     return;
                 }
 
-                await ExecuteCommandAsync(tab, "Restore backup", (output, token) => tab.UndoRewriteAsync(action.Backup.RefName, output, token));
+                await RunProgressCommandAsync(tab, "Restore backup", (output, token) => tab.UndoRewriteAsync(action.Backup.RefName, output, token));
             }
             else
             {
@@ -7237,7 +7187,7 @@ public sealed partial class MainWindow : Window
                     dangerous: true).ShowDialog<bool>(this);
                 if (confirm)
                 {
-                    await ExecuteCommandAsync(tab, "Delete backup", (output, token) => tab.DeleteRewriteBackupAsync(action.Backup.RefName, output, token));
+                    await RunProgressCommandAsync(tab, "Delete backup", (output, token) => tab.DeleteRewriteBackupAsync(action.Backup.RefName, output, token));
                 }
             }
         }, "Backups");
@@ -7308,7 +7258,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        await ExecuteCommandAsync(tab, "Undo history edit", (output, token) => tab.UndoRewriteAsync(result.Backup.RefName, output, token));
+        await RunProgressCommandAsync(tab, "Undo history edit", (output, token) => tab.UndoRewriteAsync(result.Backup.RefName, output, token));
     }
 
     private static string GetWoodpileExecutablePath()
@@ -7379,7 +7329,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            var error = await ExecuteCommandAsync(
+            var error = await RunProgressCommandAsync(
                 tab,
                 "Reword commit",
                 (output, token) => tab.RewordCommitAsync(commit.Sha, result.TrimEnd(), GetWoodpileExecutablePath(), output, token));
@@ -7420,7 +7370,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            var error = await ExecuteCommandAsync(
+            var error = await RunProgressCommandAsync(
                 tab,
                 "Fixup commit",
                 (output, token) => tab.FixupCommitAsync(commit.Sha, GetWoodpileExecutablePath(), output, token));
@@ -7465,7 +7415,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
-            var error = await ExecuteCommandAsync(
+            var error = await RunProgressCommandAsync(
                 tab,
                 "Drop commit",
                 (output, token) => tab.DropCommitAsync(commit.Sha, GetWoodpileExecutablePath(), output, token));

@@ -8,8 +8,6 @@ namespace Woodpile.Core.Git;
 
 public sealed class GitRunner
 {
-    private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-
     private readonly string _executablePath;
     private readonly IGitLog? _log;
 
@@ -219,8 +217,8 @@ public sealed class GitRunner
             RedirectStandardInput = redirectStandardInput,
             UseShellExecute = false,
             CreateNoWindow = true,
-            StandardOutputEncoding = Utf8NoBom,
-            StandardErrorEncoding = Utf8NoBom,
+            StandardOutputEncoding = TextEncodings.Utf8NoBom,
+            StandardErrorEncoding = TextEncodings.Utf8NoBom,
         };
 
         psi.Environment["GIT_TERMINAL_PROMPT"] = "0";
@@ -241,7 +239,7 @@ public sealed class GitRunner
 
         if (redirectStandardInput && options.StandardInput is not null)
         {
-            psi.StandardInputEncoding = Utf8NoBom;
+            psi.StandardInputEncoding = TextEncodings.Utf8NoBom;
         }
 
         foreach (var argument in arguments)

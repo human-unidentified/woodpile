@@ -14,8 +14,6 @@ public sealed class RewriteOps
     private const string BackupMessagePrefix = "woodpile backup of refs/heads/";
     private const string DetachedBranch = "detached";
 
-    private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-
     private readonly GitRunner _runner;
 
     public RewriteOps(GitRunner runner)
@@ -70,7 +68,7 @@ public sealed class RewriteOps
             var lineEnding = line.EndsWith('\r') ? "\r" : string.Empty;
             var remainder = separator >= 0 ? rest[separator..].TrimEnd('\r') : string.Empty;
             lines[i] = $"{line[..leading]}{plan.Action} {shortSha}{remainder}{lineEnding}";
-            File.WriteAllText(todoPath, string.Join('\n', lines), Utf8NoBom);
+            File.WriteAllText(todoPath, string.Join('\n', lines), TextEncodings.Utf8NoBom);
             return true;
         }
 
@@ -85,7 +83,7 @@ public sealed class RewriteOps
         }
 
         var content = File.ReadAllText(sourcePath);
-        File.WriteAllText(targetPath, content, Utf8NoBom);
+        File.WriteAllText(targetPath, content, TextEncodings.Utf8NoBom);
     }
 
     public async Task<RewriteOperationResult> RewordAsync(
@@ -180,7 +178,7 @@ public sealed class RewriteOps
 
             var isRoot = await IsRootCommitAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
             var messageFile = Path.Combine(Path.GetTempPath(), $"woodpile-rebase-msg-{Guid.NewGuid():N}.txt");
-            await File.WriteAllTextAsync(messageFile, editorMessage, Utf8NoBom, cancellationToken).ConfigureAwait(false);
+            await File.WriteAllTextAsync(messageFile, editorMessage, TextEncodings.Utf8NoBom, cancellationToken).ConfigureAwait(false);
             try
             {
                 var environment = new Dictionary<string, string>

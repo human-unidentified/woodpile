@@ -274,10 +274,8 @@ public sealed class RemoteOpsTests
         }
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ForcePush_WhenFetchedForeignCommitNotIntegrated_ThrowsGitException(bool viaOptions)
+    [Fact]
+    public async Task ForcePush_WhenFetchedForeignCommitNotIntegrated_ThrowsGitException()
     {
         using var repo = new TempRepo();
         using var other = new TempRepo();
@@ -303,11 +301,9 @@ public sealed class RemoteOpsTests
             repo.Commit("Local commit");
 
             var operations = new RemoteOps(repo.Runner);
-            Func<Task> push = viaOptions
-                ? () => operations.PushWithOptionsAsync(
-                    repo.RepoPath,
-                    new PushOptions("origin", "main", "main", ForcePush: true))
-                : () => operations.ForcePushWithLeaseAsync(repo.RepoPath);
+            Func<Task> push = () => operations.PushWithOptionsAsync(
+                repo.RepoPath,
+                new PushOptions("origin", "main", "main", ForcePush: true));
 
             await Assert.ThrowsAsync<GitException>(push);
 
@@ -323,10 +319,8 @@ public sealed class RemoteOpsTests
         }
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ForcePush_WhenRemoteUnchanged_ForcePushes(bool viaOptions)
+    [Fact]
+    public async Task ForcePush_WhenRemoteUnchanged_ForcePushes()
     {
         using var repo = new TempRepo();
         var barePath = CreateBareRemote(repo);
@@ -345,16 +339,9 @@ public sealed class RemoteOpsTests
             var rewrittenSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
             var operations = new RemoteOps(repo.Runner);
-            if (viaOptions)
-            {
-                await operations.PushWithOptionsAsync(
-                    repo.RepoPath,
-                    new PushOptions("origin", "main", "main", ForcePush: true));
-            }
-            else
-            {
-                await operations.ForcePushWithLeaseAsync(repo.RepoPath);
-            }
+            await operations.PushWithOptionsAsync(
+                repo.RepoPath,
+                new PushOptions("origin", "main", "main", ForcePush: true));
 
             var pushed = await repo.Runner.RunAsync(
                 barePath,

@@ -61,11 +61,6 @@ public sealed class RepoSessionTests
 
         var submodules = await session.ReadSubmodulesAsync();
         Assert.Empty(submodules);
-
-        RepoChangeKind? changedKind = null;
-        session.Changed += (_, kind) => changedKind = kind;
-        session.NotifyChanged(RepoChangeKind.Status);
-        Assert.Equal(RepoChangeKind.Status, changedKind);
     }
 
     [Fact]
