@@ -45,6 +45,7 @@ public sealed class SettingsDialog : DialogBase
     private string _selectedPage = "General";
     private readonly TextBox _gitPathBox;
     private readonly TextBlock _gitVersionText;
+    private readonly TextBlock _gitPathText;
     private readonly TextBox _editorBox;
     private readonly TextBox _terminalBox;
     private readonly CheckBox _autoFetchCheck;
@@ -96,23 +97,31 @@ public sealed class SettingsDialog : DialogBase
         _gitPathBox = WithWidth(new TextBox
         {
             Text = _acceptedGitPath,
-            PlaceholderText = "Auto-detect git from PATH",
+            PlaceholderText = "Auto-detect from PATH",
         }, 170);
         var findGitButton = CreateRowButton("Browse…");
         findGitButton.Click += async (_, _) =>
             await UiErrorBoundary.RunUiAsync(this, BrowseForGitAsync, "Browse git executable");
         _gitVersionText = new TextBlock
         {
-            FontSize = ResourceDouble("UiFont11", 11),
+            FontSize = ResourceDouble("UiFont12", 12),
             Foreground = ResourceBrush("WpMutedBrush"),
             Text = "Checking git...",
             TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        _gitPathText = new TextBlock
+        {
+            FontSize = ResourceDouble("UiFont12", 12),
+            Foreground = ResourceBrush("WpMutedBrush"),
+            TextTrimming = TextTrimming.PrefixCharacterEllipsis,
+            Margin = new Thickness(4, 0, 0, 0),
         };
         _editorBox = WithWidth(new TextBox
         {
             Text = initial.EditorCommand,
             PlaceholderText = "code",
             FontFamily = Mono,
+            FontSize = ResourceDouble("UiFont12", 12),
         }, 170);
         _terminalBox = WithWidth(new TextBox { Text = initial.TerminalCommand, PlaceholderText = "Auto" }, 170);
 
@@ -233,10 +242,19 @@ public sealed class SettingsDialog : DialogBase
         };
         gitControl.Children.Add(_gitPathBox);
         gitControl.Children.Add(findGitButton);
+        var gitStatus = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        gitStatus.Children.Add(_gitVersionText);
+        Grid.SetColumn(_gitPathText, 1);
+        gitStatus.Children.Add(_gitPathText);
+        gitControl.SizeChanged += (_, e) => gitStatus.Width = e.NewSize.Width;
         var gitRow = Row(
             "Git executable",
-            _gitVersionText,
-            gitControl,
+            "Leave empty to use git from PATH.",
+            new StackPanel
+            {
+                Spacing = 4,
+                Children = { gitControl, gitStatus },
+            },
             "Full path to git. Leave empty to use git from PATH.");
         var editorRow = Row(
             "Editor command",
@@ -980,7 +998,7 @@ public sealed class SettingsDialog : DialogBase
     private TextBlock Description(string text) => new()
     {
         Text = text,
-        FontSize = ResourceDouble("UiFont11", 11),
+        FontSize = ResourceDouble("UiFont12", 12),
         Foreground = ResourceBrush("WpMutedBrush"),
         TextWrapping = TextWrapping.Wrap,
     };
@@ -1225,12 +1243,22 @@ public sealed class SettingsDialog : DialogBase
         ScheduleGitVersionCheck(delay: false);
     }
 
+    private void SetGitStatus(string text, string brushKey, string? path = null)
+    {
+        var brush = ResourceBrush(brushKey);
+        _gitVersionText.Text = text;
+        _gitVersionText.Foreground = brush;
+        _gitPathText.Text = path ?? string.Empty;
+        _gitPathText.Foreground = brush;
+        var tip = path is null ? text : $"{text} {path}";
+        ToolTip.SetTip(_gitVersionText, tip);
+        ToolTip.SetTip(_gitPathText, tip);
+    }
+
     private async Task UpdateGitVersionAsync(string? configuredPath, CancellationToken cancellationToken)
     {
         var normalizedPath = configuredPath?.Trim() ?? string.Empty;
-        _gitVersionText.Text = "Checking git...";
-        _gitVersionText.Foreground = ResourceBrush("WpMutedBrush");
-        ToolTip.SetTip(_gitVersionText, _gitVersionText.Text);
+        SetGitStatus("Checking git...", "WpMutedBrush");
         try
         {
             var location = await new GitLocator().LocateAsync(
@@ -1244,9 +1272,7 @@ public sealed class SettingsDialog : DialogBase
             if (!GitVersionRequirement.IsSupported(location.Version))
             {
                 SetGitPathText(_acceptedGitPath);
-                _gitVersionText.Text = GitVersionRequirement.TooOldSettingsMessage(location.Version);
-                _gitVersionText.Foreground = ResourceBrush("WpDangerBrush");
-                ToolTip.SetTip(_gitVersionText, _gitVersionText.Text);
+                SetGitStatus(GitVersionRequirement.TooOldSettingsMessage(location.Version), "WpDangerBrush");
                 return;
             }
 
@@ -1257,9 +1283,7 @@ public sealed class SettingsDialog : DialogBase
                 SetGitPathText(normalizedPath);
             }
 
-            _gitVersionText.Text = $"\u2713 Git {location.Version} \u00b7 {location.ExecutablePath}";
-            _gitVersionText.Foreground = ResourceBrush("WpOkBrush");
-            ToolTip.SetTip(_gitVersionText, _gitVersionText.Text);
+            SetGitStatus($"\u2713 Git {location.Version} \u00b7", "WpOkBrush", location.ExecutablePath);
             if (pathChanged)
             {
                 NotifyChanged();
@@ -1272,9 +1296,7 @@ public sealed class SettingsDialog : DialogBase
                 return;
             }
 
-            _gitVersionText.Text = $"Git not found: {exception.Message}";
-            _gitVersionText.Foreground = ResourceBrush("WpDangerBrush");
-            ToolTip.SetTip(_gitVersionText, _gitVersionText.Text);
+            SetGitStatus($"Git not found: {exception.Message}", "WpDangerBrush");
             if (!string.Equals(_acceptedGitPath, normalizedPath, StringComparison.Ordinal))
             {
                 _acceptedGitPath = normalizedPath;
@@ -1350,7 +1372,7 @@ public sealed class SettingsDialog : DialogBase
 
     private static Button CreateLinkButton(string text)
     {
-        var button = new Button { Content = text };
+        var button = new Button { Content = text, FontSize = ResourceDouble("UiFont12", 12) };
         button.Classes.Add("flat");
         button.Classes.Add("link");
         return button;

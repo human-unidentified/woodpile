@@ -140,7 +140,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
                 {
                     Text = tokens[index],
                     FontFamily = Mono,
-                    FontSize = ResourceDouble("UiFont11", 11),
+                    FontSize = ResourceDouble("UiFont12", 12),
                     Foreground = ResourceBrush("WpTextBrush"),
                 },
             });
