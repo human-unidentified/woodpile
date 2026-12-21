@@ -24,6 +24,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
         var history = new (string Shortcut, string Action)[]
         {
             ($"{modifier}+F", "Search history"),
+            ($"{modifier}+Shift+A", "Blame the selected file"),
             ("F5", "Refresh repository"),
             ("Enter", "Open commit details in Off layout; activate a sidebar item"),
             ("Space", "Select the focused history commit"),
@@ -39,7 +40,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
         {
             ($"{modifier}+1 / {modifier}+2 / {modifier}+3", "Layout: Bottom / Right / Off"),
             ($"{modifier}+B", "Toggle sidebar pin and auto-hide"),
-            ("Esc", "Clear search, close details, or dismiss overlay"),
+            ("Esc", "Clear search, close blame or details, or dismiss overlay"),
         };
 
         var left = new StackPanel

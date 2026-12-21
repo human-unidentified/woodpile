@@ -141,6 +141,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool IsFileHistoryOverlayVisible => ActiveTab?.IsFileHistoryView == true;
 
+    public bool IsBlameOverlayVisible => ActiveTab?.IsBlameView == true;
+
     public bool IsThemeSystem => Theme == "System";
 
     public bool IsThemeLight => Theme == "Light";
@@ -1060,6 +1062,7 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasAheadBadge));
         OnPropertyChanged(nameof(HasBehindBadge));
         OnPropertyChanged(nameof(IsChangesOverlayVisible));
+        OnPropertyChanged(nameof(IsBlameOverlayVisible));
         OnPropertyChanged(nameof(IsFileHistoryOverlayVisible));
         HasActiveTab = value is not null;
         IsEmpty = Tabs.Count == 0;
@@ -1088,6 +1091,10 @@ public partial class MainWindowViewModel : ViewModelBase
         else if (e.PropertyName == nameof(RepoTabViewModel.IsFileHistoryView))
         {
             OnPropertyChanged(nameof(IsFileHistoryOverlayVisible));
+        }
+        else if (e.PropertyName == nameof(RepoTabViewModel.IsBlameView))
+        {
+            OnPropertyChanged(nameof(IsBlameOverlayVisible));
         }
         else if (e.PropertyName == nameof(RepoTabViewModel.HasChanges))
         {

@@ -58,7 +58,7 @@ public sealed partial class MainWindow
         }
         else
         {
-            ShowFileContextMenu(anchor, tab, file.Path, viewModel, comparison: tab.IsComparingCommits);
+            ShowFileContextMenu(anchor, tab, file.Path, viewModel, comparison: tab.IsComparingCommits, commitFile: file);
         }
     }
 
@@ -202,7 +202,8 @@ public sealed partial class MainWindow
         string path,
         MainWindowViewModel viewModel,
         FileChangeItem? change = null,
-        bool comparison = false)
+        bool comparison = false,
+        CommitFileItem? commitFile = null)
     {
         var flyout = new MenuFlyout();
         void AddAction(string header, Func<Task> action)
@@ -214,6 +215,7 @@ public sealed partial class MainWindow
 
         var fullPath = ToRepoFullPath(tab, path);
         AddAction("File history", () => tab.OpenFileHistoryAsync(path));
+        AddBlameMenuItem(flyout, tab, change, commitFile, comparison);
         var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
         AddAction(openEditorLabel, () => RunShellActionAsync(openEditorLabel, () => _platformShell.OpenInEditor(viewModel.EditorCommand, fullPath)));
         if (!comparison)
