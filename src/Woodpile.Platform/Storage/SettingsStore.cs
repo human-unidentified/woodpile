@@ -128,6 +128,13 @@ public sealed class SettingsStore
         settings.Commit.GuideColumn = Settings.CommitSettings.NormalizeGuideColumn(settings.Commit.GuideColumn);
         settings.Worktree ??= new();
         settings.Worktree.PathTemplate ??= ".worktrees/{branch}";
+        settings.ExternalTools ??= new();
+        settings.ExternalTools.DiffTool ??= string.Empty;
+        settings.ExternalTools.DiffPath ??= string.Empty;
+        settings.ExternalTools.DiffArguments ??= string.Empty;
+        settings.ExternalTools.MergeTool ??= string.Empty;
+        settings.ExternalTools.MergePath ??= string.Empty;
+        settings.ExternalTools.MergeArguments ??= string.Empty;
         settings.Repositories ??= new();
     }
 }

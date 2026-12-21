@@ -34,6 +34,8 @@ public sealed class Settings
 
     public WorktreeSettings Worktree { get; set; } = new();
 
+    public ExternalToolSettings ExternalTools { get; set; } = new();
+
     public Dictionary<string, RepositorySettings> Repositories { get; set; } = new();
 
     public sealed class GeneralSettings
@@ -241,6 +243,24 @@ public sealed class Settings
 
         public static int NormalizeGuideColumn(int value) =>
             value is >= MinGuideColumn and <= MaxGuideColumn ? value : DefaultGuideColumn;
+    }
+
+    public sealed class ExternalToolSettings
+    {
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
+        public string DiffTool { get; set; } = string.Empty;
+
+        public string DiffPath { get; set; } = string.Empty;
+
+        public string DiffArguments { get; set; } = string.Empty;
+
+        public string MergeTool { get; set; } = string.Empty;
+
+        public string MergePath { get; set; } = string.Empty;
+
+        public string MergeArguments { get; set; } = string.Empty;
     }
 
     public sealed class WorktreeSettings

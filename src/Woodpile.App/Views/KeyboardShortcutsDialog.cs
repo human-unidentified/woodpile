@@ -36,6 +36,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
         var changes = new (string Shortcut, string Action)[]
         {
             ($"{modifier}+Enter", "Commit changes from the commit message box"),
+            ($"{modifier}+D", "Open the selected file in the external diff tool"),
             ("Space", "Stage or unstage selected changes"),
             ("Delete", "Delete or discard the selected change"),
         };

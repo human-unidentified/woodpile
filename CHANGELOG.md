@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- `Settings → External tools` sets an external diff tool and a merge tool: WinMerge, KDiff3, Beyond Compare, P4Merge, Visual Studio Code, Meld, or a custom program with its own arguments (`$LOCAL`, `$REMOTE`, `$BASE`, `$MERGED`). `Ctrl+D` and the `External diff` menu item open the selected file in the diff tool, in Changes, in the files of a commit and in a comparison of two commits. A `Merge tool` button on a conflict row opens the file in the merge tool. When the tool exits with code 0 and no conflict markers remain, Woodpile marks the file resolved. The tools run in the background and Woodpile stays usable.
 - A `Changes / History` switch in the header of the workspace, the menu items `View → Changes` and `View → History`, and the shortcuts `Ctrl+Shift+G` (Changes) and `Ctrl+Shift+H` (History) switch between the working copy changes and the history. The switch also closes blame and file history.
 - A click on a branch, remote branch or tag in the sidebar opens History and selects the commit of that name. If the commit is not in the current branch, History switches to `All branches`. The click does not check out the branch.
 - The commit area has a new layout: a `Commit as Name <email>` line, an `Options` menu with `Bypass commit hooks` and `Sign off`, a full-width message box, and a bottom row with `Amend`, `Push to <upstream>`, the subject counter and the `Commit` button. A warning shows when the git user name or email is not set.

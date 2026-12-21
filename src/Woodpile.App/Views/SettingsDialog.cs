@@ -10,6 +10,7 @@ using Woodpile.App.ViewModels;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
+using Woodpile.Platform.Tools;
 
 namespace Woodpile.App.Views;
 
@@ -21,7 +22,7 @@ public sealed class SettingsDialog : DialogBase
     private const string AutoFetchErrorText = "Fetch automatically must be a whole number from 0 to 1440.";
     private const string ThresholdErrorText = "Active threshold must be a whole number from 1 to 1440.";
     private const string SystemAccent = "System";
-    private static readonly string[] Pages = ["General", "Appearance", "Repository", "Worktrees"];
+    private static readonly string[] Pages = ["General", "External tools", "Appearance", "Repository", "Worktrees"];
     private static readonly string[] ThemeLabels = ["System", "Light", "Dark"];
     private static readonly string[] LayoutLabels = ["Bottom", "Right", "Off"];
     private static readonly string[] SidebarLabels = ["Pinned", "Collapsed", "Auto-hide"];
@@ -43,6 +44,8 @@ public sealed class SettingsDialog : DialogBase
     private readonly TextBox _terminalBox;
     private readonly CheckBox _autoFetchCheck;
     private readonly NumericUpDown _autoFetchNumber;
+    private readonly ExternalToolEditor _diffToolEditor;
+    private readonly ExternalToolEditor _mergeToolEditor;
     private readonly CheckBox _commitGuideCheck;
     private readonly NumericUpDown _commitGuideNumber;
     private int _autoFetchMinutes;
@@ -277,6 +280,12 @@ public sealed class SettingsDialog : DialogBase
         _pageContent["General"] = new FormPage(
             Card(gitRow, editorRow, terminalRow),
             Card(autoFetchRow));
+
+        _diffToolEditor = new ExternalToolEditor(ExternalToolKind.Diff, initial.DiffTool, BrowseForProgramAsync, NotifyChanged);
+        _mergeToolEditor = new ExternalToolEditor(ExternalToolKind.Merge, initial.MergeTool, BrowseForProgramAsync, NotifyChanged);
+        _pageContent["External tools"] = new FormPage(
+            Card([.. _diffToolEditor.Rows]),
+            Card([.. _mergeToolEditor.Rows]));
 
         var themeControl = Segmented(ThemeLabels, _theme, selected =>
         {
@@ -1161,6 +1170,22 @@ public sealed class SettingsDialog : DialogBase
         }
     }
 
+    private async Task<string?> BrowseForProgramAsync(string title)
+    {
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage is null)
+        {
+            return null;
+        }
+
+        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+        });
+        return files.Count == 0 ? null : files[0].Path.LocalPath;
+    }
+
     private async Task BrowseForGitAsync()
     {
         var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
@@ -1286,6 +1311,8 @@ public sealed class SettingsDialog : DialogBase
             Page = _selectedPage,
             ShowCommitGuide = _commitGuideCheck.IsChecked == true,
             CommitGuideColumn = (int)(_commitGuideNumber.Value ?? 72),
+            DiffTool = _diffToolEditor.Choice,
+            MergeTool = _mergeToolEditor.Choice,
         };
 
     private static StackPanel ButtonPair(params Control[] buttons)

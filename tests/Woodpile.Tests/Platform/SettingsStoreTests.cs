@@ -46,6 +46,32 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void SaveAndLoad_RoundTripsExternalTools()
+    {
+        var store = new SettingsStore(_settingsPath);
+        var settings = new Settings
+        {
+            ExternalTools = new()
+            {
+                DiffTool = "winmerge",
+                DiffPath = @"C:\Tools\WinMergeU.exe",
+                MergeTool = "custom",
+                MergePath = "/usr/bin/my merge",
+                MergeArguments = "$LOCAL $REMOTE $MERGED",
+            },
+        };
+
+        store.Save(settings);
+        var loaded = store.Load().ExternalTools;
+
+        Assert.Equal("winmerge", loaded.DiffTool);
+        Assert.Equal(@"C:\Tools\WinMergeU.exe", loaded.DiffPath);
+        Assert.Equal("custom", loaded.MergeTool);
+        Assert.Equal("/usr/bin/my merge", loaded.MergePath);
+        Assert.Equal("$LOCAL $REMOTE $MERGED", loaded.MergeArguments);
+    }
+
+    [Fact]
     public void SaveAndLoad_RoundTripsWindowPlacementAndLayoutSizes()
     {
         var store = new SettingsStore(_settingsPath);
