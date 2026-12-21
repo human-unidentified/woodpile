@@ -22,33 +22,36 @@ public sealed class NewTagDialog : DialogBase
             Height = 70,
             TextWrapping = TextWrapping.Wrap,
         };
-        var pushBox = WithHint(new CheckBox
-        {
-            Content = string.IsNullOrWhiteSpace(pushRemote) ? "Push tag" : $"Push tag to {pushRemote}",
-            IsChecked = false,
-            IsVisible = !string.IsNullOrWhiteSpace(pushRemote),
-        }, "Pushes the tag to the remote after creating it (git push <remote> <tag>).");
+        var pushBox = Option(
+            string.IsNullOrWhiteSpace(pushRemote) ? "Push tag" : $"Push tag to {pushRemote}",
+            null,
+            false,
+            "Pushes the tag to the remote after creating it (git push <remote> <tag>).");
+        pushBox.IsVisible = !string.IsNullOrWhiteSpace(pushRemote);
+
+        var nameRow = Labeled("Name", nameBox, "Name of the new tag (git tag <name>).");
+        var targetCaption = Caption("Starts at", shortSha, $"  {subject}", mono: true);
+        targetCaption.Margin = new Thickness(0, -4, 0, 0);
+        nameRow.Children.Add(targetCaption);
 
         var form = Form();
-        AddRow(form, "Name", nameBox, "Name of the new tag (git tag <name>).");
-        AddRow(form, "Target", new TextBlock
-        {
-            Text = $"{shortSha}  {subject}",
-            Foreground = ResourceBrush("WpMutedBrush"),
-            TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-        });
+        form.Children.Add(nameRow);
         AddRow(
             form,
             "Message (optional)",
             messageBox,
             "Optional annotated tag message. Leave empty for a lightweight tag.");
+        var body = new StackPanel
+        {
+            Spacing = 24,
+            Children = { form },
+        };
         if (!string.IsNullOrWhiteSpace(pushRemote))
         {
-            AddRow(form, string.Empty, pushBox);
+            body.Children.Add(Options(pushBox));
         }
 
-        SetBody(form);
+        SetBody(body);
         AddCancelButton("Cancel", () => Close(null));
         var formValid = false;
         var createButton = AddPrimaryButton("Create", () =>
@@ -61,6 +64,7 @@ public sealed class NewTagDialog : DialogBase
                     pushBox.IsChecked == true));
             }
         });
+        createButton.IsEnabled = false;
 
         var existingNames = (existingTagNames ?? []).ToHashSet(StringComparer.Ordinal);
         CancellationTokenSource? pending = null;
@@ -151,6 +155,5 @@ public sealed class NewTagDialog : DialogBase
 
         nameBox.TextChanged += (_, _) => _ = ValidateNameAsync();
         Closed += (_, _) => CancelPending();
-        _ = ValidateNameAsync();
     }
 }

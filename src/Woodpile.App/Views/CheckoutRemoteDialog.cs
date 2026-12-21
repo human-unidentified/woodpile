@@ -23,39 +23,25 @@ public sealed class CheckoutRemoteDialog : DialogBase
             TextWrapping = TextWrapping.Wrap,
             IsVisible = false,
         };
-        var localRow = WithHint(new StackPanel
-        {
-            Spacing = 4,
-            Children =
-            {
-                new TextBlock { Text = "Local branch name" },
-                localBranchBox,
-            },
-        }, "Name of the local branch to create or switch to (git switch -c <local> --track <remote>).");
-        var trackBox = WithHint(new CheckBox
-        {
-            Content = "Track remote branch",
-            IsChecked = true,
-        }, "Sets the remote branch as the upstream of the new local branch (git switch --track).");
+        var trackBox = Option(
+            "Track remote branch",
+            null,
+            true,
+            "Sets the remote branch as the upstream of the new local branch (git switch --track).");
+        var form = Form();
+        AddRow(form, "Remote branch", remoteBranchBox);
+        var localRow = Labeled(
+            "Local branch name",
+            localBranchBox,
+            "Name of the local branch to create or switch to (git switch -c <local> --track <remote>).");
+        localRow.Children.Add(existingHint);
+        form.Children.Add(localRow);
         SetBody(new StackPanel
         {
-            Spacing = 8,
-            Children =
-            {
-                new StackPanel
-                {
-                    Spacing = 4,
-                    Children =
-                    {
-                        new TextBlock { Text = "Remote branch" },
-                        remoteBranchBox,
-                    },
-                },
-                localRow,
-                existingHint,
-                trackBox,
-            },
+            Spacing = 24,
+            Children = { form, Options(trackBox) },
         });
+        SetInitialFocus(localBranchBox, selectAll: true);
 
         var existingNames = existingLocalBranches.ToHashSet(StringComparer.Ordinal);
         Button? checkoutButton = null;
@@ -174,10 +160,5 @@ public sealed class CheckoutRemoteDialog : DialogBase
             }
         });
         _ = ValidateNameAsync();
-        Opened += (_, _) =>
-        {
-            localBranchBox.Focus();
-            localBranchBox.SelectAll();
-        };
     }
 }
