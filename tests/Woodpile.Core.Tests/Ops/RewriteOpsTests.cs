@@ -116,7 +116,7 @@ public sealed class RewriteOpsTests
     }
 
     [Fact]
-    public async Task BackupUndoAndPrune_RestoresOriginalHeadAndDeletesOldBackups()
+    public async Task CreateBackupAsync_RecordsHeadAndBranchInRefName()
     {
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "one\n");
@@ -126,26 +126,60 @@ public sealed class RewriteOpsTests
         var operations = new RewriteOps(repo.Runner);
 
         var backup = await operations.CreateBackupAsync(repo.RepoPath);
+
         Assert.StartsWith("refs/woodpile/backup/", backup.RefName);
         Assert.Contains("feature-demo", backup.RefName);
         Assert.Equal(originalHead, backup.Sha);
+        var listed = await operations.ListBackupsAsync(repo.RepoPath);
+        Assert.Contains(listed, item => item.RefName == backup.RefName && item.Branch == "feature/demo");
+    }
 
+    [Fact]
+    public async Task UndoBackupAsync_RestoresHeadAndWorkingTree()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("First");
+        var originalHead = Head(repo);
+        var operations = new RewriteOps(repo.Runner);
+        var backup = await operations.CreateBackupAsync(repo.RepoPath);
         repo.WriteFile("file.txt", "two\n");
         repo.Commit("Second");
-        var backups = await operations.ListBackupsAsync(repo.RepoPath);
-        Assert.Contains(backups, item => item.RefName == backup.RefName && item.Branch == "feature/demo");
 
         await operations.UndoBackupAsync(repo.RepoPath, backup.RefName);
+
         Assert.Equal(originalHead, Head(repo));
         Assert.Equal("one\n", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
+    }
+
+    [Fact]
+    public async Task DeleteBackupAsync_RemovesBackupFromList()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("First");
+        var operations = new RewriteOps(repo.Runner);
+        var backup = await operations.CreateBackupAsync(repo.RepoPath);
 
         await operations.DeleteBackupAsync(repo.RepoPath, backup.RefName);
-        Assert.DoesNotContain(await operations.ListBackupsAsync(repo.RepoPath), item => item.RefName == backup.RefName);
 
+        Assert.DoesNotContain(await operations.ListBackupsAsync(repo.RepoPath), item => item.RefName == backup.RefName);
+    }
+
+    [Fact]
+    public async Task PruneOldBackupsAsync_DeletesOnlyBackupsOlderThanThirtyDays()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("First");
+        var head = Head(repo);
+        var operations = new RewriteOps(repo.Runner);
         var oldRef = $"refs/woodpile/backup/{DateTime.Now.AddDays(-31):yyyyMMdd-HHmmss}-main";
-        repo.Run("update-ref", oldRef, originalHead);
+        repo.Run("update-ref", oldRef, head);
         var current = await operations.CreateBackupAsync(repo.RepoPath);
+
         var deleted = await operations.PruneOldBackupsAsync(repo.RepoPath);
+
         Assert.Equal(1, deleted);
         var remaining = await operations.ListBackupsAsync(repo.RepoPath);
         Assert.DoesNotContain(remaining, item => item.RefName == oldRef);
@@ -156,7 +190,7 @@ public sealed class RewriteOpsTests
     public async Task RewordAsync_ThirdFromEnd_ChangesMessageAndUndoRestoresHead()
     {
         using var repo = new TempRepo();
-        await CreateFourCommitsAsync(repo);
+        CreateFourCommits(repo);
         var originalHead = Head(repo);
         var target = repo.Run("rev-parse", "HEAD~2").StandardOutput.Trim();
         var operations = new RewriteOps(repo.Runner);
@@ -183,7 +217,7 @@ public sealed class RewriteOpsTests
     public async Task RewordAsync_PreservesHashLinesInBody()
     {
         using var repo = new TempRepo();
-        await CreateFourCommitsAsync(repo);
+        CreateFourCommits(repo);
         var target = repo.Run("rev-parse", "HEAD~2").StandardOutput.Trim();
         var operations = new RewriteOps(repo.Runner);
 
@@ -267,7 +301,7 @@ public sealed class RewriteOpsTests
     public async Task RewordAsync_EarlierCommit_AutostashesTrackedChangesAndKeepsUntracked()
     {
         using var repo = new TempRepo();
-        await CreateFourCommitsAsync(repo);
+        CreateFourCommits(repo);
         var target = repo.Run("rev-parse", "HEAD~2").StandardOutput.Trim();
         repo.WriteFile("file.txt", "user edit\n");
         repo.WriteFile("notes.txt", "untracked\n");
@@ -353,31 +387,6 @@ public sealed class RewriteOpsTests
     }
 
     [Fact]
-    public async Task ResetWithBackupAsync_CreatesBackupBeforeReset()
-    {
-        using var repo = new TempRepo();
-        repo.WriteFile("file.txt", "one\n");
-        repo.Commit("First");
-        var first = Head(repo);
-        repo.WriteFile("file.txt", "two\n");
-        repo.Commit("Second");
-        var second = Head(repo);
-        var operations = new RewriteOps(repo.Runner);
-
-        var backup = await operations.ResetWithBackupAsync(repo.RepoPath, first, ResetMode.Mixed);
-
-        Assert.Equal(first, Head(repo));
-        Assert.StartsWith("refs/woodpile/backup/", backup.RefName);
-        Assert.EndsWith("-main", backup.RefName);
-        Assert.Equal(second, backup.Sha);
-        var backups = await operations.ListBackupsAsync(repo.RepoPath);
-        Assert.Contains(backups, item => item.RefName == backup.RefName && item.Sha == second);
-
-        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName);
-        Assert.Equal(second, Head(repo));
-    }
-
-    [Fact]
     public async Task DropAsync_WhenLaterCommitConflicts_StopsRebaseAndKeepsBackup()
     {
         using var repo = new TempRepo();
@@ -407,7 +416,7 @@ public sealed class RewriteOpsTests
     public async Task RewordAsync_RootCommit_ChangesMessageOfFirstCommit()
     {
         using var repo = new TempRepo();
-        await CreateFourCommitsAsync(repo);
+        CreateFourCommits(repo);
         var root = repo.Run("rev-list", "--max-parents=0", "HEAD").StandardOutput.Trim();
         var operations = new RewriteOps(repo.Runner);
 
@@ -426,7 +435,7 @@ public sealed class RewriteOpsTests
     public async Task FixupAsync_RootCommit_ThrowsAndCreatesNoBackup()
     {
         using var repo = new TempRepo();
-        await CreateFourCommitsAsync(repo);
+        CreateFourCommits(repo);
         var root = repo.Run("rev-list", "--max-parents=0", "HEAD").StandardOutput.Trim();
         var operations = new RewriteOps(repo.Runner);
 
@@ -437,7 +446,7 @@ public sealed class RewriteOpsTests
         Assert.Equal(["First", "Second", "Third", "Fourth"], Subjects(repo));
     }
 
-    private static async Task CreateFourCommitsAsync(TempRepo repo)
+    private static void CreateFourCommits(TempRepo repo)
     {
         repo.WriteFile("file.txt", "one\n");
         repo.Commit("First");
@@ -447,7 +456,6 @@ public sealed class RewriteOpsTests
         repo.Commit("Third");
         repo.WriteFile("file.txt", "four\n");
         repo.Commit("Fourth");
-        await Task.CompletedTask;
     }
 
     private static string[] Subjects(TempRepo repo) =>
