@@ -13,6 +13,7 @@
 - Blame shows who changed each line of a file: short SHA, author and relative date per group of lines, an age strip, and the commit message in a tooltip. Open it with `Ctrl+Shift+A` or the `Blame` item in the Changes, commit file and file history views. `[` opens the previous revision of a line, `Alt+Left` and `Alt+Right` go back and forward, `Ctrl+G` goes to a line and `Ctrl+F` searches the file.
 
 ### Fixed
+- The `Optimize the repository to speed up blame` hint shows only when the blame of the file is still running after 3 seconds. A small file no longer shows it.
 - The empty start screen shows longer repository paths and scrolls when the window is small, and the progress sheet output grows with the window height. The sheet title shows the full command in a tooltip.
 - The `Keyboard shortcuts` and `Backups` dialogs grow with the window. Shortcuts use one column in a narrow window, and a backup row cuts a long subject with `...` and shows the full row in a tooltip. The file list in the `Discard` confirmation cuts the start of a long path, not the file name, and shows the full path in a tooltip. The `Checkout remote branch` and confirmation dialogs can be made wider.
 - The font picker dialog can be resized, and its font and weight lists show more rows in a larger window.

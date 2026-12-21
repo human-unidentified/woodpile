@@ -405,6 +405,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         token.ThrowIfCancellationRequested();
         _batchTimer.Stop();
         DrainRun();
+        run.IsFinished = true;
         ShowOptimizeHint = false;
 
         if (run.MaxEndLine > content.LineCount || run.Model.AnnotatedLineCount != content.LineCount)
@@ -422,13 +423,13 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         try
         {
             await Task.Delay(SlowBlameDelay, token);
-            if (_run != run || token.IsCancellationRequested)
+            if (_run != run || run.IsFinished || token.IsCancellationRequested)
             {
                 return;
             }
 
             var health = await new RepositoryHealthOps(_session.Runner).ReadAsync(_session.RepoPath, token);
-            ShowOptimizeHint = !health.HasCommitGraph && _run == run;
+            ShowOptimizeHint = !health.HasCommitGraph && _run == run && !run.IsFinished;
         }
         catch (OperationCanceledException)
         {
@@ -632,5 +633,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         public List<BlameEntry> All { get; } = [];
 
         public int MaxEndLine { get; set; }
+
+        public bool IsFinished { get; set; }
     }
 }
