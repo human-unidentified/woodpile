@@ -672,7 +672,6 @@
                     Padding="10,6"
                     Background="{DynamicResource WpPaneBrush}"
                     IsVisible="{Binding HasActiveTab}"
-                    IsEnabled="{Binding CanUseWorkspace}"
                     BorderBrush="{DynamicResource WpBorderBrush}"
                     BorderThickness="0,0,0,1">
                 <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
@@ -765,8 +764,7 @@
                 <!-- Workspace -->
                 <Grid x:Name="WorkspaceGrid"
                       ColumnDefinitions="260,Auto,*"
-                      IsVisible="{Binding HasActiveTab}"
-                      IsEnabled="{Binding CanUseWorkspace}">
+                      IsVisible="{Binding HasActiveTab}">
                     <Border x:Name="SidebarHoverEdge"
                             Grid.Column="2"
                             Width="6"
@@ -861,7 +859,7 @@
                     <Border x:Name="SidebarOverlayBackdrop"
                             Grid.Column="0"
                             Grid.ColumnSpan="3"
-                            Background="#33000000"
+                            Background="{DynamicResource WpScrimBrush}"
                             IsVisible="False"
                             ZIndex="4"
                             PointerPressed="OnSidebarBackdropPressed" />
@@ -2530,8 +2528,9 @@
                   ZIndex="20"
                   IsVisible="{Binding IsProgressVisible}"
                   SizeChanged="OnProgressOverlaySizeChanged">
-                <Border Background="#33000000" />
+                <Border Background="{DynamicResource WpScrimBrush}" />
                 <Border x:Name="ProgressCard"
+                        KeyboardNavigation.TabNavigation="Cycle"
                         Width="560"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Top"
@@ -2605,6 +2604,7 @@
                                       FontSize="{DynamicResource UiFont12}"
                                       VerticalAlignment="Center" />
                             <Button Grid.Column="2"
+                                    x:Name="ProgressCancelButton"
                                     Content="Cancel"
                                     Classes="outline"
                                     IsVisible="{Binding ActiveTab.Progress.IsRunning}"
@@ -2616,6 +2616,7 @@
                                     IsVisible="{Binding !ActiveTab.Progress.IsRunning}"
                                     Click="OnProgressCopyOutputClick" />
                             <Button Grid.Column="4"
+                                    x:Name="ProgressCloseButton"
                                     Content="Close"
                                     Classes="primary"
                                     Margin="8,0,0,0"

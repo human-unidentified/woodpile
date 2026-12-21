@@ -4190,6 +4190,13 @@ public sealed partial class MainWindow : Window
                 _focusBeforeProgress = focused;
             }
 
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ProgressOverlay.IsVisible)
+                {
+                    (ProgressCancelButton.IsVisible ? ProgressCancelButton : ProgressCloseButton).Focus();
+                }
+            });
             return;
         }
 

@@ -31,9 +31,11 @@
             <SolidColorBrush x:Key="WpLane3Brush" Color="#0F7B0F" />
             <SolidColorBrush x:Key="WpLane4Brush" Color="#0E7C86" />
             <SolidColorBrush x:Key="WpLane5Brush" Color="#B4267A" />
+            <SolidColorBrush x:Key="WpScrimBrush" Color="#33000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="WpBgBrush" Color="#1F1F1F" />
+            <SolidColorBrush x:Key="WpScrimBrush" Color="#66000000" />
             <SolidColorBrush x:Key="WpPaneBrush" Color="#262626" />
             <SolidColorBrush x:Key="WpCardBrush" Color="#2B2B2B" />
             <SolidColorBrush x:Key="WpTextBrush" Color="#F3F3F3" />

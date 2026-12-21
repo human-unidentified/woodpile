@@ -131,8 +131,6 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool IsProgressVisible => ActiveTab?.Progress.IsVisible == true;
 
-    public bool CanUseWorkspace => !IsProgressVisible;
-
     public bool HasChangesBadge => ActiveTab?.HasChanges == true;
 
     public bool HasAheadBadge => ActiveTab?.HasAhead == true;
@@ -1058,7 +1056,6 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanDiscard));
         OnPropertyChanged(nameof(DiscardToolTip));
         OnPropertyChanged(nameof(IsProgressVisible));
-        OnPropertyChanged(nameof(CanUseWorkspace));
         OnPropertyChanged(nameof(HasChangesBadge));
         OnPropertyChanged(nameof(HasAheadBadge));
         OnPropertyChanged(nameof(HasBehindBadge));
@@ -1079,7 +1076,6 @@ public partial class MainWindowViewModel : ViewModelBase
             OnPropertyChanged(nameof(CanRunCommands));
             OnPropertyChanged(nameof(CanDiscard));
             OnPropertyChanged(nameof(IsProgressVisible));
-            OnPropertyChanged(nameof(CanUseWorkspace));
         }
     }
 
