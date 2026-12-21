@@ -7,6 +7,8 @@ namespace Woodpile.App.ViewModels;
 
 public partial class RepoTabViewModel
 {
+    private const string NoGraphStatus = "commit-graph: off";
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasFsmonitorStatus))]
     private string _fsmonitorStatus = string.Empty;
@@ -14,6 +16,11 @@ public partial class RepoTabViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCommitGraphStatus))]
     private string _commitGraphStatus = string.Empty;
+
+    public string CommitGraphStatusTip =>
+        CommitGraphStatus == NoGraphStatus
+            ? "Git has no commit-graph file in this repository. Select to change it."
+            : "The commit-graph has no changed-path filters, so file history and blame are slow. Select to change it.";
 
     public bool HasFsmonitorStatus => FsmonitorStatus.Length > 0;
 
@@ -68,7 +75,10 @@ public partial class RepoTabViewModel
     private void ApplyHealth(RepositoryHealth health)
     {
         FsmonitorStatus = health.FsmonitorEnabled || OperatingSystem.IsLinux() ? string.Empty : "fsmonitor: off";
-        CommitGraphStatus = health.HasCommitGraph ? string.Empty : "commit-graph: off";
+        CommitGraphStatus = !health.HasCommitGraph
+            ? NoGraphStatus
+            : health.HasChangedPathFilters ? string.Empty : "commit-graph: no path filters";
+        OnPropertyChanged(nameof(CommitGraphStatusTip));
     }
 
     public void DismissHealthSuggestion()
