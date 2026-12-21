@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Woodpile.App.ViewModels;
@@ -310,6 +311,7 @@ public sealed partial class MainWindow
             Margin = new Thickness(0, 0, 0, 6),
         };
         var listBox = new ListBox { MaxHeight = 300, MinWidth = 320 };
+        listBox[!ListBox.PaddingProperty] = new DynamicResourceExtension("WpScrollBarGutter");
         var flyout = new Flyout
         {
             Content = new StackPanel

@@ -20,6 +20,7 @@ public sealed class RewriteBackupsDialog : DialogBase
         {
             ItemsSource = entries.Select(entry => entry.Display).ToList(),
             Background = Avalonia.Media.Brushes.Transparent,
+            Padding = ScrollGutter,
         };
         list.Classes.Add("flat");
         var emptyText = new TextBlock
