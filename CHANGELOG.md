@@ -4,6 +4,7 @@
 
 ### Changed
 - The command log is now a table with Time, Duration, Exit, Repository, Command and Folder columns. You can select several rows. `Ctrl+C` or `Copy command` copies the commands, and `Ctrl+Shift+C` or `Copy row` copies tab-separated rows. A failed command shows a red exit code and its error text.
+- The command log hides the `-c core.quotepath=false -c color.ui=false` prefix in the Command column. Copy still gives the full command.
 - Settings now uses a two-pane layout with page navigation, setting cards, links to the settings file and logs folder, and a repository context line; the selected page stays open for the session.
 - Settings controls now use segmented choices, accent swatches with hex validation, numeric minute fields, font descriptions with Reset, and a live debounced Git status line with Browse.
 - Dialogs share one frame: the title appears only in the window title bar, footers have a grey band with 28 px buttons, and forms use one shared layout.
