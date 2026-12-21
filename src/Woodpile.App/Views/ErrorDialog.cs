@@ -14,6 +14,7 @@ public sealed class ErrorDialog : DialogBase
         var output = new ScrollViewer
         {
             MaxHeight = 140,
+            Padding = ScrollGutter,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = new TextBlock
             {

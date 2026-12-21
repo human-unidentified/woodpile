@@ -38,7 +38,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="HistoryRowSingleTemplate" x:DataType="vm:HistoryRow">
-            <Grid MinHeight="{DynamicResource HistoryRowHeight}" Margin="0,0,12,0">
+            <Grid MinHeight="{DynamicResource HistoryRowHeight}" Margin="{DynamicResource WpScrollBarGutter}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{Binding Columns.GraphWidth}" />
                     <ColumnDefinition Width="*" />
@@ -663,6 +663,7 @@
                 </Grid>
                 <ListBox Grid.Row="2"
                          x:Name="CommandLogList"
+                         Padding="{DynamicResource WpScrollBarGutter}"
                          Classes="flat"
                          SelectionMode="Multiple"
                          ItemsSource="{Binding CommandLogItems}"
@@ -935,7 +936,8 @@
                             Background="{DynamicResource WpPaneBrush}"
                             BorderBrush="{DynamicResource WpBorderBrush}"
                             BorderThickness="0,0,1,0">
-                        <ScrollViewer x:Name="SidebarScrollViewer">
+                        <ScrollViewer x:Name="SidebarScrollViewer"
+                                      Padding="{DynamicResource WpScrollBarGutter}">
                             <Grid x:Name="SidebarContentGrid"
                                   Margin="0,8"
                                   RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
@@ -1051,6 +1053,7 @@
                                     </Grid>
                                 </Button>
                                 <ListBox x:Name="LocalBranchesList"
+                                         Padding="{DynamicResource WpScrollBarGutter}"
                                          Grid.Row="5"
                                          Margin="8,0,0,0"
                                          Classes="plain"
@@ -1183,6 +1186,7 @@
                                     </Grid>
                                 </Button>
                                 <ScrollViewer x:Name="SidebarWorktreesScroll"
+                                              Padding="{DynamicResource WpScrollBarGutter}"
                                               Grid.Row="7"
                                               IsVisible="{Binding SidebarWorktreesExpanded}"
                                               VerticalScrollBarVisibility="Auto"
@@ -1335,6 +1339,7 @@
                                     </Grid>
                                 </Button>
                                 <ListBox x:Name="RemoteBranchesList"
+                                         Padding="{DynamicResource WpScrollBarGutter}"
                                          Grid.Row="9"
                                          Classes="flat"
                                          IsVisible="{Binding SidebarRemotesExpanded}"
@@ -1411,6 +1416,7 @@
                                     </Grid>
                                 </Button>
                                 <ListBox x:Name="TagsList"
+                                         Padding="{DynamicResource WpScrollBarGutter}"
                                          Grid.Row="11"
                                          Classes="flat"
                                          IsVisible="{Binding SidebarTagsExpanded}"
@@ -1604,6 +1610,7 @@
                                         <Button Grid.Column="2" Content="Continue" Click="OnOperationContinueClick" IsEnabled="{Binding ActiveTab.CanContinueOperation}" Padding="8,2" FontSize="{DynamicResource UiFont11}" MinHeight="0" />
                                     </Grid>
                                     <ListBox ItemsSource="{Binding ActiveTab.ConflictFiles}"
+                                             Padding="{DynamicResource WpScrollBarGutter}"
                                              IsVisible="{Binding ActiveTab.HasConflicts}"
                                              MaxHeight="110"
                                              Background="Transparent">
@@ -1888,6 +1895,7 @@
                                                 BorderBrush="{DynamicResource WpBorderBrush}"
                                                 BorderThickness="0,0,0,1">
                                             <ScrollViewer x:Name="CommitHeaderScrollViewer"
+                                                          Padding="{DynamicResource WpScrollBarGutter}"
                                                           HorizontalScrollBarVisibility="Disabled"
                                                           VerticalScrollBarVisibility="Auto">
                                                 <StackPanel Spacing="4">
@@ -1941,6 +1949,7 @@
                                                         </ItemsControl>
                                                     </StackPanel>
                                                     <ScrollViewer MaxHeight="50"
+                                                                  Padding="{DynamicResource WpScrollBarGutter}"
                                                                   Margin="0,4,0,0"
                                                                   IsVisible="{Binding ActiveTab.ShowCommitMeta}">
                                                         <TextBlock Text="{Binding ActiveTab.CommitBody}"
@@ -1986,6 +1995,7 @@
                                                    FontWeight="SemiBold"
                                                    Foreground="{DynamicResource WpMutedBrush}" />
                                         <ListBox x:Name="CommitFilesList"
+                                                 Padding="{DynamicResource WpScrollBarGutter}"
                                                  Grid.Row="2"
                                                  Classes="flat"
                                                  ItemsSource="{Binding ActiveTab.CommitFiles}"
@@ -2117,6 +2127,7 @@
                                     </Grid>
                                 </Border>
                                 <ScrollViewer Grid.Row="1"
+                                              Padding="{DynamicResource WpScrollBarGutter}"
                                               VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled">
                                     <ListBox x:Name="StagedChangesList"
@@ -2180,6 +2191,7 @@
                                             ToolTip.Tip="Stage all unstaged changes" />
                                 </Grid>
                                 <ScrollViewer Grid.Row="3"
+                                              Padding="{DynamicResource WpScrollBarGutter}"
                                               VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled">
                                     <ListBox x:Name="UnstagedChangesList"
@@ -2345,6 +2357,7 @@
                                                     Click="OnApplySelectedLinesClick"
                                                     IsEnabled="{Binding ActiveTab.CanApplySelectedLines}" />
                                             <ScrollViewer MaxHeight="160"
+                                                          Padding="{DynamicResource WpScrollBarGutter}"
                                                           HorizontalScrollBarVisibility="Auto">
                                                 <ItemsControl ItemsSource="{Binding ActiveTab.WorkingDiffChangedLines}">
                                                     <ItemsControl.ItemTemplate>
@@ -2459,6 +2472,7 @@
                                            FontSize="{DynamicResource UiFont11}"
                                            Foreground="{DynamicResource WpMutedBrush}" />
                                 <ListBox Grid.Row="2"
+                                         Padding="{DynamicResource WpScrollBarGutter}"
                                          ItemsSource="{Binding ActiveTab.FileHistoryEntries}"
                                          SelectedItem="{Binding ActiveTab.SelectedFileHistoryEntry, Mode=TwoWay}"
                                          SelectionMode="Multiple"
@@ -2581,6 +2595,7 @@
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center" />
                         <ListBox x:Name="RecentList"
+                                 Padding="{DynamicResource WpScrollBarGutter}"
                                  Classes="flat"
                                  ItemsSource="{Binding RecentRepositories}"
                                  SelectionChanged="OnRecentRepositorySelected"

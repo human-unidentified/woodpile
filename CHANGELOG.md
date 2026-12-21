@@ -17,6 +17,7 @@
 - The Create branch, New tag, Stash, Checkout remote, Fetch, Merge and New worktree dialogs now use the shared layout and check box. Create branch and New tag show no error before you type, and Create stays off until the name is valid.
 - Question dialogs now show the question in 16 px semibold above a 14 px detail, with a larger icon, and use the shared check box.
 - Settings now shows the Git check result under the path field with the path shortened in the middle, uses the short placeholder `Auto-detect from PATH`, shows the editor command in 12 px mono, and the links under the page list match the page names in size.
+- Scroll bars no longer cover content: lists and panels keep a 12 px gutter on the right in the sidebar, commit header, Changes lists, command log, Settings and dialog lists.
 
 ### Added
 - Help → About Woodpile shows the app version, Git version, and repository link, with a `Copy` button for a one-line version string.
