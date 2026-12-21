@@ -360,28 +360,18 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     private bool _isChangesView;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsStagedEmpty))]
     [NotifyPropertyChangedFor(nameof(IsWorkingCopyClean))]
-    [NotifyPropertyChangedFor(nameof(HasWorkingCopyChanges))]
     [NotifyPropertyChangedFor(nameof(ShowChangesPlaceholder))]
     [NotifyPropertyChangedFor(nameof(ShowChangesLists))]
     private bool _hasStagedChanges;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsUnstagedEmpty))]
     [NotifyPropertyChangedFor(nameof(IsWorkingCopyClean))]
-    [NotifyPropertyChangedFor(nameof(HasWorkingCopyChanges))]
     [NotifyPropertyChangedFor(nameof(ShowChangesPlaceholder))]
     [NotifyPropertyChangedFor(nameof(ShowChangesLists))]
     private bool _hasUnstagedChanges;
 
-    public bool IsStagedEmpty => !HasStagedChanges;
-
-    public bool IsUnstagedEmpty => !HasUnstagedChanges;
-
     public bool IsWorkingCopyClean => !HasStagedChanges && !HasUnstagedChanges;
-
-    public bool HasWorkingCopyChanges => !IsWorkingCopyClean;
 
     public bool ShowChangesPlaceholder => IsWorkingCopyClean && !Amend && !HasOperationBanner;
 
@@ -776,20 +766,14 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     partial void OnSearchTextChanged(string value) => ScheduleSearch(value);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelectedCommit))]
     [NotifyPropertyChangedFor(nameof(ShowCommitMeta))]
     [NotifyPropertyChangedFor(nameof(ShowDetailsPlaceholder))]
     private HistoryRow? _selectedCommit;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsNormalCommitDetails))]
     [NotifyPropertyChangedFor(nameof(ShowCommitMeta))]
     [NotifyPropertyChangedFor(nameof(ShowDetailsPlaceholder))]
     private bool _isComparingCommits;
-
-    public bool IsNormalCommitDetails => !IsComparingCommits;
-
-    public bool HasSelectedCommit => SelectedCommit is not null;
 
     public bool ShowCommitMeta => SelectedCommit is not null && !IsComparingCommits;
 
@@ -3153,40 +3137,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
     public Task<string?> PushAsync(PushOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PushWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken);
 
-    public Task<string?> FetchAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).FetchAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
-
     public Task<string?> PullAsync(PullStrategy strategy, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullAsync(RepoPath, strategy, onOutput, cancellationToken: token), cancellationToken);
-
-    public Task<string?> PushAsync(
-        Action<string>? onOutput = null,
-        string? preferredRemote = null,
-        CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(
-            token => new RemoteOps(Session.Runner).PushAsync(
-                RepoPath,
-                BranchName,
-                Upstream,
-                onOutput,
-                preferredRemote,
-                cancellationToken: token),
-            cancellationToken);
-
-    public Task<string?> PushBranchAsync(
-        string branchName,
-        Action<string>? onOutput = null,
-        string? preferredRemote = null,
-        CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(
-            token => new RemoteOps(Session.Runner).PushAsync(
-                RepoPath,
-                branchName,
-                upstream: null,
-                cancellationToken: token,
-                onOutput: onOutput,
-                preferredRemote: preferredRemote),
-            cancellationToken);
 
     public Task<string?> MergeBranchAsync(string branchName, bool noFastForward = false, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(async token =>

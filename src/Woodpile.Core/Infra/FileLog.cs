@@ -7,7 +7,6 @@ namespace Woodpile.Core.Infra;
 
 public sealed class FileLog : IGitLog
 {
-    private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
     private static readonly Regex CredentialPattern = new(
         @"(?<scheme>https?://|ssh://)[^/@\s]+@",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
@@ -100,7 +99,7 @@ public sealed class FileLog : IGitLog
             var line = $"{now.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture)} | {level} | {tab} | {MaskSecrets(message)}{Environment.NewLine}";
             lock (_gate)
             {
-                File.AppendAllText(CurrentLogPath, line, Utf8NoBom);
+                File.AppendAllText(CurrentLogPath, line, TextEncodings.Utf8NoBom);
                 TryPruneOldFiles(now);
             }
         }

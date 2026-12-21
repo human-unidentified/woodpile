@@ -12,8 +12,6 @@ public sealed class WorktreeOps
 {
     private const int MaxInitialActivityFiles = 2000;
 
-    private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-
     private readonly GitRunner _runner;
     private readonly WorktreeParser _worktreeParser;
     private readonly StatusParser _statusParser;
@@ -70,12 +68,12 @@ public sealed class WorktreeOps
             await File.AppendAllTextAsync(
                 excludePath,
                 separator + entry + Environment.NewLine,
-                Utf8NoBom,
+                TextEncodings.Utf8NoBom,
                 cancellationToken).ConfigureAwait(false);
             return true;
         }
 
-        await File.WriteAllTextAsync(excludePath, entry + Environment.NewLine, Utf8NoBom, cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(excludePath, entry + Environment.NewLine, TextEncodings.Utf8NoBom, cancellationToken).ConfigureAwait(false);
         return true;
     }
 
@@ -289,7 +287,7 @@ public sealed class WorktreeOps
         }
 
         var json = JsonSerializer.Serialize(metadata, WorktreeMetadataJsonContext.Default.WorktreeMetadata);
-        await File.WriteAllTextAsync(path, json + Environment.NewLine, Utf8NoBom, cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(path, json + Environment.NewLine, TextEncodings.Utf8NoBom, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<WorktreeMetadata> UpdateStatusAsync(

@@ -1,5 +1,4 @@
 using Woodpile.Core.Model;
-using Woodpile.Core.Spike;
 
 namespace Woodpile.Core.Search;
 
