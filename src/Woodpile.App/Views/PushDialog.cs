@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
@@ -56,7 +57,7 @@ public sealed class PushDialog : DialogBase
         var fieldRow = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("160,*"),
-            ColumnSpacing = 16,
+            ColumnSpacing = UiTokens.Space(16),
         };
         fieldRow.Children.Add(Labeled(
             "Remote",
@@ -70,7 +71,7 @@ public sealed class PushDialog : DialogBase
         fieldRow.Children.Add(branchColumn);
         var fields = new StackPanel
         {
-            Spacing = 8,
+            Spacing = UiTokens.Space(8),
             Children = { fieldRow, urlText },
         };
 
@@ -93,40 +94,31 @@ public sealed class PushDialog : DialogBase
         var warningText = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Foreground = ResourceBrush("WpTextBrush"),
+            Classes = { "text" },
         };
         var warningIcon = new Border
         {
-            Width = 20,
-            Height = 20,
-            CornerRadius = new CornerRadius(10),
-            Background = ResourceBrush("WpWarnBrush"),
-            VerticalAlignment = VerticalAlignment.Top,
             Child = new TextBlock
             {
                 Text = "!",
-                FontSize = ResourceDouble("UiFont12", 12),
-                FontWeight = FontWeight.Bold,
-                Foreground = ResourceBrush("WpWarnBgBrush"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             },
+            Classes = { "warnDot" },
         };
         var warningGrid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            ColumnSpacing = 12,
+            ColumnSpacing = UiTokens.Space(12),
             Children = { warningIcon },
         };
         Grid.SetColumn(warningText, 1);
         warningGrid.Children.Add(warningText);
         var forceBanner = new Border
         {
-            Background = ResourceBrush("WpWarnBgBrush"),
-            CornerRadius = new CornerRadius(4),
-            Padding = new Thickness(12),
             IsVisible = false,
             Child = warningGrid,
+            Classes = { "banner" },
         };
 
         void UpdateWarning()
@@ -135,7 +127,7 @@ public sealed class PushDialog : DialogBase
             warningText.Inlines = new InlineCollection
             {
                 new Run("Force push replaces the history of "),
-                new Run(target) { FontWeight = FontWeight.SemiBold },
+                new Run(target) { Classes = { "strong" } },
                 new Run(". Other people who use this branch must reset to it."),
             };
         }
@@ -146,7 +138,7 @@ public sealed class PushDialog : DialogBase
 
         SetBody(new StackPanel
         {
-            Spacing = 24,
+            Spacing = UiTokens.Space(24),
             Children = { fields, Options(trackCheck, allTagsCheck, forceCheck), forceBanner },
         });
 

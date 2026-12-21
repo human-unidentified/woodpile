@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Woodpile.App.Themes;
 
 namespace Woodpile.App.Views;
 
@@ -45,7 +46,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
 
         var left = new StackPanel
         {
-            Spacing = 18,
+            Spacing = UiTokens.Space(16),
             Children =
             {
                 CreateGroup("Tabs", tabs),
@@ -54,7 +55,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
         };
         var right = new StackPanel
         {
-            Spacing = 18,
+            Spacing = UiTokens.Space(16),
             Children =
             {
                 CreateGroup("History", history),
@@ -64,7 +65,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
         var columns = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,*"),
-            ColumnSpacing = 24,
+            ColumnSpacing = UiTokens.Space(24),
         };
         columns.Children.Add(left);
         Grid.SetColumn(right, 1);
@@ -81,25 +82,23 @@ public sealed class KeyboardShortcutsDialog : DialogBase
 
     private static Control CreateGroup(string title, IReadOnlyList<(string Shortcut, string Action)> rows)
     {
-        var panel = new StackPanel { Spacing = 8 };
-        var header = new TextBlock { Text = title };
-        header.Classes.Add("sh");
+        var panel = new StackPanel { Spacing = UiTokens.Space(8) };
+        var header = new TextBlock { Text = title, Classes = { "caption", "strong" } };
         panel.Children.Add(header);
         foreach (var row in rows)
         {
             var grid = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-                ColumnSpacing = 12,
+                ColumnSpacing = UiTokens.Space(12),
             };
             grid.Children.Add(CreateShortcutKeys(row.Shortcut));
             var action = new TextBlock
             {
                 Text = row.Action,
-                FontSize = ResourceDouble("UiFont12", 12),
-                Foreground = ResourceBrush("WpTextBrush"),
                 TextWrapping = TextWrapping.Wrap,
                 VerticalAlignment = VerticalAlignment.Center,
+                Classes = { "caption", "text" },
             };
             Grid.SetColumn(action, 1);
             grid.Children.Add(action);
@@ -115,7 +114,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
         var panel = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 4,
+            Spacing = UiTokens.Space(4),
             VerticalAlignment = VerticalAlignment.Center,
         };
         for (var index = 0; index < tokens.Length; index++)
@@ -125,26 +124,16 @@ public sealed class KeyboardShortcutsDialog : DialogBase
                 panel.Children.Add(new TextBlock
                 {
                     Text = "/",
-                    Foreground = ResourceBrush("WpMutedBrush"),
                     VerticalAlignment = VerticalAlignment.Center,
+                    Classes = { "muted" },
                 });
             }
 
             panel.Children.Add(new Border
             {
-                BorderBrush = ResourceBrush("WpBorderBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(3),
-                Background = ResourceBrush("WpPaneBrush"),
-                Padding = new Thickness(4, 1),
                 VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock
-                {
-                    Text = tokens[index],
-                    FontFamily = Mono,
-                    FontSize = ResourceDouble("UiFont12", 12),
-                    Foreground = ResourceBrush("WpTextBrush"),
-                },
+                Child = new TextBlock { Text = tokens[index] },
+                Classes = { "keycap" },
             });
         }
 
