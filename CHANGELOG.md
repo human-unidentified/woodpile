@@ -15,6 +15,7 @@
 
 ### Fixed
 - A commit-graph without changed-path filters now shows `commit-graph: no path filters` in the status bar. `Optimize` writes the filters, and the blame hint `Optimize the repository to speed up blame` shows in such a repository. `Optimize` does not change refs, the index or files.
+- `Merge` and `Pull` show git's message when git refuses to start, for example when a local edit of the same file would be overwritten. Before, the progress sheet closed with no message.
 - An empty cherry-pick after you resolve conflicts with `Ours` shows a clear message, and the operation banner has a `Skip` button that drops the cherry-pick, as for a revert.
 - In Settings, the navigation column grows with the interface font, so `Open settings file` is not cut at font size 16.
 - With the command log open, the main window grows so that the history and the details keep their minimum height. The log is at least 96 pixels and at most 40 percent of the window high.
