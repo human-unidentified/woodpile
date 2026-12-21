@@ -379,7 +379,7 @@ public partial class RepoTabViewModel
             var label = worktreeAgents.TryGetValue(NormalizePath(worktree.Path), out var agent) && !string.IsNullOrWhiteSpace(agent)
                 ? agent
                 : FolderName(worktree.Path);
-            Add(worktree.HeadSha, new RefBadge($"wt · {label}", RefBadgeKind.Worktree));
+            Add(worktree.HeadSha, new RefBadge($"worktree · {label}", RefBadgeKind.Worktree));
         }
 
         var currentUpstream = refs

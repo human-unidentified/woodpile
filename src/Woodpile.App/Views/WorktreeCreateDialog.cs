@@ -91,8 +91,8 @@ public sealed class WorktreeCreateDialog : DialogBase
             TextWrapping = TextWrapping.Wrap,
             Classes = { "mono", "muted" },
         };
-        _agentBox = new TextBox { PlaceholderText = "Agent name (optional)" };
-        _taskBox = new TextBox { PlaceholderText = "Task description (optional)" };
+        _agentBox = new TextBox { PlaceholderText = "agent-1" };
+        _taskBox = new TextBox { PlaceholderText = "Fix the login form" };
         _initSubmodulesBox = Option(
             "Initialize submodules",
             null,

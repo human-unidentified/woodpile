@@ -10,17 +10,17 @@ public sealed class WorktreeMetadataDialog : DialogBase
     public WorktreeMetadataDialog(WorktreeMetadata current)
         : base("Worktree labels", new DialogSizing(520, null, 520, null, DialogResize.Both))
     {
-        var agentBox = new TextBox { Text = current.Agent, PlaceholderText = "Agent name" };
-        var taskBox = new TextBox { Text = current.Task, PlaceholderText = "Task description" };
+        var agentBox = new TextBox { Text = current.Agent, PlaceholderText = "agent-1" };
+        var taskBox = new TextBox { Text = current.Task, PlaceholderText = "Fix the login form" };
         var noteBox = new TextBox
         {
             Text = current.Note,
-            PlaceholderText = "Note",
+            PlaceholderText = "Waiting for review",
             AcceptsReturn = true,
             MinHeight = 70,
             TextWrapping = Avalonia.Media.TextWrapping.Wrap,
         };
-        var statusBox = new TextBox { Text = current.Status, PlaceholderText = "Agent status message" };
+        var statusBox = new TextBox { Text = current.Status, PlaceholderText = "Running tests" };
 
         SetBody(FormRows(
             2,

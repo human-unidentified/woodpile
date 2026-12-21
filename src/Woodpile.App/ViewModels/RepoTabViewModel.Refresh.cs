@@ -173,10 +173,10 @@ public partial class RepoTabViewModel
         CanSkipOperation = status.State == RepoState.Reverting;
         OperationBannerText = status.State switch
         {
-            RepoState.Merging => $"Merging: {ConflictFiles.Count} conflict(s)",
-            RepoState.Rebasing => $"Rebasing: {ConflictFiles.Count} conflict(s)",
-            RepoState.CherryPicking => $"Cherry-picking: {ConflictFiles.Count} conflict(s)",
-            RepoState.Reverting => $"Reverting: {ConflictFiles.Count} conflict(s)",
+            RepoState.Merging => $"Merging: {ConflictCountText(ConflictFiles.Count)}",
+            RepoState.Rebasing => $"Rebasing: {ConflictCountText(ConflictFiles.Count)}",
+            RepoState.CherryPicking => $"Cherry-picking: {ConflictCountText(ConflictFiles.Count)}",
+            RepoState.Reverting => $"Reverting: {ConflictCountText(ConflictFiles.Count)}",
             _ => HasConflicts ? $"Conflicts: {ConflictFiles.Count}" : string.Empty,
         };
 
@@ -349,6 +349,8 @@ public partial class RepoTabViewModel
         await RefreshStashesAsync(generation, cancellationToken);
         return changed;
     }
+
+    private static string ConflictCountText(int count) => count == 1 ? "1 conflict" : $"{count} conflicts";
 
     private void BuildRefLists(IReadOnlyList<RefInfo> refs)
     {
