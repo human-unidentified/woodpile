@@ -4172,7 +4172,7 @@ public sealed partial class MainWindow : Window
 
     private void OnProgressOverlaySizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        ProgressCard.MaxWidth = Math.Max(0, e.NewSize.Width * 0.8);
+        ProgressCard.Width = ProgressSheetWidth.For(e.NewSize.Width);
     }
 
     private void OnProgressOverlayPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
