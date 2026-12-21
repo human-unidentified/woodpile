@@ -2033,12 +2033,20 @@
                                         <StackPanel Grid.Column="0" Spacing="{StaticResource Space4}">
                                             <TextBlock Text="Commit message"
                                                        Classes="caption muted" />
-                                            <TextBox x:Name="CommitMessageBox"
-                                                     Classes="compact"
-                                                     Text="{Binding ActiveTab.CommitMessage, Mode=TwoWay}"
-                                                     AcceptsReturn="True"
-                                                     MinHeight="70"
-                                                     PlaceholderText="Subject: ..." />
+                                            <Grid>
+                                                <TextBox x:Name="CommitMessageBox"
+                                                         Classes="compact message"
+                                                         FontFamily="{Binding DiffTypefaceValue.FontFamily}"
+                                                         FontSize="{Binding DiffFontSelection.Size}"
+                                                         Text="{Binding ActiveTab.CommitMessage, Mode=TwoWay}"
+                                                         AcceptsReturn="True"
+                                                         MinHeight="70"
+                                                         PlaceholderText="Subject: ..." />
+                                                <controls:ColumnGuideLine Target="{Binding #CommitMessageBox}"
+                                                                          Column="{Binding CommitGuideColumn}"
+                                                                          Brush="{DynamicResource WpGuideBrush}"
+                                                                          IsVisible="{Binding ShowCommitGuide}" />
+                                            </Grid>
                                             <Grid ColumnDefinitions="*,Auto">
                                                 <TextBlock Text="{Binding ActiveTab.AmendWarning}"
                                                            Classes="caption warn"

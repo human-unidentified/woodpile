@@ -214,6 +214,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool ShowFullOutput { get; set; }
 
+    [ObservableProperty]
+    private bool _showCommitGuide = true;
+
+    [ObservableProperty]
+    private int _commitGuideColumn = Settings.CommitSettings.DefaultGuideColumn;
+
     public int WorktreeActiveThresholdMinutes { get; private set; } = 10;
 
     public string GitPath { get; private set; } = string.Empty;
@@ -351,6 +357,14 @@ public partial class MainWindowViewModel : ViewModelBase
         _fileLog?.Info("app", $"Startup: {elapsedMilliseconds} ms");
 
     partial void OnCommandLogErrorsOnlyChanged(bool value) => RefreshCommandLog();
+
+    partial void OnCommitGuideColumnChanged(int value)
+    {
+        foreach (var tab in Tabs)
+        {
+            tab.SubjectLimit = value;
+        }
+    }
 
     public void CloseCommandLog() => IsCommandLogVisible = false;
 
@@ -596,6 +610,8 @@ public partial class MainWindowViewModel : ViewModelBase
             PushTrack = settings.Push.Track;
             PushAllTags = settings.Push.AllTags;
             ShowFullOutput = settings.Ui.ShowFullOutput;
+            ShowCommitGuide = settings.Commit.ShowColumnGuide;
+            CommitGuideColumn = Settings.CommitSettings.NormalizeGuideColumn(settings.Commit.GuideColumn);
             WorktreeActiveThresholdMinutes = settings.Worktree.ActiveThresholdMinutes is > 0 and <= 1440
                 ? settings.Worktree.ActiveThresholdMinutes
                 : 10;
@@ -769,7 +785,11 @@ public partial class MainWindowViewModel : ViewModelBase
             WorktreePathTemplate,
             WorktreeActiveThresholdMinutes,
             WorktreeInitSubmodules,
-            WorktreeOpenInVsCode);
+            WorktreeOpenInVsCode)
+        {
+            ShowCommitGuide = ShowCommitGuide,
+            CommitGuideColumn = CommitGuideColumn,
+        };
     }
 
     public void ApplySettingsDialogResult(SettingsDialogResult result, string? repoPath)
@@ -798,6 +818,8 @@ public partial class MainWindowViewModel : ViewModelBase
         WorktreeActiveThresholdMinutes = Math.Clamp(result.WorktreeActiveThresholdMinutes, 1, 1440);
         WorktreeInitSubmodules = result.WorktreeInitSubmodules;
         WorktreeOpenInVsCode = result.WorktreeOpenInVsCode;
+        ShowCommitGuide = result.ShowCommitGuide;
+        CommitGuideColumn = Settings.CommitSettings.NormalizeGuideColumn(result.CommitGuideColumn);
         if (!string.IsNullOrWhiteSpace(repoPath))
         {
             UpdateRepositorySettings(
@@ -1141,6 +1163,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 : HistoryGraphColumnWidth;
             var tab = new RepoTabViewModel(session, _platformShell, _pathIndexCoordinator, _autoFetchCoordinator)
             {
+                SubjectLimit = CommitGuideColumn,
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
                 BaseBranch = repository.BaseBranch,
                 IgnoreDirtySubmodules = repository.IgnoreDirtySubmodules,
@@ -1470,6 +1493,9 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Push.Remote = PushRemote;
             settings.Push.Track = PushTrack;
             settings.Push.AllTags = PushAllTags;
+            settings.Commit ??= new();
+            settings.Commit.ShowColumnGuide = ShowCommitGuide;
+            settings.Commit.GuideColumn = CommitGuideColumn;
             settings.Worktree ??= new();
             settings.Worktree.ActiveThresholdMinutes = WorktreeActiveThresholdMinutes;
             settings.Worktree.PathTemplate = WorktreePathTemplate;

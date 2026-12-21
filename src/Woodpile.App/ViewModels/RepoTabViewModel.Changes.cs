@@ -88,6 +88,9 @@ public partial class RepoTabViewModel
     private string _subjectLengthText = "0/72";
 
     [ObservableProperty]
+    private int _subjectLimit = 72;
+
+    [ObservableProperty]
     private bool _isSubjectTooLong;
 
     [ObservableProperty]
@@ -101,10 +104,17 @@ public partial class RepoTabViewModel
 
     partial void OnCommitMessageChanged(string value)
     {
-        var subject = value.Split('\n')[0].TrimEnd('\r');
-        SubjectLengthText = $"{subject.Length}/72";
-        IsSubjectTooLong = subject.Length > 72;
+        UpdateSubjectCounter();
         UpdateCommitState();
+    }
+
+    partial void OnSubjectLimitChanged(int value) => UpdateSubjectCounter();
+
+    private void UpdateSubjectCounter()
+    {
+        var subject = CommitMessage.Split('\n')[0].TrimEnd('\r');
+        SubjectLengthText = $"{subject.Length}/{SubjectLimit}";
+        IsSubjectTooLong = subject.Length > SubjectLimit;
     }
 
     partial void OnAmendChanged(bool value)
