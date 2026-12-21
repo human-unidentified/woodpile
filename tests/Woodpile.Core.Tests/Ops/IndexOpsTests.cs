@@ -93,7 +93,6 @@ public sealed class IndexOpsTests
     public async Task CrlfFile_DiscardHunk_RestoresOnlyThatHunk()
     {
         using var repo = new TempRepo();
-        repo.Run("config", "--local", "core.autocrlf", "false");
         var baseText = string.Concat(Enumerable.Range(1, 30).Select(i => $"line {i}\r\n"));
         repo.WriteFile("file.txt", baseText);
         repo.Commit("Base");

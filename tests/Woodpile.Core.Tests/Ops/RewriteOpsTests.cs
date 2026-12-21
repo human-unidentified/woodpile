@@ -133,7 +133,7 @@ public sealed class RewriteOpsTests
 
         await operations.UndoBackupAsync(repo.RepoPath, backup.RefName);
         Assert.Equal(originalHead, Head(repo));
-        Assert.Equal("one\n", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")).Replace("\r\n", "\n"));
+        Assert.Equal("one\n", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
 
         await operations.DeleteBackupAsync(repo.RepoPath, backup.RefName);
         Assert.DoesNotContain(await operations.ListBackupsAsync(repo.RepoPath), item => item.RefName == backup.RefName);
@@ -187,7 +187,7 @@ public sealed class RewriteOpsTests
             Assert.Equal(["First", "Rewritten second", "Third"], subjects);
             Assert.Equal(
                 "three\n",
-                File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")).Replace("\r\n", "\n"));
+                File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
         }
         finally
         {
@@ -437,7 +437,7 @@ public sealed class RewriteOpsTests
             .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
 
     private static string ReadText(TempRepo repo, string relativePath) =>
-        File.ReadAllText(Path.Combine(repo.RepoPath, relativePath)).Replace("\r\n", "\n");
+        File.ReadAllText(Path.Combine(repo.RepoPath, relativePath));
 
     private static string Head(TempRepo repo) =>
         repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
