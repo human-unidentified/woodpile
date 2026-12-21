@@ -132,7 +132,7 @@ public partial class RepoTabViewModel
         }
         catch (GitException exception)
         {
-            ChangesDiffHeader = $"Failed to load diff: {exception.Message}";
+            ChangesDiffHeader = UiErrors.Failed("Could not load the diff. Try again.", exception);
             ChangesDiffLines = [];
         }
     }
@@ -255,7 +255,7 @@ public partial class RepoTabViewModel
         }
         catch (GitException exception)
         {
-            ChangesDiffHeader = $"Failed to load diff: {exception.Message}";
+            ChangesDiffHeader = UiErrors.Failed("Could not load the diff. Try again.", exception);
             ChangesDiffLines = [];
         }
     }
@@ -390,7 +390,7 @@ public partial class RepoTabViewModel
         }
         catch (GitException exception)
         {
-            lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"Failed to load diff: {exception.Message}"));
+            lines.Add(new DiffLine(DiffLineKind.Context, null, null, UiErrors.Failed("Could not load the diff. Try again.", exception)));
         }
 
         return lines;

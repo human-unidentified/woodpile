@@ -196,7 +196,7 @@ public partial class RepoTabViewModel
         {
             if (!token.IsCancellationRequested)
             {
-                DiffHeader = $"Failed to load comparison: {exception.Message}";
+                DiffHeader = UiErrors.Failed("Could not load the comparison. Try again.", exception);
             }
         }
     }
@@ -314,7 +314,7 @@ public partial class RepoTabViewModel
         }
         catch (GitException exception)
         {
-            DiffHeader = $"Failed to load commit: {exception.Message}";
+            DiffHeader = UiErrors.Failed("Could not load the commit. Try again.", exception);
         }
     }
 
@@ -443,7 +443,7 @@ public partial class RepoTabViewModel
         }
         catch (GitException exception)
         {
-            DiffHeader = $"Failed to load diff: {exception.Message}";
+            DiffHeader = UiErrors.Failed("Could not load the diff. Try again.", exception);
             DiffLines = [];
         }
     }
@@ -518,7 +518,7 @@ public partial class RepoTabViewModel
         }
         catch (GitException exception)
         {
-            DiffHeader = $"Failed to load diff: {exception.Message}";
+            DiffHeader = UiErrors.Failed("Could not load the diff. Try again.", exception);
             DiffLines = [];
         }
     }
