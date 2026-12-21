@@ -27,30 +27,20 @@ public sealed class PullDialog : DialogBase
         int? behind = null)
         : base("Pull", DialogSize.Medium)
     {
-        SetContext("Into", localBranch);
+        SetContext(
+            "Into",
+            localBranch,
+            behind is > 0 ? $" \u00B7 {behind} {(behind == 1 ? "commit" : "commits")} to pull" : null);
 
         var remoteNames = remotes.Select(remote => remote.Name).ToList();
-        var remoteCombo = WithWidth(new ComboBox
+        var remoteCombo = new ComboBox
         {
             ItemsSource = remoteNames,
-            HorizontalAlignment = HorizontalAlignment.Left,
-        }, 150);
-        var urlText = new TextBlock
-        {
-            Foreground = ResourceBrush("WpMutedBrush"),
-            FontFamily = Mono,
-            FontSize = ResourceDouble("UiFont11", 11),
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
         };
-        var remoteRow = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            ColumnSpacing = 8,
-        };
-        remoteRow.Children.Add(remoteCombo);
-        Grid.SetColumn(urlText, 1);
-        remoteRow.Children.Add(urlText);
+        var urlText = Hint(string.Empty);
+        urlText.TextWrapping = TextWrapping.NoWrap;
+        urlText.TextTrimming = TextTrimming.CharacterEllipsis;
 
         var branches = remoteBranches.ToList();
         var branchCombo = new ComboBox
@@ -60,7 +50,9 @@ public sealed class PullDialog : DialogBase
         };
         var refreshButton = new Button
         {
-            Content = "Refresh",
+            Content = "\u21BB",
+            MinWidth = 32,
+            Padding = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Center,
         };
         refreshButton.Classes.Add("outline");
@@ -80,10 +72,7 @@ public sealed class PullDialog : DialogBase
             var selected = remoteCombo.SelectedItem as string;
             var url = remotes.FirstOrDefault(remote => remote.Name == selected)?.Url ?? string.Empty;
             urlText.Text = url;
-            if (url.Length > 0)
-            {
-                ToolTip.SetTip(urlText, url);
-            }
+            ToolTip.SetTip(urlText, url.Length > 0 ? url : null);
         }
 
         remoteCombo.SelectedItem = remoteNames.Contains(selectedRemote, StringComparer.Ordinal)
@@ -135,59 +124,80 @@ public sealed class PullDialog : DialogBase
                 : MergeMode;
         var mode = initialMode;
         Control? mergeOptionsBox = null;
+        var modeHints = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [FastForwardOnlyMode] = "Stops when the branches diverged. Nothing is merged or rewritten (git pull --ff-only).",
+            [MergeMode] = "Combines the remote branch into the current branch and creates a merge commit when needed (git pull).",
+            [RebaseMode] = "Replays your local commits on top of the remote branch (git pull --rebase). Rewrites local commits that are not pushed yet.",
+        };
+        var modeHintText = Hint(modeHints[initialMode]);
         var modeControl = Segmented(
             [FastForwardOnlyMode, MergeMode, RebaseMode],
             initialMode,
             selected =>
             {
                 mode = selected;
+                modeHintText.Text = modeHints[selected];
                 if (mergeOptionsBox is not null)
                 {
                     mergeOptionsBox.IsVisible = string.Equals(selected, MergeMode, StringComparison.Ordinal);
                 }
             },
-            new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                [FastForwardOnlyMode] = "Stops when the branches diverged. Nothing is merged or rewritten (git pull --ff-only).",
-                [MergeMode] = "Combines the remote branch into the current branch and creates a merge commit when needed (git pull).",
-                [RebaseMode] = "Replays your local commits on top of the remote branch (git pull --rebase). Rewrites local commits that are not pushed yet.",
-            });
+            modeHints);
 
-        var commitBox = CreateCheckBox(
+        var commitBox = Option(
             "Commit the merge at once",
             "Off = stop before the merge commit (--no-commit).",
             commitMerged,
             "Commits the merge immediately. Turn off to stop before the merge commit (git pull --no-commit).");
-        var noFfBox = CreateCheckBox(
+        var noFfBox = Option(
             "Always create a merge commit",
             "--no-ff",
             noFastForward,
             "Always creates a merge commit, also when a fast-forward is possible (git pull --no-ff).");
-        var messagesBox = CreateCheckBox(
+        var messagesBox = Option(
             "Add merged commit subjects to the message",
             "--log",
             includeMessages,
             "Adds the subjects of merged commits to the merge commit message (git pull --log).");
 
-        mergeOptionsBox = Box(new StackPanel
-        {
-            Spacing = 10,
-            Children = { commitBox, noFfBox, messagesBox },
-        });
+        mergeOptionsBox = Options(commitBox, noFfBox, messagesBox);
         mergeOptionsBox.IsVisible = string.Equals(initialMode, MergeMode, StringComparison.Ordinal);
 
-        var form = Form();
-        AddRow(form, "Remote", remoteRow, "Remote repository to pull from (git pull <remote> <branch>).");
-        AddRow(form, "Branch", branchRow, "Remote branch to pull from (git pull <remote> <branch>).");
-        AddRow(form, "Mode", modeControl, "Choose how the remote branch is combined with your local branch.");
+        var fieldRow = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("160,*"),
+            ColumnSpacing = 16,
+        };
+        fieldRow.Children.Add(Labeled(
+            "Remote",
+            remoteCombo,
+            "Remote repository to pull from (git pull <remote> <branch>)."));
+        var branchColumn = Labeled(
+            "Branch",
+            branchRow,
+            "Remote branch to pull from (git pull <remote> <branch>).");
+        Grid.SetColumn(branchColumn, 1);
+        fieldRow.Children.Add(branchColumn);
+        var fields = new StackPanel
+        {
+            Spacing = 8,
+            Children = { fieldRow, urlText },
+        };
+        var modeColumn = Labeled(
+            "Mode",
+            new StackPanel
+            {
+                Spacing = 8,
+                Children = { modeControl, modeHintText },
+            },
+            "Choose how the remote branch is combined with your local branch.");
 
         SetBody(new StackPanel
         {
-            Spacing = 12,
-            Children = { form, mergeOptionsBox },
+            Spacing = 24,
+            Children = { fields, modeColumn, mergeOptionsBox },
         });
-
-        SetFooterText(behind is > 0 ? $"\u2193 {behind} to pull" : null);
         AddCancelButton("Cancel", () => Close(null));
         AddPrimaryButton("Pull", () =>
         {
@@ -207,34 +217,5 @@ public sealed class PullDialog : DialogBase
                 string.Equals(mode, RebaseMode, StringComparison.Ordinal),
                 string.Equals(mode, FastForwardOnlyMode, StringComparison.Ordinal)));
         });
-    }
-
-    private CheckBox CreateCheckBox(string label, string? hint, bool isChecked, string tooltip)
-    {
-        var content = new StackPanel { Spacing = 2 };
-        content.Children.Add(new TextBlock
-        {
-            Text = label,
-            TextWrapping = TextWrapping.Wrap,
-        });
-        if (!string.IsNullOrWhiteSpace(hint))
-        {
-            content.Children.Add(new TextBlock
-            {
-                Text = hint,
-                FontSize = ResourceDouble("UiFont11", 11),
-                Foreground = ResourceBrush("WpMutedBrush"),
-                TextWrapping = TextWrapping.Wrap,
-            });
-        }
-
-        return WithHint(new CheckBox
-        {
-            Content = content,
-            IsChecked = isChecked,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalContentAlignment = VerticalAlignment.Top,
-            Classes = { "opt" },
-        }, tooltip);
     }
 }
