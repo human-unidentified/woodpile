@@ -124,12 +124,13 @@ public sealed class MergeOpsTests
     }
 
     [Fact]
-    public async Task RebaseAsync_ReplaysCurrentBranchOntoTarget()
+    public async Task RebaseAsync_ReplaysCurrentBranchOntoRemoteTrackingRefAndKeepsBackup()
     {
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "base");
         repo.Commit("Base");
         repo.Branch("feature");
+        repo.Branch("origin/main");
         repo.WriteFile("main.txt", "main");
         repo.Commit("Main change");
         repo.Checkout("feature");
@@ -137,7 +138,14 @@ public sealed class MergeOpsTests
         repo.Commit("Feature change");
         var mainSha = repo.Run("rev-parse", "main").StandardOutput.Trim();
 
-        await new MergeOps(repo.Runner).RebaseAsync(repo.RepoPath, "main");
+        const string remoteRef = "refs/remotes/origin/main";
+        repo.Run("update-ref", remoteRef, mainSha);
+        var originalHead = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+
+        await new MergeOps(repo.Runner).RebaseAsync(repo.RepoPath, remoteRef);
+
+        var backupSha = repo.Run("for-each-ref", "--format=%(objectname)", "refs/woodpile/backup/").StandardOutput.Trim();
+        Assert.Equal(originalHead, backupSha);
 
         Assert.Equal(mainSha, repo.Run("rev-parse", "feature~1").StandardOutput.Trim());
         Assert.Equal("Feature change", repo.Run("log", "-1", "--format=%s").StandardOutput.Trim());
