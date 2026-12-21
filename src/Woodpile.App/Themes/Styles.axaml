@@ -575,8 +575,8 @@
     </Style>
     <Style Selector="Button.mini">
         <Setter Property="Padding" Value="8,2" />
-        <Setter Property="MinHeight" Value="0" />
-        <Setter Property="FontSize" Value="{DynamicResource UiFont11}" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
     </Style>
     <Style Selector="Button.section">
         <Setter Property="Padding" Value="12,8,8,4" />
