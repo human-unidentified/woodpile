@@ -60,6 +60,18 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     private bool _detectMovedLines;
 
     [ObservableProperty]
+    private bool _ignoreRevsDisabled;
+
+    [ObservableProperty]
+    private bool _isFindVisible;
+
+    [ObservableProperty]
+    private string _findText = string.Empty;
+
+    [ObservableProperty]
+    private string _findStatus = string.Empty;
+
+    [ObservableProperty]
     private bool _canGoBack;
 
     [ObservableProperty]
@@ -162,6 +174,8 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         CurrentLine = 0;
         State = BlameState.Idle;
         StateMessage = string.Empty;
+        IsFindVisible = false;
+        FindText = string.Empty;
         StatusText = string.Empty;
     }
 
@@ -193,6 +207,41 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
 
     public void ShowCommit(string sha) => _showCommit(sha);
 
+    /// <summary>Selects a line (1-based) and scrolls to it. A number outside the file moves to the nearest line.</summary>
+    public void GoToLine(int line) => SelectLine(line);
+
+    /// <summary>Selects the next (or previous) line that contains <see cref="FindText"/>, ignoring case. The search wraps around.</summary>
+    public void Find(bool forward)
+    {
+        if (Lines is not { Count: > 0 } lines || FindText.Length == 0)
+        {
+            FindStatus = string.Empty;
+            return;
+        }
+
+        var matches = new List<int>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (lines[i].Contains(FindText, StringComparison.OrdinalIgnoreCase))
+            {
+                matches.Add(i);
+            }
+        }
+
+        if (matches.Count == 0)
+        {
+            FindStatus = "No matches";
+            return;
+        }
+
+        var current = CurrentLine - 1;
+        var target = forward
+            ? matches.FirstOrDefault(line => line > current, matches[0])
+            : matches.LastOrDefault(line => line < current, matches[^1]);
+        FindStatus = $"{matches.IndexOf(target) + 1} of {matches.Count}";
+        SelectLine(target + 1);
+    }
+
     /// <summary>Reads the diff that the commit made to the file. A failure gives one line of text, not an exception.</summary>
     public async Task<IReadOnlyList<DiffLine>> ReadChangeAsync(BlameCommit commit, CancellationToken cancellationToken = default)
     {
@@ -216,10 +265,15 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
 
     partial void OnDetectMovedLinesChanged(bool value) => ReloadForOptions();
 
+    partial void OnIgnoreRevsDisabledChanged(bool value) => ReloadForOptions();
+
+    partial void OnFindTextChanged(string value) => FindStatus = string.Empty;
+
     private BlameOptions CurrentOptions() => new()
     {
         IgnoreWhitespace = IgnoreWhitespace,
         DetectMovedLines = DetectMovedLines,
+        DisableIgnoreRevsFile = IgnoreRevsDisabled,
     };
 
     private void ReloadForOptions()
@@ -270,7 +324,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         try
         {
             var ignoreRevsTask = ReadIgnoreRevsFilesAsync(token);
-            var key = new BlameCacheKey(target.Sha ?? string.Empty, target.Path, options.IgnoreWhitespace, options.DetectMovedLines, true);
+            var key = new BlameCacheKey(target.Sha ?? string.Empty, target.Path, options.IgnoreWhitespace, options.DetectMovedLines, !options.DisableIgnoreRevsFile);
             if (target.Sha is not null && _cache.TryGet(key, out var cached))
             {
                 await ignoreRevsTask;
