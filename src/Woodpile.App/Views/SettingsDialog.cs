@@ -42,6 +42,8 @@ public sealed class SettingsDialog : DialogBase
     private readonly TextBox _terminalBox;
     private readonly CheckBox _autoFetchCheck;
     private readonly NumericUpDown _autoFetchNumber;
+    private readonly CheckBox _commitGuideCheck;
+    private readonly NumericUpDown _commitGuideNumber;
     private int _autoFetchMinutes;
     private int _worktreeThresholdMinutes;
     private bool _autoFetchInvalid;
@@ -223,6 +225,15 @@ public sealed class SettingsDialog : DialogBase
         _autoFetchNumber = CreateMinutesNumber(_autoFetchMinutes, 0, 1440);
         _autoFetchNumber.IsEnabled = _autoFetchCheck.IsChecked == true;
 
+        _commitGuideCheck = WithHint(new CheckBox
+        {
+            Content = string.Empty,
+            IsChecked = initial.ShowCommitGuide,
+        }, "Shows a vertical line in the commit message box. The same number is the limit of the subject counter.");
+        _commitGuideNumber = CreateMinutesNumber(initial.CommitGuideColumn, 20, 200);
+        _commitGuideNumber.ClipValueToMinMax = true;
+        _commitGuideNumber.IsEnabled = _commitGuideCheck.IsChecked == true;
+
         var gitControl = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -329,9 +340,15 @@ public sealed class SettingsDialog : DialogBase
             $"Auto-hide shows the sidebar on hover. {Shortcuts.Modifier}+B",
             sidebarControl,
             "How the sidebar is shown. Auto-hide shows it on hover.");
+        var commitGuideRow = Row(
+            "Commit message guide",
+            "Line and subject counter limit, in characters.",
+            NumberWithUnit(_commitGuideCheck, _commitGuideNumber, "characters"),
+            "Shows a vertical line in the commit message box. The same number is the limit of the subject counter.");
         _pageContent["Appearance"] = Page(
             Card(themeRow, accentRow),
             Card(uiFontSettingRow, diffFontSettingRow),
+            Card(commitGuideRow),
             Card(layoutRow, sidebarRow));
 
         if (hasRepository)
@@ -570,6 +587,13 @@ public sealed class SettingsDialog : DialogBase
         {
             check.IsCheckedChanged += (_, _) => NotifyChanged();
         }
+
+        _commitGuideCheck.IsCheckedChanged += (_, _) =>
+        {
+            _commitGuideNumber.IsEnabled = _commitGuideCheck.IsChecked == true;
+            NotifyChanged();
+        };
+        _commitGuideNumber.ValueChanged += (_, _) => NotifyChanged();
 
         _autoFetchCheck.IsCheckedChanged += (_, _) =>
         {
@@ -1297,6 +1321,8 @@ public sealed class SettingsDialog : DialogBase
             _worktreeOpenVsCodeBox.IsChecked == true)
         {
             Page = _selectedPage,
+            ShowCommitGuide = _commitGuideCheck.IsChecked == true,
+            CommitGuideColumn = (int)(_commitGuideNumber.Value ?? 72),
         };
 
     private static StackPanel ButtonPair(params Control[] buttons)
