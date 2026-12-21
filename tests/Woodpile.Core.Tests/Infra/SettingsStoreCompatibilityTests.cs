@@ -44,6 +44,7 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         Assert.Equal(string.Empty, settings.General.GitPath);
         Assert.True(settings.Commit.ShowColumnGuide);
         Assert.Equal(72, settings.Commit.GuideColumn);
+        Assert.False(settings.Commit.PushAfterCommit);
         if (hasRepositories)
         {
             Assert.Equal("develop", settings.Repositories["/home/user/second"].BaseBranch);
