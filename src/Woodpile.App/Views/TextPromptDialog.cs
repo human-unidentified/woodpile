@@ -14,11 +14,30 @@ public sealed class TextPromptDialog : DialogBase
             Spacing = 10,
             Children =
             {
-                new TextBlock { Text = label },
+                new TextBlock { Text = label, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
                 box,
             },
         });
         AddCancelButton("Cancel", () => Close(null));
-        AddPrimaryButton("OK", () => Close(box.Text?.Trim() ?? string.Empty));
+        var submitButton = AddPrimaryButton("OK", () => Close(box.Text?.Trim() ?? string.Empty));
+
+        void UpdateValidation()
+        {
+            var valid = !string.IsNullOrWhiteSpace(box.Text);
+            if (valid)
+            {
+                box.Classes.Remove("error");
+            }
+            else
+            {
+                box.Classes.Add("error");
+            }
+
+            SetFooterText(valid ? null : "Enter a value.", isError: !valid);
+            submitButton.IsEnabled = valid;
+        }
+
+        box.TextChanged += (_, _) => UpdateValidation();
+        UpdateValidation();
     }
 }

@@ -11,6 +11,7 @@ public sealed class RewriteBackupsDialog : DialogBase
         : base("Backups", DialogSize.Large)
     {
         Height = 420;
+        MinHeight = 420;
 
         var entries = backups
             .Select(backup => new BackupEntry(backup, FormatBackup(backup)))

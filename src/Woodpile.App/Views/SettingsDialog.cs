@@ -93,12 +93,11 @@ public sealed class SettingsDialog : DialogBase
         Height = 560;
 
         _acceptedGitPath = initial.GitPath?.Trim() ?? string.Empty;
-        _gitPathBox = new TextBox
+        _gitPathBox = WithWidth(new TextBox
         {
             Text = _acceptedGitPath,
             PlaceholderText = "Auto-detect git from PATH",
-            Width = 170,
-        };
+        }, 170);
         var findGitButton = CreateRowButton("Browse…");
         findGitButton.Click += async (_, _) =>
             await UiErrorBoundary.RunUiAsync(this, BrowseForGitAsync, "Browse git executable");
@@ -109,24 +108,22 @@ public sealed class SettingsDialog : DialogBase
             Text = "Checking git...",
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
-        _editorBox = new TextBox
+        _editorBox = WithWidth(new TextBox
         {
             Text = initial.EditorCommand,
             PlaceholderText = "code",
-            Width = 170,
             FontFamily = Mono,
-        };
-        _terminalBox = new TextBox { Text = initial.TerminalCommand, PlaceholderText = "Auto", Width = 170 };
+        }, 170);
+        _terminalBox = WithWidth(new TextBox { Text = initial.TerminalCommand, PlaceholderText = "Auto" }, 170);
 
         _theme = NormalizeOption(initial.Theme, ThemeLabels, "System");
         _currentAccent = NormalizeAccentValue(initial.Accent);
-        _accentBox = new TextBox
+        _accentBox = WithWidth(new TextBox
         {
             Text = _currentAccent == SystemAccent ? string.Empty : _currentAccent,
             PlaceholderText = "#RRGGBB",
-            Width = 86,
             FontFamily = Mono,
-        };
+        }, 86);
         _accentBox.Classes.Add("mono");
 
         _uiFontSelection = initial.UiFont.Normalize();
@@ -183,19 +180,17 @@ public sealed class SettingsDialog : DialogBase
         _pullBehavior = NormalizePullValue(initial.RepositoryPullBehavior);
 
         var hasRepository = !string.IsNullOrWhiteSpace(activeRepoPath);
-        _tabNameBox = new TextBox
+        _tabNameBox = WithWidth(new TextBox
         {
             Text = initial.RepositoryDisplayName,
             PlaceholderText = "Uses folder name when empty",
-            Width = 170,
-        };
-        _baseBranchBox = new TextBox
+        }, 170);
+        _baseBranchBox = WithWidth(new TextBox
         {
             Text = initial.RepositoryBaseBranch,
             PlaceholderText = "Auto (develop / main / master)",
-            Width = 170,
             IsEnabled = hasRepository,
-        };
+        }, 170);
         _ignoreDirtySubmodulesBox = new CheckBox
         {
             Content = string.Empty,
@@ -203,13 +198,12 @@ public sealed class SettingsDialog : DialogBase
             IsEnabled = hasRepository,
         };
 
-        _worktreeTemplateBox = new TextBox
+        _worktreeTemplateBox = WithWidth(new TextBox
         {
             Text = initial.WorktreePathTemplate,
             PlaceholderText = ".worktrees/{branch}",
-            Width = 220,
             FontFamily = Mono,
-        };
+        }, 220);
         _worktreeThresholdMinutes = initial.WorktreeActiveThresholdMinutes;
         _worktreeThresholdNumber = CreateMinutesNumber(_worktreeThresholdMinutes, 1, 1440);
         _worktreeInitSubmodulesBox = new CheckBox
@@ -423,12 +417,11 @@ public sealed class SettingsDialog : DialogBase
         var navItems = new List<Control>();
         foreach (var page in Pages)
         {
-            var stripe = new Border
+            var stripe = WithWidth(new Border
             {
-                Width = 3,
                 Background = Brushes.Transparent,
                 CornerRadius = new CornerRadius(2),
-            };
+            }, 3);
             stripe.Classes.Add("navStripe");
             var label = new TextBlock
             {
@@ -676,24 +669,22 @@ public sealed class SettingsDialog : DialogBase
 
     private Control CreateAccentSwatch(string value)
     {
-        var button = new Button
+        var button = WithWidth(new Button
         {
-            Width = 20,
             Height = 20,
             Background = value == SystemAccent
                 ? CreateSystemSwatchBrush()
                 : CreateColorBrush(value),
-        };
+        }, 20);
         button.Classes.Add("swatch");
         button.Click += (_, _) => SelectAccent(value);
-        var ring = new Border
+        var ring = WithWidth(new Border
         {
-            Width = 24,
             Height = 24,
             CornerRadius = new CornerRadius(12),
             BorderThickness = new Thickness(2),
             Child = button,
-        };
+        }, 24);
         ring.Classes.Add("swatchRing");
         ToolTip.SetTip(ring, value == SystemAccent
             ? "Use the system accent color."
@@ -996,18 +987,17 @@ public sealed class SettingsDialog : DialogBase
 
     private static NumericUpDown CreateMinutesNumber(int value, int min, int max)
     {
-        var number = new NumericUpDown
+        var number = WithWidth(new NumericUpDown
         {
             Minimum = min,
             Maximum = max,
             Increment = 1,
             Value = value,
-            Width = 100,
             FormatString = "0",
             ParsingNumberStyle = NumberStyles.Integer,
             ClipValueToMinMax = false,
             HorizontalAlignment = HorizontalAlignment.Right,
-        };
+        }, 100);
         number.Text = value.ToString(CultureInfo.InvariantCulture);
         return number;
     }

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
 
 namespace Woodpile.App.Views;
 
@@ -9,24 +10,32 @@ public sealed class FetchDialog : DialogBase
     public FetchDialog(bool fetchAllRemotes, bool prune, bool fetchAllTags, bool forceTags)
         : base("Fetch", DialogSize.Medium)
     {
-        var allRemotesBox = new CheckBox { Content = "Fetch from all remotes", IsChecked = fetchAllRemotes };
-        var pruneBox = new CheckBox { Content = "Prune tracking branches no longer present on remote(s)", IsChecked = prune };
-        var allTagsBox = new CheckBox { Content = "Fetch all tags", IsChecked = fetchAllTags };
-        var forceTagsBox = new CheckBox { Content = "Overwrite local tags (--force)", IsChecked = forceTags };
+        var allRemotesBox = CreateCheckBox(
+            "Fetch from all remotes",
+            "Fetches from every configured remote (git fetch --all).",
+            fetchAllRemotes);
+        var pruneBox = CreateCheckBox(
+            "Prune tracking branches no longer present on remote(s)",
+            "Removes remote-tracking branches that no longer exist on the remote (git fetch --prune).",
+            prune);
+        var allTagsBox = CreateCheckBox(
+            "Fetch all tags",
+            "Fetches all tags from the remote (git fetch --tags).",
+            fetchAllTags);
+        var forceTagsBox = CreateCheckBox(
+            "Overwrite local tags (--force)",
+            "Local tags that differ from the remote are replaced.",
+            forceTags);
 
         SetBody(new StackPanel
         {
-            Spacing = 10,
+            Spacing = 12,
             Children =
             {
                 allRemotesBox,
                 pruneBox,
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 20,
-                    Children = { allTagsBox, forceTagsBox },
-                },
+                allTagsBox,
+                forceTagsBox,
             },
         });
         AddCancelButton("Cancel", () => Close(null));
@@ -35,5 +44,29 @@ public sealed class FetchDialog : DialogBase
             pruneBox.IsChecked == true,
             allTagsBox.IsChecked == true,
             forceTagsBox.IsChecked == true)));
+    }
+
+    private static CheckBox CreateCheckBox(string label, string hint, bool isChecked)
+    {
+        var content = new StackPanel { Spacing = 2 };
+        content.Children.Add(new TextBlock
+        {
+            Text = label,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        content.Children.Add(new TextBlock
+        {
+            Text = hint,
+            FontSize = ResourceDouble("UiFont11", 11),
+            Foreground = ResourceBrush("WpMutedBrush"),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        return new CheckBox
+        {
+            Content = content,
+            IsChecked = isChecked,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalContentAlignment = VerticalAlignment.Top,
+        };
     }
 }

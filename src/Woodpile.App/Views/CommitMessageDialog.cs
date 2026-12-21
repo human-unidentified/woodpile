@@ -15,7 +15,7 @@ public sealed class CommitMessageDialog : DialogBase
             AcceptsReturn = true,
             Height = 170,
             TextWrapping = TextWrapping.Wrap,
-            FontFamily = new FontFamily("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"),
+            FontFamily = Mono,
             FontSize = ResourceDouble("UiFont12", 12),
         };
         SetBody(new StackPanel
@@ -27,6 +27,15 @@ public sealed class CommitMessageDialog : DialogBase
                 messageBox,
             },
         });
+
+        void UpdateCounter()
+        {
+            var subject = (messageBox.Text ?? string.Empty).Split('\n')[0].TrimEnd('\r');
+            SetFooterText($"{subject.Length}/72", isError: subject.Length > 72);
+        }
+
+        messageBox.TextChanged += (_, _) => UpdateCounter();
+        UpdateCounter();
         AddCancelButton("Cancel", () => Close(null));
         AddPrimaryButton("Save", () => Close(messageBox.Text ?? string.Empty));
     }

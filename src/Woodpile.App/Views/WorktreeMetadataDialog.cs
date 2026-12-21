@@ -8,7 +8,7 @@ namespace Woodpile.App.Views;
 public sealed class WorktreeMetadataDialog : DialogBase
 {
     public WorktreeMetadataDialog(WorktreeMetadata current)
-        : base("Worktree labels", DialogSize.Small)
+        : base("Worktree labels", DialogSize.Medium)
     {
         var agentBox = new TextBox { Text = current.Agent, PlaceholderText = "Agent name" };
         var taskBox = new TextBox { Text = current.Task, PlaceholderText = "Task description" };
@@ -22,21 +22,12 @@ public sealed class WorktreeMetadataDialog : DialogBase
         };
         var statusBox = new TextBox { Text = current.Status, PlaceholderText = "Agent status message" };
 
-        SetBody(new StackPanel
-        {
-            Spacing = 8,
-            Children =
-            {
-                new TextBlock { Text = "Agent" },
-                agentBox,
-                new TextBlock { Text = "Task" },
-                taskBox,
-                new TextBlock { Text = "Note" },
-                noteBox,
-                new TextBlock { Text = "Status" },
-                statusBox,
-            },
-        });
+        var form = Form();
+        AddRow(form, "Agent", agentBox);
+        AddRow(form, "Task", taskBox);
+        AddRow(form, "Note", noteBox);
+        AddRow(form, "Status", statusBox);
+        SetBody(form);
         AddCancelButton("Cancel", () => Close(null));
         AddPrimaryButton("Save", () =>
         {

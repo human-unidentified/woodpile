@@ -23,11 +23,12 @@ public sealed class FontPickerDialog : DialogBase
     private bool _syncing;
 
     public FontPickerDialog(string title, FontSelection initial)
-        : base(title, DialogSize.Large)
+        : base(title, DialogSize.Medium)
     {
         var normalized = initial.Normalize();
         _currentSize = normalized.Size;
-        Height = 540;
+        Height = 460;
+        CanResize = false;
 
         _families = [new FamilyEntry(SystemDefaultLabel, null)];
         try
@@ -45,7 +46,6 @@ public sealed class FontPickerDialog : DialogBase
         _filterBox = new TextBox
         {
             PlaceholderText = "Filter fonts...",
-            Margin = new Thickness(0, 0, 0, 6),
         };
         _familyList = new ListBox { Background = Avalonia.Media.Brushes.Transparent };
         _weightList = new ListBox { Background = Avalonia.Media.Brushes.Transparent };
@@ -56,7 +56,7 @@ public sealed class FontPickerDialog : DialogBase
             IsReadOnly = true,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
-            Height = 220,
+            Height = 120,
             HorizontalContentAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
             Text = "The quick brown fox jumped over the lazy dog\nThe quick brown fox jumped over the lazy dog\nThe quick brown fox jumped over the lazy dog",
@@ -74,24 +74,22 @@ public sealed class FontPickerDialog : DialogBase
         _sizeBox = new TextBox
         {
             Text = _currentSize.ToString("0.#", CultureInfo.InvariantCulture),
-            Width = 64,
         };
 
-        var familyPanel = new StackPanel { Spacing = 6 };
+        var familyPanel = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,Auto,*"),
+            RowSpacing = 6,
+        };
         familyPanel.Children.Add(new TextBlock { Text = "Font Family", FontWeight = FontWeight.SemiBold });
+        Grid.SetRow(_filterBox, 1);
         familyPanel.Children.Add(_filterBox);
+        Grid.SetRow(_familyList, 2);
         familyPanel.Children.Add(_familyList);
 
-        var weightPanel = new StackPanel { Spacing = 6 };
-        weightPanel.Children.Add(new TextBlock { Text = "Weight", FontWeight = FontWeight.SemiBold });
-        weightPanel.Children.Add(_weightList);
-
-        var samplePanel = new StackPanel { Spacing = 6 };
-        samplePanel.Children.Add(new TextBlock { Text = "Sample Text", FontWeight = FontWeight.SemiBold });
-        samplePanel.Children.Add(_sampleBox);
         var sizeRow = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
+            ColumnDefinitions = new ColumnDefinitions("Auto,*,64"),
             ColumnSpacing = 8,
         };
         sizeRow.Children.Add(new TextBlock { Text = "Size:", VerticalAlignment = VerticalAlignment.Center });
@@ -99,16 +97,37 @@ public sealed class FontPickerDialog : DialogBase
         sizeRow.Children.Add(_sizeSlider);
         Grid.SetColumn(_sizeBox, 2);
         sizeRow.Children.Add(_sizeBox);
-        samplePanel.Children.Add(sizeRow);
+
+        var rightPanel = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"),
+            RowSpacing = 6,
+        };
+        rightPanel.Children.Add(new TextBlock { Text = "Weight", FontWeight = FontWeight.SemiBold });
+        Grid.SetRow(_weightList, 1);
+        rightPanel.Children.Add(_weightList);
+        var sizeLabel = new TextBlock { Text = "Size", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
+        Grid.SetRow(sizeLabel, 2);
+        rightPanel.Children.Add(sizeLabel);
+        Grid.SetRow(sizeRow, 3);
+        rightPanel.Children.Add(sizeRow);
+
+        var samplePanel = new StackPanel { Spacing = 6 };
+        samplePanel.Children.Add(new TextBlock { Text = "Sample Text", FontWeight = FontWeight.SemiBold });
+        samplePanel.Children.Add(_sampleBox);
 
         var contentGrid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("260,16,240,16,*"),
+            ColumnDefinitions = new ColumnDefinitions("*,*"),
+            RowDefinitions = new RowDefinitions("*,Auto"),
+            ColumnSpacing = 16,
+            RowSpacing = 12,
         };
         contentGrid.Children.Add(familyPanel);
-        Grid.SetColumn(weightPanel, 2);
-        contentGrid.Children.Add(weightPanel);
-        Grid.SetColumn(samplePanel, 4);
+        Grid.SetColumn(rightPanel, 1);
+        contentGrid.Children.Add(rightPanel);
+        Grid.SetRow(samplePanel, 1);
+        Grid.SetColumnSpan(samplePanel, 2);
         contentGrid.Children.Add(samplePanel);
 
         SetBody(contentGrid);

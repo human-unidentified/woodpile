@@ -9,6 +9,7 @@
 - Confirmation dialogs now show a clear question, verb button labels, affected files, and keep Cancel as the default for dangerous actions; error dialogs show git output in a scrollable box with a `Copy` button, and moving untracked files to the Recycle Bin uses the normal primary button.
 - The Pull dialog now uses a compact form with Remote and Branch selectors, a Fast-forward only / Merge / Rebase switch, merge-only options, and a `↓ N to pull` counter in the footer.
 - The Push dialog now uses a compact Remote and Branch form, a `↑ N to push` footer counter, and a warning banner with a red `Force push` button that confirms before using `--force-with-lease`.
+- The remaining dialogs now use the shared frame and sizes: forms with footer validation, a commit subject counter, grouped keyboard shortcuts with keycaps, a compact font picker, and a worktree dialog with a New branch / Existing branch switch and an agent labels box.
 
 ### Added
 - Help → About Woodpile shows the app version, Git version, and repository link, with a `Copy` button for a one-line version string.
