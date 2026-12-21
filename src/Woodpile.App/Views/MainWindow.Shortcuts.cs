@@ -98,6 +98,7 @@ public sealed partial class MainWindow
                     if (viewModel.ActiveTab is { IsBlameView: true })
                     {
                         e.Handled = true;
+                        BlameHost.OpenFind();
                         return;
                     }
 

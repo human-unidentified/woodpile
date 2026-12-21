@@ -63,6 +63,29 @@
                           IsChecked="{Binding DetectMovedLines, Mode=TwoWay}"
                           VerticalAlignment="Center"
                           ToolTip.Tip="Find lines that moved inside the file. It can be slower (-M)" />
+                <CheckBox Classes="compact"
+                          Content="Don't ignore revisions"
+                          IsChecked="{Binding IgnoreRevsDisabled, Mode=TwoWay}"
+                          IsVisible="{Binding HasIgnoreRevs}"
+                          VerticalAlignment="Center"
+                          ToolTip.Tip="Do not skip the revisions from blame.ignoreRevsFile (--ignore-revs-file with an empty name)" />
+                <TextBlock Text="{Binding IgnoreRevsText}"
+                           Classes="meta muted"
+                           IsVisible="{Binding HasIgnoreRevs}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBox x:Name="FindBox"
+                         Classes="compact"
+                         Width="220"
+                         PlaceholderText="Find in file"
+                         Text="{Binding FindText, Mode=TwoWay}"
+                         IsVisible="{Binding IsFindVisible}"
+                         VerticalAlignment="Center"
+                         ToolTip.Tip="Find text in the file. Enter and F3 find the next line, Shift+Enter and Shift+F3 the previous line, Esc closes the search" />
+                <TextBlock Text="{Binding FindStatus}"
+                           Classes="meta muted"
+                           IsVisible="{Binding IsFindVisible}"
+                           VerticalAlignment="Center" />
             </StackPanel>
         </Border>
 
