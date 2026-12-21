@@ -18,7 +18,7 @@
 - The font picker dialog can be resized, and its font and weight lists show more rows in a larger window.
 - The message fields in the `Edit commit message`, `New tag` and `Worktree labels` dialogs and the output in the error dialog grow when you resize the dialog.
 - The `Push`, `Pull` and `New worktree` dialogs can be made wider (up to 960 pixels), and a message in the dialog footer wraps to two lines and shows the full text in a tooltip.
-- Settings fields for paths and commands grow with the window, and a label column of fixed width replaces the cramped text. The window has a larger minimum size, and below a page width of 536 pixels the label moves above the field.
+- Settings fields for paths and commands grow with the window. The field is always in the same row as its label. The label column is 240 pixels wide, or 180 pixels on a narrow page, and a label wraps to at most 2 lines. The window has a larger minimum size, and General fits in it.
 - A revert that becomes empty after you resolve conflicts with `Ours` now shows a clear message, and the operation banner has a `Skip` button that drops the revert.
 - `Pull` with the merge option no longer fails on a diverged branch when git config has no `pull.rebase` setting.
 - An unstaged submodule change now shows the commits that the submodule moved to.

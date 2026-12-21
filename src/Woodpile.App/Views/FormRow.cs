@@ -8,11 +8,8 @@ namespace Woodpile.App.Views;
 
 public sealed class FormRow : Border
 {
-    private readonly Grid _grid;
-    private readonly Control _label;
-    private readonly Control _editor;
-    private readonly bool _alignTop;
-    private bool _narrow;
+    private const int LabelMaxLines = 2;
+    private readonly ColumnDefinition _labelColumn;
 
     public FormRow(
         string title,
@@ -33,76 +30,52 @@ public sealed class FormRow : Border
         string? hint = null,
         bool alignTop = false)
     {
-        _alignTop = alignTop;
         var label = new StackPanel { Spacing = UiTokens.Space(2) };
         label.Children.Add(new TextBlock
         {
             Text = title,
             TextWrapping = TextWrapping.Wrap,
+            MaxLines = LabelMaxLines,
+            TextTrimming = TextTrimming.CharacterEllipsis,
             Classes = { "caption" },
         });
         if (description is not null)
         {
+            description.MaxLines = LabelMaxLines;
+            description.TextTrimming = TextTrimming.CharacterEllipsis;
             label.Children.Add(description);
+            var fullText = string.IsNullOrEmpty(description.Text) ? title : $"{title}. {description.Text}";
+            ToolTip.SetTip(label, hint is null ? fullText : $"{fullText}\n{hint}");
         }
 
-        _label = label;
-        _editor = ApplyWidth(editor, width);
-        _grid = new Grid
+        var vertical = alignTop ? VerticalAlignment.Top : VerticalAlignment.Center;
+        label.VerticalAlignment = vertical;
+        var control = ApplyWidth(editor, width);
+        control.VerticalAlignment = vertical;
+        _labelColumn = new ColumnDefinition { Width = new GridLength(UiTokens.Size("WpFormLabelWidth")) };
+        var grid = new Grid
         {
+            ColumnDefinitions = new ColumnDefinitions
+            {
+                _labelColumn,
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            },
             ColumnSpacing = UiTokens.Space(16),
-            RowSpacing = UiTokens.Space(8),
             MinHeight = 44,
         };
-        _grid.Children.Add(_label);
-        _grid.Children.Add(_editor);
+        Grid.SetColumn(control, 1);
+        grid.Children.Add(label);
+        grid.Children.Add(control);
         Padding = new Thickness(UiTokens.Space(12), UiTokens.Space(8));
-        Child = _grid;
+        Child = grid;
         if (hint is not null)
         {
             ToolTip.SetTip(this, hint);
         }
-
-        Arrange(narrow: false);
     }
 
-    public void SetNarrow(bool narrow)
-    {
-        if (narrow != _narrow)
-        {
-            Arrange(narrow);
-        }
-    }
-
-    private void Arrange(bool narrow)
-    {
-        _narrow = narrow;
-        var vertical = _alignTop ? VerticalAlignment.Top : VerticalAlignment.Center;
-        _label.VerticalAlignment = narrow ? VerticalAlignment.Top : vertical;
-        _editor.VerticalAlignment = narrow ? VerticalAlignment.Top : vertical;
-        if (narrow)
-        {
-            _grid.ColumnDefinitions = new ColumnDefinitions("*");
-            _grid.RowDefinitions = new RowDefinitions("Auto,Auto");
-            Grid.SetRow(_label, 0);
-            Grid.SetColumn(_label, 0);
-            Grid.SetRow(_editor, 1);
-            Grid.SetColumn(_editor, 0);
-        }
-        else
-        {
-            _grid.RowDefinitions = new RowDefinitions("Auto");
-            _grid.ColumnDefinitions = new ColumnDefinitions
-            {
-                new ColumnDefinition { Width = new GridLength(UiTokens.Size("WpFormLabelWidth")) },
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-            };
-            Grid.SetRow(_label, 0);
-            Grid.SetColumn(_label, 0);
-            Grid.SetRow(_editor, 0);
-            Grid.SetColumn(_editor, 1);
-        }
-    }
+    public void SetCompact(bool compact) =>
+        _labelColumn.Width = new GridLength(UiTokens.Size(compact ? "WpFormLabelCompactWidth" : "WpFormLabelWidth"));
 
     private static Control ApplyWidth(Control editor, EditorWidth width)
     {
