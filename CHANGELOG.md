@@ -40,6 +40,7 @@
 - Woodpile builds for Linux. Run `build-linux.sh` on Linux to get `output/linux-x64`. The CI build also uploads a `woodpile-linux-x64.tar.gz` artifact. The guide is in `docs/linux/README.md`.
 
 ### Fixed
+- Changing the diff font no longer fails when a system lists a font that cannot be loaded. The font picker skips that font, and the diff uses a working monospace fallback.
 - A commit-graph without changed-path filters now shows `commit-graph: no path filters` in the status bar. `Optimize` writes the filters, and the blame hint `Optimize the repository to speed up blame` shows in such a repository. `Optimize` does not change refs, the index or files.
 - `Abort` works after a squash merge that stopped on conflicts. Before, git refused because no merge was in progress.
 - `Ours` and `Theirs` on a conflict file ask for confirmation first, because they replace your edits in the file. When one side deleted the file, the choice deletes it or keeps it as before. Before, it failed with a git error. The `Abort` button and its question name the operation: merge, rebase, cherry-pick or revert.

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Woodpile.App.ViewModels;
 using Woodpile.Git.Running;
 
 namespace Woodpile.App.Views;
@@ -21,8 +22,8 @@ internal static class UiErrorBoundary
         }
         catch (Exception exception)
         {
-            (Application.Current as App)?.LogCritical(what, exception);
-            await new ErrorDialog($"{what} failed", exception.Message).ShowDialog(owner);
+            var message = UiErrors.Failed($"{what} did not finish. Try again.", exception);
+            await new ErrorDialog($"{what} failed", message).ShowDialog(owner);
         }
     }
 

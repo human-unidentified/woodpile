@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Woodpile.App.Themes;
+using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
 
 namespace Woodpile.App.Controls;
@@ -142,7 +143,6 @@ public sealed class BlameViewControl : Decorator
         private const int MaxCachedLines = 1024;
         private const double ToolTipMaxWidth = 480;
         private static readonly TimeSpan ToolTipDelay = TimeSpan.FromMilliseconds(450);
-        private static readonly FontFamily DefaultMonoFamily = new("Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono");
 
         private readonly Action _requestFocus;
         private readonly Dictionary<int, LineTexts> _lineCache = new();
@@ -160,7 +160,7 @@ public sealed class BlameViewControl : Decorator
         private IBrush _selection = Brushes.Transparent;
         private IBrush _pending = Brushes.Transparent;
         private IBrush _accent = Brushes.Gray;
-        private Typeface _typeface = new(DefaultMonoFamily);
+        private Typeface _typeface = new(FontSafety.DefaultDiffFamily);
         private double _fontSize = MonoTextMetrics.DefaultFontSize;
         private double _rowHeight = MonoTextMetrics.RowHeight(MonoTextMetrics.DefaultFontSize);
         private double _textHeight = 18.0;
@@ -239,7 +239,7 @@ public sealed class BlameViewControl : Decorator
         public void SetFont(Typeface? typeface, double fontSize)
         {
             _fontSize = MonoTextMetrics.ClampFontSize(fontSize);
-            _typeface = typeface ?? new Typeface(DefaultMonoFamily);
+            _typeface = FontSafety.EnsureTypeface(typeface, FontSafety.DefaultDiffFamily);
             _rowHeight = MonoTextMetrics.RowHeight(_fontSize);
             _gutterWidth = MonoTextMetrics.GutterWidth(_fontSize);
             var probe = CreateText("Ag", Brushes.Black);

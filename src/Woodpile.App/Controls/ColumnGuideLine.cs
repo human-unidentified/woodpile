@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Controls;
 
@@ -85,7 +86,9 @@ public sealed class ColumnGuideLine : Control
             return;
         }
 
-        var typeface = new Typeface(target.FontFamily, target.FontStyle, target.FontWeight, target.FontStretch);
+        var typeface = FontSafety.EnsureTypeface(
+            new Typeface(target.FontFamily, target.FontStyle, target.FontWeight, target.FontStretch),
+            FontSafety.DefaultDiffFamily);
         const int sample = 10;
         var width = new FormattedText(
             new string('0', sample),

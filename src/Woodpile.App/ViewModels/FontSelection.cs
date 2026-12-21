@@ -15,11 +15,20 @@ public sealed record FontSelection(
         return new FontSelection(family, size, Weight);
     }
 
-    public Typeface ToTypeface() => new(
-        string.IsNullOrWhiteSpace(Family) ? FontFamily.Default : new FontFamily(Family),
-        FontStyle.Normal,
-        Weight,
-        FontStretch.Normal);
+    public Typeface ToTypeface()
+    {
+        var family = string.IsNullOrWhiteSpace(Family)
+            ? FontSafety.DefaultDiffFontFamily
+            : Family;
+        var resolved = FontFamilyFallback.Resolve(
+            family,
+            FontSafety.DefaultDiffFontFamily,
+            name => FontSafety.CanLoadFamilyName(name, FontStyle.Normal, Weight, FontStretch.Normal));
+        var fontFamily = string.IsNullOrWhiteSpace(resolved)
+            ? FontFamily.Default
+            : new FontFamily(resolved);
+        return new Typeface(fontFamily, FontStyle.Normal, Weight, FontStretch.Normal);
+    }
 
     public string DisplayName
     {
