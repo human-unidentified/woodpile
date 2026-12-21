@@ -95,7 +95,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
             Padding = ScrollGutter,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
         });
-        AddPrimaryButton("Close", () => Close(null), isDefault: true, isCancel: true);
+        AddCancelButton("Close", () => Close(null), isDefault: true);
     }
 
     private static Control CreateGroup(string title, IReadOnlyList<(string Shortcut, string Action)> rows)

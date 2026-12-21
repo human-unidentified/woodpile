@@ -76,7 +76,7 @@ public sealed class AboutDialog : DialogBase
             "Copy",
             () => App.FireAndForget(CopyVersionTextAsync(), "Copy version text"),
             DialogButtonKind.Outline);
-        AddPrimaryButton("Close", () => Close(), isDefault: true, isCancel: true);
+        AddCancelButton("Close", () => Close(), isDefault: true);
 
         Closed += (_, _) => _lifetime.Cancel();
         App.FireAndForget(LoadGitVersionAsync(), "Load Git version");

@@ -50,7 +50,7 @@ public sealed class RewriteBackupsDialog : DialogBase
             }
         });
         deleteButton.IsEnabled = false;
-        AddPrimaryButton("Close", () => Close(null), isDefault: true, isCancel: true);
+        AddCancelButton("Close", () => Close(null), isDefault: true);
 
         list.SelectionChanged += (_, _) =>
         {

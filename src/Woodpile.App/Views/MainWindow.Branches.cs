@@ -17,7 +17,7 @@ public sealed partial class MainWindow
 {
     private async Task RenameBranchWithPromptAsync(RepoTabViewModel tab, BranchItem branch)
     {
-        var newName = await new TextPromptDialog("Rename branch", $"New name for '{branch.Name}':", branch.Name)
+        var newName = await new TextPromptDialog("Rename branch", $"New name for '{branch.Name}':", branch.Name, "Rename")
             .ShowDialog<string?>(this);
         if (string.IsNullOrWhiteSpace(newName))
         {
@@ -65,7 +65,7 @@ public sealed partial class MainWindow
         var value = await new TextPromptDialog(
             "Track remote branch",
             "Remote branch (remote/name):",
-            initial).ShowDialog<string?>(this);
+            initial, "Track").ShowDialog<string?>(this);
         if (string.IsNullOrWhiteSpace(value))
         {
             return;

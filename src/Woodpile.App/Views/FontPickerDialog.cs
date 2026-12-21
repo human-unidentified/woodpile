@@ -132,7 +132,7 @@ public sealed class FontPickerDialog : DialogBase
 
         SetBody(contentGrid);
         AddCancelButton("Cancel", () => Close(null));
-        AddPrimaryButton("OK", Submit);
+        AddPrimaryButton("Use font", Submit);
 
         var initialFamily = ResolveInitialFamily(normalized.Family);
         UpdateFamilyFilter(initialFamily);
