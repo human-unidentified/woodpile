@@ -252,6 +252,10 @@ public sealed partial class MainWindow
             $"Merge into {currentBranch}...",
             () => ConfirmAndMergeBranchAsync(tab, remoteBranchName));
         AddAction(
+            $"Rebase {currentBranch} onto this branch...",
+            () => ConfirmAndRebaseBranchAsync(tab, currentBranch, remoteBranchName, $"refs/remotes/{remoteBranchName}"),
+            isEnabled: tab.BranchName != "detached HEAD");
+        AddAction(
             $"Compare with {currentBranch}",
             () => ShowBranchDiffAsync(
                 tab,
@@ -265,6 +269,29 @@ public sealed partial class MainWindow
             () => DeleteRemoteBranchWithConfirmationAsync(tab, remoteBranchName),
             foreground: LookupBrush("WpDangerBrush"));
         flyout.ShowAt(anchor, showAtPointer: showAtPointer);
+    }
+
+    private async Task ConfirmAndRebaseBranchAsync(
+        RepoTabViewModel tab,
+        string currentBranch,
+        string targetBranch,
+        string targetRef)
+    {
+        var confirm = await new ConfirmDialog(
+            "Rebase",
+            $"Rebase {currentBranch} onto {targetBranch}?",
+            "Local commits will be rewritten. Updating a published branch may require a force push.",
+            "Rebase",
+            dangerous: true).ShowDialog<bool>(this);
+        if (!confirm)
+        {
+            return;
+        }
+
+        await RunProgressCommandAsync(
+            tab,
+            "Rebase",
+            (output, token) => tab.RebaseBranchAsync(targetRef, output, token));
     }
 
     private async void OnRemoteBranchDoubleTapped(object? sender, TappedEventArgs e)
