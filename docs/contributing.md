@@ -38,6 +38,17 @@ gh pr merge --rebase --auto
 
 `main` allows **Rebase and merge** and **Squash and merge**; merge commits are disabled and a linear history is required.
 Rebase keeps the branch commits with their messages. Squash creates one commit from the pull request title.
+
+Choose the merge method by the commits:
+
+- **Rebase:** each commit is a separate change that is useful in the history. Example: a feature split into steps.
+- **Squash:** the pull request has many small or unimportant commits. Examples: test cleanup, review fixes.
+
+Before a squash, write the commit body. List the main changes. Give each `fix:` or `feat:` change its own line, so the changelog and `git log --grep` find it:
+
+```powershell
+gh pr merge --squash --subject "test: clean up the test suite" --body-file squash-body.md
+```
 Write the pull request title and every commit message as a Conventional Commit.
 Wait for the `build-windows` check to pass; the branch is deleted after merge.
 Without `gh`, `git push` prints a link to open the pull request in a browser.
