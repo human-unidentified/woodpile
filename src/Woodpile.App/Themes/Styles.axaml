@@ -369,20 +369,6 @@
         <Setter Property="Foreground" Value="{DynamicResource WpOkBrush}" />
     </Style>
 
-    <!-- File status letters -->
-    <Style Selector="TextBlock.statusA">
-        <Setter Property="Foreground" Value="{DynamicResource WpOkBrush}" />
-    </Style>
-    <Style Selector="TextBlock.statusM">
-        <Setter Property="Foreground" Value="{DynamicResource WpWarnBrush}" />
-    </Style>
-    <Style Selector="TextBlock.statusD">
-        <Setter Property="Foreground" Value="{DynamicResource WpDangerBrush}" />
-    </Style>
-    <Style Selector="TextBlock.statusR">
-        <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentTextBrush}" />
-    </Style>
-
     <!-- Tab progress sheet -->
     <Style Selector="Border.tabSpinner">
         <Setter Property="Opacity" Value="0" />
@@ -600,6 +586,14 @@
     <Style Selector="Button.icon">
         <Setter Property="Padding" Value="0" />
     </Style>
+    <Style Selector="Button.compact">
+        <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
+    </Style>
+    <Style Selector="CheckBox.row">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Margin" Value="0,0,4,0" />
+    </Style>
     <Style Selector="CheckBox.compact">
         <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
     </Style>
@@ -777,6 +771,20 @@
     </Style>
     <Style Selector="TextBlock.onAccent">
         <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentForegroundBrush}" />
+    </Style>
+
+    <!-- File status letters. They come after the text roles so the status color wins over strong. -->
+    <Style Selector="TextBlock.statusA">
+        <Setter Property="Foreground" Value="{DynamicResource WpOkBrush}" />
+    </Style>
+    <Style Selector="TextBlock.statusM">
+        <Setter Property="Foreground" Value="{DynamicResource WpWarnBrush}" />
+    </Style>
+    <Style Selector="TextBlock.statusD">
+        <Setter Property="Foreground" Value="{DynamicResource WpDangerBrush}" />
+    </Style>
+    <Style Selector="TextBlock.statusR">
+        <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentTextBrush}" />
     </Style>
 
     <!-- Dialog action buttons -->

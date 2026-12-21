@@ -1829,12 +1829,11 @@
                                                 <DataTemplate x:DataType="vm:CommitFileItem">
                                                     <Grid ColumnDefinitions="16,*">
                                                         <TextBlock Text="{Binding StatusText}"
-                                                                   Classes="mono"
+                                                                   Classes="mono strong"
                                                                    Classes.statusA="{Binding IsAdded}"
                                                                    Classes.statusM="{Binding IsModified}"
                                                                    Classes.statusD="{Binding IsDeleted}"
                                                                    Classes.statusR="{Binding IsRenamed}"
-                                                                   FontWeight="Bold"
                                                                    VerticalAlignment="Center" />
                                                         <TextBlock Grid.Column="1"
                                                                    Text="{Binding DisplayPath}"
@@ -1899,19 +1898,14 @@
                           Background="{DynamicResource WpCardBrush}">
                         <Grid RowDefinitions="Auto,*">
                         <Border Grid.Row="0"
-                                Padding="10,8"
-                                BorderBrush="{DynamicResource WpBorderBrush}"
-                                BorderThickness="0,0,0,1">
-                            <Grid ColumnDefinitions="Auto,*">
+                                Classes="paneBar">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space12}">
                                 <TextBlock Text="Changes"
-                                           FontSize="{DynamicResource UiFont13}"
-                                           FontWeight="SemiBold"
+                                           Classes="title"
                                            VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding ActiveTab.RepoPath}"
-                                           Classes="muted"
-                                           FontSize="{DynamicResource UiFont12}"
-                                           Margin="10,0,0,0"
+                                           Classes="caption muted"
                                            VerticalAlignment="Center"
                                            TextTrimming="CharacterEllipsis" />
                             </Grid>
@@ -1926,21 +1920,18 @@
                             </Grid.ColumnDefinitions>
                             <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,*,Auto">
                                 <Border Grid.Row="0"
-                                        MinHeight="44"
-                                        Padding="10,0"
-                                        BorderBrush="{DynamicResource WpBorderBrush}"
-                                        BorderThickness="0,0,0,1">
+                                        Classes="paneHeader"
+                                        Background="Transparent">
                                     <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding ActiveTab.StagedHeader}"
                                                    Classes="sh"
                                                    VerticalAlignment="Center" />
                                         <Button Grid.Column="1"
-                                                Classes="flat"
+                                                Classes="flat compact"
                                                 Content="Unstage all"
                                                 Click="OnUnstageAllClick"
                                                 IsEnabled="{Binding ActiveTab.HasStagedChanges}"
                                                 Padding="2,8"
-                                                FontSize="{DynamicResource UiFont12}"
                                                 ToolTip.Tip="Unstage all staged changes" />
                                     </Grid>
                                 </Border>
@@ -1959,24 +1950,21 @@
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:FileChangeItem">
                                                 <Grid ColumnDefinitions="Auto,16,*">
-                                                    <CheckBox IsChecked="{Binding IsStaged, Mode=OneWay}"
+                                                    <CheckBox Classes="row"
+                                                              IsChecked="{Binding IsStaged, Mode=OneWay}"
                                                               Click="OnChangeToggleStageClick"
-                                                              Margin="0,0,4,0"
-                                                              Padding="0"
-                                                              MinHeight="0"
                                                               VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="1"
                                                                Text="{Binding StatusText}"
-                                                               Classes="mono"
+                                                               Classes="mono strong"
                                                                Classes.statusA="{Binding IsAdded}"
                                                                Classes.statusM="{Binding IsModified}"
                                                                Classes.statusD="{Binding IsDeleted}"
                                                                Classes.statusR="{Binding IsRenamed}"
-                                                               FontWeight="Bold"
                                                                VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="2"
                                                                Text="{Binding DisplayPath}"
-                                                               FontSize="{DynamicResource UiFont12}"
+                                                               Classes="caption"
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis" />
                                                 </Grid>
@@ -1986,26 +1974,22 @@
                                 </ScrollViewer>
                                 <TextBlock Grid.Row="1"
                                            Text="No staged files. Select files below and press Space or Stage all."
-                                           Classes="muted"
-                                           FontSize="{DynamicResource UiFont12}"
+                                           Classes="emptyHint"
                                            Margin="16,0"
                                            HorizontalAlignment="Center"
                                            VerticalAlignment="Center"
-                                           TextAlignment="Center"
-                                           TextWrapping="Wrap"
                                            IsHitTestVisible="False"
                                            IsVisible="{Binding !ActiveTab.HasStagedChanges}" />
-                                <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="10,12,10,4">
+                                <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="12,12,12,4">
                                     <TextBlock Text="{Binding ActiveTab.UnstagedHeader}"
                                                Classes="sh"
                                                VerticalAlignment="Center" />
                                     <Button Grid.Column="1"
-                                            Classes="flat"
+                                            Classes="flat compact"
                                             Content="Stage all"
                                             Click="OnStageAllClick"
                                             IsEnabled="{Binding ActiveTab.HasUnstagedChanges}"
                                             Padding="2,8"
-                                            FontSize="{DynamicResource UiFont12}"
                                             ToolTip.Tip="Stage all unstaged changes" />
                                 </Grid>
                                 <ScrollViewer Grid.Row="3"
@@ -2023,24 +2007,21 @@
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:FileChangeItem">
                                                 <Grid ColumnDefinitions="Auto,16,*">
-                                                    <CheckBox IsChecked="{Binding IsStaged, Mode=OneWay}"
+                                                    <CheckBox Classes="row"
+                                                              IsChecked="{Binding IsStaged, Mode=OneWay}"
                                                               Click="OnChangeToggleStageClick"
-                                                              Margin="0,0,4,0"
-                                                              Padding="0"
-                                                              MinHeight="0"
                                                               VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="1"
                                                                Text="{Binding StatusText}"
-                                                               Classes="mono"
+                                                               Classes="mono strong"
                                                                Classes.statusA="{Binding IsAdded}"
                                                                Classes.statusM="{Binding IsModified}"
                                                                Classes.statusD="{Binding IsDeleted}"
                                                                Classes.statusR="{Binding IsRenamed}"
-                                                               FontWeight="Bold"
                                                                VerticalAlignment="Center" />
                                                     <TextBlock Grid.Column="2"
                                                                Text="{Binding DisplayPath}"
-                                                               FontSize="{DynamicResource UiFont12}"
+                                                               Classes="caption"
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis" />
                                                 </Grid>
@@ -2050,52 +2031,45 @@
                                 </ScrollViewer>
                                 <TextBlock Grid.Row="3"
                                            Text="No unstaged changes."
-                                           Classes="muted"
-                                           FontSize="{DynamicResource UiFont12}"
+                                           Classes="emptyHint"
                                            Margin="16,0"
                                            HorizontalAlignment="Center"
                                            VerticalAlignment="Center"
-                                           TextAlignment="Center"
-                                           TextWrapping="Wrap"
                                            IsHitTestVisible="False"
                                            IsVisible="{Binding !ActiveTab.HasUnstagedChanges}" />
                                 <Border Grid.Row="4"
+                                        Classes="lineTop"
                                         Background="{DynamicResource WpPaneBrush}"
-                                        BorderBrush="{DynamicResource WpBorderBrush}"
-                                        BorderThickness="0,1,0,0"
-                                        Padding="12,10">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <StackPanel Grid.Column="0" Spacing="4">
+                                        Padding="{StaticResource WpPanePadding}">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space12}">
+                                        <StackPanel Grid.Column="0" Spacing="{StaticResource Space4}">
                                             <TextBlock Text="Commit message"
-                                                       Classes="muted"
-                                                       FontSize="{DynamicResource UiFont12}" />
+                                                       Classes="caption muted" />
                                             <TextBox x:Name="CommitMessageBox"
+                                                     Classes="compact"
                                                      Text="{Binding ActiveTab.CommitMessage, Mode=TwoWay}"
                                                      AcceptsReturn="True"
                                                      MinHeight="70"
-                                                     PlaceholderText="Subject: ..."
-                                                     FontSize="{DynamicResource UiFont12}" />
+                                                     PlaceholderText="Subject: ..." />
                                             <Grid ColumnDefinitions="*,Auto">
                                                 <TextBlock Text="{Binding ActiveTab.AmendWarning}"
-                                                           Foreground="{DynamicResource WpWarnBrush}"
-                                                           FontSize="{DynamicResource UiFont12}"
+                                                           Classes="caption warn"
                                                            TextWrapping="Wrap"
                                                            VerticalAlignment="Center" />
                                                 <TextBlock Grid.Column="1"
                                                            Text="{Binding ActiveTab.SubjectLengthText}"
-                                                           Foreground="{Binding ActiveTab.SubjectLengthBrush}"
-                                                           FontSize="{DynamicResource UiFont12}"
+                                                           Classes="caption muted"
+                                                           Classes.danger="{Binding ActiveTab.IsSubjectTooLong}"
                                                            VerticalAlignment="Center" />
                                             </Grid>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1"
-                                                    Margin="12,0,0,0"
-                                                    Spacing="8"
+                                                    Spacing="{StaticResource Space8}"
                                                     VerticalAlignment="Bottom"
                                                     HorizontalAlignment="Right">
-                                            <CheckBox Content="Amend"
+                                            <CheckBox Classes="compact"
+                                                      Content="Amend"
                                                       IsChecked="{Binding ActiveTab.Amend, Mode=TwoWay}"
-                                                      FontSize="{DynamicResource UiFont12}"
                                                       ToolTip.Tip="Replaces the last commit with a new one that also contains the staged changes. A backup ref is created first."
                                                       HorizontalAlignment="Right" />
                                             <Button Classes="primary"
@@ -2108,20 +2082,15 @@
                                 </Border>
                             </Grid>
                             <Border Grid.Column="0"
-                                    BorderBrush="{DynamicResource WpBorderBrush}"
-                                    BorderThickness="0,0,1,0"
+                                    Classes="lineRight"
                                     IsHitTestVisible="False" />
                             <GridSplitter Focusable="False" Grid.Column="1" Width="6" ResizeDirection="Columns" Background="Transparent" />
                             <Grid Grid.Column="2">
                                 <Grid RowDefinitions="Auto,Auto,*"
                                       IsVisible="{Binding ActiveTab.HasSelectedChange}">
                                     <Border Grid.Row="0"
-                                            MinHeight="44"
-                                            Padding="12,0"
-                                            Background="{DynamicResource WpPaneBrush}"
-                                            BorderBrush="{DynamicResource WpBorderBrush}"
-                                            BorderThickness="0,0,0,1">
-                                        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                            Classes="paneHeader">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}" VerticalAlignment="Center">
                                             <TextBlock Grid.Column="0"
                                                        Text="{Binding ActiveTab.ChangesDiffHeader}"
                                                        Classes="mono muted"
@@ -2129,12 +2098,11 @@
                                                        TextTrimming="CharacterEllipsis" />
                                             <StackPanel Grid.Column="1"
                                                         Orientation="Horizontal"
-                                                        Spacing="6"
-                                                        Margin="8,0,0,0">
+                                                        Spacing="{StaticResource Space8}">
                                                 <Border Classes="seg"
                                                         VerticalAlignment="Center"
                                                         IsVisible="{Binding ActiveTab.HasWorkingDiffHunks}">
-                                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
                                                         <ToggleButton Classes="seg"
                                                                       Content="Hunks"
                                                                       IsChecked="{Binding IsWorkingDiffHunksMode, Mode=OneWay}"
@@ -2166,8 +2134,8 @@
                                     </Border>
                                     <Grid Grid.Row="1"
                                           IsVisible="{Binding ActiveTab.HasWorkingDiffHunks}">
-                                        <StackPanel Margin="10,6,10,4"
-                                                    Spacing="4"
+                                        <StackPanel Margin="12,8,12,4"
+                                                    Spacing="{StaticResource Space4}"
                                                     IsVisible="{Binding IsWorkingDiffLinesMode}">
                                             <Button Classes="outline"
                                                     HorizontalAlignment="Left"
@@ -2180,10 +2148,9 @@
                                                 <ItemsControl ItemsSource="{Binding ActiveTab.WorkingDiffChangedLines}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate x:DataType="vm:SelectableDiffLine">
-                                                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                                                      Content="{Binding Label}"
-                                                                      FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"
-                                                                      FontSize="{DynamicResource UiFont11}" />
+                                                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}">
+                                                                <TextBlock Text="{Binding Label}" Classes="mono meta" />
+                                                            </CheckBox>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
@@ -2200,8 +2167,7 @@
                                                                DiffFontSize="{Binding DiffFontSelection.Size}" />
                                 </Grid>
                                 <TextBlock Text="Select a file to see its changes"
-                                           Classes="muted"
-                                           FontSize="{DynamicResource UiFont12}"
+                                           Classes="emptyHint"
                                            HorizontalAlignment="Center"
                                            VerticalAlignment="Center"
                                            IsVisible="{Binding !ActiveTab.HasSelectedChange}" />
@@ -2210,7 +2176,7 @@
                         <StackPanel Grid.Row="1"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
-                                    Spacing="10"
+                                    Spacing="{StaticResource Space12}"
                                     IsVisible="{Binding ActiveTab.ShowChangesPlaceholder}">
                             <Border Width="44"
                                     Height="44"
@@ -2225,15 +2191,13 @@
                                                      VerticalAlignment="Center" />
                             </Border>
                             <TextBlock Text="Nothing to commit"
-                                       FontSize="{DynamicResource UiFont14}"
-                                       FontWeight="SemiBold"
+                                       Classes="subtitle"
                                        HorizontalAlignment="Center" />
                             <TextBlock Text="{Binding ActiveTab.CleanPlaceholderSubtitle}"
-                                       Classes="muted"
-                                       FontSize="{DynamicResource UiFont12}"
+                                       Classes="caption muted"
                                        HorizontalAlignment="Center" />
                             <StackPanel Orientation="Horizontal"
-                                        Spacing="8"
+                                        Spacing="{StaticResource Space8}"
                                         HorizontalAlignment="Center"
                                         Margin="0,4,0,0">
                                 <Button Classes="primary"
@@ -2247,11 +2211,9 @@
                                         Content="Show history"
                                         Click="OnShowHistoryClick" />
                             </StackPanel>
-                            <Button Classes="flat"
+                            <Button Classes="flat status"
                                     Content="Amend last commit…"
                                     Foreground="{DynamicResource WoodpileAccentTextBrush}"
-                                    FontSize="{DynamicResource UiFont12}"
-                                    Padding="4,2"
                                     Click="OnAmendLastCommitClick" />
                         </StackPanel>
                         </Grid>

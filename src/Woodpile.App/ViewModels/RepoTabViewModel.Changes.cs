@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Core.Git;
@@ -89,7 +88,7 @@ public partial class RepoTabViewModel
     private string _subjectLengthText = "0/72";
 
     [ObservableProperty]
-    private IBrush _subjectLengthBrush = Brushes.Gray;
+    private bool _isSubjectTooLong;
 
     [ObservableProperty]
     private bool _canCommit;
@@ -104,7 +103,7 @@ public partial class RepoTabViewModel
     {
         var subject = value.Split('\n')[0].TrimEnd('\r');
         SubjectLengthText = $"{subject.Length}/72";
-        SubjectLengthBrush = subject.Length > 72 ? Brushes.Red : Brushes.Gray;
+        IsSubjectTooLong = subject.Length > 72;
         UpdateCommitState();
     }
 
