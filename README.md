@@ -41,13 +41,27 @@ Not there yet: interactive rebase, syntax highlighting in diff, Git LFS UI.
 | Shortcut | Action |
 |---|---|
 | `Ctrl+T` / `Ctrl+W` | Open repository / close tab |
-| `Ctrl+Tab` | Next tab |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
+| `Ctrl+Shift+G` / `Ctrl+Shift+H` | Show Changes / History |
 | `Ctrl+F` | Search history |
 | `Ctrl+Shift+B` | Switch or create a branch |
+| `Ctrl+Shift+A` | Blame the selected file |
 | `Ctrl+Enter` | Commit |
+| `Space` | Stage or unstage the selected changes |
+| `Delete` | Discard or delete the selected change |
 | `Ctrl+1` / `2` / `3` | Layout: details at the bottom / on the right / off |
 | `Ctrl+B` | Pin or auto-hide the sidebar |
 | `F5` | Refresh |
+| `Esc` | Clear search, close blame or details |
+
+In the blame view:
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+G` | Go to a line |
+| `Ctrl+F` | Find in the file |
+| `[` | Blame the previous revision of the current line |
+| `Alt+Left` / `Alt+Right` | Back / forward |
 
 The full list is in **Help → Keyboard shortcuts**. On macOS use `Cmd` instead of `Ctrl`.
 
