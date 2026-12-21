@@ -16,6 +16,7 @@
 - The Changes screen now has a line between the file lists and the diff, a header line and background for the diff, and a hint in an empty Staged or Unstaged list.
 - The Create branch, New tag, Stash, Checkout remote, Fetch, Merge and New worktree dialogs now use the shared layout and check box. Create branch and New tag show no error before you type, and Create stays off until the name is valid.
 - Question dialogs now show the question in 16 px semibold above a 14 px detail, with a larger icon, and use the shared check box.
+- Settings now shows the Git check result under the path field with the path shortened in the middle, uses the short placeholder `Auto-detect from PATH`, shows the editor command in 12 px mono, and the links under the page list match the page names in size.
 
 ### Added
 - Help → About Woodpile shows the app version, Git version, and repository link, with a `Copy` button for a one-line version string.
