@@ -31,6 +31,7 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 - `main` is protected. Never commit to `main` and never push to it. All changes go through a pull request.
 - One task = one branch = one pull request. Start from a fresh `main`:
   `git switch main && git pull --ff-only && git switch -c <type>/<short-name>`.
+- Agent worktrees belong under the repository root at `.worktree/<branch-name>`, with `/` in branch names replaced by `-` (for example, `.worktree/fix-example`). Give each task its own branch and worktree; remove the worktree and merged branch after the PR is complete.
 - Branch names: `feat/…`, `fix/…`, `refactor/…`, `docs/…`, `ci/…`, `chore/…`. Lower case, words joined with `-`. Example: `fix/progress-sheet-per-tab`.
 - Commit messages: Conventional Commits, English, imperative, max 72 characters, no period. Example: `fix: keep Cancel as default in destructive dialogs`. Put the task ID in the body: `Task: M11-04`.
 - Before you push: `dotnet build Woodpile.sln` (no warnings) and `dotnet test Woodpile.sln` (green).
