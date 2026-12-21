@@ -1,0 +1,138 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using Woodpile.Core.Git;
+using Woodpile.Core.Model;
+using Woodpile.Core.Ops;
+
+namespace Woodpile.App.ViewModels;
+
+public partial class RepoTabViewModel
+{
+    [ObservableProperty]
+    private string _fsmonitorStatus = "fsmonitor: off";
+
+    [ObservableProperty]
+    private string _commitGraphStatus = "commit-graph: off";
+
+    [ObservableProperty]
+    private bool _isHealthBannerVisible;
+
+    [ObservableProperty]
+    private bool _isHealthSuggestion;
+
+    [ObservableProperty]
+    private string _healthBannerText = string.Empty;
+
+    public bool HealthSuggestionDismissed { get; set; }
+
+    public long HealthStatusDurationMs { get; private set; }
+
+    public string LastHealthReport { get; private set; } = string.Empty;
+
+    public bool LastOptimizationRevertedFsmonitor { get; private set; }
+
+    private async Task CheckRepositoryHealthAsync(long statusDurationMs)
+    {
+        try
+        {
+            var health = await new RepositoryHealthOps(Session.Runner).ReadAsync(RepoPath);
+            ApplyHealth(health);
+            HealthStatusDurationMs = statusDurationMs;
+            var allowFsmonitor = !OperatingSystem.IsLinux();
+            var hasMissingOptimization = !health.UntrackedCacheEnabled
+                || !health.HasCommitGraph
+                || (allowFsmonitor && !health.FsmonitorEnabled);
+            if (hasMissingOptimization
+                && statusDurationMs > HealthSuggestionThresholdMs
+                && !HealthSuggestionDismissed)
+            {
+                HealthBannerText = $"This repository can be faster — git status took {statusDurationMs:N0} ms.";
+                IsHealthSuggestion = true;
+                IsHealthBannerVisible = true;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            (Avalonia.Application.Current as App)?.LogCritical("Repository health check", exception);
+        }
+    }
+
+    private void ApplyHealth(RepositoryHealth health)
+    {
+        FsmonitorStatus = $"fsmonitor: {(health.FsmonitorEnabled ? "on" : "off")}";
+        CommitGraphStatus = $"commit-graph: {(health.HasCommitGraph ? "on" : "off")}";
+    }
+
+    public void DismissHealthSuggestion()
+    {
+        HealthSuggestionDismissed = true;
+        IsHealthBannerVisible = false;
+        IsHealthSuggestion = false;
+    }
+
+    public void CloseHealthBanner()
+    {
+        IsHealthBannerVisible = false;
+        IsHealthSuggestion = false;
+    }
+
+    public async Task<string?> OptimizeRepositoryAsync(
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        LastHealthReport = string.Empty;
+        LastOptimizationRevertedFsmonitor = false;
+        try
+        {
+            RepositoryHealthOptimizationResult? result = null;
+            await Session.RunMutatingAsync(async token =>
+            {
+                result = await new RepositoryHealthOps(Session.Runner).OptimizeAsync(
+                    RepoPath,
+                    !OperatingSystem.IsLinux(),
+                    HealthStatusDurationMs,
+                    onOutput,
+                    cancellationToken: token);
+                await RefreshInfoAsync(token);
+            }, cancellationToken);
+
+            if (result is not null)
+            {
+                ApplyHealth(result.Health);
+                HealthStatusDurationMs = result.StatusAfterMs;
+                var report = $"Repository optimized: git status {result.StatusBeforeMs:N0} ms → {result.StatusAfterMs:N0} ms.";
+                if (result.FsmonitorReverted)
+                {
+                    LastOptimizationRevertedFsmonitor = true;
+                    report += $" fsmonitor was turned off again because status slowed from {result.FsmonitorBeforeMs:N0} ms to {result.FsmonitorAfterMs:N0} ms.";
+                }
+
+                LastHealthReport = report;
+                HealthBannerText = report;
+                IsHealthSuggestion = false;
+                IsHealthBannerVisible = true;
+            }
+
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (GitException exception)
+        {
+            var error = exception.StandardError.Trim();
+            return error.Length > 0 ? error : exception.Message;
+        }
+        catch (InvalidOperationException exception)
+        {
+            return exception.Message;
+        }
+        catch (ArgumentException exception)
+        {
+            return exception.Message;
+        }
+    }
+}
