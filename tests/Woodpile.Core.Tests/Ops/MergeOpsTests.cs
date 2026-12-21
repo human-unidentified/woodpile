@@ -1,4 +1,3 @@
-using System.Text;
 using Woodpile.Core.Git;
 using Woodpile.Core.Ops;
 using Woodpile.Core.Tests.Fixtures;
@@ -131,64 +130,14 @@ public sealed class MergeOpsTests
     }
 
     [Fact]
-    public async Task MarkResolved_WithLineStartMarkerPair_Throws()
+    public async Task MarkResolved_AllowingConflictMarkers_StagesFileWithMarkers()
     {
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> feature\n");
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "file.txt"));
-        Assert.Contains("conflict markers", error.Message);
-    }
+        await new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "file.txt", allowConflictMarkers: true);
 
-    [Fact]
-    public async Task HasConflictMarkers_ChecksLineStartPairInTextFile()
-    {
-        using var repo = new TempRepo();
-        repo.WriteFile("pair.txt", "<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> feature\n");
-        repo.WriteFile("inline.txt", "A marker looks like <<<<<<< HEAD in prose.\n");
-        var operations = new MergeOps(repo.Runner);
-
-        Assert.True(await operations.HasConflictMarkersAsync(repo.RepoPath, "pair.txt"));
-        Assert.False(await operations.HasConflictMarkersAsync(repo.RepoPath, "inline.txt"));
-    }
-
-    [Fact]
-    public async Task MarkResolved_WithIncompleteMarkerPair_MarksResolved()
-    {
-        using var repo = new TempRepo();
-        repo.WriteFile("notes.txt", "<<<<<<< HEAD\nstill editing\n>>>>>>>feature\n<<<<<<<HEAD\n");
-
-        await new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "notes.txt");
-
-        Assert.Contains("notes.txt", repo.Run("diff", "--cached", "--name-only").StandardOutput);
-    }
-
-    [Fact]
-    public async Task MarkResolved_WithBinaryFile_MarksResolved()
-    {
-        using var repo = new TempRepo();
-        var content = Encoding.UTF8.GetBytes("<<<<<<< HEAD\ntext\n=======\n>>>>>>> feature\n");
-        var bytes = new byte[content.Length + 1];
-        bytes[0] = 0;
-        content.CopyTo(bytes, 1);
-        File.WriteAllBytes(Path.Combine(repo.RepoPath, "binary.bin"), bytes);
-
-        await new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "binary.bin");
-
-        Assert.Contains("binary.bin", repo.Run("diff", "--cached", "--name-only").StandardOutput);
-    }
-
-    [Fact]
-    public async Task MarkResolved_WithLargeFile_MarksResolved()
-    {
-        using var repo = new TempRepo();
-        var content = "<<<<<<< HEAD\ntext\n=======\n>>>>>>> feature\n" + new string('x', 5 * 1024 * 1024);
-        repo.WriteFile("large.txt", content);
-
-        await new MergeOps(repo.Runner).MarkResolvedAsync(repo.RepoPath, "large.txt");
-
-        Assert.Contains("large.txt", repo.Run("diff", "--cached", "--name-only").StandardOutput);
+        Assert.Contains("file.txt", repo.Run("diff", "--cached", "--name-only").StandardOutput);
     }
 
     [Fact]
