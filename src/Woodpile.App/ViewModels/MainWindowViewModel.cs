@@ -551,8 +551,8 @@ public partial class MainWindowViewModel : ViewModelBase
                 settings.Ui.UiFontSize is >= 8 and <= 32 ? settings.Ui.UiFontSize : 12,
                 FontSelection.ParseWeight(settings.Ui.UiFontWeight)).Normalize();
             DiffFontSelection = new FontSelection(
-                string.IsNullOrWhiteSpace(settings.Ui.DiffFontFamily) ? FontSafety.DefaultDiffFontFamily : settings.Ui.DiffFontFamily.Trim(),
-                settings.Ui.DiffFontSize is >= 8 and <= 32 ? settings.Ui.DiffFontSize : 13,
+                DiffFontSettings.ReadFamily(settings.Ui.DiffFontFamily, FontSafety.DefaultDiffFontFamily),
+                DiffFontSettings.ReadSize(settings.Ui.DiffFontSize, 13),
                 FontSelection.ParseWeight(settings.Ui.DiffFontWeight)).Normalize();
             DiffTypefaceValue = DiffFontSelection.ToTypeface();
             DiffMode = ParseDiffMode(settings.Ui.DiffViewMode);

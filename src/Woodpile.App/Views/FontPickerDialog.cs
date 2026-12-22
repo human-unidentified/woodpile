@@ -176,12 +176,27 @@ public sealed class FontPickerDialog : DialogBase
 
     private async Task LoadFamiliesAsync(FontSelection initial)
     {
-        var entries = await Task.Run(CollectFamilies);
+        List<FamilyEntry> entries;
+        string? failure = null;
+        try
+        {
+            entries = await Task.Run(CollectFamilies);
+        }
+        catch (Exception exception)
+        {
+            entries = [new FamilyEntry(SystemDefaultLabel, null)];
+            failure = UiErrors.Failed("Could not load the font list. Only the system default font is available.", exception);
+        }
+
         _families = entries;
         _loadingFamilies = false;
         _familyList.IsEnabled = true;
         UpdateFamilyFilter(ResolveInitialFamily(initial.Family));
         PopulateWeights(initial.Weight);
+        if (failure is not null)
+        {
+            SetFooterText(failure, isError: true);
+        }
     }
 
     private static List<FamilyEntry> CollectFamilies()
@@ -328,7 +343,7 @@ public sealed class FontPickerDialog : DialogBase
         if (usable)
         {
             SetFooterText(null);
-            _useFontButton.IsEnabled = true;
+            _useFontButton.IsEnabled = !_loadingFamilies;
         }
         else
         {
@@ -345,7 +360,7 @@ public sealed class FontPickerDialog : DialogBase
 
     private void Submit()
     {
-        if (!_useFontButton.IsEnabled)
+        if (_loadingFamilies || !_useFontButton.IsEnabled)
         {
             return;
         }
