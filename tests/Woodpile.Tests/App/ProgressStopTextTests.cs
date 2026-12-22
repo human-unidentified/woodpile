@@ -54,6 +54,14 @@ public sealed class ProgressStopTextTests
     }
 
     [Fact]
+    public void ForClose_UnknownLocalOperation_UsesNeutralText()
+    {
+        var prompt = ProgressStopText.ForClose([("Creating worktree", "repo", ProgressKind.Local)], wholeWindow: true);
+
+        Assert.Equal("An operation is changing files in repo.", prompt.Question);
+    }
+
+    [Fact]
     public void ForClose_SeveralTabs_CountsTabs()
     {
         var running = new List<(string Operation, string Tab, ProgressKind Kind)>
