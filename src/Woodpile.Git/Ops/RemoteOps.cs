@@ -28,7 +28,7 @@ public sealed class RemoteOps
 
         var result = await _runner.RunAsync(
             repoPath,
-            ["remote", "get-url", name],
+            ["remote", "get-url", "--end-of-options", name],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
@@ -110,7 +110,7 @@ public sealed class RemoteOps
 
         await _runner.RunAsync(
             repoPath,
-            ["fetch", remote, $"{remoteBranch}:{localBranch}"],
+            ["fetch", "--end-of-options", remote, $"{remoteBranch}:{localBranch}"],
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
@@ -134,7 +134,7 @@ public sealed class RemoteOps
 
         await _runner.RunAsync(
             repoPath,
-            ["push", remote, "--delete", branchName],
+            ["push", "--delete", "--end-of-options", remote, branchName],
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
@@ -149,10 +149,6 @@ public sealed class RemoteOps
         if (options.AllRemotes)
         {
             arguments.Add("--all");
-        }
-        else if (!string.IsNullOrWhiteSpace(options.RemoteName))
-        {
-            arguments.Add(options.RemoteName);
         }
 
         if (options.Prune)
@@ -171,6 +167,12 @@ public sealed class RemoteOps
         }
 
         arguments.Add("--progress");
+        if (!options.AllRemotes && !string.IsNullOrWhiteSpace(options.RemoteName))
+        {
+            arguments.Add("--end-of-options");
+            arguments.Add(options.RemoteName);
+        }
+
         await _runner.RunAsync(
             repoPath,
             arguments,
@@ -184,6 +186,12 @@ public sealed class RemoteOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
+        // git pull drops --end-of-options before it runs git fetch, so a name with a leading dash is refused here.
+        if (options.Remote.StartsWith('-') || options.RemoteBranch.StartsWith('-'))
+        {
+            throw new ArgumentException("Remote and branch names must not start with '-'.", nameof(options));
+        }
+
         var arguments = new List<string> { "pull" };
         if (options.Rebase)
         {
@@ -213,6 +221,7 @@ public sealed class RemoteOps
         }
 
         arguments.Add("--progress");
+        arguments.Add("--end-of-options");
         arguments.Add(options.Remote);
         arguments.Add(options.RemoteBranch);
 
@@ -250,6 +259,7 @@ public sealed class RemoteOps
             arguments.Add("-u");
         }
 
+        arguments.Add("--end-of-options");
         arguments.Add(options.Remote);
         arguments.Add($"{options.LocalBranch}:{options.RemoteBranch}");
         await _runner.RunAsync(
@@ -266,7 +276,7 @@ public sealed class RemoteOps
     {
         var result = await _runner.RunAsync(
             repoPath,
-            ["ls-remote", "--heads", remote],
+            ["ls-remote", "--heads", "--end-of-options", remote],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
