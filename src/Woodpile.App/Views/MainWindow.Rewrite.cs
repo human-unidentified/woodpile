@@ -318,7 +318,8 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var files = string.Equals(tab.SelectedCommit?.Sha, commit.Sha, StringComparison.OrdinalIgnoreCase)
+            var files = !tab.IsCommitFilesStale
+                    && string.Equals(tab.SelectedCommit?.Sha, commit.Sha, StringComparison.OrdinalIgnoreCase)
                 ? tab.CommitFiles.Select(file => file.Path).ToList()
                 : (await tab.Session.ReadCommitFileChangesAsync(commit.Sha)).Select(change => change.Path).ToList();
             var confirm = await new ConfirmDialog(

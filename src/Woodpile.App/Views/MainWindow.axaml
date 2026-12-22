@@ -1850,6 +1850,7 @@
                                                         </Grid>
                                                         <StackPanel Orientation="Horizontal"
                                                                     Spacing="{StaticResource Space4}"
+                                                                    MinHeight="{StaticResource WpOutlineButtonHeight}"
                                                                     Margin="0,4,0,0"
                                                                     IsVisible="{Binding ActiveTab.ShowCommitMeta}">
                                                             <TextBlock Text="Parents:"
@@ -1884,6 +1885,7 @@
                                                 <StackPanel Grid.Row="1"
                                                             Margin="0,8,0,0"
                                                             Spacing="{StaticResource Space4}"
+                                                            MinHeight="{StaticResource WpRewriteRowHeight}"
                                                             IsVisible="{Binding ActiveTab.ShowCommitMeta}">
                                                     <StackPanel Orientation="Horizontal"
                                                                 Spacing="{StaticResource Space4}"
@@ -1920,6 +1922,7 @@
                                                  Grid.Row="2"
                                                  Classes="flat"
                                                  ItemsSource="{Binding ActiveTab.CommitFiles}"
+                                                 IsHitTestVisible="{Binding !ActiveTab.IsCommitFilesStale}"
                                                  SelectedItem="{Binding ActiveTab.SelectedCommitFile, Mode=TwoWay}"
                                                  SelectionMode="Multiple"
                                                  SelectionChanged="OnCommitFilesSelectionChanged"
