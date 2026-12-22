@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Woodpile.App.Themes;
+using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
@@ -45,7 +46,13 @@ public sealed class CheckoutRemoteDialog : DialogBase
 
         var existingNames = existingLocalBranches.ToHashSet(StringComparer.Ordinal);
         Button? checkoutButton = null;
-        var formValid = false;
+        var validation = new NameValidationState(enabled =>
+        {
+            if (checkoutButton is not null)
+            {
+                checkoutButton.IsEnabled = enabled;
+            }
+        });
         CancellationTokenSource? pending = null;
 
         void CancelPending()
@@ -59,7 +66,7 @@ public sealed class CheckoutRemoteDialog : DialogBase
 
         void ApplyValidation(string? error, string name, bool exists)
         {
-            formValid = error is null && name.Length > 0;
+            var formValid = error is null && name.Length > 0;
             if (error is null)
             {
                 localBranchBox.Classes.Remove("error");
@@ -73,10 +80,7 @@ public sealed class CheckoutRemoteDialog : DialogBase
             existingHint.IsVisible = exists;
             existingHint.Text = exists ? $"Branch '{name}' already exists. Checkout switches to it." : string.Empty;
             trackBox.IsEnabled = !exists && formValid;
-            if (checkoutButton is not null)
-            {
-                checkoutButton.IsEnabled = formValid;
-            }
+            validation.SetResult(formValid);
         }
 
         async Task ValidateNameAsync()
@@ -99,16 +103,8 @@ public sealed class CheckoutRemoteDialog : DialogBase
             {
                 var cts = new CancellationTokenSource();
                 pending = cts;
-                formValid = false;
-                if (checkoutButton is not null)
-                {
-                    checkoutButton.IsEnabled = false;
-                }
-
-                localBranchBox.Classes.Remove("error");
-                SetFooterText(null);
+                validation.BeginCheck();
                 existingHint.IsVisible = false;
-                trackBox.IsEnabled = false;
                 try
                 {
                     var valid = await validateName(name, cts.Token);
@@ -122,6 +118,11 @@ public sealed class CheckoutRemoteDialog : DialogBase
                 }
                 catch (OperationCanceledException)
                 {
+                    if (!cts.IsCancellationRequested)
+                    {
+                        ApplyValidation("Branch name is not valid.", name, exists: false);
+                    }
+
                     return;
                 }
                 catch (Exception)
@@ -151,7 +152,7 @@ public sealed class CheckoutRemoteDialog : DialogBase
         AddCancelButton("Cancel", () => Close(null));
         checkoutButton = AddPrimaryButton("Checkout", () =>
         {
-            if (formValid)
+            if (validation.CanAccept)
             {
                 Close(new CheckoutRemoteDialogResult(
                     localBranchBox.Text?.Trim() ?? string.Empty,
@@ -159,6 +160,7 @@ public sealed class CheckoutRemoteDialog : DialogBase
                     IsExisting()));
             }
         });
+        checkoutButton.IsEnabled = false;
         _ = ValidateNameAsync();
     }
 }

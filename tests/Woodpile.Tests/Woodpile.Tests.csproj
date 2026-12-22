@@ -22,8 +22,10 @@
     <!-- Builds Woodpile.exe for the rebase editor tests (AppExecutableLocator); no types are used. -->
     <ProjectReference Include="..\..\src\Woodpile.App\Woodpile.App.csproj" ReferenceOutputAssembly="false" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\FontFamilyFallback.cs" Link="App\FontFamilyFallback.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\DiffFontSettings.cs" Link="App\DiffFontSettings.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\HistoryReveal.cs" Link="App\HistoryReveal.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\WorkingDiffSelectionState.cs" Link="App\WorkingDiffSelectionState.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\NameValidationState.cs" Link="App\NameValidationState.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\BlameAge.cs" Link="App\BlameAge.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\DiffSelection.cs" Link="App\DiffSelection.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\BlameLayout.cs" Link="App\BlameLayout.cs" />

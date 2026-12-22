@@ -4,6 +4,7 @@
 
 ### Fixed
 - `Discard selected lines` and `Stage selected lines` no longer use lines that you selected before you changed the tab, file or diff.
+- The `Create` and `Checkout` buttons in the branch, tag and checkout dialogs no longer blink while you type or hold a key.
 - `Pull into current` in the remote branch menu is disabled on a detached HEAD. Fetch, push and delete of a remote branch work when the remote name starts with `-`. Pull shows an error when the remote name starts with `-`.
 
 ### Changed
@@ -35,6 +36,7 @@
 
 ### Fixed
 
+- A diff font that cannot be loaded no longer replaces your choice in the settings file. The font picker loads the font list in the background and shows `Loading fonts…` until it is ready.
 - `Create branch...` in History starts the new branch at the commit whose menu you opened.
 - Changing the diff font no longer fails when a system lists a font that cannot be loaded. The font picker skips that font, and the diff uses a working monospace fallback.
 - A commit-graph without changed-path filters now shows `commit-graph: no path filters` in the status bar. `Optimize` writes the filters, and the blame hint `Optimize the repository to speed up blame` shows in such a repository. `Optimize` does not change refs, the index or files.
