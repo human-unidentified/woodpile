@@ -249,7 +249,10 @@ public sealed partial class MainWindow
             $"Resolved conflicts and staged changes of this {operation} are lost.",
             $"Abort {operation}",
             dangerous: true).ShowDialog<bool>(this);
-        if (!confirm)
+        if (!confirm
+            || tab.Progress.IsClosing
+            || DataContext is not MainWindowViewModel { } current
+            || !current.Tabs.Contains(tab))
         {
             return;
         }

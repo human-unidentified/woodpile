@@ -6,9 +6,9 @@
 - Cancel on the progress sheet no longer kills git while it writes files. Fetch and push stop at once. A commit, rebase, reset or stash finishes first, and the next steps do not start. Before, Cancel could leave `.git/index.lock` or a half-done rebase. Esc asks the same question.
 - Closing the window or a tab no longer kills git. Woodpile asks first. It stops fetch and push, and waits until a commit or rebase finishes, then closes. `Delete worktree` is off while its tab runs an operation.
 - The commit message box keeps its text after Woodpile closes. Each worktree has its own draft. Before, the text was lost.
-- Auto-fetch no longer runs at the same time as your commands. It waits its turn, skips a turn when the repository is busy, and stops when you start a command. Before, a pull, push or rebase could fail with "cannot lock ref".
+- Auto-fetch uses the same queue as your commands. It skips a run when the repository is busy and stops when you start a command. Before, a pull, push or rebase could fail with "cannot lock ref".
 - A cherry-pick or revert that stops on conflicts no longer shows "Cherry-pick failed". The conflict banner shows, as for a merge. The progress sheet now shows the git output of both commands.
-- `History edits` has a `Delete old backups…` button. It lists the backups older than 30 days and deletes them only after you confirm. The button is off when there are none.
+- The `Backups…` window has a `Delete old backups…` button. It lists the backups older than 30 days and deletes them only after you confirm. The button is off when there are none.
 
 ## [0.1.4] - 2026-12-22
 

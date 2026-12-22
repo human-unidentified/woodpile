@@ -67,6 +67,10 @@ public sealed partial class MainWindow
             {
                 progress.Title = cancelled ? CancelledProgressTitle(title) : FailedProgressTitle(title);
             }
+            else if (progress.StopRequested && kind != ProgressKind.Network)
+            {
+                progress.Detail = ProgressStopText.StoppedAfterStep;
+            }
         }
 
         if (string.IsNullOrEmpty(error) && !progress.StopRequested && (!progress.ShowOutput || closeOnSuccess))
@@ -76,15 +80,15 @@ public sealed partial class MainWindow
 
         if (progress.StopRequested && kind != ProgressKind.Network)
         {
-            await OfferRecoveryAfterStopAsync(tab, kind);
+            await OfferRecoveryAfterStopAsync(tab, kind, cancelled);
         }
 
         return error;
     }
 
-    private async Task OfferRecoveryAfterStopAsync(RepoTabViewModel tab, ProgressKind kind)
+    private async Task OfferRecoveryAfterStopAsync(RepoTabViewModel tab, ProgressKind kind, bool stoppedBeforeStart)
     {
-        if (_closeAfterOperations || DataContext is MainWindowViewModel viewModel && !viewModel.Tabs.Contains(tab))
+        if (_closeAfterOperations || tab.Progress.IsClosing)
         {
             return;
         }
@@ -93,9 +97,9 @@ public sealed partial class MainWindow
         {
             await ConfirmAndAbortOperationAsync(tab);
         }
-        else if (kind == ProgressKind.Rewrite && DataContext is MainWindowViewModel statusViewModel)
+        else if (kind == ProgressKind.Rewrite && !stoppedBeforeStart && DataContext is MainWindowViewModel statusViewModel)
         {
-            statusViewModel.StatusMessage = "Git finished. To undo, restore the backup in History edits.";
+            statusViewModel.StatusMessage = "Git finished. To undo, restore the backup in Backups.";
         }
     }
 
@@ -114,13 +118,34 @@ public sealed partial class MainWindow
         }
 
         var prompt = ProgressStopText.ForStop(progress.Kind, progress.Title, progress.HasStep);
-        var confirm = await new ConfirmDialog(
+        var dialog = new ConfirmDialog(
             prompt.Title,
             prompt.Question,
             prompt.Detail,
             prompt.ConfirmText,
-            dangerous: false).ShowDialog<bool>(this);
-        if (confirm && progress.IsRunning)
+            dangerous: false);
+        var idle = progress.WhenIdleAsync();
+        var dialogOpen = true;
+        _ = idle.ContinueWith(
+            _ => Dispatcher.UIThread.Post(() =>
+            {
+                if (dialogOpen)
+                {
+                    dialog.Close(false);
+                }
+            }),
+            TaskScheduler.Default);
+        bool confirm;
+        try
+        {
+            confirm = await dialog.ShowDialog<bool>(this);
+        }
+        finally
+        {
+            dialogOpen = false;
+        }
+
+        if (confirm && !idle.IsCompleted && progress.IsRunning)
         {
             progress.RequestStop();
         }
