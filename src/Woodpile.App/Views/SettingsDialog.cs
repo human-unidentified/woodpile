@@ -17,7 +17,6 @@ namespace Woodpile.App.Views;
 public sealed class SettingsDialog : DialogBase
 {
     private const int GitCheckDelayMilliseconds = 400;
-    private const string DefaultFooterText = "Changes are applied and saved at once.";
     private const string AccentErrorText = "Accent color must be a color in #RRGGBB format.";
     private const string AutoFetchErrorText = "Fetch automatically must be a whole number from 0 to 1440.";
     private const string ThresholdErrorText = "Active threshold must be a whole number from 1 to 1440.";
@@ -31,6 +30,9 @@ public sealed class SettingsDialog : DialogBase
 
     private readonly IPlatformShell _platformShell;
     private readonly Action<SettingsDialogResult> _onChanged;
+    private readonly Action<bool> _onClosed;
+    private readonly SettingsDialogResult _snapshot;
+    private readonly Button _okButton;
     private readonly ListBox _pageList;
     private readonly TextBlock _pageTitle;
     private readonly ScrollViewer _pageScroll;
@@ -76,6 +78,10 @@ public sealed class SettingsDialog : DialogBase
     private string _acceptedGitPath;
     private CancellationTokenSource? _gitCheckCts;
     private bool _updatingGitPath;
+    private string? _gitPathError;
+    private bool _gitCheckPending;
+    private bool _accepted;
+    private bool _closed;
     private bool _initializing = true;
 
     public SettingsDialog(
@@ -83,11 +89,14 @@ public sealed class SettingsDialog : DialogBase
         string? activeRepoPath,
         IPlatformShell platformShell,
         Action<SettingsDialogResult> onChanged,
+        Action<bool> onClosed,
         string? initialTab = null)
         : base("Settings", new DialogSizing(880, 640, 800, 520, DialogResize.Both))
     {
         _platformShell = platformShell;
         _onChanged = onChanged;
+        _onClosed = onClosed;
+        _snapshot = initial;
         _initializing = true;
 
         _acceptedGitPath = initial.GitPath?.Trim() ?? string.Empty;
@@ -148,12 +157,18 @@ public sealed class SettingsDialog : DialogBase
             NotifyChanged();
         }, "Change UI font");
         var resetUiFontButton = CreateRowButton("Reset", ghost: true);
-        resetUiFontButton.Click += (_, _) =>
+        resetUiFontButton.Click += async (_, _) => await UiErrorBoundary.RunUiAsync(this, async () =>
         {
-            _uiFontSelection = DefaultUiFont();
+            var defaultFont = DefaultUiFont();
+            if (!await ConfirmFontResetAsync("interface", defaultFont))
+            {
+                return;
+            }
+
+            _uiFontSelection = defaultFont;
             UpdateFontDescription(_uiFontDescription, _uiFontSelection);
             NotifyChanged();
-        };
+        }, "Reset UI font");
         var changeDiffFontButton = CreateRowButton("Change…");
         changeDiffFontButton.Click += async (_, _) => await UiErrorBoundary.RunUiAsync(this, async () =>
         {
@@ -169,12 +184,18 @@ public sealed class SettingsDialog : DialogBase
             NotifyChanged();
         }, "Change diff font");
         var resetDiffFontButton = CreateRowButton("Reset", ghost: true);
-        resetDiffFontButton.Click += (_, _) =>
+        resetDiffFontButton.Click += async (_, _) => await UiErrorBoundary.RunUiAsync(this, async () =>
         {
-            _diffFontSelection = DefaultDiffFont();
+            var defaultFont = DefaultDiffFont();
+            if (!await ConfirmFontResetAsync("diff", defaultFont))
+            {
+                return;
+            }
+
+            _diffFontSelection = defaultFont;
             UpdateFontDescription(_diffFontDescription, _diffFontSelection);
             NotifyChanged();
-        };
+        }, "Reset diff font");
         var uiFontButtons = ButtonPair(changeUiFontButton, resetUiFontButton);
         var diffFontButtons = ButtonPair(changeDiffFontButton, resetDiffFontButton);
 
@@ -562,8 +583,8 @@ public sealed class SettingsDialog : DialogBase
         layout.Children.Add(pane);
         SetBody(layout);
 
-        SetFooterText(DefaultFooterText);
-        AddCancelButton("Close", () => Close(), isDefault: true);
+        AddCancelButton();
+        _okButton = AddPrimaryButton("OK", Accept);
 
         _pageList.SelectionChanged += (_, _) =>
         {
@@ -693,9 +714,16 @@ public sealed class SettingsDialog : DialogBase
         ScheduleGitVersionCheck(delay: false);
         Closed += (_, _) =>
         {
+            _closed = true;
             _gitCheckCts?.Cancel();
             _gitCheckCts?.Dispose();
             _gitCheckCts = null;
+            if (!_accepted)
+            {
+                _onChanged(_snapshot with { Page = _selectedPage });
+            }
+
+            _onClosed(_accepted);
         };
     }
 
@@ -881,6 +909,11 @@ public sealed class SettingsDialog : DialogBase
         SetClass(_autoFetchNumber, "error", _autoFetchInvalid);
         SetClass(_worktreeThresholdNumber, "error", _thresholdInvalid);
         UpdateFooter();
+        _okButton.IsEnabled = !_autoFetchInvalid
+            && !_accentInvalid
+            && !_thresholdInvalid
+            && _gitPathError is null
+            && !_gitCheckPending;
     }
 
     private void UpdateFooter()
@@ -903,7 +936,13 @@ public sealed class SettingsDialog : DialogBase
             return;
         }
 
-        SetFooterText(DefaultFooterText);
+        if (_gitPathError is not null)
+        {
+            SetFooterText(_gitPathError, isError: true);
+            return;
+        }
+
+        SetFooterText(null);
     }
 
     private static Control RepositoryContext(string repoPath)
@@ -1151,6 +1190,8 @@ public sealed class SettingsDialog : DialogBase
         var cts = new CancellationTokenSource();
         _gitCheckCts = cts;
         var path = _gitPathBox.Text;
+        _gitCheckPending = true;
+        UpdateValidationState();
         App.FireAndForget(CheckGitVersionAsync(path, delay, cts.Token), "Check git version");
     }
 
@@ -1167,6 +1208,14 @@ public sealed class SettingsDialog : DialogBase
         }
         catch (OperationCanceledException)
         {
+        }
+        finally
+        {
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                _gitCheckPending = false;
+                UpdateValidationState();
+            }
         }
     }
 
@@ -1236,8 +1285,8 @@ public sealed class SettingsDialog : DialogBase
             var locator = new GitLocator();
             if (normalizedPath.Length > 0 && locator.FindConfiguredExecutable(normalizedPath) is null)
             {
-                SetGitStatus($"File not found: {normalizedPath}", "danger");
-                AcceptGitPath(normalizedPath);
+                _gitPathError = $"File not found: {normalizedPath}";
+                SetGitStatus(_gitPathError, "danger");
                 return;
             }
 
@@ -1251,12 +1300,14 @@ public sealed class SettingsDialog : DialogBase
 
             if (!GitVersionRequirement.IsSupported(location.Version))
             {
+                _gitPathError = null;
                 SetGitPathText(_acceptedGitPath);
                 SetGitStatus(GitVersionRequirement.TooOldSettingsMessage(location.Version), "danger");
                 return;
             }
 
             var pathChanged = !string.Equals(_acceptedGitPath, normalizedPath, StringComparison.Ordinal);
+            _gitPathError = null;
             _acceptedGitPath = normalizedPath;
             if (!string.Equals(_gitPathBox.Text, normalizedPath, StringComparison.Ordinal))
             {
@@ -1276,23 +1327,34 @@ public sealed class SettingsDialog : DialogBase
                 return;
             }
 
-            SetGitStatus(UiErrors.Failed("Git was not found at this path. Choose the git executable.", exception), "danger");
-            AcceptGitPath(normalizedPath);
+            _gitPathError = UiErrors.Failed("Git was not found at this path. Choose the git executable.", exception);
+            SetGitStatus(_gitPathError, "danger");
         }
     }
 
-    private void AcceptGitPath(string path)
+    private async Task<bool> ConfirmFontResetAsync(string fontName, FontSelection defaultFont) =>
+        await new ConfirmDialog(
+            "Reset font",
+            $"Reset the {fontName} font?",
+            $"The font changes to the default: {FormatFont(defaultFont)}.",
+            "Reset",
+            dangerous: false).ShowDialog<bool>(this);
+
+    private void Accept()
     {
-        if (!string.Equals(_acceptedGitPath, path, StringComparison.Ordinal))
+        if (!_okButton.IsEnabled)
         {
-            _acceptedGitPath = path;
-            NotifyChanged();
+            return;
         }
+
+        _onChanged(BuildResult());
+        _accepted = true;
+        Close();
     }
 
     private void NotifyChanged()
     {
-        if (_initializing)
+        if (_initializing || _closed)
         {
             return;
         }

@@ -68,7 +68,7 @@ Do not add a line to hide a new violation. Fix the view.
 - Text has at least 4.5:1 contrast in both themes on the background, pane, card and selection. Accent fills and control borders have at least 3:1. Check all accent presets and the system accent. `AccentContrastTests` does this.
 - Text is at least 11 px. 10 px is only for digits in a badge.
 - A click target is at least 24 px high.
-- A window or banner has one main button. It names the action. `Close`, `OK` and `Cancel` are never the main button.
+- A window or banner has one main button. It names the action. `Close`, `OK` and `Cancel` are never the main button. One exception: Settings shows every change at once as a preview, and its main button is `OK`. `OK` saves the changes. `Cancel`, `Esc` and the window close button undo them.
 - Arrows and shapes, such as an up arrow, a right arrow or a dot, do not replace icons. Use `StrokeIcon` or words.
 - A button without text has `ToolTip.Tip` and `AutomationProperties.Name`.
 - A placeholder shows an example value, not the label. A tooltip adds new information.
