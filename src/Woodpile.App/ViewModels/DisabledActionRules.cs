@@ -7,10 +7,15 @@ public static class DisabledActionRules
     public static string? DeleteBranchBlockedReason(bool isCurrentBranch) =>
         isCurrentBranch ? "Cannot delete the current branch. Switch to another branch first." : null;
 
-    public static string? RestoreBackupBlockedReason(RewriteBackup backup, IEnumerable<string> localBranches) =>
-        backup.Kind == BackupKind.Branch && localBranches.Contains(backup.Branch, StringComparer.Ordinal)
-            ? $"A branch named {backup.Branch} already exists"
-            : null;
+    /// <param name="operationReason">Why the current branch cannot be reset now. Only a history backup resets it.</param>
+    public static string? RestoreBackupBlockedReason(RewriteBackup backup, IEnumerable<string> localBranches, string? operationReason) =>
+        backup.Kind switch
+        {
+            BackupKind.Head => operationReason,
+            BackupKind.Branch when localBranches.Contains(backup.Branch, StringComparer.Ordinal) =>
+                $"A branch named {backup.Branch} already exists",
+            _ => null,
+        };
 
     public static string? DiscardBlockedReason(bool anyFileStaged, bool singleFile = false) =>
         !anyFileStaged ? null
