@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- `Discard selected lines` and `Stage selected lines` no longer use lines that you selected before you changed the tab, file or diff.
+
 ### Changed
 
 - The numeric fields in Settings use `−` and `+` buttons on the left and right of the number, with the value centered.
