@@ -74,13 +74,13 @@ public sealed class FontPickerDialog : DialogBase
 
         var familyPanel = new Grid
         {
-            RowDefinitions = new RowDefinitions("Auto,Auto,*"),
+            RowDefinitions = new RowDefinitions("Auto,Auto,0,*"),
             RowSpacing = UiTokens.Space(8),
         };
         familyPanel.Children.Add(new TextBlock { Text = "Font Family", Classes = { "strong" } });
         Grid.SetRow(_filterBox, 1);
         familyPanel.Children.Add(_filterBox);
-        Grid.SetRow(_familyList, 2);
+        Grid.SetRow(_familyList, 3);
         familyPanel.Children.Add(_familyList);
 
         var sizeRow = new Grid
