@@ -29,7 +29,8 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 ## Git workflow
 
 - `main` is protected. Never commit to `main` and never push to it. All changes go through a pull request.
-- One task = one branch = one pull request. Start from a fresh `main`:
+- One task = one branch = one pull request by default. Small related tasks may share one branch and one pull request. Use one commit per task with `Task: <id>` in the body, and merge with Rebase and merge so each task stays one commit on `main`. This gives fewer merge conflicts and a faster flow. Keep a large or risky task in its own pull request.
+- Start from a fresh `main`:
   `git switch main && git pull --ff-only && git switch -c <type>/<short-name>`.
 - Your own working copies for development tasks go under the repository root at `.worktree/<branch-name>` (singular, ignored by `.gitignore`), with `/` in branch names replaced by `-` (for example, `.worktree/fix-example`). Give each task its own branch and worktree. Remove the worktree and the merged branch after the PR is complete. This folder is not the `.worktrees` folder that the Woodpile app creates for its users (see "Data and paths").
 - Branch names: `feat/…`, `fix/…`, `refactor/…`, `docs/…`, `ci/…`, `chore/…`. Lower case, words joined with `-`. Example: `fix/progress-sheet-per-tab`.
@@ -120,6 +121,7 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 - A test that starts `git` or `Woodpile.exe` has `[Trait("Category", "Integration")]` on its class. `IntegrationTraitTests` checks this. A class that mixes string tests and git tests is split into `<Name>Tests` and `<Name>GitTests`.
 - Parsers: a test for every format with a sample git output, including empty output, paths with spaces and Cyrillic, renames.
 - Integration: `TempRepo` fixture creates a repository in a temp folder, makes commits through `GitRunner`, removes the folder on `Dispose`.
+- UI design: prefer explicit and predictable behavior, with no extra complexity. Follow Windows 11 and macOS conventions. See `docs/ui-guidelines.md`, "Principle: explicit and predictable".
 - UI is not covered by automated tests. Pull requests do not attach screenshots. After a view change, check the view yourself with `tools/ui-shot.ps1` on the demo repository (light theme). Keep the images local, outside the repository. If your tool has subagents, a cheaper subagent may review them. Do not commit screenshots, except the README image. Check the dark theme only when the user explicitly requests it. See `docs/contributing.md`.
 
 ## Data and paths

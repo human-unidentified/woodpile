@@ -4,6 +4,19 @@ Read this page before you change the look of a dialog or a screen.
 The values come from the approved dialog design and are used in the code.
 Use the shared helpers and tokens. Do not copy a helper into a dialog.
 
+
+## Principle: explicit and predictable
+
+Woodpile should feel like a polished Windows 11 or macOS app. It should not feel like a tool that is powerful but hard to use.
+
+- Prefer explicit and predictable behavior. Do not add complexity that the user did not ask for.
+- A control does one thing. Its label or tooltip says what it does.
+- Do not add a hidden mode, a gesture or an extra setting when a visible control does the job.
+- Each setting has one source of truth. A quick toggle near a list changes the same setting as Settings.
+- A click selects. A visible chevron or the Left and Right keys expand and collapse.
+- Follow the platform conventions of Windows 11 and macOS. Fewer options that work well are better than many options.
+- If you are not sure, copy the behavior of a mature app (SourceTree, Fork, JetBrains IDEs, VS Code). Name that app in the plan or the pull request.
+
 ## Design system
 
 The look comes from `src/Woodpile.App/Themes/`. A view chooses a role. It does not set a number or a color.
