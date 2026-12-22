@@ -708,15 +708,6 @@
     <Style Selector="NumericUpDown.error">
         <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
     </Style>
-    <Style Selector="NumericUpDown.error /template/ Border#PART_BorderElement">
-        <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
-    </Style>
-    <Style Selector="NumericUpDown.error:pointerover /template/ Border#PART_BorderElement">
-        <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
-    </Style>
-    <Style Selector="NumericUpDown.error:focus /template/ Border#PART_BorderElement">
-        <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
-    </Style>
 
     <!-- Control roles. Use them together with flat or outline, which add the hover and base look. -->
     <Style Selector="Button.it">
