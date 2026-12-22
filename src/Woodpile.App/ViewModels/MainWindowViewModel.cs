@@ -283,7 +283,10 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BranchesAsTreeToggleTip))]
     private bool _branchesAsTree = true;
+
+    public string BranchesAsTreeToggleTip => BranchTreeToggle.Tooltip(BranchesAsTree);
 
     [ObservableProperty]
     private bool _filesAsTree = true;

@@ -874,13 +874,21 @@
                                             <controls:StrokeIcon Data="{StaticResource IconPin}" Size="16" />
                                         </Button>
                                     </Grid>
-                                    <TextBox x:Name="SidebarFilterBox"
-                                             Grid.Row="1"
-                                             Margin="8,0,8,6"
-                                             Classes="compact"
-                                             PlaceholderText="Filter branches, tags..."
-                                             Text="{Binding ActiveTab.SidebarFilter, Mode=TwoWay}"
-                                             KeyDown="OnSidebarFilterKeyDown" />
+                                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}" Margin="8,0,8,6">
+                                        <TextBox x:Name="SidebarFilterBox"
+                                                 Classes="compact"
+                                                 PlaceholderText="Filter names..."
+                                                 AutomationProperties.Name="Filter branches and tags"
+                                                 Text="{Binding ActiveTab.SidebarFilter, Mode=TwoWay}"
+                                                 KeyDown="OnSidebarFilterKeyDown" />
+                                        <ToggleButton Grid.Column="1"
+                                                      Classes="icon"
+                                                      IsChecked="{Binding BranchesAsTree, Mode=TwoWay}"
+                                                      ToolTip.Tip="{Binding BranchesAsTreeToggleTip}"
+                                                      AutomationProperties.Name="Show local branches as folders">
+                                            <controls:StrokeIcon Data="{StaticResource IconTreeView}" Size="16" />
+                                        </ToggleButton>
+                                    </Grid>
                                     <Button Grid.Row="2"
                                             Classes="flat section"
                                             Click="OnSidebarSectionClick"
@@ -1023,7 +1031,8 @@
                                     </DataTemplate>
                                     <DataTemplate x:DataType="vm:SidebarFolderRow">
                                         <Border Classes="treeRow folder"
-                                                DoubleTapped="OnSidebarFolderDoubleTapped">
+                                                DoubleTapped="OnSidebarFolderDoubleTapped"
+                                                ContextRequested="OnSidebarFolderContextRequested">
                                             <Grid ColumnDefinitions="16,*,Auto"
                                                   Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}">
                                                 <Button Classes="flat chevron"
