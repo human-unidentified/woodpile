@@ -112,12 +112,33 @@ public sealed class ConfirmDialog : DialogBase
             return reason;
         }
 
+        var confirming = false;
         async void Confirm()
         {
-            // The state can change while the dialog is open.
-            if (readBlockedReason is null || await RefreshAsync() is null)
+            if (readBlockedReason is null)
             {
                 Close(true);
+                return;
+            }
+
+            // The state can change while the dialog is open. The choice must not change during this read.
+            confirming = true;
+            confirmButton!.IsEnabled = false;
+            if (optionCheck is not null)
+            {
+                optionCheck.IsEnabled = false;
+            }
+
+            if (await RefreshAsync() is null)
+            {
+                Close(true);
+                return;
+            }
+
+            confirming = false;
+            if (optionCheck is not null)
+            {
+                optionCheck.IsEnabled = true;
             }
         }
 
@@ -130,7 +151,14 @@ public sealed class ConfirmDialog : DialogBase
         if (readBlockedReason is not null)
         {
             // The user can end an operation or move a file in another program and come back.
-            Activated += async (_, _) => await RefreshAsync();
+            // A read after the click would replace its result and turn the button on again.
+            Activated += async (_, _) =>
+            {
+                if (!confirming)
+                {
+                    await RefreshAsync();
+                }
+            };
             if (optionCheck is not null)
             {
                 optionCheck.IsCheckedChanged += async (_, _) => await RefreshAsync();
