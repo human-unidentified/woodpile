@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Interactivity;
 using Woodpile.App.ViewModels;
+using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 
 namespace Woodpile.App.Views;
@@ -139,17 +140,26 @@ public sealed partial class MainWindow
         return Path.Combine(AppContext.BaseDirectory, fileName);
     }
 
-    private async Task<bool> EnsureRewriteReadyAsync(RepoTabViewModel tab)
+    private async Task<RewriteEligibility?> EnsureRewriteReadyAsync(RepoTabViewModel tab, HistoryRow commit)
     {
         if (tab.HasOperationBanner)
         {
             await new ErrorDialog(
                 "Rewrite history",
-                "Finish or abort the current merge/rebase before rewriting history.").ShowDialog(this);
-            return false;
+                DisabledActionRules.RewriteBlockedReason(true)!).ShowDialog(this);
+            return null;
         }
 
-        return true;
+        var eligibility = tab.GetCachedRewriteEligibility(commit) ?? await tab.CheckRewriteEligibilityAsync(commit);
+        if (!eligibility.CanRewrite)
+        {
+            await new ErrorDialog(
+                "Rewrite history",
+                eligibility.Reason ?? "This commit cannot be rewritten.").ShowDialog(this);
+            return null;
+        }
+
+        return eligibility;
     }
 
     private async void OnRewordCommitClick(object? sender, RoutedEventArgs e)
@@ -166,7 +176,7 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (!await EnsureRewriteReadyAsync(tab))
+            if (await EnsureRewriteReadyAsync(tab, commit) is null)
             {
                 return;
             }
@@ -225,8 +235,15 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (!await EnsureRewriteReadyAsync(tab))
+            var eligibility = await EnsureRewriteReadyAsync(tab, commit);
+            if (eligibility is null)
             {
+                return;
+            }
+
+            if (eligibility.IsRoot)
+            {
+                await new ErrorDialog("Fixup with previous", DisabledActionRules.FixupRootCommitHint).ShowDialog(this);
                 return;
             }
 
@@ -266,7 +283,7 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (!await EnsureRewriteReadyAsync(tab))
+            if (await EnsureRewriteReadyAsync(tab, commit) is null)
             {
                 return;
             }
