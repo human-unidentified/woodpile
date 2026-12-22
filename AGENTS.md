@@ -123,6 +123,7 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 - Integration: `TempRepo` fixture creates a repository in a temp folder, makes commits through `GitRunner`, removes the folder on `Dispose`.
 - UI design: prefer explicit and predictable behavior, with no extra complexity. Follow Windows 11 and macOS conventions. See `docs/ui-guidelines.md`, "Principle: explicit and predictable".
 - UI is not covered by automated tests. Pull requests do not attach screenshots. After a view change, check the view yourself with `tools/ui-shot.ps1` on the demo repository (light theme). Keep the images local, outside the repository. If your tool has subagents, a cheaper subagent may review them. Do not commit screenshots, except the README image. Check the dark theme only when the user explicitly requests it. See `docs/contributing.md`.
+- Check every UI change at the normal size and at the minimum size, with short and long text. See `docs/ui-guidelines.md`, "Check a change".
 
 ## Data and paths
 
