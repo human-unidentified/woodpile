@@ -4,15 +4,6 @@ namespace Woodpile.Git.Ops;
 
 public static class CommitMessageRules
 {
-    public const string GitWouldChange =
-        "Not UTF-8. Set i18n.commitEncoding, or write a new message.";
-
-    public const string ReplaceCharacters =
-        "Replace every \uFFFD. It stands for text that is not UTF-8.";
-
-    public const string HistoryWouldChange =
-        "A message in this history is not UTF-8. Set i18n.commitEncoding first.";
-
     public static bool IsUnchanged(StoredMessage stored, string text) => Normalize(stored.Text) == Normalize(text);
 
     /// <returns>Why <paramref name="text"/> must not be written, or null.</returns>
@@ -23,13 +14,31 @@ public static class CommitMessageRules
             return null;
         }
 
+        var name = stored.Commit ?? "The prepared message";
         if (IsUnchanged(stored, text))
         {
-            return stored.GitKeepsBytes ? null : GitWouldChange;
+            if (stored.GitKeepsBytes)
+            {
+                return null;
+            }
+
+            return stored.HasOwnEncoding
+                ? $"{name} is not UTF-8. Write a new message."
+                : $"{name} is not UTF-8. Set i18n.commitEncoding, or write a new message.";
         }
 
-        return text.Contains('\uFFFD') ? ReplaceCharacters : null;
+        return text.Contains('\uFFFD') ? $"Replace every \uFFFD. {name} is not UTF-8." : null;
     }
+
+    public static string SetEncodingFirst(string commit) => $"{commit} is not UTF-8. Set i18n.commitEncoding first.";
+
+    public static string UnsetEncodingFirst(string commit) => $"{commit} would be damaged. Unset i18n.commitEncoding first.";
+
+    public static string MixedEncodings(string commit) =>
+        $"This history has mixed encodings ({commit}). Git would damage a message.";
+
+    public static string AsciiOnly(string commit) =>
+        $"This history has mixed encodings ({commit}). Write the new message in ASCII.";
 
     private static string Normalize(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n');
 }

@@ -240,7 +240,7 @@ public partial class RepoTabViewModel
         }
 
         var stored = pending is not null && pending.Contains('\uFFFD')
-            ? new StoredMessage(pending, await new StoredMessageReader(Session.Runner).HasOwnEncodingAsync(RepoPath, cancellationToken))
+            ? await new StoredMessageReader(Session.Runner).ReadPendingAsync(RepoPath, Session.GitDir, cancellationToken)
             : null;
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
@@ -301,7 +301,7 @@ public partial class RepoTabViewModel
     // The box can still hold the message that Amend filled in. Git cannot reuse it for a new commit.
     private StoredMessage? CopiedHeadMessage() =>
         _headMessage is { } head && CommitMessageRules.IsUnchanged(head, CommitMessage)
-            ? head with { GitKeepsBytes = false }
+            ? head with { IsCopy = true }
             : null;
 
     internal event Action<string>? CommitSucceeded;

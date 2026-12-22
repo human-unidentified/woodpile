@@ -1,3 +1,4 @@
+using System.Text.Unicode;
 using System.Text;
 using Woodpile.Git.Model;
 using Woodpile.Git.Parsing;
@@ -194,7 +195,10 @@ public sealed class MergeOps
     /// Reads the message that git prepared for the next commit: MERGE_MSG, or SQUASH_MSG after a squash merge.
     /// Comment lines are removed. Returns null when there is no message.
     /// </summary>
-    public static async Task<string?> ReadPendingMessageAsync(string gitDir, CancellationToken cancellationToken = default)
+    public static async Task<string?> ReadPendingMessageAsync(string gitDir, CancellationToken cancellationToken = default) =>
+        (await ReadPendingAsync(gitDir, cancellationToken).ConfigureAwait(false))?.Text;
+
+    internal static async Task<(string Text, bool IsUtf8)?> ReadPendingAsync(string gitDir, CancellationToken cancellationToken)
     {
         foreach (var name in new[] { "MERGE_MSG", "SQUASH_MSG" })
         {
@@ -209,11 +213,25 @@ public sealed class MergeOps
             var message = string.Join('\n', lines).Trim();
             if (message.Length > 0)
             {
-                return message;
+                return (message, IsUtf8Message(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false)));
             }
         }
 
         return null;
+    }
+
+    private static bool IsUtf8Message(ReadOnlySpan<byte> file)
+    {
+        foreach (var range in file.Split((byte)'\n'))
+        {
+            var line = file[range];
+            if (!line.StartsWith((byte)'#') && !Utf8.IsValid(line))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private async Task<bool> HasSquashMessageAsync(string repoPath, CancellationToken cancellationToken)
