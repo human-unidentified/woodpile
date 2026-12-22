@@ -135,5 +135,5 @@ A top-level window is a window with its own entry on the task bar, such as `Brow
 ## Check a change
 
 1. Run the app on the demo repository (see `docs/contributing.md`, section UI check).
-2. Take the minimum necessary screenshots of changed views in the light theme. Check and capture the dark theme only when the user explicitly requests it. If your tool has subagents, give the screenshot review to one subagent, with a cheaper model if your tool lets you choose. Otherwise review them yourself.
+2. Check the changed views yourself in the light theme with `tools/ui-shot.ps1`. Do not attach screenshots to the pull request and do not commit them, except the README image. Check the dark theme only when the user explicitly requests it. If your tool has subagents, a cheaper subagent may review the images.
 3. Compare it with the rules above. Fix the differences before you open the pull request.
