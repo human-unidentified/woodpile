@@ -653,7 +653,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            await RunProgressCommandAsync(tab, "Cherry-pick", (_, token) => tab.CherryPickAsync(commit.Sha, null, token));
+            await RunProgressCommandAsync(tab, "Cherry-pick", (output, token) => tab.CherryPickAsync(commit.Sha, output, token));
         }, isEnabled: !commit.IsHead);
         AddAction("Revert", async () =>
         {
@@ -668,7 +668,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            await RunProgressCommandAsync(tab, "Revert", (_, token) => tab.RevertAsync(commit.Sha, null, token));
+            await RunProgressCommandAsync(tab, "Revert", (output, token) => tab.RevertAsync(commit.Sha, output, token));
         });
         var commitLabel = $"{commit.ShortSha} ({commit.Subject})";
         AddAction("Reset soft", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Soft, "Changes stay staged."));
