@@ -25,7 +25,7 @@ public sealed class HistoryIndex
         {
             foreach (var commit in commits)
             {
-                _store.Add(commit.Sha, commit.AuthorName, commit.AuthorDate.ToUnixTimeSeconds(), commit.Subject);
+                _store.Add(commit.Sha, commit.AuthorName, commit.AuthorDate.ToUnixTimeSeconds(), commit.Subject, commit.Parents);
             }
 
             _shaLookup = null;
@@ -37,6 +37,14 @@ public sealed class HistoryIndex
         lock (_gate)
         {
             return _store.GetSha(index);
+        }
+    }
+
+    public ParentShas GetParents(int index)
+    {
+        lock (_gate)
+        {
+            return _store.GetParents(index);
         }
     }
 

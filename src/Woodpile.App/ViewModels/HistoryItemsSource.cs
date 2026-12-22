@@ -81,6 +81,7 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
             isHead,
             labels,
             _columns,
+            _index.GetParents(index),
             _unpushedShas.Contains(sha));
     }
 

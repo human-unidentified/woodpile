@@ -12,4 +12,5 @@ public sealed record HistoryRow(
     bool IsHead,
     IReadOnlyList<RefBadge> Labels,
     HistoryColumnWidths Columns,
+    IReadOnlyList<string> Parents,
     bool IsUnpushed = false);

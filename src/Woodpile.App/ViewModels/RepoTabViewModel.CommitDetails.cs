@@ -13,12 +13,22 @@ public partial class RepoTabViewModel
     [ObservableProperty]
     private ObservableCollection<SidebarRefItem> _commitParents = [];
 
+    private const int StaleDetailsDelayMs = 150;
+
+    // The files, body and diff of the previous commit stay on screen for a short time, so the panel does not blink.
+    [ObservableProperty]
+    private bool _isCommitFilesStale;
+
+    private bool _isDiffStale;
+    private CancellationTokenSource? _staleDetailsCancellation;
+
     private IReadOnlyList<CommitFileItem> _selectedCommitFiles = [];
     public IReadOnlyList<CommitFileItem> SelectedCommitFiles => _selectedCommitFiles;
 
     public void SetSelectedCommitFiles(IReadOnlyList<CommitFileItem> files)
     {
-        if (files.Count == _selectedCommitFiles.Count && files.SequenceEqual(_selectedCommitFiles))
+        if (IsCommitFilesStale
+            || (files.Count == _selectedCommitFiles.Count && files.SequenceEqual(_selectedCommitFiles)))
         {
             return;
         }
@@ -127,15 +137,101 @@ public partial class RepoTabViewModel
         CancelEligibilityCheck();
         _selectedRewriteEligibility = null;
         UpdateRewriteState();
-        CommitFiles = [];
         CommitParents = [];
+        ClearCommitContent();
+        CommitMeta = string.Empty;
+        CommitSubject = "Select a commit";
+    }
+
+    private void ClearCommitContent()
+    {
+        CancelAndDispose(ref _staleDetailsCancellation);
+        CommitFiles = [];
+        IsCommitFilesStale = false;
         _selectedCommitFiles = [];
         SelectedCommitFile = null;
-        DiffLines = null;
-        DiffHeader = "Select a file";
-        CommitMeta = string.Empty;
         CommitBody = string.Empty;
-        CommitSubject = "Select a commit";
+        ShowDiff("Select a file", null);
+    }
+
+    private void KeepCommitContentUntilReplaced()
+    {
+        _selectedCommitFiles = [];
+        IsCommitFilesStale = CommitFiles.Count > 0 || CommitBody.Length > 0;
+        _isDiffStale = DiffLines is not null;
+
+        // A running delay is not restarted: fast selection changes must not keep old content on screen.
+        if (_staleDetailsCancellation is null && (IsCommitFilesStale || _isDiffStale))
+        {
+            _staleDetailsCancellation = new CancellationTokenSource();
+            App.FireAndForget(ClearStaleContentAsync(_staleDetailsCancellation.Token), "Clear old commit details");
+        }
+    }
+
+    private async Task ClearStaleContentAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(StaleDetailsDelayMs, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        CancelAndDispose(ref _staleDetailsCancellation);
+        if (IsCommitFilesStale)
+        {
+            CommitFiles = [];
+            SelectedCommitFile = null;
+            CommitBody = string.Empty;
+            IsCommitFilesStale = false;
+        }
+
+        if (_isDiffStale)
+        {
+            ShowDiff(string.Empty, null);
+        }
+    }
+
+    private void ShowCommitFiles(IReadOnlyList<FileChange> changes)
+    {
+        var fileItems = changes
+            .Select(change => new CommitFileItem(
+                change.Path,
+                change.OldPath,
+                $"{StatusLetter(change.Status)}  {change.Path}",
+                change.Status))
+            .ToList();
+        CommitFiles = new ObservableCollection<CommitFileItem>(fileItems);
+        IsCommitFilesStale = false;
+        CancelStaleDelayWhenReplaced();
+
+        if (fileItems.Count > 0)
+        {
+            SelectFirstCommitFile(fileItems[0]);
+        }
+        else
+        {
+            SelectedCommitFile = null;
+            ShowDiff("No file changes", null);
+        }
+    }
+
+    private void ShowDiff(string header, IReadOnlyList<DiffLine>? lines)
+    {
+        DiffHeader = header;
+        DiffLines = lines;
+        _isDiffStale = false;
+        CancelStaleDelayWhenReplaced();
+    }
+
+    private void CancelStaleDelayWhenReplaced()
+    {
+        if (!IsCommitFilesStale && !_isDiffStale)
+        {
+            CancelAndDispose(ref _staleDetailsCancellation);
+        }
     }
 
     public async Task ShowCommitComparisonAsync(HistoryRow older, HistoryRow newer)
@@ -154,14 +250,9 @@ public partial class RepoTabViewModel
         _comparisonToSha = newer.Sha;
         _selectedRewriteEligibility = null;
         UpdateRewriteState();
-        CommitFiles = [];
         CommitParents = [];
-        _selectedCommitFiles = [];
-        SelectedCommitFile = null;
-        DiffLines = null;
-        DiffHeader = "Select a file";
+        KeepCommitContentUntilReplaced();
         CommitMeta = string.Empty;
-        CommitBody = string.Empty;
         CommitSubject = $"Comparing {older.ShortSha} to {newer.ShortSha}";
 
         var cancellation = new CancellationTokenSource();
@@ -171,23 +262,8 @@ public partial class RepoTabViewModel
         {
             var files = await Session.ReadComparisonFileChangesAsync(older.Sha, newer.Sha, token);
             token.ThrowIfCancellationRequested();
-            var fileItems = files
-                .Select(change => new CommitFileItem(
-                    change.Path,
-                    change.OldPath,
-                    $"{StatusLetter(change.Status)}  {change.Path}",
-                    change.Status))
-                .ToList();
-            CommitFiles = new ObservableCollection<CommitFileItem>(fileItems);
-
-            if (fileItems.Count > 0)
-            {
-                SelectFirstCommitFile(fileItems[0]);
-            }
-            else
-            {
-                DiffHeader = "No file changes";
-            }
+            CommitBody = string.Empty;
+            ShowCommitFiles(files);
         }
         catch (OperationCanceledException)
         {
@@ -196,6 +272,7 @@ public partial class RepoTabViewModel
         {
             if (!token.IsCancellationRequested)
             {
+                ClearCommitContent();
                 DiffHeader = UiErrors.Failed("Could not load the comparison. Try again.", exception);
             }
         }
@@ -234,18 +311,12 @@ public partial class RepoTabViewModel
         _comparisonToSha = null;
         _selectedSha = row?.Sha;
 
-        CommitFiles = [];
-        CommitParents = [];
-        _selectedCommitFiles = [];
-        SelectedCommitFile = null;
-        DiffLines = null;
-        DiffHeader = "Select a file";
-
         if (row is null)
         {
+            CommitParents = [];
+            ClearCommitContent();
             CommitSubject = "Select a commit";
             CommitMeta = string.Empty;
-            CommitBody = string.Empty;
             _selectedRewriteEligibility = null;
             UpdateRewriteState();
             return;
@@ -253,7 +324,9 @@ public partial class RepoTabViewModel
 
         CommitSubject = row.Subject;
         CommitMeta = $"{row.Author} · {row.Date}";
-        CommitBody = string.Empty;
+        CommitParents = new ObservableCollection<SidebarRefItem>(row.Parents
+            .Select(parentSha => new SidebarRefItem(parentSha[..Math.Min(7, parentSha.Length)], parentSha)));
+        KeepCommitContentUntilReplaced();
         _selectedRewriteEligibility = null;
         UpdateRewriteState();
 
@@ -269,21 +342,9 @@ public partial class RepoTabViewModel
         {
             var bodyTask = Session.ReadBodyAsync(row.Sha, token);
             var filesTask = Session.ReadCommitFileChangesAsync(row.Sha, token);
-            var parentsTask = Session.Runner.RunAsync(
-                RepoPath,
-                ["show", "--no-show-signature", "--encoding=UTF-8", "-s", "--format=%P", row.Sha],
-                new GitOptions { BackgroundRead = true },
-                cancellationToken: token);
             var body = await bodyTask;
             var files = await filesTask;
-            var parentsResult = await parentsTask;
             token.ThrowIfCancellationRequested();
-
-            var parentItems = parentsResult.StandardOutput
-                .Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-                .Select(parentSha => new SidebarRefItem(parentSha[..Math.Min(7, parentSha.Length)], parentSha))
-                .ToList();
-            CommitParents = new ObservableCollection<SidebarRefItem>(parentItems);
 
             if (body.StartsWith(row.Subject, StringComparison.Ordinal))
             {
@@ -291,30 +352,18 @@ public partial class RepoTabViewModel
             }
 
             CommitBody = body;
-            var fileItems = files
-                .Select(change => new CommitFileItem(
-                    change.Path,
-                    change.OldPath,
-                    $"{StatusLetter(change.Status)}  {change.Path}",
-                    change.Status))
-                .ToList();
-            CommitFiles = new ObservableCollection<CommitFileItem>(fileItems);
-
-            if (fileItems.Count > 0)
-            {
-                SelectFirstCommitFile(fileItems[0]);
-            }
-            else
-            {
-                DiffHeader = "No file changes";
-            }
+            ShowCommitFiles(files);
         }
         catch (OperationCanceledException)
         {
         }
         catch (GitException exception)
         {
-            DiffHeader = UiErrors.Failed("Could not load the commit. Try again.", exception);
+            if (!token.IsCancellationRequested)
+            {
+                ClearCommitContent();
+                DiffHeader = UiErrors.Failed("Could not load the commit. Try again.", exception);
+            }
         }
     }
 
@@ -334,13 +383,17 @@ public partial class RepoTabViewModel
 
         CancelAndDispose(ref _fileDiffCancellation);
 
-        DiffLines = null;
+        if (!_isDiffStale)
+        {
+            DiffLines = null;
+        }
+
         var sha = _selectedSha;
         var comparisonFrom = IsComparingCommits ? _comparisonFromSha : null;
         var comparisonTo = IsComparingCommits ? _comparisonToSha : null;
         if (files.Count == 0 || (sha is null && (comparisonFrom is null || comparisonTo is null)))
         {
-            DiffHeader = "Select a file";
+            ShowDiff("Select a file", null);
             return;
         }
 
@@ -350,7 +403,7 @@ public partial class RepoTabViewModel
             return;
         }
 
-        DiffHeader = $"{files.Count} files selected";
+        ShowDiff($"{files.Count} files selected", null);
         var cancellation = new CancellationTokenSource();
         _fileDiffCancellation = cancellation;
         var token = cancellation.Token;
@@ -443,8 +496,7 @@ public partial class RepoTabViewModel
         }
         catch (GitException exception)
         {
-            DiffHeader = UiErrors.Failed("Could not load the diff. Try again.", exception);
-            DiffLines = [];
+            ShowDiff(UiErrors.Failed("Could not load the diff. Try again.", exception), []);
         }
     }
 
@@ -454,7 +506,11 @@ public partial class RepoTabViewModel
         string? comparisonFrom,
         string? comparisonTo)
     {
-        DiffHeader = file.DisplayPath;
+        if (!_isDiffStale)
+        {
+            DiffHeader = file.DisplayPath;
+        }
+
         var cancellation = new CancellationTokenSource();
         _fileDiffCancellation = cancellation;
         var token = cancellation.Token;
@@ -469,39 +525,30 @@ public partial class RepoTabViewModel
             var diffFile = files.FirstOrDefault();
             if (diffFile is null)
             {
-                DiffHeader = $"{file.DisplayPath} (no diff)";
-                DiffLines = [];
+                ShowDiff($"{file.DisplayPath} (no diff)", []);
                 return;
             }
 
             if (diffFile.IsBinary)
             {
-                DiffHeader = file.DisplayPath;
-                DiffLines =
-                [
-                    new DiffLine(
-                        DiffLineKind.Message,
-                        null,
-                        null,
-                        await FormatCommitBinaryMessageAsync(
-                            sha ?? string.Empty,
-                            comparisonFrom,
-                            comparisonTo,
-                            file,
-                            diffFile,
-                            token)),
-                ];
+                var message = await FormatCommitBinaryMessageAsync(
+                    sha ?? string.Empty,
+                    comparisonFrom,
+                    comparisonTo,
+                    file,
+                    diffFile,
+                    token);
+                token.ThrowIfCancellationRequested();
+                ShowDiff(file.DisplayPath, [new DiffLine(DiffLineKind.Message, null, null, message)]);
                 return;
             }
 
             if (diffFile.IsRenamed && diffFile.Hunks.Count == 0)
             {
                 var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : file.OldPath ?? string.Empty;
-                DiffHeader = file.DisplayPath;
-                DiffLines =
-                [
-                    new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {oldPath}. No content changes."),
-                ];
+                ShowDiff(
+                    file.DisplayPath,
+                    [new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {oldPath}. No content changes.")]);
                 return;
             }
 
@@ -511,15 +558,14 @@ public partial class RepoTabViewModel
                 lines.AddRange(hunk.Lines);
             }
 
-            DiffLines = lines;
+            ShowDiff(file.DisplayPath, lines);
         }
         catch (OperationCanceledException)
         {
         }
         catch (GitException exception)
         {
-            DiffHeader = UiErrors.Failed("Could not load the diff. Try again.", exception);
-            DiffLines = [];
+            ShowDiff(UiErrors.Failed("Could not load the diff. Try again.", exception), []);
         }
     }
 }
