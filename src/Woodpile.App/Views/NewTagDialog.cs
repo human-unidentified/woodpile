@@ -49,10 +49,17 @@ public sealed class NewTagDialog : DialogBase
 
         SetBody(body);
         AddCancelButton("Cancel", () => Close(null));
-        var formValid = false;
-        var createButton = AddPrimaryButton("Create", () =>
+        Button? createButton = null;
+        var validation = new NameValidationState(enabled =>
         {
-            if (formValid)
+            if (createButton is not null)
+            {
+                createButton.IsEnabled = enabled;
+            }
+        });
+        createButton = AddPrimaryButton("Create", () =>
+        {
+            if (validation.CanAccept)
             {
                 Close(new NewTagDialogResult(
                     nameBox.Text?.Trim() ?? string.Empty,
@@ -60,7 +67,6 @@ public sealed class NewTagDialog : DialogBase
                     pushBox.IsChecked == true));
             }
         });
-        createButton.IsEnabled = false;
 
         var existingNames = (existingTagNames ?? []).ToHashSet(StringComparer.Ordinal);
         CancellationTokenSource? pending = null;
@@ -74,7 +80,6 @@ public sealed class NewTagDialog : DialogBase
 
         void ApplyValidation(string? error)
         {
-            formValid = error is null;
             if (error is null)
             {
                 nameBox.Classes.Remove("error");
@@ -85,7 +90,7 @@ public sealed class NewTagDialog : DialogBase
             }
 
             SetFooterText(error, isError: error is not null);
-            createButton.IsEnabled = formValid;
+            validation.SetResult(error is null);
         }
 
         async Task ValidateNameAsync()
@@ -108,8 +113,7 @@ public sealed class NewTagDialog : DialogBase
             {
                 var cts = new CancellationTokenSource();
                 pending = cts;
-                formValid = false;
-                createButton.IsEnabled = false;
+                validation.BeginCheck();
                 nameBox.Classes.Remove("error");
                 SetFooterText(null);
                 try

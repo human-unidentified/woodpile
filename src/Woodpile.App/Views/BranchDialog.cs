@@ -54,10 +54,17 @@ public sealed class BranchDialog : DialogBase
             Children = { form, options },
         });
         AddCancelButton("Cancel", () => Close(null));
-        var formValid = false;
-        var createButton = AddPrimaryButton("Create", () =>
+        Button? createButton = null;
+        var validation = new NameValidationState(enabled =>
         {
-            if (formValid)
+            if (createButton is not null)
+            {
+                createButton.IsEnabled = enabled;
+            }
+        });
+        createButton = AddPrimaryButton("Create", () =>
+        {
+            if (validation.CanAccept)
             {
                 Close(new BranchDialogResult(
                     nameBox.Text?.Trim() ?? string.Empty,
@@ -65,7 +72,6 @@ public sealed class BranchDialog : DialogBase
                     useSelectedBox.IsChecked == true && selectedShortSha is not null));
             }
         });
-        createButton.IsEnabled = false;
 
         var existingNames = (existingBranchNames ?? []).ToHashSet(StringComparer.Ordinal);
         CancellationTokenSource? pending = null;
@@ -79,7 +85,6 @@ public sealed class BranchDialog : DialogBase
 
         void ApplyValidation(string? error)
         {
-            formValid = error is null;
             if (error is null)
             {
                 nameBox.Classes.Remove("error");
@@ -90,7 +95,7 @@ public sealed class BranchDialog : DialogBase
             }
 
             SetFooterText(error, isError: error is not null);
-            createButton.IsEnabled = formValid;
+            validation.SetResult(error is null);
         }
 
         async Task ValidateNameAsync()
@@ -113,8 +118,7 @@ public sealed class BranchDialog : DialogBase
             {
                 var cts = new CancellationTokenSource();
                 pending = cts;
-                formValid = false;
-                createButton.IsEnabled = false;
+                validation.BeginCheck();
                 nameBox.Classes.Remove("error");
                 SetFooterText(null);
                 try

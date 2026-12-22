@@ -21,6 +21,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- The `Create` and `Checkout` buttons in the branch, tag and checkout dialogs no longer blink while you type or hold a key.
+
 ### Changed
 - The numeric fields in Settings use `−` and `+` buttons on the left and right of the number, with the value centered.
 
