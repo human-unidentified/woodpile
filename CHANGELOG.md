@@ -70,6 +70,7 @@
 - `Ours` and `Theirs` ask before replacing edits, handle deleted files, and `Abort` names the operation.
 - Diff shows `+`/`-` markers, rename paths, quoted paths and submodule commits correctly.
 - Contrast, text roles, input tooltips, accessible button names, scroll bars and dialog sizing are improved across the app.
+- A numeric field in Settings shows a focus frame, like a text box, when you reach it with `Tab`.
 
 ## [0.1.3] - 2026-12-21
 
