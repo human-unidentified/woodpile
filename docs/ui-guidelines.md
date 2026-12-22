@@ -143,6 +143,7 @@ A top-level window is a window with its own entry on the task bar, such as `Brow
 - An empty list shows a gray hint line, not a blank area. The hint says what to do, for example `No staged files. Select files below and press Space or Stage all.`
 - The status or error of a field is under the field, in the width of the field. A long value is shortened and the tooltip shows it in full.
 - A tooltip opens at the element, not under the pointer, and does not cover the element.
+- In a low window the Changes view gets the class `compact`: smaller headers and paddings and a two-line message box. The left column scrolls when this is not enough. The row with the Commit button never scrolls.
 - The scroll bar does not lie on content. A scroll area that shows a vertical scroll bar has the padding `WpScrollBarGutter` (12 px on the right). Use `ScrollGutter` in code. Do not write the number in markup.
 - The author column of the blame view shows the short SHA, the author and the relative date in the diff font. Repeated lines of one commit stay empty, and a 1 px `WpBorderBrush` line separates groups. Text shows the age. The 4 px strip at the left edge (`WpBlameAge0Brush` to `WpBlameAge4Brush`, newest to oldest) is only an extra hint. A dashed strip and the word `Uncommitted` mark lines that are not committed yet.
 - A text box for a commit message uses the classes `compact message` and the diff font. The class `message` sets the `WpInputBrush` background. Put a `ColumnGuideLine` in the same grid cell to draw the guide line with `WpGuideBrush`.

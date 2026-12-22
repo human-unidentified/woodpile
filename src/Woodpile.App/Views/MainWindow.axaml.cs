@@ -130,6 +130,11 @@ public sealed partial class MainWindow : Window
         MainContentGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         DetailsInnerGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         ChangesGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
+        ChangesGrid.LayoutUpdated += (_, _) =>
+        {
+            FitChangesColumn();
+            FitChangesDiffHeader();
+        };
         FileHistoryGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         BlameHost.OptimizeRequested += (_, _) => OnOptimizeRepositoryClick(this, new RoutedEventArgs());
         SizeChanged += (_, e) => UpdateHeightLimits(e.NewSize.Height);
