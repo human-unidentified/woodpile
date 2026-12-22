@@ -86,20 +86,24 @@
                     <controls:FadingTextBlock Grid.Column="1"
                                               Text="{Binding Subject}"
                                               Classes="item"
+                                              Classes.strong="{Binding IsHead}"
                                               MinWidth="120"
                                               VerticalAlignment="Center" />
                 </Grid>
                 <controls:FadingTextBlock Grid.Column="4"
                                           Text="{Binding Author}"
                                           Classes="caption muted"
+                                          Classes.strong="{Binding IsHead}"
                                           VerticalAlignment="Center" />
                 <TextBlock Grid.Column="6"
                            Text="{Binding Date}"
                            Classes="caption muted"
+                           Classes.strong="{Binding IsHead}"
                            VerticalAlignment="Center" />
                 <TextBlock Grid.Column="8"
                            Text="{Binding ShortSha}"
                            Classes="mono muted"
+                           Classes.strong="{Binding IsHead}"
                            VerticalAlignment="Center" />
                 <Border Grid.Column="2"
                         Grid.ColumnSpan="7"
@@ -149,15 +153,18 @@
                         <TextBlock Grid.Column="1"
                                    Text="{Binding Author}"
                                    Classes="meta muted"
+                                   Classes.strong="{Binding IsHead}"
                                    VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" />
                         <TextBlock Grid.Column="2"
                                    Text="{Binding Date}"
                                    Classes="meta muted"
+                                   Classes.strong="{Binding IsHead}"
                                    VerticalAlignment="Center" />
                         <TextBlock Grid.Column="3"
                                    Text="{Binding ShortSha}"
                                    Classes="mono meta muted"
+                                   Classes.strong="{Binding IsHead}"
                                    VerticalAlignment="Center" />
                     </Grid>
                 </StackPanel>
