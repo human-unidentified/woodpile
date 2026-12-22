@@ -216,6 +216,7 @@
             </MenuItem>
             <MenuItem Header="_Repository">
                 <MenuItem Header="S_witch branch…" InputGesture="Ctrl+Shift+B" IsEnabled="{Binding CanRunCommands}" Click="OnSwitchBranchClick" />
+                <MenuItem Header="_Browse files" InputGesture="Ctrl+Shift+E" IsEnabled="{Binding CanRunCommands}" Click="OnBrowseFilesClick" />
                 <Separator />
                 <MenuItem Header="_Fetch…" IsEnabled="{Binding CanRunCommands}" Click="OnFetchClick" />
                 <MenuItem Header="_Pull…" IsEnabled="{Binding CanRunCommands}" Click="OnPullClick" />

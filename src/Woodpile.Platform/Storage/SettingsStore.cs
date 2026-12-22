@@ -109,6 +109,7 @@ public sealed class SettingsStore
         settings.General.EditorCommand ??= "code";
         settings.General.TerminalCommand ??= string.Empty;
         settings.Window ??= new();
+        settings.BrowserWindow ??= new();
         settings.Layout ??= new();
         settings.Layout.HistoryColumns ??= new();
         settings.Sidebar ??= new();

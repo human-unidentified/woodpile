@@ -125,6 +125,17 @@ public sealed partial class MainWindow
                     return;
                 }
 
+                if (e.Key == Key.E && hasShift && !hasAlt)
+                {
+                    e.Handled = true;
+                    if (viewModel is { CanRunCommands: true, ActiveTab: { } browseTab })
+                    {
+                        OpenBrowserWindow(browseTab);
+                    }
+
+                    return;
+                }
+
                 if ((e.Key is Key.G or Key.H) && hasShift && !hasAlt)
                 {
                     e.Handled = true;

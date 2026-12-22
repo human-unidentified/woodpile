@@ -84,6 +84,16 @@ Do not add a line to hide a new violation. Fix the view.
 - A resizable window sets `MinWidth` and `MinHeight`. At the minimum size, labels use at most 2 lines, no row is cut and the buttons are visible.
 - Text with `TextTrimming` has a tooltip with the full text. A path is cut on the left (`PrefixCharacterEllipsis`).
 
+### Top-level windows
+
+A top-level window is a window with its own entry on the task bar, such as `Browse files`. It is not a dialog.
+
+- It has no owner and no footer. It is not a `DialogBase`. It sets `MinWidth` and `MinHeight`.
+- Its title does not end with `— Woodpile`. `tools/ui-shot.ps1 -Main` finds the main window by that ending.
+- It uses `WindowFonts.Attach` for the UI font and `WindowPlacement.EnsureVisible` for the place on the screen.
+- It does not save settings itself. It gives its size and place to `MainWindowViewModel`, the only owner of the settings file.
+- When it closes, it unsubscribes from the events of its tab, cancels its git calls and frees its caches.
+
 ## Dialogs
 
 | Topic | Rule |
