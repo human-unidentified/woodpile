@@ -279,6 +279,7 @@ public sealed class DiffViewControl : Decorator
             set
             {
                 _hunks = value;
+                CloseBlockedToolTip();
                 InvalidateVisual();
             }
         }
@@ -314,6 +315,7 @@ public sealed class DiffViewControl : Decorator
             set
             {
                 _lines = value;
+                CloseBlockedToolTip();
                 _rows = SideBySideBuilder.Build(value);
                 _selection.Clear();
                 _textSelection.Clear();

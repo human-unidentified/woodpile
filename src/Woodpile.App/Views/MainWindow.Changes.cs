@@ -426,7 +426,16 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && tab.CanApplySelectedLines)
+            if (DataContext is not MainWindowViewModel { ActiveTab: { } tab } viewModel || !tab.HasSelectedLines)
+            {
+                return;
+            }
+
+            if (tab.PartialActionsBlockedReason is { } reason)
+            {
+                viewModel.StatusMessage = reason;
+            }
+            else
             {
                 await ApplySelectedLinesAsync(tab);
             }
