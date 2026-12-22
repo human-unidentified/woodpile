@@ -89,7 +89,6 @@ public sealed partial class MainWindow
                 CancelPendingBranchClick();
                 var row = FindSidebarRow(focused);
                 if (row?.DataContext is BranchItem branch
-                    && !branch.IsGroup
                     && !string.IsNullOrEmpty(branch.Name))
                 {
                     if (e.Key == Key.F2)
@@ -113,7 +112,6 @@ public sealed partial class MainWindow
 
                 if (e.Key == Key.Delete
                     && row?.DataContext is SidebarRefItem refItem
-                    && !refItem.IsGroup
                     && !string.IsNullOrEmpty(refItem.Name))
                 {
                     if (IsWithin(row, RemoteBranchesList))
@@ -146,10 +144,11 @@ public sealed partial class MainWindow
             if (e.Key == Key.Space)
             {
                 var spaceRow = FindSidebarRow(focused);
-                if (spaceRow is ListBoxItem spaceItem && FindOwningRefList(spaceItem) is { } spaceList && IsSidebarGroupItem(spaceItem.DataContext))
+                if (spaceRow is ListBoxItem { DataContext: SidebarFolderRow spaceFolder } spaceItem
+                    && FindOwningRefList(spaceItem) is { } spaceList)
                 {
                     e.Handled = true;
-                    ToggleSidebarGroup(tab, spaceList, spaceItem.DataContext);
+                    ToggleSidebarFolder(tab, spaceList, spaceFolder);
                 }
 
                 return;
@@ -170,17 +169,11 @@ public sealed partial class MainWindow
 
                 e.Handled = true;
                 CancelPendingBranchClick();
-                if (current is ListBoxItem { DataContext: BranchItem enterBranch } && enterBranch.IsGroup)
+                if (current is ListBoxItem { DataContext: SidebarFolderRow enterFolder } folderItem)
                 {
-                    ToggleSidebarGroup(tab, LocalBranchesList, enterBranch);
-                    return;
-                }
-
-                if (current is ListBoxItem { DataContext: SidebarRefItem enterRef } enterItem && enterRef.IsGroup)
-                {
-                    if (FindOwningRefList(enterItem) is { } groupList)
+                    if (FindOwningRefList(folderItem) is { } folderList)
                     {
-                        ToggleSidebarGroup(tab, groupList, enterRef);
+                        ToggleSidebarFolder(tab, folderList, enterFolder);
                     }
 
                     return;
@@ -238,7 +231,6 @@ public sealed partial class MainWindow
                 e.Handled = true;
                 SelectAndFocusListRow(adjacentItem, NavigationMethod.Directional);
                 if (adjacentItem.DataContext is BranchItem targetBranch
-                    && !targetBranch.IsGroup
                     && !string.IsNullOrWhiteSpace(targetBranch.Name))
                 {
                     await FocusBranchFromListAsync(tab, targetBranch);
@@ -268,12 +260,9 @@ public sealed partial class MainWindow
             var target = rows[next];
             if (target is ListBox targetList)
             {
-                var edge = delta > 0 ? -1 : targetList.ItemCount;
-                if (FindAdjacentRefListItem(targetList, edge, delta) is { } edgeItem)
+                if (FocusRefListRow(targetList, delta > 0 ? 0 : targetList.ItemCount - 1) is { } edgeItem)
                 {
-                    SelectAndFocusListRow(edgeItem, NavigationMethod.Directional);
                     if (edgeItem.DataContext is BranchItem targetBranch
-                        && !targetBranch.IsGroup
                         && !string.IsNullOrWhiteSpace(targetBranch.Name))
                     {
                         await FocusBranchFromListAsync(tab, targetBranch);
@@ -323,35 +312,8 @@ public sealed partial class MainWindow
             index = list.Items.IndexOf(current.DataContext);
         }
 
-        return FindAdjacentRefListItem(list, index, delta);
-    }
-
-    private static ListBoxItem? FindAdjacentRefListItem(ListBox list, int index, int delta)
-    {
-        for (var i = index + delta; i >= 0 && i < list.ItemCount; i += delta)
-        {
-            var item = list.Items[i];
-            var isFocusableItem = item is BranchItem { IsGroup: false }
-                || item is SidebarRefItem { IsGroup: false };
-            if (!isFocusableItem || item is null)
-            {
-                continue;
-            }
-
-            list.SelectedItem = item;
-            list.ScrollIntoView(item);
-            if (list.ContainerFromItem(item) is null)
-            {
-                list.UpdateLayout();
-            }
-
-            if (list.ContainerFromItem(item) is ListBoxItem container)
-            {
-                return container;
-            }
-        }
-
-        return null;
+        var next = index + delta;
+        return index >= 0 && next >= 0 && next < list.ItemCount ? FocusRefListRow(list, next) : null;
     }
 
     // Each ref list is one entry: it keeps rows far outside the view, so their positions give no order.
@@ -405,25 +367,22 @@ public sealed partial class MainWindow
 
     private void RestoreLocalBranchSelection(string branchName)
     {
-        BranchItem? item = null;
-        foreach (var candidate in LocalBranchesList.Items)
-        {
-            if (candidate is BranchItem branch
-                && !branch.IsGroup
-                && string.Equals(branch.Name, branchName, StringComparison.Ordinal))
-            {
-                item = branch;
-                break;
-            }
-        }
-
-        if (item is null)
+        var index = (LocalBranchesList.ItemsSource as TreeRowsSource<ITreeRow>)?.IndexOfKey("leaf:" + branchName) ?? -1;
+        if (index < 0)
         {
             return;
         }
 
+        var item = LocalBranchesList.Items[index];
         LocalBranchesList.SelectedItem = item;
-        if (LocalBranchesList.ContainerFromItem(item) is { } container)
+        LocalBranchesList.UpdateLayout();
+        if (LocalBranchesList.ContainerFromIndex(index) is null)
+        {
+            LocalBranchesList.ScrollIntoView(index);
+            LocalBranchesList.UpdateLayout();
+        }
+
+        if (LocalBranchesList.ContainerFromIndex(index) is { } container)
         {
             container.Focus(NavigationMethod.Directional);
             container.BringIntoView();
@@ -475,7 +434,7 @@ public sealed partial class MainWindow
 
         for (Visual? visual = focused; visual is not null; visual = visual.GetVisualParent())
         {
-            if (visual is ListBoxItem { DataContext: BranchItem or SidebarRefItem } listBoxItem)
+            if (visual is ListBoxItem { DataContext: ITreeRow } listBoxItem)
             {
                 return listBoxItem;
             }

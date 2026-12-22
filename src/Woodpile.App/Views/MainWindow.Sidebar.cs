@@ -21,6 +21,12 @@ public sealed partial class MainWindow
             return;
         }
 
+        // The first row update puts its own old offset back, so restore only after it.
+        if (DataContext is MainWindowViewModel { ActiveTab.HasSidebarRows: false })
+        {
+            return;
+        }
+
         var maxOffset = Math.Max(0, SidebarScrollViewer.Extent.Height - SidebarScrollViewer.Viewport.Height);
         var offset = Math.Min(_pendingSidebarScrollOffset, maxOffset);
         _restoreSidebarScroll = false;
@@ -234,42 +240,50 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnBranchGroupTapped(object? sender, TappedEventArgs e)
+    private void OnSidebarChevronClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: BranchItem { IsGroup: true } branch }
-            && DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        if (sender is Control { DataContext: SidebarFolderRow folder } control
+            && DataContext is MainWindowViewModel { ActiveTab: { } tab }
+            && FindVisualAncestor<ListBox>(control) is { } list)
         {
             e.Handled = true;
-            tab.ToggleBranchGroup(branch.FullPath);
+            ToggleSidebarFolder(tab, list, folder);
+        }
+    }
+
+    private void OnSidebarFolderDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        // Two fast clicks on the chevron are two toggles. They must not add a third one here.
+        if (sender is not Control { DataContext: SidebarFolderRow folder } control
+            || FindVisualAncestor<Button>(e.Source as Control) is not null
+            || DataContext is not MainWindowViewModel { ActiveTab: { } tab }
+            || FindVisualAncestor<ListBox>(control) is not { } list)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        ToggleSidebarFolder(tab, list, folder);
+    }
+
+    private void OnSidebarRefContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (IsWithin(sender as Control, RemoteBranchesList))
+        {
+            OnRemoteBranchContextRequested(sender, e);
+        }
+        else if (IsWithin(sender as Control, TagsList))
+        {
+            OnTagContextRequested(sender, e);
         }
     }
 
     private void OnSidebarRefTapped(object? sender, TappedEventArgs e)
     {
-        if (sender is not Control { DataContext: SidebarRefItem item })
+        if (sender is Control { DataContext: SidebarRefItem item } control)
         {
-            return;
+            App.FireAndForget(OpenSidebarRefAsync(control, item), "Open commit");
         }
-
-        if (item.IsGroup)
-        {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } groupTab })
-            {
-                e.Handled = true;
-                if (IsWithin(sender as Control, RemoteBranchesList))
-                {
-                    groupTab.ToggleRemoteGroup(item.FullPath);
-                }
-                else if (IsWithin(sender as Control, TagsList))
-                {
-                    groupTab.ToggleTagGroup(item.FullPath);
-                }
-            }
-
-            return;
-        }
-
-        App.FireAndForget(OpenSidebarRefAsync(sender as Control, item), "Open commit");
     }
 
     private async Task OpenSidebarRefAsync(Control? control, SidebarRefItem item)
@@ -291,101 +305,166 @@ public sealed partial class MainWindow
         }, "Open commit");
     }
 
-    private static bool IsSidebarGroupItem(object? dataContext) =>
-        dataContext is BranchItem { IsGroup: true } or SidebarRefItem { IsGroup: true };
-
-    private void ToggleSidebarGroup(RepoTabViewModel tab, ListBox list, object? dataContext)
+    private void ToggleSidebarFolder(RepoTabViewModel tab, ListBox list, SidebarFolderRow folder)
     {
-        if (dataContext is BranchItem { IsGroup: true } branch)
+        if (list.ItemsSource is not TreeRowsSource<ITreeRow> rows)
         {
-            tab.ToggleBranchGroup(branch.FullPath);
+            return;
         }
-        else if (dataContext is SidebarRefItem { IsGroup: true } item)
+
+        var index = rows.IndexOfKey(folder.Key);
+        var focusWasInList = IsFocusInside(list);
+        var hidesSelection = folder.IsExpanded
+            && index >= 0
+            && list.SelectedIndex > index
+            && list.SelectedIndex <= index + rows.CountBelow(index);
+        tab.ToggleSidebarFolder(folder);
+        if (hidesSelection)
         {
-            if (ReferenceEquals(list, RemoteBranchesList))
-            {
-                tab.ToggleRemoteGroup(item.FullPath);
-            }
-            else if (ReferenceEquals(list, TagsList))
-            {
-                tab.ToggleTagGroup(item.FullPath);
-            }
+            list.SelectedItem = folder;
+        }
+
+        list.UpdateLayout();
+        if (focusWasInList && (hidesSelection || !IsFocusInside(list)))
+        {
+            list.ContainerFromItem(folder)?.Focus(NavigationMethod.Directional);
         }
     }
 
     private void HandleSidebarExpandKey(RepoTabViewModel tab, ListBox list, ListBoxItem row, Key key)
     {
-        var data = row.DataContext;
-        var isGroup = IsSidebarGroupItem(data);
-        var isExpanded = data switch
+        var index = list.IndexFromContainer(row);
+        if (index < 0 || list.ItemsSource is not TreeRowsSource<ITreeRow> rows)
         {
-            BranchItem branch => branch.IsExpanded,
-            SidebarRefItem item => item.IsExpanded,
-            _ => true,
-        };
+            return;
+        }
 
+        var current = rows.RowAt(index);
+        var folder = current as SidebarFolderRow;
         if (key == Key.Right)
         {
-            if (isGroup && !isExpanded)
+            if (folder is { IsExpanded: false })
             {
-                ToggleSidebarGroup(tab, list, data);
+                ToggleSidebarFolder(tab, list, folder);
+            }
+            else if (folder is not null && rows.CountBelow(index) > 0)
+            {
+                _ = FocusRefListRow(list, index + 1);
             }
 
             return;
         }
 
-        if (isGroup && isExpanded)
+        if (folder is { IsExpanded: true })
         {
-            ToggleSidebarGroup(tab, list, data);
+            ToggleSidebarFolder(tab, list, folder);
             return;
         }
 
-        FocusParentSidebarGroup(list, row);
-    }
-
-    private static void FocusParentSidebarGroup(ListBox list, ListBoxItem row)
-    {
-        var parentPath = row.DataContext switch
+        for (var parent = index - 1; parent >= 0; parent--)
         {
-            BranchItem { IsGroup: true } branch => GetParentGroupPath(branch.FullPath),
-            BranchItem branch => GetParentGroupPathFromName(branch.Name),
-            SidebarRefItem { IsGroup: true } item => GetParentGroupPath(item.FullPath),
-            SidebarRefItem item => GetParentGroupPathFromName(item.Name),
-            _ => null,
-        };
-        if (parentPath is null)
-        {
-            return;
-        }
-
-        foreach (var candidate in list.Items)
-        {
-            var isParent = candidate switch
+            if (rows.RowAt(parent).Depth < current.Depth)
             {
-                BranchItem { IsGroup: true } group => string.Equals(group.FullPath, parentPath, StringComparison.Ordinal),
-                SidebarRefItem { IsGroup: true } group => string.Equals(group.FullPath, parentPath, StringComparison.Ordinal),
-                _ => false,
-            };
-            if (isParent && candidate is not null && list.ContainerFromItem(candidate) is ListBoxItem container)
-            {
-                SelectAndFocusListRow(container, NavigationMethod.Directional);
-                container.BringIntoView();
+                _ = FocusRefListRow(list, parent);
                 return;
             }
         }
     }
 
-    private static string? GetParentGroupPath(string fullPath)
+    private void OnSidebarListSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        var trimmed = fullPath.TrimEnd('/');
-        var slash = trimmed.LastIndexOf('/');
-        return slash > 0 ? trimmed[..(slash + 1)] : null;
+        if (_syncingSidebarSelection || sender is not ListBox { SelectedItem: not null } list)
+        {
+            return;
+        }
+
+        _syncingSidebarSelection = true;
+        try
+        {
+            foreach (var other in SidebarRefLists)
+            {
+                if (!ReferenceEquals(other, list))
+                {
+                    other.SelectedItem = null;
+                }
+            }
+        }
+        finally
+        {
+            _syncingSidebarSelection = false;
+        }
     }
 
-    private static string? GetParentGroupPathFromName(string name)
+    private void OnActiveTabSidebarRowsChanging()
     {
-        var slash = name.LastIndexOf('/');
-        return slash > 0 ? name[..(slash + 1)] : null;
+        _sidebarRowKeys.Clear();
+        _sidebarRowsOffset = SidebarScrollViewer.Offset;
+        var focused = FindSidebarRow(GetFocusedControl()) as ListBoxItem;
+        foreach (var list in SidebarRefLists)
+        {
+            var selected = (list.SelectedItem as ITreeRow)?.Key;
+            var withFocus = focused is not null && IsWithin(focused, list) ? (focused.DataContext as ITreeRow)?.Key : null;
+            _sidebarRowKeys.Add((list, selected, withFocus));
+        }
+    }
+
+    private void OnActiveTabSidebarRowsChanged()
+    {
+        foreach (var (list, selected, withFocus) in _sidebarRowKeys)
+        {
+            if (list.ItemsSource is not TreeRowsSource<ITreeRow> rows)
+            {
+                continue;
+            }
+
+            if (selected is not null && rows.IndexOfKey(selected) is var selectedIndex and >= 0)
+            {
+                list.SelectedIndex = selectedIndex;
+            }
+
+            var focused = GetFocusedControl();
+            if (withFocus is null
+                || rows.IndexOfKey(withFocus) is not (var index and >= 0)
+                || !(focused is null || ReferenceEquals(focused, this) || IsWithin(focused, list)))
+            {
+                continue;
+            }
+
+            list.UpdateLayout();
+            if (list.ContainerFromIndex(index) is null)
+            {
+                list.ScrollIntoView(index);
+                list.UpdateLayout();
+            }
+
+            list.ContainerFromIndex(index)?.Focus(NavigationMethod.Directional);
+            list.UpdateLayout();
+        }
+
+        SidebarScrollViewer.UpdateLayout();
+        SidebarScrollViewer.Offset = _sidebarRowsOffset;
+
+        _sidebarRowKeys.Clear();
+    }
+
+    private ListBox[] SidebarRefLists => [LocalBranchesList, RemoteBranchesList, TagsList];
+
+    private static ListBoxItem? FocusRefListRow(ListBox list, int index)
+    {
+        list.SelectedIndex = index;
+        list.ScrollIntoView(index);
+        if (list.ContainerFromIndex(index) is null)
+        {
+            list.UpdateLayout();
+        }
+
+        if (list.ContainerFromIndex(index) is not ListBoxItem container)
+        {
+            return null;
+        }
+
+        SelectAndFocusListRow(container, NavigationMethod.Directional);
+        return container;
     }
 
     private void CancelPendingBranchClick()

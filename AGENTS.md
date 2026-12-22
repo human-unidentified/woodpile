@@ -100,7 +100,7 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 - Every `CheckBox` and `RadioButton` has its label in `Content`, so a click on the text toggles it. Do not set `Padding="0"` on them.
 - Every check box, radio button, combo box and editable text box in a dialog has a tooltip. The tooltip says what the option does and names the git option in brackets. Set it on the row container so it shows over the label too.
 - Text that can be longer than its column has `TextTrimming` or the shared fade mask. It never draws over the next column.
-- A tree node expands and collapses on a single click.
+- A click on a tree node selects it. The chevron, a double-click, Enter, and the Left and Right keys expand and collapse it.
 - A control gets a role class, not `FontSize`, `FontWeight`, `Margin`, `Padding` or a color. `UiStyleGuardTests` checks this.
 - If no role fits, add it to `Themes/Styles.axaml` and `docs/ui-guidelines.md` first.
 - Do not hard-code a remote name.
