@@ -90,7 +90,11 @@ public static class PatchBuilder
             patch.Append(hunk.Body);
         }
 
-        return patch.ToString();
+        // A patch with replacement characters would write them over the original bytes of the file.
+        var result = patch.ToString();
+        return file.HasDecodingErrors || result.Contains('\uFFFD')
+            ? throw new InvalidOperationException("This file is not UTF-8. Stage or discard the whole file.")
+            : result;
     }
 
     public static string BuildHunk(DiffFile file, int hunkIndex, bool reverse = false)
