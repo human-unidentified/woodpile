@@ -1200,20 +1200,21 @@ public sealed class SettingsDialog : DialogBase
                 await Task.Delay(GitCheckDelayMilliseconds, cancellationToken);
             }
 
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(GitCheckTimeoutSeconds));
-            try
+            var timedOut = await TimeLimitedCheck.RunAsync(
+                token => UpdateGitVersionAsync(configuredPath, token),
+                TimeSpan.FromSeconds(GitCheckTimeoutSeconds),
+                cancellationToken);
+            if (timedOut)
             {
-                await UpdateGitVersionAsync(configuredPath, timeout.Token);
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-            }
-
-            if (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
-            {
-                _gitPathError = $"Git did not answer in {GitCheckTimeoutSeconds} seconds. Check the git path.";
-                SetGitStatus(_gitPathError, "danger");
+                if (string.Equals(configuredPath?.Trim() ?? string.Empty, _acceptedGitPath, StringComparison.Ordinal))
+                {
+                    SetGitStatus($"Git did not answer in {GitCheckTimeoutSeconds} seconds. The saved path stays.", "muted");
+                }
+                else
+                {
+                    _gitPathError = $"Git did not answer in {GitCheckTimeoutSeconds} seconds. Check the git path.";
+                    SetGitStatus(_gitPathError, "danger");
+                }
             }
         }
         catch (OperationCanceledException)
@@ -1303,10 +1304,7 @@ public sealed class SettingsDialog : DialogBase
             var location = normalizedPath.Length == 0
                 ? await locator.LocateAsync(null, cancellationToken)
                 : await locator.LocateConfiguredAsync(normalizedPath, cancellationToken);
-            if (cancellationToken.IsCancellationRequested)
-            {
-                return;
-            }
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (!GitVersionRequirement.IsSupported(location.Version))
             {
@@ -1332,10 +1330,7 @@ public sealed class SettingsDialog : DialogBase
         }
         catch (Exception exception) when (exception is GitNotFoundException or ArgumentException)
         {
-            if (cancellationToken.IsCancellationRequested)
-            {
-                return;
-            }
+            cancellationToken.ThrowIfCancellationRequested();
 
             _gitPathError = UiErrors.Failed("Git was not found at this path. Choose the git executable.", exception);
             SetGitStatus(_gitPathError, "danger");
