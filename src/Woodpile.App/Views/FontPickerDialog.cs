@@ -11,6 +11,7 @@ namespace Woodpile.App.Views;
 public sealed class FontPickerDialog : DialogBase
 {
     private const string SystemDefaultLabel = "System default";
+    private const string LoadingLabel = "Loading fonts…";
 
     private readonly ListBox _familyList;
     private readonly TextBox _filterBox;
@@ -19,30 +20,17 @@ public sealed class FontPickerDialog : DialogBase
     private readonly Slider _sizeSlider;
     private readonly TextBox _sizeBox;
     private readonly Button _useFontButton;
-    private readonly List<FamilyEntry> _families;
+    private List<FamilyEntry> _families = [new FamilyEntry(SystemDefaultLabel, null)];
     private readonly List<FontWeight> _weights = [];
     private double _currentSize;
     private bool _syncing;
+    private bool _loadingFamilies = true;
 
     public FontPickerDialog(string title, FontSelection initial)
         : base(title, new DialogSizing(640, 560, 560, 480, DialogResize.Both))
     {
         var normalized = initial.Normalize();
         _currentSize = normalized.Size;
-
-        _families = [new FamilyEntry(SystemDefaultLabel, null)];
-        try
-        {
-            _families.AddRange(FontManager.Current.SystemFonts
-                .GroupBy(family => family.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(group => group.First())
-                .Where(family => FontSafety.CanLoadFamilyName(family.Name))
-                .OrderBy(family => family.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(family => new FamilyEntry(family.Name, new FontFamily(family.Name))));
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or PlatformNotSupportedException)
-        {
-        }
 
         _filterBox = WithHint(new TextBox
         {
@@ -136,11 +124,18 @@ public sealed class FontPickerDialog : DialogBase
         AddCancelButton("Cancel", () => Close(null));
         _useFontButton = AddPrimaryButton("Use font", Submit);
 
-        var initialFamily = ResolveInitialFamily(normalized.Family);
-        UpdateFamilyFilter(initialFamily);
+        _familyList.ItemsSource = new[] { LoadingLabel };
+        _familyList.IsEnabled = false;
+        _useFontButton.IsEnabled = false;
         PopulateWeights(normalized.Weight);
 
-        _filterBox.TextChanged += (_, _) => UpdateFamilyFilter(_familyList.SelectedItem as string);
+        _filterBox.TextChanged += (_, _) =>
+        {
+            if (!_loadingFamilies)
+            {
+                UpdateFamilyFilter(_familyList.SelectedItem as string);
+            }
+        };
         _familyList.SelectionChanged += (_, _) => OnFamilyChanged();
         _weightList.SelectionChanged += (_, _) => UpdateSample();
         _sizeSlider.ValueChanged += (_, e) =>
@@ -175,6 +170,37 @@ public sealed class FontPickerDialog : DialogBase
             _syncing = false;
             UpdateSample();
         };
+
+        _ = LoadFamiliesAsync(normalized);
+    }
+
+    private async Task LoadFamiliesAsync(FontSelection initial)
+    {
+        var entries = await Task.Run(CollectFamilies);
+        _families = entries;
+        _loadingFamilies = false;
+        _familyList.IsEnabled = true;
+        UpdateFamilyFilter(ResolveInitialFamily(initial.Family));
+        PopulateWeights(initial.Weight);
+    }
+
+    private static List<FamilyEntry> CollectFamilies()
+    {
+        var entries = new List<FamilyEntry> { new(SystemDefaultLabel, null) };
+        try
+        {
+            entries.AddRange(FontManager.Current.SystemFonts
+                .GroupBy(family => family.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First())
+                .Where(family => FontSafety.CanLoadFamilyName(family.Name))
+                .OrderBy(family => family.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(family => new FamilyEntry(family.Name, new FontFamily(family.Name))));
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or PlatformNotSupportedException)
+        {
+        }
+
+        return entries;
     }
 
     private string ResolveInitialFamily(string family)
