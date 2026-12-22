@@ -36,6 +36,61 @@ public sealed class RestoreDuringOperationTests
         Assert.Equal(before, Snapshot(repo));
     }
 
+    [Theory]
+    [InlineData("cherry-pick", RepoState.CherryPicking)]
+    [InlineData("revert", RepoState.Reverting)]
+    [InlineData("am", RepoState.Rebasing)]
+    public async Task ReadRestoreBlockedReasonAsync_UnfinishedOperation_IsBlocked(string command, RepoState expected)
+    {
+        using var repo = new TempRepo();
+        CreateConflictingBranches(repo);
+        if (command == "am")
+        {
+            var patch = Path.Combine(repo.RepoPath, ".git", "other.patch");
+            File.WriteAllText(patch, repo.Run("format-patch", "-1", "--stdout", "other").StandardOutput);
+            await Assert.ThrowsAsync<GitException>(() => repo.Runner.RunAsync(repo.RepoPath, ["am", patch]));
+        }
+        else
+        {
+            // A revert of "Base" conflicts, because "Main" changed its line.
+            var commit = command == "revert" ? "HEAD~1" : "other";
+            await Assert.ThrowsAsync<GitException>(() => repo.Runner.RunAsync(repo.RepoPath, [command, commit]));
+        }
+
+        Assert.Equal(expected, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath));
+        Assert.Equal(
+            RewriteOps.UnfinishedOperationMessage,
+            await new RewriteOps(repo.Runner).ReadRestoreBlockedReasonAsync(repo.RepoPath));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReadRestoreBlockedReasonAsync_SequenceAfterManualCommit_IsBlocked(bool linkedWorktree)
+    {
+        using var repo = new TempRepo();
+        CreateConflictingBranches(repo);
+        repo.Checkout("other");
+        repo.WriteFile("second.txt", "second\n");
+        repo.Commit("Second");
+        repo.Checkout("main");
+        var path = repo.RepoPath;
+        if (linkedWorktree)
+        {
+            path = Path.Combine(repo.RepoPath, ".worktrees", "linked");
+            repo.Run("worktree", "add", "--quiet", "-b", "linked", path, "main");
+        }
+
+        await Assert.ThrowsAsync<GitException>(() => repo.Runner.RunAsync(path, ["cherry-pick", "other~1", "other"]));
+        File.WriteAllText(Path.Combine(path, "file.txt"), "resolved\n");
+        await repo.Runner.RunAsync(path, ["commit", "--quiet", "-am", "resolved"]);
+        Assert.Equal(RepoState.Clean, await new StatusParser(repo.Runner).ReadStateAsync(path));
+
+        Assert.Equal(
+            RewriteOps.UnfinishedOperationMessage,
+            await new RewriteOps(repo.Runner).ReadRestoreBlockedReasonAsync(path));
+    }
+
     private static void CreateConflictingBranches(TempRepo repo)
     {
         repo.WriteFile("file.txt", "base\n");

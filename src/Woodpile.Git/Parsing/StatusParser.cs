@@ -113,6 +113,16 @@ public sealed class StatusParser
         return RepoState.Clean;
     }
 
+    /// <summary>
+    /// True while a cherry-pick or revert of several commits is not finished. After a manual commit of a conflict
+    /// there is no CHERRY_PICK_HEAD or REVERT_HEAD, and <see cref="ReadStateAsync"/> says Clean.
+    /// </summary>
+    public async Task<bool> HasPendingSequenceAsync(string repoPath, CancellationToken cancellationToken = default)
+    {
+        var gitDir = await ResolveGitDirAsync(repoPath, null, cancellationToken).ConfigureAwait(false);
+        return File.Exists(Path.Combine(gitDir, "sequencer", "todo"));
+    }
+
     public static RepoStatus Parse(string output, RepoState state = RepoState.Clean)
     {
         string? branch = null;

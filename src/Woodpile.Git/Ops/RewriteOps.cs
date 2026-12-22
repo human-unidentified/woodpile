@@ -497,17 +497,17 @@ public sealed class RewriteOps
             .ToList();
     }
 
-    public const string UnfinishedOperationMessage = "Finish or abort the current merge or rebase first.";
+    public const string UnfinishedOperationMessage = "Finish or abort the current merge, rebase, cherry-pick or revert first.";
 
     /// <summary>Why the branch cannot be reset to a backup now, or null.</summary>
     public async Task<string?> ReadRestoreBlockedReasonAsync(
         string repoPath,
         CancellationToken cancellationToken = default)
     {
-        var state = await new StatusParser(_runner)
-            .ReadStateAsync(repoPath, cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
+        var parser = new StatusParser(_runner);
+        var state = await parser.ReadStateAsync(repoPath, cancellationToken: cancellationToken).ConfigureAwait(false);
         return state is RepoState.Rebasing or RepoState.Merging or RepoState.CherryPicking or RepoState.Reverting
+            || await parser.HasPendingSequenceAsync(repoPath, cancellationToken).ConfigureAwait(false)
             ? UnfinishedOperationMessage
             : null;
     }
