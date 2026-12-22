@@ -5,7 +5,8 @@ public sealed record RewriteBackup(
     string Sha,
     DateTimeOffset CreatedAt,
     string Branch,
-    string Subject)
+    string Subject,
+    BackupKind Kind = BackupKind.Head)
 {
     public string ShortSha => Sha.Length > 7 ? Sha[..7] : Sha;
 }
