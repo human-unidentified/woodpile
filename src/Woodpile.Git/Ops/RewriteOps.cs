@@ -52,12 +52,15 @@ public sealed class RewriteOps
             var line = lines[i];
             var leading = line.Length - line.TrimStart().Length;
             var trimmed = line[leading..];
-            if (!trimmed.StartsWith("pick ", StringComparison.Ordinal))
+            var verbLength = trimmed.StartsWith("pick ", StringComparison.Ordinal) ? "pick ".Length
+                : trimmed.StartsWith("p ", StringComparison.Ordinal) ? "p ".Length
+                : 0;
+            if (verbLength == 0)
             {
                 continue;
             }
 
-            var rest = trimmed["pick ".Length..].TrimStart();
+            var rest = trimmed[verbLength..].TrimStart();
             var separator = rest.IndexOfAny([' ', '\t', '\r']);
             var shortSha = separator >= 0 ? rest[..separator] : rest.TrimEnd('\r');
             if (shortSha.Length < 4 || !plan.Sha.StartsWith(shortSha, StringComparison.OrdinalIgnoreCase))
@@ -192,6 +195,8 @@ public sealed class RewriteOps
                 {
                     "-c",
                     "commit.cleanup=whitespace",
+                    "-c",
+                    "rebase.abbreviateCommands=false",
                     "rebase",
                     "-i",
                     "--rebase-merges",
