@@ -108,6 +108,29 @@ public sealed class GitRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAsync_WithOutputCallback_WritesCommandLineFirst()
+    {
+        var chunks = new List<string>();
+        await _runner.RunAsync(_tempDirectory, ["--version"], onOutput: chunks.Add);
+
+        Assert.Equal("$ git --version\n", chunks[0]);
+    }
+
+    [Fact]
+    public async Task RunAsync_WithOutputCallback_WritesExitCodeOnFailure()
+    {
+        var chunks = new List<string>();
+        var result = await _runner.RunAsync(
+            _tempDirectory,
+            ["rev-parse", "--verify", "no-such-ref"],
+            new GitOptions { ThrowOnError = false },
+            chunks.Add);
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Equal($"Exit code {result.ExitCode}\n", chunks[^1]);
+    }
+
+    [Fact]
     public async Task StreamAsync_SplitsBySeparatorAndHandlesCyrillic()
     {
         await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);

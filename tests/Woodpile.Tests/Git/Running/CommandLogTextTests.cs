@@ -38,6 +38,31 @@ public sealed class CommandLogTextTests
     }
 
     [Fact]
+    public void ProgressCommandLine_ShowsDollarGitWithoutDefaultOptions()
+    {
+        var line = CommandLogText.ProgressCommandLine(
+            ["-c", "core.quotepath=false", "-c", "color.ui=false", "fetch", "--all", "--prune", "--progress"]);
+
+        Assert.Equal("$ git fetch --all --prune --progress\n", line);
+    }
+
+    [Fact]
+    public void ProgressCommandLine_QuotesArgumentsAndHidesUrlPassword()
+    {
+        var line = CommandLogText.ProgressCommandLine(
+            ["clone", "https://user:secret@example.com/repo.git", "my folder"]);
+
+        Assert.Equal("$ git clone https://***@example.com/repo.git \"my folder\"\n", line);
+        Assert.DoesNotContain("secret", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ProgressExitLine_ShowsExitCode()
+    {
+        Assert.Equal("Exit code 128\n", CommandLogText.ProgressExitLine(128));
+    }
+
+    [Fact]
     public void ExitText_ShowsCancelledWithoutExitCode()
     {
         Assert.Equal("cancelled", CommandLogText.ExitText(null));
