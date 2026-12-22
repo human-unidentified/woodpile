@@ -35,6 +35,7 @@ public sealed class GitRunner
         var fullArguments = BuildArguments(arguments);
         var request = CreateRequest(repoPath, fullArguments, options);
         var watch = Stopwatch.StartNew();
+        onOutput?.Invoke(CommandLogText.ProgressCommandLine(fullArguments));
 
         ProcessResult result;
         try
@@ -55,6 +56,11 @@ public sealed class GitRunner
             result.Duration,
             result.ExitCode,
             result.ExitCode == 0 ? null : result.StandardError));
+
+        if (result.ExitCode != 0)
+        {
+            onOutput?.Invoke(CommandLogText.ProgressExitLine(result.ExitCode));
+        }
 
         if (result.ExitCode != 0 && options.ThrowOnError)
         {

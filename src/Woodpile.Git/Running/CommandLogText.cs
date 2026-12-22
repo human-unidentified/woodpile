@@ -1,4 +1,5 @@
 using System.Globalization;
+using Woodpile.Platform.Logging;
 
 namespace Woodpile.Git.Running;
 
@@ -29,6 +30,12 @@ public static class CommandLogText
 
         return command;
     }
+
+    public static string ProgressCommandLine(IEnumerable<string> arguments) =>
+        $"$ git {DisplayCommand(FileLog.MaskSecrets(Join(arguments)))}\n";
+
+    public static string ProgressExitLine(int exitCode) =>
+        $"Exit code {exitCode.ToString(CultureInfo.InvariantCulture)}\n";
 
     public static string ExitText(int? exitCode) => exitCode?.ToString(CultureInfo.InvariantCulture) ?? "cancelled";
 
