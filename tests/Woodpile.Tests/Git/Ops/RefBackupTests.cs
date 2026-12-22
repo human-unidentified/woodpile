@@ -117,6 +117,60 @@ public sealed class RefBackupTests
         Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
     }
 
+    [Fact]
+    public async Task RestoreBranch_AfterReflogExpiry_KeepsTheFullName()
+    {
+        using var repo = new TempRepo();
+        var tip = CreateUnmergedBranch(repo, "feature/a");
+        var operations = new RewriteOps(repo.Runner);
+        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "feature/a", force: true);
+        repo.Run("reflog", "expire", "--expire=now", "--all");
+
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Equal("feature/a", backup.Branch);
+
+        await operations.RestoreRefBackupAsync(repo.RepoPath, backup.RefName);
+
+        Assert.Equal(tip, Sha(repo, "refs/heads/feature/a"));
+    }
+
+    [Fact]
+    public async Task ForceDeleteBranch_TwiceInOneSecond_KeepsBothNames()
+    {
+        using var repo = new TempRepo();
+        var tip = CreateUnmergedBranch(repo, "feature/a");
+        var operations = new RewriteOps(repo.Runner);
+        await operations.CreateRefBackupAsync(repo.RepoPath, BackupKind.Branch, tip, "feature/a");
+        await operations.CreateRefBackupAsync(repo.RepoPath, BackupKind.Branch, tip, "feature/a");
+        repo.Run("reflog", "expire", "--expire=now", "--all");
+
+        var backups = await operations.ListBackupsAsync(repo.RepoPath);
+
+        Assert.Equal(2, backups.Count);
+        Assert.All(backups, backup => Assert.Equal("feature/a", backup.Branch));
+    }
+
+    [Fact]
+    public async Task RestoreStash_AfterReflogExpiry_UsesTheCommitSubject()
+    {
+        using var repo = new TempRepo();
+        var stashes = new StashOps(repo.Runner);
+        var operations = new RewriteOps(repo.Runner);
+        await CreateStashAsync(repo, stashes, "work in progress");
+        var entry = Assert.Single(await stashes.ListAsync(repo.RepoPath));
+        await stashes.DropAsync(repo.RepoPath, entry.RefName);
+        repo.Run("reflog", "expire", "--expire=now", "--all");
+
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Equal("On main: work in progress", backup.Branch);
+
+        await operations.RestoreRefBackupAsync(repo.RepoPath, backup.RefName);
+
+        var restored = Assert.Single(await stashes.ListAsync(repo.RepoPath));
+        Assert.Equal(entry.Sha, restored.Sha);
+        Assert.Equal("On main: work in progress", restored.Message);
+    }
+
     private static string CreateUnmergedBranch(TempRepo repo, string name)
     {
         repo.WriteFile("file.txt", "base\n");
