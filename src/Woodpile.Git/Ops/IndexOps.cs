@@ -55,23 +55,34 @@ public sealed class IndexOps
         }
 
         var input = BuildPathspecInput(paths);
-        var result = await _runner.RunAsync(
-            repoPath,
-            ["restore", "--staged", "--pathspec-from-file=-", "--pathspec-file-nul"],
-            new GitOptions { ThrowOnError = false, StandardInput = input },
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
-        if (result.ExitCode == 0)
+        if (!await HasHeadAsync(repoPath, cancellationToken).ConfigureAwait(false))
         {
+            await _runner.RunAsync(
+                repoPath,
+                ["rm", "--cached", "-r", "--pathspec-from-file=-", "--pathspec-file-nul"],
+                new GitOptions { StandardInput = input },
+                cancellationToken: cancellationToken,
+                onOutput: onOutput).ConfigureAwait(false);
             return;
         }
 
         await _runner.RunAsync(
             repoPath,
-            ["rm", "--cached", "-r", "--pathspec-from-file=-", "--pathspec-file-nul"],
+            ["restore", "--staged", "--pathspec-from-file=-", "--pathspec-file-nul"],
             new GitOptions { StandardInput = input },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    // Only a repository without commits needs "rm --cached". With a HEAD, a failed restore must not empty the index.
+    private async Task<bool> HasHeadAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["rev-parse", "--verify", "-q", "HEAD"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return result.ExitCode == 0;
     }
 
     public async Task UnstageAllAsync(
@@ -79,20 +90,12 @@ public sealed class IndexOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await _runner.RunAsync(
-            repoPath,
-            ["restore", "--staged", "."],
-            new GitOptions { ThrowOnError = false },
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
-        if (result.ExitCode == 0)
-        {
-            return;
-        }
-
+        var arguments = await HasHeadAsync(repoPath, cancellationToken).ConfigureAwait(false)
+            ? new[] { "restore", "--staged", "." }
+            : new[] { "rm", "-r", "--cached", "." };
         await _runner.RunAsync(
             repoPath,
-            ["rm", "-r", "--cached", "."],
+            arguments,
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
