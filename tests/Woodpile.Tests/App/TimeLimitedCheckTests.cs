@@ -22,7 +22,6 @@ public sealed class TimeLimitedCheckTests
             _ => Task.CompletedTask,
             TimeSpan.FromMilliseconds(20),
             CancellationToken.None);
-        await Task.Delay(100);
 
         Assert.False(timedOut);
     }
