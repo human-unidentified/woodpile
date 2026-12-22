@@ -511,10 +511,19 @@ public sealed partial class MainWindow
             () => OpenCreateWorktreeDialogAsync(viewModel, tab, null, branch.Name));
         flyout.Items.Add(new Separator());
 
+        var prIsBaseBranch = PullRequestBranchRule.IsBaseBranch(
+            branch.Name,
+            ResolveBaseBranchName(viewModel, tab, refs));
         AddAction(
             "Create pull request...",
             () => CreatePullRequestAsync(viewModel, tab, remote, branch.Name, refs),
-            isEnabled: hasRemoteParts);
+            isEnabled: hasRemoteParts && !prIsBaseBranch);
+        if (prIsBaseBranch && flyout.Items[^1] is MenuItem prItem)
+        {
+            ToolTip.SetShowOnDisabled(prItem, true);
+            ToolTip.SetTip(prItem, PullRequestBranchRule.BaseBranchHint(branch.Name));
+        }
+
         AddAction("Copy branch name", () => CopyTextAsync(branch.Name));
         flyout.Items.Add(new Separator());
 

@@ -104,14 +104,6 @@ public sealed partial class MainWindow
             }
 
             var baseBranch = ResolveBaseBranchName(viewModel, tab, refs);
-            if (string.Equals(sourceBranch, baseBranch, StringComparison.Ordinal))
-            {
-                await new ErrorDialog(
-                    "Create pull request",
-                    $"\"{sourceBranch}\" is the base branch. Choose another branch for the pull request.").ShowDialog(this);
-                return;
-            }
-
             var url = RemoteOps.ToPullRequestUrl(webUrl, sourceBranch, baseBranch);
             await RunShellActionAsync("Create pull request", () => _platformShell.OpenUrl(url));
         }
@@ -142,16 +134,7 @@ public sealed partial class MainWindow
         RepoTabViewModel tab,
         IReadOnlyList<RefInfo> refs)
     {
-        var configured = viewModel.GetRepositoryBaseBranch(tab.RepoPath);
-        if (!string.IsNullOrWhiteSpace(configured))
-        {
-            return configured.Trim();
-        }
-
-        var auto = new[] { "develop", "main", "master" }.FirstOrDefault(candidate =>
-            refs.Any(reference => reference.Kind == RefKind.LocalBranch
-                && string.Equals(reference.Name, candidate, StringComparison.Ordinal)));
-        return auto ?? "main";
+        return PullRequestBranchRule.ResolveBaseBranch(viewModel.GetRepositoryBaseBranch(tab.RepoPath), refs);
     }
 
     private static bool TrySplitUpstream(string upstream, out string remote, out string remoteBranch)
