@@ -24,6 +24,7 @@ public partial class RepoTabViewModel
     private bool _allConflictsResolved;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsContinueEnabled))]
     private bool _canContinueOperation;
 
     [ObservableProperty]
@@ -39,6 +40,8 @@ public partial class RepoTabViewModel
     [NotifyPropertyChangedFor(nameof(AbortOperationText))]
     [NotifyPropertyChangedFor(nameof(AbortOperationTooltip))]
     [NotifyPropertyChangedFor(nameof(ContinueOperationText))]
+    [NotifyPropertyChangedFor(nameof(IsContinueEnabled))]
+    [NotifyPropertyChangedFor(nameof(ContinueToolTip))]
     private string _abortOperationName = "merge";
 
     public string AbortOperationText => $"Abort {AbortOperationName}";
@@ -70,6 +73,7 @@ public partial class RepoTabViewModel
     private string _operationCountText = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ContinueToolTip))]
     private string _continueOperationTooltip = string.Empty;
 
     public string ContinueOperationText => $"Continue {AbortOperationName}";

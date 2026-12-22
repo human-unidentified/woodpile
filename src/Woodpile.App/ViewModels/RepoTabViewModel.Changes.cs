@@ -145,6 +145,21 @@ public partial class RepoTabViewModel
     [ObservableProperty]
     private string _amendWarning = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsContinueEnabled))]
+    [NotifyPropertyChangedFor(nameof(ContinueToolTip))]
+    private string? _commitBlockedReason;
+
+    // Only "Continue merge" takes the message from the box.
+    private bool IsContinueBlocked => AbortOperationName == "merge" && CommitBlockedReason is not null;
+
+    public bool IsContinueEnabled => CanContinueOperation && !IsContinueBlocked;
+
+    public string ContinueToolTip => IsContinueBlocked ? CommitBlockedReason! : ContinueOperationTooltip;
+
+    private StoredMessage? _headMessage;
+    private StoredMessage? _pendingMessage;
+
     partial void OnCommitMessageChanged(string value)
     {
         UpdateSubjectCounter();
@@ -193,6 +208,7 @@ public partial class RepoTabViewModel
     {
         if (value)
         {
+            _headMessage = null;
             App.FireAndForget(LoadAmendInfoAsync(), "Load amend info");
         }
         else
@@ -223,8 +239,13 @@ public partial class RepoTabViewModel
             return;
         }
 
+        var stored = pending is not null && pending.Contains('\uFFFD')
+            ? new StoredMessage(pending, await new StoredMessageReader(Session.Runner).HasOwnEncodingAsync(RepoPath, cancellationToken))
+            : null;
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
+            _pendingMessage = stored;
+            UpdateCommitState();
             if (pending is not null && pending == _offeredPendingMessage)
             {
                 return;
@@ -248,11 +269,13 @@ public partial class RepoTabViewModel
         try
         {
             var operations = new CommitOps(Session.Runner);
-            var message = await operations.ReadLastCommitMessageAsync(RepoPath);
-            if (!string.IsNullOrWhiteSpace(message) && string.IsNullOrWhiteSpace(CommitMessage))
+            _headMessage = await new StoredMessageReader(Session.Runner).ReadAsync(RepoPath, "HEAD");
+            if (!string.IsNullOrWhiteSpace(_headMessage.Text) && string.IsNullOrWhiteSpace(CommitMessage))
             {
-                CommitMessage = message;
+                CommitMessage = _headMessage.Text;
             }
+
+            UpdateCommitState();
 
             AmendWarning = await operations.IsHeadOnRemoteAsync(RepoPath)
                 ? "Warning: the last commit is already on a remote."
@@ -268,8 +291,18 @@ public partial class RepoTabViewModel
         CommitButtonText = Amend
             ? StagedChanges.Count > 0 ? "Amend" : "Amend message"
             : $"Commit ({StagedChanges.Count})";
-        CanCommit = (StagedChanges.Count > 0 || Amend) && !string.IsNullOrWhiteSpace(CommitMessage);
+        var stored = Amend ? _headMessage : _pendingMessage ?? CopiedHeadMessage();
+        CommitBlockedReason = CommitMessageRules.BlockedReason(stored, CommitMessage);
+        CanCommit = (StagedChanges.Count > 0 || Amend)
+            && !string.IsNullOrWhiteSpace(CommitMessage)
+            && CommitBlockedReason is null;
     }
+
+    // The box can still hold the message that Amend filled in. Git cannot reuse it for a new commit.
+    private StoredMessage? CopiedHeadMessage() =>
+        _headMessage is { } head && CommitMessageRules.IsUnchanged(head, CommitMessage)
+            ? head with { GitKeepsBytes = false }
+            : null;
 
     internal event Action<string>? CommitSucceeded;
 
@@ -286,6 +319,7 @@ public partial class RepoTabViewModel
                 CommitMessage = string.Empty;
                 _draftTimer.Stop();
                 Amend = false;
+                _headMessage = null;
                 BypassHooks = false;
                 SignOff = false;
                 AmendWarning = string.Empty;
