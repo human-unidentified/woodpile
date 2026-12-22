@@ -120,7 +120,7 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 - A test that starts `git` or `Woodpile.exe` has `[Trait("Category", "Integration")]` on its class. `IntegrationTraitTests` checks this. A class that mixes string tests and git tests is split into `<Name>Tests` and `<Name>GitTests`.
 - Parsers: a test for every format with a sample git output, including empty output, paths with spaces and Cyrillic, renames.
 - Integration: `TempRepo` fixture creates a repository in a temp folder, makes commits through `GitRunner`, removes the folder on `Dispose`.
-- UI is not covered by automated tests. Every pull request that changes a view has the minimum necessary light-theme screenshots, made with `tools/ui-shot.ps1` on the demo repository (see `docs/contributing.md`). Check and capture the dark theme only when the user explicitly requests it. If your tool has subagents, give the screenshot review to one subagent, with a cheaper model if your tool lets you choose. Otherwise review the screenshots yourself. "Manual check was not performed" is not an accepted result.
+- UI is not covered by automated tests. Pull requests do not attach screenshots. After a view change, check the view yourself with `tools/ui-shot.ps1` on the demo repository (light theme). Keep the images local, outside the repository. If your tool has subagents, a cheaper subagent may review them. Do not commit screenshots, except the README image. Check the dark theme only when the user explicitly requests it. See `docs/contributing.md`.
 
 ## Data and paths
 
