@@ -165,19 +165,7 @@ public sealed partial class MainWindow
                 other.UnselectAll();
             }
 
-            var selected = new List<FileChangeItem>();
-            if (list.SelectedItems is { } selectedItems)
-            {
-                var set = selectedItems.OfType<FileChangeItem>().ToHashSet();
-                foreach (var item in list.Items.OfType<FileChangeItem>())
-                {
-                    if (set.Contains(item))
-                    {
-                        selected.Add(item);
-                    }
-                }
-            }
-
+            var selected = ChangeSelection.InListOrder(list.Items, list.SelectedItems);
             tab.SelectedChangeCount = selected.Count;
             tab.SelectedChangesAllUntracked = selected.Count > 0 && selected.All(item => item.Status == '?');
             var added = e.AddedItems.OfType<FileChangeItem>().LastOrDefault();
@@ -352,7 +340,9 @@ public sealed partial class MainWindow
         }
 
         list.SelectedIndex = 0;
-        var container = list.GetVisualDescendants().OfType<ListBoxItem>().FirstOrDefault();
+        list.ScrollIntoView(0);
+        // Rows are virtual: the first row control in the tree can belong to any file.
+        var container = list.ContainerFromIndex(0);
         container?.Focus(NavigationMethod.Tab);
         return container is not null;
     }
@@ -373,31 +363,16 @@ public sealed partial class MainWindow
 
     private List<FileChangeItem> GetSelectedChangeItems(RepoTabViewModel tab)
     {
-        var items = new List<FileChangeItem>();
         if (DataContext is not MainWindowViewModel viewModel || !ReferenceEquals(viewModel.ActiveTab, tab))
         {
-            return items;
+            return [];
         }
 
-        Collect(StagedChangesList, items);
-        Collect(UnstagedChangesList, items);
-        return items;
-
-        static void Collect(ListBox list, List<FileChangeItem> target)
-        {
-            if (list.SelectedItems is not { } selected)
-            {
-                return;
-            }
-
-            foreach (var item in selected)
-            {
-                if (item is FileChangeItem change)
-                {
-                    target.Add(change);
-                }
-            }
-        }
+        return
+        [
+            .. ChangeSelection.InListOrder(StagedChangesList.Items, StagedChangesList.SelectedItems),
+            .. ChangeSelection.InListOrder(UnstagedChangesList.Items, UnstagedChangesList.SelectedItems),
+        ];
     }
 
     private async void OnStageHunkRequested(object? sender, HunkItem hunk)

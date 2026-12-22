@@ -89,6 +89,7 @@ public partial class RepoTabViewModel
 
     private void ApplyStatus(RepoStatus status)
     {
+        var previousSelection = SelectedChanges;
         BranchName = status.Branch ?? "detached HEAD";
         Upstream = status.Upstream ?? string.Empty;
         Ahead = status.Ahead;
@@ -178,10 +179,23 @@ public partial class RepoTabViewModel
             }
         }
 
+        RestoreMultipleSelection(previousSelection, selectedPath);
+
         ApplyOperationBanner(status, unmergedCount);
 
         UpdateCurrentBranchInBranches(status);
         StatusApplied?.Invoke();
+    }
+
+    private void RestoreMultipleSelection(IReadOnlyList<FileChangeItem> previous, string? primaryPath)
+    {
+        var restored = ChangeSelection.Restore(previous, StagedChanges, UnstagedChanges);
+        if (restored.Count > 0)
+        {
+            var primary = restored.Find(item => string.Equals(item.Path, primaryPath, StringComparison.Ordinal))
+                ?? restored[^1];
+            SetSelectedChanges(restored, primary);
+        }
     }
 
     private void UpdateCurrentBranchInBranches(RepoStatus status)
