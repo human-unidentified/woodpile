@@ -179,6 +179,12 @@ public partial class RepoTabViewModel
             return;
         }
 
+        // The delay can end just before a cancel: an old timer must not touch the content of a new one.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
         CancelAndDispose(ref _staleDetailsCancellation);
         if (IsCommitFilesStale)
         {
@@ -190,7 +196,7 @@ public partial class RepoTabViewModel
 
         if (_isDiffStale)
         {
-            ShowDiff(string.Empty, null);
+            ShowDiff(SelectedCommitFile?.DisplayPath ?? "Select a file", null);
         }
     }
 

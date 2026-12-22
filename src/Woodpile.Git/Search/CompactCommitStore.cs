@@ -214,6 +214,8 @@ public sealed class CompactCommitStore
         Array.Resize(ref _dates, newCapacity);
         Array.Resize(ref _subjectOffsets, newCapacity + 1);
         Array.Resize(ref _parentOffsets, newCapacity + 1);
+        // Most commits have one parent, some have two.
+        Array.Resize(ref _parentShas, Math.Max(_parentShas.Length, newCapacity * ShaLength / 8 * 9));
     }
 
     private void AddParents(IReadOnlyList<string>? parents)

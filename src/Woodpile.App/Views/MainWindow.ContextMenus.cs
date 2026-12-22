@@ -45,7 +45,8 @@ public sealed partial class MainWindow
     {
         if (sender is not Control anchor
             || DataContext is not MainWindowViewModel viewModel
-            || viewModel.ActiveTab is not { } tab)
+            || viewModel.ActiveTab is not { } tab
+            || tab.IsCommitFilesStale)
         {
             return;
         }

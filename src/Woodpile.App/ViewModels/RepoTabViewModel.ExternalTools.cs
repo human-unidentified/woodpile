@@ -40,6 +40,6 @@ public partial class RepoTabViewModel
             return SelectedChange is { } change ? ExternalDiffRequestFor(change) : null;
         }
 
-        return SelectedCommitFile is { } file ? ExternalDiffRequestFor(file) : null;
+        return !IsCommitFilesStale && SelectedCommitFile is { } file ? ExternalDiffRequestFor(file) : null;
     }
 }
