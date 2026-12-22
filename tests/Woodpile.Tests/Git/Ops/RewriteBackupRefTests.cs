@@ -59,6 +59,22 @@ public sealed class RewriteBackupRefTests
     }
 
     [Fact]
+    public async Task ListBackupsAsync_DoesNotDeleteOldBackup()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("First");
+        var oldRef = $"refs/woodpile/backup/{DateTime.Now.AddDays(-40):yyyyMMdd-HHmmss}-main";
+        repo.Run("update-ref", oldRef, Head(repo));
+        var operations = new RewriteOps(repo.Runner);
+
+        var listed = await operations.ListBackupsAsync(repo.RepoPath);
+
+        Assert.Contains(listed, item => item.RefName == oldRef);
+        Assert.Contains(oldRef, repo.Run("for-each-ref", "--format=%(refname)", "refs/woodpile/backup/").StandardOutput);
+    }
+
+    [Fact]
     public async Task PruneOldBackupsAsync_DeletesOnlyBackupsOlderThanThirtyDays()
     {
         using var repo = new TempRepo();
