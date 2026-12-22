@@ -123,6 +123,71 @@ public sealed class RestoreIgnoredFilesTests
         Assert.Empty(await new StashOps(repo.Runner).ListAsync(repo.RepoPath));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UndoBackupAsync_IgnoredTrackedFileRenamedByCase_Restores(bool changed)
+    {
+        using var repo = new TempRepo();
+        var operations = new RewriteOps(repo.Runner);
+        if (await CreateCaseRenameAsync(repo, operations) is not { } backup)
+        {
+            return;
+        }
+
+        if (changed)
+        {
+            repo.WriteFile("app.cfg", "my change\n");
+        }
+
+        var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: true);
+
+        Assert.Equal("old\n", Read(repo, "app.cfg"));
+        Assert.Equal(changed, stash is not null);
+        if (changed)
+        {
+            Assert.Equal("my change\n", repo.Run("show", "stash@{0}:app.cfg").StandardOutput);
+        }
+    }
+
+    [Fact]
+    public async Task UndoBackupAsync_IgnoredTrackedFileRenamedByCaseAndStashFails_KeepsTheIndex()
+    {
+        using var repo = new TempRepo();
+        var operations = new RewriteOps(repo.Runner);
+        if (await CreateCaseRenameAsync(repo, operations) is not { } backup)
+        {
+            return;
+        }
+
+        repo.WriteFile("app.cfg", "my change\n");
+        File.WriteAllText(Path.Combine(repo.RepoPath, ".git", "refs", "stash.lock"), string.Empty);
+        var index = repo.Run("ls-files", "--stage").StandardOutput;
+
+        await Assert.ThrowsAsync<GitException>(
+            () => operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: true));
+
+        Assert.Equal(index, repo.Run("ls-files", "--stage").StandardOutput);
+        Assert.Equal("my change\n", Read(repo, "app.cfg"));
+    }
+
+    /// <summary>The backup tracks "App.cfg", HEAD tracks "app.cfg". Null on a case-sensitive file system.</summary>
+    private static async Task<string?> CreateCaseRenameAsync(TempRepo repo, RewriteOps operations)
+    {
+        repo.WriteFile("App.cfg", "old\n");
+        repo.Commit("First");
+        if (!File.Exists(Path.Combine(repo.RepoPath, "APP.CFG")))
+        {
+            return null;
+        }
+
+        var backup = await operations.CreateBackupAsync(repo.RepoPath);
+        repo.Run("mv", "-f", "App.cfg", "app.cfg");
+        repo.WriteFile(".gitignore", "*.cfg\n");
+        repo.Commit("Second");
+        return backup.RefName;
+    }
+
     /// <summary>The backup tracks the files. The next commit removes them and ignores some of them.</summary>
     private static async Task<string> CreateBackupWithFilesThatAreIgnoredLaterAsync(
         TempRepo repo,

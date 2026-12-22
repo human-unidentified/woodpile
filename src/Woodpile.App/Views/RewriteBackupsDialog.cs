@@ -40,6 +40,18 @@ public sealed class RewriteBackupsDialog : DialogBase
         listArea.Children.Add(emptyText);
         SetBody(listArea);
 
+        var generation = 0;
+        async Task ReadReasonAsync()
+        {
+            var current = ++generation;
+            var reason = await readOperationReason();
+            // A newer read wins.
+            if (current == generation)
+            {
+                operationReason = reason;
+            }
+        }
+
         Button? restoreButton = null;
         void UpdateRestoreButton()
         {
@@ -59,7 +71,7 @@ public sealed class RewriteBackupsDialog : DialogBase
 
             var selected = backups[list.SelectedIndex];
             // An operation can start or end while this window is open.
-            operationReason = await readOperationReason();
+            await ReadReasonAsync();
             if (DisabledActionRules.RestoreBackupBlockedReason(selected, localBranches, operationReason) is not null)
             {
                 UpdateRestoreButton();
@@ -96,7 +108,7 @@ public sealed class RewriteBackupsDialog : DialogBase
         // The user can finish the operation in another program and come back.
         Activated += async (_, _) =>
         {
-            operationReason = await readOperationReason();
+            await ReadReasonAsync();
             UpdateRestoreButton();
         };
 
