@@ -71,9 +71,6 @@
 - The status bar shows only what needs attention. `Layout`, `Sidebar` and `Theme` moved out of it (they are in the `View` menu), `fsmonitor` and `commit-graph` show only when they are off, `0 to pull` is hidden, and an idle worktree is gray, not yellow.
 - Field hints show an example value instead of repeating the label. Toolbar tooltips explain the action, `conflict(s)` and `file(s)` use the right plural form, and `wt` reads `worktree`.
 - A pressed button is darker than a hovered one, and the commit header in the details pane has no scroll bar next to the `Copy SHA` button.
-- `Merge` and `Pull` show git's message when git refuses to start.
-- `Ours` and `Theirs` ask before replacing edits, handle deleted files, and `Abort` names the operation.
-- Diff shows `+`/`-` markers, rename paths, quoted paths and submodule commits correctly.
 - Contrast, text roles, input tooltips, accessible button names, scroll bars and dialog sizing are improved across the app.
 - A numeric field in Settings shows a focus frame, like a text box, when you reach it with `Tab`.
 
