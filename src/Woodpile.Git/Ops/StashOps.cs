@@ -99,7 +99,7 @@ public sealed class StashOps
         CancellationToken cancellationToken = default)
     {
         await VerifyStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
-        var backup = await BackUpStashAsync(repoPath, stashRef, cancellationToken).ConfigureAwait(false);
+        var backup = await BackUpStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
         try
         {
             await _runner.RunAsync(
@@ -110,9 +110,19 @@ public sealed class StashOps
         }
         catch (GitException) when (backup is not null)
         {
-            await new RewriteOps(_runner)
-                .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
-                .ConfigureAwait(false);
+            // The backup is extra only while the entry still holds the same commit.
+            var current = await _runner.RunAsync(
+                repoPath,
+                ["rev-parse", "--verify", "--quiet", stashRef],
+                new GitOptions { BackgroundRead = true, ThrowOnError = false },
+                cancellationToken: CancellationToken.None).ConfigureAwait(false);
+            if (current.StandardOutput.Trim() == backup.Sha)
+            {
+                await new RewriteOps(_runner)
+                    .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+
             throw;
         }
     }
@@ -120,6 +130,7 @@ public sealed class StashOps
     private async Task<RewriteBackup?> BackUpStashAsync(
         string repoPath,
         string stashRef,
+        string? expectedSha,
         CancellationToken cancellationToken)
     {
         var entry = await _runner.RunAsync(
@@ -128,6 +139,12 @@ public sealed class StashOps
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         var fields = entry.StandardOutput.Trim().Split('\0');
+        // The list can change after VerifyStashAsync, so check the entry that is really read.
+        if (expectedSha is not null && !string.Equals(fields[0], expectedSha, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Stash list changed. Refresh and try again.");
+        }
+
         // Without an entry there is nothing to keep, and git reports the problem itself.
         return entry.ExitCode == 0 && fields.Length == 2
             ? await new RewriteOps(_runner)
