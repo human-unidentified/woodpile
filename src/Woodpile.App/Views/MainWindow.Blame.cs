@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Blame;
 
@@ -37,7 +38,12 @@ public sealed partial class MainWindow
             }
         }
 
-        var menuItem = new MenuItem { Header = header, IsEnabled = target is not null };
+        var menuItem = new MenuItem
+        {
+            Header = header,
+            IsEnabled = target is not null,
+            InputGesture = new KeyGesture(Key.A, Shortcuts.PlatformModifier | KeyModifiers.Shift),
+        };
         if (target is not null)
         {
             menuItem.Click += async (_, _) => await RunUiAsync(() => tab.OpenBlameAsync(target), "Blame");

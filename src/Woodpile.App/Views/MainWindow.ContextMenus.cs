@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -26,6 +27,17 @@ public sealed partial class MainWindow
             }
 
             ApplyPlatformMenuGestures(item.Items);
+        }
+    }
+
+    private void ApplyPlatformTips()
+    {
+        foreach (var control in this.GetLogicalDescendants().OfType<Control>())
+        {
+            if (ToolTip.GetTip(control) is string tip)
+            {
+                ToolTip.SetTip(control, Shortcuts.Format(tip));
+            }
         }
     }
 

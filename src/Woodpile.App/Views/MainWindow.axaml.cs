@@ -103,9 +103,14 @@ public sealed partial class MainWindow : Window
         }
         DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
 
-        ToolTip.SetTip(BranchButton, Shortcuts.Format("Switch branch or create a new one (Ctrl+Shift+B)"));
-        ToolTip.SetTip(StageAllButton, Shortcuts.Format("Stage all unstaged changes (Ctrl+Shift+S)"));
-        ToolTip.SetTip(SidebarPinButton, Shortcuts.Format("Toggle sidebar pin (Ctrl+B)"));
+        ToolTip.SetTip(BranchButton, "Switch branch or create a new one. Shortcut: Ctrl+Shift+B");
+        ToolTip.SetTip(StageAllButton, "Stage all unstaged changes. Shortcut: Ctrl+Shift+S");
+        ToolTip.SetTip(SidebarPinButton, "Toggle sidebar pin. Shortcut: Ctrl+B");
+        if (Shortcuts.IsMacOS)
+        {
+            ApplyPlatformTips();
+        }
+
         WorkspaceGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         MainContentGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         DetailsInnerGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
@@ -571,6 +576,22 @@ public sealed partial class MainWindow : Window
         if (sender is Button { DataContext: RepoTabViewModel tab } && DataContext is MainWindowViewModel viewModel)
         {
             viewModel.CloseTab(tab);
+        }
+    }
+
+    private void OnNextTabMenuClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            SwitchTab(viewModel, 1);
+        }
+    }
+
+    private void OnPreviousTabMenuClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            SwitchTab(viewModel, -1);
         }
     }
 
