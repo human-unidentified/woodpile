@@ -43,7 +43,9 @@ public sealed class RemoteDashNameTests
         var (barePath, ops) = Setup(repo);
         try
         {
+            repo.Run("update-ref", "-d", "refs/remotes/-x/main");
             await ops.FetchWithOptionsAsync(repo.RepoPath, new FetchOptions(AllRemotes: false, RemoteName: Remote));
+            repo.Run("rev-parse", "--verify", "--quiet", "refs/remotes/-x/main");
         }
         finally
         {
@@ -93,6 +95,7 @@ public sealed class RemoteDashNameTests
         {
             repo.Run("push", "--quiet", "--end-of-options", Remote, "main:topic");
             await ops.FastForwardAsync(repo.RepoPath, Remote, "topic", "topic");
+            repo.Run("rev-parse", "--verify", "--quiet", "refs/heads/topic");
         }
         finally
         {

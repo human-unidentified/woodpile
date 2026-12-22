@@ -150,9 +150,6 @@ public sealed class RemoteOps
         {
             arguments.Add("--all");
         }
-        else if (!string.IsNullOrWhiteSpace(options.RemoteName))
-        {
-        }
 
         if (options.Prune)
         {
