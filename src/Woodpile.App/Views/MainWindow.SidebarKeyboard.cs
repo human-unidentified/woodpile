@@ -97,7 +97,12 @@ public sealed partial class MainWindow
                         e.Handled = true;
                         await RenameBranchWithPromptAsync(tab, branch);
                     }
-                    else if (!branch.IsCurrent)
+                    else if (branch.IsCurrent)
+                    {
+                        e.Handled = true;
+                        viewModel.StatusMessage = DisabledActionRules.DeleteBranchBlockedReason(true)!;
+                    }
+                    else
                     {
                         e.Handled = true;
                         await DeleteBranchWithConfirmationAsync(tab, branch);
