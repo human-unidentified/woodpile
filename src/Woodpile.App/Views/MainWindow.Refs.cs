@@ -259,7 +259,7 @@ public sealed partial class MainWindow
             () => ConfirmAndRebaseBranchAsync(tab, currentBranch, remoteBranchName, $"refs/remotes/{remoteBranchName}"),
             isEnabled: tab.BranchName != "detached HEAD");
         var onBranch = tab.BranchName != "detached HEAD";
-        var resetRev = string.IsNullOrEmpty(item.Sha) ? remoteBranchName : item.Sha;
+        var resetRev = string.IsNullOrEmpty(item.Sha) ? $"refs/remotes/{remoteBranchName}" : item.Sha;
         var resetItem = new MenuItem { Header = $"Reset {currentBranch} to this", IsEnabled = onBranch };
         void AddResetAction(string header, ResetMode mode, string detail)
         {
