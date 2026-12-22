@@ -73,6 +73,11 @@ public sealed partial class MainWindow
 
         if (result.HasConflicts)
         {
+            if (!tab.HasOperationBanner)
+            {
+                return;
+            }
+
             await new ErrorDialog(
                 "History rewrite conflict",
                 "The rebase stopped with conflicts. Resolve them and press Continue or Abort in the banner.").ShowDialog(this);
@@ -212,7 +217,8 @@ public sealed partial class MainWindow
             var error = await RunProgressCommandAsync(
                 tab,
                 "Reword commit",
-                (output, token) => tab.RewordCommitAsync(commit.Sha, result.TrimEnd(), GetWoodpileExecutablePath(), output, token));
+                (output, token) => tab.RewordCommitAsync(commit.Sha, result.TrimEnd(), GetWoodpileExecutablePath(), output, token),
+                kind: ProgressKind.Rewrite);
             if (string.IsNullOrEmpty(error))
             {
                 await ShowRewriteUndoAsync(viewModel, tab, "Reword commit");
@@ -260,7 +266,8 @@ public sealed partial class MainWindow
             var error = await RunProgressCommandAsync(
                 tab,
                 "Fixup commit",
-                (output, token) => tab.FixupCommitAsync(commit.Sha, GetWoodpileExecutablePath(), output, token));
+                (output, token) => tab.FixupCommitAsync(commit.Sha, GetWoodpileExecutablePath(), output, token),
+                kind: ProgressKind.Rewrite);
             if (string.IsNullOrEmpty(error))
             {
                 await ShowRewriteUndoAsync(viewModel, tab, "Fixup commit");
@@ -305,7 +312,8 @@ public sealed partial class MainWindow
             var error = await RunProgressCommandAsync(
                 tab,
                 "Drop commit",
-                (output, token) => tab.DropCommitAsync(commit.Sha, GetWoodpileExecutablePath(), output, token));
+                (output, token) => tab.DropCommitAsync(commit.Sha, GetWoodpileExecutablePath(), output, token),
+                kind: ProgressKind.Rewrite);
             if (string.IsNullOrEmpty(error))
             {
                 await ShowRewriteUndoAsync(viewModel, tab, "Drop commit");

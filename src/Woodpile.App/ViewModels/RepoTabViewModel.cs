@@ -347,13 +347,36 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         return LoadHistoryAsync();
     }
 
-    public Task RunMutatingAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default) =>
-        Session.RunMutatingAsync(
-            token => Dispatcher.UIThread.InvokeAsync(async () =>
+    public async Task RunMutatingAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default)
+    {
+        var tracked = Progress.IsRunning && cancellationToken == Progress.Cancellation.Token;
+        if (tracked)
+        {
+            Progress.IsQueued = true;
+        }
+
+        try
+        {
+            await Session.RunMutatingAsync(
+                token => Dispatcher.UIThread.InvokeAsync(async () =>
+                {
+                    if (tracked)
+                    {
+                        Progress.IsQueued = false;
+                    }
+
+                    await action(token);
+                }),
+                cancellationToken);
+        }
+        finally
+        {
+            if (tracked)
             {
-                await action(token);
-            }),
-            cancellationToken);
+                Progress.IsQueued = false;
+            }
+        }
+    }
 
     private async Task<string?> ExecuteAndRefreshAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
     {
@@ -362,7 +385,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
             await RunMutatingAsync(async token =>
             {
                 await action(token);
-                await RefreshInfoAsync(token);
+                await RefreshInfoAsync(CancellationToken.None);
             }, cancellationToken);
             if (_disposed)
             {

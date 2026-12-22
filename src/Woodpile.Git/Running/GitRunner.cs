@@ -185,6 +185,7 @@ public sealed class GitRunner
             Environment = environment,
             StandardInput = options.StandardInput,
             PriorityClass = options.PriorityClass,
+            KillOnCancel = options.KillOnCancel ?? options.BackgroundRead,
         };
     }
 }

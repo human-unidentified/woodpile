@@ -150,7 +150,8 @@ public sealed partial class MainWindow
                 await RunProgressCommandAsync(
                     tab,
                     "Push tag",
-                    (output, token) => tab.PushTagAsync(tagName, remote, output, token));
+                    (output, token) => tab.PushTagAsync(tagName, remote, output, token),
+                    kind: ProgressKind.Network);
             },
             isEnabled: remote is not null);
         AddAction("Copy name", () => CopyTextAsync(tagName));
@@ -339,7 +340,8 @@ public sealed partial class MainWindow
         await RunProgressCommandAsync(
             tab,
             "Rebase",
-            (output, token) => tab.RebaseBranchAsync(targetRef, output, token));
+            (output, token) => tab.RebaseBranchAsync(targetRef, output, token),
+            kind: ProgressKind.Rewrite);
     }
 
     private async void OnRemoteBranchDoubleTapped(object? sender, TappedEventArgs e)
@@ -414,7 +416,8 @@ public sealed partial class MainWindow
         await RunProgressCommandAsync(
             tab,
             "Delete remote branch",
-            (output, token) => tab.DeleteRemoteBranchAsync(remote, shortName, output, token));
+            (output, token) => tab.DeleteRemoteBranchAsync(remote, shortName, output, token),
+            kind: ProgressKind.Network);
     }
 
     private async void OnStashClick(object? sender, RoutedEventArgs e)

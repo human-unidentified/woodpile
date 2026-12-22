@@ -373,7 +373,8 @@ public sealed partial class MainWindow
             Func<Action<string>, CancellationToken, Task<string?>> action,
             bool isEnabled = true,
             string? title = null,
-            KeyGesture? gesture = null)
+            KeyGesture? gesture = null,
+            ProgressKind kind = ProgressKind.Local)
         {
             var item = new MenuItem { Header = header, IsEnabled = isEnabled };
             if (gesture is not null)
@@ -381,7 +382,7 @@ public sealed partial class MainWindow
                 item.InputGesture = gesture;
             }
 
-            item.Click += async (_, _) => await RunUiAsync(() => RunProgressCommandAsync(tab, title ?? header, action), title ?? header);
+            item.Click += async (_, _) => await RunUiAsync(() => RunProgressCommandAsync(tab, title ?? header, action, kind: kind), title ?? header);
             flyout.Items.Add(item);
         }
 
@@ -402,10 +403,11 @@ public sealed partial class MainWindow
         void AddChildCommand(
             MenuItem parent,
             string header,
-            Func<Action<string>, CancellationToken, Task<string?>> action)
+            Func<Action<string>, CancellationToken, Task<string?>> action,
+            ProgressKind kind = ProgressKind.Local)
         {
             var item = new MenuItem { Header = header };
-            item.Click += async (_, _) => await RunUiAsync(() => RunProgressCommandAsync(tab, header, action), header);
+            item.Click += async (_, _) => await RunUiAsync(() => RunProgressCommandAsync(tab, header, action, kind: kind), header);
             parent.Items.Add(item);
         }
 
@@ -438,21 +440,24 @@ public sealed partial class MainWindow
             hasUpstream ? $"Pull {upstream}" : "Pull",
             (output, token) => tab.PullAsync(ResolvePullStrategy(viewModel, tab), output, token),
             isEnabled: branch.IsCurrent && hasUpstream,
-            title: "Pull");
+            title: "Pull",
+            kind: ResolvePullStrategy(viewModel, tab) == PullStrategy.Rebase ? ProgressKind.Rewrite : ProgressKind.Local);
         AddCommand(
             hasUpstream ? $"Fast-forward to {upstream}" : "Fast-forward",
             (output, token) => hasRemoteParts
                 ? tab.FastForwardBranchAsync(remote, remoteBranch, branch.Name, output, token)
                 : Task.FromResult<string?>(null),
             isEnabled: !branch.IsCurrent && hasRemoteParts && branch.Behind > 0 && branch.Ahead == 0,
-            title: "Fast-forward");
+            title: "Fast-forward",
+            kind: ProgressKind.Network);
         AddCommand(
             hasUpstream ? $"Push to {upstream}" : "Push",
             (output, token) => hasRemoteParts
                 ? tab.PushAsync(new PushOptions(remote, branch.Name, remoteBranch, Track: true), output, token)
                 : Task.FromResult<string?>(null),
             isEnabled: hasRemoteParts,
-            title: "Push");
+            title: "Push",
+            kind: ProgressKind.Network);
 
         var pushToItem = AddSubmenu("Push to...", isEnabled: remotes.Count > 0);
         foreach (var remoteItem in remotes)

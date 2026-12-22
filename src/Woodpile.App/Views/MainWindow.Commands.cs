@@ -35,7 +35,7 @@ public sealed partial class MainWindow
             viewModel.FetchOverwriteTags = result.ForceTags;
             viewModel.PersistPreferences();
             var options = new FetchOptions(result.FetchAllRemotes, result.Prune, result.FetchAllTags, result.ForceTags);
-            await RunProgressCommandAsync(tab, "Fetching", (output, token) => tab.FetchAsync(options, output, token));
+            await RunProgressCommandAsync(tab, "Fetching", (output, token) => tab.FetchAsync(options, output, token), kind: ProgressKind.Network);
         }, "Fetch");
     }
 
@@ -127,7 +127,7 @@ public sealed partial class MainWindow
             result.Rebase,
             result.FastForwardOnly);
         var pullDetail = $"{result.Remote}/{result.RemoteBranch} into {tab.BranchName}";
-        await RunProgressCommandAsync(tab, "Pulling", (output, token) => tab.PullAsync(options, output, token), pullDetail);
+        await RunProgressCommandAsync(tab, "Pulling", (output, token) => tab.PullAsync(options, output, token), pullDetail, kind: options.Rebase ? ProgressKind.Rewrite : ProgressKind.Local);
     }
 
     private async void OnPushClick(object? sender, RoutedEventArgs e)
@@ -206,7 +206,7 @@ public sealed partial class MainWindow
                 result.Track,
                 result.PushAllTags,
                 result.ForcePush);
-            await RunProgressCommandAsync(tab, "Pushing", (output, token) => tab.PushAsync(options, output, token));
+            await RunProgressCommandAsync(tab, "Pushing", (output, token) => tab.PushAsync(options, output, token), kind: ProgressKind.Network);
         }, "Push");
     }
 
@@ -235,21 +235,26 @@ public sealed partial class MainWindow
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
-                var operation = tab.AbortOperationName;
-                var confirm = await new ConfirmDialog(
-                    $"Abort {operation}",
-                    $"Abort the {operation}?",
-                    $"Resolved conflicts and staged changes of this {operation} are lost.",
-                    $"Abort {operation}",
-                    dangerous: true).ShowDialog<bool>(this);
-                if (!confirm)
-                {
-                    return;
-                }
-
-                await RunProgressCommandAsync(tab, "Abort", (output, token) => tab.AbortOperationAsync(output, token));
+                await ConfirmAndAbortOperationAsync(tab);
             }
         }, "Abort operation");
+    }
+
+    private async Task ConfirmAndAbortOperationAsync(RepoTabViewModel tab)
+    {
+        var operation = tab.AbortOperationName;
+        var confirm = await new ConfirmDialog(
+            $"Abort {operation}",
+            $"Abort the {operation}?",
+            $"Resolved conflicts and staged changes of this {operation} are lost.",
+            $"Abort {operation}",
+            dangerous: true).ShowDialog<bool>(this);
+        if (!confirm)
+        {
+            return;
+        }
+
+        await RunProgressCommandAsync(tab, "Abort", (output, token) => tab.AbortOperationAsync(output, token));
     }
 
     private async void OnOperationSkipClick(object? sender, RoutedEventArgs e)

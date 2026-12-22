@@ -45,7 +45,7 @@ public sealed class MergeOps
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
 
-        await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: mode == MergeMode.Squash, cancellationToken).ConfigureAwait(false);
+        await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: mode == MergeMode.Squash, CancellationToken.None).ConfigureAwait(false);
         return result;
     }
 
@@ -75,7 +75,7 @@ public sealed class MergeOps
             return;
         }
 
-        var state = await new StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var state = await new StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken: CancellationToken.None).ConfigureAwait(false);
         if (result.ExitCode == 1 && state == RepoState.Rebasing)
         {
             return;

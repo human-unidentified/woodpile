@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Cancel on the progress sheet no longer kills git while it writes files. Fetch and push stop at once. A commit, rebase, reset or stash finishes first, and the next steps do not start. Before, Cancel could leave `.git/index.lock` or a half-done rebase. Esc asks the same question.
+
 ## [0.1.4] - 2026-12-22
 
 The conflict banner is redesigned. It names the branches, counts the conflicts left and has actions for each file.

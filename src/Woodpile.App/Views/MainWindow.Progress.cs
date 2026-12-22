@@ -16,7 +16,8 @@ public sealed partial class MainWindow
         string title,
         Func<Action<string>, CancellationToken, Task<string?>> action,
         string? detail = null,
-        bool closeOnSuccess = false)
+        bool closeOnSuccess = false,
+        ProgressKind kind = ProgressKind.Local)
     {
         var progress = tab.Progress;
         if (progress.IsRunning)
@@ -26,15 +27,19 @@ public sealed partial class MainWindow
 
         var viewModel = DataContext as MainWindowViewModel;
         progress.ShowOutput = viewModel?.ShowFullOutput ?? false;
-        progress.Begin(title, detail ?? string.Empty);
+        progress.Begin(title, detail ?? string.Empty, kind);
         string? error = null;
+        var cancelled = false;
         try
         {
             error = await action(progress.Append, progress.Cancellation.Token);
         }
         catch (OperationCanceledException)
         {
-            error = "Operation cancelled.";
+            cancelled = true;
+            error = progress.StopRequested && kind != ProgressKind.Network
+                ? ProgressStopText.StoppedMessage
+                : "Operation cancelled.";
         }
         catch (GitException exception)
         {
@@ -47,19 +52,76 @@ public sealed partial class MainWindow
         }
         finally
         {
+            if (progress.StopRequested && error is null)
+            {
+                progress.Append("Stop requested. Git finished the current command.\n");
+            }
+
             progress.Complete(error);
             if (!string.IsNullOrEmpty(error))
             {
-                progress.Title = FailedProgressTitle(title);
+                progress.Title = cancelled ? CancelledProgressTitle(title) : FailedProgressTitle(title);
             }
         }
 
-        if (string.IsNullOrEmpty(error) && (!progress.ShowOutput || closeOnSuccess))
+        if (string.IsNullOrEmpty(error) && !progress.StopRequested && (!progress.ShowOutput || closeOnSuccess))
         {
             progress.Dismiss();
         }
 
+        if (progress.StopRequested && kind != ProgressKind.Network)
+        {
+            await OfferRecoveryAfterStopAsync(tab, kind);
+        }
+
         return error;
+    }
+
+    private async Task OfferRecoveryAfterStopAsync(RepoTabViewModel tab, ProgressKind kind)
+    {
+        if (tab.HasOperationBanner)
+        {
+            await ConfirmAndAbortOperationAsync(tab);
+        }
+        else if (kind == ProgressKind.Rewrite && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.StatusMessage = "Git finished. To undo, restore the backup in History edits.";
+        }
+    }
+
+    private async Task RequestProgressStopAsync(RepoTabViewModel tab)
+    {
+        var progress = tab.Progress;
+        if (!progress.IsRunning || progress.IsStopping)
+        {
+            return;
+        }
+
+        if (progress.IsQueued)
+        {
+            progress.Cancel();
+            return;
+        }
+
+        var prompt = ProgressStopText.ForStop(progress.Kind, progress.Title, progress.HasStep);
+        var confirm = await new ConfirmDialog(
+            prompt.Title,
+            prompt.Question,
+            prompt.Detail,
+            prompt.ConfirmText,
+            dangerous: false).ShowDialog<bool>(this);
+        if (confirm && progress.IsRunning)
+        {
+            progress.RequestStop();
+        }
+    }
+
+    private static string CancelledProgressTitle(string title)
+    {
+        var failed = FailedProgressTitle(title);
+        return failed.EndsWith(" failed", StringComparison.Ordinal)
+            ? failed[..^" failed".Length] + " cancelled"
+            : failed;
     }
 
     private static string FailedProgressTitle(string title) => title switch
@@ -166,12 +228,15 @@ public sealed partial class MainWindow
         }, "Copy output");
     }
 
-    private void OnProgressCancelClick(object? sender, RoutedEventArgs e)
+    private async void OnProgressCancelClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        await RunUiAsync(async () =>
         {
-            tab.Progress.Cancel();
-        }
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+            {
+                await RequestProgressStopAsync(tab);
+            }
+        }, "Stop operation");
     }
 
     private void OnProgressCloseClick(object? sender, RoutedEventArgs e)

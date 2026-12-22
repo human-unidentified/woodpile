@@ -2645,6 +2645,9 @@
                                         Content="Cancel"
                                         Classes="outline"
                                         IsVisible="{Binding ActiveTab.Progress.IsRunning}"
+                                        IsEnabled="{Binding !ActiveTab.Progress.IsStopping}"
+                                        ToolTip.Tip="{Binding ActiveTab.Progress.CancelToolTip}"
+                                        ToolTip.ShowOnDisabled="True"
                                         Click="OnProgressCancelClick" />
                                 <Button Content="Copy output"
                                         Classes="outline"

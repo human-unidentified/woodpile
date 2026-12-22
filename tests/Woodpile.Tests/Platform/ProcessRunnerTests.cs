@@ -18,6 +18,61 @@ public sealed class ProcessRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_KillOnCancelFalse_CancelAfterStart_ReturnsRealResult()
+    {
+        var git = (await new GitLocator().LocateAsync()).ExecutablePath;
+        var request = new ProcessRequest(git, ["-c", "alias.wait=!sleep 2; echo done; exit 3", "wait"], Path.GetTempPath())
+        {
+            KillOnCancel = false,
+        };
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+
+        var result = await new ProcessRunner().RunAsync(request, cancellationToken: cancellation.Token);
+
+        Assert.Equal(3, result.ExitCode);
+        Assert.Contains("done", result.StandardOutput);
+    }
+
+    [Fact]
+    public async Task RunAsync_KillOnCancelFalse_CancelledBeforeStart_DoesNotStart()
+    {
+        var git = (await new GitLocator().LocateAsync()).ExecutablePath;
+        var folder = Directory.CreateTempSubdirectory("woodpile-killoncancel-").FullName;
+        try
+        {
+            var request = new ProcessRequest(git, ["-c", "alias.mark=!echo x > marker.txt", "mark"], folder)
+            {
+                KillOnCancel = false,
+            };
+            using var cancellation = new CancellationTokenSource();
+            await cancellation.CancelAsync();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => new ProcessRunner().RunAsync(request, cancellationToken: cancellation.Token));
+
+            Assert.False(File.Exists(Path.Combine(folder, "marker.txt")));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task RunAsync_KillOnCancelTrue_CancelAfterStart_Throws()
+    {
+        var git = (await new GitLocator().LocateAsync()).ExecutablePath;
+        var request = new ProcessRequest(git, ["-c", "alias.wait=!sleep 5", "wait"], Path.GetTempPath());
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => new ProcessRunner().RunAsync(request, cancellationToken: cancellation.Token));
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(4));
+    }
+
+    [Fact]
     public async Task StreamAsync_SplitsOutputAndReportsExit()
     {
         var request = await CreateRequestAsync("--version");
