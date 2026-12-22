@@ -848,7 +848,7 @@ public sealed class DiffViewControl : Decorator
             }
 
             Focus();
-            var side = _mode == DiffViewMode.SideBySide && point.X >= Math.Floor(Bounds.Width / 2.0) ? 1 : 0;
+            var side = _mode == DiffViewMode.SideBySide ? DiffTextSelection.SideAt(point.X, Bounds.Width) : 0;
             if (_textSelection.HasAnchor && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
             {
                 _textSelection.Extend(PositionAt(row, point.X, _textSelection.Side));
@@ -887,12 +887,7 @@ public sealed class DiffViewControl : Decorator
         private DiffTextPosition PositionAt(int row, double x, int side)
         {
             var text = TextAt(row, side) ?? string.Empty;
-            var column = DiffTextSelection.ColumnAt(
-                x,
-                TextOrigin(row, side),
-                CharWidth,
-                DiffTextSelection.DisplayColumn(text, text.Length));
-            return new DiffTextPosition(row, DiffTextSelection.ColumnToIndex(text, column));
+            return new DiffTextPosition(row, DiffTextSelection.IndexAt(text, x, TextOrigin(row, side), CharWidth));
         }
 
         private bool IsFullWidthRow(int row) =>
