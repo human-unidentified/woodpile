@@ -1,5 +1,7 @@
 using Woodpile.Git.Ops;
 using Woodpile.Git.Parsing;
+using Woodpile.Git.Running;
+using Woodpile.Platform.Logging;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Ops;
@@ -25,6 +27,75 @@ public sealed class IndexOpsTests
         var unstagedStatus = await parser.ReadStatusAsync(repo.RepoPath);
         Assert.DoesNotContain(unstagedStatus.Changes, c => c.IsStaged);
         Assert.Contains(unstagedStatus.Changes, c => c.Path == "file.txt" && !c.IsStaged);
+    }
+
+    [Fact]
+    public async Task UnstageAllAsync_HeadTreeObjectCorrupt_ThrowsAndKeepsIndex()
+    {
+        using var repo = new TempRepo();
+        await StageWithCorruptHeadTreeAsync(repo);
+        var log = new MemoryCommandLog();
+        var index = new IndexOps(new GitRunner(repo.Runner.ExecutablePath, log));
+
+        await Assert.ThrowsAsync<GitException>(() => index.UnstageAllAsync(repo.RepoPath));
+
+        Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("rm"));
+        Assert.Equal("file.txt", repo.Run("ls-files").StandardOutput.Trim());
+    }
+
+    [Fact]
+    public async Task UnstageAsync_HeadTreeObjectCorrupt_ThrowsAndKeepsIndex()
+    {
+        using var repo = new TempRepo();
+        await StageWithCorruptHeadTreeAsync(repo);
+        var log = new MemoryCommandLog();
+        var index = new IndexOps(new GitRunner(repo.Runner.ExecutablePath, log));
+
+        await Assert.ThrowsAsync<GitException>(() => index.UnstageAsync(repo.RepoPath, ["file.txt"]));
+
+        Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("rm"));
+        Assert.Equal("file.txt", repo.Run("ls-files").StandardOutput.Trim());
+    }
+
+    [Fact]
+    public async Task UnstageAllAsync_UnbornHead_RemovesFilesFromIndex()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        var index = new IndexOps(repo.Runner);
+        await index.StageAsync(repo.RepoPath, ["file.txt"]);
+
+        await index.UnstageAllAsync(repo.RepoPath);
+
+        Assert.Equal(string.Empty, repo.Run("ls-files").StandardOutput.Trim());
+    }
+
+    [Fact]
+    public async Task UnstageAsync_UnbornHead_RemovesFileFromIndex()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.WriteFile("other.txt", "other");
+        var index = new IndexOps(repo.Runner);
+        await index.StageAsync(repo.RepoPath, ["file.txt", "other.txt"]);
+
+        await index.UnstageAsync(repo.RepoPath, ["file.txt"]);
+
+        Assert.Equal("other.txt", repo.Run("ls-files").StandardOutput.Trim());
+    }
+
+    // Git's own "rm --cached" also fails here, so the test checks that the fallback is not tried.
+    private static async Task StageWithCorruptHeadTreeAsync(TempRepo repo)
+    {
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "staged");
+        var index = new IndexOps(repo.Runner);
+        await index.StageAsync(repo.RepoPath, ["file.txt"]);
+        var treeSha = repo.Run("rev-parse", "HEAD^{tree}").StandardOutput.Trim();
+        var treeObject = Path.Combine(repo.RepoPath, ".git", "objects", treeSha[..2], treeSha[2..]);
+        File.SetAttributes(treeObject, FileAttributes.Normal);
+        File.WriteAllText(treeObject, "not a git object");
     }
 
     [Fact]
