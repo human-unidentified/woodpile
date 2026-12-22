@@ -36,28 +36,31 @@ public sealed class SidebarFolderState
 
     public bool Set(string key, bool expanded)
     {
-        if (DefaultExpanded(key) is not { } byDefault || IsExpanded(key) == expanded)
+        if (!Change(key, expanded))
         {
             return false;
         }
 
-        if (_expanded.Remove(key))
+        if (_order.Count > MaxKeys)
         {
-            _order.Remove(key);
-        }
-
-        if (expanded != byDefault)
-        {
-            _expanded.Add(key, expanded);
-            _order.Add(key);
-            if (_order.Count > MaxKeys)
-            {
-                _expanded.Remove(_order[0]);
-                _order.RemoveAt(0);
-            }
+            _expanded.Remove(_order[0]);
+            _order.RemoveAt(0);
         }
 
         return true;
+    }
+
+    // No limit here: a dropped key would close a folder right after "Expand all". ToSettings applies the limit.
+    public bool SetAll(IEnumerable<string> keys, bool expanded)
+    {
+        var changed = false;
+        // The deepest first, so the limit drops inner folders before their parents.
+        foreach (var key in keys.OrderByDescending(key => key.Count(c => c == '/')))
+        {
+            changed |= Change(key, expanded);
+        }
+
+        return changed;
     }
 
     public bool ExpandFoldersOf(string name, RefTreeSection section)
@@ -82,11 +85,36 @@ public sealed class SidebarFolderState
 
     public SidebarFolderState Clone() => new(this);
 
-    public Settings.SidebarFolderSettings ToSettings() => new()
+    public Settings.SidebarFolderSettings ToSettings()
     {
-        Expanded = _order.Where(key => _expanded[key]).ToList(),
-        Collapsed = _order.Where(key => !_expanded[key]).ToList(),
-    };
+        var newest = _order.TakeLast(MaxKeys).ToList();
+        return new()
+        {
+            Expanded = newest.Where(key => _expanded[key]).ToList(),
+            Collapsed = newest.Where(key => !_expanded[key]).ToList(),
+        };
+    }
+
+    private bool Change(string key, bool expanded)
+    {
+        if (DefaultExpanded(key) is not { } byDefault || IsExpanded(key) == expanded)
+        {
+            return false;
+        }
+
+        if (_expanded.Remove(key))
+        {
+            _order.Remove(key);
+        }
+
+        if (expanded != byDefault)
+        {
+            _expanded.Add(key, expanded);
+            _order.Add(key);
+        }
+
+        return true;
+    }
 
     private static bool? DefaultExpanded(string key)
     {

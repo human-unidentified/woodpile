@@ -70,6 +70,12 @@ public sealed partial class MainWindow
                             showAtPointer: false);
                     }
                 }
+                else if (menuRow is ListBoxItem { DataContext: SidebarFolderRow menuFolder } menuItem
+                    && FindOwningRefList(menuItem) is { } menuList)
+                {
+                    e.Handled = true;
+                    ShowSidebarFolderMenu(menuRow, tab, menuList, menuFolder, showAtPointer: false);
+                }
                 else if (menuRow.DataContext is StashEntry menuStash && menuRow is Button stashButton)
                 {
                     e.Handled = true;

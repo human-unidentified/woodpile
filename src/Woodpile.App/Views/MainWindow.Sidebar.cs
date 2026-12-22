@@ -266,6 +266,59 @@ public sealed partial class MainWindow
         ToggleSidebarFolder(tab, list, folder);
     }
 
+    private void OnSidebarFolderContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Control { DataContext: SidebarFolderRow folder } control
+            || DataContext is not MainWindowViewModel { ActiveTab: { } tab }
+            || FindVisualAncestor<ListBoxItem>(control) is not { } row
+            || FindVisualAncestor<ListBox>(row) is not { } list)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        CancelPendingBranchClick();
+        SelectAndFocusListRow(row, NavigationMethod.Pointer);
+        ShowSidebarFolderMenu(row, tab, list, folder, showAtPointer: true);
+    }
+
+    private void ShowSidebarFolderMenu(
+        Control anchor,
+        RepoTabViewModel tab,
+        ListBox list,
+        SidebarFolderRow folder,
+        bool showAtPointer)
+    {
+        var (allExpanded, allCollapsed) = tab.SidebarFolderExpansion(folder);
+        var flyout = new MenuFlyout();
+
+        void Add(string header, bool expand, string? blockedReason)
+        {
+            var item = new MenuItem { Header = header, IsEnabled = blockedReason is null };
+            SetDisabledHint(item, blockedReason);
+            item.Click += (_, _) => SetSidebarFolderTree(tab, list, folder, expand);
+            flyout.Items.Add(item);
+        }
+
+        Add("Expand all", true, DisabledActionRules.ExpandAllBlockedReason(allExpanded));
+        Add("Collapse all", false, DisabledActionRules.CollapseAllBlockedReason(allCollapsed));
+        flyout.ShowAt(anchor, showAtPointer);
+    }
+
+    private void SetSidebarFolderTree(RepoTabViewModel tab, ListBox list, SidebarFolderRow folder, bool expand)
+    {
+        tab.SetSidebarFolderTree(folder, expand);
+        if (list.ItemsSource is not TreeRowsSource<ITreeRow> rows || rows.IndexOfKey(folder.Key) is not (var index and >= 0))
+        {
+            return;
+        }
+
+        // The selected row can be gone with the old rows, so the folder takes the selection and the focus.
+        list.SelectedIndex = index;
+        list.UpdateLayout();
+        list.ContainerFromIndex(index)?.Focus(NavigationMethod.Directional);
+    }
+
     private void OnSidebarRefContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (IsWithin(sender as Control, RemoteBranchesList))
