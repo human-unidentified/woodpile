@@ -535,13 +535,13 @@
                     <Button Classes="flat status"
                             Content="{Binding ActiveTab.FsmonitorStatus}"
                             IsVisible="{Binding ActiveTab.HasFsmonitorStatus}"
-                            ToolTip.Tip="Git does not use the file system monitor in this repository. Select to change it."
-                            Click="OnStatusRepositorySettingsClick" />
+                            ToolTip.Tip="Git status can be faster with the file system monitor."
+                            Click="OnFsmonitorStatusClick" />
                     <Button Classes="flat status"
                             Content="{Binding ActiveTab.CommitGraphStatus}"
                             IsVisible="{Binding ActiveTab.HasCommitGraphStatus}"
-                            ToolTip.Tip="{Binding ActiveTab.CommitGraphStatusTip}"
-                            Click="OnStatusRepositorySettingsClick" />
+                            ToolTip.Tip="File history and blame can be faster in this repository."
+                            Click="OnCommitGraphStatusClick" />
                     <Button Classes="flat status"
                             Content="{Binding CommandLogButtonText}"
                             Click="OnToggleCommandLogClick" />

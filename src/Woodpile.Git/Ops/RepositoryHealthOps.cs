@@ -6,6 +6,11 @@ namespace Woodpile.Git.Ops;
 
 public sealed class RepositoryHealthOps
 {
+    private static readonly string[] EnableUntrackedCache = ["config", "core.untrackedCache", "true"];
+    private static readonly string[] WriteCommitGraph = ["commit-graph", "write", "--reachable", "--changed-paths"];
+    private static readonly string[] WriteCommitGraphOnFetch = ["config", "fetch.writeCommitGraph", "true"];
+    private static readonly string[] EnableFsmonitor = ["config", "core.fsmonitor", "true"];
+
     private readonly GitRunner _runner;
 
     public RepositoryHealthOps(GitRunner runner)
@@ -15,6 +20,24 @@ public sealed class RepositoryHealthOps
 
     public static bool ShouldKeepFsmonitor(long statusBeforeMs, long statusAfterMs) =>
         statusAfterMs <= statusBeforeMs;
+
+    /// <summary>The commands that <see cref="OptimizeAsync"/> runs to change a repository in this state.</summary>
+    public static IReadOnlyList<string> PlannedCommands(RepositoryHealth health, bool allowFsmonitor)
+    {
+        var commands = new List<string[]> { EnableUntrackedCache };
+        if (!health.HasChangedPathFilters)
+        {
+            commands.Add(WriteCommitGraph);
+        }
+
+        commands.Add(WriteCommitGraphOnFetch);
+        if (allowFsmonitor && !health.FsmonitorEnabled)
+        {
+            commands.Add(EnableFsmonitor);
+        }
+
+        return commands.Select(arguments => $"git {string.Join(' ', arguments)}").ToList();
+    }
 
     public async Task<RepositoryHealth> ReadAsync(
         string repoPath,
@@ -39,7 +62,7 @@ public sealed class RepositoryHealthOps
         onOutput?.Invoke("Enabling untracked cache...\n");
         await _runner.RunAsync(
             repoPath,
-            ["config", "core.untrackedCache", "true"],
+            EnableUntrackedCache,
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
 
@@ -49,14 +72,14 @@ public sealed class RepositoryHealthOps
             onOutput?.Invoke("Writing commit-graph...\n");
             await _runner.RunAsync(
                 repoPath,
-                ["commit-graph", "write", "--reachable", "--changed-paths"],
+                WriteCommitGraph,
                 cancellationToken: cancellationToken,
                 onOutput: onOutput).ConfigureAwait(false);
         }
 
         await _runner.RunAsync(
             repoPath,
-            ["config", "fetch.writeCommitGraph", "true"],
+            WriteCommitGraphOnFetch,
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
 
@@ -74,7 +97,7 @@ public sealed class RepositoryHealthOps
             onOutput?.Invoke($"Enabling fsmonitor (status before: {fsmonitorBeforeMs} ms)...\n");
             await _runner.RunAsync(
                 repoPath,
-                ["config", "core.fsmonitor", "true"],
+                EnableFsmonitor,
                 cancellationToken: cancellationToken,
                 onOutput: onOutput).ConfigureAwait(false);
             try
