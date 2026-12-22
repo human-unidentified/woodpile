@@ -67,6 +67,7 @@ public sealed partial class MainWindow
 
             app.Resources["HistoryRowHeight"] = Math.Round(HistoryRowBaseHeight * scale, 2);
             app.Resources["HistoryRowCompactHeight"] = Math.Round(HistoryRowCompactBaseHeight * scale, 2);
+            UpdateCommitHeaderHeight();
             if (app is App woodpileApp)
             {
                 woodpileApp.NotifyFontSettingsChanged();
