@@ -41,8 +41,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private Task? _pathIndexTask;
     private bool _pathIndexBuildRequested;
     private bool _pathIndexDisposed;
-    private readonly List<BranchItem> _allBranches = [];
-    private readonly List<(string Name, string Sha)> _allRemoteRefs = [];
+    private readonly List<BranchItem> _allBranches = [];    private readonly List<(string Name, string Sha)> _allRemoteRefs = [];
     private readonly List<(string Name, string Sha)> _allTags = [];
     private readonly HashSet<string> _collapsedBranchGroups = new(StringComparer.Ordinal);
     private readonly HashSet<string> _collapsedRemoteGroups = new(StringComparer.Ordinal);
@@ -233,6 +232,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     public event Action? RefsChanged;
 
     public event Action? Closed;
+
+    public IEnumerable<string> LocalBranchNames => _allBranches.Select(branch => branch.Name);
 
     public string BrowserReference => _lastStatus?.Branch is { Length: > 0 } branch ? branch : "HEAD";
 
