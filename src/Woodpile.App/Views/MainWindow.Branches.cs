@@ -90,8 +90,7 @@ public sealed partial class MainWindow
         MainWindowViewModel viewModel,
         RepoTabViewModel tab,
         string remote,
-        string sourceBranch,
-        IReadOnlyList<RefInfo> refs)
+        string sourceBranch)
     {
         try
         {
@@ -103,7 +102,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var baseBranch = ResolveBaseBranchName(viewModel, tab, refs);
+            var baseBranch = ResolveBaseBranchName(viewModel, tab);
             var url = RemoteOps.ToPullRequestUrl(webUrl, sourceBranch, baseBranch);
             await RunShellActionAsync("Create pull request", () => _platformShell.OpenUrl(url));
         }
@@ -131,10 +130,11 @@ public sealed partial class MainWindow
 
     private static string ResolveBaseBranchName(
         MainWindowViewModel viewModel,
-        RepoTabViewModel tab,
-        IReadOnlyList<RefInfo> refs)
+        RepoTabViewModel tab)
     {
-        return PullRequestBranchRule.ResolveBaseBranch(viewModel.GetRepositoryBaseBranch(tab.RepoPath), refs);
+        return PullRequestBranchRule.ResolveBaseBranch(
+            viewModel.GetRepositoryBaseBranch(tab.RepoPath),
+            tab.LocalBranchNames);
     }
 
     private static bool TrySplitUpstream(string upstream, out string remote, out string remoteBranch)

@@ -513,10 +513,10 @@ public sealed partial class MainWindow
 
         var prIsBaseBranch = PullRequestBranchRule.IsBaseBranch(
             branch.Name,
-            ResolveBaseBranchName(viewModel, tab, refs));
+            ResolveBaseBranchName(viewModel, tab));
         AddAction(
             "Create pull request...",
-            () => CreatePullRequestAsync(viewModel, tab, remote, branch.Name, refs),
+            () => CreatePullRequestAsync(viewModel, tab, remote, branch.Name),
             isEnabled: hasRemoteParts && !prIsBaseBranch);
         if (prIsBaseBranch && flyout.Items[^1] is MenuItem prItem)
         {

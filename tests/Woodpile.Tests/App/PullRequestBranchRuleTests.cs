@@ -1,5 +1,4 @@
 using Woodpile.App.ViewModels;
-using Woodpile.Git.Model;
 
 namespace Woodpile.Tests.App;
 
@@ -31,13 +30,7 @@ public sealed class PullRequestBranchRuleTests
     [Fact]
     public void ResolveBaseBranch_PicksDevelopBeforeMain()
     {
-        RefInfo[] refs =
-        [
-            new("main", RefKind.LocalBranch, "a"),
-            new("develop", RefKind.LocalBranch, "b"),
-        ];
-
-        Assert.Equal("develop", PullRequestBranchRule.ResolveBaseBranch(null, refs));
+        Assert.Equal("develop", PullRequestBranchRule.ResolveBaseBranch(null, ["main", "develop"]));
     }
 
     [Fact]

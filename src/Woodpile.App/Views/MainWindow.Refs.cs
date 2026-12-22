@@ -276,21 +276,12 @@ public sealed partial class MainWindow
         flyout.Items.Add(resetItem);
         var prIsBaseBranch = false;
         var prBranchName = string.Empty;
-        IReadOnlyList<RefInfo> prRefs = [];
         if (DataContext is MainWindowViewModel baseViewModel
             && TrySplitUpstream(remoteBranchName, out _, out prBranchName))
         {
-            try
-            {
-                prRefs = await tab.Session.ReadRefsAsync();
-            }
-            catch (GitException)
-            {
-            }
-
             prIsBaseBranch = PullRequestBranchRule.IsBaseBranch(
                 prBranchName,
-                ResolveBaseBranchName(baseViewModel, tab, prRefs));
+                ResolveBaseBranchName(baseViewModel, tab));
         }
 
         AddAction(
@@ -303,7 +294,7 @@ public sealed partial class MainWindow
                     return;
                 }
 
-                await CreatePullRequestAsync(prViewModel, tab, prRemote, prBranch, prRefs);
+                await CreatePullRequestAsync(prViewModel, tab, prRemote, prBranch);
             },
             isEnabled: !prIsBaseBranch);
         if (prIsBaseBranch && flyout.Items[^1] is MenuItem prItem)
