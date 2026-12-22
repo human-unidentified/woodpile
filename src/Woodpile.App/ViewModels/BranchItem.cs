@@ -43,4 +43,6 @@ public sealed record BranchItem(
             return string.Join(", ", parts);
         }
     }
+
+    public override string ToString() => Name;
 }

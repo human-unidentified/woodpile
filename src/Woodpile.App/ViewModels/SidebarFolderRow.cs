@@ -35,17 +35,23 @@ public sealed class SidebarFolderRow : INotifyPropertyChanged, ITreeRow
             if (Set(ref _isExpanded, value, nameof(IsExpanded)))
             {
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ToggleText)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ToggleName)));
             }
         }
     }
 
     public string ToggleText => IsExpanded ? "Collapse" : "Expand";
 
+    public string ToggleName => $"{ToggleText} {Label}";
+
     public bool ContainsCurrent
     {
         get => _containsCurrent;
         set => Set(ref _containsCurrent, value, nameof(ContainsCurrent));
     }
+
+    // Screen readers take the row name from ToString.
+    public override string ToString() => Label;
 
     private bool Set(ref bool field, bool value, string name)
     {

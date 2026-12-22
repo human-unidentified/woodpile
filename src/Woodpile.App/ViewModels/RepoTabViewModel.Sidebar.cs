@@ -468,18 +468,19 @@ public partial class RepoTabViewModel
             return false;
         }
 
+        var opened = false;
         foreach (var key in RefTreeBuilder.FolderKeysOf(current, RefTreeSection.Heads))
         {
-            _collapsedWhileFiltering.Remove(key);
+            opened |= _collapsedWhileFiltering.Remove(key);
         }
 
-        if (!FolderState.ExpandFoldersOf(current, RefTreeSection.Heads))
+        if (FolderState.ExpandFoldersOf(current, RefTreeSection.Heads))
         {
-            return false;
+            SaveFolderState();
+            opened = true;
         }
 
-        SaveFolderState();
-        return true;
+        return opened;
     }
 
     // Only call this after the refs are loaded: before that, every saved folder looks unknown.
