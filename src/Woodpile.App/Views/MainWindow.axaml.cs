@@ -30,11 +30,6 @@ public sealed partial class MainWindow : Window
     private const double CommandLogMinHeight = 230;
     private const double CommandLogFloorHeight = 96;
     private const double CommandLogMaxHeightRatio = 0.4;
-    // One sidebar list row (Button.it) is 28 px high; keep at least four rows visible and show short lists whole.
-    private const double SidebarListRowHeight = 28;
-    private const int SidebarListMinRows = 4;
-    private const int SidebarListFullRows = 8;
-    private const double SidebarWorktreesMaxHeightRatio = 0.4;
     private const double ListHeightRatio = 0.4;
     private const double RecentListMinMaxHeight = 180;
     private const double ProgressLogMinHeight = 110;
@@ -138,8 +133,6 @@ public sealed partial class MainWindow : Window
         Opened += OnWindowOpened;
         Closing += OnWindowClosing;
         SidebarScrollViewer.LayoutUpdated += (_, _) => TryRestoreSidebarScroll();
-        SidebarScrollViewer.SizeChanged += (_, _) => UpdateSidebarLayout();
-        SidebarContentGrid.LayoutUpdated += (_, _) => UpdateSidebarLayout();
         PositionChanged += (_, _) => Dispatcher.UIThread.Post(() =>
         {
             if (_placementInitialized && WindowState == WindowState.Normal)
@@ -205,12 +198,6 @@ public sealed partial class MainWindow : Window
         {
             ApplyCommandLogRow(logViewModel.IsCommandLogVisible);
         }
-        else if (e.PropertyName is nameof(MainWindowViewModel.SidebarBranchesExpanded)
-            or nameof(MainWindowViewModel.SidebarRemotesExpanded)
-            or nameof(MainWindowViewModel.SidebarTagsExpanded))
-        {
-            UpdateSidebarLayout();
-        }
     }
 
     private void UpdateWindowTitle(MainWindowViewModel viewModel)
@@ -255,17 +242,7 @@ public sealed partial class MainWindow : Window
 
     private void OnActiveTabSidebarFilterApplied()
     {
-        Dispatcher.UIThread.Post(() =>
-        {
-            foreach (var list in new[] { LocalBranchesList, RemoteBranchesList, TagsList })
-            {
-                var scrollViewer = list.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
-                if (scrollViewer is not null && scrollViewer.Offset.Y != 0)
-                {
-                    scrollViewer.Offset = new Vector(scrollViewer.Offset.X, 0);
-                }
-            }
-        });
+        Dispatcher.UIThread.Post(() => SidebarScrollViewer.Offset = new Vector(0, 0));
     }
 
     private void RestoreChangeSelection(RepoTabViewModel tab)
@@ -469,7 +446,6 @@ public sealed partial class MainWindow : Window
         ApplyHistoryColumnWidths(viewModel);
         ApplyGraphColumnWidth(viewModel.ActiveTab);
         ApplyWindowPlacement(viewModel);
-        UpdateSidebarLayout();
         _pendingSidebarScrollOffset = Math.Max(0, viewModel.SidebarScrollOffset);
         _restoreSidebarScroll = _pendingSidebarScrollOffset > 0;
         _settingsApplied = true;

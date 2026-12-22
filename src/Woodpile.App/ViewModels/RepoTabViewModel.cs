@@ -46,6 +46,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private readonly HashSet<string> _collapsedBranchGroups = new(StringComparer.Ordinal);
     private readonly HashSet<string> _collapsedRemoteGroups = new(StringComparer.Ordinal);
     private readonly HashSet<string> _collapsedTagGroups = new(StringComparer.Ordinal);
+    private string _appliedFilter = string.Empty;
 
     [ObservableProperty]
     private string _sidebarFilter = string.Empty;
