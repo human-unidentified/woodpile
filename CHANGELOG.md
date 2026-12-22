@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Fixed
+- Choosing a recent commit message asks `Replace the current message?` when the message box has a different text.
+- `Unstage selected lines` and `Unstage hunk` on a renamed file keep the rename. Before, they moved the file back to the old path in the index.
+- Staging, unstaging or discarding selected lines in several hunks runs one `git apply`. If one hunk fails, nothing changes.
 - `Discard selected lines` and `Stage selected lines` no longer use lines that you selected before you changed the tab, file or diff.
 - The `Create` and `Checkout` buttons in the branch, tag and checkout dialogs no longer blink while you type or hold a key.
 - `Pull into current` in the remote branch menu is disabled on a detached HEAD. Fetch, push and delete of a remote branch work when the remote name starts with `-`. Pull shows an error when the remote name starts with `-`.
@@ -69,9 +72,6 @@
 - The status bar shows only what needs attention. `Layout`, `Sidebar` and `Theme` moved out of it (they are in the `View` menu), `fsmonitor` and `commit-graph` show only when they are off, `0 to pull` is hidden, and an idle worktree is gray, not yellow.
 - Field hints show an example value instead of repeating the label. Toolbar tooltips explain the action, `conflict(s)` and `file(s)` use the right plural form, and `wt` reads `worktree`.
 - A pressed button is darker than a hovered one, and the commit header in the details pane has no scroll bar next to the `Copy SHA` button.
-- `Merge` and `Pull` show git's message when git refuses to start.
-- `Ours` and `Theirs` ask before replacing edits, handle deleted files, and `Abort` names the operation.
-- Diff shows `+`/`-` markers, rename paths, quoted paths and submodule commits correctly.
 - Contrast, text roles, input tooltips, accessible button names, scroll bars and dialog sizing are improved across the app.
 - A numeric field in Settings shows a focus frame, like a text box, when you reach it with `Tab`.
 

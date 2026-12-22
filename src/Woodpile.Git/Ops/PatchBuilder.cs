@@ -10,91 +10,39 @@ public static class PatchBuilder
         DiffFile file,
         int hunkIndex,
         IReadOnlySet<int> selectedLineIndexes,
+        bool reverse = false) =>
+        Build(file, [(hunkIndex, selectedLineIndexes)], reverse);
+
+    public static string Build(
+        DiffFile file,
+        IReadOnlyList<(int HunkIndex, IReadOnlySet<int> LineIndexes)> groups,
         bool reverse = false)
     {
-        if (hunkIndex < 0 || hunkIndex >= file.Hunks.Count)
+        if (groups.Count == 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(hunkIndex));
+            throw new ArgumentException("Select at least one hunk.", nameof(groups));
         }
 
-        var hunk = file.Hunks[hunkIndex];
-        ParseStarts(hunk.Header, out var oldStart, out var newStart);
-
-        var body = new StringBuilder();
-        var oldCount = 0;
-        var newCount = 0;
-        var isPartial = false;
-        for (var i = 0; i < hunk.Lines.Count; i++)
+        var hunks = new List<HunkPatch>(groups.Count);
+        foreach (var group in groups.OrderBy(g => g.HunkIndex))
         {
-            var line = hunk.Lines[i];
-            var selected = selectedLineIndexes.Contains(i);
-            char prefix;
-            switch (line.Kind)
+            if (group.HunkIndex < 0 || group.HunkIndex >= file.Hunks.Count)
             {
-                case DiffLineKind.Context:
-                    prefix = ' ';
-                    oldCount++;
-                    newCount++;
-                    break;
-                case DiffLineKind.Added:
-                    if (!selected)
-                    {
-                        isPartial = true;
-                    }
-
-                    if (selected)
-                    {
-                        prefix = '+';
-                        newCount++;
-                    }
-                    else if (reverse)
-                    {
-                        prefix = ' ';
-                        oldCount++;
-                        newCount++;
-                    }
-                    else
-                    {
-                        continue;
-                    }
-
-                    break;
-                case DiffLineKind.Removed:
-                    if (!selected)
-                    {
-                        isPartial = true;
-                    }
-
-                    if (selected)
-                    {
-                        prefix = '-';
-                        oldCount++;
-                    }
-                    else if (!reverse)
-                    {
-                        prefix = ' ';
-                        oldCount++;
-                        newCount++;
-                    }
-                    else
-                    {
-                        continue;
-                    }
-
-                    break;
-                default:
-                    continue;
+                throw new ArgumentOutOfRangeException(nameof(groups));
             }
 
-            body.Append(prefix).Append(line.Text).Append('\n');
-            if (line.NoNewline)
+            if (hunks.Count > 0 && hunks[^1].Index == group.HunkIndex)
             {
-                body.Append("\\ No newline at end of file\n");
+                throw new ArgumentException("A hunk is selected twice.", nameof(groups));
             }
+
+            hunks.Add(BuildHunkBody(file.Hunks[group.HunkIndex], group.HunkIndex, group.LineIndexes, reverse));
         }
 
-        var oldPath = file.OldPath.Length > 0 ? file.OldPath : file.NewPath;
+        var isPartial = hunks.Any(h => h.IsPartial);
         var newPath = file.NewPath.Length > 0 ? file.NewPath : file.OldPath;
+        // A rename header would undo the rename itself. Both sides use the new path, so only the lines change.
+        var oldPath = file.IsRenamed || file.OldPath.Length == 0 ? newPath : file.OldPath;
         var useRegularHeader = isPartial && ((file.IsNewFile && reverse) || (file.IsDeletedFile && !reverse));
         var emitNewFile = file.IsNewFile && !useRegularHeader;
         var emitDeletedFile = file.IsDeletedFile && !useRegularHeader;
@@ -112,26 +60,36 @@ public static class PatchBuilder
 
         patch.Append(emitNewFile ? "--- /dev/null" : "--- a/" + oldPath).Append('\n');
         patch.Append(emitDeletedFile ? "+++ /dev/null" : "+++ b/" + newPath).Append('\n');
-        if (oldStart == 0 && oldCount > 0)
+
+        // git apply uses the start line as a hint in the file as earlier hunks of this patch changed it.
+        var shift = 0;
+        foreach (var hunk in hunks)
         {
-            oldStart = 1;
+            var oldStart = reverse ? hunk.NewStart + shift : hunk.OldStart;
+            var newStart = reverse ? hunk.NewStart : hunk.OldStart + shift;
+            shift += reverse ? hunk.OldCount - hunk.NewCount : hunk.NewCount - hunk.OldCount;
+            if (oldStart == 0 && hunk.OldCount > 0)
+            {
+                oldStart = 1;
+            }
+
+            if (newStart == 0 && hunk.NewCount > 0)
+            {
+                newStart = 1;
+            }
+
+            patch.Append("@@ -")
+                .Append(oldStart.ToString(CultureInfo.InvariantCulture))
+                .Append(',')
+                .Append(hunk.OldCount.ToString(CultureInfo.InvariantCulture))
+                .Append(" +")
+                .Append(newStart.ToString(CultureInfo.InvariantCulture))
+                .Append(',')
+                .Append(hunk.NewCount.ToString(CultureInfo.InvariantCulture))
+                .Append(" @@\n");
+            patch.Append(hunk.Body);
         }
 
-        if (newStart == 0 && newCount > 0)
-        {
-            newStart = 1;
-        }
-
-        patch.Append("@@ -")
-            .Append(oldStart.ToString(CultureInfo.InvariantCulture))
-            .Append(',')
-            .Append(oldCount.ToString(CultureInfo.InvariantCulture))
-            .Append(" +")
-            .Append(newStart.ToString(CultureInfo.InvariantCulture))
-            .Append(',')
-            .Append(newCount.ToString(CultureInfo.InvariantCulture))
-            .Append(" @@\n");
-        patch.Append(body);
         return patch.ToString();
     }
 
@@ -149,6 +107,104 @@ public static class PatchBuilder
 
         return Build(file, hunkIndex, selected, reverse);
     }
+
+    private static HunkPatch BuildHunkBody(DiffHunk hunk, int index, IReadOnlySet<int> selectedLineIndexes, bool reverse)
+    {
+        ParseStarts(hunk.Header, out var oldStart, out var newStart);
+
+        var entries = new List<Entry>();
+        var isPartial = false;
+        for (var i = 0; i < hunk.Lines.Count; i++)
+        {
+            var line = hunk.Lines[i];
+            var selected = selectedLineIndexes.Contains(i);
+            switch (line.Kind)
+            {
+                case DiffLineKind.Context:
+                    entries.Add(new Entry(' ', line, Changed: false));
+                    break;
+                case DiffLineKind.Added:
+                    isPartial |= !selected;
+                    if (selected)
+                    {
+                        entries.Add(new Entry('+', line, Changed: false));
+                    }
+                    else if (reverse)
+                    {
+                        entries.Add(new Entry(' ', line, Changed: true));
+                    }
+
+                    break;
+                case DiffLineKind.Removed:
+                    isPartial |= !selected;
+                    if (selected)
+                    {
+                        entries.Add(new Entry('-', line, Changed: false));
+                    }
+                    else if (!reverse)
+                    {
+                        entries.Add(new Entry(' ', line, Changed: true));
+                    }
+
+                    break;
+            }
+        }
+
+        // The "no newline" marker is true only for the last line of a side. A line that moves to
+        // the other side of the patch can lose or gain it, so check each side by its position.
+        var lastOld = entries.FindLastIndex(e => e.Prefix != '+');
+        var lastNew = entries.FindLastIndex(e => e.Prefix != '-');
+        var body = new StringBuilder();
+        var oldCount = 0;
+        var newCount = 0;
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var (prefix, line, changed) = entries[i];
+            var marker = line.NoNewline;
+            if (prefix == ' ' && changed)
+            {
+                var oldMarker = marker && (!reverse || i == lastOld);
+                var newMarker = marker && (reverse || i == lastNew);
+                if (oldMarker != newMarker)
+                {
+                    AppendLine(body, '-', line.Text, oldMarker);
+                    AppendLine(body, '+', line.Text, newMarker);
+                    oldCount++;
+                    newCount++;
+                    continue;
+                }
+
+                marker = oldMarker;
+            }
+            else if (prefix == '-' && reverse)
+            {
+                marker = marker && i == lastOld;
+            }
+            else if (prefix == '+' && !reverse)
+            {
+                marker = marker && i == lastNew;
+            }
+
+            AppendLine(body, prefix, line.Text, marker);
+            oldCount += prefix != '+' ? 1 : 0;
+            newCount += prefix != '-' ? 1 : 0;
+        }
+
+        return new HunkPatch(index, oldStart, newStart, oldCount, newCount, isPartial, body.ToString());
+    }
+
+    private static void AppendLine(StringBuilder body, char prefix, string text, bool noNewline)
+    {
+        body.Append(prefix).Append(text).Append('\n');
+        if (noNewline)
+        {
+            body.Append("\\ No newline at end of file\n");
+        }
+    }
+
+    private sealed record Entry(char Prefix, DiffLine Line, bool Changed);
+
+    private sealed record HunkPatch(int Index, int OldStart, int NewStart, int OldCount, int NewCount, bool IsPartial, string Body);
 
     private static void ParseStarts(string header, out int oldStart, out int newStart)
     {
