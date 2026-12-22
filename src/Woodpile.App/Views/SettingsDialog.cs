@@ -1233,9 +1233,17 @@ public sealed class SettingsDialog : DialogBase
         SetGitStatus("Checking git...", "muted");
         try
         {
-            var location = await new GitLocator().LocateAsync(
-                string.IsNullOrWhiteSpace(normalizedPath) ? null : normalizedPath,
-                cancellationToken);
+            var locator = new GitLocator();
+            if (normalizedPath.Length > 0 && locator.FindConfiguredExecutable(normalizedPath) is null)
+            {
+                SetGitStatus($"File not found: {normalizedPath}", "danger");
+                AcceptGitPath(normalizedPath);
+                return;
+            }
+
+            var location = normalizedPath.Length == 0
+                ? await locator.LocateAsync(null, cancellationToken)
+                : await locator.LocateConfiguredAsync(normalizedPath, cancellationToken);
             if (cancellationToken.IsCancellationRequested)
             {
                 return;
@@ -1269,11 +1277,16 @@ public sealed class SettingsDialog : DialogBase
             }
 
             SetGitStatus(UiErrors.Failed("Git was not found at this path. Choose the git executable.", exception), "danger");
-            if (!string.Equals(_acceptedGitPath, normalizedPath, StringComparison.Ordinal))
-            {
-                _acceptedGitPath = normalizedPath;
-                NotifyChanged();
-            }
+            AcceptGitPath(normalizedPath);
+        }
+    }
+
+    private void AcceptGitPath(string path)
+    {
+        if (!string.Equals(_acceptedGitPath, path, StringComparison.Ordinal))
+        {
+            _acceptedGitPath = path;
+            NotifyChanged();
         }
     }
 

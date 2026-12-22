@@ -117,6 +117,8 @@ public sealed class ExternalToolCatalogTests
     private sealed class FakeFiles(params string[] existing) : IFileSystem
     {
         public bool FileExists(string path) => existing.Contains(path, StringComparer.OrdinalIgnoreCase);
+
+        public bool DirectoryExists(string path) => false;
     }
 
     private sealed class FakeEnvironment(string programFiles = @"C:\PF", string[]? path = null) : IEnvironment

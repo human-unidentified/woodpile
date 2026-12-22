@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- Settings shows `File not found: <path>` when the git path does not exist. A folder path finds git inside the folder. Before, Settings showed a green check with git from PATH. The app still falls back to git from PATH and writes a warning to the log.
 - Choosing a recent commit message asks `Replace the current message?` when the message box has a different text.
 - `Unstage selected lines` and `Unstage hunk` on a renamed file keep the rename. Before, they moved the file back to the old path in the index.
 - Staging, unstaging or discarding selected lines in several hunks runs one `git apply`. If one hunk fails, nothing changes.

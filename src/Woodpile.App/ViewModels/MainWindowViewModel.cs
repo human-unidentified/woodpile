@@ -1269,6 +1269,8 @@ public partial class MainWindowViewModel : ViewModelBase
         return fallbackPath;
     }
 
+    internal GitLocator CreateGitLocator() => new(warn: message => _fileLog?.Warn("app", message));
+
     private async Task<GitRunner> GetRunnerAsync()
     {
         if (_gitRunner is not null)
@@ -1276,7 +1278,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return _gitRunner;
         }
 
-        var location = await new GitLocator().LocateAsync(string.IsNullOrWhiteSpace(GitPath) ? null : GitPath);
+        var location = await CreateGitLocator().LocateAsync(string.IsNullOrWhiteSpace(GitPath) ? null : GitPath);
         _gitRunner = new GitRunner(location.ExecutablePath, _fileLog);
         return _gitRunner;
     }
