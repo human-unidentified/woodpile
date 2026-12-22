@@ -67,6 +67,19 @@ public sealed class BrowserWindowRegistryTests
     }
 
     [Fact]
+    public void Add_ExistingKey_Throws_AndKeepsTheCacheUsersCorrect()
+    {
+        var registry = new BrowserWindowRegistry<object>();
+        registry.Add("/repo", "main", (_, _) => new object());
+
+        Assert.Throws<InvalidOperationException>(() => registry.Add("/repo", "main", (_, _) => new object()));
+        registry.Remove("/repo", "main");
+
+        Assert.Equal(0, registry.CacheCount);
+        Assert.Equal(0, registry.Count);
+    }
+
+    [Fact]
     public void Add_FactoryThrows_DoesNotKeepTheCache()
     {
         var registry = new BrowserWindowRegistry<object>();

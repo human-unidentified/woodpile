@@ -76,6 +76,7 @@ public sealed partial class RepoBrowserWindow : Window
             if (_placementReady && WindowState == WindowState.Normal)
             {
                 _normalPosition = Position;
+                _hasNormalPosition = true;
             }
         };
         Resized += (_, _) =>

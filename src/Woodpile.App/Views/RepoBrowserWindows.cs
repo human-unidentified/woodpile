@@ -34,7 +34,15 @@ internal sealed class RepoBrowserWindows
         {
             viewModel = new RepoBrowserViewModel(
                 tab.Session, cache, tab, tab.Title, reference, UiErrors.Failed, task => App.FireAndForget(task, "Browse files refresh"));
-            return new RepoBrowserWindow(viewModel, _settingsOwner.BrowserWindow, index, _settingsOwner.SaveBrowserWindow);
+            try
+            {
+                return new RepoBrowserWindow(viewModel, _settingsOwner.BrowserWindow, index, _settingsOwner.SaveBrowserWindow);
+            }
+            catch
+            {
+                viewModel.Dispose();
+                throw;
+            }
         });
         window.Closed += (_, _) => _registry.Remove(repoPath, reference);
         window.Show();

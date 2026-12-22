@@ -25,6 +25,11 @@ public sealed class BrowserWindowRegistry<TWindow> where TWindow : class
     /// <summary>Creates and registers a window. The factory gets the shared cache and the number of open windows.</summary>
     public TWindow Add(string repoPath, string reference, Func<RepoTreeCache, int, TWindow> create)
     {
+        if (_windows.ContainsKey(KeyOf(repoPath, reference)))
+        {
+            throw new InvalidOperationException("A window for this repository and ref is already open.");
+        }
+
         if (!_caches.TryGetValue(repoPath, out var entry))
         {
             entry = new CacheEntry();
