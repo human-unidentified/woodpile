@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Woodpile.App.Themes;
+using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
@@ -67,6 +68,7 @@ public sealed class NewTagDialog : DialogBase
                     pushBox.IsChecked == true));
             }
         });
+        createButton.IsEnabled = false;
 
         var existingNames = (existingTagNames ?? []).ToHashSet(StringComparer.Ordinal);
         CancellationTokenSource? pending = null;
@@ -114,8 +116,6 @@ public sealed class NewTagDialog : DialogBase
                 var cts = new CancellationTokenSource();
                 pending = cts;
                 validation.BeginCheck();
-                nameBox.Classes.Remove("error");
-                SetFooterText(null);
                 try
                 {
                     var valid = await validateName(name, cts.Token);
@@ -129,6 +129,11 @@ public sealed class NewTagDialog : DialogBase
                 }
                 catch (OperationCanceledException)
                 {
+                    if (!cts.IsCancellationRequested)
+                    {
+                        ApplyValidation("Tag name is not valid.");
+                    }
+
                     return;
                 }
                 catch (Exception)

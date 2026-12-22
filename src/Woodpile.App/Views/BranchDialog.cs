@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Woodpile.App.Themes;
+using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
@@ -72,6 +73,7 @@ public sealed class BranchDialog : DialogBase
                     useSelectedBox.IsChecked == true && selectedShortSha is not null));
             }
         });
+        createButton.IsEnabled = false;
 
         var existingNames = (existingBranchNames ?? []).ToHashSet(StringComparer.Ordinal);
         CancellationTokenSource? pending = null;
@@ -119,8 +121,6 @@ public sealed class BranchDialog : DialogBase
                 var cts = new CancellationTokenSource();
                 pending = cts;
                 validation.BeginCheck();
-                nameBox.Classes.Remove("error");
-                SetFooterText(null);
                 try
                 {
                     var valid = await validateName(name, cts.Token);
@@ -134,6 +134,11 @@ public sealed class BranchDialog : DialogBase
                 }
                 catch (OperationCanceledException)
                 {
+                    if (!cts.IsCancellationRequested)
+                    {
+                        ApplyValidation("Branch name is not valid.");
+                    }
+
                     return;
                 }
                 catch (Exception)

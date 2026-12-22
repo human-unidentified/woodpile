@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Woodpile.App.Themes;
+using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
@@ -103,8 +104,6 @@ public sealed class CheckoutRemoteDialog : DialogBase
                 var cts = new CancellationTokenSource();
                 pending = cts;
                 validation.BeginCheck();
-                localBranchBox.Classes.Remove("error");
-                SetFooterText(null);
                 existingHint.IsVisible = false;
                 try
                 {
@@ -119,6 +118,11 @@ public sealed class CheckoutRemoteDialog : DialogBase
                 }
                 catch (OperationCanceledException)
                 {
+                    if (!cts.IsCancellationRequested)
+                    {
+                        ApplyValidation("Branch name is not valid.", name, exists: false);
+                    }
+
                     return;
                 }
                 catch (Exception)
@@ -156,6 +160,7 @@ public sealed class CheckoutRemoteDialog : DialogBase
                     IsExisting()));
             }
         });
+        checkoutButton.IsEnabled = false;
         _ = ValidateNameAsync();
     }
 }

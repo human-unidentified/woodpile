@@ -1,4 +1,4 @@
-using Woodpile.App.Views;
+using Woodpile.App.ViewModels;
 
 namespace Woodpile.Tests.App;
 
@@ -23,7 +23,7 @@ public sealed class NameValidationStateTests
     }
 
     [Fact]
-    public void HeldKey_WithInvalidNames_NeverEnablesTheButton()
+    public void HeldKey_WithInvalidNames_AppliesFalseOnceAndNeverEnables()
     {
         var transitions = new List<bool>();
         var state = new NameValidationState(transitions.Add);
@@ -34,7 +34,17 @@ public sealed class NameValidationStateTests
             state.SetResult(false);
         }
 
-        Assert.Empty(transitions);
+        Assert.Equal([false], transitions);
+    }
+
+    [Fact]
+    public void FirstResultFalse_IsApplied()
+    {
+        var transitions = new List<bool>();
+        var state = new NameValidationState(transitions.Add);
+        state.SetResult(false);
+
+        Assert.Equal([false], transitions);
     }
 
     [Fact]

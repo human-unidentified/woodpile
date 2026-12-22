@@ -1,4 +1,4 @@
-namespace Woodpile.App.Views;
+namespace Woodpile.App.ViewModels;
 
 /// <summary>
 /// Tracks the validity of a name that a dialog checks while the user types.
@@ -6,7 +6,7 @@ namespace Woodpile.App.Views;
 /// </summary>
 internal sealed class NameValidationState(Action<bool> applyEnabled)
 {
-    private bool _enabled;
+    private bool? _enabled;
 
     public bool IsValid { get; private set; }
 
@@ -20,7 +20,7 @@ internal sealed class NameValidationState(Action<bool> applyEnabled)
     {
         IsPending = false;
         IsValid = valid;
-        if (_enabled != valid)
+        if (_enabled != (bool?)valid)
         {
             _enabled = valid;
             applyEnabled(valid);
