@@ -1,5 +1,3 @@
-using Avalonia;
-
 namespace Woodpile.App.ViewModels;
 
 public sealed record BranchItem(
@@ -13,13 +11,11 @@ public sealed record BranchItem(
     bool IsSelected = false,
     string? Upstream = null,
     int Ahead = 0,
-    int Behind = 0,
-    string FullPath = "",
-    bool IsExpanded = true)
+    int Behind = 0) : ITreeRow
 {
-    public string Label => (DisplayLabel ?? Name).TrimStart();
+    public string Key => "leaf:" + Name;
 
-    public bool IsGroup => string.IsNullOrEmpty(Name);
+    public string Label => (DisplayLabel ?? Name).TrimStart();
 
     public bool IsInWorktree => !string.IsNullOrEmpty(WorktreePath);
 
@@ -47,6 +43,4 @@ public sealed record BranchItem(
             return string.Join(", ", parts);
         }
     }
-
-    public Thickness IndentMargin => new(Depth * 12, 0, 0, 0);
 }

@@ -842,6 +842,7 @@ public partial class MainWindowViewModel : ViewModelBase
             CommitGuideColumn = CommitGuideColumn,
             DiffTool = DiffTool,
             MergeTool = MergeTool,
+            BranchesAsTree = BranchesAsTree,
         };
     }
 
@@ -871,6 +872,7 @@ public partial class MainWindowViewModel : ViewModelBase
         WorktreeInitSubmodules = result.WorktreeInitSubmodules;
         WorktreeOpenInVsCode = result.WorktreeOpenInVsCode;
         ShowCommitGuide = result.ShowCommitGuide;
+        BranchesAsTree = result.BranchesAsTree;
         CommitGuideColumn = Settings.CommitSettings.NormalizeGuideColumn(result.CommitGuideColumn);
         DiffTool = result.DiffTool;
         MergeTool = result.MergeTool;

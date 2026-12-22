@@ -3,11 +3,13 @@
 ## [Unreleased]
 
 ### Changed
+- The folders of the sidebar stay open or closed for each repository, also after a restart. A click on a folder only selects it. The chevron, a double-click, `Enter`, and `Left` and `Right` open and close it. Folders under a remote and tag folders start closed. Local branches always show as folders, and `Settings > Appearance > Show branches as tree` turns this off. A branch that another worktree uses shows a folder icon with a tooltip, without the word `worktree`, so the name has more room.
 - A click on `commit-graph: …` or `fsmonitor: …` in the status bar opens a small panel, not Settings. It shows the git commands that `Optimize` runs, and has `Optimize` and `Learn more`.
 ### Added
 - A force delete of a branch and `Drop stash` now keep a backup. `Actions > Backups…` lists it as `Branch deleted` or `Stash dropped`, and `Restore` brings it back.
 
 ### Fixed
+- The sidebar lists scroll to their last row. The sections scroll together with one scroll bar, and the title, the filter and Working copy stay at the top.
 - The commit details no longer cut off the parents or the author line under a long subject. The header has a fixed height, the subject takes two lines and then an ellipsis, only the message body scrolls, and a right click offers `Copy message`. `Fixup with previous` in the header is now `Fixup`.
 - The commit details no longer blink or jump when you select another commit. The parents show at once, and the old files and diff stay for up to 150 ms until the new ones arrive.
 - Restoring a backup no longer drops your uncommitted changes. The dialog has `Stash local changes first`, on by default, and the status bar names the stash. With a clean tree the dialog no longer warns about lost changes.

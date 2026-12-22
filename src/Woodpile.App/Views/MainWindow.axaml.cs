@@ -61,6 +61,9 @@ public sealed partial class MainWindow : Window
     private BranchItem? _pendingBranchClick;
     private RepoTabViewModel? _pendingBranchTab;
     private RepoTabViewModel? _historySelectionTab;
+    private bool _syncingSidebarSelection;
+    private Vector _sidebarRowsOffset;
+    private readonly List<(ListBox List, string? Selected, string? Focused)> _sidebarRowKeys = [];
     private bool _syncingHistorySelection;
     private bool _syncingChangeSelection;
     private bool _historyGraphDragMoved;
@@ -217,6 +220,8 @@ public sealed partial class MainWindow : Window
             _historySelectionTab.PropertyChanged -= OnActiveTabPropertyChanged;
             _historySelectionTab.StatusApplied -= OnActiveTabStatusApplied;
             _historySelectionTab.SidebarFilterApplied -= OnActiveTabSidebarFilterApplied;
+            _historySelectionTab.SidebarRowsChanging -= OnActiveTabSidebarRowsChanging;
+            _historySelectionTab.SidebarRowsChanged -= OnActiveTabSidebarRowsChanged;
         }
 
         _historySelectionTab = tab;
@@ -225,6 +230,8 @@ public sealed partial class MainWindow : Window
             tab.PropertyChanged += OnActiveTabPropertyChanged;
             tab.StatusApplied += OnActiveTabStatusApplied;
             tab.SidebarFilterApplied += OnActiveTabSidebarFilterApplied;
+            tab.SidebarRowsChanging += OnActiveTabSidebarRowsChanging;
+            tab.SidebarRowsChanged += OnActiveTabSidebarRowsChanged;
             ApplyGraphColumnWidth(tab);
         }
 

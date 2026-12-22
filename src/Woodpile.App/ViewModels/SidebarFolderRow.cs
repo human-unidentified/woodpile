@@ -30,8 +30,16 @@ public sealed class SidebarFolderRow : INotifyPropertyChanged, ITreeRow
     public bool IsExpanded
     {
         get => _isExpanded;
-        set => Set(ref _isExpanded, value, nameof(IsExpanded));
+        set
+        {
+            if (Set(ref _isExpanded, value, nameof(IsExpanded)))
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ToggleText)));
+            }
+        }
     }
+
+    public string ToggleText => IsExpanded ? "Collapse" : "Expand";
 
     public bool ContainsCurrent
     {
@@ -39,12 +47,15 @@ public sealed class SidebarFolderRow : INotifyPropertyChanged, ITreeRow
         set => Set(ref _containsCurrent, value, nameof(ContainsCurrent));
     }
 
-    private void Set(ref bool field, bool value, string name)
+    private bool Set(ref bool field, bool value, string name)
     {
-        if (field != value)
+        if (field == value)
         {
-            field = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            return false;
         }
+
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        return true;
     }
 }

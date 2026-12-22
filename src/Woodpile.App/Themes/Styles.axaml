@@ -719,6 +719,17 @@
     <Style Selector="Button.it.nested">
         <Setter Property="Padding" Value="32,4" />
     </Style>
+    <Style Selector="Button.it.treeRow">
+        <Setter Property="Padding" Value="4,0" />
+    </Style>
+    <Style Selector="Button.chevron">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
     <Style Selector="Button.status">
         <Setter Property="Padding" Value="4,2" />
         <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
@@ -794,10 +805,21 @@
         <Setter Property="BorderBrush" Value="{DynamicResource WpBorderBrush}" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
-    <Style Selector="Border.nestedRow">
+    <!-- A sidebar tree row. The padding equals the border and padding of Button.it.treeRow, so names line up. -->
+    <Style Selector="Border.treeRow">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Padding" Value="32,4" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="5,0" />
         <Setter Property="MinHeight" Value="28" />
+    </Style>
+    <Style Selector="ListBox.plain ListBoxItem:pointerover Border.treeRow.folder">
+        <Setter Property="Background" Value="{DynamicResource WpHoverBrush}" />
+    </Style>
+    <Style Selector="ListBox.plain ListBoxItem:selected Border.treeRow.folder">
+        <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
+    </Style>
+    <Style Selector="ListBox ListBoxItem:selected Border.treeRow.folder TextBlock.group">
+        <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
     </Style>
     <Style Selector="Border.badge">
         <Setter Property="Background" Value="{DynamicResource WoodpileAccentBrush}" />
