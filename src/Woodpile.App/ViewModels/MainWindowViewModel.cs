@@ -282,6 +282,38 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    [ObservableProperty]
+    private bool _branchesAsTree = true;
+
+    [ObservableProperty]
+    private bool _filesAsTree = true;
+
+    partial void OnBranchesAsTreeChanged(bool value)
+    {
+        foreach (var tab in Tabs)
+        {
+            tab.BranchesAsTree = value;
+        }
+
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
+    partial void OnFilesAsTreeChanged(bool value)
+    {
+        foreach (var tab in Tabs)
+        {
+            tab.FilesAsTree = value;
+        }
+
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
     public string WorktreePathTemplate { get; private set; } = ".worktrees/{branch}";
 
     public bool WorktreeInitSubmodules { get; private set; } = true;
@@ -561,6 +593,8 @@ public partial class MainWindowViewModel : ViewModelBase
                 FontSelection.ParseWeight(settings.Ui.DiffFontWeight)).Normalize();
             DiffTypefaceValue = DiffFontSelection.ToTypeface();
             DiffMode = ParseDiffMode(settings.Ui.DiffViewMode);
+            BranchesAsTree = settings.Ui.BranchesAsTree;
+            FilesAsTree = settings.Ui.FilesAsTree;
             SidebarWidth = settings.Sidebar.Width > 0
                 ? Math.Max(LayoutLimits.SidebarMinWidth, settings.Sidebar.Width)
                 : 260;
@@ -1160,6 +1194,26 @@ public partial class MainWindowViewModel : ViewModelBase
         target.CommitDrafts[existingDraft ?? draftKey] = text;
     }
 
+    // No save here: the next SaveSettings call writes the folder state.
+    private void StoreSidebarFolders(RepoTabViewModel tab, Settings.SidebarFolderSettings folders)
+    {
+        var repositoryKey = GetRepositorySettingsKey(tab.Session);
+        var existingKey = FindRepositorySettingsKey(repositoryKey);
+        if (existingKey is null && folders.IsEmpty)
+        {
+            return;
+        }
+
+        var repository = GetOrCreateRepositorySettings(repositoryKey);
+        // Copy only the lists, so unknown keys of the stored object stay.
+        repository.SidebarFolders.Expanded = [.. folders.Expanded];
+        repository.SidebarFolders.Collapsed = [.. folders.Collapsed];
+        if (repository.IsEmpty)
+        {
+            _repositorySettings.Remove(existingKey ?? repositoryKey);
+        }
+    }
+
     partial void OnActiveTabChanging(RepoTabViewModel? oldValue, RepoTabViewModel? newValue) =>
         oldValue?.ClearWorkingDiffSelection();
 
@@ -1277,6 +1331,9 @@ public partial class MainWindowViewModel : ViewModelBase
                 IgnoreDirtySubmodules = repository.IgnoreDirtySubmodules,
                 HealthSuggestionDismissed = repository.HealthSuggestionDismissed,
                 HasCustomGraphWidth = repository.HistoryGraphWidth > 0,
+                BranchesAsTree = BranchesAsTree,
+                FilesAsTree = FilesAsTree,
+                SidebarFolders = repository.SidebarFolders,
             };
             tab.CommitSucceeded += message =>
             {
@@ -1289,6 +1346,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 StoreCommitDraft(tab, text);
                 SaveSettings();
             };
+            tab.SidebarFoldersChanged += folders => StoreSidebarFolders(tab, folders);
             tab.SetDisplayName(repository.DisplayName);
             if (string.IsNullOrEmpty(tab.CommitMessage) && GetCommitDraft(tab) is { } draft)
             {
@@ -1611,6 +1669,8 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.DiffViewMode = DiffMode == DiffViewMode.SideBySide ? "SideBySide" : "Inline";
             settings.Ui.ShowFullOutput = ShowFullOutput;
             settings.Ui.BrowserTreeWidth = BrowserWindow.TreeWidth;
+            settings.Ui.BranchesAsTree = BranchesAsTree;
+            settings.Ui.FilesAsTree = FilesAsTree;
             settings.Fetch ??= new();
             settings.Fetch.FromAllRemotes = FetchFromAllRemotes;
             settings.Fetch.Prune = FetchPrune;
