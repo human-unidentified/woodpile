@@ -165,6 +165,10 @@ public partial class RepoTabViewModel
                 {
                     App.FireAndForget(LoadWorkingDiffAsync(replacement), "Load working diff");
                 }
+                else if (_workingDiffFile is not null)
+                {
+                    App.FireAndForget(RefreshWorkingDiffAfterStatusAsync(replacement), "Refresh working diff");
+                }
             }
         }
 

@@ -265,8 +265,6 @@ public partial class RepoTabViewModel
         }, cancellationToken);
 
     private DiffFile? _workingDiffFile;
-    private IReadOnlyList<(int HunkIndex, int LineIndex)> _workingDiffSelectionMap = [];
-    private IReadOnlyList<int> _selectedWorkingDiffIndexes = [];
     private FileChangeItem? _workingChange;
     private IReadOnlyList<FileChangeItem> _selectedChanges = [];
     private bool _suppressSelectedChangeLoad;
