@@ -114,7 +114,7 @@ public sealed class CommitMessageBytesTests
         var operations = new RewriteOps(repo.Runner);
 
         Assert.Equal(
-            CommitMessageRules.HistoryWouldChange,
+            CommitMessageRules.SetEncodingFirst(ShortHead(repo)),
             await operations.ReadHistoryEditBlockAsync(repo.RepoPath, target, action));
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate()));
@@ -151,6 +151,134 @@ public sealed class CommitMessageBytesTests
         }
     }
 
+    [Fact]
+    public async Task Amend_ValidMessageWithReplacementCharacter_IsAllowed()
+    {
+        using var repo = CreateRepo(configured: false);
+        await CommitRawAsync(repo, Encoding.UTF8.GetBytes("Show \uFFFD here\n"));
+        var operations = new CommitOps(repo.Runner);
+        var shown = await operations.ReadLastCommitMessageAsync(repo.RepoPath);
+
+        await operations.CommitAsync(repo.RepoPath, shown + " now", amend: true);
+
+        Assert.Equal(Encoding.UTF8.GetBytes("Show \uFFFD here now\n"), await ReadMessageBytesAsync(repo));
+    }
+
+    [Fact]
+    public async Task Amend_UnchangedUtf8MessageWithOtherCommitEncoding_StaysUtf8()
+    {
+        using var repo = CreateRepo(configured: true);
+        var message = Encoding.UTF8.GetBytes("Ship \U0001F680 \u4E2D\n");
+        await CommitRawAsync(repo, message);
+        var operations = new CommitOps(repo.Runner);
+        var shown = await operations.ReadLastCommitMessageAsync(repo.RepoPath);
+        // git prints the message in the configured encoding unless it is asked for UTF-8.
+        repo.WriteFile("new.txt", "new");
+        repo.Run("add", "new.txt");
+
+        await operations.CommitAsync(repo.RepoPath, shown, amend: true);
+
+        Assert.Equal(message, await ReadMessageBytesAsync(repo));
+        Assert.DoesNotContain("\nencoding ", repo.Run("cat-file", "commit", "HEAD").StandardOutput);
+    }
+
+    [Theory]
+    [InlineData("reword")]
+    [InlineData("fixup")]
+    [InlineData("drop")]
+    public async Task HistoryEdit_Utf8DescendantWithOtherCommitEncoding_IsBlocked(string action)
+    {
+        using var repo = CreateRepo(configured: true);
+        var target = CommitFile(repo, "a.txt");
+        await CommitRawAsync(repo, Encoding.UTF8.GetBytes("Ship \U0001F680\n"));
+        var head = ShortHead(repo);
+
+        var reason = await new RewriteOps(repo.Runner).ReadHistoryEditBlockAsync(repo.RepoPath, target, action);
+
+        Assert.NotNull(reason);
+        Assert.Contains(head, reason);
+        Assert.Contains("Unset", reason);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HistoryEdit_MixedEncodings_SaysSo(bool configured)
+    {
+        using var repo = CreateRepo(configured);
+        var target = CommitFile(repo, "a.txt");
+        await CommitRawAsync(repo, Cp1251Message);
+        await CommitRawAsync(repo, Encoding.UTF8.GetBytes("Ship \U0001F680\n"));
+
+        var reason = await new RewriteOps(repo.Runner).ReadHistoryEditBlockAsync(repo.RepoPath, target, "drop");
+
+        Assert.NotNull(reason);
+        Assert.Contains("mixed encodings", reason);
+        Assert.DoesNotContain("Set i18n", reason);
+    }
+
+    [Theory]
+    [InlineData("reword")]
+    [InlineData("fixup")]
+    [InlineData("drop")]
+    public async Task HistoryEdit_DamagedCommitOnMergedSideBranch_IsAllowed(string action)
+    {
+        using var repo = CreateRepo(configured: false);
+        repo.Run("switch", "--quiet", "-c", "side");
+        await CommitRawAsync(repo, Cp1251Message);
+        repo.Run("switch", "--quiet", "-f", "main");
+        CommitFile(repo, "parent.txt");
+        var target = CommitFile(repo, "a.txt");
+        repo.Run("merge", "--quiet", "--no-ff", "-m", "Merge side", "side");
+
+        var reason = await new RewriteOps(repo.Runner).ReadHistoryEditBlockAsync(repo.RepoPath, target, action);
+
+        Assert.Null(reason);
+    }
+
+    [Fact]
+    public async Task Reword_OlderCommitWithOtherCommitEncoding_StoresTheNewMessageReadable()
+    {
+        using var repo = CreateRepo(configured: true);
+        var target = CommitFile(repo, "a.txt");
+        CommitFile(repo, "b.txt");
+
+        await new RewriteOps(repo.Runner).RewordAsync(repo.RepoPath, target, "Ship \U0001F680", AppExecutableLocator.Locate());
+
+        Assert.Equal(
+            "Ship \U0001F680",
+            repo.Run("log", "-1", "--encoding=UTF-8", "--format=%s", "HEAD~1").StandardOutput.Trim());
+    }
+
+    [Theory]
+    [InlineData("\u0424 new", false)]
+    [InlineData("New message", true)]
+    public async Task Reword_BelowCp1251CommitWithThatEncoding_AllowsOnlyAscii(string message, bool allowed)
+    {
+        using var repo = CreateRepo(configured: true);
+        var target = CommitFile(repo, "a.txt");
+        // No trailing spaces: the rebase strips them from every message that it writes again.
+        byte[] legacy = [0xCF, 0xF0, 0x0A];
+        await CommitRawAsync(repo, legacy);
+        var head = repo.Run("rev-parse", "HEAD").StandardOutput;
+
+        var exception = await Record.ExceptionAsync(
+            () => new RewriteOps(repo.Runner).RewordAsync(repo.RepoPath, target, message, AppExecutableLocator.Locate()));
+
+        Assert.Equal(allowed, exception is null);
+        Assert.Equal(allowed, head != repo.Run("rev-parse", "HEAD").StandardOutput);
+        Assert.Equal(legacy, await ReadMessageBytesAsync(repo));
+    }
+
+    private static string CommitFile(TempRepo repo, string name)
+    {
+        repo.WriteFile(name, name);
+        repo.Commit(name);
+        return repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+    }
+
+    private static string ShortHead(TempRepo repo) => repo.Run("rev-parse", "HEAD").StandardOutput[..7];
+
     private static TempRepo CreateRepo(bool configured)
     {
         var repo = new TempRepo();
@@ -165,7 +293,7 @@ public sealed class CommitMessageBytesTests
     }
 
     // Git converts a message that is not UTF-8 when it writes a commit, so write the object by hand.
-    private static Task CommitRawAsync(TempRepo repo, byte[] message, string? encoding = null)
+    internal static Task CommitRawAsync(TempRepo repo, byte[] message, string? encoding = null)
     {
         repo.WriteFile("raw.txt", Guid.NewGuid().ToString());
         repo.Run("add", "raw.txt");

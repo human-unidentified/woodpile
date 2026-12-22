@@ -78,8 +78,8 @@ public partial class RepoTabViewModel
             token => new StashOps(Session.Runner).DropAsync(RepoPath, stashRef, onOutput, expectedSha, cancellationToken: token),
             cancellationToken);
 
-    public Task<StoredMessage> ReadStoredMessageAsync(string sha) =>
-        new StoredMessageReader(Session.Runner).ReadAsync(RepoPath, sha);
+    public Task<RewordCheck> ReadRewordCheckAsync(string sha) =>
+        new RewriteOps(Session.Runner).ReadRewordCheckAsync(RepoPath, sha);
 
     public Task<string?> ReadHistoryEditBlockAsync(string sha, string action) =>
         new RewriteOps(Session.Runner).ReadHistoryEditBlockAsync(RepoPath, sha, action);

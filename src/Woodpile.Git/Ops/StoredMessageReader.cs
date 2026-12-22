@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Unicode;
 using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 
@@ -14,17 +16,38 @@ public sealed class StoredMessageReader
 
     public async Task<StoredMessage> ReadAsync(string repoPath, string revision, CancellationToken cancellationToken = default)
     {
-        var result = await RunAsync(
+        using var output = new MemoryStream();
+        await _runner.RunToStreamAsync(
             repoPath,
-            ["show", "--no-show-signature", "--encoding=UTF-8", "-s", "--format=%B", revision],
+            ["show", "--no-show-signature", "--encoding=UTF-8", "-s", "--format=%h%x00%B", revision],
+            output,
+            new GitOptions { BackgroundRead = true },
             cancellationToken).ConfigureAwait(false);
-        var message = new StoredMessage(result.StandardOutput.TrimEnd('\r', '\n'), GitKeepsBytes: true);
+        var bytes = output.ToArray();
+        var separator = Array.IndexOf(bytes, (byte)0);
+        var body = bytes.AsSpan(separator + 1);
+        var message = new StoredMessage(
+            Encoding.UTF8.GetString(body).TrimEnd('\r', '\n'),
+            IsDamaged: !Utf8.IsValid(body),
+            Commit: Encoding.ASCII.GetString(bytes, 0, separator));
         return message.IsDamaged
-            ? message with { GitKeepsBytes = await HasOwnEncodingAsync(repoPath, cancellationToken).ConfigureAwait(false) }
+            ? message with { HasOwnEncoding = await ReadOwnEncodingAsync(repoPath, cancellationToken).ConfigureAwait(false) is not null }
             : message;
     }
 
-    /// <summary>The source of a new commit's message: the text that git prepared, or a damaged text copied from HEAD.</summary>
+    /// <returns>The message that git prepared for the next commit when it is damaged, otherwise null.</returns>
+    public async Task<StoredMessage?> ReadPendingAsync(string repoPath, string gitDir, CancellationToken cancellationToken = default)
+    {
+        if (await MergeOps.ReadPendingAsync(gitDir, cancellationToken).ConfigureAwait(false) is not { IsUtf8: false } pending)
+        {
+            return null;
+        }
+
+        var ownEncoding = await ReadOwnEncodingAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        return new StoredMessage(pending.Text, IsDamaged: true, HasOwnEncoding: ownEncoding is not null);
+    }
+
+    /// <summary>The damaged source of a new commit's message: the text that git prepared, or a copy of HEAD's.</summary>
     public async Task<StoredMessage?> ReadForNewCommitAsync(string repoPath, string text, CancellationToken cancellationToken = default)
     {
         if (!text.Contains('\uFFFD'))
@@ -34,10 +57,9 @@ public sealed class StoredMessageReader
 
         var gitDir = (await RunAsync(repoPath, ["rev-parse", "--absolute-git-dir"], cancellationToken).ConfigureAwait(false))
             .StandardOutput.Trim();
-        var pending = await MergeOps.ReadPendingMessageAsync(gitDir, cancellationToken).ConfigureAwait(false);
-        if (pending is not null && pending.Contains('\uFFFD'))
+        if (await ReadPendingAsync(repoPath, gitDir, cancellationToken).ConfigureAwait(false) is { } pending)
         {
-            return new StoredMessage(pending, await HasOwnEncodingAsync(repoPath, cancellationToken).ConfigureAwait(false));
+            return pending;
         }
 
         var head = await _runner.RunAsync(
@@ -52,24 +74,18 @@ public sealed class StoredMessageReader
 
         // Git has no message to reuse for this commit, so a copy of the damaged HEAD message is never written.
         var copied = await ReadAsync(repoPath, "HEAD", cancellationToken).ConfigureAwait(false);
-        return CommitMessageRules.IsUnchanged(copied, text) ? copied with { GitKeepsBytes = false } : null;
+        return copied.IsDamaged && CommitMessageRules.IsUnchanged(copied, text) ? copied with { IsCopy = true } : null;
     }
 
-    /// <summary>
-    /// True when i18n.commitEncoding is not UTF-8. Git then copies message bytes. Otherwise it converts
-    /// bytes that are not UTF-8 on every commit that it writes, also with --no-edit and in a rebase.
-    /// </summary>
-    public async Task<bool> HasOwnEncodingAsync(string repoPath, CancellationToken cancellationToken = default)
+    /// <returns>i18n.commitEncoding as git uses it, or null when it is not set or is UTF-8.</returns>
+    public async Task<string?> ReadOwnEncodingAsync(string repoPath, CancellationToken cancellationToken = default)
     {
         var result = await _runner.RunAsync(
             repoPath,
             ["config", "--get", "i18n.commitEncoding"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        var encoding = result.StandardOutput.Trim();
-        return result.ExitCode == 0
-            && encoding.Length > 0
-            && !encoding.Replace("-", "", StringComparison.Ordinal).Equals("utf8", StringComparison.OrdinalIgnoreCase);
+        return result.ExitCode == 0 ? RewrittenMessages.NormalizeEncoding(result.StandardOutput) : null;
     }
 
     private Task<GitResult> RunAsync(string repoPath, IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>

@@ -2249,7 +2249,8 @@
                                                         Content="{Binding ActiveTab.CommitButtonText}"
                                                         IsEnabled="{Binding ActiveTab.CanCommit}"
                                                         Click="OnCommitClick"
-                                                        ToolTip.Tip="Create the commit from the staged changes. Shortcut: Ctrl+Enter in the message box" />
+                                                        ToolTip.Tip="Create the commit from the staged changes. Shortcut: Ctrl+Enter in the message box"
+                                                        ToolTip.ShowOnDisabled="True" />
                                             </StackPanel>
                                         </Grid>
                                     </StackPanel>

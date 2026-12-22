@@ -108,8 +108,8 @@ public sealed class RewriteOps
             throw new ArgumentException("Commit message is required.", nameof(newMessage));
         }
 
-        var stored = await new StoredMessageReader(_runner).ReadAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
-        if (CommitMessageRules.BlockedReason(stored, newMessage) is { } reason)
+        var check = await ReadRewordCheckAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
+        if (check.BlockedReason(newMessage) is { } reason)
         {
             throw new InvalidOperationException(reason);
         }
@@ -122,6 +122,21 @@ public sealed class RewriteOps
             executablePath,
             onOutput,
             cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<RewordCheck> ReadRewordCheckAsync(
+        string repoPath,
+        string sha,
+        CancellationToken cancellationToken = default)
+    {
+        var message = await new StoredMessageReader(_runner).ReadAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
+        var rewritten = await ReadRewrittenMessagesAsync(repoPath, sha, "reword", cancellationToken).ConfigureAwait(false);
+        // Git labels the new message with i18n.commitEncoding, unless the rebase runs as UTF-8.
+        // It cannot run as UTF-8 when it must keep the bytes of another message.
+        var nonAsciiReason = rewritten is { OwnEncoding: not null, LegacyCommit: { } legacy }
+            ? CommitMessageRules.AsciiOnly(legacy)
+            : null;
+        return new RewordCheck(message, rewritten.BlockedReason, nonAsciiReason);
     }
 
     public async Task<RewriteOperationResult> FixupAsync(
@@ -173,7 +188,8 @@ public sealed class RewriteOps
         Action<string>? onOutput,
         CancellationToken cancellationToken)
     {
-        if (await ReadHistoryEditBlockAsync(repoPath, sha, action, cancellationToken).ConfigureAwait(false) is { } reason)
+        var rewritten = await ReadRewrittenMessagesAsync(repoPath, sha, action, cancellationToken).ConfigureAwait(false);
+        if (rewritten.BlockedReason is { } reason)
         {
             throw new InvalidOperationException(reason);
         }
@@ -188,13 +204,14 @@ public sealed class RewriteOps
             if (action == "reword" && string.Equals(headSha, sha, StringComparison.OrdinalIgnoreCase))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var reuse = CommitMessageRules.IsUnchanged(stored, editorMessage);
+                var unchanged = CommitMessageRules.IsUnchanged(stored, editorMessage);
+                var reuse = stored.IsDamaged && unchanged;
                 await _runner.RunAsync(
                     repoPath,
                     reuse
                         ? ["commit", "--amend", "--only", "--no-edit", "--cleanup=verbatim"]
-                        : ["-c", "i18n.commitEncoding=UTF-8", "commit", "--amend", "--only", "-F", "-"],
-                    new GitOptions { StandardInput = reuse ? null : editorMessage },
+                        : ["-c", "i18n.commitEncoding=UTF-8", "commit", "--amend", "--only", "-F", "-", .. unchanged ? new[] { "--cleanup=verbatim" } : []],
+                    new GitOptions { StandardInput = reuse ? null : unchanged ? stored.Text + "\n" : editorMessage },
                     cancellationToken: CancellationToken.None,
                     onOutput: onOutput).ConfigureAwait(false);
                 keepBackup = true;
@@ -231,6 +248,11 @@ public sealed class RewriteOps
                 else
                 {
                     arguments.Add($"{sha}^");
+                }
+
+                if (action == "reword" && rewritten is { OwnEncoding: not null, LegacyCommit: null })
+                {
+                    arguments.InsertRange(0, ["-c", "i18n.commitEncoding=UTF-8"]);
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
@@ -284,41 +306,43 @@ public sealed class RewriteOps
     }
 
     /// <summary>
-    /// Why a history edit of <paramref name="sha"/> would change the bytes of another commit message, or null.
+    /// Why a history edit of <paramref name="sha"/> would damage another commit message, or null.
     /// </summary>
     /// <param name="action">The rebase action: reword, fixup or drop.</param>
     public async Task<string?> ReadHistoryEditBlockAsync(
         string repoPath,
         string sha,
         string action,
-        CancellationToken cancellationToken = default)
-    {
-        if (await new StoredMessageReader(_runner).HasOwnEncodingAsync(repoPath, cancellationToken).ConfigureAwait(false))
-        {
-            return null;
-        }
+        CancellationToken cancellationToken = default) =>
+        (await ReadRewrittenMessagesAsync(repoPath, sha, action, cancellationToken).ConfigureAwait(false)).BlockedReason;
 
-        var ranges = new List<string[]> { new[] { $"{sha}..HEAD" } };
+    private async Task<RewrittenMessages> ReadRewrittenMessagesAsync(
+        string repoPath,
+        string sha,
+        string action,
+        CancellationToken cancellationToken)
+    {
+        // Only descendants are written again. A merged side branch from before the commit stays.
+        var ranges = new List<string[]> { new[] { "--ancestry-path", $"{sha}..HEAD" } };
         // A fixup writes the parent again, with the parent's message.
         if (action == "fixup")
         {
             ranges.Add(["-1", $"{sha}^"]);
         }
 
+        using var log = new MemoryStream();
         foreach (var range in ranges)
         {
-            var result = await _runner.RunAsync(
+            await _runner.RunToStreamAsync(
                 repoPath,
-                ["log", "--no-show-signature", "--encoding=UTF-8", "--format=%B", .. range],
+                ["log", "--no-show-signature", "--encoding=UTF-8", RewrittenMessages.LogFormat, .. range],
+                log,
                 new GitOptions { BackgroundRead = true },
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (result.StandardOutput.Contains('\uFFFD'))
-            {
-                return CommitMessageRules.HistoryWouldChange;
-            }
+                cancellationToken).ConfigureAwait(false);
         }
 
-        return null;
+        var ownEncoding = await new StoredMessageReader(_runner).ReadOwnEncodingAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        return RewrittenMessages.Read(log.ToArray(), ownEncoding);
     }
 
     private static string? ReadAutostashConflictMessage(GitResult result)
