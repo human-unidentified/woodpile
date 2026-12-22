@@ -258,6 +258,44 @@ public sealed partial class MainWindow
             $"Rebase {currentBranch} onto this branch...",
             () => ConfirmAndRebaseBranchAsync(tab, currentBranch, remoteBranchName, $"refs/remotes/{remoteBranchName}"),
             isEnabled: tab.BranchName != "detached HEAD");
+        var onBranch = tab.BranchName != "detached HEAD";
+        var resetRev = string.IsNullOrEmpty(item.Sha) ? remoteBranchName : item.Sha;
+        var resetItem = new MenuItem { Header = $"Reset {currentBranch} to this", IsEnabled = onBranch };
+        void AddResetAction(string header, ResetMode mode, string detail)
+        {
+            var resetAction = new MenuItem { Header = header };
+            resetAction.Click += async (_, _) => await RunUiAsync(
+                () => ConfirmAndResetAsync(tab, resetRev, remoteBranchName, remoteBranchName, mode, detail),
+                header);
+            resetItem.Items.Add(resetAction);
+        }
+
+        AddResetAction("Soft", ResetMode.Soft, "Changes stay staged.");
+        AddResetAction("Mixed", ResetMode.Mixed, "Changes stay in the working tree.");
+        AddResetAction("Hard...", ResetMode.Hard, "Changes are discarded.");
+        flyout.Items.Add(resetItem);
+        AddAction(
+            "Create pull request...",
+            async () =>
+            {
+                if (DataContext is not MainWindowViewModel prViewModel
+                    || !TrySplitUpstream(remoteBranchName, out var prRemote, out var prBranch))
+                {
+                    return;
+                }
+
+                IReadOnlyList<RefInfo> prRefs;
+                try
+                {
+                    prRefs = await tab.Session.ReadRefsAsync();
+                }
+                catch (GitException)
+                {
+                    prRefs = [];
+                }
+
+                await CreatePullRequestAsync(prViewModel, tab, prRemote, prBranch, prRefs);
+            });
         AddAction(
             $"Compare with {currentBranch}",
             () => ShowBranchDiffAsync(
