@@ -19,7 +19,7 @@ public sealed class ConfirmDialog : DialogBase
         IReadOnlyList<string>? items = null,
         ConfirmOption? option = null,
         string? blockedReason = null,
-        Func<Task<string?>>? readBlockedReason = null)
+        Func<bool, Task<string?>>? readBlockedReason = null)
         : base(title, DialogSizing.WidthOnly(420))
     {
         var mark = new TextBlock
@@ -77,10 +77,15 @@ public sealed class ConfirmDialog : DialogBase
             body.Children.Add(Box(lines));
         }
 
+        CheckBox? optionCheck = null;
         if (option is not null)
         {
-            body.Children.Add(CreateOption(option));
+            body.Children.Add(CreateOption(option, out optionCheck));
         }
+
+        var blockedText = new TextBlock { TextWrapping = TextWrapping.Wrap, Classes = { "text" } };
+        var blockedBanner = CreateWarning(blockedText);
+        body.Children.Add(blockedBanner);
 
         SetBody(body);
 
@@ -89,18 +94,31 @@ public sealed class ConfirmDialog : DialogBase
         {
             confirmButton!.IsEnabled = reason is null;
             ToolTip.SetTip(confirmButton, reason);
+            blockedText.Text = reason;
+            blockedBanner.IsVisible = reason is not null;
+        }
+
+        var generation = 0;
+        async Task<string?> RefreshAsync()
+        {
+            var current = ++generation;
+            var reason = await readBlockedReason!(optionCheck?.IsChecked ?? true);
+            // A newer read wins.
+            if (current == generation)
+            {
+                Block(reason);
+            }
+
+            return reason;
         }
 
         async void Confirm()
         {
             // The state can change while the dialog is open.
-            if (readBlockedReason is not null && await readBlockedReason() is { } reason)
+            if (readBlockedReason is null || await RefreshAsync() is null)
             {
-                Block(reason);
-                return;
+                Close(true);
             }
-
-            Close(true);
         }
 
         // A disabled button cannot take the focus, so Cancel gets it.
@@ -108,16 +126,25 @@ public sealed class ConfirmDialog : DialogBase
         confirmButton = dangerous ? AddDangerButton(confirmText, Confirm) : AddPrimaryButton(confirmText, Confirm);
         ToolTip.SetShowOnDisabled(confirmButton, true);
         Block(blockedReason);
+
+        if (readBlockedReason is not null)
+        {
+            // The user can end an operation or move a file in another program and come back.
+            Activated += async (_, _) => await RefreshAsync();
+            if (optionCheck is not null)
+            {
+                optionCheck.IsCheckedChanged += async (_, _) => await RefreshAsync();
+            }
+        }
     }
 
     public bool HasOption { get; private set; }
 
     public bool IsOptionChecked { get; private set; }
 
-    private StackPanel CreateOption(ConfirmOption option)
+    private static Border CreateWarning(TextBlock text)
     {
-        var check = Option(option.Label, null, true, option.Tooltip);
-        var warningIcon = new Border
+        var icon = new Border
         {
             Child = new TextBlock
             {
@@ -127,25 +154,31 @@ public sealed class ConfirmDialog : DialogBase
             },
             Classes = { "warnDot" },
         };
-        var warningText = new TextBlock
+        var grid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            ColumnSpacing = UiTokens.Space(12),
+            Children = { icon, text },
+        };
+        Grid.SetColumn(text, 1);
+        return new Border
+        {
+            IsVisible = false,
+            Child = grid,
+            Classes = { "banner" },
+        };
+    }
+
+    private StackPanel CreateOption(ConfirmOption option, out CheckBox checkBox)
+    {
+        var check = Option(option.Label, null, true, option.Tooltip);
+        var warning = CreateWarning(new TextBlock
         {
             Text = option.OffWarning,
             TextWrapping = TextWrapping.Wrap,
             Classes = { "text" },
-        };
-        var warningGrid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            ColumnSpacing = UiTokens.Space(12),
-            Children = { warningIcon, warningText },
-        };
-        Grid.SetColumn(warningText, 1);
-        var warning = new Border
-        {
-            IsVisible = false,
-            Child = warningGrid,
-            Classes = { "banner" },
-        };
+        });
+        checkBox = check;
 
         HasOption = true;
         IsOptionChecked = true;

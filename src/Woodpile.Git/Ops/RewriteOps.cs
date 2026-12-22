@@ -499,6 +499,12 @@ public sealed class RewriteOps
 
     public const string UnfinishedOperationMessage = "Finish or abort the current merge, rebase, cherry-pick or revert first.";
 
+    public const string TooManyFilesMessage =
+        "Too many ignored files to stash without your other changes. Turn on \"Stash local changes first\".";
+
+    // "git stash push" passes the paths on to other git commands as arguments, and Windows limits their length.
+    private const int MaxPathStashLength = 20_000;
+
     /// <summary>Why the branch cannot be reset to a backup now, or null.</summary>
     public async Task<string?> ReadRestoreBlockedReasonAsync(
         string repoPath,
@@ -510,6 +516,28 @@ public sealed class RewriteOps
             || await parser.HasPendingSequenceAsync(repoPath, cancellationToken).ConfigureAwait(false)
             ? UnfinishedOperationMessage
             : null;
+    }
+
+    /// <summary>What a restore of this history backup replaces, or why it cannot run now. Changes nothing.</summary>
+    public async Task<RestoreScan> ScanRestoreAsync(
+        string repoPath,
+        string backupRef,
+        bool stashLocalChanges,
+        CancellationToken cancellationToken = default)
+    {
+        if (await ReadRestoreBlockedReasonAsync(repoPath, cancellationToken).ConfigureAwait(false) is { } blocked)
+        {
+            return RestoreScan.Refused(blocked);
+        }
+
+        var scan = await new IgnoredCollisionReader(_runner)
+            .ReadAsync(repoPath, backupRef, cancellationToken)
+            .ConfigureAwait(false);
+        return !stashLocalChanges
+            && scan.Files.Sum(path => path.Length + 22) > MaxPathStashLength
+            && await HasLocalChangesAsync(repoPath, cancellationToken).ConfigureAwait(false)
+            ? RestoreScan.Refused(TooManyFilesMessage)
+            : scan;
     }
 
     public async Task<string?> UndoBackupAsync(
@@ -552,14 +580,17 @@ public sealed class RewriteOps
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
 
-        var collisionReader = new IgnoredCollisionReader(_runner);
-        var ignored = await collisionReader.ReadAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
-
-        if (ignored.FirstOrDefault(path => path.EndsWith('/')) is { } repository)
+        var scan = await ScanRestoreAsync(repoPath, backupRef, stashLocalChanges, cancellationToken).ConfigureAwait(false);
+        if (scan.Refusal is not null)
         {
-            throw new InvalidOperationException(
-                $"The ignored repository {repository} is in the way, and a stash cannot keep it. Move it, then restore again.");
+            throw new InvalidOperationException(scan.Refusal);
         }
+
+        var ignored = scan.Files;
+        var dirty = ignored.Count > 0
+            && await HasLocalChangesAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        var staged = dirty && !stashLocalChanges
+            && await HasStagedChangesAsync(repoPath, cancellationToken).ConfigureAwait(false);
 
         await CreateBackupAsync(repoPath, null, cancellationToken).ConfigureAwait(false);
 
@@ -567,31 +598,64 @@ public sealed class RewriteOps
         string? stashMessage = null;
         if (stashLocalChanges || ignored.Count > 0)
         {
+            var content = stashLocalChanges ? string.Empty
+                : staged ? "ignored files and staged changes "
+                : "ignored files ";
+            var message = $"Woodpile: {content}before restoring {shortSha}";
+            // "stash push --all" would take every ignored file. Added by name, these files go into the normal
+            // stash. With other changes that must not be stashed, only a stash of the paths can do it.
+            var addFirst = ignored.Count > 0 && (stashLocalChanges || !dirty);
             // git decides what there is to stash. Only a new refs/stash value proves that a stash was made.
-            var message = stashLocalChanges
-                ? $"Woodpile: before restoring {shortSha}"
-                : $"Woodpile: ignored files before restoring {shortSha}";
             var before = await ReadStashShaAsync(repoPath).ConfigureAwait(false);
-            if (stashLocalChanges)
+            try
             {
-                await StashAllChangesAsync(repoPath, message, ignored, onOutput).ConfigureAwait(false);
-            }
-            else
-            {
-                await StashPathsAsync(repoPath, message, ignored, onOutput).ConfigureAwait(false);
-            }
+                if (addFirst)
+                {
+                    await RunOnPathsAsync(repoPath, ["add", "--force"], ignored, onOutput).ConfigureAwait(false);
+                }
 
-            if (await ReadStashShaAsync(repoPath).ConfigureAwait(false) != before)
+                if (stashLocalChanges || addFirst)
+                {
+                    await new StashOps(_runner)
+                        .CreateAsync(repoPath, message, includeUntracked: true, onOutput, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+                else
+                {
+                    await StashPathsAsync(repoPath, message, ignored, onOutput).ConfigureAwait(false);
+                }
+            }
+            catch (GitException) when (addFirst)
             {
-                stashMessage = message;
-                onStashed?.Invoke(message);
+                // The files were not in the index before. "reset" would also drop a staged removal of them.
+                if (await ReadStashShaAsync(repoPath).ConfigureAwait(false) == before)
+                {
+                    await RunOnPathsAsync(repoPath, ["rm", "--cached", "--quiet", "--force", "--ignore-unmatch"], ignored, onOutput)
+                        .ConfigureAwait(false);
+                }
+
+                throw;
+            }
+            finally
+            {
+                // A failed stash command can leave an entry, and the user must hear about it.
+                if (await ReadStashShaAsync(repoPath).ConfigureAwait(false) != before)
+                {
+                    stashMessage = message;
+                    onStashed?.Invoke(message);
+                }
             }
         }
 
-        if (ignored.Count > 0
-            && (await collisionReader.ReadAsync(repoPath, backupRef, CancellationToken.None).ConfigureAwait(false)).Count > 0)
+        if (ignored.Count > 0)
         {
-            throw new InvalidOperationException("Not all ignored files went into the stash. The branch was not reset.");
+            var left = await new IgnoredCollisionReader(_runner)
+                .ReadAsync(repoPath, backupRef, CancellationToken.None)
+                .ConfigureAwait(false);
+            if (left.Refusal is not null || left.Files.Count > 0)
+            {
+                throw new InvalidOperationException("Not all ignored files went into the stash. The branch was not reset.");
+            }
         }
 
         await _runner.RunAsync(
@@ -602,39 +666,28 @@ public sealed class RewriteOps
         return stashMessage;
     }
 
-    private async Task StashAllChangesAsync(
+    private async Task<bool> HasStagedChangesAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["diff", "--cached", "--quiet", "--ignore-submodules=dirty"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return result.ExitCode != 0;
+    }
+
+    private async Task RunOnPathsAsync(
         string repoPath,
-        string message,
-        IReadOnlyList<string> ignored,
+        IReadOnlyList<string> command,
+        IReadOnlyList<string> paths,
         Action<string>? onOutput)
     {
-        // "stash push --all" would take every ignored file. Added by name, these files go into the normal stash.
-        if (ignored.Count > 0)
-        {
-            await _runner.RunAsync(
-                repoPath,
-                ["add", "--force", "--pathspec-from-file=-", "--pathspec-file-nul"],
-                new GitOptions { StandardInput = string.Concat(ignored.Select(path => path + "\0")) },
-                cancellationToken: CancellationToken.None,
-                onOutput: onOutput).ConfigureAwait(false);
-        }
-
-        try
-        {
-            await new StashOps(_runner)
-                .CreateAsync(repoPath, message, includeUntracked: true, onOutput, CancellationToken.None)
-                .ConfigureAwait(false);
-        }
-        catch (GitException) when (ignored.Count > 0)
-        {
-            await _runner.RunAsync(
-                repoPath,
-                ["reset", "--quiet", "--pathspec-from-file=-", "--pathspec-file-nul"],
-                new GitOptions { StandardInput = string.Concat(ignored.Select(path => path + "\0")), ThrowOnError = false },
-                cancellationToken: CancellationToken.None,
-                onOutput: onOutput).ConfigureAwait(false);
-            throw;
-        }
+        await _runner.RunAsync(
+            repoPath,
+            [.. command, "--pathspec-from-file=-", "--pathspec-file-nul"],
+            new GitOptions { StandardInput = string.Concat(paths.Select(path => path + "\0")) },
+            cancellationToken: CancellationToken.None,
+            onOutput: onOutput).ConfigureAwait(false);
     }
 
     private async Task StashPathsAsync(
