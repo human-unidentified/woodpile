@@ -2052,45 +2052,48 @@
                                                 ToolTip.Tip="Unstage all staged changes" />
                                     </Grid>
                                 </Border>
-                                <ScrollViewer Grid.Row="1"
-                                              Padding="{DynamicResource WpScrollBarGutter}"
-                                              VerticalScrollBarVisibility="Auto"
-                                              HorizontalScrollBarVisibility="Disabled">
-                                    <ListBox x:Name="StagedChangesList"
-                                             Classes="flat"
-                                             ItemsSource="{Binding ActiveTab.StagedChanges}"
-                                             SelectionMode="Multiple"
-                                             SelectionChanged="OnChangesListSelectionChanged"
-                                             ContextRequested="OnChangeFileContextRequested"
-                                             DoubleTapped="OnFileRowDoubleTapped"
-                                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                             Background="Transparent">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:FileChangeItem">
-                                                <Grid ColumnDefinitions="Auto,16,*"
-                                                      ToolTip.Tip="Double-click to open in editor">
-                                                    <CheckBox Classes="row"
-                                                              IsChecked="{Binding IsStaged, Mode=OneWay}"
-                                                              Click="OnChangeToggleStageClick"
-                                                              VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding StatusText}"
-                                                               Classes="mono strong"
-                                                               Classes.statusA="{Binding IsAdded}"
-                                                               Classes.statusM="{Binding IsModified}"
-                                                               Classes.statusD="{Binding IsDeleted}"
-                                                               Classes.statusR="{Binding IsRenamed}"
-                                                               VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="2"
-                                                               Text="{Binding DisplayPath}"
-                                                               Classes="caption"
-                                                               VerticalAlignment="Center"
-                                                               TextTrimming="CharacterEllipsis" />
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                </ScrollViewer>
+                                <ListBox x:Name="StagedChangesList"
+                                         Grid.Row="1"
+                                         Classes="flat"
+                                         ItemsSource="{Binding ActiveTab.StagedChanges}"
+                                         SelectionMode="Multiple"
+                                         SelectionChanged="OnChangesListSelectionChanged"
+                                         ContextRequested="OnChangeFileContextRequested"
+                                         DoubleTapped="OnFileRowDoubleTapped"
+                                         AutoScrollToSelectedItem="False"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         Background="Transparent">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:FileChangeItem">
+                                            <Grid ColumnDefinitions="Auto,16,*"
+                                                  Margin="{DynamicResource WpScrollBarGutter}"
+                                                  ToolTip.Tip="Double-click to open in editor">
+                                                <CheckBox Classes="row"
+                                                          IsChecked="{Binding IsStaged, Mode=OneWay}"
+                                                          Click="OnChangeToggleStageClick"
+                                                          VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding StatusText}"
+                                                           Classes="mono strong"
+                                                           Classes.statusA="{Binding IsAdded}"
+                                                           Classes.statusM="{Binding IsModified}"
+                                                           Classes.statusD="{Binding IsDeleted}"
+                                                           Classes.statusR="{Binding IsRenamed}"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2"
+                                                           Text="{Binding DisplayPath}"
+                                                           Classes="caption"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
                                 <TextBlock Grid.Row="1"
                                            Text="No staged files. Select files below and press Space or Stage all."
                                            Classes="emptyHint"
@@ -2111,45 +2114,48 @@
                                             IsEnabled="{Binding ActiveTab.HasUnstagedChanges}"
                                             Padding="2,8" />
                                 </Grid>
-                                <ScrollViewer Grid.Row="3"
-                                              Padding="{DynamicResource WpScrollBarGutter}"
-                                              VerticalScrollBarVisibility="Auto"
-                                              HorizontalScrollBarVisibility="Disabled">
-                                    <ListBox x:Name="UnstagedChangesList"
-                                             Classes="flat"
-                                             ItemsSource="{Binding ActiveTab.UnstagedChanges}"
-                                             SelectionMode="Multiple"
-                                             SelectionChanged="OnChangesListSelectionChanged"
-                                             ContextRequested="OnChangeFileContextRequested"
-                                             DoubleTapped="OnFileRowDoubleTapped"
-                                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                             Background="Transparent">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:FileChangeItem">
-                                                <Grid ColumnDefinitions="Auto,16,*"
-                                                      ToolTip.Tip="Double-click to open in editor">
-                                                    <CheckBox Classes="row"
-                                                              IsChecked="{Binding IsStaged, Mode=OneWay}"
-                                                              Click="OnChangeToggleStageClick"
-                                                              VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding StatusText}"
-                                                               Classes="mono strong"
-                                                               Classes.statusA="{Binding IsAdded}"
-                                                               Classes.statusM="{Binding IsModified}"
-                                                               Classes.statusD="{Binding IsDeleted}"
-                                                               Classes.statusR="{Binding IsRenamed}"
-                                                               VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="2"
-                                                               Text="{Binding DisplayPath}"
-                                                               Classes="caption"
-                                                               VerticalAlignment="Center"
-                                                               TextTrimming="CharacterEllipsis" />
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                </ScrollViewer>
+                                <ListBox x:Name="UnstagedChangesList"
+                                         Grid.Row="3"
+                                         Classes="flat"
+                                         ItemsSource="{Binding ActiveTab.UnstagedChanges}"
+                                         SelectionMode="Multiple"
+                                         SelectionChanged="OnChangesListSelectionChanged"
+                                         ContextRequested="OnChangeFileContextRequested"
+                                         DoubleTapped="OnFileRowDoubleTapped"
+                                         AutoScrollToSelectedItem="False"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         Background="Transparent">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:FileChangeItem">
+                                            <Grid ColumnDefinitions="Auto,16,*"
+                                                  Margin="{DynamicResource WpScrollBarGutter}"
+                                                  ToolTip.Tip="Double-click to open in editor">
+                                                <CheckBox Classes="row"
+                                                          IsChecked="{Binding IsStaged, Mode=OneWay}"
+                                                          Click="OnChangeToggleStageClick"
+                                                          VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding StatusText}"
+                                                           Classes="mono strong"
+                                                           Classes.statusA="{Binding IsAdded}"
+                                                           Classes.statusM="{Binding IsModified}"
+                                                           Classes.statusD="{Binding IsDeleted}"
+                                                           Classes.statusR="{Binding IsRenamed}"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2"
+                                                           Text="{Binding DisplayPath}"
+                                                           Classes="caption"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
                                 <TextBlock Grid.Row="3"
                                            Text="No unstaged changes."
                                            Classes="emptyHint"

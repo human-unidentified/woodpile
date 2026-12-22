@@ -272,20 +272,17 @@ public sealed partial class MainWindow : Window
             }
 
             var list = selected.IsStaged ? StagedChangesList : UnstagedChangesList;
-            var target = list.Items
-                .OfType<FileChangeItem>()
-                .FirstOrDefault(item => string.Equals(item.Path, selected.Path, StringComparison.Ordinal));
-            if (target is not null)
+            list.Selection.BeginBatchUpdate();
+            foreach (var index in ChangeSelection.IndexesOf(list.Items, tab.SelectedChanges))
             {
-                list.SelectedItem = target;
-                tab.SelectedChangeCount = 1;
-                tab.SelectedChangesAllUntracked = target.Status == '?';
+                list.Selection.Select(index);
             }
-            else
-            {
-                tab.SelectedChangeCount = 0;
-                tab.SelectedChangesAllUntracked = false;
-            }
+
+            list.Selection.EndBatchUpdate();
+
+            var shown = ChangeSelection.InListOrder(list.Items, list.SelectedItems);
+            tab.SelectedChangeCount = shown.Count;
+            tab.SelectedChangesAllUntracked = shown.Count > 0 && shown.All(item => item.Status == '?');
         }
         finally
         {
