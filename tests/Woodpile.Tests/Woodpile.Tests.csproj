@@ -56,6 +56,9 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\OperationTitle.cs" Link="App\OperationTitle.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\ConflictSideLabels.cs" Link="App\ConflictSideLabels.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\ConflictFileItem.cs" Link="App\ConflictFileItem.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\RefTreeSection.cs" Link="App\RefTreeSection.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\RefTreeRow.cs" Link="App\RefTreeRow.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\RefTreeBuilder.cs" Link="App\RefTreeBuilder.cs" />
   </ItemGroup>
 
   <ItemGroup>
