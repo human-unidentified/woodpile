@@ -10,6 +10,7 @@
 
 ### Fixed
 - The sidebar lists scroll to their last row. The sections scroll together with one scroll bar, and the title, the filter and Working copy stay at the top.
+- A git command that reads input no longer waits forever. Woodpile now gives every git process an empty input.
 - Stage, unstage and discard of lines or hunks no longer damage a file that is not UTF-8. These actions are now off for such a file, with a tooltip. Stage or discard the whole file.
 - The commit details no longer cut off the parents or the author line under a long subject. The header has a fixed height, the subject takes two lines and then an ellipsis, only the message body scrolls, and a right click offers `Copy message`. `Fixup with previous` in the header is now `Fixup`.
 - The commit details no longer blink or jump when you select another commit. The parents show at once, and the old files and diff stay for up to 150 ms until the new ones arrive.
