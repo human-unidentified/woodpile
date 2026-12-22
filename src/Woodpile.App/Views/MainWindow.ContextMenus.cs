@@ -269,7 +269,7 @@ public sealed partial class MainWindow
         AddAction("Copy path", () => CopyTextAsync(path));
         if (change is not null)
         {
-            var discardBlocked = DisabledActionRules.DiscardBlockedReason(change.IsStaged);
+            var discardBlocked = DisabledActionRules.DiscardBlockedReason(change.IsStaged, singleFile: true);
             AddAction(
                 change.Status == '?' ? "Delete" : "Discard changes...",
                 () => DiscardSelectedChangeAsync(tab, [change]),
@@ -586,15 +586,7 @@ public sealed partial class MainWindow
         RepoTabViewModel tab,
         bool showAtPointer)
     {
-        RewriteEligibility? eligibility = null;
-        try
-        {
-            eligibility = await tab.CheckRewriteEligibilityAsync(commit);
-        }
-        catch (GitException)
-        {
-        }
-
+        var eligibility = tab.GetCachedRewriteEligibility(commit);
         var flyout = new MenuFlyout();
         void AddAction(string header, Func<Task> action, bool isEnabled = true)
         {
@@ -677,7 +669,7 @@ public sealed partial class MainWindow
         AddAction("Reset soft", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Soft, "Changes stay staged."));
         AddAction("Reset mixed", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Mixed, "Changes stay in the working tree."));
         AddAction("Reset hard...", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Hard, "Changes are discarded."));
-        if (eligibility is { CanRewrite: true })
+        if (eligibility is null or { CanRewrite: true })
         {
             var rewriteBlocked = DisabledActionRules.RewriteBlockedReason(tab.HasOperationBanner);
             var rewriteAllowed = rewriteBlocked is null;
@@ -687,11 +679,16 @@ public sealed partial class MainWindow
                 editHistory,
                 "Fixup into previous",
                 () => FixupCommitAsync(viewModel, tab, commit),
-                isEnabled: rewriteAllowed && !eligibility.IsRoot);
+                isEnabled: rewriteAllowed && eligibility is not { IsRoot: true });
             AddChildAction(editHistory, "Drop...", () => DropCommitAsync(viewModel, tab, commit), rewriteAllowed);
             foreach (var editItem in editHistory.Items.OfType<MenuItem>())
             {
                 SetDisabledHint(editItem, rewriteBlocked);
+            }
+
+            if (rewriteAllowed && eligibility is { IsRoot: true })
+            {
+                SetDisabledHint(editHistory.Items.OfType<MenuItem>().ElementAt(1), DisabledActionRules.FixupRootCommitHint);
             }
         }
 
