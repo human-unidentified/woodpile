@@ -38,9 +38,13 @@ public sealed partial class MainWindow : Window
     private const double ListHeightRatio = 0.4;
     private const double RecentListMinMaxHeight = 180;
     private const double ProgressLogMinHeight = 110;
-    // The Files label and one file row stay visible below the commit header.
-    private const double FilesChromeHeight = 56;
-    private const double BottomCommitHeaderMaxHeightRatio = 0.45;
+    // The Files label and three file rows stay visible below the commit header.
+    private const double FilesLabelHeight = 32;
+    private const int MinFileRows = 3;
+    private const double BottomCommitHeaderHeightRatio = 0.45;
+    private const int MinCommitBodyLines = 2;
+    private const int RightCommitBodyLines = 3;
+    private const double MinClickTargetHeight = 24;
 
     private string _currentLayout = "Bottom";
     private bool _offDetailsOpen;
@@ -115,7 +119,14 @@ public sealed partial class MainWindow : Window
         MainContentGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         DetailsInnerGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         ChangesGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
-        DetailsBorder.SizeChanged += (_, _) => UpdateCommitHeaderMaxHeight();
+        DetailsBorder.SizeChanged += (_, _) => UpdateCommitHeaderHeight();
+        CommitBodyText.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty)
+            {
+                CommitBodyScrollViewer.Offset = default;
+            }
+        };
         FileHistoryGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         WorkspaceGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         MainContentGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();

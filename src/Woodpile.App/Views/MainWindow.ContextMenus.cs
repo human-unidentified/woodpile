@@ -127,6 +127,26 @@ public sealed partial class MainWindow
         tab.SetSelectedChanges([target], target);
     }
 
+    private void OnCommitMessageContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not SelectableTextBlock text
+            || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var flyout = new MenuFlyout();
+        var copy = new MenuItem { Header = "Copy", IsEnabled = text.CanCopy };
+        copy.Click += (_, _) => text.Copy();
+        flyout.Items.Add(copy);
+        var message = tab.CommitFullMessage;
+        var copyMessage = new MenuItem { Header = "Copy message", IsEnabled = message.Length > 0 };
+        copyMessage.Click += async (_, _) => await RunUiAsync(() => CopyTextAsync(message), "Copy message");
+        flyout.Items.Add(copyMessage);
+        flyout.ShowAt(text, showAtPointer: true);
+    }
+
     private void ShowMultiCommitFileContextMenu(
         Control anchor,
         RepoTabViewModel tab,

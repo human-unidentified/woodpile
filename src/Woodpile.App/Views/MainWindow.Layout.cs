@@ -4,6 +4,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
@@ -19,19 +20,48 @@ public sealed partial class MainWindow
         }
     }
 
-    private void UpdateCommitHeaderMaxHeight()
+    private void UpdateCommitHeaderHeight()
     {
-        if (_currentLayout != "Bottom")
-        {
-            CommitHeaderBorder.MaxHeight = double.PositiveInfinity;
-            return;
-        }
+        var subjectLine = GetCommitLineHeight("UiFont14");
+        var bodyLine = GetCommitLineHeight("UiFont12");
+        var rowHeight = GetCommitRowHeight();
 
-        var panelHeight = DetailsBorder.Bounds.Height;
-        CommitHeaderBorder.MaxHeight = panelHeight > 0
-            ? panelHeight * BottomCommitHeaderMaxHeightRatio
-            : double.PositiveInfinity;
+        CommitSubjectText.LineHeight = subjectLine;
+        CommitSubjectText.Height = subjectLine * 2;
+        CommitBodyText.LineHeight = bodyLine;
+        CommitAuthorRow.Height = rowHeight;
+        CommitParentsRow.Height = rowHeight;
+        CommitActionsRow.Height = rowHeight;
+
+        CommitHeaderBorder.Height = _currentLayout == "Right"
+            ? GetCommitHeaderHeight(RightCommitBodyLines)
+            : Math.Max(
+                GetCommitHeaderHeight(MinCommitBodyLines),
+                Math.Floor(DetailsBorder.Bounds.Height * BottomCommitHeaderHeightRatio));
     }
+
+    private double GetCommitHeaderHeight(int bodyLines)
+    {
+        var padding = CommitHeaderBorder.Padding;
+        var border = CommitHeaderBorder.BorderThickness;
+        return padding.Top + padding.Bottom + border.Top + border.Bottom
+            + (2 * GetCommitLineHeight("UiFont14"))
+            + (3 * GetCommitRowHeight())
+            + (4 * UiTokens.Space(2))
+            + (bodyLines * GetCommitLineHeight("UiFont12"));
+    }
+
+    private double GetCommitRowHeight() =>
+        Math.Max(MinClickTargetHeight, Math.Ceiling(UiTokens.Size("UiFont12") * 4 / 3) + 8);
+
+    private double GetCommitLineHeight(string fontKey) => Math.Ceiling(UiTokens.Size(fontKey) * 1.35);
+
+    private double GetFilesChromeHeight() => FilesLabelHeight + (MinFileRows * GetCommitLineHeight("UiFont12"));
+
+    private double GetBottomDetailsMinHeight() =>
+        Math.Max(
+            LayoutLimits.DetailsMinHeight,
+            GetCommitHeaderHeight(MinCommitBodyLines) + GetFilesChromeHeight() + DetailsBorder.BorderThickness.Top);
 
     private static void CapturePinnedSidebarWidth(MainWindowViewModel viewModel, Border sidebarBorder)
     {
@@ -177,7 +207,7 @@ public sealed partial class MainWindow
 
         OffDetailsBackButton.IsVisible = layout == "Off" && _offDetailsOpen;
         ApplyChangesLayout(sizes);
-        UpdateCommitHeaderMaxHeight();
+        UpdateCommitHeaderHeight();
         _layoutApplied = true;
         UpdateResponsiveSidebar();
         EnforceLayoutConstraints();
@@ -381,7 +411,8 @@ public sealed partial class MainWindow
         {
             var rows = MainContentGrid.RowDefinitions;
             rows[0].MinHeight = LayoutLimits.HistoryMinHeight;
-            rows[2].MinHeight = LayoutLimits.DetailsMinHeight;
+            var detailsMinHeight = GetBottomDetailsMinHeight();
+            rows[2].MinHeight = detailsMinHeight;
             if (!rows[2].Height.IsAbsolute)
             {
                 return;
@@ -395,10 +426,10 @@ public sealed partial class MainWindow
 
             var splitter = rows[1].ActualHeight > 0 ? rows[1].ActualHeight : LayoutLimits.SplitterSize;
             var maxDetails = Math.Max(
-                LayoutLimits.DetailsMinHeight,
+                detailsMinHeight,
                 Math.Min(available - LayoutLimits.HistoryMinHeight - splitter, available * 0.45));
             var current = rows[2].Height.Value;
-            var clamped = Math.Clamp(current, LayoutLimits.DetailsMinHeight, maxDetails);
+            var clamped = Math.Clamp(current, detailsMinHeight, maxDetails);
             if (Math.Abs(current - clamped) > 0.5)
             {
                 rows[2].Height = new GridLength(clamped);
@@ -413,13 +444,9 @@ public sealed partial class MainWindow
             return LayoutLimits.RightFilesMinHeight;
         }
 
-        var headerHeight = CommitHeaderBorder.Bounds.Height;
-        if (double.IsNaN(headerHeight) || headerHeight <= 28)
-        {
-            return LayoutLimits.RightFilesMinHeight;
-        }
-
-        return Math.Max(LayoutLimits.RightFilesMinHeight, headerHeight + FilesChromeHeight);
+        return Math.Max(
+            LayoutLimits.RightFilesMinHeight,
+            GetCommitHeaderHeight(RightCommitBodyLines) + GetFilesChromeHeight());
     }
 
     private void ClampDetails()

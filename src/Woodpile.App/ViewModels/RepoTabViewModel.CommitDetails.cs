@@ -11,7 +11,17 @@ public partial class RepoTabViewModel
     private ObservableCollection<CommitFileItem> _commitFiles = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CommitParentsLabel))]
+    [NotifyPropertyChangedFor(nameof(CommitParentsTooltip))]
     private ObservableCollection<SidebarRefItem> _commitParents = [];
+
+    // The row has one line, so the count and the tooltip name the parents that do not fit.
+    public string CommitParentsLabel => CommitParents.Count > 2 ? $"Parents ({CommitParents.Count}):" : "Parents:";
+
+    public string? CommitParentsTooltip =>
+        CommitParents.Count > 1 ? string.Join(Environment.NewLine, CommitParents.Select(parent => parent.Label)) : null;
+
+    public string CommitFullMessage { get; private set; } = string.Empty;
 
     private const int StaleDetailsDelayMs = 150;
 
@@ -252,6 +262,7 @@ public partial class RepoTabViewModel
         CancelEligibilityCheck();
 
         IsComparingCommits = true;
+        CommitFullMessage = string.Empty;
         _comparisonFromSha = older.Sha;
         _comparisonToSha = newer.Sha;
         _selectedRewriteEligibility = null;
@@ -316,6 +327,7 @@ public partial class RepoTabViewModel
         _comparisonFromSha = null;
         _comparisonToSha = null;
         _selectedSha = row?.Sha;
+        CommitFullMessage = string.Empty;
 
         if (row is null)
         {
@@ -352,6 +364,7 @@ public partial class RepoTabViewModel
             var files = await filesTask;
             token.ThrowIfCancellationRequested();
 
+            CommitFullMessage = body;
             if (body.StartsWith(row.Subject, StringComparison.Ordinal))
             {
                 body = body[row.Subject.Length..].TrimStart('\r', '\n');
