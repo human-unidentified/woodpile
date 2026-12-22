@@ -28,11 +28,6 @@
 - The commit message box uses the diff font and shows a vertical guide line after 72 characters. The subject counter uses the same number.
 - Blame shows who changed each line of a file: short SHA, author and relative date per group of lines, an age strip, and the commit message in a tooltip. Open it with `Ctrl+Shift+A` or the `Blame` item in the Changes, commit file and file history views. `[` opens the previous revision of a line, `Alt+Left` and `Alt+Right` go back and forward, `Ctrl+G` goes to a line and `Ctrl+F` searches the file.
 - Woodpile builds for Linux. Run `build-linux.sh` on Linux to get `output/linux-x64`. The CI build also uploads a `woodpile-linux-x64.tar.gz` artifact. The guide is in `docs/linux/README.md`.
-- A `Confirm Merge` window with `--no-ff` and `--squash` options, and the prepared merge message in the commit box.
-- External diff and merge tools in `Settings → External tools`, plus `Ctrl+D` and the `Merge tool` button on conflicts.
-- A `Changes / History` switch, clickable branches and tags in the sidebar, a new commit area with `Options` and `Push to <upstream>`, and a commit message guide.
-- Blame view with history navigation, search and a line age strip.
-- Linux build (`build-linux.sh`).
 
 ### Fixed
 
