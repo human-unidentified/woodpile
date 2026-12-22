@@ -48,6 +48,7 @@ public sealed class SettingsDialog : DialogBase
     private readonly ExternalToolEditor _diffToolEditor;
     private readonly ExternalToolEditor _mergeToolEditor;
     private readonly CheckBox _commitGuideCheck;
+    private readonly CheckBox _branchesAsTreeBox;
     private readonly NumericUpDown _commitGuideNumber;
     private int _autoFetchMinutes;
     private int _worktreeThresholdMinutes;
@@ -248,6 +249,11 @@ public sealed class SettingsDialog : DialogBase
         _autoFetchNumber = CreateMinutesNumber(_autoFetchMinutes, 0, 1440);
         _autoFetchNumber.IsEnabled = _autoFetchCheck.IsChecked == true;
 
+        _branchesAsTreeBox = WithHint(new CheckBox
+        {
+            Content = string.Empty,
+            IsChecked = initial.BranchesAsTree,
+        }, "Local branches as folders. Remote branches are always shown as folders.");
         _commitGuideCheck = WithHint(new CheckBox
         {
             Content = string.Empty,
@@ -383,11 +389,18 @@ public sealed class SettingsDialog : DialogBase
             NumberWithUnit(_commitGuideCheck, _commitGuideNumber, "characters"),
             EditorWidth.Auto,
             "Shows a vertical line in the commit message box. The same number is the limit of the subject counter.");
+        var branchesAsTreeRow = new FormRow(
+            "Show branches as tree",
+            "Local branches as folders in the sidebar.",
+            _branchesAsTreeBox,
+            EditorWidth.Auto,
+            "Local branches as folders. Remote branches are always shown as folders.");
         _pageContent["Appearance"] = new FormPage(
             Card(themeRow, accentRow),
             Card(uiFontSettingRow, diffFontSettingRow),
             Card(commitGuideRow),
-            Card(layoutRow, sidebarRow));
+            Card(layoutRow, sidebarRow),
+            Card(branchesAsTreeRow));
 
         if (hasRepository)
         {
@@ -632,7 +645,7 @@ public sealed class SettingsDialog : DialogBase
 
         foreach (var check in new[]
                  {
-                     _ignoreDirtySubmodulesBox, _worktreeInitSubmodulesBox, _worktreeOpenVsCodeBox,
+                     _ignoreDirtySubmodulesBox, _worktreeInitSubmodulesBox, _worktreeOpenVsCodeBox, _branchesAsTreeBox,
                  })
         {
             check.IsCheckedChanged += (_, _) => NotifyChanged();
@@ -1390,6 +1403,7 @@ public sealed class SettingsDialog : DialogBase
         {
             Page = _selectedPage,
             ShowCommitGuide = _commitGuideCheck.IsChecked == true,
+            BranchesAsTree = _branchesAsTreeBox.IsChecked == true,
             CommitGuideColumn = (int)(_commitGuideNumber.Value ?? 72),
             DiffTool = _diffToolEditor.Choice,
             MergeTool = _mergeToolEditor.Choice,

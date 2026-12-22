@@ -60,6 +60,7 @@ Not there yet: interactive rebase, clone, init, remote management (add, rename, 
 | `Delete` | Discard or delete the selected change |
 | `Ctrl+A` / `Ctrl+C` | Select all files / copy their paths (in Changes and in commit files) |
 | `F2` / `Delete` | Rename / delete the selected branch in the sidebar |
+| `Left` / `Right` / `Enter` | Close or open a folder in the sidebar |
 | `Shift+F10` or `Menu` | Open the context menu (sidebar and history) |
 | `Ctrl+1` / `2` / `3` | Layout: details at the bottom / on the right / off |
 | `Ctrl+B` | Pin or auto-hide the sidebar |

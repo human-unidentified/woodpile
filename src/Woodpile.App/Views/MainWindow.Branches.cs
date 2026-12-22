@@ -192,9 +192,9 @@ public sealed partial class MainWindow
         }
 
         var entries = new List<BranchPickEntry>();
-        foreach (var branch in tab.Branches)
+        foreach (var branch in tab.AllBranches)
         {
-            if (branch.IsCurrent || string.IsNullOrEmpty(branch.Name))
+            if (branch.IsCurrent)
             {
                 continue;
             }
@@ -204,15 +204,8 @@ public sealed partial class MainWindow
                 await RunProgressCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, name, token))));
         }
 
-        foreach (var remote in tab.RemoteBranches)
+        foreach (var (name, sha) in tab.AllRemoteRefs)
         {
-            if (string.IsNullOrEmpty(remote.Sha))
-            {
-                continue;
-            }
-
-            var sha = remote.Sha;
-            var name = string.IsNullOrEmpty(remote.Name) ? remote.Label.Trim() : remote.Name;
             entries.Add(new BranchPickEntry($"Remote: {name}", async () => await tab.SelectCommitByShaAsync(sha)));
         }
 

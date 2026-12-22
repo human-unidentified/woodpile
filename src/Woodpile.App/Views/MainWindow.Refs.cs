@@ -348,7 +348,8 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (sender is not Control { DataContext: SidebarRefItem { IsGroup: false } item }
+            if (sender is not Control { DataContext: SidebarRefItem item } control
+                || !IsWithin(control, RemoteBranchesList)
                 || string.IsNullOrEmpty(item.Name)
                 || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
             {
