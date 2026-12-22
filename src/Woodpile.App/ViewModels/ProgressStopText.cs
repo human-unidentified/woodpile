@@ -79,7 +79,7 @@ public static class ProgressStopText
         "Pulling" => "A pull",
         "Pushing" => "A push",
         "Fetching" => "A fetch",
-        _ => $"The {LowerFirst(operationTitle)} operation",
+        _ => "An operation",
     };
 
     private static string LowerFirst(string text) =>
