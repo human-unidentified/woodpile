@@ -16,6 +16,7 @@
 - `Discard selected lines` and `Stage selected lines` no longer use lines that you selected before you changed the tab, file or diff.
 - The `Create` and `Checkout` buttons in the branch, tag and checkout dialogs no longer blink while you type or hold a key.
 - `Pull into current` in the remote branch menu is disabled on a detached HEAD. Fetch, push and delete of a remote branch work when the remote name starts with `-`. Pull shows an error when the remote name starts with `-`.
+- Settings is taller, so the `External tools` page shows without a scroll bar at the default and minimum size.
 
 ### Changed
 

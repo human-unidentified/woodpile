@@ -90,7 +90,7 @@ public sealed class SettingsDialog : DialogBase
         string? activeRepoPath,
         IPlatformShell platformShell,
         string? initialTab = null)
-        : base("Settings", new DialogSizing(880, 640, 800, 520, DialogResize.Both))
+        : base("Settings", new DialogSizing(880, 660, 800, 600, DialogResize.Both))
     {
         _platformShell = platformShell;
         _session = session;
