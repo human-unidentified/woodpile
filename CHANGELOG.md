@@ -24,7 +24,7 @@
 - `Settings → Appearance → Commit message guide` turns the guide line on or off and sets its column (20 to 200).
 - The commit message box uses the diff font and shows a vertical guide line after 72 characters. The subject counter uses the same number.
 - Blame shows who changed each line of a file: short SHA, author and relative date per group of lines, an age strip, and the commit message in a tooltip. Open it with `Ctrl+Shift+A` or the `Blame` item in the Changes, commit file and file history views. `[` opens the previous revision of a line, `Alt+Left` and `Alt+Right` go back and forward, `Ctrl+G` goes to a line and `Ctrl+F` searches the file.
-- Woodpile builds for Linux. Run `build-linux.sh` on Linux to get `output/linux-x64`. The CI build also uploads a `woodpile-linux-x64.tar.gz` artifact. The guide is in `docs/linux/README.md`.
+- Woodpile builds for Linux. Run `build-linux.sh` on Linux to get `output/linux-x64`. The CI build also uploads a `woodpile-linux-x64.tar.gz` artifact. The guide is in `docs/linux/README.md`. The Linux build is not tested. Use it at your own risk.
 
 ### Changed
 - The banner for a merge, rebase, cherry-pick or revert has a new look. The title names the branches, for example `Merging feature/x into main`, and shows `2 of 3 conflicts left`. A green banner shows `All conflicts resolved`. `Continue` is the main button and is off with the tooltip `Resolve 2 conflicts first` while conflicts remain. `Abort` is a light button. A rebase also has `Skip commit`. Each file has `Open in editor`, `Merge tool`, `Take` (with `Ours` and `Theirs` and the branch names) and `Mark resolved`. A file that you resolved stays in the list as `resolved` with `Undo`. The list shows 5 files and then scrolls. Before, `Ours`, `Theirs` and `Resolve` were separate buttons and the banner showed only a count.
@@ -38,6 +38,10 @@
 - Dialogs, Settings and the command log follow the Windows 11 design system.
 
 ### Fixed
+- `Unstage` and `Unstage all` show the git error when a repository with commits cannot restore the index. Before, Woodpile then removed every file from the index, and the next commit could delete them.
+- `Pull` with rebase saves a backup of the current branch first. You can restore it in `History edits`. Woodpile deletes the backup when the pull changes nothing. Before, a pull with rebase had no backup.
+- `Reword`, `Fixup` and `Drop` work when the git setting `rebase.abbreviateCommands` is `true`. Before, they failed with an unclear error.
+- Opening `History edits` or a repository no longer deletes backups older than 30 days. Before, opening the window could delete the old backup that you wanted to restore.
 - In the Bottom layout, `Reword...`, `Fixup with previous` and `Drop...` stay visible under the commit header. Before, a low details panel cut them off and the header scroll bar was hidden.
 - In the Right layout, the commit description has normal weight and only the `HEAD` row is bold. Before, every description was bold, so `HEAD` did not stand out.
 - `Delete` on the current branch, `Discard` on staged files and `Edit history` during a merge or rebase are off in the menus, with a tooltip that says why. `Reword`, `Fixup` and `Drop` buttons are off during a merge or rebase. Before, the first two opened a message window or did nothing, and the last opened a message window after the click.
