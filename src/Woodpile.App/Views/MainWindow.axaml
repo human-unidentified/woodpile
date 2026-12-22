@@ -237,7 +237,7 @@
             </MenuItem>
             <MenuItem Header="_Actions">
                 <MenuItem Header="_Commit…" InputGesture="Ctrl+Enter" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
-                <MenuItem Header="Stage _all" InputGesture="Ctrl+Shift+S" IsEnabled="{Binding ActiveTab.HasUnstagedChanges}" Click="OnStageAllClick" />
+                <MenuItem Header="Stage _all" InputGesture="Ctrl+Shift+S" IsEnabled="{Binding CanStageAll}" Click="OnStageAllClick" />
                 <MenuItem Header="Go to commit messa_ge" InputGesture="Ctrl+Shift+M" IsEnabled="{Binding CanRunCommands}" Click="OnGoToCommitMessageClick" />
                 <MenuItem Header="_Discard…" IsEnabled="{Binding CanDiscard}" Click="OnDiscardToolbarClick" />
                 <Separator />
@@ -2156,7 +2156,7 @@
                                                         Content="{Binding ActiveTab.CommitButtonText}"
                                                         IsEnabled="{Binding ActiveTab.CanCommit}"
                                                         Click="OnCommitClick"
-                                                        ToolTip.Tip="Create the commit from the staged changes. Shortcut: Ctrl+Enter" />
+                                                        ToolTip.Tip="Create the commit from the staged changes. Shortcut: Ctrl+Enter in the message box" />
                                             </StackPanel>
                                         </Grid>
                                     </StackPanel>

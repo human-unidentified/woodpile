@@ -117,6 +117,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool CanRunCommands => ActiveTab is { Progress.IsVisible: false };
 
+    public bool CanStageAll => CanRunCommands && ActiveTab?.HasUnstagedChanges == true;
+
     public bool CanDiscard => ActiveTab is { Progress.IsVisible: false, HasChanges: true };
 
     public string DiscardToolTip => ActiveTab?.HasChanges == true ? "Discard changes" : "Nothing to discard";
@@ -1121,6 +1123,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(CanRunCommands));
+        OnPropertyChanged(nameof(CanStageAll));
         OnPropertyChanged(nameof(CanDiscard));
         OnPropertyChanged(nameof(DiscardToolTip));
         OnPropertyChanged(nameof(IsProgressVisible));
@@ -1143,6 +1146,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (e.PropertyName == nameof(TabProgress.IsVisible))
         {
             OnPropertyChanged(nameof(CanRunCommands));
+            OnPropertyChanged(nameof(CanStageAll));
             OnPropertyChanged(nameof(CanDiscard));
             OnPropertyChanged(nameof(IsProgressVisible));
         }
@@ -1150,7 +1154,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void OnActiveTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(RepoTabViewModel.IsChangesView))
+        if (e.PropertyName == nameof(RepoTabViewModel.HasUnstagedChanges))
+        {
+            OnPropertyChanged(nameof(CanStageAll));
+        }
+        else if (e.PropertyName == nameof(RepoTabViewModel.IsChangesView))
         {
             OnPropertyChanged(nameof(IsChangesOverlayVisible));
         }

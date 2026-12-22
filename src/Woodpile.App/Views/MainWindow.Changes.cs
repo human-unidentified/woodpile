@@ -736,7 +736,7 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+            if (DataContext is MainWindowViewModel { CanRunCommands: true, ActiveTab: { } tab })
             {
                 await RunQuietAsync(tab, "Stage all", token => tab.StageAllAsync(cancellationToken: token));
             }
