@@ -11,9 +11,6 @@ public sealed class BlameOps
     public const int MaxLines = 100_000;
     public const int MaxBytes = 10 * 1024 * 1024;
 
-    // Git treats a file as binary when it finds a NUL byte in the first 8000 bytes.
-    private const int BinarySniffLength = 8000;
-
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly GitOptions ReadOptions = new() { BackgroundRead = true };
 
@@ -138,7 +135,7 @@ public sealed class BlameOps
             return BlameContent.Empty;
         }
 
-        if (text.AsSpan(0, Math.Min(text.Length, BinarySniffLength)).Contains('\0'))
+        if (BinarySniffer.HasNul(text))
         {
             return BlameContent.Binary;
         }

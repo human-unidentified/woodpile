@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Woodpile.App.Themes;
+using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
@@ -49,10 +50,17 @@ public sealed class NewTagDialog : DialogBase
 
         SetBody(body);
         AddCancelButton("Cancel", () => Close(null));
-        var formValid = false;
-        var createButton = AddPrimaryButton("Create", () =>
+        Button? createButton = null;
+        var validation = new NameValidationState(enabled =>
         {
-            if (formValid)
+            if (createButton is not null)
+            {
+                createButton.IsEnabled = enabled;
+            }
+        });
+        createButton = AddPrimaryButton("Create", () =>
+        {
+            if (validation.CanAccept)
             {
                 Close(new NewTagDialogResult(
                     nameBox.Text?.Trim() ?? string.Empty,
@@ -74,7 +82,6 @@ public sealed class NewTagDialog : DialogBase
 
         void ApplyValidation(string? error)
         {
-            formValid = error is null;
             if (error is null)
             {
                 nameBox.Classes.Remove("error");
@@ -85,7 +92,7 @@ public sealed class NewTagDialog : DialogBase
             }
 
             SetFooterText(error, isError: error is not null);
-            createButton.IsEnabled = formValid;
+            validation.SetResult(error is null);
         }
 
         async Task ValidateNameAsync()
@@ -108,10 +115,7 @@ public sealed class NewTagDialog : DialogBase
             {
                 var cts = new CancellationTokenSource();
                 pending = cts;
-                formValid = false;
-                createButton.IsEnabled = false;
-                nameBox.Classes.Remove("error");
-                SetFooterText(null);
+                validation.BeginCheck();
                 try
                 {
                     var valid = await validateName(name, cts.Token);
@@ -125,6 +129,11 @@ public sealed class NewTagDialog : DialogBase
                 }
                 catch (OperationCanceledException)
                 {
+                    if (!cts.IsCancellationRequested)
+                    {
+                        ApplyValidation("Tag name is not valid.");
+                    }
+
                     return;
                 }
                 catch (Exception)
