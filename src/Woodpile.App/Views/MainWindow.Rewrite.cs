@@ -27,11 +27,33 @@ public sealed partial class MainWindow
                 return;
             }
 
-            if (action.Restore)
+            if (action.Kind == RewriteBackupActionKind.DeleteOld)
+            {
+                var items = action.Backups
+                    .Select(backup => $"{backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm}  {backup.Branch}  {backup.ShortSha}  {backup.Subject}")
+                    .ToList();
+                var confirmDeleteOld = await new ConfirmDialog(
+                    "Delete old backups",
+                    $"Delete {action.Backups.Count} backups older than 30 days?",
+                    "Commits that only these backups keep can be lost when git cleans up the repository.",
+                    "Delete",
+                    dangerous: true,
+                    items).ShowDialog<bool>(this);
+                if (confirmDeleteOld)
+                {
+                    var refNames = action.Backups.Select(backup => backup.RefName).ToList();
+                    await RunProgressCommandAsync(tab, "Delete old backups", (output, token) => tab.DeleteRewriteBackupsAsync(refNames, output, token));
+                }
+
+                return;
+            }
+
+            var selected = action.Backups[0];
+            if (action.Kind == RewriteBackupActionKind.Restore)
             {
                 var confirm = await new ConfirmDialog(
                     "Restore backup",
-                    $"Reset the current branch and working tree to backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
+                    $"Reset the current branch and working tree to backup {selected.ShortSha} ({selected.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
                     "Uncommitted changes will be lost.",
                     "Restore",
                     dangerous: true).ShowDialog<bool>(this);
@@ -40,19 +62,19 @@ public sealed partial class MainWindow
                     return;
                 }
 
-                await RunProgressCommandAsync(tab, "Restore backup", (output, token) => tab.UndoRewriteAsync(action.Backup.RefName, output, token));
+                await RunProgressCommandAsync(tab, "Restore backup", (output, token) => tab.UndoRewriteAsync(selected.RefName, output, token));
             }
             else
             {
                 var confirm = await new ConfirmDialog(
                     "Delete backup",
-                    $"Delete history backup {action.Backup.ShortSha} ({action.Backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
+                    $"Delete history backup {selected.ShortSha} ({selected.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
                     null,
                     "Delete",
                     dangerous: true).ShowDialog<bool>(this);
                 if (confirm)
                 {
-                    await RunProgressCommandAsync(tab, "Delete backup", (output, token) => tab.DeleteRewriteBackupAsync(action.Backup.RefName, output, token));
+                    await RunProgressCommandAsync(tab, "Delete backup", (output, token) => tab.DeleteRewriteBackupAsync(selected.RefName, output, token));
                 }
             }
         }, "Backups");

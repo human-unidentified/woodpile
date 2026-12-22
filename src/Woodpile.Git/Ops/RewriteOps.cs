@@ -480,16 +480,20 @@ public sealed class RewriteOps
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    public static readonly TimeSpan OldBackupAge = TimeSpan.FromDays(30);
+
+    public static IReadOnlyList<RewriteBackup> SelectOldBackups(IEnumerable<RewriteBackup> backups, DateTimeOffset cutoff) =>
+        backups.Where(backup => backup.CreatedAt < cutoff).ToList();
+
     public async Task<int> PruneOldBackupsAsync(
         string repoPath,
         TimeSpan? maxAge = null,
         CancellationToken cancellationToken = default)
     {
-        var age = maxAge ?? TimeSpan.FromDays(30);
-        var cutoff = DateTimeOffset.Now - age;
+        var cutoff = DateTimeOffset.Now - (maxAge ?? OldBackupAge);
         var backups = await ListBackupsAsync(repoPath, cancellationToken).ConfigureAwait(false);
         var deleted = 0;
-        foreach (var backup in backups.Where(backup => backup.CreatedAt < cutoff))
+        foreach (var backup in SelectOldBackups(backups, cutoff))
         {
             await DeleteBackupAsync(repoPath, backup.RefName, cancellationToken).ConfigureAwait(false);
             deleted++;

@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Woodpile.App.Themes;
 using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
 
 namespace Woodpile.App.Views;
 
@@ -38,7 +39,7 @@ public sealed class RewriteBackupsDialog : DialogBase
         {
             if (list.SelectedIndex >= 0 && list.SelectedIndex < backups.Count)
             {
-                Close(new RewriteBackupAction(backups[list.SelectedIndex], Restore: true));
+                Close(new RewriteBackupAction(RewriteBackupActionKind.Restore, [backups[list.SelectedIndex]]));
             }
         }, DialogButtonKind.Outline);
         restoreButton.IsEnabled = false;
@@ -46,10 +47,21 @@ public sealed class RewriteBackupsDialog : DialogBase
         {
             if (list.SelectedIndex >= 0 && list.SelectedIndex < backups.Count)
             {
-                Close(new RewriteBackupAction(backups[list.SelectedIndex], Restore: false));
+                Close(new RewriteBackupAction(RewriteBackupActionKind.Delete, [backups[list.SelectedIndex]]));
             }
         });
         deleteButton.IsEnabled = false;
+        var old = RewriteOps.SelectOldBackups(backups, DateTimeOffset.Now - RewriteOps.OldBackupAge);
+        var deleteOldButton = AddFooterLeftButton(
+            "Delete old backups…",
+            () => Close(new RewriteBackupAction(RewriteBackupActionKind.DeleteOld, old)));
+        deleteOldButton.IsEnabled = old.Count > 0;
+        ToolTip.SetShowOnDisabled(deleteOldButton, true);
+        ToolTip.SetTip(
+            deleteOldButton,
+            old.Count > 0
+                ? $"Delete the {old.Count} backups that are older than 30 days. You see the list first."
+                : "No backups older than 30 days");
         AddCancelButton("Close", () => Close(null), isDefault: true);
 
         list.SelectionChanged += (_, _) =>
