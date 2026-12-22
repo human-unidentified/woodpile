@@ -15,10 +15,11 @@ param(
     [int]$Width = 1400,
     [int]$Height = 860,
     [string]$Title = '',
+    [string]$RunDir = '',
     [switch]$Main
 )
 # Drives the built app without taking focus: posts mouse/key messages to its window and captures windows with PrintWindow.
-# start runs a temporary portable copy; click, key, and shot target a running process by -ProcessId.
+# start runs a temporary portable copy in -RunDir <folder>, else $env:WOODPILE_UI_SHOT_DIR, else %TEMP%\woodpile-ui-shot (use your own folder per agent; start deletes it only when it is empty or holds an old ui-shot run); click, key, and shot target a running process by -ProcessId.
 # By default they use the top-most window of the process. -Title <text> picks the first window whose title contains the text.
 # -Main picks the main window (title ends with '- Woodpile', else the largest window), even if a tooltip or dialog is on top.
 # resize W H sets the outer window size in screen pixels (DIP x scale, for example x1.5 at 150 %) with SetWindowPos and SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE: no mouse, no focus change.
@@ -60,8 +61,20 @@ if ($Action -eq 'start') {
         throw "Build output not found: $buildDir. Run 'dotnet build Woodpile.sln' first."
     }
 
-    $runDir = Join-Path ([System.IO.Path]::GetTempPath()) 'woodpile-ui-shot'
+    $runDir = $RunDir
+    if ([string]::IsNullOrWhiteSpace($runDir)) {
+        $runDir = $env:WOODPILE_UI_SHOT_DIR
+    }
+    if ([string]::IsNullOrWhiteSpace($runDir)) {
+        $runDir = Join-Path ([System.IO.Path]::GetTempPath()) 'woodpile-ui-shot'
+    }
+    $runDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($runDir)
     if (Test-Path -LiteralPath $runDir) {
+        $isOldRun = (Test-Path -LiteralPath (Join-Path $runDir 'portable.flag')) -and (Test-Path -LiteralPath (Join-Path $runDir 'Woodpile.exe'))
+        $isEmpty = -not (Get-ChildItem -LiteralPath $runDir -Force | Select-Object -First 1)
+        if (-not ($isOldRun -or $isEmpty)) {
+            throw "Run folder '$runDir' is not empty and is not an old ui-shot run. Give an empty or new folder."
+        }
         try {
             Remove-Item -LiteralPath $runDir -Recurse -Force
         }
@@ -101,6 +114,8 @@ if ($Action -eq 'start') {
     [System.IO.File]::WriteAllText($settingsPath, $json, [System.Text.UTF8Encoding]::new($false))
 
     $process = Start-Process -FilePath (Join-Path $runDir 'Woodpile.exe') -WorkingDirectory $runDir -PassThru
+    # stderr keeps the folder out of the captured output, so `$uiPid = ... start` gets only the process id.
+    [Console]::Error.WriteLine("ui-shot folder: $runDir")
     Write-Output $process.Id
     return
 }
@@ -182,7 +197,7 @@ $h = $wins[0]
 if (-not [string]::IsNullOrEmpty($Title)) {
     $h = [IntPtr]::Zero
     foreach ($w in $wins) {
-        if ([W2]::Title($w).Contains($Title, [System.StringComparison]::OrdinalIgnoreCase)) {
+        if ([W2]::Title($w).IndexOf($Title, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
             $h = $w
             break
         }
