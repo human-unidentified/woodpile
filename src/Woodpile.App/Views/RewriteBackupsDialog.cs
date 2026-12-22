@@ -93,6 +93,13 @@ public sealed class RewriteBackupsDialog : DialogBase
                 : "No backups older than 30 days");
         AddCancelButton("Close", () => Close(null), isDefault: true);
 
+        // The user can finish the operation in another program and come back.
+        Activated += async (_, _) =>
+        {
+            operationReason = await readOperationReason();
+            UpdateRestoreButton();
+        };
+
         list.SelectionChanged += (_, _) =>
         {
             var hasSelection = list.SelectedIndex >= 0 && list.SelectedIndex < backups.Count;
