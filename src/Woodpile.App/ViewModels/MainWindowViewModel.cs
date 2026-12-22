@@ -35,6 +35,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private int _commandLogFlushQueued;
     private GitRunner? _gitRunner;
     private bool _suppressSave;
+    private readonly SettingsSaveGate _saveGate = new();
     private Settings? _loadedSettings;
     private Dictionary<string, Settings.RepositorySettings> _repositorySettings = new();
     private RepoTabViewModel? _activeProgressTab;
@@ -765,6 +766,10 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    public void BeginSettingsPreview() => _saveGate.Hold();
+
+    public void EndSettingsPreview(bool save) => _saveGate.Release(save, SaveSettings);
+
     public SettingsDialogResult CreateSettingsDialogResult(string? repoPath)
     {
         var repository = GetRepositorySettings(repoPath);
@@ -1434,7 +1439,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void SaveSettings()
     {
-        if (_settingsStore.IsReadOnly)
+        if (_settingsStore.IsReadOnly || _saveGate.IsHeld)
         {
             return;
         }

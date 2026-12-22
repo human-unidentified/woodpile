@@ -155,7 +155,14 @@ public sealed partial class MainWindow
                     viewModel.ApplySettingsDialogResult(result, repoPath);
                     ApplyLiveSettings(viewModel);
                 },
+                accepted =>
+                {
+                    _settingsDialog = null;
+                    viewModel.EndSettingsPreview(save: accepted);
+                },
                 _settingsPage);
+            _settingsDialog = dialog;
+            viewModel.BeginSettingsPreview();
             await dialog.ShowDialog(this);
         }, "Settings");
     }
