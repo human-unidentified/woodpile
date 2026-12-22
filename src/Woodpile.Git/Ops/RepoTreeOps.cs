@@ -44,7 +44,7 @@ public sealed class RepoTreeOps
         CancellationToken cancellationToken = default)
     {
         var result = await _runner
-            .RunAsync(repoPath, ["ls-tree", "-z", "-l", treeOid], ReadOptions, cancellationToken: cancellationToken)
+            .RunAsync(repoPath, ["ls-tree", "-z", "-l", "--end-of-options", treeOid], ReadOptions, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
         return LsTreeParser.Parse(result.StandardOutput);
     }
@@ -60,6 +60,7 @@ public sealed class RepoTreeOps
         int maxBytes,
         CancellationToken cancellationToken = default)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(size);
         if (size == 0)
         {
             return new BlobContent(BlobContentKind.Empty, string.Empty, 0);
@@ -70,12 +71,19 @@ public sealed class RepoTreeOps
             return new BlobContent(BlobContentKind.TooLarge, string.Empty, size);
         }
 
-        using var buffer = new MemoryStream((int)size);
-        await _runner
-            .RunToStreamAsync(repoPath, ["cat-file", "blob", oid], buffer, ReadOptions, cancellationToken)
-            .ConfigureAwait(false);
+        using var buffer = new CappedStream((int)size, maxBytes);
+        try
+        {
+            await _runner
+                .RunToStreamAsync(repoPath, ["cat-file", "blob", oid], buffer, ReadOptions, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (CappedStream.LimitExceededException)
+        {
+            return new BlobContent(BlobContentKind.TooLarge, string.Empty, buffer.Length);
+        }
 
-        var bytes = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
+        var bytes = buffer.WrittenSpan;
         if (bytes.Length == 0)
         {
             return new BlobContent(BlobContentKind.Empty, string.Empty, 0);
@@ -88,7 +96,7 @@ public sealed class RepoTreeOps
 
         var preamble = Encoding.UTF8.Preamble;
         var text = Utf8.GetString(bytes.StartsWith(preamble) ? bytes[preamble.Length..] : bytes);
-        var kind = bytes.Length <= MaxLfsPointerBytes && text.StartsWith(LfsPointerPrefix, StringComparison.Ordinal)
+        var kind = bytes.Length <= MaxLfsPointerBytes && IsLfsPointer(text)
             ? BlobContentKind.LfsPointer
             : BlobContentKind.Text;
         return new BlobContent(kind, text, bytes.Length);
@@ -119,8 +127,91 @@ public sealed class RepoTreeOps
         }
         catch
         {
-            File.Delete(temporaryPath);
+            try
+            {
+                File.Delete(temporaryPath);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // The original exception is more useful than a failed cleanup.
+            }
+
             throw;
+        }
+    }
+
+    private static bool IsLfsPointer(string text)
+    {
+        var lines = text.Split('\n', StringSplitOptions.TrimEntries);
+        return lines[0] == LfsPointerPrefix
+            && lines.Any(line => line.StartsWith("oid sha256:", StringComparison.Ordinal))
+            && lines.Any(line => line.StartsWith("size ", StringComparison.Ordinal));
+    }
+
+    private sealed class CappedStream : Stream
+    {
+        private readonly MemoryStream _inner;
+        private readonly int _limit;
+
+        public CappedStream(int capacity, int limit)
+        {
+            _inner = new MemoryStream(Math.Min(capacity, limit));
+            _limit = limit;
+        }
+
+        public sealed class LimitExceededException : Exception;
+
+        public ReadOnlySpan<byte> WrittenSpan => _inner.GetBuffer().AsSpan(0, (int)_inner.Length);
+
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => _inner.Length;
+
+        public override long Position
+        {
+            get => _inner.Position;
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            _inner.Write(buffer);
+            if (_inner.Length > _limit)
+            {
+                throw new LimitExceededException();
+            }
+        }
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Write(buffer.Span);
+            return ValueTask.CompletedTask;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _inner.Dispose();
+            }
+
+            base.Dispose(disposing);
         }
     }
 
