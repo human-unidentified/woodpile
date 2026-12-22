@@ -23,6 +23,7 @@
 - `Repository → Browse files` (`Ctrl+Shift+E`) opens a window with the file tree of the current branch. It opens a folder on one click. The window closes when its tab closes. The size, place and tree width of the window are saved.
 - Remote branch menus can open the Pull dialog with the selected remote and branch.
 - Remote branch menus can rebase the current branch onto the selected remote branch.
+- Remote branch menus can reset the current branch to the selected remote branch (soft, mixed or hard) and open a pull request page for it.
 - `Merge into current…` in History merges the commit whose menu you opened into the current branch.
 - Reuse one of the ten most recent commit messages saved for each repository from the commit Options menu.
 - Diff views let you select lines with a click, `Shift`+click, `Ctrl`+click, a drag or the keyboard, and copy them with `Ctrl+C`. On the Changes screen, selected `+` and `-` lines can be staged, unstaged or discarded; the old `Hunks | Lines` switch and line list are gone.
