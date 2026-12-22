@@ -34,7 +34,6 @@ public sealed partial class MainWindow
     {
         if (branch.IsCurrent)
         {
-            await new ErrorDialog("Delete", "Cannot delete the current branch.").ShowDialog(this);
             return;
         }
 
