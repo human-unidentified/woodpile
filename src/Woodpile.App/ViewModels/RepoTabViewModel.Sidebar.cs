@@ -2,12 +2,29 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Model;
 using Woodpile.Git.Running;
+using Woodpile.Platform.Storage;
 
 namespace Woodpile.App.ViewModels;
 
 public partial class RepoTabViewModel
 {
     public event Action? SidebarFilterApplied;
+
+    internal event Action<Settings.SidebarFolderSettings>? SidebarFoldersChanged;
+
+    [ObservableProperty]
+    private bool _branchesAsTree = true;
+
+    [ObservableProperty]
+    private bool _filesAsTree = true;
+
+    public Settings.SidebarFolderSettings SidebarFolders { get; set; } = new();
+
+    internal void ReportSidebarFolders(Settings.SidebarFolderSettings folders)
+    {
+        SidebarFolders = folders;
+        SidebarFoldersChanged?.Invoke(folders);
+    }
 
     [ObservableProperty]
     private ObservableCollection<BranchItem> _branches = [];

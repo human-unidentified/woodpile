@@ -28,6 +28,9 @@ public sealed class RepositorySettingsTests
         new Settings.RepositorySettings { HistoryGraphWidth = 120 },
         new Settings.RepositorySettings { RecentCommitMessages = ["fix: one"] },
         System.Text.Json.JsonSerializer.Deserialize<Settings.RepositorySettings>("{\"future\":1}")!,
+        new Settings.RepositorySettings { SidebarFolders = new() { Expanded = ["tags/release"] } },
+        new Settings.RepositorySettings { SidebarFolders = new() { Collapsed = ["heads/feature"] } },
+        System.Text.Json.JsonSerializer.Deserialize<Settings.RepositorySettings>("{\"SidebarFolders\":{\"future\":1}}")!,
     };
 
     [Fact]
@@ -37,6 +40,13 @@ public sealed class RepositorySettingsTests
 
         Assert.False(withDraft.IsEmpty);
         Assert.True(new Settings.RepositorySettings { CommitDrafts = new() }.IsEmpty);
+    }
+
+    [Fact]
+    public void IsEmpty_WithEmptyOrNullSidebarFolders_IsTrue()
+    {
+        Assert.True(new Settings.RepositorySettings { SidebarFolders = new() { Expanded = [], Collapsed = [] } }.IsEmpty);
+        Assert.True(new Settings.RepositorySettings { SidebarFolders = null! }.IsEmpty);
     }
 
     [Theory]

@@ -99,6 +99,51 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
     }
 
     [Fact]
+    public void Load_SettingsFileWithoutTreeViewKeys_UsesTreeViewDefaults()
+    {
+        var settings = CreateStore(CopyGolden("v0.1.3")).Load();
+
+        Assert.True(settings.Ui.BranchesAsTree);
+        Assert.True(settings.Ui.FilesAsTree);
+        var folders = settings.Repositories["/home/user/second"].SidebarFolders;
+        Assert.Empty(folders.Expanded);
+        Assert.Empty(folders.Collapsed);
+    }
+
+    [Fact]
+    public void UiSettings_UnknownField_IsKeptOnSave()
+    {
+        var path = WriteSettings("""{ "ui": { "theme": "Dark", "futureField": 1 } }""");
+        var store = CreateStore(path);
+
+        store.Save(store.Load());
+
+        Assert.Contains("\"futureField\": 1", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void SidebarFolders_UnknownField_IsKeptOnSave()
+    {
+        var path = WriteSettings("""{ "repositories": { "main": { "sidebarFolders": { "futureField": 1 } } } }""");
+        var store = CreateStore(path);
+
+        store.Save(store.Load());
+
+        Assert.Contains("\"futureField\": 1", File.ReadAllText(path));
+    }
+
+    [Theory]
+    [InlineData("""{ "repositories": { "main": { "sidebarFolders": null } } }""")]
+    [InlineData("""{ "repositories": { "main": { "sidebarFolders": { "expanded": null, "collapsed": null } } } }""")]
+    public void Load_SidebarFoldersSetToNull_UsesEmptyLists(string json)
+    {
+        var folders = CreateStore(WriteSettings(json)).Load().Repositories["main"].SidebarFolders;
+
+        Assert.Empty(folders.Expanded);
+        Assert.Empty(folders.Collapsed);
+    }
+
+    [Fact]
     public void CommitDrafts_RoundTripThroughJson()
     {
         var path = Path.Combine(_tempDirectory, "settings.json");

@@ -77,6 +77,8 @@ public sealed class Settings
 
         public Dictionary<string, string> CommitDrafts { get; set; } = new();
 
+        public SidebarFolderSettings SidebarFolders { get; set; } = new();
+
         [JsonIgnore]
         public bool IsEmpty =>
             string.IsNullOrEmpty(DisplayName)
@@ -87,6 +89,7 @@ public sealed class Settings
             && HistoryGraphWidth <= 0
             && RecentCommitMessages is not { Count: > 0 }
             && CommitDrafts is not { Count: > 0 }
+            && SidebarFolders is not { IsEmpty: false }
             && ExtensionData is not { Count: > 0 };
 
         public void RememberCommitMessage(string message)
@@ -102,6 +105,23 @@ public sealed class Settings
                 .Take(10)
                 .ToList();
         }
+    }
+
+    public sealed class SidebarFolderSettings
+    {
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
+        // Keys of folders whose state differs from the default.
+        public List<string> Expanded { get; set; } = [];
+
+        public List<string> Collapsed { get; set; } = [];
+
+        [JsonIgnore]
+        public bool IsEmpty =>
+            Expanded is not { Count: > 0 }
+            && Collapsed is not { Count: > 0 }
+            && ExtensionData is not { Count: > 0 };
     }
 
     public sealed class WindowSettings
@@ -216,6 +236,10 @@ public sealed class Settings
         public bool ShowFullOutput { get; set; }
 
         public double BrowserTreeWidth { get; set; }
+
+        public bool BranchesAsTree { get; set; } = true;
+
+        public bool FilesAsTree { get; set; } = true;
     }
 
     public sealed class FetchSettings
