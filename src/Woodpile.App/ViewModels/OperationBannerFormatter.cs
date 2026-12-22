@@ -1,0 +1,57 @@
+using Woodpile.Git.Model;
+
+namespace Woodpile.App.ViewModels;
+
+public static class OperationBannerFormatter
+{
+    public static OperationTitle Title(RepoState state, OperationInfo? info, string? currentBranch)
+    {
+        var source = info?.Source ?? string.Empty;
+        return state switch
+        {
+            RepoState.Merging => string.IsNullOrEmpty(source)
+                ? new OperationTitle("Merging", string.Empty, string.Empty, string.Empty)
+                : new OperationTitle("Merging", source, "into", currentBranch ?? "HEAD"),
+            RepoState.Rebasing => new OperationTitle(
+                "Rebasing",
+                string.IsNullOrEmpty(source) ? "detached HEAD" : source,
+                string.IsNullOrEmpty(info?.Target) ? string.Empty : "onto",
+                info?.Target ?? string.Empty),
+            RepoState.CherryPicking => new OperationTitle("Cherry-picking", source, string.Empty, string.Empty),
+            RepoState.Reverting => new OperationTitle("Reverting", source, string.Empty, string.Empty),
+            _ => new OperationTitle("Conflicts", string.Empty, string.Empty, string.Empty),
+        };
+    }
+
+    public static string CountText(RepoState state, OperationInfo? info, int remaining, int total)
+    {
+        var conflicts = remaining == 0
+            ? "All conflicts resolved"
+            : remaining == total || total < remaining
+                ? $"{remaining} {Plural(remaining)} left"
+                : $"{remaining} of {total} {Plural(total)} left";
+        return state == RepoState.Rebasing && info is { Step: > 0, TotalSteps: > 0 }
+            ? $"step {info.Step} of {info.TotalSteps} \u00B7 {conflicts}"
+            : conflicts;
+    }
+
+    public static string ContinueTooltip(string operationName, int remaining) =>
+        remaining > 0
+            ? $"Resolve {remaining} {Plural(remaining)} first"
+            : $"Finish the {operationName} (git {operationName} --continue)";
+
+    public static ConflictSideLabels SideLabels(RepoState state, OperationInfo? info, string? currentBranch)
+    {
+        var current = currentBranch ?? string.Empty;
+        return state switch
+        {
+            RepoState.Rebasing => new ConflictSideLabels(
+                string.IsNullOrEmpty(info?.Target) ? string.Empty : $"{info.Target} (upstream)",
+                string.IsNullOrEmpty(info?.Source) ? string.Empty : $"{info.Source} commit"),
+            RepoState.Merging or RepoState.CherryPicking or RepoState.Reverting => new ConflictSideLabels(current, info?.Source ?? string.Empty),
+            _ => new ConflictSideLabels(current, string.Empty),
+        };
+    }
+
+    private static string Plural(int count) => count == 1 ? "conflict" : "conflicts";
+}

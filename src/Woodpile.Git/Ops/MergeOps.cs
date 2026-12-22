@@ -279,6 +279,12 @@ public sealed class MergeOps
         await _runner.RunAsync(repoPath, ["add", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    // Restores the unmerged index entries from the resolve-undo data. The file in the work tree stays as it is.
+    public async Task MarkUnresolvedAsync(string repoPath, string path, CancellationToken cancellationToken = default)
+    {
+        await _runner.RunAsync(repoPath, ["update-index", "--unresolve", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<bool> HasConflictMarkersAsync(string repoPath, string path, CancellationToken cancellationToken = default)
     {
         var fullPath = Path.Combine(repoPath, path);

@@ -101,12 +101,13 @@ public partial class RepoTabViewModel
             : $"{changedFileCount} changed files";
 
         var selectedPath = SelectedChange?.Path;
+        var unmergedCount = 0;
         IsApplyingStatus = true;
         try
         {
             var staged = new List<FileChangeItem>();
             var unstaged = new List<FileChangeItem>();
-            var conflicts = new List<ConflictFileItem>();
+            var unmergedPaths = new List<string>();
             foreach (var change in status.Changes)
             {
                 var item = new FileChangeItem(change.Path, change.OldPath, StatusLetter(change.Status), change.IsStaged);
@@ -121,13 +122,14 @@ public partial class RepoTabViewModel
 
                 if (change.Status == FileChangeStatus.Unmerged)
                 {
-                    conflicts.Add(new ConflictFileItem(change.Path));
+                    unmergedPaths.Add(change.Path);
                 }
             }
 
             StagedChanges = new ObservableCollection<FileChangeItem>(staged);
             UnstagedChanges = new ObservableCollection<FileChangeItem>(unstaged);
-            ConflictFiles = new ObservableCollection<ConflictFileItem>(conflicts);
+            ConflictFiles = new ObservableCollection<ConflictFileItem>(BuildConflictRows(status, unmergedPaths));
+            unmergedCount = unmergedPaths.Count;
         }
         finally
         {
@@ -172,26 +174,7 @@ public partial class RepoTabViewModel
             }
         }
 
-        HasConflicts = ConflictFiles.Count > 0;
-        HasOperationBanner = status.State != RepoState.Clean || HasConflicts;
-        CanContinueOperation = status.State != RepoState.Clean && !HasConflicts;
-        CanSkipOperation = status.State is RepoState.Reverting or RepoState.CherryPicking;
-        SkipOperationName = status.State == RepoState.CherryPicking ? "cherry-pick" : "revert";
-        AbortOperationName = status.State switch
-        {
-            RepoState.Rebasing => "rebase",
-            RepoState.CherryPicking => "cherry-pick",
-            RepoState.Reverting => "revert",
-            _ => "merge",
-        };
-        OperationBannerText = status.State switch
-        {
-            RepoState.Merging => $"Merging: {ConflictCountText(ConflictFiles.Count)}",
-            RepoState.Rebasing => $"Rebasing: {ConflictCountText(ConflictFiles.Count)}",
-            RepoState.CherryPicking => $"Cherry-picking: {ConflictCountText(ConflictFiles.Count)}",
-            RepoState.Reverting => $"Reverting: {ConflictCountText(ConflictFiles.Count)}",
-            _ => HasConflicts ? $"Conflicts: {ConflictFiles.Count}" : string.Empty,
-        };
+        ApplyOperationBanner(status, unmergedCount);
 
         UpdateCurrentBranchInBranches(status);
         StatusApplied?.Invoke();
@@ -364,8 +347,6 @@ public partial class RepoTabViewModel
         await RefreshStashesAsync(generation, cancellationToken);
         return changed;
     }
-
-    private static string ConflictCountText(int count) => count == 1 ? "1 conflict" : $"{count} conflicts";
 
     private void BuildRefLists(IReadOnlyList<RefInfo> refs)
     {

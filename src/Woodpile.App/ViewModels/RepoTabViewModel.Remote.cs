@@ -282,6 +282,9 @@ public partial class RepoTabViewModel
             };
         }, cancellationToken);
 
+    public Task<string?> UnresolveConflictAsync(string path, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).MarkUnresolvedAsync(RepoPath, path, token), cancellationToken);
+
     public Task<string?> CherryPickAsync(string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).CherryPickAsync(RepoPath, sha, token), cancellationToken);
 
