@@ -16,7 +16,7 @@ public partial class RepoTabViewModel
     private ObservableCollection<SidebarRefItem> _commitParents = [];
 
     // The row has one line, so the count and the tooltip name the parents that do not fit.
-    public string CommitParentsLabel => CommitParents.Count > 2 ? $"Parents ({CommitParents.Count}):" : "Parents:";
+    public string CommitParentsLabel => CommitParents.Count > 1 ? $"Parents ({CommitParents.Count}):" : "Parents:";
 
     public string? CommitParentsTooltip =>
         CommitParents.Count > 1 ? string.Join(Environment.NewLine, CommitParents.Select(parent => parent.Label)) : null;
