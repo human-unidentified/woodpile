@@ -1296,11 +1296,12 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             tab.SetAutoFetchMinutes(AutoFetchMinutes);
+            var transientStatus = new TransientStatus();
             tab.SearchStatusChanged += text =>
             {
                 if (ReferenceEquals(ActiveTab, tab))
                 {
-                    StatusMessage = string.IsNullOrEmpty(text) ? DefaultStatusMessage : text;
+                    StatusMessage = transientStatus.Apply(StatusMessage, text);
                 }
             };
             tab.HistoryColumns.GraphWidth = new GridLength(graphWidth);

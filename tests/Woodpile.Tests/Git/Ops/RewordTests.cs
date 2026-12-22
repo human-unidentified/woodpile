@@ -30,7 +30,7 @@ public sealed class RewordTests
             .StandardOutput
             .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal([$"{result.Backup.RefName} {originalHead}"], backupRefs);
-        await operations.UndoBackupAsync(repo.RepoPath, result.Backup.RefName);
+        await operations.UndoBackupAsync(repo.RepoPath, result.Backup.RefName, stashLocalChanges: true);
         Assert.Equal(originalHead, Head(repo));
     }
 
