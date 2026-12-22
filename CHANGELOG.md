@@ -4,6 +4,7 @@
 
 ### Fixed
 - `Discard selected lines` and `Stage selected lines` no longer use lines that you selected before you changed the tab, file or diff.
+- The `Create` and `Checkout` buttons in the branch, tag and checkout dialogs no longer blink while you type or hold a key.
 
 ### Changed
 
