@@ -39,7 +39,7 @@ public sealed class ProgressStopTextTests
         var prompt = ProgressStopText.ForClose([("Fetching", "repo", ProgressKind.Network)], wholeWindow: true);
 
         Assert.Equal("Close Woodpile", prompt.Title);
-        Assert.Equal("Fetching is running in repo. Stop it and close Woodpile?", prompt.Question);
+        Assert.Equal("A fetch is running in repo. Stop it and close Woodpile?", prompt.Question);
         Assert.Equal("Stop and close", prompt.ConfirmText);
     }
 
@@ -48,7 +48,7 @@ public sealed class ProgressStopTextTests
     {
         var prompt = ProgressStopText.ForClose([("Committing", "repo", ProgressKind.Local)], wholeWindow: true);
 
-        Assert.Contains("is changing files in", prompt.Question);
+        Assert.Equal("A commit is changing files in repo.", prompt.Question);
         Assert.Equal("Wait and close", prompt.ConfirmText);
         Assert.Equal("Woodpile will wait until git finishes, then close Woodpile.", prompt.Detail);
     }

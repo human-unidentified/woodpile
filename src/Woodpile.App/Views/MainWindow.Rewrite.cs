@@ -30,11 +30,13 @@ public sealed partial class MainWindow
             if (action.Kind == RewriteBackupActionKind.DeleteOld)
             {
                 var items = action.Backups
-                    .Select(backup => $"{backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm}  {backup.Branch}  {backup.ShortSha}  {backup.Subject}")
+                    .Select(backup => $"{backup.Branch}  {backup.ShortSha}  {backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm}")
                     .ToList();
                 var confirmDeleteOld = await new ConfirmDialog(
                     "Delete old backups",
-                    $"Delete {action.Backups.Count} backups older than 30 days?",
+                    action.Backups.Count == 1
+                        ? "Delete 1 backup older than 30 days?"
+                        : $"Delete {action.Backups.Count} backups older than 30 days?",
                     "Commits that only these backups keep can be lost when git cleans up the repository.",
                     "Delete",
                     dangerous: true,
@@ -82,7 +84,7 @@ public sealed partial class MainWindow
 
     private async Task ShowRewriteUndoAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, string operation)
     {
-        if (_closeAfterOperations || !ReferenceEquals(viewModel.ActiveTab, tab))
+        if (_closeAfterOperations || tab.Progress.IsClosing || !ReferenceEquals(viewModel.ActiveTab, tab))
         {
             return;
         }

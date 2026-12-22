@@ -4,6 +4,8 @@ public static class ProgressStopText
 {
     public const string StoppedMessage = "Stopped. Git finished the current command. The next steps did not run.";
 
+    public const string StoppedAfterStep = "Stopped after the current step.";
+
     public const string WaitingHint = "Waiting for git to finish";
 
     public const string WaitingForClose = "Waiting for git to finish…";
@@ -51,12 +53,12 @@ public static class ProgressStopText
             return kind == ProgressKind.Network
                 ? new ProgressStopPrompt(
                     title,
-                    $"{operation} is running in {tab}. Stop it and close {target}?",
+                    $"{Describe(operation)} is running in {tab}. Stop it and close {target}?",
                     "Git stops the transfer. Local branches and files do not change.",
                     "Stop and close" + suffix)
                 : new ProgressStopPrompt(
                     title,
-                    $"{operation} is changing files in {tab}.",
+                    $"{Describe(operation)} is changing files in {tab}.",
                     $"Woodpile will wait until git finishes, then close {target}.",
                     "Wait and close" + suffix);
         }
@@ -70,6 +72,15 @@ public static class ProgressStopText
                 "Woodpile stops network transfers and waits until git finishes the other operations, then closes.",
                 "Wait and close" + suffix);
     }
+
+    private static string Describe(string operationTitle) => operationTitle switch
+    {
+        "Committing" => "A commit",
+        "Pulling" => "A pull",
+        "Pushing" => "A push",
+        "Fetching" => "A fetch",
+        _ => $"The {LowerFirst(operationTitle)} operation",
+    };
 
     private static string LowerFirst(string text) =>
         text.Length == 0 ? text : char.ToLowerInvariant(text[0]) + text[1..];

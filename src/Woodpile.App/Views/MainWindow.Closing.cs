@@ -23,6 +23,10 @@ public sealed partial class MainWindow
                 if (_closeAfterOperations)
                 {
                     viewModel.StatusMessage = ProgressStopText.WaitingForClose;
+                    if (!_closePromptOpen)
+                    {
+                        Dispatcher.UIThread.Post(async () => await RunUiAsync(OfferCancelPendingCloseAsync, "Close"));
+                    }
                 }
                 else if (!_closePromptOpen)
                 {
@@ -85,8 +89,39 @@ public sealed partial class MainWindow
         }
 
         await Task.WhenAll(running.Select(tab => tab.Progress.WhenIdleAsync()));
+        if (!_closeAfterOperations)
+        {
+            return;
+        }
+
         _closeConfirmed = true;
         Close();
+    }
+
+    private async Task OfferCancelPendingCloseAsync()
+    {
+        _closePromptOpen = true;
+        try
+        {
+            var cancelClose = await new ConfirmDialog(
+                "Close Woodpile",
+                "Woodpile closes when git finishes.",
+                "Cancel the close to keep working. The running commands still stop after their current step.",
+                "Don't close",
+                dangerous: false).ShowDialog<bool>(this);
+            if (cancelClose && _closeAfterOperations)
+            {
+                _closeAfterOperations = false;
+                if (DataContext is MainWindowViewModel viewModel)
+                {
+                    viewModel.StatusMessage = string.Empty;
+                }
+            }
+        }
+        finally
+        {
+            _closePromptOpen = false;
+        }
     }
 
     private async Task RequestCloseTabAsync(MainWindowViewModel viewModel, RepoTabViewModel tab)
@@ -111,6 +146,7 @@ public sealed partial class MainWindow
             return;
         }
 
+        tab.Progress.IsClosing = true;
         tab.Progress.RequestStop();
         await tab.Progress.WhenIdleAsync();
         if (viewModel.Tabs.Contains(tab))
