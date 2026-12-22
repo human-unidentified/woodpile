@@ -17,10 +17,7 @@ public partial class RepoTabViewModel
     [NotifyPropertyChangedFor(nameof(HasCommitGraphStatus))]
     private string _commitGraphStatus = string.Empty;
 
-    public string CommitGraphStatusTip =>
-        CommitGraphStatus == NoGraphStatus
-            ? "Git has no commit-graph file in this repository. Select to change it."
-            : "The commit-graph has no changed-path filters, so file history and blame are slow. Select to change it.";
+    public IReadOnlyList<string> OptimizeCommands { get; private set; } = [];
 
     public bool HasFsmonitorStatus => FsmonitorStatus.Length > 0;
 
@@ -78,7 +75,7 @@ public partial class RepoTabViewModel
         CommitGraphStatus = !health.HasCommitGraph
             ? NoGraphStatus
             : health.HasChangedPathFilters ? string.Empty : "commit-graph: no path filters";
-        OnPropertyChanged(nameof(CommitGraphStatusTip));
+        OptimizeCommands = RepositoryHealthOps.PlannedCommands(health, !OperatingSystem.IsLinux());
     }
 
     public void DismissHealthSuggestion()
