@@ -3,13 +3,13 @@ namespace Woodpile.App.ViewModels;
 public sealed class AutoFetchCoordinator
 {
     private readonly object _gate = new();
-    private readonly HashSet<string> _running = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, CancellationTokenSource> _running = new(StringComparer.OrdinalIgnoreCase);
 
-    public bool TryBegin(string commonDir)
+    public bool TryBegin(string commonDir, CancellationTokenSource cancellation)
     {
         lock (_gate)
         {
-            return _running.Add(commonDir);
+            return _running.TryAdd(commonDir, cancellation);
         }
     }
 
@@ -18,6 +18,18 @@ public sealed class AutoFetchCoordinator
         lock (_gate)
         {
             _running.Remove(commonDir);
+        }
+    }
+
+    public void CancelRunning(string commonDir)
+    {
+        // The lock keeps End from running, so the caller cannot dispose the source during Cancel.
+        lock (_gate)
+        {
+            if (_running.TryGetValue(commonDir, out var cancellation))
+            {
+                cancellation.Cancel();
+            }
         }
     }
 }
