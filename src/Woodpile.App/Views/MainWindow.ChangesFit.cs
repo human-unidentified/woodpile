@@ -1,0 +1,100 @@
+using Avalonia;
+using Avalonia.Controls;
+using Woodpile.App.Themes;
+
+namespace Woodpile.App.Views;
+
+public sealed partial class MainWindow
+{
+    private const int ComfortableListRows = 3;
+    private const int ComfortableMessageLines = 4;
+    private const int LowMessageLines = 2;
+    private const int MaxMessageLines = 10;
+
+    // Four buttons and a short file name need about 560 units at the default 12 unit font.
+    private const int DiffHeaderOneLineWidthPerFontUnit = 46;
+
+    private double _changesRowHeight = 32;
+
+    // A low window: the message box gives its space first, then the panel gets smaller paddings,
+    // and at last the column scrolls. The Commit button stays outside the scroll area.
+    private void FitChangesColumn()
+    {
+        var viewport = ChangesColumnScroller.Bounds.Height;
+        if (!ChangesGrid.IsEffectivelyVisible || viewport <= 0)
+        {
+            return;
+        }
+
+        var row = (StagedChangesList.ContainerFromIndex(0) ?? UnstagedChangesList.ContainerFromIndex(0))?.Bounds.Height;
+        if (row > 0)
+        {
+            _changesRowHeight = row.Value;
+        }
+
+        var line = Math.Ceiling(CommitMessageBox.FontSize * 1.35);
+        var messageChrome = CommitMessageBox.Padding.Top + CommitMessageBox.Padding.Bottom
+            + CommitMessageBox.BorderThickness.Top + CommitMessageBox.BorderThickness.Bottom;
+        // All parts at their comfortable size. It comes from the row height, not from the current size
+        // of the headers, because the compact class changes them.
+        var comfortableHeight = (2 * (_changesRowHeight + UiTokens.Space(12)))
+            + (2 * ComfortableListRows * _changesRowHeight)
+            + (2 * _changesRowHeight)
+            + (ComfortableMessageLines * line) + messageChrome
+            + (5 * UiTokens.Space(8));
+        var compact = ChangesColumn.Bounds.Height < comfortableHeight;
+        ChangesGrid.Classes.Set("compact", compact);
+
+        var minLines = compact ? LowMessageLines : ComfortableMessageLines;
+        var withoutMessage = StagedChangesHeader.Bounds.Height
+            + UnstagedChangesHeader.Bounds.Height + UnstagedChangesHeader.Margin.Top + UnstagedChangesHeader.Margin.Bottom
+            + CommitMessagePanel.Bounds.Height - CommitMessageBox.Bounds.Height;
+        var free = viewport - withoutMessage - (2 * ComfortableListRows * _changesRowHeight) - messageChrome;
+        var maxLines = Math.Clamp((int)Math.Floor(free / line), minLines, compact ? minLines : MaxMessageLines);
+        if (CommitMessageBox.MinLines != minLines || CommitMessageBox.MaxLines != maxLines)
+        {
+            CommitMessageBox.MinLines = minLines;
+            CommitMessageBox.MaxLines = maxLines;
+        }
+
+        var rows = ChangesColumnContent.RowDefinitions;
+        rows[1].MinHeight = _changesRowHeight;
+        rows[3].MinHeight = _changesRowHeight;
+
+        var needed = withoutMessage + (minLines * line) + messageChrome + (2 * _changesRowHeight);
+        var height = Math.Max(viewport, Math.Ceiling(needed));
+        if (ChangesColumnContent.Height != height)
+        {
+            ChangesColumnContent.Height = height;
+        }
+
+        var gutter = height > viewport ? UiTokens.Thickness("WpScrollBarGutter") : default;
+        if (ChangesColumnScroller.Padding != gutter)
+        {
+            ChangesColumnScroller.Padding = gutter;
+        }
+    }
+
+    // A narrow diff pane: the buttons go under the file name, so the name stays readable.
+    private void FitChangesDiffHeader()
+    {
+        var available = ChangesDiffHeaderGrid.Bounds.Width;
+        if (available <= 0)
+        {
+            return;
+        }
+
+        // Only the width and the font decide, so the header does not change its height while the user selects.
+        var wrapped = available < DiffHeaderOneLineWidthPerFontUnit * UiTokens.Size("UiFont12");
+        if (wrapped == (Grid.GetRow(ChangesDiffActions) == 1))
+        {
+            return;
+        }
+
+        Grid.SetRow(ChangesDiffActions, wrapped ? 1 : 0);
+        Grid.SetColumn(ChangesDiffActions, wrapped ? 0 : 1);
+        Grid.SetColumnSpan(ChangesDiffActions, wrapped ? 2 : 1);
+        Grid.SetColumnSpan(ChangesDiffTitle, wrapped ? 2 : 1);
+        ChangesDiffHeader.Classes.Set("wrapped", wrapped);
+    }
+}

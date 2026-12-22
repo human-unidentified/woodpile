@@ -12,6 +12,8 @@
 ### Fixed
 - `Restore` of a history backup is off while a merge, rebase, cherry-pick, revert or `git am` is not finished, with a tooltip that says why. Before, the reset left the repository in the middle of the operation.
 - Restoring a backup no longer overwrites an ignored file that the backup tracks, for example `.env`. The dialog lists these files, and Woodpile puts them into a stash first, also when `Stash local changes first` is off. Other ignored files stay where they are. When a stash cannot keep what is in the way, for example a folder with ignored files where the backup has a file, a junction or a nested repository, `Restore` is off and the dialog says what to move.
+- In a low window, the file lists in Changes stay visible and the Commit button stays inside the window, also during a merge. The message box gets shorter first. The left column scrolls only when this is not enough.
+- In a narrow window, the buttons of the diff move under the file name, so the name stays readable.
 - A refresh in Changes keeps all selected files and the scroll position. Before, the list showed one selected file, but an action could still change all the files of the old selection.
 - The sidebar lists scroll to their last row. The sections scroll together with one scroll bar, and the title, the filter and Working copy stay at the top.
 - A git command that reads input no longer waits forever. Woodpile now gives every git process an empty input.
