@@ -33,6 +33,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
             {
                 CreateGroup(ShortcutCatalog.View),
                 CreateGroup(ShortcutCatalog.Diff),
+                CreateGroup(ShortcutCatalog.Blame),
                 CreateGroup(ShortcutCatalog.BrowseFiles),
             },
         };
