@@ -33,12 +33,36 @@ public sealed partial class MainWindow
         CommitParentsRow.Height = rowHeight;
         CommitActionsRow.Height = rowHeight;
 
-        CommitHeaderBorder.Height = _currentLayout == "Right"
-            ? GetCommitHeaderHeight(RightCommitBodyLines)
-            : Math.Max(
-                GetCommitHeaderHeight(MinCommitBodyLines),
-                Math.Floor(DetailsBorder.Bounds.Height * BottomCommitHeaderHeightRatio));
+        // The height depends on the panel size only, never on the commit.
+        var panel = DetailsBorder.Bounds.Height - DetailsBorder.BorderThickness.Top;
+        var room = _currentLayout == "Right"
+            ? panel - LayoutLimits.DiffMinHeight - LayoutLimits.SplitterSize
+            : panel;
+        var height = GetCommitHeaderHeight(GetCommitDetailsForm(room).BodyLines);
+        CommitHeaderBorder.Height = _currentLayout == "Bottom"
+            ? Math.Max(height, Math.Floor(DetailsBorder.Bounds.Height * BottomCommitHeaderHeightRatio))
+            : height;
     }
+
+    private (int BodyLines, int FileRows) GetCommitDetailsForm(double room)
+    {
+        var forms = _currentLayout == "Bottom" ? BottomDetailsForms : FixedDetailsForms;
+        foreach (var form in forms)
+        {
+            if (GetCommitDetailsHeight(form) <= room)
+            {
+                return form;
+            }
+        }
+
+        return forms[^1];
+    }
+
+    // The commit header, the Files label and the file rows.
+    private double GetCommitDetailsHeight((int BodyLines, int FileRows) form) =>
+        GetCommitHeaderHeight(form.BodyLines)
+        + FilesLabelMargin + GetCommitLineHeight("UiFont11")
+        + (form.FileRows * GetCommitLineHeight("UiFont12"));
 
     private double GetCommitHeaderHeight(int bodyLines)
     {
@@ -55,13 +79,6 @@ public sealed partial class MainWindow
         Math.Max(MinClickTargetHeight, Math.Ceiling(UiTokens.Size("UiFont12") * 4 / 3) + 8);
 
     private double GetCommitLineHeight(string fontKey) => Math.Ceiling(UiTokens.Size(fontKey) * 1.35);
-
-    private double GetFilesChromeHeight() => FilesLabelHeight + (MinFileRows * GetCommitLineHeight("UiFont12"));
-
-    private double GetBottomDetailsMinHeight() =>
-        Math.Max(
-            LayoutLimits.DetailsMinHeight,
-            GetCommitHeaderHeight(MinCommitBodyLines) + GetFilesChromeHeight() + DetailsBorder.BorderThickness.Top);
 
     private static void CapturePinnedSidebarWidth(MainWindowViewModel viewModel, Border sidebarBorder)
     {
@@ -411,13 +428,6 @@ public sealed partial class MainWindow
         {
             var rows = MainContentGrid.RowDefinitions;
             rows[0].MinHeight = LayoutLimits.HistoryMinHeight;
-            var detailsMinHeight = GetBottomDetailsMinHeight();
-            rows[2].MinHeight = detailsMinHeight;
-            if (!rows[2].Height.IsAbsolute)
-            {
-                return;
-            }
-
             var available = MainContentGrid.Bounds.Height;
             if (available <= 0)
             {
@@ -425,28 +435,19 @@ public sealed partial class MainWindow
             }
 
             var splitter = rows[1].ActualHeight > 0 ? rows[1].ActualHeight : LayoutLimits.SplitterSize;
-            var maxDetails = Math.Max(
-                detailsMinHeight,
-                Math.Min(available - LayoutLimits.HistoryMinHeight - splitter, available * 0.45));
-            var current = rows[2].Height.Value;
-            var clamped = Math.Clamp(current, detailsMinHeight, maxDetails);
-            if (Math.Abs(current - clamped) > 0.5)
+            var room = available - LayoutLimits.HistoryMinHeight - splitter;
+            var border = DetailsBorder.BorderThickness.Top;
+            var needed = GetCommitDetailsHeight(GetCommitDetailsForm(room - border)) + border;
+            var detailsMinHeight = Math.Min(needed, Math.Max(LayoutLimits.DetailsMinHeight, room));
+            rows[2].MinHeight = detailsMinHeight;
+
+            // Only the upper bound: a preview of a large font must not keep a raised height after Cancel.
+            var maxDetails = Math.Max(detailsMinHeight, Math.Min(room, available * 0.45));
+            if (rows[2].Height.IsAbsolute && rows[2].Height.Value > maxDetails + 0.5)
             {
-                rows[2].Height = new GridLength(clamped);
+                rows[2].Height = new GridLength(maxDetails);
             }
         }
-    }
-
-    private double GetRequiredRightFilesHeight()
-    {
-        if (_currentLayout != "Right")
-        {
-            return LayoutLimits.RightFilesMinHeight;
-        }
-
-        return Math.Max(
-            LayoutLimits.RightFilesMinHeight,
-            GetCommitHeaderHeight(RightCommitBodyLines) + GetFilesChromeHeight());
     }
 
     private void ClampDetails()
@@ -455,14 +456,7 @@ public sealed partial class MainWindow
         var columns = DetailsInnerGrid.ColumnDefinitions;
         if (rows.Count >= 3 && columns.Count == 1)
         {
-            var filesMinHeight = GetRequiredRightFilesHeight();
-            rows[0].MinHeight = filesMinHeight;
             rows[2].MinHeight = LayoutLimits.DiffMinHeight;
-            if (!rows[0].Height.IsAbsolute)
-            {
-                return;
-            }
-
             var available = DetailsInnerGrid.Bounds.Height;
             if (available <= 0)
             {
@@ -470,14 +464,19 @@ public sealed partial class MainWindow
             }
 
             var splitter = rows[1].ActualHeight > 0 ? rows[1].ActualHeight : LayoutLimits.SplitterSize;
-            var maxFiles = Math.Max(
-                filesMinHeight,
-                available - LayoutLimits.DiffMinHeight - splitter);
-            var current = rows[0].Height.Value;
-            var clamped = Math.Clamp(current, filesMinHeight, maxFiles);
-            if (Math.Abs(current - clamped) > 0.5)
+            var room = available - LayoutLimits.DiffMinHeight - splitter;
+            var filesMinHeight = LayoutLimits.RightFilesMinHeight;
+            if (_currentLayout == "Right")
             {
-                rows[0].Height = new GridLength(clamped);
+                var needed = GetCommitDetailsHeight(GetCommitDetailsForm(room));
+                filesMinHeight = Math.Min(needed, Math.Max(LayoutLimits.RightFilesMinHeight, room));
+            }
+
+            rows[0].MinHeight = filesMinHeight;
+            var maxFiles = Math.Max(filesMinHeight, room);
+            if (rows[0].Height.IsAbsolute && rows[0].Height.Value > maxFiles + 0.5)
+            {
+                rows[0].Height = new GridLength(maxFiles);
             }
 
             return;

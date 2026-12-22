@@ -775,7 +775,17 @@
         <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
     <Style Selector="Border.paneBar.commitHeader">
-        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="Padding" Value="12,4" />
+    </Style>
+    <!-- A body of one or two lines is too low for the arrow buttons: they leave no room for the thumb. -->
+    <Style Selector="ScrollViewer.thinBar /template/ ScrollBar /template/ RepeatButton#PART_LineUpButton">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ScrollViewer.thinBar /template/ ScrollBar /template/ RepeatButton#PART_LineDownButton">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ScrollViewer.thinBar /template/ ScrollBar /template/ Thumb">
+        <Setter Property="MinHeight" Value="8" />
     </Style>
     <Style Selector="Border.paneHeader">
         <Setter Property="MinHeight" Value="44" />

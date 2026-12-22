@@ -12,7 +12,7 @@
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/woodpile.ico"
         Width="1400" Height="860"
-        MinWidth="900" MinHeight="610"
+        MinWidth="900" MinHeight="560"
         Title="Woodpile"
         KeyDown="OnWindowKeyDown">
 
@@ -1605,7 +1605,7 @@
                             </Border>
                         </StackPanel>
 
-                        <Grid x:Name="MainContentGrid" Grid.Row="1" RowDefinitions="*,Auto,220">
+                        <Grid x:Name="MainContentGrid" Grid.Row="1" RowDefinitions="*,Auto,220" ClipToBounds="True">
                         <Grid x:Name="HistoryGrid"
                               RowDefinitions="Auto,Auto,*"
                               Background="{DynamicResource WpCardBrush}">
@@ -1851,7 +1851,7 @@
                                                     <Button Grid.Column="2"
                                                             Classes="outline"
                                                             Content="Copy SHA"
-                                                            VerticalAlignment="Center"
+                                                            VerticalAlignment="Stretch"
                                                             Click="OnCopyShaClick"
                                                             ToolTip.Tip="Copy the full commit SHA to the clipboard" />
                                                 </Grid>
@@ -1865,18 +1865,17 @@
                                                                Text="{Binding ActiveTab.CommitParentsLabel}"
                                                                Classes="caption muted"
                                                                VerticalAlignment="Center" />
-                                                    <!-- Parents that do not fit wrap to a line that is cut off, so no button is shown in half. -->
                                                     <ItemsControl ItemsSource="{Binding ActiveTab.CommitParents}"
                                                                   ClipToBounds="True">
                                                         <ItemsControl.ItemsPanel>
                                                             <ItemsPanelTemplate>
-                                                                <WrapPanel ItemSpacing="{StaticResource Space4}"
-                                                   LineSpacing="{StaticResource Space8}" />
+                                                                <controls:SingleRowPanel Spacing="{StaticResource Space4}" />
                                                             </ItemsPanelTemplate>
                                                         </ItemsControl.ItemsPanel>
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate x:DataType="vm:SidebarRefItem">
                                                                 <Button Classes="outline"
+                                                                        VerticalAlignment="Stretch"
                                                                         Click="OnParentClick">
                                                                     <TextBlock Text="{Binding Label}" Classes="mono" />
                                                                 </Button>
@@ -1885,9 +1884,9 @@
                                                     </ItemsControl>
                                                 </DockPanel>
                                                 <ScrollViewer x:Name="CommitBodyScrollViewer"
+                                                              Classes="thinBar"
                                                               Grid.Row="3"
                                                               Padding="{DynamicResource WpScrollBarGutter}"
-                                                              AllowAutoHide="False"
                                                               HorizontalScrollBarVisibility="Disabled"
                                                               VerticalScrollBarVisibility="Auto"
                                                               IsVisible="{Binding ActiveTab.ShowCommitMeta}">
@@ -1902,28 +1901,32 @@
                                                            Grid.Row="4"
                                                            HorizontalSpacing="{StaticResource Space8}"
                                                            IsVisible="{Binding ActiveTab.ShowCommitMeta}">
-                                                    <Viewbox DockPanel.Dock="Left"
-                                                             StretchDirection="DownOnly"
-                                                             IsVisible="{Binding ActiveTab.CanRewriteSelectedCommit}">
-                                                        <StackPanel Orientation="Horizontal"
-                                                                    Spacing="{StaticResource Space4}">
-                                                            <Button Classes="outline"
-                                                                    Content="Reword..."
-                                                                    Click="OnRewordCommitClick"
-                                                                    IsEnabled="{Binding ActiveTab.CanExecuteRewriteOperations}"
-                                                                    ToolTip.Tip="Change the commit message" />
-                                                            <Button Classes="outline"
-                                                                    Content="Fixup with previous"
-                                                                    Click="OnFixupCommitClick"
-                                                                    IsEnabled="{Binding ActiveTab.CanExecuteFixupSelectedCommit}"
-                                                                    ToolTip.Tip="Squash this commit into the previous one" />
-                                                            <Button Classes="outline"
-                                                                    Content="Drop..."
-                                                                    Click="OnDropCommitClick"
-                                                                    IsEnabled="{Binding ActiveTab.CanExecuteRewriteOperations}"
-                                                                    ToolTip.Tip="Delete this commit from the local history" />
-                                                        </StackPanel>
-                                                    </Viewbox>
+                                                    <controls:SingleRowPanel DockPanel.Dock="Left"
+                                                                              ShrinkToFit="True"
+                                                                              Spacing="{StaticResource Space4}"
+                                                                              IsVisible="{Binding ActiveTab.CanRewriteSelectedCommit}">
+                                                        <Button Classes="outline"
+                                                                VerticalAlignment="Stretch"
+                                                                Click="OnRewordCommitClick"
+                                                                IsEnabled="{Binding ActiveTab.CanExecuteRewriteOperations}"
+                                                                ToolTip.Tip="Change the commit message">
+                                                            <TextBlock Text="Reword..." TextTrimming="CharacterEllipsis" />
+                                                        </Button>
+                                                        <Button Classes="outline"
+                                                                VerticalAlignment="Stretch"
+                                                                Click="OnFixupCommitClick"
+                                                                IsEnabled="{Binding ActiveTab.CanExecuteFixupSelectedCommit}"
+                                                                ToolTip.Tip="Squash this commit into the previous one">
+                                                            <TextBlock Text="Fixup" TextTrimming="CharacterEllipsis" />
+                                                        </Button>
+                                                        <Button Classes="outline"
+                                                                VerticalAlignment="Stretch"
+                                                                Click="OnDropCommitClick"
+                                                                IsEnabled="{Binding ActiveTab.CanExecuteRewriteOperations}"
+                                                                ToolTip.Tip="Delete this commit from the local history">
+                                                            <TextBlock Text="Drop..." TextTrimming="CharacterEllipsis" />
+                                                        </Button>
+                                                    </controls:SingleRowPanel>
                                                     <TextBlock Text="{Binding ActiveTab.RewriteBlockedReason}"
                                                                ToolTip.Tip="{Binding ActiveTab.RewriteBlockedReason}"
                                                                IsVisible="{Binding ActiveTab.HasRewriteBlockedReason}"

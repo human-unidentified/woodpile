@@ -38,12 +38,12 @@ public sealed partial class MainWindow : Window
     private const double ListHeightRatio = 0.4;
     private const double RecentListMinMaxHeight = 180;
     private const double ProgressLogMinHeight = 110;
-    // The Files label and three file rows stay visible below the commit header.
-    private const double FilesLabelHeight = 32;
-    private const int MinFileRows = 3;
     private const double BottomCommitHeaderHeightRatio = 0.45;
-    private const int MinCommitBodyLines = 2;
-    private const int RightCommitBodyLines = 3;
+    // Top and bottom margin of the Files label.
+    private const double FilesLabelMargin = 12;
+    // Message lines in the header and file rows below it, from the normal form to the compact ones.
+    private static readonly (int BodyLines, int FileRows)[] BottomDetailsForms = [(2, 3), (1, 2)];
+    private static readonly (int BodyLines, int FileRows)[] FixedDetailsForms = [(3, 3), (2, 2), (1, 2)];
     private const double MinClickTargetHeight = 24;
 
     private string _currentLayout = "Bottom";
@@ -133,7 +133,6 @@ public sealed partial class MainWindow : Window
         DetailsInnerGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         ChangesGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
         FileHistoryGrid.LayoutUpdated += (_, _) => EnforceLayoutConstraints();
-        CommitHeaderBorder.SizeChanged += (_, _) => EnforceLayoutConstraints();
         BlameHost.OptimizeRequested += (_, _) => OnOptimizeRepositoryClick(this, new RoutedEventArgs());
         SizeChanged += (_, e) => UpdateHeightLimits(e.NewSize.Height);
         Opened += OnWindowOpened;
