@@ -44,6 +44,8 @@ In markup use `{StaticResource Space8}` for `Spacing`, `ColumnSpacing` and `RowS
 - Buttons: `flat`, `tb`, `tbig`, `it`, `outline`, `primary`, `danger`, `mini`, `icon`, `status`, `compact`, `link`.
   A pressed button is darker than a hovered button (`WpPressedBrush`). `status` is gray on purpose, because the status bar is secondary.
 - Panels: `card`, `paneBar`, `paneHeader`, `banner`, `operation`, `statusBar`, `lineTop`, `lineBottom`, `lineLeft`, `lineRight`.
+  `operation` is the yellow banner for a merge, rebase, cherry-pick or revert. Add `ok` when no conflict is left: the banner turns green (`WpOkBgBrush`, `WpOkBrush`). `warnDot` and `okDot` are the round status icons in its header.
+- A `TextBlock` with `resolved` is muted and struck through. The operation banner uses it for a file that is resolved.
 - Text boxes: `compact`, `mono`, `message`, `error`.
 
 If no role fits, add it to `Themes/Styles.axaml` and to this page first. Then use it.

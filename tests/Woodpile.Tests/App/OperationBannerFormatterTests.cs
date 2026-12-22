@@ -1,0 +1,100 @@
+using Woodpile.App.ViewModels;
+using Woodpile.Git.Model;
+
+namespace Woodpile.Tests.App;
+
+public sealed class OperationBannerFormatterTests
+{
+    [Fact]
+    public void Title_Merge_NamesBothBranches()
+    {
+        var title = OperationBannerFormatter.Title(RepoState.Merging, new OperationInfo("feature/tag-filter", null, 0, 0), "main");
+
+        Assert.Equal("Merging feature/tag-filter into main", title.Text);
+    }
+
+    [Fact]
+    public void Title_MergeWithoutKnownSource_IsOneWord()
+    {
+        Assert.Equal("Merging", OperationBannerFormatter.Title(RepoState.Merging, null, "main").Text);
+    }
+
+    [Fact]
+    public void Title_Rebase_NamesBranchAndBase()
+    {
+        var title = OperationBannerFormatter.Title(RepoState.Rebasing, new OperationInfo("feature/sync", "main", 3, 7), "feature/sync");
+
+        Assert.Equal("Rebasing feature/sync onto main", title.Text);
+    }
+
+    [Fact]
+    public void Title_DetachedRebase_SaysDetachedHead()
+    {
+        var title = OperationBannerFormatter.Title(RepoState.Rebasing, new OperationInfo(null, "1a2b3c4", 1, 2), null);
+
+        Assert.Equal("Rebasing detached HEAD onto 1a2b3c4", title.Text);
+    }
+
+    [Theory]
+    [InlineData(RepoState.CherryPicking, "Cherry-picking 1a2b3c4")]
+    [InlineData(RepoState.Reverting, "Reverting 1a2b3c4")]
+    public void Title_CherryPickAndRevert_NameTheCommit(RepoState state, string expected)
+    {
+        Assert.Equal(expected, OperationBannerFormatter.Title(state, new OperationInfo("1a2b3c4", null, 0, 0), "main").Text);
+    }
+
+    [Theory]
+    [InlineData(2, 3, "2 of 3 conflicts left")]
+    [InlineData(1, 2, "1 of 2 conflicts left")]
+    [InlineData(1, 1, "1 conflict left")]
+    [InlineData(3, 3, "3 conflicts left")]
+    [InlineData(0, 3, "All conflicts resolved")]
+    [InlineData(0, 0, "All conflicts resolved")]
+    public void CountText_Merge_ShowsConflictsLeft(int remaining, int total, string expected)
+    {
+        Assert.Equal(expected, OperationBannerFormatter.CountText(RepoState.Merging, null, remaining, total));
+    }
+
+    [Fact]
+    public void CountText_Rebase_StartsWithTheStep()
+    {
+        var text = OperationBannerFormatter.CountText(RepoState.Rebasing, new OperationInfo("f", "main", 3, 7), 1, 1);
+
+        Assert.Equal("step 3 of 7 \u00B7 1 conflict left", text);
+    }
+
+    [Theory]
+    [InlineData(2, "Resolve 2 conflicts first")]
+    [InlineData(1, "Resolve 1 conflict first")]
+    public void ContinueTooltip_WithConflicts_SaysWhatToDoFirst(int remaining, string expected)
+    {
+        Assert.Equal(expected, OperationBannerFormatter.ContinueTooltip("merge", remaining));
+    }
+
+    [Fact]
+    public void SideLabels_Rebase_OursIsTheUpstream()
+    {
+        var labels = OperationBannerFormatter.SideLabels(RepoState.Rebasing, new OperationInfo("feature/sync", "main", 1, 1), "feature/sync");
+
+        Assert.Equal(new ConflictSideLabels("main (upstream)", "feature/sync commit"), labels);
+    }
+
+    [Fact]
+    public void SideLabels_Merge_UsesCurrentAndMergedBranch()
+    {
+        var labels = OperationBannerFormatter.SideLabels(RepoState.Merging, new OperationInfo("feature", null, 0, 0), "main");
+
+        Assert.Equal(new ConflictSideLabels("main", "feature"), labels);
+    }
+
+    [Theory]
+    [InlineData("src/notes/NoteSearch.cs", "src/notes/", "NoteSearch.cs")]
+    [InlineData("f.txt", "", "f.txt")]
+    public void ConflictFileItem_SplitsFolderAndName(string path, string directory, string name)
+    {
+        var item = new ConflictFileItem(path);
+
+        Assert.Equal(directory, item.Directory);
+        Assert.Equal(name, item.FileName);
+    }
+}

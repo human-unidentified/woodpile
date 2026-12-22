@@ -31,8 +31,16 @@ public sealed class StatusParser
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        var state = await ReadStateAsync(repoPath, gitDir, cancellationToken).ConfigureAwait(false);
-        return Parse(result.StandardOutput, state);
+        var resolvedGitDir = await ResolveGitDirAsync(repoPath, gitDir, cancellationToken).ConfigureAwait(false);
+        var state = await ReadStateAsync(repoPath, resolvedGitDir, cancellationToken).ConfigureAwait(false);
+        var status = Parse(result.StandardOutput, state);
+        if (state == RepoState.Clean)
+        {
+            return status;
+        }
+
+        var operation = await new OperationInfoReader(_runner).ReadAsync(repoPath, state, resolvedGitDir, cancellationToken).ConfigureAwait(false);
+        return status with { Operation = operation };
     }
 
     public async Task<IReadOnlyList<string>> ReadUntrackedFilesAsync(
@@ -50,29 +58,31 @@ public sealed class StatusParser
             .Split('\0', StringSplitOptions.RemoveEmptyEntries);
     }
 
+    private async Task<string> ResolveGitDirAsync(string repoPath, string? gitDir, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(gitDir))
+        {
+            return Path.GetFullPath(gitDir);
+        }
+
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["rev-parse", "--git-dir"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        var gitDirText = result.StandardOutput.Trim();
+        return Path.IsPathRooted(gitDirText)
+            ? gitDirText
+            : Path.GetFullPath(Path.Combine(repoPath, gitDirText));
+    }
+
     public async Task<RepoState> ReadStateAsync(
         string repoPath,
         string? gitDir = null,
         CancellationToken cancellationToken = default)
     {
-        string resolvedGitDir;
-        if (string.IsNullOrWhiteSpace(gitDir))
-        {
-            var result = await _runner.RunAsync(
-                repoPath,
-                ["rev-parse", "--git-dir"],
-                new GitOptions { BackgroundRead = true },
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-
-            var gitDirText = result.StandardOutput.Trim();
-            resolvedGitDir = Path.IsPathRooted(gitDirText)
-                ? gitDirText
-                : Path.GetFullPath(Path.Combine(repoPath, gitDirText));
-        }
-        else
-        {
-            resolvedGitDir = Path.GetFullPath(gitDir);
-        }
+        var resolvedGitDir = await ResolveGitDirAsync(repoPath, gitDir, cancellationToken).ConfigureAwait(false);
 
         if (Directory.Exists(Path.Combine(resolvedGitDir, "rebase-merge"))
             || Directory.Exists(Path.Combine(resolvedGitDir, "rebase-apply")))

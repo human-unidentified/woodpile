@@ -27,6 +27,7 @@
     <StreamGeometry x:Key="IconFile">M3 2.5 h7 l3 3 v8 H3 z</StreamGeometry>
     <StreamGeometry x:Key="IconClock">M2.5,8 A5.5,5.5 0 1 0 13.5,8 A5.5,5.5 0 1 0 2.5,8 Z M8 5 v3 l2 1.5</StreamGeometry>
     <StreamGeometry x:Key="IconSpinner">M8 1.5 A6.5 6.5 0 0 1 14.5 8</StreamGeometry>
+    <StreamGeometry x:Key="IconWarning">M8 2.5 L14 13 H2 Z M8 6.5 v3 M8 11.2 v0.3</StreamGeometry>
     <StreamGeometry x:Key="IconCheck">M3 8.5 l3 3 l7 -7</StreamGeometry>
     <StreamGeometry x:Key="IconPlus">M8 3 v10 M3 8 h10</StreamGeometry>
     <StreamGeometry x:Key="IconBack">M10 3 L5 8 l5 5</StreamGeometry>

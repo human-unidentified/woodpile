@@ -6,4 +6,5 @@ public sealed record RepoStatus(
     int Ahead,
     int Behind,
     IReadOnlyList<FileChange> Changes,
-    RepoState State);
+    RepoState State,
+    OperationInfo? Operation = null);
