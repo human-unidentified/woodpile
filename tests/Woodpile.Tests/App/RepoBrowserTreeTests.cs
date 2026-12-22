@@ -2,6 +2,8 @@ using System.Collections.Specialized;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
+using Woodpile.Platform.Logging;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.App;
@@ -171,12 +173,15 @@ public sealed class RepoBrowserTreeTests
     public async Task Dispose_WhileExpanding_CancelsAndLeavesTheRowsAlone()
     {
         using var repo = CreateRepo();
-        var browser = await OpenAsync(repo);
+        using var gate = new GateLog();
+        var browser = await OpenAsync(repo, runner: new GitRunner(repo.Runner.ExecutablePath, gate));
         var viewModel = browser.ViewModel;
         var src = Find(viewModel, "src");
 
+        gate.Close();
         var expanding = viewModel.ExpandAsync(src);
         viewModel.Dispose();
+        gate.Open();
         await expanding;
 
         Assert.Empty(viewModel.Rows);
@@ -202,9 +207,9 @@ public sealed class RepoBrowserTreeTests
         Assert.Empty(viewModel.Rows);
     }
 
-    private static async Task<Browser> OpenAsync(TempRepo repo, RepoTreeCache? cache = null)
+    private static async Task<Browser> OpenAsync(TempRepo repo, RepoTreeCache? cache = null, GitRunner? runner = null)
     {
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(runner ?? repo.Runner, repo.RepoPath);
         var host = new Host();
         var viewModel = new RepoBrowserViewModel(session, cache ?? new RepoTreeCache(), host, "harbor", "main");
         await viewModel.InitializeAsync();
@@ -235,6 +240,21 @@ public sealed class RepoBrowserTreeTests
         var events = new List<NotifyCollectionChangedEventArgs>();
         viewModel.Rows.CollectionChanged += (_, e) => events.Add(e);
         return events;
+    }
+
+    // Holds every git call after it finished, until Open. The call then ends only after the test
+    // acts, whatever the speed of the machine.
+    private sealed class GateLog : ICommandLog, IDisposable
+    {
+        private readonly ManualResetEventSlim _open = new(initialState: true);
+
+        public void Close() => _open.Reset();
+
+        public void Open() => _open.Set();
+
+        public void Log(CommandLogEntry entry) => Assert.True(_open.Wait(TimeSpan.FromSeconds(30)));
+
+        public void Dispose() => _open.Dispose();
     }
 
     private sealed class Host : IRepoBrowserHost
