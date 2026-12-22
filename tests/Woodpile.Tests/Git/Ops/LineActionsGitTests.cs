@@ -180,6 +180,85 @@ public sealed class LineActionsGitTests
         Assert.Equal("one\nthree\n", WorktreeContent(repo, "new.txt"));
     }
 
+    [Fact]
+    public async Task StagedRename_UnstageSomeLines_KeepsRename()
+    {
+        using var repo = RenameRepo();
+
+        var diff = await ReadDiffAsync(repo, staged: true);
+        Assert.True(diff.IsRenamed);
+        await UnstageAsync(repo, diff, "-line 28", "+changed two");
+
+        AssertRenameKept(repo);
+        Assert.Equal(RenamedIndexText(withOne: true, withTwo: false), IndexContent(repo, "new.txt"));
+        Assert.Equal(RenamedIndexText(withOne: true, withTwo: true), WorktreeContent(repo, "new.txt"));
+    }
+
+    [Fact]
+    public async Task StagedRename_UnstageHunk_KeepsRename()
+    {
+        using var repo = RenameRepo();
+
+        var diff = await ReadDiffAsync(repo, staged: true);
+        Assert.Equal(2, diff.Hunks.Count);
+        var patch = PatchBuilder.BuildHunk(diff, 1, reverse: true);
+        await new IndexOps(repo.Runner).ApplyPatchToIndexAsync(repo.RepoPath, patch, reverse: true);
+
+        AssertRenameKept(repo);
+        Assert.Equal(RenamedIndexText(withOne: true, withTwo: false), IndexContent(repo, "new.txt"));
+    }
+
+    [Fact]
+    public async Task StagedRename_UnstageSelectedLinesOfBothHunks_KeepsRename()
+    {
+        using var repo = RenameRepo();
+
+        var diff = await ReadDiffAsync(repo, staged: true);
+        await UnstageAsync(repo, diff, "-line 2", "+changed one", "-line 28", "+changed two");
+
+        AssertRenameKept(repo);
+        Assert.Equal(RenamedIndexText(withOne: false, withTwo: false), IndexContent(repo, "new.txt"));
+    }
+
+    private static TempRepo RenameRepo()
+    {
+        var repo = new TempRepo();
+        repo.WriteFile("old.txt", BaseText);
+        repo.Commit("Base");
+        repo.Run("mv", "old.txt", "new.txt");
+        repo.WriteFile("new.txt", RenamedIndexText(withOne: true, withTwo: true));
+        repo.Run("add", "-A");
+
+        return repo;
+    }
+
+    private static string RenamedIndexText(bool withOne, bool withTwo)
+    {
+        var lines = BaseText.Split('\n').ToList();
+        if (withOne)
+        {
+            lines[1] = "changed one";
+        }
+
+        if (withTwo)
+        {
+            lines[27] = "changed two";
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    private static void AssertRenameKept(TempRepo repo)
+    {
+        var tracked = repo.Run("ls-files", "--stage").StandardOutput;
+        Assert.Contains("new.txt", tracked);
+        Assert.DoesNotContain("old.txt", tracked);
+        var status = repo.Run("diff", "--cached", "--name-status", "-M").StandardOutput;
+        Assert.StartsWith("R", status);
+        Assert.Contains("old.txt", status);
+        Assert.Contains("new.txt", status);
+    }
+
     private static readonly int[] HunkLineNumbers = [2, 15, 28];
 
     private static string EditedText(int hunkCount) => Edit(BaseText, Enumerable.Range(0, hunkCount));

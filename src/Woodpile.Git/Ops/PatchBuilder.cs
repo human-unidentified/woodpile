@@ -93,8 +93,9 @@ public static class PatchBuilder
             }
         }
 
-        var oldPath = file.OldPath.Length > 0 ? file.OldPath : file.NewPath;
         var newPath = file.NewPath.Length > 0 ? file.NewPath : file.OldPath;
+        // A rename header would undo the rename itself. Both sides use the new path, so only the lines change.
+        var oldPath = file.IsRenamed || file.OldPath.Length == 0 ? newPath : file.OldPath;
         var useRegularHeader = isPartial && ((file.IsNewFile && reverse) || (file.IsDeletedFile && !reverse));
         var emitNewFile = file.IsNewFile && !useRegularHeader;
         var emitDeletedFile = file.IsDeletedFile && !useRegularHeader;
