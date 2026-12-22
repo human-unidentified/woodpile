@@ -1738,92 +1738,95 @@
                                         <Border x:Name="CommitHeaderBorder"
                                                 Grid.Row="0"
                                                 Classes="paneBar">
-                                            <ScrollViewer x:Name="CommitHeaderScrollViewer"
-                                                          Padding="{DynamicResource WpScrollBarGutter}"
-                                                          HorizontalScrollBarVisibility="Disabled"
-                                                          VerticalScrollBarVisibility="Hidden">
-                                                <StackPanel Spacing="{StaticResource Space4}">
-                                                    <SelectableTextBlock Text="{Binding ActiveTab.CommitSubject}"
-                                                                         Classes="subtitle"
-                                                                         TextWrapping="Wrap" />
-                                                    <Grid ColumnDefinitions="*,Auto,Auto"
-                                                          ColumnSpacing="{StaticResource Space8}"
-                                                          IsVisible="{Binding ActiveTab.ShowCommitMeta}">
-                                                        <TextBlock Grid.Column="0"
-                                                                   Text="{Binding ActiveTab.CommitMeta}"
-                                                                   Classes="caption muted"
-                                                                   VerticalAlignment="Center"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Grid.Column="1"
-                                                                   Text="{Binding ActiveTab.SelectedCommit.ShortSha}"
-                                                                   Classes="mono muted"
-                                                                   VerticalAlignment="Center" />
-                                                        <Button Grid.Column="2"
-                                                                Classes="outline"
-                                                                Content="Copy SHA"
-                                                                Click="OnCopyShaClick"
-                                                                ToolTip.Tip="Copy the full commit SHA to the clipboard" />
-                                                    </Grid>
-                                                    <StackPanel Orientation="Horizontal"
-                                                                Spacing="{StaticResource Space4}"
-                                                                Margin="0,4,0,0"
-                                                                IsVisible="{Binding ActiveTab.ShowCommitMeta}">
-                                                        <TextBlock Text="Parents:"
-                                                                   Classes="caption muted"
-                                                                   VerticalAlignment="Center" />
-                                                        <ItemsControl ItemsSource="{Binding ActiveTab.CommitParents}">
-                                                            <ItemsControl.ItemsPanel>
-                                                                <ItemsPanelTemplate>
-                                                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}" />
-                                                                </ItemsPanelTemplate>
-                                                            </ItemsControl.ItemsPanel>
-                                                            <ItemsControl.ItemTemplate>
-                                                                <DataTemplate x:DataType="vm:SidebarRefItem">
-                                                                    <Button Classes="outline"
-                                                                            Click="OnParentClick">
-                                                                        <TextBlock Text="{Binding Label}" Classes="mono" />
-                                                                    </Button>
-                                                                </DataTemplate>
-                                                            </ItemsControl.ItemTemplate>
-                                                        </ItemsControl>
-                                                    </StackPanel>
-                                                    <ScrollViewer MaxHeight="50"
-                                                                  Padding="{DynamicResource WpScrollBarGutter}"
-                                                                  Margin="0,4,0,0"
-                                                                  IsVisible="{Binding ActiveTab.ShowCommitMeta}">
-                                                        <SelectableTextBlock Text="{Binding ActiveTab.CommitBody}"
-                                                                             Classes="caption muted"
+                                            <Grid RowDefinitions="*,Auto">
+                                                <ScrollViewer x:Name="CommitHeaderScrollViewer"
+                                                              Padding="{DynamicResource WpScrollBarGutter}"
+                                                              HorizontalScrollBarVisibility="Disabled"
+                                                              VerticalScrollBarVisibility="Hidden">
+                                                    <StackPanel Spacing="{StaticResource Space4}">
+                                                        <SelectableTextBlock Text="{Binding ActiveTab.CommitSubject}"
+                                                                             Classes="subtitle"
                                                                              TextWrapping="Wrap" />
-                                                    </ScrollViewer>
-                                                    <StackPanel Margin="0,8,0,0"
-                                                                Spacing="{StaticResource Space4}"
-                                                                IsVisible="{Binding ActiveTab.ShowCommitMeta}">
+                                                        <Grid ColumnDefinitions="*,Auto,Auto"
+                                                              ColumnSpacing="{StaticResource Space8}"
+                                                              IsVisible="{Binding ActiveTab.ShowCommitMeta}">
+                                                            <TextBlock Grid.Column="0"
+                                                                       Text="{Binding ActiveTab.CommitMeta}"
+                                                                       Classes="caption muted"
+                                                                       VerticalAlignment="Center"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Grid.Column="1"
+                                                                       Text="{Binding ActiveTab.SelectedCommit.ShortSha}"
+                                                                       Classes="mono muted"
+                                                                       VerticalAlignment="Center" />
+                                                            <Button Grid.Column="2"
+                                                                    Classes="outline"
+                                                                    Content="Copy SHA"
+                                                                    Click="OnCopyShaClick"
+                                                                    ToolTip.Tip="Copy the full commit SHA to the clipboard" />
+                                                        </Grid>
                                                         <StackPanel Orientation="Horizontal"
                                                                     Spacing="{StaticResource Space4}"
-                                                                    IsVisible="{Binding ActiveTab.CanRewriteSelectedCommit}">
-                                                            <Button Classes="outline"
-                                                                    Content="Reword..."
-                                                                    Click="OnRewordCommitClick"
-                                                                    IsEnabled="{Binding ActiveTab.CanExecuteRewriteOperations}"
-                                                                    ToolTip.Tip="Change the commit message" />
-                                                            <Button Classes="outline"
-                                                                    Content="Fixup with previous"
-                                                                    Click="OnFixupCommitClick"
-                                                                    IsEnabled="{Binding ActiveTab.CanExecuteFixupSelectedCommit}"
-                                                                    ToolTip.Tip="Squash this commit into the previous one" />
-                                                            <Button Classes="outline"
-                                                                    Content="Drop..."
-                                                                    Click="OnDropCommitClick"
-                                                                    IsEnabled="{Binding ActiveTab.CanExecuteRewriteOperations}"
-                                                                    ToolTip.Tip="Delete this commit from the local history" />
+                                                                    Margin="0,4,0,0"
+                                                                    IsVisible="{Binding ActiveTab.ShowCommitMeta}">
+                                                            <TextBlock Text="Parents:"
+                                                                       Classes="caption muted"
+                                                                       VerticalAlignment="Center" />
+                                                            <ItemsControl ItemsSource="{Binding ActiveTab.CommitParents}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate>
+                                                                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}" />
+                                                                    </ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate x:DataType="vm:SidebarRefItem">
+                                                                        <Button Classes="outline"
+                                                                                Click="OnParentClick">
+                                                                            <TextBlock Text="{Binding Label}" Classes="mono" />
+                                                                        </Button>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
                                                         </StackPanel>
-                                                        <TextBlock Text="{Binding ActiveTab.RewriteBlockedReason}"
-                                                                   IsVisible="{Binding ActiveTab.HasRewriteBlockedReason}"
-                                                                   Classes="caption muted"
-                                                                   TextWrapping="Wrap" />
+                                                        <ScrollViewer MaxHeight="50"
+                                                                      Padding="{DynamicResource WpScrollBarGutter}"
+                                                                      Margin="0,4,0,0"
+                                                                      IsVisible="{Binding ActiveTab.ShowCommitMeta}">
+                                                            <SelectableTextBlock Text="{Binding ActiveTab.CommitBody}"
+                                                                                 Classes="caption muted"
+                                                                                 TextWrapping="Wrap" />
+                                                        </ScrollViewer>
                                                     </StackPanel>
+                                                </ScrollViewer>
+                                                <StackPanel Grid.Row="1"
+                                                            Margin="0,8,0,0"
+                                                            Spacing="{StaticResource Space4}"
+                                                            IsVisible="{Binding ActiveTab.ShowCommitMeta}">
+                                                    <StackPanel Orientation="Horizontal"
+                                                                Spacing="{StaticResource Space4}"
+                                                                IsVisible="{Binding ActiveTab.CanRewriteSelectedCommit}">
+                                                        <Button Classes="outline"
+                                                                Content="Reword..."
+                                                                Click="OnRewordCommitClick"
+                                                                IsEnabled="{Binding ActiveTab.CanExecuteRewriteOperations}"
+                                                                ToolTip.Tip="Change the commit message" />
+                                                        <Button Classes="outline"
+                                                                Content="Fixup with previous"
+                                                                Click="OnFixupCommitClick"
+                                                                IsEnabled="{Binding ActiveTab.CanExecuteFixupSelectedCommit}"
+                                                                ToolTip.Tip="Squash this commit into the previous one" />
+                                                        <Button Classes="outline"
+                                                                Content="Drop..."
+                                                                Click="OnDropCommitClick"
+                                                                IsEnabled="{Binding ActiveTab.CanExecuteRewriteOperations}"
+                                                                ToolTip.Tip="Delete this commit from the local history" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding ActiveTab.RewriteBlockedReason}"
+                                                               IsVisible="{Binding ActiveTab.HasRewriteBlockedReason}"
+                                                               Classes="caption muted"
+                                                               TextWrapping="Wrap" />
                                                 </StackPanel>
-                                            </ScrollViewer>
+                                            </Grid>
                                         </Border>
                                         <TextBlock Grid.Row="1"
                                                    Text="Files"
