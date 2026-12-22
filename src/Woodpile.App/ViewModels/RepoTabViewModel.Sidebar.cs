@@ -298,7 +298,11 @@ public partial class RepoTabViewModel
         RemotesCount = filteredRemoteRefs.Count;
         TagsHeader = $"TAGS ({filteredTags.Count})";
         TagsCount = filteredTags.Count;
-        SidebarFilterApplied?.Invoke();
+        if (!string.Equals(filter, _appliedFilter, StringComparison.Ordinal))
+        {
+            _appliedFilter = filter;
+            SidebarFilterApplied?.Invoke();
+        }
     }
 
     private static List<(string Label, string Name, int Depth, string GroupPath)> BuildTree(

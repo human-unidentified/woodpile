@@ -254,20 +254,30 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var index = current is null ? -1 : rows.IndexOf(current);
+            var entry = current is ListBoxItem item ? FindOwningRefList(item) : current;
+            var index = entry is null ? -1 : rows.IndexOf(entry);
             var next = e.Key == Key.Down
                 ? (index < 0 ? 0 : Math.Min(index + 1, rows.Count - 1))
                 : (index < 0 ? rows.Count - 1 : Math.Max(index - 1, 0));
             e.Handled = true;
-            var target = rows[next];
-            if (target is ListBoxItem listItem)
+            if (next == index)
             {
-                SelectAndFocusListRow(listItem, NavigationMethod.Directional);
-                if (listItem.DataContext is BranchItem targetBranch
-                    && !targetBranch.IsGroup
-                    && !string.IsNullOrWhiteSpace(targetBranch.Name))
+                return;
+            }
+
+            var target = rows[next];
+            if (target is ListBox targetList)
+            {
+                var edge = delta > 0 ? -1 : targetList.ItemCount;
+                if (FindAdjacentRefListItem(targetList, edge, delta) is { } edgeItem)
                 {
-                    await FocusBranchFromListAsync(tab, targetBranch);
+                    SelectAndFocusListRow(edgeItem, NavigationMethod.Directional);
+                    if (edgeItem.DataContext is BranchItem targetBranch
+                        && !targetBranch.IsGroup
+                        && !string.IsNullOrWhiteSpace(targetBranch.Name))
+                    {
+                        await FocusBranchFromListAsync(tab, targetBranch);
+                    }
                 }
 
                 return;
@@ -279,14 +289,10 @@ public sealed partial class MainWindow
     }
 
     private bool IsSidebarFocusRow(Control control) =>
-        control.Focusable
-        && control.IsEffectivelyVisible
+        control.IsEffectivelyVisible
         && control.IsEffectivelyEnabled
-        && ((control is Button && !IsInRefList(control))
-            || (control is ListBoxItem { DataContext: BranchItem { IsGroup: false } }
-                && IsWithin(control, LocalBranchesList))
-            || (control is ListBoxItem { DataContext: SidebarRefItem { IsGroup: false } }
-                && (IsWithin(control, RemoteBranchesList) || IsWithin(control, TagsList))));
+        && ((control is Button && control.Focusable && !IsInRefList(control))
+            || (control is ListBox { ItemCount: > 0 } && IsInRefList(control)));
 
     private bool IsInRefList(Control control) =>
         IsWithin(control, LocalBranchesList)
@@ -317,6 +323,11 @@ public sealed partial class MainWindow
             index = list.Items.IndexOf(current.DataContext);
         }
 
+        return FindAdjacentRefListItem(list, index, delta);
+    }
+
+    private static ListBoxItem? FindAdjacentRefListItem(ListBox list, int index, int delta)
+    {
         for (var i = index + delta; i >= 0 && i < list.ItemCount; i += delta)
         {
             var item = list.Items[i];
@@ -329,6 +340,11 @@ public sealed partial class MainWindow
 
             list.SelectedItem = item;
             list.ScrollIntoView(item);
+            if (list.ContainerFromItem(item) is null)
+            {
+                list.UpdateLayout();
+            }
+
             if (list.ContainerFromItem(item) is ListBoxItem container)
             {
                 return container;
@@ -338,23 +354,20 @@ public sealed partial class MainWindow
         return null;
     }
 
-    private List<Control> GetOrderedSidebarFocusRows()
-    {
-        var entries = new List<(Control Control, double Y, double X)>();
-        foreach (var control in SidebarBorder.GetVisualDescendants().OfType<Control>().Where(IsSidebarFocusRow))
-        {
-            if (control.TranslatePoint(default, SidebarContentGrid) is { } position)
-            {
-                entries.Add((control, position.Y, position.X));
-            }
-        }
+    // Each ref list is one entry: it keeps rows far outside the view, so their positions give no order.
+    // The fixed part and the scrolled part are ordered separately, because scrolled rows move above the fixed ones.
+    private List<Control> GetOrderedSidebarFocusRows() =>
+        [.. GetOrderedRows(SidebarPinnedGrid), .. GetOrderedRows(SidebarContentGrid)];
 
-        return entries
-            .OrderBy(entry => entry.Y)
-            .ThenBy(entry => entry.X)
-            .Select(entry => entry.Control)
-            .ToList();
-    }
+    private IEnumerable<Control> GetOrderedRows(Control root) =>
+        root.GetVisualDescendants()
+            .OfType<Control>()
+            .Where(IsSidebarFocusRow)
+            .Select(control => (Control: control, Position: control.TranslatePoint(default, root)))
+            .Where(entry => entry.Position is not null)
+            .OrderBy(entry => entry.Position!.Value.Y)
+            .ThenBy(entry => entry.Position!.Value.X)
+            .Select(entry => entry.Control);
 
     private Control? GetFocusedControl() =>
         TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
