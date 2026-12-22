@@ -70,7 +70,7 @@ public sealed class BackupSafetyTests
         var listed = await operations.ListBackupsAsync(repo.RepoPath);
         Assert.Contains(listed, item => item.RefName == backup.RefName && item.Sha == second);
 
-        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName);
+        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true);
         Assert.Equal(second, Head(repo));
     }
 

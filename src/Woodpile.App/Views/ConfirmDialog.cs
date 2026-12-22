@@ -16,7 +16,8 @@ public sealed class ConfirmDialog : DialogBase
         string? detail,
         string confirmText,
         bool dangerous,
-        IReadOnlyList<string>? items = null)
+        IReadOnlyList<string>? items = null,
+        ConfirmOption? option = null)
         : base(title, DialogSizing.WidthOnly(420))
     {
         var mark = new TextBlock
@@ -74,6 +75,11 @@ public sealed class ConfirmDialog : DialogBase
             body.Children.Add(Box(lines));
         }
 
+        if (option is not null)
+        {
+            body.Children.Add(CreateOption(option));
+        }
+
         SetBody(body);
 
         if (dangerous)
@@ -86,6 +92,57 @@ public sealed class ConfirmDialog : DialogBase
             AddCancelButton("Cancel", () => Close(false));
             AddPrimaryButton(confirmText, () => Close(true));
         }
+    }
+
+    public bool HasOption { get; private set; }
+
+    public bool IsOptionChecked { get; private set; }
+
+    private StackPanel CreateOption(ConfirmOption option)
+    {
+        var check = Option(option.Label, null, true, option.Tooltip);
+        var warningIcon = new Border
+        {
+            Child = new TextBlock
+            {
+                Text = "!",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+            Classes = { "warnDot" },
+        };
+        var warningText = new TextBlock
+        {
+            Text = option.OffWarning,
+            TextWrapping = TextWrapping.Wrap,
+            Classes = { "text" },
+        };
+        var warningGrid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            ColumnSpacing = UiTokens.Space(12),
+            Children = { warningIcon, warningText },
+        };
+        Grid.SetColumn(warningText, 1);
+        var warning = new Border
+        {
+            IsVisible = false,
+            Child = warningGrid,
+            Classes = { "banner" },
+        };
+
+        HasOption = true;
+        IsOptionChecked = true;
+        check.IsCheckedChanged += (_, _) =>
+        {
+            IsOptionChecked = check.IsChecked == true;
+            warning.IsVisible = !IsOptionChecked;
+        };
+        return new StackPanel
+        {
+            Spacing = UiTokens.Space(12),
+            Children = { Options(check), warning },
+        };
     }
 
     private static TextBlock CreateItemText(string text)

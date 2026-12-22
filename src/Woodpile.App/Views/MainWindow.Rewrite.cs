@@ -53,18 +53,21 @@ public sealed partial class MainWindow
             var selected = action.Backups[0];
             if (action.Kind == RewriteBackupActionKind.Restore)
             {
-                var confirm = await new ConfirmDialog(
+                var dialog = new ConfirmDialog(
                     "Restore backup",
                     $"Reset the current branch and working tree to backup {selected.ShortSha} ({selected.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
-                    "Uncommitted changes will be lost.",
+                    null,
                     "Restore",
-                    dangerous: true).ShowDialog<bool>(this);
-                if (!confirm)
+                    dangerous: true,
+                    option: await tab.HasLocalChangesAsync() ? StashBeforeResetOption : null);
+                if (!await dialog.ShowDialog<bool>(this))
                 {
                     return;
                 }
 
-                await RunProgressCommandAsync(tab, "Restore backup", (output, token) => tab.UndoRewriteAsync(selected.RefName, output, token));
+                // A clean tree has no check box. Changes that appear after the dialog are stashed.
+                var stashLocalChanges = !dialog.HasOption || dialog.IsOptionChecked;
+                await ResetToBackupAsync(viewModel, tab, "Restore backup", selected.RefName, stashLocalChanges);
             }
             else
             {
@@ -120,24 +123,27 @@ public sealed partial class MainWindow
             return;
         }
 
+        var stashLocalChanges = true;
         try
         {
             var head = await tab.Session.ReadHeadAsync();
-            var status = await tab.Session.ReadStatusAsync();
-            var changed = !string.Equals(head.Sha, result.HeadSha, StringComparison.OrdinalIgnoreCase)
-                || status.Changes.Count > 0;
+            var dirty = await tab.HasLocalChangesAsync();
+            var changed = dirty || !string.Equals(head.Sha, result.HeadSha, StringComparison.OrdinalIgnoreCase);
             if (changed)
             {
-                var confirm = await new ConfirmDialog(
+                var dialog = new ConfirmDialog(
                     "Undo history edit",
                     "There are new commits or changes since the rewrite.",
-                    "Reset hard to the backup and discard them?",
+                    "Reset hard to the backup? New commits stay in a new backup.",
                     "Undo",
-                    dangerous: true).ShowDialog<bool>(this);
-                if (!confirm)
+                    dangerous: true,
+                    option: dirty ? StashBeforeResetOption : null);
+                if (!await dialog.ShowDialog<bool>(this))
                 {
                     return;
                 }
+
+                stashLocalChanges = !dialog.HasOption || dialog.IsOptionChecked;
             }
         }
         catch (GitException exception)
@@ -152,7 +158,28 @@ public sealed partial class MainWindow
             return;
         }
 
-        await RunProgressCommandAsync(tab, "Undo history edit", (output, token) => tab.UndoRewriteAsync(result.Backup.RefName, output, token));
+        await ResetToBackupAsync(viewModel, tab, "Undo history edit", result.Backup.RefName, stashLocalChanges);
+    }
+
+    private static ConfirmOption StashBeforeResetOption { get; } = new(
+        "Stash local changes first",
+        "Puts your uncommitted changes and untracked files into a stash before the reset (git stash push --include-untracked).",
+        "Uncommitted changes will be lost.");
+
+    private async Task ResetToBackupAsync(
+        MainWindowViewModel viewModel,
+        RepoTabViewModel tab,
+        string title,
+        string backupRef,
+        bool stashLocalChanges)
+    {
+        string? stash = null;
+        await RunProgressCommandAsync(tab, title, (output, token) =>
+            tab.UndoRewriteAsync(backupRef, stashLocalChanges, name => stash = name, output, token));
+        if (stash is not null)
+        {
+            viewModel.StatusMessage = $"Your local changes are in the stash \"{stash}\".";
+        }
     }
 
     private static string GetWoodpileExecutablePath()
