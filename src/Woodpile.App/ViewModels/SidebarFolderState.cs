@@ -34,30 +34,13 @@ public sealed class SidebarFolderState
 
     public bool IsExpanded(string key) => Saved(key) ?? DefaultExpanded(key) ?? false;
 
-    public bool Set(string key, bool expanded)
-    {
-        if (!Change(key, expanded))
-        {
-            return false;
-        }
-
-        if (_order.Count > MaxKeys)
-        {
-            _expanded.Remove(_order[0]);
-            _order.RemoveAt(0);
-        }
-
-        return true;
-    }
-
-    // No limit here: a dropped key would close a folder right after "Expand all". ToSettings applies the limit.
     public bool SetAll(IEnumerable<string> keys, bool expanded)
     {
         var changed = false;
         // The deepest first, so the limit drops inner folders before their parents.
         foreach (var key in keys.OrderByDescending(key => key.Count(c => c == '/')))
         {
-            changed |= Change(key, expanded);
+            changed |= Set(key, expanded);
         }
 
         return changed;
@@ -95,7 +78,8 @@ public sealed class SidebarFolderState
         };
     }
 
-    private bool Change(string key, bool expanded)
+    // No limit here: a dropped key would open or close a folder on the screen. ToSettings applies the limit.
+    public bool Set(string key, bool expanded)
     {
         if (DefaultExpanded(key) is not { } byDefault || IsExpanded(key) == expanded)
         {
