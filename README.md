@@ -6,7 +6,7 @@ A fast Git client for Windows, built for large repositories and for work with ma
 
 Woodpile starts in well under a second, shows a history of 200 000 commits without a wait, and treats worktrees as first-class items — which helps when several AI agents work in one repository at the same time. It is a native application (C#, .NET 10, Avalonia, Native AOT): no Electron, no installer, one folder.
 
-> **Status:** early (0.x). The author uses it every day, but expect rough edges. Windows is the supported platform. Release archives exist for Windows only. Linux and macOS build from the same code and are not tested yet. For Linux, see [docs/linux](docs/linux/README.md).
+> **Status:** early (0.x). The author uses it every day, but expect rough edges. Windows is the supported platform. Release archives exist for Windows only. Linux and macOS build from the same code and are not tested yet. The Linux build is not tested. Use it at your own risk. For Linux, see [docs/linux](docs/linux/README.md).
 
 ## Install
 
@@ -120,6 +120,8 @@ dotnet run --project src/Woodpile.App       # debug run
 ```
 
 ### Build on Linux
+
+The Linux build is not tested. Use it at your own risk.
 
 Native AOT cannot build for another OS. Run `./build-linux.sh` on Linux, or `build-linux.cmd` on Windows with WSL. The result is in `output/linux-x64`. Every pull request also builds a Linux package in CI.
 
