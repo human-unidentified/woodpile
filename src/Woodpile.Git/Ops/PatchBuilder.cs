@@ -65,7 +65,7 @@ public static class PatchBuilder
         var shift = 0;
         foreach (var hunk in hunks)
         {
-            var oldStart = reverse ? hunk.NewStart - shift : hunk.OldStart;
+            var oldStart = reverse ? hunk.NewStart + shift : hunk.OldStart;
             var newStart = reverse ? hunk.NewStart : hunk.OldStart + shift;
             shift += reverse ? hunk.OldCount - hunk.NewCount : hunk.NewCount - hunk.OldCount;
             if (oldStart == 0 && hunk.OldCount > 0)
@@ -112,81 +112,97 @@ public static class PatchBuilder
     {
         ParseStarts(hunk.Header, out var oldStart, out var newStart);
 
-        var body = new StringBuilder();
-        var oldCount = 0;
-        var newCount = 0;
+        var entries = new List<Entry>();
         var isPartial = false;
         for (var i = 0; i < hunk.Lines.Count; i++)
         {
             var line = hunk.Lines[i];
             var selected = selectedLineIndexes.Contains(i);
-            char prefix;
             switch (line.Kind)
             {
                 case DiffLineKind.Context:
-                    prefix = ' ';
-                    oldCount++;
-                    newCount++;
+                    entries.Add(new Entry(' ', line, Changed: false));
                     break;
                 case DiffLineKind.Added:
-                    if (!selected)
-                    {
-                        isPartial = true;
-                    }
-
+                    isPartial |= !selected;
                     if (selected)
                     {
-                        prefix = '+';
-                        newCount++;
+                        entries.Add(new Entry('+', line, Changed: false));
                     }
                     else if (reverse)
                     {
-                        prefix = ' ';
-                        oldCount++;
-                        newCount++;
-                    }
-                    else
-                    {
-                        continue;
+                        entries.Add(new Entry(' ', line, Changed: true));
                     }
 
                     break;
                 case DiffLineKind.Removed:
-                    if (!selected)
-                    {
-                        isPartial = true;
-                    }
-
+                    isPartial |= !selected;
                     if (selected)
                     {
-                        prefix = '-';
-                        oldCount++;
+                        entries.Add(new Entry('-', line, Changed: false));
                     }
                     else if (!reverse)
                     {
-                        prefix = ' ';
-                        oldCount++;
-                        newCount++;
-                    }
-                    else
-                    {
-                        continue;
+                        entries.Add(new Entry(' ', line, Changed: true));
                     }
 
                     break;
-                default:
+            }
+        }
+
+        // The "no newline" marker is true only for the last line of a side. A line that moves to
+        // the other side of the patch can lose or gain it, so check each side by its position.
+        var lastOld = entries.FindLastIndex(e => e.Prefix != '+');
+        var lastNew = entries.FindLastIndex(e => e.Prefix != '-');
+        var body = new StringBuilder();
+        var oldCount = 0;
+        var newCount = 0;
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var (prefix, line, changed) = entries[i];
+            var marker = line.NoNewline;
+            if (prefix == ' ' && changed)
+            {
+                var oldMarker = marker && (!reverse || i == lastOld);
+                var newMarker = marker && (reverse || i == lastNew);
+                if (oldMarker != newMarker)
+                {
+                    AppendLine(body, '-', line.Text, oldMarker);
+                    AppendLine(body, '+', line.Text, newMarker);
+                    oldCount++;
+                    newCount++;
                     continue;
+                }
+
+                marker = oldMarker;
+            }
+            else if (prefix == '-' && reverse)
+            {
+                marker = marker && i == lastOld;
+            }
+            else if (prefix == '+' && !reverse)
+            {
+                marker = marker && i == lastNew;
             }
 
-            body.Append(prefix).Append(line.Text).Append('\n');
-            if (line.NoNewline)
-            {
-                body.Append("\\ No newline at end of file\n");
-            }
+            AppendLine(body, prefix, line.Text, marker);
+            oldCount += prefix != '+' ? 1 : 0;
+            newCount += prefix != '-' ? 1 : 0;
         }
 
         return new HunkPatch(index, oldStart, newStart, oldCount, newCount, isPartial, body.ToString());
     }
+
+    private static void AppendLine(StringBuilder body, char prefix, string text, bool noNewline)
+    {
+        body.Append(prefix).Append(text).Append('\n');
+        if (noNewline)
+        {
+            body.Append("\\ No newline at end of file\n");
+        }
+    }
+
+    private sealed record Entry(char Prefix, DiffLine Line, bool Changed);
 
     private sealed record HunkPatch(int Index, int OldStart, int NewStart, int OldCount, int NewCount, bool IsPartial, string Body);
 

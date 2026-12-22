@@ -12,6 +12,8 @@ public sealed class LineActionsGitTests
 {
     private static readonly string BaseText = string.Join('\n', Enumerable.Range(1, 30).Select(i => $"line {i}")) + "\n";
 
+    private static readonly int[] HunkLineNumbers = [2, 15, 28];
+
     [Fact]
     public async Task Crlf_StagesOnlySelectedLine()
     {
@@ -151,6 +153,225 @@ public sealed class LineActionsGitTests
     }
 
     [Fact]
+    public async Task SelectionInThreeHunks_NeedsOneGitApply()
+    {
+        using var repo = new TempRepo();
+        CommitBaseAndEdit(repo, 3);
+        var log = new RecordingLog();
+        var runner = new GitRunner(repo.Runner.ExecutablePath, log);
+        var diff = await ReadDiffAsync(repo);
+        var groups = Select(diff, ["-line 2", "+changed 2", "-line 15", "+changed 15", "-line 28", "+changed 28"]);
+
+        var patch = PatchBuilder.Build(diff, groups);
+        await new IndexOps(runner).ApplyPatchToIndexAsync(repo.RepoPath, patch);
+
+        Assert.Equal(3, patch.Split("\n@@ ").Length - 1);
+        Assert.Single(log.Entries, entry => entry.Arguments.Contains("apply"));
+        Assert.Equal(EditedText(3), IndexContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task Stage_FailureInSecondHunk_ChangesNothing()
+    {
+        using var repo = new TempRepo();
+        CommitBaseAndEdit(repo, 3);
+        var diff = await ReadDiffAsync(repo);
+        var groups = Select(diff, ["-line 2", "+changed 2", "-line 15", "+changed 15", "-line 28", "+changed 28"]);
+        // The middle hunk no longer fits the index.
+        var index = new IndexOps(repo.Runner);
+        await index.ApplyPatchToIndexAsync(repo.RepoPath, PatchBuilder.BuildHunk(diff, 1));
+        var indexBefore = IndexContent(repo, "file.txt");
+        var worktreeBefore = WorktreeContent(repo, "file.txt");
+
+        await Assert.ThrowsAsync<GitException>(() => ApplyToIndexAsync(repo, diff, groups, reverse: false));
+
+        Assert.Equal(indexBefore, IndexContent(repo, "file.txt"));
+        Assert.Equal(worktreeBefore, WorktreeContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task Discard_FailureInSecondHunk_ChangesNothing()
+    {
+        using var repo = new TempRepo();
+        CommitBaseAndEdit(repo, 3);
+        var diff = await ReadDiffAsync(repo);
+        var groups = Select(diff, ["-line 2", "+changed 2", "-line 15", "+changed 15", "-line 28", "+changed 28"]);
+        // The middle hunk no longer fits the file.
+        repo.WriteFile("file.txt", Edit(BaseText, [0, 2]).Replace("line 15", "other 15", StringComparison.Ordinal));
+        var worktreeBefore = WorktreeContent(repo, "file.txt");
+        var indexBefore = IndexContent(repo, "file.txt");
+
+        await Assert.ThrowsAsync<GitException>(() => DiscardGroupsAsync(repo, diff, groups));
+
+        Assert.Equal(worktreeBefore, WorktreeContent(repo, "file.txt"));
+        Assert.Equal(indexBefore, IndexContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task Crlf_UnstagesOnlySelectedLine()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "a\r\nb\r\nc\r\nd\r\n");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "a\r\nB\r\nc\r\nD\r\n");
+        repo.Run("add", "file.txt");
+
+        var diff = await ReadDiffAsync(repo, staged: true);
+        await UnstageAsync(repo, diff, "-b", "+B");
+
+        Assert.Equal("a\r\nb\r\nc\r\nD\r\n", IndexContent(repo, "file.txt"));
+        Assert.Equal("a\r\nB\r\nc\r\nD\r\n", WorktreeContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task Crlf_DiscardsOnlySelectedLine()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "a\r\nb\r\nc\r\nd\r\n");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "a\r\nB\r\nc\r\nD\r\n");
+
+        var diff = await ReadDiffAsync(repo);
+        await DiscardAsync(repo, diff, "-b", "+B");
+
+        Assert.Equal("a\r\nb\r\nc\r\nD\r\n", WorktreeContent(repo, "file.txt"));
+        Assert.Equal("a\r\nb\r\nc\r\nd\r\n", IndexContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task NoNewlineAtEnd_StageOnlyAddedLineOfReplacedLastLine()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "a\nb");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "a\nc");
+
+        var diff = await ReadDiffAsync(repo);
+        await StageAsync(repo, diff, "+c");
+
+        Assert.Equal("a\nb\nc", IndexContent(repo, "file.txt"));
+        Assert.Equal("a\nc", WorktreeContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task NoNewlineAtEnd_UnstageOnlyRemovedLineOfReplacedLastLine()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "a\nb");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "a\nc");
+        repo.Run("add", "file.txt");
+
+        var diff = await ReadDiffAsync(repo, staged: true);
+        await UnstageAsync(repo, diff, "-b");
+
+        Assert.Equal("a\nb\nc", IndexContent(repo, "file.txt"));
+        Assert.Equal("a\nc", WorktreeContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task NoNewlineAtEnd_DiscardOnlyRemovedLineOfReplacedLastLine()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "a\nb");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "a\nc");
+
+        var diff = await ReadDiffAsync(repo);
+        await DiscardAsync(repo, diff, "-b");
+
+        Assert.Equal("a\nb\nc", WorktreeContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task NoNewlineAtEnd_UnstageAndDiscardLastLine()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "a\nb");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "A\nb\nc");
+        repo.Run("add", "file.txt");
+
+        var staged = await ReadDiffAsync(repo, staged: true);
+        await UnstageAsync(repo, staged, "+c");
+        Assert.Equal("A\nb\n", IndexContent(repo, "file.txt"));
+
+        var unstaged = await ReadDiffAsync(repo);
+        await DiscardAsync(repo, unstaged, "+c");
+        Assert.Equal("A\nb\n", WorktreeContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task Discard_FirstHunkAddsLinesAndBlockRepeats_RestoresRightBlock()
+    {
+        using var repo = new TempRepo();
+        var original = RepeatedBlockText(topLines: 0, firstValue: "ORIG");
+        repo.WriteFile("file.txt", original);
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", RepeatedBlockText(topLines: 10, firstValue: "CHG"));
+
+        var diff = await ReadDiffAsync(repo);
+        Assert.Equal(2, diff.Hunks.Count);
+        await DiscardAsync(repo, diff, TopAndValuePicks());
+
+        Assert.Equal(original, WorktreeContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task Unstage_FirstHunkAddsLinesAndBlockRepeats_RestoresRightBlock()
+    {
+        using var repo = new TempRepo();
+        var original = RepeatedBlockText(topLines: 0, firstValue: "ORIG");
+        repo.WriteFile("file.txt", original);
+        repo.Commit("Base");
+        var changed = RepeatedBlockText(topLines: 10, firstValue: "CHG");
+        repo.WriteFile("file.txt", changed);
+        repo.Run("add", "file.txt");
+
+        var diff = await ReadDiffAsync(repo, staged: true);
+        Assert.Equal(2, diff.Hunks.Count);
+        await UnstageAsync(repo, diff, TopAndValuePicks());
+
+        Assert.Equal(original, IndexContent(repo, "file.txt"));
+        Assert.Equal(changed, WorktreeContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task Stage_FirstHunkAddsLinesAndBlockRepeats_StagesRightBlock()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", RepeatedBlockText(topLines: 0, firstValue: "ORIG"));
+        repo.Commit("Base");
+        var changed = RepeatedBlockText(topLines: 10, firstValue: "CHG");
+        repo.WriteFile("file.txt", changed);
+
+        var diff = await ReadDiffAsync(repo);
+        await StageAsync(repo, diff, TopAndValuePicks());
+
+        Assert.Equal(changed, IndexContent(repo, "file.txt"));
+    }
+
+    private static string[] TopAndValuePicks() =>
+        [..Enumerable.Range(1, 10).Select(i => $"+top {i}"), "-ORIG", "+CHG"];
+
+    // Two blocks of seven lines. The second block always has the value CHG and is never changed.
+    private static string RepeatedBlockText(int topLines, string firstValue)
+    {
+        var lines = Enumerable.Range(1, topLines).Select(i => $"top {i}").ToList();
+        void Block(string value)
+        {
+            lines.AddRange(["x1", "x2", "x3", value, "x5", "x6", "x7"]);
+        }
+
+        lines.AddRange(Enumerable.Range(1, 19).Select(i => $"f {i}"));
+        Block(firstValue);
+        lines.AddRange(Enumerable.Range(20, 23).Select(i => $"f {i}"));
+        Block("CHG");
+        lines.AddRange(Enumerable.Range(43, 10).Select(i => $"f {i}"));
+        return string.Join('\n', lines) + "\n";
+    }
+
+    [Fact]
     public async Task IntentToAddFile_StagesOnlySelectedLines()
     {
         using var repo = new TempRepo();
@@ -268,8 +489,6 @@ public sealed class LineActionsGitTests
         Assert.Contains("new.txt", status);
     }
 
-    private static readonly int[] HunkLineNumbers = [2, 15, 28];
-
     private static string EditedText(int hunkCount) => Edit(BaseText, Enumerable.Range(0, hunkCount));
 
     private static string Edit(string text, IEnumerable<int> hunks)
@@ -281,61 +500,6 @@ public sealed class LineActionsGitTests
         }
 
         return string.Join('\n', lines);
-    }
-
-    [Fact]
-    public async Task SelectionInThreeHunks_NeedsOneGitApply()
-    {
-        using var repo = new TempRepo();
-        CommitBaseAndEdit(repo, 3);
-        var log = new RecordingLog();
-        var runner = new GitRunner(repo.Runner.ExecutablePath, log);
-        var diff = await ReadDiffAsync(repo);
-        var groups = Select(diff, ["-line 2", "+changed 2", "-line 15", "+changed 15", "-line 28", "+changed 28"]);
-
-        var patch = PatchBuilder.Build(diff, groups);
-        await new IndexOps(runner).ApplyPatchToIndexAsync(repo.RepoPath, patch);
-
-        Assert.Equal(3, patch.Split("\n@@ ").Length - 1);
-        Assert.Single(log.Entries, entry => entry.Arguments.Contains("apply"));
-        Assert.Equal(EditedText(3), IndexContent(repo, "file.txt"));
-    }
-
-    [Fact]
-    public async Task Stage_FailureInSecondHunk_ChangesNothing()
-    {
-        using var repo = new TempRepo();
-        CommitBaseAndEdit(repo, 3);
-        var diff = await ReadDiffAsync(repo);
-        var groups = Select(diff, ["-line 2", "+changed 2", "-line 15", "+changed 15", "-line 28", "+changed 28"]);
-        // The middle hunk no longer fits the index.
-        var index = new IndexOps(repo.Runner);
-        await index.ApplyPatchToIndexAsync(repo.RepoPath, PatchBuilder.BuildHunk(diff, 1));
-        var indexBefore = IndexContent(repo, "file.txt");
-        var worktreeBefore = WorktreeContent(repo, "file.txt");
-
-        await Assert.ThrowsAsync<GitException>(() => ApplyToIndexAsync(repo, diff, groups, reverse: false));
-
-        Assert.Equal(indexBefore, IndexContent(repo, "file.txt"));
-        Assert.Equal(worktreeBefore, WorktreeContent(repo, "file.txt"));
-    }
-
-    [Fact]
-    public async Task Discard_FailureInSecondHunk_ChangesNothing()
-    {
-        using var repo = new TempRepo();
-        CommitBaseAndEdit(repo, 3);
-        var diff = await ReadDiffAsync(repo);
-        var groups = Select(diff, ["-line 2", "+changed 2", "-line 15", "+changed 15", "-line 28", "+changed 28"]);
-        // The middle hunk no longer fits the file.
-        repo.WriteFile("file.txt", Edit(BaseText, [0, 2]).Replace("line 15", "other 15", StringComparison.Ordinal));
-        var worktreeBefore = WorktreeContent(repo, "file.txt");
-        var indexBefore = IndexContent(repo, "file.txt");
-
-        await Assert.ThrowsAsync<GitException>(() => DiscardGroupsAsync(repo, diff, groups));
-
-        Assert.Equal(worktreeBefore, WorktreeContent(repo, "file.txt"));
-        Assert.Equal(indexBefore, IndexContent(repo, "file.txt"));
     }
 
     private static void CommitBaseAndEdit(TempRepo repo, int hunkCount)
