@@ -8,7 +8,7 @@
 - A force delete of a branch and `Drop stash` now keep a backup. `Actions > Backups…` lists it as `Branch deleted` or `Stash dropped`, and `Restore` brings it back.
 
 ### Fixed
-- The commit details no longer cut off the parents or the author line under a long subject. The header has a fixed height, the subject takes two lines and then an ellipsis, only the message body scrolls, and a right click offers `Copy message`. The smallest window height is now 610.
+- The commit details no longer cut off the parents or the author line under a long subject. The header has a fixed height, the subject takes two lines and then an ellipsis, only the message body scrolls, and a right click offers `Copy message`. `Fixup with previous` in the header is now `Fixup`.
 - The commit details no longer blink or jump when you select another commit. The parents show at once, and the old files and diff stay for up to 150 ms until the new ones arrive.
 - Restoring a backup no longer drops your uncommitted changes. The dialog has `Stash local changes first`, on by default, and the status bar names the stash. With a clean tree the dialog no longer warns about lost changes.
 - Cancel on the progress sheet no longer kills git while it writes files. Fetch and push stop at once. A commit, rebase, reset or stash finishes first, and the next steps do not start. Before, Cancel could leave `.git/index.lock` or a half-done rebase. Esc asks the same question.
