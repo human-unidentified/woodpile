@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Woodpile.App.Themes;
+using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
@@ -54,10 +55,17 @@ public sealed class BranchDialog : DialogBase
             Children = { form, options },
         });
         AddCancelButton("Cancel", () => Close(null));
-        var formValid = false;
-        var createButton = AddPrimaryButton("Create", () =>
+        Button? createButton = null;
+        var validation = new NameValidationState(enabled =>
         {
-            if (formValid)
+            if (createButton is not null)
+            {
+                createButton.IsEnabled = enabled;
+            }
+        });
+        createButton = AddPrimaryButton("Create", () =>
+        {
+            if (validation.CanAccept)
             {
                 Close(new BranchDialogResult(
                     nameBox.Text?.Trim() ?? string.Empty,
@@ -79,7 +87,6 @@ public sealed class BranchDialog : DialogBase
 
         void ApplyValidation(string? error)
         {
-            formValid = error is null;
             if (error is null)
             {
                 nameBox.Classes.Remove("error");
@@ -90,7 +97,7 @@ public sealed class BranchDialog : DialogBase
             }
 
             SetFooterText(error, isError: error is not null);
-            createButton.IsEnabled = formValid;
+            validation.SetResult(error is null);
         }
 
         async Task ValidateNameAsync()
@@ -113,10 +120,7 @@ public sealed class BranchDialog : DialogBase
             {
                 var cts = new CancellationTokenSource();
                 pending = cts;
-                formValid = false;
-                createButton.IsEnabled = false;
-                nameBox.Classes.Remove("error");
-                SetFooterText(null);
+                validation.BeginCheck();
                 try
                 {
                     var valid = await validateName(name, cts.Token);
@@ -130,6 +134,11 @@ public sealed class BranchDialog : DialogBase
                 }
                 catch (OperationCanceledException)
                 {
+                    if (!cts.IsCancellationRequested)
+                    {
+                        ApplyValidation("Branch name is not valid.");
+                    }
+
                     return;
                 }
                 catch (Exception)
