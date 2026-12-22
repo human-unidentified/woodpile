@@ -274,6 +274,25 @@ public sealed partial class MainWindow
         AddResetAction("Mixed", ResetMode.Mixed, "Changes stay in the working tree.");
         AddResetAction("Hard...", ResetMode.Hard, "Changes are discarded.");
         flyout.Items.Add(resetItem);
+        var prIsBaseBranch = false;
+        var prBranchName = string.Empty;
+        IReadOnlyList<RefInfo> prRefs = [];
+        if (DataContext is MainWindowViewModel baseViewModel
+            && TrySplitUpstream(remoteBranchName, out _, out prBranchName))
+        {
+            try
+            {
+                prRefs = await tab.Session.ReadRefsAsync();
+            }
+            catch (GitException)
+            {
+            }
+
+            prIsBaseBranch = PullRequestBranchRule.IsBaseBranch(
+                prBranchName,
+                ResolveBaseBranchName(baseViewModel, tab, prRefs));
+        }
+
         AddAction(
             "Create pull request...",
             async () =>
@@ -284,18 +303,15 @@ public sealed partial class MainWindow
                     return;
                 }
 
-                IReadOnlyList<RefInfo> prRefs;
-                try
-                {
-                    prRefs = await tab.Session.ReadRefsAsync();
-                }
-                catch (GitException)
-                {
-                    prRefs = [];
-                }
-
                 await CreatePullRequestAsync(prViewModel, tab, prRemote, prBranch, prRefs);
-            });
+            },
+            isEnabled: !prIsBaseBranch);
+        if (prIsBaseBranch && flyout.Items[^1] is MenuItem prItem)
+        {
+            ToolTip.SetShowOnDisabled(prItem, true);
+            ToolTip.SetTip(prItem, PullRequestBranchRule.BaseBranchHint(prBranchName));
+        }
+
         AddAction(
             $"Compare with {currentBranch}",
             () => ShowBranchDiffAsync(

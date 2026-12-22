@@ -7,6 +7,7 @@
 - Settings has `Cancel` and `OK` buttons. Changes show in the app at once, but the app saves them only when you press `OK`. `Cancel`, `Esc` and the close button undo them. `OK` is off while a field has an error, for example a wrong git path. Before, every change was saved at once and a wrong git path was saved. `Reset` for the interface font and the diff font asks for confirmation first.
 
 ### Fixed
+- `Create pull request` is off for the base branch, in the local and the remote branch menu. A tooltip says why. Before, the item opened a message window.
 - Settings keeps the saved git path without an error when the git check takes longer than 10 seconds. Before, a slow check showed an error and turned `OK` off.
 - The app saves repository settings when `settings.json` has `null` for the recent commit messages. Before, it crashed.
 - Settings shows `File not found: <path>` when the git path does not exist. A folder path finds git inside the folder. Before, Settings showed a green check with git from PATH. The app still falls back to git from PATH and writes a warning to the log.
