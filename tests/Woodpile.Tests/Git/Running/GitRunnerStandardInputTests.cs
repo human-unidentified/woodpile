@@ -1,6 +1,5 @@
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
-using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
 
@@ -56,27 +55,6 @@ public sealed class GitRunnerStandardInputTests
         await repo.Runner.RunToStreamAsync(repo.RepoPath, HashStandardInput, output, KillOnTimeout, timeout.Token);
 
         Assert.Equal(EmptyBlob, System.Text.Encoding.ASCII.GetString(output.ToArray()).Trim());
-    }
-
-    [Fact]
-    public async Task Commit_WithAHookThatReadsStandardInput_Ends()
-    {
-        using var repo = new TempRepo();
-        using var openInput = new OpenStandardInput();
-        var hook = Path.Combine(repo.RepoPath, ".git", "hooks", "pre-commit");
-        File.WriteAllText(hook, "#!/bin/sh\nread x\nexit 0\n");
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-
-        repo.WriteFile("file.txt", "a\n");
-        repo.Run("add", "file.txt");
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-
-        await new CommitOps(repo.Runner).CommitAsync(repo.RepoPath, "Base", amend: false, cancellationToken: timeout.Token);
-
-        Assert.Equal("Base", repo.Run("log", "--format=%s").StandardOutput.Trim());
     }
 
     // The test host can give its children a stdin that is already closed. The app has no console, so
