@@ -40,7 +40,7 @@ public abstract class DialogBase : Window
         CanMaximize = false;
         Background = ResourceBrush("WpCardBrush");
         ActualThemeVariantChanged += (_, _) => Background = ResourceBrush("WpCardBrush");
-        ApplyFontFromResources();
+        WindowFonts.Attach(this);
         this.Bind(FontSizeProperty, this.GetResourceObservable("UiFont14"));
 
         var root = new Grid
@@ -118,11 +118,6 @@ public abstract class DialogBase : Window
             SetContextText(context!);
         }
 
-        if (Application.Current is App app)
-        {
-            app.FontSettingsChanged += OnFontSettingsChanged;
-            Closed += (_, _) => app.FontSettingsChanged -= OnFontSettingsChanged;
-        }
     }
 
     private void ApplySizing(DialogSizing sizing)
@@ -158,11 +153,6 @@ public abstract class DialogBase : Window
                 }
             };
         }
-    }
-
-    private void OnFontSettingsChanged()
-    {
-        ApplyFontFromResources();
     }
 
     protected override void OnOpened(EventArgs e)
@@ -537,26 +527,4 @@ public abstract class DialogBase : Window
 
     protected static Thickness ScrollGutter => UiTokens.Thickness("WpScrollBarGutter");
 
-    private void ApplyFontFromResources()
-    {
-        if (Application.Current is not { } app)
-        {
-            return;
-        }
-
-        if (app.TryFindResource("UiFontFamily", app.ActualThemeVariant, out var familyValue)
-            && familyValue is FontFamily family)
-        {
-            FontFamily = family;
-        }
-
-        if (app.TryFindResource("UiFontWeight", app.ActualThemeVariant, out var weightValue)
-            && weightValue is FontWeight weight)
-        {
-            FontWeight = weight;
-        }
-
-        FontStyle = FontStyle.Normal;
-        FontStretch = FontStretch.Normal;
-    }
 }
