@@ -26,12 +26,12 @@ public sealed class MergeOpsRevertTests
     }
 
     [Fact]
-    public async Task RevertAsync_WithConflict_ThrowsAndLeavesRevertingState()
+    public async Task RevertAsync_WithConflict_LeavesRevertingStateWithoutError()
     {
         using var repo = new TempRepo();
         var target = CreateRevertConflict(repo);
 
-        await Assert.ThrowsAsync<GitException>(() => new MergeOps(repo.Runner).RevertAsync(repo.RepoPath, target));
+        await new MergeOps(repo.Runner).RevertAsync(repo.RepoPath, target);
 
         Assert.Equal(RepoState.Reverting, await ReadStateAsync(repo));
     }
@@ -43,7 +43,7 @@ public sealed class MergeOpsRevertTests
         var target = CreateRevertConflict(repo);
         var headBefore = Head(repo, "HEAD");
         var operations = new MergeOps(repo.Runner);
-        await Assert.ThrowsAsync<GitException>(() => operations.RevertAsync(repo.RepoPath, target));
+        await operations.RevertAsync(repo.RepoPath, target);
 
         await operations.AbortAsync(repo.RepoPath, RepoState.Reverting);
 
@@ -58,7 +58,7 @@ public sealed class MergeOpsRevertTests
         var target = CreateRevertConflict(repo);
         var headBefore = Head(repo, "HEAD");
         var operations = new MergeOps(repo.Runner);
-        await Assert.ThrowsAsync<GitException>(() => operations.RevertAsync(repo.RepoPath, target));
+        await operations.RevertAsync(repo.RepoPath, target);
 
         repo.WriteFile("file.txt", "resolved");
         await operations.MarkResolvedAsync(repo.RepoPath, "file.txt");
@@ -76,7 +76,7 @@ public sealed class MergeOpsRevertTests
         using var repo = new TempRepo();
         var target = CreateRevertConflict(repo);
         var operations = new MergeOps(repo.Runner);
-        await Assert.ThrowsAsync<GitException>(() => operations.RevertAsync(repo.RepoPath, target));
+        await operations.RevertAsync(repo.RepoPath, target);
         await operations.TakeOursAsync(repo.RepoPath, "file.txt");
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
@@ -93,7 +93,7 @@ public sealed class MergeOpsRevertTests
         var target = CreateRevertConflict(repo);
         var headBefore = Head(repo, "HEAD");
         var operations = new MergeOps(repo.Runner);
-        await Assert.ThrowsAsync<GitException>(() => operations.RevertAsync(repo.RepoPath, target));
+        await operations.RevertAsync(repo.RepoPath, target);
         await operations.TakeOursAsync(repo.RepoPath, "file.txt");
 
         await operations.SkipAsync(repo.RepoPath, RepoState.Reverting);

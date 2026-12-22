@@ -243,7 +243,7 @@ public sealed class RemoteOps
                 cancellationToken: cancellationToken,
                 onOutput: onOutput).ConfigureAwait(false);
 
-            await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: false, CancellationToken.None).ConfigureAwait(false);
+            await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, MergeExitCheck.MergeOrRebase, allowUnmergedIndex: false, CancellationToken.None).ConfigureAwait(false);
         }
         catch
         {
@@ -412,7 +412,7 @@ public sealed class RemoteOps
                 new GitOptions { ThrowOnError = false },
                 cancellationToken: cancellationToken,
                 onOutput: onOutput).ConfigureAwait(false);
-            await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: false, CancellationToken.None).ConfigureAwait(false);
+            await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, MergeExitCheck.MergeOrRebase, allowUnmergedIndex: false, CancellationToken.None).ConfigureAwait(false);
         }
         catch
         {

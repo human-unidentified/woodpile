@@ -45,7 +45,7 @@ public sealed class MergeOps
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
 
-        await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: mode == MergeMode.Squash, CancellationToken.None).ConfigureAwait(false);
+        await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, MergeExitCheck.MergeOrRebase, allowUnmergedIndex: mode == MergeMode.Squash, CancellationToken.None).ConfigureAwait(false);
         return result;
     }
 
@@ -334,22 +334,26 @@ public sealed class MergeOps
         return false;
     }
 
-    public async Task CherryPickAsync(string repoPath, string sha, CancellationToken cancellationToken = default)
-    {
-        await _runner.RunAsync(
-            repoPath,
-            ["cherry-pick", "--no-edit", sha],
-            new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-    }
+    public Task CherryPickAsync(string repoPath, string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        RunSequencerCommandAsync(repoPath, ["cherry-pick", "--no-edit", sha], RepoState.CherryPicking, onOutput, cancellationToken);
 
-    public async Task RevertAsync(string repoPath, string sha, CancellationToken cancellationToken = default)
+    public Task RevertAsync(string repoPath, string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        RunSequencerCommandAsync(repoPath, ["revert", "--no-edit", sha], RepoState.Reverting, onOutput, cancellationToken);
+
+    private async Task RunSequencerCommandAsync(
+        string repoPath,
+        IReadOnlyList<string> arguments,
+        RepoState startedState,
+        Action<string>? onOutput,
+        CancellationToken cancellationToken)
     {
-        await _runner.RunAsync(
+        var result = await _runner.RunAsync(
             repoPath,
-            ["revert", "--no-edit", sha],
-            new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            arguments,
+            new GitOptions { ThrowOnError = false, AdditionalEnvironment = NoEditorEnvironment },
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+        await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, [startedState], allowUnmergedIndex: false, CancellationToken.None).ConfigureAwait(false);
     }
 
     public async Task ResetAsync(string repoPath, string sha, ResetMode mode, CancellationToken cancellationToken = default)

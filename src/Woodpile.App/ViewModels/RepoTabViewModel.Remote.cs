@@ -286,10 +286,10 @@ public partial class RepoTabViewModel
         ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).MarkUnresolvedAsync(RepoPath, path, token), cancellationToken);
 
     public Task<string?> CherryPickAsync(string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).CherryPickAsync(RepoPath, sha, token), cancellationToken);
+        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).CherryPickAsync(RepoPath, sha, onOutput, token), cancellationToken);
 
     public Task<string?> RevertAsync(string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).RevertAsync(RepoPath, sha, token), cancellationToken);
+        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).RevertAsync(RepoPath, sha, onOutput, token), cancellationToken);
 
     public Task<string?> ResetAsync(string sha, ResetMode mode, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RewriteOps(Session.Runner).ResetWithBackupAsync(RepoPath, sha, mode, token), cancellationToken);
