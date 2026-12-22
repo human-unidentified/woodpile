@@ -342,17 +342,19 @@ public sealed class RewriteOps
 
         var now = DateTimeOffset.Now;
         var timestamp = now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        var baseRef = kind switch
+        // A Branch ref keeps the full name, because the reflog expires and a restore must not lose a "/".
+        // So its collision number goes after the time stamp, not after the name.
+        string RefName(string number) => kind switch
         {
-            BackupKind.Branch => $"{BackupPrefix}{BranchBackupFolder}{timestamp}-{SanitizeBranch(label)}",
-            BackupKind.Stash => $"{BackupPrefix}{StashBackupFolder}{timestamp}",
-            _ => $"{BackupPrefix}{timestamp}-{SanitizeBranch(label)}",
+            BackupKind.Branch => $"{BackupPrefix}{BranchBackupFolder}{timestamp}{(number.Length > 0 ? "." : "")}{number}-{label}",
+            BackupKind.Stash => $"{BackupPrefix}{StashBackupFolder}{timestamp}{(number.Length > 0 ? "-" : "")}{number}",
+            _ => $"{BackupPrefix}{timestamp}-{SanitizeBranch(label)}{(number.Length > 0 ? "-" : "")}{number}",
         };
-        var refName = baseRef;
+        var refName = RefName(string.Empty);
         var suffix = 2;
         while (await RefExistsAsync(repoPath, refName, cancellationToken).ConfigureAwait(false))
         {
-            refName = $"{baseRef}-{suffix}";
+            refName = RefName(suffix.ToString(CultureInfo.InvariantCulture));
             suffix++;
         }
 
@@ -587,14 +589,21 @@ public sealed class RewriteOps
             label = backups.First(backup => backup.RefName == backupRef).Branch;
         }
 
-        var sha = (await _runner.RunAsync(
-            repoPath,
-            ["rev-parse", "--verify", $"{backupRef}^{{commit}}"],
-            new GitOptions { BackgroundRead = true },
-            cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
-        IReadOnlyList<string> arguments = kind == BackupKind.Branch
-            ? ["branch", "--no-track", "--", label, sha]
-            : ["stash", "store", "-m", label, sha];
+        IReadOnlyList<string> arguments;
+        if (kind == BackupKind.Branch)
+        {
+            arguments = ["branch", "--no-track", "--", label, backupRef];
+        }
+        else
+        {
+            var sha = (await _runner.RunAsync(
+                repoPath,
+                ["rev-parse", "--verify", $"{backupRef}^{{commit}}"],
+                new GitOptions { BackgroundRead = true },
+                cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
+            arguments = ["stash", "store", "-m", label, sha];
+        }
+
         await _runner.RunAsync(
             repoPath,
             arguments,
@@ -666,9 +675,16 @@ public sealed class RewriteOps
         var suffix = refName.StartsWith(BackupPrefix, StringComparison.Ordinal)
             ? refName[BackupPrefix.Length..]
             : refName;
-        if (KindOf(refName) != BackupKind.Head)
+        var kind = KindOf(refName);
+        if (kind != BackupKind.Head)
         {
             suffix = suffix[(suffix.IndexOf('/') + 1)..];
+        }
+
+        // "<time>.<number>-<name>" is a second Branch backup of the same second.
+        if (kind == BackupKind.Branch && suffix.Length > 15 && suffix[15] == '.')
+        {
+            suffix = suffix[..15] + suffix[suffix.IndexOf('-', 15)..];
         }
 
         if (suffix.Length >= 15

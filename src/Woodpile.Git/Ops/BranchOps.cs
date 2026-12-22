@@ -211,9 +211,14 @@ public sealed class BranchOps
         }
         catch (GitException) when (backup is not null)
         {
-            await new RewriteOps(_runner)
-                .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
-                .ConfigureAwait(false);
+            // The backup is extra only while the branch still holds the same commit.
+            if (await ReadTipAsync(repoPath, branchName, CancellationToken.None).ConfigureAwait(false) == backup.Sha)
+            {
+                await new RewriteOps(_runner)
+                    .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+
             throw;
         }
     }
@@ -223,16 +228,22 @@ public sealed class BranchOps
         string branchName,
         CancellationToken cancellationToken)
     {
+        var tip = await ReadTipAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false);
+        // Without a commit there is nothing to keep, and git reports the problem itself.
+        return tip is null
+            ? null
+            : await new RewriteOps(_runner)
+                .CreateRefBackupAsync(repoPath, BackupKind.Branch, tip, branchName, cancellationToken)
+                .ConfigureAwait(false);
+    }
+
+    private async Task<string?> ReadTipAsync(string repoPath, string branchName, CancellationToken cancellationToken)
+    {
         var tip = await _runner.RunAsync(
             repoPath,
             ["rev-parse", "--verify", "--quiet", $"refs/heads/{branchName}^{{commit}}"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        // Without a commit there is nothing to keep, and git reports the problem itself.
-        return tip.ExitCode == 0
-            ? await new RewriteOps(_runner)
-                .CreateRefBackupAsync(repoPath, BackupKind.Branch, tip.StandardOutput.Trim(), branchName, cancellationToken)
-                .ConfigureAwait(false)
-            : null;
+        return tip.ExitCode == 0 ? tip.StandardOutput.Trim() : null;
     }
 }
