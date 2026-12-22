@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- The progress sheet for Fetch, Pull, Push and other git actions shows each git command as `$ git ...` before its output. A failed command ends with `Exit code N`. Passwords in URLs show as `***`. Before, the sheet showed only the output, so a Fetch with no new commits showed only `Completed successfully.`.
 - Every command key shows in a menu item or in the tooltip of its button, for example `Shortcut: Ctrl+Shift+L` on `Pull`. The `Actions` menu has `Stage all` and `Go to commit message`, and the `File` menu has `Next tab` and `Previous tab`. `Keyboard shortcuts` groups the keys into Tabs, Repository, Changes, History, View, Diff and Browse files window. Before, `Fetch`, `Pull` and `Push` were in Tabs.
 - Settings has `Cancel` and `OK` buttons. Changes show in the app at once, but the app saves them only when you press `OK`. `Cancel`, `Esc` and the close button undo them. `OK` is off while a field has an error, for example a wrong git path. Before, every change was saved at once and a wrong git path was saved. `Reset` for the interface font and the diff font asks for confirmation first.
 
