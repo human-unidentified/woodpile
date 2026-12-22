@@ -71,12 +71,14 @@ public sealed partial class MainWindow
             }
             else if (action.Kind == RewriteBackupActionKind.Restore)
             {
+                var ignored = await tab.ReadIgnoredCollisionsAsync(selected.RefName);
                 var dialog = new ConfirmDialog(
                     "Restore backup",
                     $"Reset the current branch and working tree to backup {selected.ShortSha} ({selected.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
-                    null,
+                    ignored.Count > 0 ? IgnoredCollisionsText : null,
                     "Restore",
                     dangerous: true,
+                    ignored,
                     option: await tab.HasLocalChangesAsync() ? StashBeforeResetOption : null,
                     blockedReason: await tab.ReadRestoreBlockedReasonAsync(),
                     readBlockedReason: tab.ReadRestoreBlockedReasonAsync);
@@ -151,14 +153,18 @@ public sealed partial class MainWindow
             var head = await tab.Session.ReadHeadAsync();
             var dirty = await tab.HasLocalChangesAsync();
             var changed = dirty || !string.Equals(head.Sha, result.HeadSha, StringComparison.OrdinalIgnoreCase);
-            if (changed)
+            var ignored = await tab.ReadIgnoredCollisionsAsync(result.Backup.RefName);
+            if (changed || ignored.Count > 0)
             {
+                var resetText = changed ? "Reset hard to the backup? New commits stay in a new backup." : null;
+                var ignoredText = ignored.Count > 0 ? IgnoredCollisionsText : null;
                 var dialog = new ConfirmDialog(
                     "Undo history edit",
-                    "There are new commits or changes since the rewrite.",
-                    "Reset hard to the backup? New commits stay in a new backup.",
+                    changed ? "There are new commits or changes since the rewrite." : $"Reset hard to {result.Backup.ShortSha}?",
+                    string.Join(" ", new[] { resetText, ignoredText }.OfType<string>()),
                     "Undo",
                     dangerous: true,
+                    ignored,
                     option: dirty ? StashBeforeResetOption : null,
                     blockedReason: await tab.ReadRestoreBlockedReasonAsync(),
                     readBlockedReason: tab.ReadRestoreBlockedReasonAsync);
@@ -185,6 +191,9 @@ public sealed partial class MainWindow
         await ResetToBackupAsync(viewModel, tab, "Undo history edit", result.Backup.RefName, stashLocalChanges);
     }
 
+    private const string IgnoredCollisionsText =
+        "The reset replaces these ignored files. Woodpile always puts them into a stash first.";
+
     private static ConfirmOption StashBeforeResetOption { get; } = new(
         "Stash local changes first",
         "Puts your uncommitted changes and untracked files into a stash before the reset (git stash push --include-untracked).",
@@ -202,8 +211,9 @@ public sealed partial class MainWindow
             tab.UndoRewriteAsync(backupRef, stashLocalChanges, name => stash = name, output, token));
         if (stash is not null)
         {
+            var content = stashLocalChanges ? "Your local changes are" : "The replaced ignored files are";
             viewModel.StatusMessage = error is null
-                ? $"Your local changes are in the stash \"{stash}\"."
+                ? $"{content} in the stash \"{stash}\"."
                 : $"{title} failed. Your changes are in the stash \"{stash}\".";
         }
     }
