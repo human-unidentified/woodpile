@@ -2,38 +2,7 @@
 
 ## [Unreleased]
 
-### Changed
-- The banner for a merge, rebase, cherry-pick or revert has a new look. The title names the branches, for example `Merging feature/x into main`, and shows `2 of 3 conflicts left`. A green banner shows `All conflicts resolved`. `Continue` is the main button and is off with the tooltip `Resolve 2 conflicts first` while conflicts remain. `Abort` is a light button. A rebase also has `Skip commit`. Each file has `Open in editor`, `Merge tool`, `Take` (with `Ours` and `Theirs` and the branch names) and `Mark resolved`. A file that you resolved stays in the list as `resolved` with `Undo`. The list shows 5 files and then scrolls. Before, `Ours`, `Theirs` and `Resolve` were separate buttons and the banner showed only a count.
-- The progress sheet for Fetch, Pull, Push and other git actions shows each git command as `$ git ...` before its output. A failed command ends with `Exit code N`. Passwords in URLs show as `***`. Before, the sheet showed only the output, so a Fetch with no new commits showed only `Completed successfully.`.
-- Every command key shows in a menu item or in the tooltip of its button, for example `Shortcut: Ctrl+Shift+L` on `Pull`. The `Actions` menu has `Stage all` and `Go to commit message`, and the `File` menu has `Next tab` and `Previous tab`. `Keyboard shortcuts` groups the keys into Tabs, Repository, Changes, History, View, Diff and Browse files window. Before, `Fetch`, `Pull` and `Push` were in Tabs.
-- Settings has `Cancel` and `OK` buttons. Changes show in the app at once, but the app saves them only when you press `OK`. `Cancel`, `Esc` and the close button undo them. `OK` is off while a field has an error, for example a wrong git path. Before, every change was saved at once and a wrong git path was saved. `Reset` for the interface font and the diff font asks for confirmation first.
-
-### Fixed
-- In the Bottom layout, `Reword...`, `Fixup with previous` and `Drop...` stay visible under the commit header. Before, a low details panel cut them off and the header scroll bar was hidden.
-- In the Right layout, the commit description has normal weight and only the `HEAD` row is bold. Before, every description was bold, so `HEAD` did not stand out.
-- `Delete` on the current branch, `Discard` on staged files and `Edit history` during a merge or rebase are off in the menus, with a tooltip that says why. `Reword`, `Fixup` and `Drop` buttons are off during a merge or rebase. Before, the first two opened a message window or did nothing, and the last opened a message window after the click.
-- `Create pull request` is off for the base branch, in the local and the remote branch menu. A tooltip says why. Before, the item opened a message window.
-- Settings keeps the saved git path without an error when the git check takes longer than 10 seconds. Before, a slow check showed an error and turned `OK` off.
-- The app saves repository settings when `settings.json` has `null` for the recent commit messages. Before, it crashed.
-- Settings shows `File not found: <path>` when the git path does not exist. A folder path finds git inside the folder. Before, Settings showed a green check with git from PATH. The app still falls back to git from PATH and writes a warning to the log.
-- Choosing a recent commit message asks `Replace the current message?` when the message box has a different text.
-- `Unstage selected lines` and `Unstage hunk` on a renamed file keep the rename. Before, they moved the file back to the old path in the index.
-- Staging, unstaging or discarding selected lines in several hunks runs one `git apply`. If one hunk fails, nothing changes.
-- `Discard selected lines` and `Stage selected lines` no longer use lines that you selected before you changed the tab, file or diff.
-- The `Create` and `Checkout` buttons in the branch, tag and checkout dialogs no longer blink while you type or hold a key.
-- `Pull into current` in the remote branch menu is disabled on a detached HEAD. Fetch, push and delete of a remote branch work when the remote name starts with `-`. Pull shows an error when the remote name starts with `-`.
-- Settings is taller, so the `External tools` page shows without a scroll bar at the default and minimum size.
-
-### Changed
-
-- The size in `Choose UI Font` and `Choose Diff Font` is a number field with arrows, next to the slider. The size block sits closer to the weight list.
-- History shows the text of the HEAD commit row (author, date and SHA, and the subject in the list layout) in bold.
-- The numeric fields in Settings use `−` and `+` buttons on the left and right of the number, with the value centered.
-- The commit area layout, commit message font and subject counter, and the `Changes` header.
-- Dialogs, Settings and the command log follow the Windows 11 design system.
-
 ### Added
-
 - Keys for Fetch (`Ctrl+Shift+F`), Pull (`Ctrl+Shift+L`), Push (`Ctrl+Shift+P`), Stage all (`Ctrl+Shift+S`) and the commit message box (`Ctrl+Shift+M`). They work when the matching button is enabled. On macOS use `Cmd`.
 - `Repository → Browse files` (`Ctrl+Shift+E`) opens a window with the file tree of the current branch. It opens a folder on one click. The window closes when its tab closes. The size, place and tree width of the window are saved.
 - Remote branch menus can open the Pull dialog with the selected remote and branch.
@@ -57,8 +26,32 @@
 - Blame shows who changed each line of a file: short SHA, author and relative date per group of lines, an age strip, and the commit message in a tooltip. Open it with `Ctrl+Shift+A` or the `Blame` item in the Changes, commit file and file history views. `[` opens the previous revision of a line, `Alt+Left` and `Alt+Right` go back and forward, `Ctrl+G` goes to a line and `Ctrl+F` searches the file.
 - Woodpile builds for Linux. Run `build-linux.sh` on Linux to get `output/linux-x64`. The CI build also uploads a `woodpile-linux-x64.tar.gz` artifact. The guide is in `docs/linux/README.md`.
 
-### Fixed
+### Changed
+- The banner for a merge, rebase, cherry-pick or revert has a new look. The title names the branches, for example `Merging feature/x into main`, and shows `2 of 3 conflicts left`. A green banner shows `All conflicts resolved`. `Continue` is the main button and is off with the tooltip `Resolve 2 conflicts first` while conflicts remain. `Abort` is a light button. A rebase also has `Skip commit`. Each file has `Open in editor`, `Merge tool`, `Take` (with `Ours` and `Theirs` and the branch names) and `Mark resolved`. A file that you resolved stays in the list as `resolved` with `Undo`. The list shows 5 files and then scrolls. Before, `Ours`, `Theirs` and `Resolve` were separate buttons and the banner showed only a count.
+- The progress sheet for Fetch, Pull, Push and other git actions shows each git command as `$ git ...` before its output. A failed command ends with `Exit code N`. Passwords in URLs show as `***`. Before, the sheet showed only the output, so a Fetch with no new commits showed only `Completed successfully.`.
+- Every command key shows in a menu item or in the tooltip of its button, for example `Shortcut: Ctrl+Shift+L` on `Pull`. The `Actions` menu has `Stage all` and `Go to commit message`, and the `File` menu has `Next tab` and `Previous tab`. `Keyboard shortcuts` groups the keys into Tabs, Repository, Changes, History, View, Diff and Browse files window. Before, `Fetch`, `Pull` and `Push` were in Tabs.
+- Settings has `Cancel` and `OK` buttons. Changes show in the app at once, but the app saves them only when you press `OK`. `Cancel`, `Esc` and the close button undo them. `OK` is off while a field has an error, for example a wrong git path. Before, every change was saved at once and a wrong git path was saved. `Reset` for the interface font and the diff font asks for confirmation first.
+- The size in `Choose UI Font` and `Choose Diff Font` is a number field with arrows, next to the slider. The size block sits closer to the weight list.
+- History shows the text of the HEAD commit row (author, date and SHA, and the subject in the list layout) in bold.
+- The numeric fields in Settings use `−` and `+` buttons on the left and right of the number, with the value centered.
+- The commit area layout, commit message font and subject counter, and the `Changes` header.
+- Dialogs, Settings and the command log follow the Windows 11 design system.
 
+### Fixed
+- In the Bottom layout, `Reword...`, `Fixup with previous` and `Drop...` stay visible under the commit header. Before, a low details panel cut them off and the header scroll bar was hidden.
+- In the Right layout, the commit description has normal weight and only the `HEAD` row is bold. Before, every description was bold, so `HEAD` did not stand out.
+- `Delete` on the current branch, `Discard` on staged files and `Edit history` during a merge or rebase are off in the menus, with a tooltip that says why. `Reword`, `Fixup` and `Drop` buttons are off during a merge or rebase. Before, the first two opened a message window or did nothing, and the last opened a message window after the click.
+- `Create pull request` is off for the base branch, in the local and the remote branch menu. A tooltip says why. Before, the item opened a message window.
+- Settings keeps the saved git path without an error when the git check takes longer than 10 seconds. Before, a slow check showed an error and turned `OK` off.
+- The app saves repository settings when `settings.json` has `null` for the recent commit messages. Before, it crashed.
+- Settings shows `File not found: <path>` when the git path does not exist. A folder path finds git inside the folder. Before, Settings showed a green check with git from PATH. The app still falls back to git from PATH and writes a warning to the log.
+- Choosing a recent commit message asks `Replace the current message?` when the message box has a different text.
+- `Unstage selected lines` and `Unstage hunk` on a renamed file keep the rename. Before, they moved the file back to the old path in the index.
+- Staging, unstaging or discarding selected lines in several hunks runs one `git apply`. If one hunk fails, nothing changes.
+- `Discard selected lines` and `Stage selected lines` no longer use lines that you selected before you changed the tab, file or diff.
+- The `Create` and `Checkout` buttons in the branch, tag and checkout dialogs no longer blink while you type or hold a key.
+- `Pull into current` in the remote branch menu is disabled on a detached HEAD. Fetch, push and delete of a remote branch work when the remote name starts with `-`. Pull shows an error when the remote name starts with `-`.
+- Settings is taller, so the `External tools` page shows without a scroll bar at the default and minimum size.
 - A diff font that cannot be loaded no longer replaces your choice in the settings file. The font picker loads the font list in the background and shows `Loading fonts…` until it is ready.
 - `Create branch...` in History starts the new branch at the commit whose menu you opened.
 - Changing the diff font no longer fails when a system lists a font that cannot be loaded. The font picker skips that font, and the diff uses a working monospace fallback.

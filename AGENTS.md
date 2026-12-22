@@ -80,6 +80,7 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 
 - Always `-c core.quotepath=false -c color.ui=false`.
 - Environment: `GIT_TERMINAL_PROMPT=0`, `LC_ALL=C`; for background reads (status, log) also `GIT_OPTIONAL_LOCKS=0`.
+- `GitRunner` sets `GIT_LITERAL_PATHSPECS=1`. Git reads every pathspec as a plain path, so `*`, `?` and `[` in a file name are not wildcards. A call that needs globs sets `GIT_LITERAL_PATHSPECS=0` in `AdditionalEnvironment`.
 - UTF-8 stdout/stderr; machine-readable formats only (`-z`, `--porcelain`, custom `--format`).
 - Read stdout as a stream (`IAsyncEnumerable`), not "wait for completion then parse".
 - Non-zero exit code → `GitException` with command, code and stderr (except commands where non-zero is a normal answer).
