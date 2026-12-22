@@ -129,11 +129,7 @@ public partial class RepoTabViewModel
         CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(async token =>
         {
-            var stash = await new RewriteOps(Session.Runner).UndoBackupAsync(RepoPath, backupRef, stashLocalChanges, onOutput, cancellationToken: token);
-            if (stash is not null)
-            {
-                onStashed(stash);
-            }
+            await new RewriteOps(Session.Runner).UndoBackupAsync(RepoPath, backupRef, stashLocalChanges, onStashed, onOutput, token);
         }, cancellationToken);
 
     public Task<string?> RestoreRefBackupAsync(string backupRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>

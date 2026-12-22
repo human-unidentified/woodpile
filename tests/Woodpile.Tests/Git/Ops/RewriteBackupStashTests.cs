@@ -1,4 +1,5 @@
 using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Ops;
@@ -73,6 +74,57 @@ public sealed class RewriteBackupStashTests
         Assert.Null(stash);
         Assert.Equal("one\n", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
         Assert.Empty(await new StashOps(repo.Runner).ListAsync(repo.RepoPath));
+    }
+
+    [Fact]
+    public async Task HasLocalChangesAsync_ShowStashEnabled_CleanTreeHasNoChanges()
+    {
+        using var repo = new TempRepo();
+        var operations = new RewriteOps(repo.Runner);
+        await CreateBackupBehindHeadAsync(repo, operations);
+        repo.WriteFile("file.txt", "stashed\n");
+        await new StashOps(repo.Runner).CreateAsync(repo.RepoPath, "earlier");
+        repo.Run("config", "status.showStash", "true");
+
+        Assert.False(await operations.HasLocalChangesAsync(repo.RepoPath));
+    }
+
+    [Fact]
+    public async Task UndoBackupAsync_CleanTreeWithOlderStash_ReturnsNull()
+    {
+        using var repo = new TempRepo();
+        var operations = new RewriteOps(repo.Runner);
+        var backup = await CreateBackupBehindHeadAsync(repo, operations);
+        repo.WriteFile("file.txt", "stashed\n");
+        await new StashOps(repo.Runner).CreateAsync(repo.RepoPath, "earlier");
+
+        var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: true);
+
+        Assert.Null(stash);
+        Assert.Single(await new StashOps(repo.Runner).ListAsync(repo.RepoPath));
+    }
+
+    [Fact]
+    public async Task UndoBackupAsync_ResetFailsAfterStash_ReportsTheStash()
+    {
+        using var repo = new TempRepo();
+        var operations = new RewriteOps(repo.Runner);
+        var backup = await CreateBackupBehindHeadAsync(repo, operations);
+        repo.WriteFile("file.txt", "local edit\n");
+        string? reported = null;
+
+        await Assert.ThrowsAsync<GitException>(() => operations.UndoBackupAsync(
+            repo.RepoPath,
+            backup,
+            stashLocalChanges: true,
+            onStashed: name =>
+            {
+                reported = name;
+                // A lock file makes the reset fail after the stash is made.
+                File.WriteAllText(Path.Combine(repo.RepoPath, ".git", "index.lock"), string.Empty);
+            }));
+
+        Assert.StartsWith("Woodpile: before restoring ", reported);
     }
 
     private static async Task<string> CreateBackupBehindHeadAsync(TempRepo repo, RewriteOps operations)
