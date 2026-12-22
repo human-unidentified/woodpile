@@ -25,7 +25,20 @@ public sealed class CommitOps
             throw new ArgumentException("Commit message is required.", nameof(message));
         }
 
-        var arguments = new List<string> { "commit" };
+        var reader = new StoredMessageReader(_runner);
+        var stored = amend
+            ? await reader.ReadAsync(repoPath, "HEAD", cancellationToken).ConfigureAwait(false)
+            : await reader.ReadForNewCommitAsync(repoPath, message, cancellationToken).ConfigureAwait(false);
+        if (CommitMessageRules.BlockedReason(stored, message) is { } reason)
+        {
+            throw new InvalidOperationException(reason);
+        }
+
+        // An unchanged message stays git's own copy, so its bytes do not pass through the UTF-8 decoder.
+        var reuse = stored is not null && CommitMessageRules.IsUnchanged(stored, message);
+        var arguments = reuse
+            ? new List<string> { "commit", "--no-edit", amend ? "--cleanup=verbatim" : "--cleanup=strip" }
+            : ["-c", "i18n.commitEncoding=UTF-8", "commit", "-F", "-"];
         if (amend)
         {
             arguments.Add("--amend");
@@ -44,12 +57,10 @@ public sealed class CommitOps
             arguments.Add("--signoff");
         }
 
-        arguments.Add("-F");
-        arguments.Add("-");
         await _runner.RunAsync(
             repoPath,
             arguments,
-            new GitOptions { StandardInput = message },
+            new GitOptions { StandardInput = reuse ? null : message },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
