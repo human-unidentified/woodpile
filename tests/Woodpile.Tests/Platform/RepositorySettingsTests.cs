@@ -1,0 +1,39 @@
+using Woodpile.Platform.Storage;
+
+namespace Woodpile.Tests.Platform;
+
+public sealed class RepositorySettingsTests
+{
+    [Fact]
+    public void IsEmpty_forDefaultEntry_isTrue()
+    {
+        Assert.True(new Settings.RepositorySettings().IsEmpty);
+    }
+
+    [Fact]
+    public void IsEmpty_whenRecentCommitMessagesIsNull_isTrueAndDoesNotThrow()
+    {
+        var repository = new Settings.RepositorySettings { RecentCommitMessages = null! };
+
+        Assert.True(repository.IsEmpty);
+    }
+
+    public static TheoryData<Settings.RepositorySettings> EntriesWithData => new()
+    {
+        new Settings.RepositorySettings { DisplayName = "Name" },
+        new Settings.RepositorySettings { BaseBranch = "main" },
+        new Settings.RepositorySettings { PullBehavior = "rebase" },
+        new Settings.RepositorySettings { IgnoreDirtySubmodules = true },
+        new Settings.RepositorySettings { HealthSuggestionDismissed = true },
+        new Settings.RepositorySettings { HistoryGraphWidth = 120 },
+        new Settings.RepositorySettings { RecentCommitMessages = ["fix: one"] },
+        System.Text.Json.JsonSerializer.Deserialize<Settings.RepositorySettings>("{\"future\":1}")!,
+    };
+
+    [Theory]
+    [MemberData(nameof(EntriesWithData))]
+    public void IsEmpty_whenTheEntryHasUserData_isFalse(Settings.RepositorySettings repository)
+    {
+        Assert.False(repository.IsEmpty);
+    }
+}

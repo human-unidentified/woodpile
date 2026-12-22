@@ -73,6 +73,17 @@ public sealed class Settings
 
         public List<string> RecentCommitMessages { get; set; } = [];
 
+        [JsonIgnore]
+        public bool IsEmpty =>
+            DisplayName.Length == 0
+            && BaseBranch.Length == 0
+            && PullBehavior == new RepositorySettings().PullBehavior
+            && !IgnoreDirtySubmodules
+            && !HealthSuggestionDismissed
+            && HistoryGraphWidth <= 0
+            && RecentCommitMessages is not { Count: > 0 }
+            && ExtensionData is not { Count: > 0 };
+
         public void RememberCommitMessage(string message)
         {
             if (string.IsNullOrWhiteSpace(message))
