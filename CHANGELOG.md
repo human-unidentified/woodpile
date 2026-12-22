@@ -1,30 +1,15 @@
 # Changelog
 
-## [0.2.0] - 2026-12-21
-
-### Added
-- A `Confirm Merge` window with `--no-ff` and `--squash` options, and the prepared merge message in the commit box.
-- External diff and merge tools in `Settings → External tools`, plus `Ctrl+D` and the `Merge tool` button on conflicts.
-- A `Changes / History` switch, clickable branches and tags in the sidebar, a new commit area with `Options` and `Push to <upstream>`, and a commit message guide.
-- Blame view with history navigation, search and a line age strip.
-- Linux build (`build-linux.sh`).
-
-### Changed
-- The commit area layout, commit message font and subject counter, and the `Changes` header.
-- Dialogs, Settings and the command log follow the Windows 11 design system.
-
-### Fixed
-- `Merge` and `Pull` show git's message when git refuses to start.
-- `Ours` and `Theirs` ask before replacing edits, handle deleted files, and `Abort` names the operation.
-- Diff shows `+`/`-` markers, rename paths, quoted paths and submodule commits correctly.
-- Contrast, text roles, input tooltips, accessible button names, scroll bars and dialog sizing are improved across the app.
-
 ## [Unreleased]
 
 ### Changed
+
 - The numeric fields in Settings use `−` and `+` buttons on the left and right of the number, with the value centered.
+- The commit area layout, commit message font and subject counter, and the `Changes` header.
+- Dialogs, Settings and the command log follow the Windows 11 design system.
 
 ### Added
+
 - Remote branch menus can open the Pull dialog with the selected remote and branch.
 - Remote branch menus can rebase the current branch onto the selected remote branch.
 - `Merge into current…` in History merges the commit whose menu you opened into the current branch.
@@ -45,6 +30,7 @@
 - Woodpile builds for Linux. Run `build-linux.sh` on Linux to get `output/linux-x64`. The CI build also uploads a `woodpile-linux-x64.tar.gz` artifact. The guide is in `docs/linux/README.md`.
 
 ### Fixed
+
 - `Create branch...` in History starts the new branch at the commit whose menu you opened.
 - Changing the diff font no longer fails when a system lists a font that cannot be loaded. The font picker skips that font, and the diff uses a working monospace fallback.
 - A commit-graph without changed-path filters now shows `commit-graph: no path filters` in the status bar. `Optimize` writes the filters, and the blame hint `Optimize the repository to speed up blame` shows in such a repository. `Optimize` does not change refs, the index or files.
@@ -76,6 +62,10 @@
 - The status bar shows only what needs attention. `Layout`, `Sidebar` and `Theme` moved out of it (they are in the `View` menu), `fsmonitor` and `commit-graph` show only when they are off, `0 to pull` is hidden, and an idle worktree is gray, not yellow.
 - Field hints show an example value instead of repeating the label. Toolbar tooltips explain the action, `conflict(s)` and `file(s)` use the right plural form, and `wt` reads `worktree`.
 - A pressed button is darker than a hovered one, and the commit header in the details pane has no scroll bar next to the `Copy SHA` button.
+- `Merge` and `Pull` show git's message when git refuses to start.
+- `Ours` and `Theirs` ask before replacing edits, handle deleted files, and `Abort` names the operation.
+- Diff shows `+`/`-` markers, rename paths, quoted paths and submodule commits correctly.
+- Contrast, text roles, input tooltips, accessible button names, scroll bars and dialog sizing are improved across the app.
 
 ## [0.1.3] - 2026-12-21
 
