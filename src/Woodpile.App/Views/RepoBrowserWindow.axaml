@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Woodpile.App.ViewModels"
         xmlns:controls="using:Woodpile.App.Controls"
+        xmlns:conv="using:Woodpile.App.Converters"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="640"
@@ -49,6 +50,69 @@
         </Border>
 
         <Grid Grid.Row="2" x:Name="BodyGrid" ColumnDefinitions="280,6,*">
+            <ListBox x:Name="TreeList"
+                     Grid.Column="0"
+                     Classes="flat"
+                     Padding="{DynamicResource WpScrollBarGutter}"
+                     ItemsSource="{Binding Rows}"
+                     SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                     SelectionMode="Single"
+                     IsEnabled="{Binding IsAvailable}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     Tapped="OnTreeTapped">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RepoTreeRow">
+                        <Grid ColumnDefinitions="14,16,*,Auto"
+                              ColumnSpacing="{StaticResource Space4}"
+                              MinHeight="28"
+                              Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}"
+                              ToolTip.Tip="{Binding ToolTipText}">
+                            <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
+                                                 Size="12"
+                                                 Foreground="{DynamicResource WpMutedBrush}"
+                                                 IsVisible="{Binding ShowCollapsedChevron}"
+                                                 VerticalAlignment="Center" />
+                            <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
+                                                 Size="12"
+                                                 Foreground="{DynamicResource WpMutedBrush}"
+                                                 IsVisible="{Binding ShowExpandedChevron}"
+                                                 VerticalAlignment="Center" />
+                            <controls:StrokeIcon Grid.Column="1"
+                                                 Data="{StaticResource IconFolder}"
+                                                 Size="14"
+                                                 IsVisible="{Binding ShowFolderIcon}"
+                                                 VerticalAlignment="Center" />
+                            <controls:StrokeIcon Grid.Column="1"
+                                                 Data="{StaticResource IconFile}"
+                                                 Size="14"
+                                                 Foreground="{DynamicResource WpMutedBrush}"
+                                                 IsVisible="{Binding ShowFileIcon}"
+                                                 VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding Name}"
+                                       Classes="item"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="3"
+                                       Text="{Binding ShortOid}"
+                                       Classes="mono meta muted"
+                                       IsVisible="{Binding IsSubmodule}"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Grid.Column="0"
+                       Text="{Binding TreeHint}"
+                       Classes="emptyHint"
+                       IsVisible="{Binding HasTreeHint}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
             <Border Grid.Column="1"
                     Width="1"
                     HorizontalAlignment="Center"
@@ -57,11 +121,22 @@
                           Focusable="False"
                           ResizeDirection="Columns"
                           Background="Transparent" />
-            <TextBlock Grid.Column="2"
-                       Text="Select a file or a folder."
-                       Classes="emptyHint"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center" />
+            <Grid Grid.Column="2" RowDefinitions="Auto,*">
+                <Border Classes="paneHeader" IsVisible="{Binding HasSelection}">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SelectedTitle}"
+                                   Classes="title"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding SelectedDetails}" Classes="caption muted" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Grid.Row="1"
+                           Text="Select a file or a folder."
+                           Classes="emptyHint"
+                           IsVisible="{Binding !HasSelection}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+            </Grid>
         </Grid>
     </Grid>
 </Window>

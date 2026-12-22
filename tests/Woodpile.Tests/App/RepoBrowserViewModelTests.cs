@@ -14,7 +14,7 @@ public sealed class RepoBrowserViewModelTests
         using var repo = CreateRepo();
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var head = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        using var viewModel = new RepoBrowserViewModel(session, new FakeHost(), "harbor", "main");
+        using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), new FakeHost(), "harbor", "main");
 
         await viewModel.InitializeAsync();
 
@@ -31,7 +31,7 @@ public sealed class RepoBrowserViewModelTests
         using var repo = CreateRepo();
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var head = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        using var viewModel = new RepoBrowserViewModel(session, new FakeHost(), "harbor", head);
+        using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), new FakeHost(), "harbor", head);
 
         await viewModel.InitializeAsync();
 
@@ -43,7 +43,7 @@ public sealed class RepoBrowserViewModelTests
     {
         using var repo = CreateRepo();
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
-        using var viewModel = new RepoBrowserViewModel(session, new FakeHost(), "harbor", "gone");
+        using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), new FakeHost(), "harbor", "gone");
 
         await viewModel.InitializeAsync();
 
@@ -56,7 +56,7 @@ public sealed class RepoBrowserViewModelTests
     {
         var repo = CreateRepo();
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
-        using var viewModel = new RepoBrowserViewModel(session, new FakeHost(), "harbor", "main");
+        using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), new FakeHost(), "harbor", "main");
         await viewModel.InitializeAsync();
         repo.Dispose();
 
@@ -72,7 +72,7 @@ public sealed class RepoBrowserViewModelTests
         using var repo = CreateRepo();
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var host = new FakeHost();
-        using var viewModel = new RepoBrowserViewModel(session, host, "harbor", "main");
+        using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "harbor", "main");
         var requested = 0;
         viewModel.CloseRequested += () => requested++;
 
@@ -87,7 +87,7 @@ public sealed class RepoBrowserViewModelTests
         using var repo = CreateRepo();
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var host = new FakeHost();
-        using var viewModel = new RepoBrowserViewModel(session, host, "harbor", "main");
+        using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "harbor", "main");
         await viewModel.InitializeAsync();
         var first = viewModel.CommitSha;
         repo.WriteFile("b.txt", "b\n");
@@ -107,7 +107,7 @@ public sealed class RepoBrowserViewModelTests
         using var repo = CreateRepo();
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var host = new FakeHost();
-        var viewModel = new RepoBrowserViewModel(session, host, "harbor", "main");
+        var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "harbor", "main");
         var requested = 0;
         viewModel.CloseRequested += () => requested++;
         Assert.True(host.HasSubscribers);
@@ -126,10 +126,11 @@ public sealed class RepoBrowserViewModelTests
         using var repo = CreateRepo();
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var host = new FakeHost();
+        var cache = new RepoTreeCache();
         var references = new List<WeakReference>();
         for (var i = 0; i < 20; i++)
         {
-            references.AddRange(await OpenAndCloseAsync(session, host));
+            references.AddRange(await OpenAndCloseAsync(session, cache, host));
         }
 
         Assert.False(host.HasSubscribers);
@@ -140,22 +141,30 @@ public sealed class RepoBrowserViewModelTests
             GC.WaitForPendingFinalizers();
         }
 
+        Assert.True(cache.Count > 0);
         Assert.All(references, reference => Assert.False(reference.IsAlive));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task<WeakReference[]> OpenAndCloseAsync(RepoSession session, FakeHost host)
+    private static async Task<WeakReference[]> OpenAndCloseAsync(RepoSession session, RepoTreeCache cache, FakeHost host)
     {
-        var viewModel = new RepoBrowserViewModel(session, host, "harbor", "main");
+        var viewModel = new RepoBrowserViewModel(session, cache, host, "harbor", "main");
         await viewModel.InitializeAsync();
+        var folder = viewModel.Rows.RowAt(0);
+        await viewModel.ExpandAsync(folder);
+        viewModel.SelectedRow = viewModel.Rows.RowAt(1);
+        await viewModel.RefreshAsync();
+        var rows = viewModel.Rows;
+        var row = viewModel.Rows.RowAt(0);
         viewModel.Dispose();
-        return [new WeakReference(viewModel)];
+        return [new WeakReference(viewModel), new WeakReference(rows), new WeakReference(row)];
     }
 
     private static TempRepo CreateRepo()
     {
         var repo = new TempRepo();
         repo.WriteFile("a.txt", "a\n");
+        repo.WriteFile("lib/b.txt", "b\n");
         repo.Commit("First");
         return repo;
     }

@@ -13,6 +13,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
 {
     private readonly RepoSession _session;
     private readonly RepoTreeOps _ops;
+    private readonly RepoTreeCache _cache;
     private readonly IRepoBrowserHost _host;
     private readonly Func<string, Exception, string> _describeError;
     private readonly string _repoName;
@@ -26,6 +27,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
 
     public RepoBrowserViewModel(
         RepoSession session,
+        RepoTreeCache cache,
         IRepoBrowserHost host,
         string repoName,
         string reference,
@@ -33,6 +35,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     {
         _session = session;
         _ops = new RepoTreeOps(session.Runner);
+        _cache = cache;
         _host = host;
         _repoName = repoName;
         Reference = reference;
@@ -96,6 +99,8 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         }
 
         var generation = ++_generation;
+        CancelExpansions();
+        UpdateTreeHint(isLoading: Rows.Count == 0);
         var previous = _reload;
         var current = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _reload = current;
@@ -109,9 +114,18 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
                 return;
             }
 
+            var rows = new List<RepoTreeRow>();
+            var root = RootTreeish(commit);
+            await AppendChildrenAsync(root, root, string.Empty, 0, rows, token);
+            if (generation != _generation)
+            {
+                return;
+            }
+
             CommitSha = commit;
             IsAvailable = true;
             Banner = string.Empty;
+            ReplaceRows(rows);
         }
         catch (OperationCanceledException)
         {
@@ -139,6 +153,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         CancelAndDispose(_reload);
         _reload = null;
         CancelAndDispose(_lifetime);
+        ReleaseTree();
         PropertyChanged = null;
     }
 
@@ -183,6 +198,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     {
         _describeError("Could not read the files of this ref.", exception);
         IsAvailable = false;
+        ReplaceRows([]);
         Banner = Directory.Exists(_session.RepoPath)
             ? $"The ref '{RefText}' was not found."
             : "The repository is not available.";

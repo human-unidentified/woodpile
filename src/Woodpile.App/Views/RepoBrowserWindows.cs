@@ -12,6 +12,7 @@ internal sealed class RepoBrowserWindows
 
     private readonly MainWindowViewModel _settingsOwner;
     private readonly Dictionary<string, RepoBrowserWindow> _windows = new(KeyComparer);
+    private readonly Dictionary<string, CacheEntry> _caches = new(KeyComparer);
 
     public RepoBrowserWindows(MainWindowViewModel settingsOwner)
     {
@@ -33,12 +34,39 @@ internal sealed class RepoBrowserWindows
             return;
         }
 
-        var viewModel = new RepoBrowserViewModel(tab.Session, tab, tab.Title, reference, UiErrors.Failed);
+        var cache = AcquireCache(tab.RepoPath);
+        var viewModel = new RepoBrowserViewModel(tab.Session, cache, tab, tab.Title, reference, UiErrors.Failed);
         var window = new RepoBrowserWindow(viewModel, _settingsOwner.BrowserWindow, _windows.Count, _settingsOwner.SaveBrowserWindow);
         _windows[key] = window;
-        window.Closed += (_, _) => _windows.Remove(key);
+        var repoPath = tab.RepoPath;
+        window.Closed += (_, _) =>
+        {
+            _windows.Remove(key);
+            ReleaseCache(repoPath);
+        };
         window.Show();
         App.FireAndForget(viewModel.InitializeAsync(), "Browse files");
+    }
+
+    private RepoTreeCache AcquireCache(string repoPath)
+    {
+        if (!_caches.TryGetValue(repoPath, out var entry))
+        {
+            entry = new CacheEntry();
+            _caches[repoPath] = entry;
+        }
+
+        entry.Users++;
+        return entry.Cache;
+    }
+
+    private void ReleaseCache(string repoPath)
+    {
+        if (_caches.TryGetValue(repoPath, out var entry) && --entry.Users <= 0)
+        {
+            entry.Cache.Clear();
+            _caches.Remove(repoPath);
+        }
     }
 
     public void CloseAll()
@@ -47,5 +75,12 @@ internal sealed class RepoBrowserWindows
         {
             window.Close();
         }
+    }
+
+    private sealed class CacheEntry
+    {
+        public RepoTreeCache Cache { get; } = new();
+
+        public int Users { get; set; }
     }
 }

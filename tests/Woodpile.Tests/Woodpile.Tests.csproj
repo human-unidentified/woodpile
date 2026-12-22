@@ -28,6 +28,10 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\NameValidationState.cs" Link="App\NameValidationState.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\IRepoBrowserHost.cs" Link="App\IRepoBrowserHost.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\RepoBrowserViewModel.cs" Link="App\RepoBrowserViewModel.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\RepoBrowserViewModel.Tree.cs" Link="App\RepoBrowserViewModel.Tree.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\RepoTreeCache.cs" Link="App\RepoTreeCache.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\RepoTreeRow.cs" Link="App\RepoTreeRow.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\RepoTreeRowsSource.cs" Link="App\RepoTreeRowsSource.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\BlameAge.cs" Link="App\BlameAge.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\DiffSelection.cs" Link="App\DiffSelection.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\BlameLayout.cs" Link="App\BlameLayout.cs" />

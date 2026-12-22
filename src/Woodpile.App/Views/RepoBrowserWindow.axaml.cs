@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
@@ -23,6 +24,7 @@ public sealed partial class RepoBrowserWindow : Window
     public RepoBrowserWindow()
     {
         InitializeComponent();
+        TreeList.AddHandler(KeyDownEvent, OnTreeKeyDown, RoutingStrategies.Tunnel);
     }
 
     public RepoBrowserWindow(
@@ -127,6 +129,40 @@ public sealed partial class RepoBrowserWindow : Window
             DataContext = null;
             viewModel.Dispose();
             _viewModel = null;
+        }
+    }
+
+    private async void OnTreeTapped(object? sender, TappedEventArgs e)
+    {
+        if (_viewModel is { } viewModel
+            && e.Source is Visual source
+            && source.FindAncestorOfType<ListBoxItem>() is { DataContext: RepoTreeRow row })
+        {
+            await viewModel.ToggleAsync(row);
+        }
+    }
+
+    private async void OnTreeKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_viewModel is not { SelectedRow: { } row } viewModel || e.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Right:
+                e.Handled = true;
+                await viewModel.ExpandOrDescendAsync(row);
+                break;
+            case Key.Left:
+                e.Handled = true;
+                viewModel.CollapseOrAscend(row);
+                break;
+            case Key.Enter:
+                e.Handled = true;
+                await viewModel.ToggleAsync(row);
+                break;
         }
     }
 
