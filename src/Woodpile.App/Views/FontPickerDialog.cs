@@ -18,12 +18,13 @@ public sealed class FontPickerDialog : DialogBase
     private readonly ListBox _weightList;
     private readonly TextBox _sampleBox;
     private readonly Slider _sizeSlider;
-    private readonly TextBox _sizeBox;
+    private readonly NumericUpDown _sizeNumber;
     private readonly Button _useFontButton;
     private List<FamilyEntry> _families = [new FamilyEntry(SystemDefaultLabel, null)];
     private readonly List<FontWeight> _weights = [];
     private double _currentSize;
     private bool _syncing;
+    private bool _sizeInvalid;
     private bool _loadingFamilies = true;
 
     public FontPickerDialog(string title, FontSelection initial)
@@ -60,46 +61,52 @@ public sealed class FontPickerDialog : DialogBase
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        _sizeBox = WithHint(new TextBox
+        _sizeNumber = WithHint(WithWidth(new NumericUpDown
         {
-            Text = _currentSize.ToString("0.#", CultureInfo.InvariantCulture),
-        }, "Font size in points, from 8 to 32.");
+            Minimum = 8,
+            Maximum = 32,
+            Increment = 1,
+            Value = (decimal)_currentSize,
+            FormatString = "0.#",
+            NumberFormat = NumberFormatInfo.InvariantInfo,
+            ParsingNumberStyle = NumberStyles.Float,
+            ClipValueToMinMax = false,
+            VerticalAlignment = VerticalAlignment.Center,
+        }, 120), "Font size in points, from 8 to 32.");
 
         var familyPanel = new Grid
         {
-            RowDefinitions = new RowDefinitions("Auto,Auto,*"),
+            RowDefinitions = new RowDefinitions("Auto,Auto,0,*"),
             RowSpacing = UiTokens.Space(8),
         };
         familyPanel.Children.Add(new TextBlock { Text = "Font Family", Classes = { "strong" } });
         Grid.SetRow(_filterBox, 1);
         familyPanel.Children.Add(_filterBox);
-        Grid.SetRow(_familyList, 2);
+        Grid.SetRow(_familyList, 3);
         familyPanel.Children.Add(_familyList);
 
         var sizeRow = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*,64"),
-            ColumnSpacing = UiTokens.Space(8),
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = UiTokens.Space(12),
         };
-        sizeRow.Children.Add(new TextBlock { Text = "Size:", VerticalAlignment = VerticalAlignment.Center });
-        Grid.SetColumn(_sizeSlider, 1);
         sizeRow.Children.Add(_sizeSlider);
-        Grid.SetColumn(_sizeBox, 2);
-        sizeRow.Children.Add(_sizeBox);
-        WithHint(sizeRow, "Font size in points, from 8 to 32.");
+        Grid.SetColumn(_sizeNumber, 1);
+        sizeRow.Children.Add(_sizeNumber);
 
+        _weightList.VerticalAlignment = VerticalAlignment.Top;
         var rightPanel = new Grid
         {
-            RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"),
+            RowDefinitions = new RowDefinitions("Auto,*,0,Auto,Auto"),
             RowSpacing = UiTokens.Space(8),
         };
         rightPanel.Children.Add(new TextBlock { Text = "Weight", Classes = { "strong" } });
         Grid.SetRow(_weightList, 1);
         rightPanel.Children.Add(_weightList);
-        var sizeLabel = new TextBlock { Text = "Size", Margin = new Thickness(0, UiTokens.Space(4), 0, 0), Classes = { "strong" } };
-        Grid.SetRow(sizeLabel, 2);
-        rightPanel.Children.Add(sizeLabel);
-        Grid.SetRow(sizeRow, 3);
+        var sizeHeader = new TextBlock { Text = "Size", Classes = { "strong" } };
+        Grid.SetRow(sizeHeader, 3);
+        rightPanel.Children.Add(sizeHeader);
+        Grid.SetRow(sizeRow, 4);
         rightPanel.Children.Add(sizeRow);
 
         var samplePanel = new StackPanel { Spacing = UiTokens.Space(8) };
@@ -147,28 +154,39 @@ public sealed class FontPickerDialog : DialogBase
 
             _currentSize = Math.Clamp(Math.Round(e.NewValue), 8, 32);
             _syncing = true;
-            _sizeBox.Text = _currentSize.ToString("0.#", CultureInfo.InvariantCulture);
+            _sizeNumber.Value = (decimal)_currentSize;
             _syncing = false;
-            UpdateSample();
+            UpdateSizeValidity();
         };
-        _sizeBox.TextChanged += (_, _) =>
+        _sizeNumber.ValueChanged += (_, e) =>
         {
-            if (_syncing)
+            if (_syncing || e.NewValue is not { } value)
             {
                 return;
             }
 
-            if (!double.TryParse(_sizeBox.Text?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
-                || !double.IsFinite(value))
+            if (value < 8 || value > 32)
             {
                 return;
             }
 
-            _currentSize = Math.Clamp(value, 8, 32);
+            _currentSize = Math.Round((double)value, 1);
             _syncing = true;
             _sizeSlider.Value = _currentSize;
+            if ((decimal)_currentSize != value)
+            {
+                _sizeNumber.Value = (decimal)_currentSize;
+            }
+
             _syncing = false;
-            UpdateSample();
+            UpdateSizeValidity();
+        };
+        _sizeNumber.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == NumericUpDown.TextProperty && !_syncing)
+            {
+                UpdateSizeValidity();
+            }
         };
 
         _ = LoadFamiliesAsync(normalized);
@@ -268,6 +286,16 @@ public sealed class FontPickerDialog : DialogBase
         }
     }
 
+    private void UpdateSizeValidity()
+    {
+        _sizeInvalid = !double.TryParse(_sizeNumber.Text?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var size)
+            || !double.IsFinite(size)
+            || size < 8
+            || size > 32;
+        _sizeNumber.Classes.Set("error", _sizeInvalid);
+        UpdateSample();
+    }
+
     private void OnFamilyChanged()
     {
         if (_syncing)
@@ -343,7 +371,7 @@ public sealed class FontPickerDialog : DialogBase
         if (usable)
         {
             SetFooterText(null);
-            _useFontButton.IsEnabled = !_loadingFamilies;
+            _useFontButton.IsEnabled = !_loadingFamilies && !_sizeInvalid;
         }
         else
         {
