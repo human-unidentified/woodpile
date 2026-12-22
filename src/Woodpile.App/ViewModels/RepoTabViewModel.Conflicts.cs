@@ -81,7 +81,7 @@ public partial class RepoTabViewModel
 
     private List<ConflictFileItem> BuildConflictRows(RepoStatus status, IReadOnlyList<string> unmergedPaths)
     {
-        var key = $"{status.State}:{status.Operation?.Step}";
+        var key = OperationBannerFormatter.SessionKey(status.State, status.Operation);
         if (status.State == RepoState.Clean || key != _conflictSessionKey)
         {
             _conflictSessionKey = key;
@@ -108,7 +108,7 @@ public partial class RepoTabViewModel
         HasConflicts = remaining > 0;
         HasConflictRows = total > 0;
         HasOperationBanner = status.State != RepoState.Clean || HasConflicts;
-        AllConflictsResolved = remaining == 0;
+        AllConflictsResolved = remaining == 0 && total > 0;
         CanContinueOperation = status.State != RepoState.Clean && !HasConflicts;
         CanSkipOperation = status.State is RepoState.Reverting or RepoState.CherryPicking or RepoState.Rebasing;
         SkipOperationName = status.State switch

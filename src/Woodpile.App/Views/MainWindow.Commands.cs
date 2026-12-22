@@ -389,6 +389,11 @@ public sealed partial class MainWindow
                 && DataContext is MainWindowViewModel { ActiveTab: { } tab })
             {
                 await RunProgressCommandAsync(tab, "Undo resolve", (output, token) => tab.UnresolveConflictAsync(item.Path, token));
+                if (DataContext is MainWindowViewModel viewModel
+                    && !tab.ConflictFiles.Any(file => file.IsOpen && file.Path == item.Path))
+                {
+                    viewModel.StatusMessage = $"Nothing to undo for {item.Path}.";
+                }
             }
         }, "Undo resolve");
     }

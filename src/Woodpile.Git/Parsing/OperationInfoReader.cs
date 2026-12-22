@@ -24,9 +24,16 @@ public sealed partial class OperationInfoReader
         switch (state)
         {
             case RepoState.Merging:
-                var mergeSource = ParseMergeSource(await ReadFileAsync(Path.Combine(gitDir, "MERGE_MSG"), cancellationToken).ConfigureAwait(false))
-                    ?? ShortSha(await ReadFileAsync(Path.Combine(gitDir, "MERGE_HEAD"), cancellationToken).ConfigureAwait(false));
-                return new OperationInfo(mergeSource, null, 0, 0);
+                var mergeMessage = await ReadFileAsync(Path.Combine(gitDir, "MERGE_MSG"), cancellationToken).ConfigureAwait(false);
+                var mergeHead = await ReadFileAsync(Path.Combine(gitDir, "MERGE_HEAD"), cancellationToken).ConfigureAwait(false);
+                var mergeSource = ParseMergeSource(mergeMessage);
+                if (mergeSource is not null && IsPullMerge(mergeMessage) && !string.IsNullOrWhiteSpace(mergeHead))
+                {
+                    // "git pull" merges a remote branch. Its message names only the branch, so "main into main" would read wrong.
+                    mergeSource = await FindRefNameAsync(repoPath, mergeHead.Trim(), preferRemote: true, cancellationToken).ConfigureAwait(false) ?? mergeSource;
+                }
+
+                return new OperationInfo(mergeSource ?? ShortSha(mergeHead), null, 0, 0);
             case RepoState.CherryPicking:
                 return new OperationInfo(ShortSha(await ReadFileAsync(Path.Combine(gitDir, "CHERRY_PICK_HEAD"), cancellationToken).ConfigureAwait(false)), null, 0, 0);
             case RepoState.Reverting:
@@ -49,6 +56,9 @@ public sealed partial class OperationInfoReader
         var match = MergeSourceRegex().Match(firstLine);
         return match.Success ? match.Groups["name"].Value : null;
     }
+
+    public static bool IsPullMerge(string? mergeMessage) =>
+        mergeMessage is not null && PullMergeRegex().IsMatch(mergeMessage.Trim());
 
     public static string? ParseRebaseBranch(string? headName)
     {
@@ -75,11 +85,11 @@ public sealed partial class OperationInfoReader
         var onto = (await ReadFileAsync(Path.Combine(dir, "onto"), cancellationToken).ConfigureAwait(false))?.Trim();
         var target = string.IsNullOrEmpty(onto)
             ? null
-            : await FindRefNameAsync(repoPath, onto, cancellationToken).ConfigureAwait(false) ?? ShortSha(onto);
+            : await FindRefNameAsync(repoPath, onto, preferRemote: true, cancellationToken).ConfigureAwait(false) ?? ShortSha(onto);
         return new OperationInfo(branch, target, step, total);
     }
 
-    private async Task<string?> FindRefNameAsync(string repoPath, string sha, CancellationToken cancellationToken)
+    private async Task<string?> FindRefNameAsync(string repoPath, string sha, bool preferRemote, CancellationToken cancellationToken)
     {
         var result = await _runner.RunAsync(
             repoPath,
@@ -94,15 +104,10 @@ public sealed partial class OperationInfoReader
         var names = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         const string headsPrefix = "refs/heads/";
         const string remotesPrefix = "refs/remotes/";
-        var local = names.FirstOrDefault(name => name.StartsWith(headsPrefix, StringComparison.Ordinal));
-        if (local is not null)
-        {
-            return local[headsPrefix.Length..];
-        }
-
+        var local = names.FirstOrDefault(name => name.StartsWith(headsPrefix, StringComparison.Ordinal))?[headsPrefix.Length..];
         var remote = names.FirstOrDefault(name => name.StartsWith(remotesPrefix, StringComparison.Ordinal)
-            && !name.EndsWith("/HEAD", StringComparison.Ordinal));
-        return remote?[remotesPrefix.Length..];
+            && !name.EndsWith("/HEAD", StringComparison.Ordinal))?[remotesPrefix.Length..];
+        return preferRemote ? remote ?? local : local ?? remote;
     }
 
     private static async Task<string?> ReadFileAsync(string path, CancellationToken cancellationToken)
@@ -134,6 +139,9 @@ public sealed partial class OperationInfoReader
 
         return text.Length > ShortShaLength ? text[..ShortShaLength] : text;
     }
+
+    [GeneratedRegex(@"^Merge branch '[^']+' of ")]
+    private static partial Regex PullMergeRegex();
 
     [GeneratedRegex(@"^Merge (?:remote-tracking branch|branch|tag|commit) '(?<name>[^']+)'")]
     private static partial Regex MergeSourceRegex();
