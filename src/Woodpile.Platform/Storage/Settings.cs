@@ -75,6 +75,8 @@ public sealed class Settings
 
         public List<string> RecentCommitMessages { get; set; } = [];
 
+        public Dictionary<string, string> CommitDrafts { get; set; } = new();
+
         [JsonIgnore]
         public bool IsEmpty =>
             string.IsNullOrEmpty(DisplayName)
@@ -84,6 +86,7 @@ public sealed class Settings
             && !HealthSuggestionDismissed
             && HistoryGraphWidth <= 0
             && RecentCommitMessages is not { Count: > 0 }
+            && CommitDrafts is not { Count: > 0 }
             && ExtensionData is not { Count: > 0 };
 
         public void RememberCommitMessage(string message)

@@ -6,6 +6,8 @@ public static class ProgressStopText
 
     public const string WaitingHint = "Waiting for git to finish";
 
+    public const string WaitingForClose = "Waiting for git to finish…";
+
     private const string LocalDetail = "Woodpile does not interrupt git while it writes files. It waits until git finishes.";
 
     public static ProgressStopPrompt ForStop(ProgressKind kind, string operationTitle, bool hasStep)
@@ -34,6 +36,39 @@ public static class ProgressStopText
             ? LocalDetail + " Then you can abort the rebase or undo it from the backup."
             : LocalDetail;
         return new ProgressStopPrompt(title, $"Stop {LowerFirst(operationTitle)}?", detail, confirmLocal);
+    }
+
+    public static ProgressStopPrompt ForClose(
+        IReadOnlyList<(string Operation, string Tab, ProgressKind Kind)> running,
+        bool wholeWindow)
+    {
+        var title = wholeWindow ? "Close Woodpile" : "Close tab";
+        var target = wholeWindow ? "Woodpile" : "the tab";
+        var suffix = wholeWindow ? string.Empty : " tab";
+        if (running.Count == 1)
+        {
+            var (operation, tab, kind) = running[0];
+            return kind == ProgressKind.Network
+                ? new ProgressStopPrompt(
+                    title,
+                    $"{operation} is running in {tab}. Stop it and close {target}?",
+                    "Git stops the transfer. Local branches and files do not change.",
+                    "Stop and close" + suffix)
+                : new ProgressStopPrompt(
+                    title,
+                    $"{operation} is changing files in {tab}.",
+                    $"Woodpile will wait until git finishes, then close {target}.",
+                    "Wait and close" + suffix);
+        }
+
+        var question = $"Git operations are running in {running.Count} tabs.";
+        return running.All(item => item.Kind == ProgressKind.Network)
+            ? new ProgressStopPrompt(title, question, "Woodpile stops them and closes.", "Stop and close" + suffix)
+            : new ProgressStopPrompt(
+                title,
+                question,
+                "Woodpile stops network transfers and waits until git finishes the other operations, then closes.",
+                "Wait and close" + suffix);
     }
 
     private static string LowerFirst(string text) =>

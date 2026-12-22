@@ -30,6 +30,15 @@ public sealed class RepositorySettingsTests
         System.Text.Json.JsonSerializer.Deserialize<Settings.RepositorySettings>("{\"future\":1}")!,
     };
 
+    [Fact]
+    public void IsEmpty_WithCommitDraft_IsFalse()
+    {
+        var withDraft = new Settings.RepositorySettings { CommitDrafts = { [@"C:\repo"] = "draft" } };
+
+        Assert.False(withDraft.IsEmpty);
+        Assert.True(new Settings.RepositorySettings { CommitDrafts = new() }.IsEmpty);
+    }
+
     [Theory]
     [MemberData(nameof(EntriesWithData))]
     public void IsEmpty_whenTheEntryHasUserData_isFalse(Settings.RepositorySettings repository)
