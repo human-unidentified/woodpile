@@ -61,6 +61,7 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\RefTreeBuilder.cs" Link="App\RefTreeBuilder.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\FileTreeEntry.cs" Link="App\FileTreeEntry.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\FileTreeBuilder.cs" Link="App\FileTreeBuilder.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\TransientStatus.cs" Link="App\TransientStatus.cs" />
   </ItemGroup>
 
   <ItemGroup>

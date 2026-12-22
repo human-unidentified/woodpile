@@ -118,8 +118,23 @@ public partial class RepoTabViewModel
         }
     }
 
-    public Task<string?> UndoRewriteAsync(string backupRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new RewriteOps(Session.Runner).UndoBackupAsync(RepoPath, backupRef, onOutput, cancellationToken: token), cancellationToken);
+    public Task<bool> HasLocalChangesAsync() =>
+        new RewriteOps(Session.Runner).HasLocalChangesAsync(RepoPath);
+
+    public Task<string?> UndoRewriteAsync(
+        string backupRef,
+        bool stashLocalChanges,
+        Action<string> onStashed,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(async token =>
+        {
+            var stash = await new RewriteOps(Session.Runner).UndoBackupAsync(RepoPath, backupRef, stashLocalChanges, onOutput, cancellationToken: token);
+            if (stash is not null)
+            {
+                onStashed(stash);
+            }
+        }, cancellationToken);
 
     public Task<string?> DeleteRewriteBackupAsync(string backupRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RewriteOps(Session.Runner).DeleteBackupAsync(RepoPath, backupRef, token), cancellationToken);

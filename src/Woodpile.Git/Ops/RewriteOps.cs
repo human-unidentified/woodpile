@@ -394,9 +394,10 @@ public sealed class RewriteOps
             .ToList();
     }
 
-    public async Task UndoBackupAsync(
+    public async Task<string?> UndoBackupAsync(
         string repoPath,
         string backupRef,
+        bool stashLocalChanges,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
@@ -416,12 +417,48 @@ public sealed class RewriteOps
             throw BranchMismatch(backupBranch);
         }
 
+        var stashNeeded = stashLocalChanges
+            && await HasLocalChangesAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        var shortSha = stashNeeded
+            ? (await _runner.RunAsync(
+                repoPath,
+                ["rev-parse", "--short=7", $"{backupRef}^{{commit}}"],
+                new GitOptions { BackgroundRead = true },
+                cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.Trim()
+            : string.Empty;
+
         await CreateBackupAsync(repoPath, null, cancellationToken).ConfigureAwait(false);
+
+        // The first write is done, so a cancel must not stop between the stash and the reset.
+        string? stashMessage = null;
+        if (stashNeeded)
+        {
+            stashMessage = $"Woodpile: before restoring {shortSha}";
+            await new StashOps(_runner)
+                .CreateAsync(repoPath, stashMessage, includeUntracked: true, onOutput, CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+
         await _runner.RunAsync(
             repoPath,
             ["reset", "--hard", backupRef],
-            cancellationToken: cancellationToken,
+            cancellationToken: CancellationToken.None,
             onOutput: onOutput).ConfigureAwait(false);
+        return stashMessage;
+    }
+
+    public async Task<bool> HasLocalChangesAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default)
+    {
+        // Untracked files are named here because status.showUntrackedFiles=no hides them.
+        // A change inside a submodule is left out: neither stash nor reset touches it.
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["status", "--porcelain=v2", "-z", "--untracked-files=normal", "--ignore-submodules=dirty"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return result.StandardOutput.Length > 0;
     }
 
     private static InvalidOperationException BranchMismatch(string branch) =>

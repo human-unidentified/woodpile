@@ -29,7 +29,7 @@ public sealed class RewriteBackupTests
         var featureBHead = Head(repo);
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName));
+            () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true));
 
         Assert.Equal("This backup belongs to branch feature/a. Checkout feature/a first.", exception.Message);
         Assert.Equal(featureBHead, Head(repo));
@@ -53,7 +53,7 @@ public sealed class RewriteBackupTests
         repo.Commit("Third");
         var currentTip = Head(repo);
 
-        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName);
+        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true);
 
         Assert.Equal(backup.Sha, Head(repo));
         Assert.Equal("two\n", ReadText(repo, "file.txt"));
