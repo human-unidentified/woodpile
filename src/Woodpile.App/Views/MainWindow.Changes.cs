@@ -638,6 +638,36 @@ public sealed partial class MainWindow
         }, "Discard hunk");
     }
 
+    private void OnCommitOptionsOpening(object? sender, EventArgs e)
+    {
+        if (sender is not MenuFlyout flyout
+            || flyout.Items[^1] is not MenuItem recent
+            || DataContext is not MainWindowViewModel { ActiveTab: { } tab } viewModel)
+        {
+            return;
+        }
+
+        var messages = viewModel.GetRepositorySettings(tab.RepoPath).RecentCommitMessages ?? [];
+        recent.ItemsSource = messages.Count == 0
+            ? new[] { new MenuItem { Header = "No recent commit messages", IsEnabled = false } }
+            : (IEnumerable<MenuItem>)messages.Select(message =>
+            {
+                var subject = message.TrimStart().Split(['\r', '\n'], 2)[0];
+                var characterOffsets = System.Globalization.StringInfo.ParseCombiningCharacters(subject);
+                var label = characterOffsets.Length > 60 ? subject[..characterOffsets[60]] + "…" : subject;
+                var item = new MenuItem { Header = label.Replace("_", "__", StringComparison.Ordinal) };
+                ToolTip.SetTip(item, message);
+                item.Click += (_, _) =>
+                {
+                    if (ReferenceEquals(viewModel.ActiveTab, tab))
+                    {
+                        tab.CommitMessage = message;
+                    }
+                };
+                return item;
+            }).ToList();
+    }
+
     private async void OnCommitClick(object? sender, RoutedEventArgs e)
     {
         await RunUiAsync(async () =>
