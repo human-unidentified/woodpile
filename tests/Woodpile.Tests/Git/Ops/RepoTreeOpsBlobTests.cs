@@ -137,6 +137,60 @@ public sealed class RepoTreeOpsBlobTests
         Assert.Empty(Directory.GetFiles(repo.RepoPath, "*.tmp"));
     }
 
+    [Fact]
+    public async Task ReadBlobAsync_NegativeSize_Throws()
+    {
+        using var repo = new TempRepo();
+        var ops = new RepoTreeOps(repo.Runner);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => ops.ReadBlobAsync(repo.RepoPath, new string('0', 40), -1, Limit));
+    }
+
+    [Fact]
+    public async Task ReadBlobAsync_WrongSmallSize_StopsAtLimitAndReturnsTooLarge()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("big.txt", new string('x', 5000));
+        repo.Commit("First");
+        var ops = new RepoTreeOps(repo.Runner);
+        var entry = await FindAsync(ops, repo, "big.txt");
+
+        var content = await ops.ReadBlobAsync(repo.RepoPath, entry.Oid, 10, 1000);
+
+        Assert.Equal(BlobContentKind.TooLarge, content.Kind);
+        Assert.Equal(string.Empty, content.Text);
+    }
+
+    [Fact]
+    public async Task ReadBlobAsync_DocumentQuotingLfsFirstLine_IsText()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("doc.md", "version https://git-lfs.github.com/spec/v1\nThis line explains the format.\n");
+        repo.Commit("First");
+
+        Assert.Equal(BlobContentKind.Text, (await ReadAsync(repo, "doc.md")).Kind);
+    }
+
+    [Fact]
+    public async Task SaveBlobAsync_Cancelled_LeavesNoTempFileAndNoTarget()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "a\n");
+        repo.Commit("First");
+        var ops = new RepoTreeOps(repo.Runner);
+        var entry = await FindAsync(ops, repo, "a.txt");
+        var target = Path.Combine(repo.RepoPath, "saved.out");
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => ops.SaveBlobAsync(repo.RepoPath, entry.Oid, target, cancellation.Token));
+
+        Assert.False(File.Exists(target));
+        Assert.Empty(Directory.GetFiles(repo.RepoPath, "*.tmp"));
+    }
+
     private static async Task<TreeEntry> FindAsync(RepoTreeOps ops, TempRepo repo, string name)
     {
         var root = await ops.ListAsync(repo.RepoPath, "HEAD");
