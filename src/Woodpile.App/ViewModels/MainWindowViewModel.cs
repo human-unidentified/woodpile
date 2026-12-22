@@ -1055,6 +1055,9 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    partial void OnActiveTabChanging(RepoTabViewModel? oldValue, RepoTabViewModel? newValue) =>
+        oldValue?.ClearWorkingDiffSelection();
+
     partial void OnActiveTabChanged(RepoTabViewModel? value)
     {
         if (_activeProgressTab is not null)
