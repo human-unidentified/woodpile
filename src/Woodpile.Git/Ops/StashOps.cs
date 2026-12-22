@@ -99,11 +99,41 @@ public sealed class StashOps
         CancellationToken cancellationToken = default)
     {
         await VerifyStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
-        await _runner.RunAsync(
+        var backup = await BackUpStashAsync(repoPath, stashRef, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await _runner.RunAsync(
+                repoPath,
+                ["stash", "drop", stashRef],
+                cancellationToken: backup is null ? cancellationToken : CancellationToken.None,
+                onOutput: onOutput).ConfigureAwait(false);
+        }
+        catch (GitException) when (backup is not null)
+        {
+            await new RewriteOps(_runner)
+                .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
+                .ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private async Task<RewriteBackup?> BackUpStashAsync(
+        string repoPath,
+        string stashRef,
+        CancellationToken cancellationToken)
+    {
+        var entry = await _runner.RunAsync(
             repoPath,
-            ["stash", "drop", stashRef],
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
+            ["log", "--no-show-signature", "--encoding=UTF-8", "-g", "-1", "--format=%H%x00%gs", stashRef, "--"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var fields = entry.StandardOutput.Trim().Split('\0');
+        // Without an entry there is nothing to keep, and git reports the problem itself.
+        return entry.ExitCode == 0 && fields.Length == 2
+            ? await new RewriteOps(_runner)
+                .CreateRefBackupAsync(repoPath, BackupKind.Stash, fields[0], fields[1], cancellationToken)
+                .ConfigureAwait(false)
+            : null;
     }
 
     private async Task VerifyStashAsync(

@@ -524,7 +524,7 @@ public sealed partial class MainWindow
             var confirm = await new ConfirmDialog(
                 "Drop stash",
                 $"Drop {entry.RefName}: {entry.Message}?",
-                "This cannot be undone.",
+                "Woodpile keeps a backup in Actions > Backups….",
                 "Drop stash",
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)

@@ -1,0 +1,145 @@
+using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
+using Woodpile.Tests.Fixtures;
+
+namespace Woodpile.Tests.Git.Ops;
+
+[Trait("Category", "Integration")]
+public sealed class RefBackupTests
+{
+    [Fact]
+    public async Task ForceDeleteBranch_KeepsBackupThatRestoresTheBranch()
+    {
+        using var repo = new TempRepo();
+        var tip = CreateUnmergedBranch(repo, "feature/a");
+        var operations = new RewriteOps(repo.Runner);
+
+        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "feature/a", force: true);
+
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.StartsWith("refs/woodpile/backup/branch/", backup.RefName);
+        Assert.Equal(tip, backup.Sha);
+
+        await operations.RestoreRefBackupAsync(repo.RepoPath, backup.RefName);
+
+        Assert.Equal(tip, Sha(repo, "refs/heads/feature/a"));
+    }
+
+    [Fact]
+    public async Task DeleteMergedBranch_WithoutForce_KeepsNoBackup()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base\n");
+        repo.Commit("Base");
+        repo.Branch("merged");
+
+        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "merged");
+
+        Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+    }
+
+    [Fact]
+    public async Task ForceDeleteBranch_WhenGitRefuses_KeepsNoBackup()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base\n");
+        repo.Commit("Base");
+
+        await Assert.ThrowsAsync<GitException>(
+            () => new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "main", force: true));
+
+        Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+    }
+
+    [Fact]
+    public async Task DropStash_KeepsBackupThatRestoresTheStash()
+    {
+        using var repo = new TempRepo();
+        var stashes = new StashOps(repo.Runner);
+        var operations = new RewriteOps(repo.Runner);
+        await CreateStashAsync(repo, stashes, "work in progress");
+        var entry = Assert.Single(await stashes.ListAsync(repo.RepoPath));
+
+        await stashes.DropAsync(repo.RepoPath, entry.RefName, expectedSha: entry.Sha);
+
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.StartsWith("refs/woodpile/backup/stash/", backup.RefName);
+        Assert.Equal(entry.Sha, backup.Sha);
+
+        await operations.RestoreRefBackupAsync(repo.RepoPath, backup.RefName);
+
+        var restored = Assert.Single(await stashes.ListAsync(repo.RepoPath));
+        Assert.Equal(entry.Sha, restored.Sha);
+        Assert.Equal(entry.Message, restored.Message);
+    }
+
+    [Fact]
+    public async Task ListBackupsAsync_ReturnsKindDateAndNameOfEveryKind()
+    {
+        using var repo = new TempRepo();
+        var stashes = new StashOps(repo.Runner);
+        var operations = new RewriteOps(repo.Runner);
+        CreateUnmergedBranch(repo, "feature/a");
+        await CreateStashAsync(repo, stashes, "work in progress");
+        var before = DateTimeOffset.Now.AddSeconds(-2);
+
+        await operations.CreateBackupAsync(repo.RepoPath);
+        await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "feature/a", force: true);
+        await stashes.DropAsync(repo.RepoPath, "stash@{0}");
+
+        var backups = await operations.ListBackupsAsync(repo.RepoPath);
+        Assert.Equal(3, backups.Count);
+        Assert.All(backups, backup => Assert.InRange(backup.CreatedAt, before, DateTimeOffset.Now));
+        Assert.Equal("main", Assert.Single(backups, backup => backup.Kind == BackupKind.Head).Branch);
+        Assert.Equal("feature/a", Assert.Single(backups, backup => backup.Kind == BackupKind.Branch).Branch);
+        Assert.Equal(
+            "On main: work in progress",
+            Assert.Single(backups, backup => backup.Kind == BackupKind.Stash).Branch);
+        Assert.Equal(3, RewriteOps.SelectOldBackups(backups, DateTimeOffset.Now.AddMinutes(1)).Count);
+    }
+
+    [Theory]
+    [InlineData(BackupKind.Branch)]
+    [InlineData(BackupKind.Stash)]
+    public async Task UndoBackupAsync_RefBackup_RefusesAndDoesNotReset(BackupKind kind)
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base\n");
+        repo.Commit("Base");
+        var head = Sha(repo, "HEAD");
+        var operations = new RewriteOps(repo.Runner);
+        var backup = await operations.CreateRefBackupAsync(repo.RepoPath, kind, head, "main");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true));
+
+        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+    }
+
+    private static string CreateUnmergedBranch(TempRepo repo, string name)
+    {
+        repo.WriteFile("file.txt", "base\n");
+        repo.Commit("Base");
+        repo.Run("switch", "--quiet", "-c", name);
+        repo.WriteFile("file.txt", "branch\n");
+        repo.Commit("On the branch");
+        repo.Checkout("main");
+        return Sha(repo, name);
+    }
+
+    private static async Task CreateStashAsync(TempRepo repo, StashOps stashes, string message)
+    {
+        if (!File.Exists(Path.Combine(repo.RepoPath, "file.txt")))
+        {
+            repo.WriteFile("file.txt", "base\n");
+            repo.Commit("Base");
+        }
+
+        repo.WriteFile("file.txt", "stashed\n");
+        await stashes.CreateAsync(repo.RepoPath, message);
+    }
+
+    private static string Sha(TempRepo repo, string revision) =>
+        repo.Run("rev-parse", revision).StandardOutput.Trim();
+}

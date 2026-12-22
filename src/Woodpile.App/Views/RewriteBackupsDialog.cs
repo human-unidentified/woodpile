@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Woodpile.App.Themes;
+using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 
@@ -11,7 +12,7 @@ namespace Woodpile.App.Views;
 
 public sealed class RewriteBackupsDialog : DialogBase
 {
-    public RewriteBackupsDialog(IReadOnlyList<RewriteBackup> backups)
+    public RewriteBackupsDialog(IReadOnlyList<RewriteBackup> backups, IReadOnlyList<string> localBranches)
         : base("Backups", new DialogSizing(880, 480, 640, 360, DialogResize.Both))
     {
         var list = new ListBox
@@ -23,7 +24,7 @@ public sealed class RewriteBackupsDialog : DialogBase
         list.Classes.Add("flat");
         var emptyText = new TextBlock
         {
-            Text = "No history backups found.",
+            Text = "No backups found.",
             IsVisible = backups.Count == 0,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
@@ -43,6 +44,7 @@ public sealed class RewriteBackupsDialog : DialogBase
             }
         }, DialogButtonKind.Outline);
         restoreButton.IsEnabled = false;
+        ToolTip.SetShowOnDisabled(restoreButton, true);
         var deleteButton = AddDangerButton("Delete", () =>
         {
             if (list.SelectedIndex >= 0 && list.SelectedIndex < backups.Count)
@@ -69,10 +71,21 @@ public sealed class RewriteBackupsDialog : DialogBase
         list.SelectionChanged += (_, _) =>
         {
             var hasSelection = list.SelectedIndex >= 0 && list.SelectedIndex < backups.Count;
-            restoreButton.IsEnabled = hasSelection;
+            var blockedReason = hasSelection
+                ? DisabledActionRules.RestoreBackupBlockedReason(backups[list.SelectedIndex], localBranches)
+                : null;
+            restoreButton.IsEnabled = hasSelection && blockedReason is null;
+            ToolTip.SetTip(restoreButton, blockedReason);
             deleteButton.IsEnabled = hasSelection;
         };
     }
+
+    public static string KindText(RewriteBackup backup) => backup.Kind switch
+    {
+        BackupKind.Branch => "Branch deleted",
+        BackupKind.Stash => "Stash dropped",
+        _ => backup.Branch,
+    };
 
     private static Control CreateRow(RewriteBackup backup)
     {
@@ -82,17 +95,19 @@ public sealed class RewriteBackupsDialog : DialogBase
             ColumnSpacing = UiTokens.Space(12),
         };
         var date = new TextBlock { Text = backup.CreatedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) };
-        var branch = new TextBlock { Text = backup.Branch, TextTrimming = TextTrimming.CharacterEllipsis };
+        var kind = new TextBlock { Text = KindText(backup), TextTrimming = TextTrimming.CharacterEllipsis };
         var sha = new TextBlock { Text = backup.ShortSha, Classes = { "mono" } };
-        var subject = new TextBlock { Text = backup.Subject, TextTrimming = TextTrimming.CharacterEllipsis };
-        Grid.SetColumn(branch, 1);
+        // The deleted branch is named here, because the second column says what happened to it.
+        var description = backup.Kind == BackupKind.Branch ? $"{backup.Branch}: {backup.Subject}" : backup.Subject;
+        var subject = new TextBlock { Text = description, TextTrimming = TextTrimming.CharacterEllipsis };
+        Grid.SetColumn(kind, 1);
         Grid.SetColumn(sha, 2);
         Grid.SetColumn(subject, 3);
         grid.Children.Add(date);
-        grid.Children.Add(branch);
+        grid.Children.Add(kind);
         grid.Children.Add(sha);
         grid.Children.Add(subject);
-        ToolTip.SetTip(grid, $"{date.Text}  {backup.Branch}  {backup.ShortSha}\n{backup.Subject}");
+        ToolTip.SetTip(grid, $"{date.Text}  {KindText(backup)}  {backup.ShortSha}\n{description}");
         return grid;
     }
 }

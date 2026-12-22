@@ -12,7 +12,13 @@ public sealed class RewriteOps
     public const string BackupPrefix = "refs/woodpile/backup/";
 
     private const string BackupMessagePrefix = "woodpile backup of refs/heads/";
+    private const string BranchBackupMessagePrefix = "woodpile backup of deleted refs/heads/";
+    private const string StashBackupMessagePrefix = "woodpile backup of dropped stash: ";
     private const string DetachedBranch = "detached";
+
+    // Sub-folders, so that 0.1.x lists these backups but never resets a branch to them.
+    private const string BranchBackupFolder = "branch/";
+    private const string StashBackupFolder = "stash/";
 
     private readonly GitRunner _runner;
 
@@ -311,21 +317,37 @@ public sealed class RewriteOps
             ["rev-parse", "HEAD"],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
-        var subjectResult = await _runner.RunAsync(
-            repoPath,
-            ["log", "--no-show-signature", "--encoding=UTF-8", "-1", "--format=%s", "HEAD"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-        var subject = subjectResult.StandardOutput.Trim();
-
         var branch = string.IsNullOrWhiteSpace(branchName)
             ? await ReadCurrentBranchAsync(repoPath, cancellationToken).ConfigureAwait(false)
             : branchName;
 
-        var safeBranch = SanitizeBranch(branch);
+        return await CreateRefBackupAsync(repoPath, BackupKind.Head, headSha, branch, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <param name="label">The branch name, or the stash message for <see cref="BackupKind.Stash"/>.</param>
+    public async Task<RewriteBackup> CreateRefBackupAsync(
+        string repoPath,
+        BackupKind kind,
+        string sha,
+        string label,
+        CancellationToken cancellationToken = default)
+    {
+        var subjectResult = await _runner.RunAsync(
+            repoPath,
+            ["log", "--no-show-signature", "--encoding=UTF-8", "-1", "--format=%s", sha],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var subject = subjectResult.StandardOutput.Trim();
+
         var now = DateTimeOffset.Now;
         var timestamp = now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        var baseRef = $"{BackupPrefix}{timestamp}-{safeBranch}";
+        var baseRef = kind switch
+        {
+            BackupKind.Branch => $"{BackupPrefix}{BranchBackupFolder}{timestamp}-{SanitizeBranch(label)}",
+            BackupKind.Stash => $"{BackupPrefix}{StashBackupFolder}{timestamp}",
+            _ => $"{BackupPrefix}{timestamp}-{SanitizeBranch(label)}",
+        };
         var refName = baseRef;
         var suffix = 2;
         while (await RefExistsAsync(repoPath, refName, cancellationToken).ConfigureAwait(false))
@@ -336,9 +358,9 @@ public sealed class RewriteOps
 
         await _runner.RunAsync(
             repoPath,
-            ["update-ref", "--create-reflog", "-m", $"{BackupMessagePrefix}{branch}", refName, headSha],
+            ["update-ref", "--create-reflog", "-m", $"{MessagePrefix(kind)}{label}", refName, sha],
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        return new RewriteBackup(refName, headSha, now, branch, subject);
+        return new RewriteBackup(refName, sha, now, label, subject, kind);
     }
 
     public async Task<RewriteBackup> ResetWithBackupAsync(
@@ -382,10 +404,11 @@ public sealed class RewriteOps
 
         var backups = await Task.WhenAll(entries.Select(async entry =>
         {
-            ParseBackupName(entry.RefName, DateTimeOffset.Now, out var createdAt, out var fallbackBranch);
-            var branch = await ReadBackupBranchAsync(repoPath, entry.RefName, cancellationToken).ConfigureAwait(false)
-                ?? fallbackBranch;
-            return new RewriteBackup(entry.RefName, entry.Sha, createdAt, branch, entry.Subject);
+            var kind = KindOf(entry.RefName);
+            ParseBackupName(entry.RefName, DateTimeOffset.Now, out var createdAt, out var nameFromRef);
+            var label = await ReadBackupLabelAsync(repoPath, entry.RefName, cancellationToken).ConfigureAwait(false)
+                ?? (kind == BackupKind.Stash ? entry.Subject : nameFromRef);
+            return new RewriteBackup(entry.RefName, entry.Sha, createdAt, label, entry.Subject, kind);
         })).ConfigureAwait(false);
 
         return backups
@@ -402,8 +425,13 @@ public sealed class RewriteOps
         CancellationToken cancellationToken = default)
     {
         EnsureBackupRef(backupRef);
+        if (KindOf(backupRef) != BackupKind.Head)
+        {
+            throw new InvalidOperationException("This backup is not a history backup. The branch cannot be reset to it.");
+        }
+
         var currentBranch = await ReadCurrentBranchAsync(repoPath, cancellationToken).ConfigureAwait(false);
-        var backupBranch = await ReadBackupBranchAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
+        var backupBranch = await ReadBackupLabelAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
         if (backupBranch is null)
         {
             ParseBackupName(backupRef, DateTimeOffset.Now, out _, out var legacyBranch);
@@ -480,14 +508,14 @@ public sealed class RewriteOps
         return string.IsNullOrWhiteSpace(branch) ? DetachedBranch : branch;
     }
 
-    private async Task<string?> ReadBackupBranchAsync(
+    private async Task<string?> ReadBackupLabelAsync(
         string repoPath,
         string backupRef,
         CancellationToken cancellationToken)
     {
         var result = await _runner.RunAsync(
             repoPath,
-            ["log", "-g", "-1", "--format=%gs", backupRef],
+            ["log", "--no-show-signature", "--encoding=UTF-8", "-g", "-1", "--format=%gs", backupRef],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (result.ExitCode != 0)
@@ -495,15 +523,68 @@ public sealed class RewriteOps
             return null;
         }
 
+        var prefix = MessagePrefix(KindOf(backupRef));
         var message = result.StandardOutput.Trim();
-        return message.StartsWith(BackupMessagePrefix, StringComparison.Ordinal)
-            && message.Length > BackupMessagePrefix.Length
-            ? message[BackupMessagePrefix.Length..]
+        return message.StartsWith(prefix, StringComparison.Ordinal) && message.Length > prefix.Length
+            ? message[prefix.Length..]
             : null;
     }
 
+    private static BackupKind KindOf(string backupRef)
+    {
+        var name = backupRef.StartsWith(BackupPrefix, StringComparison.Ordinal)
+            ? backupRef[BackupPrefix.Length..]
+            : backupRef;
+        return name.StartsWith(BranchBackupFolder, StringComparison.Ordinal) ? BackupKind.Branch
+            : name.StartsWith(StashBackupFolder, StringComparison.Ordinal) ? BackupKind.Stash
+            : BackupKind.Head;
+    }
+
+    private static string MessagePrefix(BackupKind kind) => kind switch
+    {
+        BackupKind.Branch => BranchBackupMessagePrefix,
+        BackupKind.Stash => StashBackupMessagePrefix,
+        _ => BackupMessagePrefix,
+    };
+
     private static string SanitizeBranch(string branch) =>
         branch.Replace('/', '-').Replace('\\', '-');
+
+    /// <summary>Creates the deleted branch or stash entry again. The backup stays.</summary>
+    public async Task RestoreRefBackupAsync(
+        string repoPath,
+        string backupRef,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureBackupRef(backupRef);
+        var kind = KindOf(backupRef);
+        if (kind == BackupKind.Head)
+        {
+            throw new InvalidOperationException("This backup is not a deleted branch or a dropped stash.");
+        }
+
+        var label = await ReadBackupLabelAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
+        if (label is null)
+        {
+            var backups = await ListBackupsAsync(repoPath, cancellationToken).ConfigureAwait(false);
+            label = backups.First(backup => backup.RefName == backupRef).Branch;
+        }
+
+        var sha = (await _runner.RunAsync(
+            repoPath,
+            ["rev-parse", "--verify", $"{backupRef}^{{commit}}"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
+        IReadOnlyList<string> arguments = kind == BackupKind.Branch
+            ? ["branch", "--no-track", "--", label, sha]
+            : ["stash", "store", "-m", label, sha];
+        await _runner.RunAsync(
+            repoPath,
+            arguments,
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
 
     public async Task DeleteBackupAsync(
         string repoPath,
@@ -569,6 +650,11 @@ public sealed class RewriteOps
         var suffix = refName.StartsWith(BackupPrefix, StringComparison.Ordinal)
             ? refName[BackupPrefix.Length..]
             : refName;
+        if (KindOf(refName) != BackupKind.Head)
+        {
+            suffix = suffix[(suffix.IndexOf('/') + 1)..];
+        }
+
         if (suffix.Length >= 15
             && DateTime.TryParseExact(
                 suffix[..15],
