@@ -144,18 +144,21 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         }
 
         var commonDir = Session.CommonDir;
-        if (!_autoFetchCoordinator.TryBegin(commonDir))
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        if (!_autoFetchCoordinator.TryBegin(commonDir, cancellation))
         {
             return;
         }
 
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         try
         {
-            await new RemoteOps(Session.Runner).FetchAsync(
-                RepoPath,
-                cancellationToken: timeout.Token,
-                additionalEnvironment: new Dictionary<string, string> { ["GCM_INTERACTIVE"] = "never" }).ConfigureAwait(false);
+            // A false result means the queue is busy. The next tick tries again.
+            await Session.TryRunMutatingAsync(
+                token => new RemoteOps(Session.Runner).FetchAsync(
+                    RepoPath,
+                    additionalEnvironment: new Dictionary<string, string> { ["GCM_INTERACTIVE"] = "never" },
+                    cancellationToken: token),
+                cancellation.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -356,6 +359,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
 
     public async Task RunMutatingAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default)
     {
+        _autoFetchCoordinator.CancelRunning(Session.CommonDir);
         var tracked = Progress.IsRunning && cancellationToken == Progress.Cancellation.Token;
         if (tracked)
         {

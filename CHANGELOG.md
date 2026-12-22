@@ -6,6 +6,7 @@
 - Cancel on the progress sheet no longer kills git while it writes files. Fetch and push stop at once. A commit, rebase, reset or stash finishes first, and the next steps do not start. Before, Cancel could leave `.git/index.lock` or a half-done rebase. Esc asks the same question.
 - Closing the window or a tab no longer kills git. Woodpile asks first. It stops fetch and push, and waits until a commit or rebase finishes, then closes. `Delete worktree` is off while its tab runs an operation.
 - The commit message box keeps its text after Woodpile closes. Each worktree has its own draft. Before, the text was lost.
+- Auto-fetch no longer runs at the same time as your commands. It waits its turn, skips a turn when the repository is busy, and stops when you start a command. Before, a pull, push or rebase could fail with "cannot lock ref".
 
 ## [0.1.4] - 2026-12-22
 
