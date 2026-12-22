@@ -48,6 +48,7 @@
     <Compile Include="..\..\src\Woodpile.App\Themes\AccentPresets.cs" Link="App\AccentPresets.cs" />
     <Compile Include="..\..\src\Woodpile.App\Themes\Rgb.cs" Link="App\Rgb.cs" />
     <Compile Include="..\..\src\Woodpile.App\ShortcutCatalog.cs" Link="App\ShortcutCatalog.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\AutoFetchCoordinator.cs" Link="App\AutoFetchCoordinator.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\ProgressKind.cs" Link="App\ProgressKind.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\ProgressStopPrompt.cs" Link="App\ProgressStopPrompt.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\ProgressStopText.cs" Link="App\ProgressStopText.cs" />
