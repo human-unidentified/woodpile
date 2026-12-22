@@ -9,21 +9,62 @@ public sealed class GitLocator
 {
     private readonly IFileSystem _fileSystem;
     private readonly IEnvironment _environment;
+    private readonly Action<string>? _warn;
 
-    public GitLocator(IFileSystem? fileSystem = null, IEnvironment? environment = null)
+    public GitLocator(IFileSystem? fileSystem = null, IEnvironment? environment = null, Action<string>? warn = null)
     {
         _fileSystem = fileSystem ?? new SystemFileSystem();
         _environment = environment ?? new SystemEnvironment();
+        _warn = warn;
     }
 
-    public string? FindExecutable(string? configuredPath = null)
+    public string? FindConfiguredExecutable(string configuredPath)
     {
-        if (!string.IsNullOrWhiteSpace(configuredPath) && _fileSystem.FileExists(configuredPath))
+        if (string.IsNullOrWhiteSpace(configuredPath))
+        {
+            return null;
+        }
+
+        if (_fileSystem.FileExists(configuredPath))
         {
             return configuredPath;
         }
 
-        var executableName = _environment.IsWindows ? "git.exe" : "git";
+        if (_fileSystem.DirectoryExists(configuredPath))
+        {
+            var candidate = Path.Combine(configuredPath, ExecutableName);
+            return _fileSystem.FileExists(candidate) ? candidate : null;
+        }
+
+        return null;
+    }
+
+    public string? FindExecutable(string? configuredPath = null)
+    {
+        var hasConfiguredPath = !string.IsNullOrWhiteSpace(configuredPath);
+        if (hasConfiguredPath)
+        {
+            var configured = FindConfiguredExecutable(configuredPath!);
+            if (configured is not null)
+            {
+                return configured;
+            }
+        }
+
+        var found = FindInSystem();
+        if (hasConfiguredPath && found is not null)
+        {
+            _warn?.Invoke($"Git path '{configuredPath}' from settings was not found. Using '{found}' instead.");
+        }
+
+        return found;
+    }
+
+    private string ExecutableName => _environment.IsWindows ? "git.exe" : "git";
+
+    private string? FindInSystem()
+    {
+        var executableName = ExecutableName;
 
         foreach (var directory in _environment.GetPathDirectories())
         {
@@ -54,6 +95,18 @@ public sealed class GitLocator
     {
         var executablePath = FindExecutable(configuredPath)
             ?? throw new GitNotFoundException("Git executable was not found. Install Git or set its path in settings.");
+        return await ReadVersionAsync(executablePath, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<GitLocation> LocateConfiguredAsync(string configuredPath, CancellationToken cancellationToken = default)
+    {
+        var executablePath = FindConfiguredExecutable(configuredPath)
+            ?? throw new GitNotFoundException($"File not found: {configuredPath}");
+        return await ReadVersionAsync(executablePath, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<GitLocation> ReadVersionAsync(string executablePath, CancellationToken cancellationToken)
+    {
 
         var psi = new ProcessStartInfo
         {

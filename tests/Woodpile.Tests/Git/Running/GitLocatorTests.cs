@@ -76,6 +76,83 @@ public sealed class GitLocatorTests
     }
 
     [Fact]
+    public void FindConfiguredExecutable_WhenFileIsMissing_ReturnsNull()
+    {
+        var fs = new FakeFileSystem(@"C:\tools\git.exe");
+        var env = new FakeEnvironment { IsWindows = true, PathDirectories = [@"C:\tools"] };
+
+        Assert.Null(new GitLocator(fs, env).FindConfiguredExecutable(@"C:\missing\git.exe"));
+    }
+
+    [Fact]
+    public void FindConfiguredExecutable_WhenFolderHasGit_ReturnsExecutable()
+    {
+        var folder = Path.Combine(Root, "Git", "cmd");
+        var expected = Path.Combine(folder, "git.exe");
+        var fs = new FakeFileSystem(expected) { Directories = { folder } };
+        var env = new FakeEnvironment { IsWindows = true };
+
+        Assert.Equal(expected, new GitLocator(fs, env).FindConfiguredExecutable(folder));
+    }
+
+    [Fact]
+    public void FindConfiguredExecutable_WhenFolderHasNoGit_ReturnsNull()
+    {
+        var fs = new FakeFileSystem(Path.Combine(Root, "tools", "git.exe")) { Directories = { @"C:\" } };
+        var env = new FakeEnvironment { IsWindows = true, PathDirectories = [Path.Combine(Root, "tools")] };
+
+        Assert.Null(new GitLocator(fs, env).FindConfiguredExecutable(@"C:\"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void FindConfiguredExecutable_WhenEmpty_ReturnsNull(string path)
+    {
+        Assert.Null(new GitLocator(new FakeFileSystem(), new FakeEnvironment { IsWindows = true }).FindConfiguredExecutable(path));
+    }
+
+    [Fact]
+    public void FindExecutable_WhenConfiguredPathIsMissing_FallsBackToPathAndWarns()
+    {
+        var tools = Path.Combine(Root, "tools");
+        var toolsGit = Path.Combine(tools, "git.exe");
+        var fs = new FakeFileSystem(toolsGit);
+        var env = new FakeEnvironment { IsWindows = true, PathDirectories = [tools] };
+        var warnings = new List<string>();
+
+        var result = new GitLocator(fs, env, warnings.Add).FindExecutable(@"C:\gone\git.exe");
+
+        Assert.Equal(toolsGit, result);
+        var warning = Assert.Single(warnings);
+        Assert.Contains(@"C:\gone\git.exe", warning);
+        Assert.Contains(toolsGit, warning);
+    }
+
+    [Fact]
+    public void FindExecutable_WhenConfiguredPathIsEmpty_DoesNotWarn()
+    {
+        var tools = Path.Combine(Root, "tools");
+        var fs = new FakeFileSystem(Path.Combine(tools, "git.exe"));
+        var env = new FakeEnvironment { IsWindows = true, PathDirectories = [tools] };
+        var warnings = new List<string>();
+
+        new GitLocator(fs, env, warnings.Add).FindExecutable("");
+
+        Assert.Empty(warnings);
+    }
+
+    [Fact]
+    public async Task LocateConfiguredAsync_WhenFileIsMissing_ThrowsFileNotFound()
+    {
+        var locator = new GitLocator(new FakeFileSystem(), new FakeEnvironment { IsWindows = true });
+
+        var error = await Assert.ThrowsAsync<GitNotFoundException>(() => locator.LocateConfiguredAsync(@"c:\"));
+
+        Assert.Equal(@"File not found: c:\", error.Message);
+    }
+
+    [Fact]
     public async Task LocateAsync_WhenMissing_ThrowsClearError()
     {
         var locator = new GitLocator(new FakeFileSystem(), new FakeEnvironment { IsLinux = true });
@@ -94,7 +171,11 @@ public sealed class GitLocatorTests
             _files = new HashSet<string>(files, StringComparer.OrdinalIgnoreCase);
         }
 
+        public HashSet<string> Directories { get; } = new(StringComparer.OrdinalIgnoreCase);
+
         public bool FileExists(string path) => _files.Contains(path);
+
+        public bool DirectoryExists(string path) => Directories.Contains(path);
     }
 
     private sealed class FakeEnvironment : IEnvironment
