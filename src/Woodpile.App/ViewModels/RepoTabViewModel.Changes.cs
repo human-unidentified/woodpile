@@ -347,53 +347,67 @@ public partial class RepoTabViewModel
     public Task<string?> UnstageFilesAsync(IReadOnlyList<string> paths, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).UnstageAsync(RepoPath, paths, onOutput, cancellationToken: token), cancellationToken);
 
-    public Task<string?> DiscardChangesAsync(IReadOnlyList<FileChangeItem> items, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteIndexOperationAsync(async token =>
-        {
-            if (items.Any(item => item.IsStaged))
-            {
-                throw new InvalidOperationException("Unstage staged files before discarding them.");
-            }
-
-            var tracked = items.Where(item => item.Status != '?').Select(item => item.Path).ToList();
-            var untracked = items.Where(item => item.Status == '?').Select(item => item.Path).ToList();
-            await Task.Run(() => new DiscardOps(Session, _platformShell).DiscardAsync(tracked, untracked, onOutput, token), token);
-        }, cancellationToken);
+    public Task<string?> DiscardChangesAsync(
+        IReadOnlyList<string> trackedPaths,
+        IReadOnlyList<string> untrackedFiles,
+        IReadOnlyList<string> untrackedFolders,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(
+            token => Task.Run(
+                () => new DiscardOps(Session, _platformShell).DiscardAsync(trackedPaths, untrackedFiles, untrackedFolders, onOutput, token),
+                token),
+            cancellationToken);
 
     private string ToFullPath(string relativePath) =>
         Path.Combine(
             RepoPath,
             relativePath.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
 
-    public Task<string?> DiscardAllChangesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).RestoreAllWorktreeAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
+    public Task<string?> DiscardAllChangesAsync(IReadOnlyList<string> paths, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).RestoreIndexAndWorktreeAsync(RepoPath, paths, onOutput, cancellationToken: token), cancellationToken);
 
-    public Task<string?> DiscardHunkAsync(int hunkIndex, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    /// <summary>The diff on the screen now. Take it before a question to the user, and pass it to the operation.</summary>
+    public ShownDiff? CaptureShownDiff() =>
+        _workingChange is { } change && _workingDiffFile is { } file
+            ? new ShownDiff(change, file, GetSelectedWorkingDiffGroups())
+            : null;
+
+    /// <returns>False when the file changed and nothing was discarded.</returns>
+    public Task<bool> DiscardHunkAsync(ShownDiff shown, int hunkIndex, CancellationToken cancellationToken = default) =>
+        DiscardShownAsync(shown, () => [PatchBuilder.WholeHunk(shown.File, hunkIndex)], cancellationToken);
+
+    /// <returns>False when the file changed and nothing was discarded.</returns>
+    public Task<bool> DiscardSelectedLinesAsync(ShownDiff shown, CancellationToken cancellationToken = default) =>
+        DiscardShownAsync(shown, () => shown.SelectedLines, cancellationToken);
+
+    private Task<bool> DiscardShownAsync(
+        ShownDiff shown,
+        Func<IReadOnlyList<(int HunkIndex, IReadOnlySet<int> LineIndexes)>> groups,
+        CancellationToken cancellationToken)
     {
-        var change = _workingChange;
-        var file = _workingDiffFile;
-        return ExecuteIndexOperationAsync(async token =>
+        if (shown.Change.IsStaged)
         {
-            if (change is null || file is null)
-            {
-                return;
-            }
+            throw new InvalidOperationException("Select an unstaged file to discard changes.");
+        }
 
-            if (!ReferenceEquals(_workingDiffFile, file))
-            {
-                SearchStatusChanged?.Invoke("Selection changed, operation skipped");
-                return;
-            }
+        return ApplyShownAsync(
+            shown,
+            token => new PartialChangeOps(Session.Runner).DiscardAsync(RepoPath, shown.File, groups(), cancellationToken: token),
+            cancellationToken);
+    }
 
-            if (change.IsStaged)
-            {
-                throw new InvalidOperationException("Select an unstaged file to discard a hunk.");
-            }
-
-            var patch = PatchBuilder.BuildHunk(file, hunkIndex, reverse: false);
-            await new IndexOps(Session.Runner).ApplyPatchToWorktreeAsync(RepoPath, patch, reverse: true, onOutput: onOutput, cancellationToken: token);
+    private async Task<bool> ApplyShownAsync(ShownDiff shown, Func<CancellationToken, Task<bool>> apply, CancellationToken cancellationToken)
+    {
+        var done = false;
+        await ExecuteIndexOperationAsync(async token =>
+        {
+            done = Equals(_workingChange, shown.Change)
+                && _workingDiffFile?.HasSameContent(shown.File) == true
+                && await apply(token);
             _reloadWorkingDiffAfterStatus = true;
         }, cancellationToken);
+        return done;
     }
 
     public Task<string?> StageAllAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
@@ -402,95 +416,23 @@ public partial class RepoTabViewModel
     public Task<string?> UnstageAllAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).UnstageAllAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
 
-    public Task<string?> ApplyHunkAsync(int hunkIndex, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
-    {
-        var change = _workingChange;
-        var file = _workingDiffFile;
-        return ExecuteIndexOperationAsync(async token =>
-        {
-            if (change is null || file is null)
-            {
-                return;
-            }
+    /// <returns>False when the file changed and nothing was staged or unstaged.</returns>
+    public Task<bool> ApplyHunkAsync(ShownDiff shown, int hunkIndex, CancellationToken cancellationToken = default) =>
+        ApplyShownToIndexAsync(shown, () => [PatchBuilder.WholeHunk(shown.File, hunkIndex)], cancellationToken);
 
-            if (!ReferenceEquals(_workingDiffFile, file))
-            {
-                SearchStatusChanged?.Invoke("Selection changed, operation skipped");
-                return;
-            }
+    /// <returns>False when the file changed and nothing was staged or unstaged.</returns>
+    public Task<bool> ApplySelectedLinesAsync(ShownDiff shown, CancellationToken cancellationToken = default) =>
+        ApplyShownToIndexAsync(shown, () => shown.SelectedLines, cancellationToken);
 
-            var reverse = change.IsStaged;
-            var patch = PatchBuilder.BuildHunk(file, hunkIndex, reverse);
-            await new IndexOps(Session.Runner).ApplyPatchToIndexAsync(RepoPath, patch, reverse, onOutput, cancellationToken: token);
-            _reloadWorkingDiffAfterStatus = true;
-        }, cancellationToken);
-    }
-
-    public Task<string?> ApplySelectedLinesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default)
-    {
-        var change = _workingChange;
-        var file = _workingDiffFile;
-        var selectedGroups = GetSelectedWorkingDiffGroups();
-        return ExecuteIndexOperationAsync(async token =>
-        {
-            if (change is null || file is null)
-            {
-                return;
-            }
-
-            if (!ReferenceEquals(_workingDiffFile, file))
-            {
-                SearchStatusChanged?.Invoke("Selection changed, operation skipped");
-                return;
-            }
-
-            var reverse = change.IsStaged;
-            if (selectedGroups.Count == 0)
-            {
-                throw new InvalidOperationException("Select at least one changed line.");
-            }
-
-            var patch = PatchBuilder.Build(file, selectedGroups, reverse);
-            await new IndexOps(Session.Runner).ApplyPatchToIndexAsync(RepoPath, patch, reverse, onOutput, cancellationToken: token);
-
-            _reloadWorkingDiffAfterStatus = true;
-        }, cancellationToken);
-    }
-
-    public Task<string?> DiscardSelectedLinesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default)
-    {
-        var change = _workingChange;
-        var file = _workingDiffFile;
-        var selectedGroups = GetSelectedWorkingDiffGroups();
-        return ExecuteIndexOperationAsync(async token =>
-        {
-            if (change is null || file is null)
-            {
-                return;
-            }
-
-            if (!ReferenceEquals(_workingDiffFile, file))
-            {
-                SearchStatusChanged?.Invoke("Selection changed, operation skipped");
-                return;
-            }
-
-            if (change.IsStaged)
-            {
-                throw new InvalidOperationException("Select an unstaged file to discard selected lines.");
-            }
-
-            if (selectedGroups.Count == 0)
-            {
-                throw new InvalidOperationException("Select at least one changed line.");
-            }
-
-            var patch = PatchBuilder.Build(file, selectedGroups, reverse: true);
-            await new IndexOps(Session.Runner).ApplyPatchToWorktreeAsync(RepoPath, patch, reverse: true, onOutput: onOutput, cancellationToken: token);
-
-            _reloadWorkingDiffAfterStatus = true;
-        }, cancellationToken);
-    }
+    private Task<bool> ApplyShownToIndexAsync(
+        ShownDiff shown,
+        Func<IReadOnlyList<(int HunkIndex, IReadOnlySet<int> LineIndexes)>> groups,
+        CancellationToken cancellationToken) =>
+        ApplyShownAsync(
+            shown,
+            token => new PartialChangeOps(Session.Runner).ApplyToIndexAsync(
+                RepoPath, shown.File, groups(), shown.Change.IsStaged, cancellationToken: token),
+            cancellationToken);
 
     private async Task<string?> ExecuteIndexOperationAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
     {

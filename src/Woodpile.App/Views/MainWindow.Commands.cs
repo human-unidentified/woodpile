@@ -243,10 +243,14 @@ public sealed partial class MainWindow
     private async Task ConfirmAndAbortOperationAsync(RepoTabViewModel tab)
     {
         var operation = tab.AbortOperationName;
+        // "git rebase --abort" and "--skip" also reset files that the rebase did not touch.
+        var loss = operation == "rebase"
+            ? "Resolved conflicts and all uncommitted changes in tracked files are lost."
+            : $"Resolved conflicts and staged changes of this {operation} are lost.";
         var confirm = await new ConfirmDialog(
             $"Abort {operation}",
             $"Abort the {operation}?",
-            $"Resolved conflicts and staged changes of this {operation} are lost.",
+            loss,
             $"Abort {operation}",
             dangerous: true).ShowDialog<bool>(this);
         if (!confirm
@@ -267,10 +271,13 @@ public sealed partial class MainWindow
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
                 var operation = tab.SkipOperationNoun;
+                var loss = operation == "commit"
+                    ? "Resolved conflicts and all uncommitted changes in tracked files are lost."
+                    : "Resolved conflicts and staged changes of this operation are lost.";
                 var confirm = await new ConfirmDialog(
                     $"Skip {operation}",
                     $"Skip this {operation}?",
-                    $"The {operation} is dropped. Resolved conflicts and staged changes of this operation are lost.",
+                    $"The {operation} is dropped. {loss}",
                     $"Skip {operation}",
                     dangerous: true).ShowDialog<bool>(this);
                 if (!confirm)

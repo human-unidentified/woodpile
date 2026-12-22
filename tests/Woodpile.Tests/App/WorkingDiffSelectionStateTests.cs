@@ -60,8 +60,8 @@ public sealed class WorkingDiffSelectionStateTests
     [Fact]
     public void HasSameContent_isTrueForEqualTextAndFalseForChangedText()
     {
-        Assert.True(WorkingDiffSelectionState.HasSameContent(CreateFile(), CreateFile()));
-        Assert.False(WorkingDiffSelectionState.HasSameContent(CreateFile(), CreateFile("changed")));
+        Assert.True(CreateFile().HasSameContent(CreateFile()));
+        Assert.False(CreateFile().HasSameContent(CreateFile("changed")));
     }
 
     private static WorkingDiffSelectionState Load(DiffFile file)

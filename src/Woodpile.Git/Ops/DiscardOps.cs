@@ -13,9 +13,14 @@ public sealed class DiscardOps
         _shell = shell;
     }
 
+    /// <summary>
+    /// Deletes exactly <paramref name="untrackedFiles"/>. A folder in <paramref name="untrackedFolders"/>
+    /// is removed only when it is empty after that, so a file that appeared later stays.
+    /// </summary>
     public async Task DiscardAsync(
         IReadOnlyList<string> trackedPaths,
-        IReadOnlyList<string> untrackedPaths,
+        IReadOnlyList<string> untrackedFiles,
+        IReadOnlyList<string> untrackedFolders,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
@@ -24,25 +29,15 @@ public sealed class DiscardOps
             await new IndexOps(_session.Runner).RestoreWorktreeAsync(_session.RepoPath, trackedPaths, onOutput, cancellationToken: cancellationToken);
         }
 
-        foreach (var path in untrackedPaths)
+        foreach (var file in untrackedFiles)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var fullPath = ToFullPath(path);
-            if (path.EndsWith('/') || path.EndsWith('\\'))
-            {
-                var files = await _session.ReadUntrackedFilesAsync(path, cancellationToken);
-                foreach (var file in files)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    _shell.DeleteToRecycleBin(ToFullPath(file));
-                }
+            _shell.DeleteToRecycleBin(ToFullPath(file));
+        }
 
-                DeleteEmptyDirectories(fullPath);
-            }
-            else
-            {
-                _shell.DeleteToRecycleBin(fullPath);
-            }
+        foreach (var folder in untrackedFolders)
+        {
+            DeleteEmptyDirectories(ToFullPath(folder));
         }
     }
 
