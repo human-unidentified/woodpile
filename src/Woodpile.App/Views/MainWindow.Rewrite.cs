@@ -145,7 +145,7 @@ public sealed partial class MainWindow
         {
             await new ErrorDialog(
                 "Rewrite history",
-                "Finish or abort the current merge/rebase before rewriting history.").ShowDialog(this);
+                DisabledActionRules.RewriteBlockedReason(true)!).ShowDialog(this);
             return false;
         }
 
