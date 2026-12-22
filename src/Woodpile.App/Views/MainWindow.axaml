@@ -731,7 +731,8 @@
                                    Text="{Binding ActiveTab.RepoPath}"
                                    Classes="caption muted"
                                    VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" />
+                                   TextTrimming="PrefixCharacterEllipsis"
+                                   ToolTip.Tip="{Binding ActiveTab.RepoPath}" />
                     </Grid>
                     <Button Grid.Column="4"
                             Classes="flat"
@@ -2004,28 +2005,22 @@
                         <Grid RowDefinitions="Auto,*">
                         <Border Grid.Row="0"
                                 Classes="paneBar">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space12}">
-                                <Border Classes="seg"
-                                        VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
-                                        <ToggleButton Classes="seg"
-                                                      Content="Changes"
-                                                      IsChecked="{Binding ActiveTab.IsChangesView, Mode=OneWay}"
-                                                      Click="OnShowChangesClick"
-                                                      ToolTip.Tip="Show the working copy changes. Shortcut: Ctrl+Shift+G" />
-                                        <ToggleButton Classes="seg"
-                                                      Content="History"
-                                                      IsChecked="{Binding !ActiveTab.IsChangesView, Mode=OneWay}"
-                                                      Click="OnShowHistoryClick"
-                                                      ToolTip.Tip="Show the commit history. Shortcut: Ctrl+Shift+H" />
-                                    </StackPanel>
-                                </Border>
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding ActiveTab.RepoPath}"
-                                           Classes="caption muted"
-                                           VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis" />
-                            </Grid>
+                            <Border Classes="seg"
+                                    VerticalAlignment="Center"
+                                    HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
+                                    <ToggleButton Classes="seg"
+                                                  Content="Changes"
+                                                  IsChecked="{Binding ActiveTab.IsChangesView, Mode=OneWay}"
+                                                  Click="OnShowChangesClick"
+                                                  ToolTip.Tip="Show the working copy changes. Shortcut: Ctrl+Shift+G" />
+                                    <ToggleButton Classes="seg"
+                                                  Content="History"
+                                                  IsChecked="{Binding !ActiveTab.IsChangesView, Mode=OneWay}"
+                                                  Click="OnShowHistoryClick"
+                                                  ToolTip.Tip="Show the commit history. Shortcut: Ctrl+Shift+H" />
+                                </StackPanel>
+                            </Border>
                         </Border>
                         <Grid x:Name="ChangesGrid"
                               Grid.Row="1"
@@ -2077,7 +2072,7 @@
                                                 <DataTemplate x:DataType="vm:FileChangeItem">
                                                     <Grid ColumnDefinitions="Auto,16,*"
                                                           Margin="{DynamicResource WpScrollBarGutter}"
-                                                          ToolTip.Tip="Double-click to open in editor">
+                                                          ToolTip.Tip="{Binding ToolTipText}">
                                                         <CheckBox Classes="row"
                                                                   IsChecked="{Binding IsStaged, Mode=OneWay}"
                                                                   Click="OnChangeToggleStageClick"
@@ -2094,7 +2089,7 @@
                                                                    Text="{Binding DisplayPath}"
                                                                    Classes="caption"
                                                                    VerticalAlignment="Center"
-                                                                   TextTrimming="CharacterEllipsis" />
+                                                                   TextTrimming="PrefixCharacterEllipsis" />
                                                     </Grid>
                                                 </DataTemplate>
                                             </ListBox.ItemTemplate>
@@ -2139,7 +2134,7 @@
                                                 <DataTemplate x:DataType="vm:FileChangeItem">
                                                     <Grid ColumnDefinitions="Auto,16,*"
                                                           Margin="{DynamicResource WpScrollBarGutter}"
-                                                          ToolTip.Tip="Double-click to open in editor">
+                                                          ToolTip.Tip="{Binding ToolTipText}">
                                                         <CheckBox Classes="row"
                                                                   IsChecked="{Binding IsStaged, Mode=OneWay}"
                                                                   Click="OnChangeToggleStageClick"
@@ -2156,7 +2151,7 @@
                                                                    Text="{Binding DisplayPath}"
                                                                    Classes="caption"
                                                                    VerticalAlignment="Center"
-                                                                   TextTrimming="CharacterEllipsis" />
+                                                                   TextTrimming="PrefixCharacterEllipsis" />
                                                     </Grid>
                                                 </DataTemplate>
                                             </ListBox.ItemTemplate>
