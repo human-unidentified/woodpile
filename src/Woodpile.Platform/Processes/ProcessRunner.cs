@@ -156,18 +156,19 @@ public sealed class ProcessRunner
 
     private static ProcessStartInfo CreateStartInfo(ProcessRequest request)
     {
-        var redirectStandardInput = request.StandardInput is not null;
         var psi = new ProcessStartInfo
         {
             FileName = request.FileName,
             WorkingDirectory = request.WorkingDirectory,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            RedirectStandardInput = redirectStandardInput,
+            // Always redirected: without it a command that reads stdin waits for the hidden console forever.
+            RedirectStandardInput = true,
             UseShellExecute = false,
             CreateNoWindow = true,
             StandardOutputEncoding = TextEncodings.Utf8NoBom,
             StandardErrorEncoding = TextEncodings.Utf8NoBom,
+            StandardInputEncoding = TextEncodings.Utf8NoBom,
         };
 
         if (request.Environment is not null)
@@ -176,11 +177,6 @@ public sealed class ProcessRunner
             {
                 psi.Environment[pair.Key] = pair.Value;
             }
-        }
-
-        if (redirectStandardInput)
-        {
-            psi.StandardInputEncoding = TextEncodings.Utf8NoBom;
         }
 
         foreach (var argument in request.Arguments)
@@ -193,15 +189,13 @@ public sealed class ProcessRunner
 
     private static async Task WriteStandardInputAsync(Process process, string? input, CancellationToken cancellationToken)
     {
-        if (input is null)
-        {
-            return;
-        }
-
         try
         {
-            await process.StandardInput.WriteAsync(input.AsMemory(), cancellationToken).ConfigureAwait(false);
-            await process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
+            if (input is not null)
+            {
+                await process.StandardInput.WriteAsync(input.AsMemory(), cancellationToken).ConfigureAwait(false);
+                await process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
         }
         catch (IOException)
         {
