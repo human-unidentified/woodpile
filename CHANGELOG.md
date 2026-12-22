@@ -4,6 +4,7 @@
 
 ### Fixed
 - `Unstage selected lines` and `Unstage hunk` on a renamed file keep the rename. Before, they moved the file back to the old path in the index.
+- Staging, unstaging or discarding selected lines in several hunks runs one `git apply`. If one hunk fails, nothing changes.
 - `Discard selected lines` and `Stage selected lines` no longer use lines that you selected before you changed the tab, file or diff.
 
 ### Changed

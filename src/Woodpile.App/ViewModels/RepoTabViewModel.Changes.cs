@@ -465,12 +465,8 @@ public partial class RepoTabViewModel
                 throw new InvalidOperationException("Select at least one changed line.");
             }
 
-            var index = new IndexOps(Session.Runner);
-            foreach (var group in selectedGroups)
-            {
-                var patch = PatchBuilder.Build(file, group.HunkIndex, group.LineIndexes, reverse);
-                await index.ApplyPatchToIndexAsync(RepoPath, patch, reverse, onOutput, cancellationToken: token);
-            }
+            var patch = PatchBuilder.Build(file, selectedGroups, reverse);
+            await new IndexOps(Session.Runner).ApplyPatchToIndexAsync(RepoPath, patch, reverse, onOutput, cancellationToken: token);
 
             _reloadWorkingDiffAfterStatus = true;
         }, cancellationToken);
@@ -504,12 +500,8 @@ public partial class RepoTabViewModel
                 throw new InvalidOperationException("Select at least one changed line.");
             }
 
-            var index = new IndexOps(Session.Runner);
-            foreach (var group in selectedGroups)
-            {
-                var patch = PatchBuilder.Build(file, group.HunkIndex, group.LineIndexes, reverse: true);
-                await index.ApplyPatchToWorktreeAsync(RepoPath, patch, reverse: true, onOutput: onOutput, cancellationToken: token);
-            }
+            var patch = PatchBuilder.Build(file, selectedGroups, reverse: true);
+            await new IndexOps(Session.Runner).ApplyPatchToWorktreeAsync(RepoPath, patch, reverse: true, onOutput: onOutput, cancellationToken: token);
 
             _reloadWorkingDiffAfterStatus = true;
         }, cancellationToken);

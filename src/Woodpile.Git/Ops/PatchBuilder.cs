@@ -10,14 +10,106 @@ public static class PatchBuilder
         DiffFile file,
         int hunkIndex,
         IReadOnlySet<int> selectedLineIndexes,
+        bool reverse = false) =>
+        Build(file, [(hunkIndex, selectedLineIndexes)], reverse);
+
+    public static string Build(
+        DiffFile file,
+        IReadOnlyList<(int HunkIndex, IReadOnlySet<int> LineIndexes)> groups,
         bool reverse = false)
     {
-        if (hunkIndex < 0 || hunkIndex >= file.Hunks.Count)
+        if (groups.Count == 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(hunkIndex));
+            throw new ArgumentException("Select at least one hunk.", nameof(groups));
         }
 
+        var hunks = new List<HunkPatch>(groups.Count);
+        foreach (var group in groups.OrderBy(g => g.HunkIndex))
+        {
+            if (group.HunkIndex < 0 || group.HunkIndex >= file.Hunks.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(groups));
+            }
+
+            if (hunks.Count > 0 && hunks[^1].Index == group.HunkIndex)
+            {
+                throw new ArgumentException("A hunk is selected twice.", nameof(groups));
+            }
+
+            hunks.Add(BuildHunkBody(file.Hunks[group.HunkIndex], group.HunkIndex, group.LineIndexes, reverse));
+        }
+
+        var isPartial = hunks.Any(h => h.IsPartial);
+        var newPath = file.NewPath.Length > 0 ? file.NewPath : file.OldPath;
+        // A rename header would undo the rename itself. Both sides use the new path, so only the lines change.
+        var oldPath = file.IsRenamed || file.OldPath.Length == 0 ? newPath : file.OldPath;
+        var useRegularHeader = isPartial && ((file.IsNewFile && reverse) || (file.IsDeletedFile && !reverse));
+        var emitNewFile = file.IsNewFile && !useRegularHeader;
+        var emitDeletedFile = file.IsDeletedFile && !useRegularHeader;
+        var patch = new StringBuilder();
+        patch.Append("diff --git a/").Append(oldPath).Append(" b/").Append(newPath).Append('\n');
+        if (emitNewFile)
+        {
+            patch.Append("new file mode 100644\n");
+        }
+
+        if (emitDeletedFile)
+        {
+            patch.Append("deleted file mode 100644\n");
+        }
+
+        patch.Append(emitNewFile ? "--- /dev/null" : "--- a/" + oldPath).Append('\n');
+        patch.Append(emitDeletedFile ? "+++ /dev/null" : "+++ b/" + newPath).Append('\n');
+
+        // git apply uses the start line as a hint in the file as earlier hunks of this patch changed it.
+        var shift = 0;
+        foreach (var hunk in hunks)
+        {
+            var oldStart = reverse ? hunk.NewStart - shift : hunk.OldStart;
+            var newStart = reverse ? hunk.NewStart : hunk.OldStart + shift;
+            shift += reverse ? hunk.OldCount - hunk.NewCount : hunk.NewCount - hunk.OldCount;
+            if (oldStart == 0 && hunk.OldCount > 0)
+            {
+                oldStart = 1;
+            }
+
+            if (newStart == 0 && hunk.NewCount > 0)
+            {
+                newStart = 1;
+            }
+
+            patch.Append("@@ -")
+                .Append(oldStart.ToString(CultureInfo.InvariantCulture))
+                .Append(',')
+                .Append(hunk.OldCount.ToString(CultureInfo.InvariantCulture))
+                .Append(" +")
+                .Append(newStart.ToString(CultureInfo.InvariantCulture))
+                .Append(',')
+                .Append(hunk.NewCount.ToString(CultureInfo.InvariantCulture))
+                .Append(" @@\n");
+            patch.Append(hunk.Body);
+        }
+
+        return patch.ToString();
+    }
+
+    public static string BuildHunk(DiffFile file, int hunkIndex, bool reverse = false)
+    {
         var hunk = file.Hunks[hunkIndex];
+        var selected = new HashSet<int>();
+        for (var i = 0; i < hunk.Lines.Count; i++)
+        {
+            if (hunk.Lines[i].Kind is DiffLineKind.Added or DiffLineKind.Removed)
+            {
+                selected.Add(i);
+            }
+        }
+
+        return Build(file, hunkIndex, selected, reverse);
+    }
+
+    private static HunkPatch BuildHunkBody(DiffHunk hunk, int index, IReadOnlySet<int> selectedLineIndexes, bool reverse)
+    {
         ParseStarts(hunk.Header, out var oldStart, out var newStart);
 
         var body = new StringBuilder();
@@ -93,63 +185,10 @@ public static class PatchBuilder
             }
         }
 
-        var newPath = file.NewPath.Length > 0 ? file.NewPath : file.OldPath;
-        // A rename header would undo the rename itself. Both sides use the new path, so only the lines change.
-        var oldPath = file.IsRenamed || file.OldPath.Length == 0 ? newPath : file.OldPath;
-        var useRegularHeader = isPartial && ((file.IsNewFile && reverse) || (file.IsDeletedFile && !reverse));
-        var emitNewFile = file.IsNewFile && !useRegularHeader;
-        var emitDeletedFile = file.IsDeletedFile && !useRegularHeader;
-        var patch = new StringBuilder();
-        patch.Append("diff --git a/").Append(oldPath).Append(" b/").Append(newPath).Append('\n');
-        if (emitNewFile)
-        {
-            patch.Append("new file mode 100644\n");
-        }
-
-        if (emitDeletedFile)
-        {
-            patch.Append("deleted file mode 100644\n");
-        }
-
-        patch.Append(emitNewFile ? "--- /dev/null" : "--- a/" + oldPath).Append('\n');
-        patch.Append(emitDeletedFile ? "+++ /dev/null" : "+++ b/" + newPath).Append('\n');
-        if (oldStart == 0 && oldCount > 0)
-        {
-            oldStart = 1;
-        }
-
-        if (newStart == 0 && newCount > 0)
-        {
-            newStart = 1;
-        }
-
-        patch.Append("@@ -")
-            .Append(oldStart.ToString(CultureInfo.InvariantCulture))
-            .Append(',')
-            .Append(oldCount.ToString(CultureInfo.InvariantCulture))
-            .Append(" +")
-            .Append(newStart.ToString(CultureInfo.InvariantCulture))
-            .Append(',')
-            .Append(newCount.ToString(CultureInfo.InvariantCulture))
-            .Append(" @@\n");
-        patch.Append(body);
-        return patch.ToString();
+        return new HunkPatch(index, oldStart, newStart, oldCount, newCount, isPartial, body.ToString());
     }
 
-    public static string BuildHunk(DiffFile file, int hunkIndex, bool reverse = false)
-    {
-        var hunk = file.Hunks[hunkIndex];
-        var selected = new HashSet<int>();
-        for (var i = 0; i < hunk.Lines.Count; i++)
-        {
-            if (hunk.Lines[i].Kind is DiffLineKind.Added or DiffLineKind.Removed)
-            {
-                selected.Add(i);
-            }
-        }
-
-        return Build(file, hunkIndex, selected, reverse);
-    }
+    private sealed record HunkPatch(int Index, int OldStart, int NewStart, int OldCount, int NewCount, bool IsPartial, string Body);
 
     private static void ParseStarts(string header, out int oldStart, out int newStart)
     {
