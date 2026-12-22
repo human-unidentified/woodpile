@@ -38,7 +38,7 @@ public sealed class RewriteBackupRefTests
         repo.WriteFile("file.txt", "two\n");
         repo.Commit("Second");
 
-        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName);
+        await operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: true);
 
         Assert.Equal(originalHead, Head(repo));
         Assert.Equal("one\n", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));

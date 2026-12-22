@@ -7,6 +7,7 @@
 
 ### Fixed
 - The commit details no longer blink or jump when you select another commit. The parents show at once, and the old files and diff stay for up to 150 ms until the new ones arrive.
+- Restoring a backup no longer drops your uncommitted changes. The dialog has `Stash local changes first`, on by default, and the status bar names the stash. With a clean tree the dialog no longer warns about lost changes.
 - Cancel on the progress sheet no longer kills git while it writes files. Fetch and push stop at once. A commit, rebase, reset or stash finishes first, and the next steps do not start. Before, Cancel could leave `.git/index.lock` or a half-done rebase. Esc asks the same question.
 - Closing the window or a tab no longer kills git. Woodpile asks first. It stops fetch and push, and waits until a commit or rebase finishes, then closes. `Delete worktree` is off while its tab runs an operation.
 - The commit message box keeps its text after Woodpile closes. Each worktree has its own draft. Before, the text was lost.
