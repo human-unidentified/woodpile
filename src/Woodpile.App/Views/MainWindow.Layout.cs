@@ -427,6 +427,14 @@ public sealed partial class MainWindow
         else if (_currentLayout == "Bottom" && MainContentGrid.RowDefinitions.Count >= 3)
         {
             var rows = MainContentGrid.RowDefinitions;
+            // Changes covers these rows. Their minimum heights would push its Commit button out of a low window.
+            if (ChangesOverlay.IsVisible)
+            {
+                rows[0].MinHeight = 0;
+                rows[2].MinHeight = 0;
+                return;
+            }
+
             rows[0].MinHeight = LayoutLimits.HistoryMinHeight;
             var available = MainContentGrid.Bounds.Height;
             if (available <= 0)

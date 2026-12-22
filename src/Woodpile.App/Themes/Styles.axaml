@@ -844,6 +844,49 @@
         <Setter Property="BorderBrush" Value="{DynamicResource WpBorderBrush}" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
+    <!-- The Changes view. A low window gets the class compact from the code. -->
+    <Style Selector="Border.paneHeader.wrapped">
+        <Setter Property="Padding" Value="8,4" />
+    </Style>
+    <Style Selector="WrapPanel.diffActions">
+        <Setter Property="ItemSpacing" Value="{DynamicResource Space8}" />
+        <Setter Property="LineSpacing" Value="{DynamicResource Space4}" />
+    </Style>
+    <Style Selector="Border.paneHeader.wrapped WrapPanel.diffActions">
+        <Setter Property="ItemSpacing" Value="{DynamicResource Space4}" />
+    </Style>
+    <Style Selector="Grid.subHeader">
+        <Setter Property="Margin" Value="12,12,12,4" />
+    </Style>
+    <Style Selector="Border.commitTop">
+        <Setter Property="Padding" Value="12,12,12,0" />
+        <Setter Property="Background" Value="{DynamicResource WpPaneBrush}" />
+    </Style>
+    <Style Selector="Border.commitBottom">
+        <Setter Property="Padding" Value="12,8,12,12" />
+        <Setter Property="Background" Value="{DynamicResource WpPaneBrush}" />
+    </Style>
+    <Style Selector="StackPanel.commit">
+        <Setter Property="Spacing" Value="{DynamicResource Space8}" />
+    </Style>
+    <Style Selector="Grid.compact Border.paneHeader">
+        <Setter Property="MinHeight" Value="36" />
+    </Style>
+    <Style Selector="Grid.compact Grid.subHeader">
+        <Setter Property="Margin" Value="12,2" />
+    </Style>
+    <Style Selector="Grid.compact Border.commitTop">
+        <Setter Property="Padding" Value="12,4,12,0" />
+    </Style>
+    <Style Selector="Grid.compact Border.commitTop Button">
+        <Setter Property="Padding" Value="8,2" />
+    </Style>
+    <Style Selector="Grid.compact Border.commitBottom">
+        <Setter Property="Padding" Value="12,4,12,8" />
+    </Style>
+    <Style Selector="Grid.compact StackPanel.commit">
+        <Setter Property="Spacing" Value="{DynamicResource Space4}" />
+    </Style>
     <!-- A sidebar tree row. The padding equals the border and padding of Button.it.treeRow, so names line up. -->
     <Style Selector="Border.treeRow">
         <Setter Property="Background" Value="Transparent" />

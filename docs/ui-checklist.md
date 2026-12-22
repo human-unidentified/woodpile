@@ -14,6 +14,7 @@ For colors, sizes, roles and dialog rules, see [ui-guidelines.md](ui-guidelines.
 | A larger minimum size solves the problem on your screen. | Keep the minimum small. The window must fit a 1366 x 768 screen at 125 % and a 1080p screen at 175 %, with the task bar. |
 | One panel takes all the height and pushes the status bar out. | Cap the minimum height of a panel by the free space. Check it with the conflict banner and the command log open. |
 | A list cannot scroll to its last row. | Put the height limit on the list, not only on its grid row. An `Auto` row gives its child endless height, so the list thinks that all rows are visible. |
+| An overlay covers a grid, and the minimum heights of the hidden rows push the bottom of the overlay out of the window. | Remove those minimum heights while the overlay is open. Compare with the window edge, not with the size that the grid reports. |
 | Several small scroll areas are inside one scroll area. | Prefer one scroll bar for the whole panel. |
 | Text or a button covers its neighbor. | Give each item its own grid column. The text column is `*` with trimming, the others are `Auto`. |
 | A larger font breaks a fixed height. | Calculate heights from the `UiFont` tokens. Check font size 16. |
