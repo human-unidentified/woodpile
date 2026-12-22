@@ -47,16 +47,6 @@ internal static class FontSafety
         }
     }
 
-    public static FontSelection ResolveDiffSelection(FontSelection selection)
-    {
-        var normalized = selection.Normalize();
-        var family = FontFamilyFallback.Resolve(
-            normalized.Family,
-            DefaultDiffFontFamily,
-            name => CanLoadFamilyName(name, FontStyle.Normal, normalized.Weight, FontStretch.Normal));
-        return normalized with { Family = family };
-    }
-
     public static Typeface EnsureTypeface(Typeface? typeface, FontFamily fallback)
     {
         if (typeface is { } requested && CanLoad(requested))
