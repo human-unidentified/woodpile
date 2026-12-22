@@ -343,6 +343,8 @@ public sealed class ExternalToolOpsTests : IDisposable
     private sealed class FakeFiles : IFileSystem
     {
         public bool FileExists(string path) => Path.GetFileNameWithoutExtension(path) == "fake-tool";
+
+        public bool DirectoryExists(string path) => false;
     }
 
     private sealed class FakeEnvironment : IEnvironment

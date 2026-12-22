@@ -400,7 +400,7 @@ public sealed partial class MainWindow : Window
             GitLocation location;
             try
             {
-                location = await new GitLocator().LocateAsync(configuredPath);
+                location = await viewModel.CreateGitLocator().LocateAsync(configuredPath);
             }
             catch (Exception exception) when (exception is GitNotFoundException or ArgumentException)
             {
