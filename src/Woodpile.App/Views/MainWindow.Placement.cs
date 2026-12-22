@@ -23,7 +23,7 @@ public sealed partial class MainWindow
             Position = normalPosition;
             Width = width;
             Height = height;
-            _normalPosition = EnsureVisible(normalPosition, width, height);
+            _normalPosition = WindowPlacement.EnsureVisible(this, normalPosition, width, height);
             _normalSize = new Size(width, height);
             if (_normalPosition != Position)
             {
@@ -58,7 +58,7 @@ public sealed partial class MainWindow
     {
         if (_pendingPosition is { } saved)
         {
-            var target = EnsureVisible(saved, Width, Height);
+            var target = WindowPlacement.EnsureVisible(this, saved, Width, Height);
             _normalPosition = target;
             Position = target;
             _pendingPosition = null;
@@ -81,41 +81,6 @@ public sealed partial class MainWindow
         }
 
         _placementInitialized = true;
-    }
-
-    private PixelPoint EnsureVisible(PixelPoint position, double width, double height)
-    {
-        var screens = Screens;
-        if (screens.All.Count == 0)
-        {
-            return position;
-        }
-
-        var scaling = screens.ScreenFromPoint(position)?.Scaling ?? screens.Primary?.Scaling ?? 1.0;
-        var pixelWidth = Math.Max(1, (int)Math.Round(width * scaling));
-        var pixelHeight = Math.Max(1, (int)Math.Round(height * scaling));
-        var windowRight = position.X + pixelWidth;
-        var windowBottom = position.Y + pixelHeight;
-        foreach (var screen in screens.All)
-        {
-            var area = screen.WorkingArea;
-            var left = Math.Max(area.X, position.X);
-            var top = Math.Max(area.Y, position.Y);
-            var right = Math.Min(area.X + area.Width, windowRight);
-            var bottom = Math.Min(area.Y + area.Height, windowBottom);
-            if (right - left >= 120 && bottom - top >= 80)
-            {
-                return position;
-            }
-        }
-
-        var primary = screens.Primary ?? screens.All[0];
-        var primaryArea = primary.WorkingArea;
-        var primaryWidth = (int)Math.Round(width * primary.Scaling);
-        var primaryHeight = (int)Math.Round(height * primary.Scaling);
-        var centerX = primaryArea.X + Math.Max(0, (primaryArea.Width - primaryWidth) / 2);
-        var centerY = primaryArea.Y + Math.Max(0, (primaryArea.Height - primaryHeight) / 2);
-        return new PixelPoint(centerX, centerY);
     }
 
     private void SaveSessionState()
