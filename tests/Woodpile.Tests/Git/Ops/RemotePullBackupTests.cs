@@ -71,6 +71,33 @@ public sealed class RemotePullBackupTests
     [Theory]
     [InlineData(PullKind.PullAsync)]
     [InlineData(PullKind.PullWithOptionsAsync)]
+    public async Task PullRebase_FastForwardOnly_LeavesNoBackup(PullKind kind)
+    {
+        using var repo = new TempRepo();
+        using var other = new TempRepo();
+        var barePath = CreateBareRemote(repo);
+        try
+        {
+            SeedRemote(repo, other, barePath);
+            other.WriteFile("remote.txt", "remote");
+            other.Commit("Remote commit");
+            other.Run("push", "--quiet", "origin", "main");
+            var remoteSha = other.Run("rev-parse", "HEAD").StandardOutput.Trim();
+
+            await PullAsync(repo, kind);
+
+            Assert.Equal(remoteSha, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
+            Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+
+    [Theory]
+    [InlineData(PullKind.PullAsync)]
+    [InlineData(PullKind.PullWithOptionsAsync)]
     public async Task PullRebase_ConflictStopsRebase_KeepsBackup(PullKind kind)
     {
         using var repo = new TempRepo();
