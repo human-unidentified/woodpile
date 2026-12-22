@@ -1333,7 +1333,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 HasCustomGraphWidth = repository.HistoryGraphWidth > 0,
                 BranchesAsTree = BranchesAsTree,
                 FilesAsTree = FilesAsTree,
-                SidebarFolders = repository.SidebarFolders,
+                SidebarFolders = new() { Expanded = [.. repository.SidebarFolders.Expanded], Collapsed = [.. repository.SidebarFolders.Collapsed] },
             };
             tab.CommitSucceeded += message =>
             {
