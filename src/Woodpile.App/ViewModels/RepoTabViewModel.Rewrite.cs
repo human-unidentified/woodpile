@@ -137,6 +137,9 @@ public partial class RepoTabViewModel
         }
     }
 
+    public Task<IReadOnlyList<string>> ReadIgnoredCollisionsAsync(string backupRef, CancellationToken cancellationToken = default) =>
+        new IgnoredCollisionReader(Session.Runner).ReadAsync(RepoPath, backupRef, cancellationToken);
+
     public Task<bool> HasLocalChangesAsync() =>
         new RewriteOps(Session.Runner).HasLocalChangesAsync(RepoPath);
 
