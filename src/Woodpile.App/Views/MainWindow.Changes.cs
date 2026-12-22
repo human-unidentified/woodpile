@@ -657,13 +657,29 @@ public sealed partial class MainWindow
                 var label = characterOffsets.Length > 60 ? subject[..characterOffsets[60]] + "…" : subject;
                 var item = new MenuItem { Header = label.Replace("_", "__", StringComparison.Ordinal) };
                 ToolTip.SetTip(item, message);
-                item.Click += (_, _) =>
+                item.Click += async (_, _) => await RunUiAsync(async () =>
                 {
-                    if (ReferenceEquals(viewModel.ActiveTab, tab))
+                    if (!ReferenceEquals(viewModel.ActiveTab, tab))
                     {
-                        tab.CommitMessage = message;
+                        return;
                     }
-                };
+
+                    if (CommitMessageReplace.NeedsConfirmation(tab.CommitMessage, message))
+                    {
+                        var replace = await new ConfirmDialog(
+                            "Recent commit message",
+                            "Replace the current message?",
+                            "The text in the message box is replaced by the recent message.",
+                            "Replace",
+                            dangerous: false).ShowDialog<bool>(this);
+                        if (!replace || !ReferenceEquals(viewModel.ActiveTab, tab))
+                        {
+                            return;
+                        }
+                    }
+
+                    tab.CommitMessage = message;
+                }, "Recent commit message");
                 return item;
             }).ToList();
     }
