@@ -104,6 +104,14 @@ public sealed partial class MainWindow
             }
 
             var baseBranch = ResolveBaseBranchName(viewModel, tab, refs);
+            if (string.Equals(sourceBranch, baseBranch, StringComparison.Ordinal))
+            {
+                await new ErrorDialog(
+                    "Create pull request",
+                    $"\"{sourceBranch}\" is the base branch. Choose another branch for the pull request.").ShowDialog(this);
+                return;
+            }
+
             var url = RemoteOps.ToPullRequestUrl(webUrl, sourceBranch, baseBranch);
             await RunShellActionAsync("Create pull request", () => _platformShell.OpenUrl(url));
         }
