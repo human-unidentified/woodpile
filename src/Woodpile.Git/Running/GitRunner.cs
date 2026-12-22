@@ -64,6 +64,47 @@ public sealed class GitRunner
         return new GitResult(result.StandardOutput, result.StandardError, result.ExitCode);
     }
 
+    /// <summary>Writes the raw stdout bytes of a git command to <paramref name="destination"/>. The result has an empty output.</summary>
+    public async Task<GitResult> RunToStreamAsync(
+        string repoPath,
+        IReadOnlyList<string> arguments,
+        Stream destination,
+        GitOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        options ??= GitOptions.Default;
+        var fullArguments = BuildArguments(arguments);
+        var request = CreateRequest(repoPath, fullArguments, options);
+        var watch = Stopwatch.StartNew();
+
+        ProcessResult result;
+        try
+        {
+            result = await _processRunner.RunToStreamAsync(request, destination, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            watch.Stop();
+            _log?.Log(new CommandLogEntry(_executablePath, fullArguments, repoPath, watch.Elapsed, null, "Cancelled"));
+            throw;
+        }
+
+        _log?.Log(new CommandLogEntry(
+            _executablePath,
+            fullArguments,
+            repoPath,
+            result.Duration,
+            result.ExitCode,
+            result.ExitCode == 0 ? null : result.StandardError));
+
+        if (result.ExitCode != 0 && options.ThrowOnError)
+        {
+            throw new GitException(_executablePath, fullArguments, repoPath, result.ExitCode, result.StandardError);
+        }
+
+        return new GitResult(string.Empty, result.StandardError, result.ExitCode);
+    }
+
     public async IAsyncEnumerable<string> StreamAsync(
         string repoPath,
         IReadOnlyList<string> arguments,
