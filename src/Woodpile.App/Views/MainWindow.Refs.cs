@@ -246,7 +246,10 @@ public sealed partial class MainWindow
         AddAction("Checkout as local branch...", () => CheckoutRemoteBranchWithDialogAsync(tab, remoteBranchName));
         if (DataContext is MainWindowViewModel viewModel)
         {
-            AddAction("Pull into current...", () => ShowPullDialogAsync(viewModel, tab, remoteBranchName));
+            AddAction(
+                "Pull into current...",
+                () => ShowPullDialogAsync(viewModel, tab, remoteBranchName),
+                isEnabled: tab.BranchName != "detached HEAD");
         }
         AddAction(
             $"Merge into {currentBranch}...",
