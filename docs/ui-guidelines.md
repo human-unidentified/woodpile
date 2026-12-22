@@ -153,3 +153,4 @@ A top-level window is a window with its own entry on the task bar, such as `Brow
 3. Always check two sizes. The first is the normal size. The second is the minimum size: the smallest window and the smallest panel that the splitters allow. Use short and long text at both sizes.
 4. Nothing may be cut without an ellipsis or a visible scroll bar.
 5. Compare the screens with the rules above. Fix the differences before you open the pull request.
+6. Go through the last section of [ui-checklist.md](ui-checklist.md).
