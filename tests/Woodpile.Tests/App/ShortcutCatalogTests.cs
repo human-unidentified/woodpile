@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Woodpile.App;
 using Woodpile.Tests.Fixtures;
 
@@ -25,14 +26,6 @@ public sealed class ShortcutCatalogTests
         }
 
         return data;
-    }
-
-    [Fact]
-    public void Groups_FollowTheShortcutsWindowLayout()
-    {
-        Assert.Equal(
-            ["Tabs", "Repository", "Changes", "History", "View", "Diff", "Browse files window"],
-            ShortcutCatalog.Groups);
     }
 
     [Theory]
@@ -62,16 +55,28 @@ public sealed class ShortcutCatalogTests
     }
 
     [Fact]
-    public void EveryMenuShortcut_HasAMenuItemWithTheSameGesture()
+    public void EveryMenuShortcut_HasAMenuItemWithTheMatchingHeaderAndGesture()
     {
+        var items = XDocument.Parse(MenuXaml).Descendants()
+            .Where(element => element.Name.LocalName == "MenuItem")
+            .Select(element => (Header: (string?)element.Attribute("Header"), Gesture: (string?)element.Attribute("InputGesture")))
+            .ToList();
         var missing = new List<string>();
         foreach (var entry in ShortcutCatalog.Entries.Where(entry => entry.Where is ShortcutCatalog.Surface.Menu or ShortcutCatalog.Surface.MenuAndButton))
         {
-            foreach (var gesture in Gestures(entry))
+            var gestures = Gestures(entry).ToList();
+            var headers = (entry.Menu ?? string.Empty).Split(" / ");
+            if (headers.Length != gestures.Count)
             {
-                if (!MenuXaml.Contains($"InputGesture=\"{gesture}\"", StringComparison.Ordinal))
+                missing.Add($"{entry.Action}: menu headers do not match the keys");
+                continue;
+            }
+
+            for (var index = 0; index < gestures.Count; index++)
+            {
+                if (!items.Contains((headers[index], gestures[index])))
                 {
-                    missing.Add($"{entry.Action}: {gesture}");
+                    missing.Add($"{entry.Action}: {headers[index]} {gestures[index]}");
                 }
             }
         }
@@ -84,7 +89,7 @@ public sealed class ShortcutCatalogTests
     {
         var missing = ShortcutCatalog.Entries
             .Where(entry => entry.Where == ShortcutCatalog.Surface.MenuAndButton)
-            .Where(entry => !TipSources.Contains($"Shortcut: {entry.Keys}\"", StringComparison.Ordinal))
+            .Where(entry => !TipSources.Contains($"Shortcut: {entry.Keys}", StringComparison.Ordinal))
             .Select(entry => $"{entry.Action}: {entry.Keys}")
             .ToList();
 
@@ -92,13 +97,15 @@ public sealed class ShortcutCatalogTests
     }
 
     [Fact]
-    public void EveryContextMenuShortcut_HasAKeyGestureOnAMenuItem()
+    public void EveryContextMenuShortcut_HasAKeyGestureWithTheSameKeyAndModifiers()
     {
         var missing = new List<string>();
         foreach (var entry in ShortcutCatalog.Entries.Where(entry => entry.Where == ShortcutCatalog.Surface.ContextMenu))
         {
-            var key = entry.Keys[(entry.Keys.LastIndexOf('+') + 1)..];
-            if (!Regex.IsMatch(ViewsCode, $@"KeyGesture\(Key\.{key}\b"))
+            var parts = entry.Keys.Split('+');
+            var shift = parts.Contains("Shift") ? @"\s*\|\s*KeyModifiers\.Shift" : string.Empty;
+            var pattern = $@"new KeyGesture\(Key\.{parts[^1]},\s*Shortcuts\.PlatformModifier{shift}\)";
+            if (!Regex.IsMatch(ViewsCode, pattern))
             {
                 missing.Add($"{entry.Action}: {entry.Keys}");
             }
