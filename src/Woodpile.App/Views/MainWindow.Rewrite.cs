@@ -60,7 +60,7 @@ public sealed partial class MainWindow
 
     private async Task ShowRewriteUndoAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, string operation)
     {
-        if (!ReferenceEquals(viewModel.ActiveTab, tab))
+        if (_closeAfterOperations || !ReferenceEquals(viewModel.ActiveTab, tab))
         {
             return;
         }

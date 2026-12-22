@@ -80,7 +80,7 @@ public sealed partial class MainWindow
                 if (e.Key == Key.W && !hasShift && !hasAlt)
                 {
                     e.Handled = true;
-                    CloseActiveTab(viewModel);
+                    await CloseActiveTabAsync(viewModel);
                     return;
                 }
 

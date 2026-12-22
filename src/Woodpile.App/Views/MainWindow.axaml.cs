@@ -126,23 +126,7 @@ public sealed partial class MainWindow : Window
         BlameHost.OptimizeRequested += (_, _) => OnOptimizeRepositoryClick(this, new RoutedEventArgs());
         SizeChanged += (_, e) => UpdateHeightLimits(e.NewSize.Height);
         Opened += OnWindowOpened;
-        Closing += (_, _) =>
-        {
-            _settingsDialog?.Close();
-            _browserWindows?.CloseAll();
-            if (DataContext is MainWindowViewModel viewModel)
-            {
-                foreach (var tab in viewModel.Tabs)
-                {
-                    tab.Progress.Cancel();
-                }
-            }
-
-            if (!_skipSessionSaveOnClose)
-            {
-                SaveSessionState();
-            }
-        };
+        Closing += OnWindowClosing;
         SidebarScrollViewer.LayoutUpdated += (_, _) => TryRestoreSidebarScroll();
         SidebarScrollViewer.SizeChanged += (_, _) => UpdateSidebarLayout();
         SidebarContentGrid.LayoutUpdated += (_, _) => UpdateSidebarLayout();
@@ -571,11 +555,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnCloseTabClick(object? sender, RoutedEventArgs e)
+    private async void OnCloseTabClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: RepoTabViewModel tab } && DataContext is MainWindowViewModel viewModel)
         {
-            viewModel.CloseTab(tab);
+            await RunUiAsync(() => RequestCloseTabAsync(viewModel, tab), "Close tab");
         }
     }
 
@@ -595,11 +579,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnCloseTabMenuClick(object? sender, RoutedEventArgs e)
+    private async void OnCloseTabMenuClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel)
         {
-            CloseActiveTab(viewModel);
+            await RunUiAsync(() => CloseActiveTabAsync(viewModel), "Close tab");
         }
     }
 
@@ -629,19 +613,13 @@ public sealed partial class MainWindow : Window
         AddAction("Rename tab...", () => RenameTabAsync(viewModel, tab));
         AddAction("Copy path", () => CopyTextAsync(tab.RepoPath));
         AddAction(PlatformText.ShowInFolder, () => RunShellActionAsync(PlatformText.ShowInFolder, () => _platformShell.OpenFolder(tab.RepoPath)));
-        AddAction("Close", () =>
-        {
-            viewModel.CloseTab(tab);
-            return Task.CompletedTask;
-        });
-        AddAction("Close other tabs", () =>
+        AddAction("Close", () => RequestCloseTabAsync(viewModel, tab));
+        AddAction("Close other tabs", async () =>
         {
             foreach (var other in viewModel.Tabs.Where(candidate => !ReferenceEquals(candidate, tab)).ToList())
             {
-                viewModel.CloseTab(other);
+                await RequestCloseTabAsync(viewModel, other);
             }
-
-            return Task.CompletedTask;
         }, isEnabled: viewModel.Tabs.Count > 1);
         flyout.ShowAt(anchor, showAtPointer: true);
     }
@@ -659,14 +637,6 @@ public sealed partial class MainWindow : Window
         }
 
         viewModel.SetRepositoryDisplayName(tab.RepoPath, name);
-    }
-
-    private static void CloseActiveTab(MainWindowViewModel viewModel)
-    {
-        if (viewModel.ActiveTab is { } tab)
-        {
-            viewModel.CloseTab(tab);
-        }
     }
 
     private static void SwitchTab(MainWindowViewModel viewModel, int direction)

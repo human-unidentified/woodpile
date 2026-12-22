@@ -34,6 +34,65 @@ public sealed class ProgressStopTextTests
     }
 
     [Fact]
+    public void ForClose_OneNetworkTab_OffersStopAndClose()
+    {
+        var prompt = ProgressStopText.ForClose([("Fetching", "repo", ProgressKind.Network)], wholeWindow: true);
+
+        Assert.Equal("Close Woodpile", prompt.Title);
+        Assert.Equal("Fetching is running in repo. Stop it and close Woodpile?", prompt.Question);
+        Assert.Equal("Stop and close", prompt.ConfirmText);
+    }
+
+    [Fact]
+    public void ForClose_OneLocalTab_WaitsForGit()
+    {
+        var prompt = ProgressStopText.ForClose([("Committing", "repo", ProgressKind.Local)], wholeWindow: true);
+
+        Assert.Contains("is changing files in", prompt.Question);
+        Assert.Equal("Wait and close", prompt.ConfirmText);
+        Assert.Equal("Woodpile will wait until git finishes, then close Woodpile.", prompt.Detail);
+    }
+
+    [Fact]
+    public void ForClose_SeveralTabs_CountsTabs()
+    {
+        var running = new List<(string Operation, string Tab, ProgressKind Kind)>
+        {
+            ("Fetching", "a", ProgressKind.Network),
+            ("Committing", "b", ProgressKind.Local),
+            ("Pushing", "c", ProgressKind.Network),
+        };
+
+        var prompt = ProgressStopText.ForClose(running, wholeWindow: true);
+
+        Assert.Equal("Git operations are running in 3 tabs.", prompt.Question);
+        Assert.Equal("Wait and close", prompt.ConfirmText);
+    }
+
+    [Fact]
+    public void ForClose_SeveralNetworkTabs_StopsThem()
+    {
+        var running = new List<(string Operation, string Tab, ProgressKind Kind)>
+        {
+            ("Fetching", "a", ProgressKind.Network),
+            ("Pushing", "b", ProgressKind.Network),
+        };
+
+        var prompt = ProgressStopText.ForClose(running, wholeWindow: true);
+
+        Assert.Equal("Stop and close", prompt.ConfirmText);
+    }
+
+    [Fact]
+    public void ForClose_Tab_UsesTabWording()
+    {
+        var prompt = ProgressStopText.ForClose([("Committing", "repo", ProgressKind.Local)], wholeWindow: false);
+
+        Assert.Equal("Close tab", prompt.Title);
+        Assert.Equal("Wait and close tab", prompt.ConfirmText);
+    }
+
+    [Fact]
     public void ForStop_Rewrite_MentionsAbortAndBackup()
     {
         var prompt = ProgressStopText.ForStop(ProgressKind.Rewrite, "Rebase", hasStep: false);

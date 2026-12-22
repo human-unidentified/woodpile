@@ -23,9 +23,15 @@ public sealed partial class MainWindow
 
         e.Handled = true;
         var flyout = new MenuFlyout();
-        void AddAction(string header, Func<Task> action)
+        void AddAction(string header, Func<Task> action, bool isEnabled = true, string? disabledTip = null)
         {
-            var menuItem = new MenuItem { Header = header };
+            var menuItem = new MenuItem { Header = header, IsEnabled = isEnabled };
+            if (!isEnabled && disabledTip is not null)
+            {
+                ToolTip.SetTip(menuItem, disabledTip);
+                ToolTip.SetShowOnDisabled(menuItem, true);
+            }
+
             menuItem.Click += async (_, _) => await RunUiAsync(action, header);
             flyout.Items.Add(menuItem);
         }
@@ -75,7 +81,11 @@ public sealed partial class MainWindow
 
         if (!item.IsMain && !item.IsPrunable)
         {
-            AddAction("Delete worktree...", () => DeleteWorktreeWithDialogAsync(viewModel, tab, item));
+            AddAction(
+                "Delete worktree...",
+                () => DeleteWorktreeWithDialogAsync(viewModel, tab, item),
+                isEnabled: !viewModel.HasRunningOperationForPath(item.Path),
+                disabledTip: DisabledActionRules.WorktreeTabBusyHint);
         }
 
         flyout.ShowAt(button, showAtPointer: true);
@@ -237,6 +247,11 @@ public sealed partial class MainWindow
             {
                 (Application.Current as App)?.LogCritical("Remove worktree: list worktrees", exception);
                 mainPath = sourceTab.RepoPath;
+            }
+
+            if (viewModel.HasRunningOperationForPath(item.Path))
+            {
+                return DisabledActionRules.WorktreeTabBusyHint + ".";
             }
 
             sourceTab.StopWorktreeMonitor(item.Path);
