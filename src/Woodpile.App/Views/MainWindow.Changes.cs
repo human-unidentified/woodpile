@@ -692,7 +692,7 @@ public sealed partial class MainWindow
             {
                 var push = viewModel.PushAfterCommit && tab.HasUpstream;
                 var error = await RunProgressCommandAsync(tab, "Committing", (output, token) => tab.CommitAsync(output, token));
-                if (push && string.IsNullOrEmpty(error))
+                if (push && string.IsNullOrEmpty(error) && !tab.Progress.StopRequested)
                 {
                     await PushAfterCommitAsync(viewModel, tab);
                 }
@@ -720,7 +720,7 @@ public sealed partial class MainWindow
             ResolveRemoteBranch(upstream, remote, tab.BranchName),
             viewModel.PushTrack,
             viewModel.PushAllTags);
-        await RunProgressCommandAsync(tab, "Pushing", (output, token) => tab.PushAsync(options, output, token));
+        await RunProgressCommandAsync(tab, "Pushing", (output, token) => tab.PushAsync(options, output, token), kind: ProgressKind.Network);
     }
 
     private void OnCommitMessageKeyDown(object? sender, KeyEventArgs e)

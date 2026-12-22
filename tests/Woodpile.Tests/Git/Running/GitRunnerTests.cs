@@ -94,7 +94,11 @@ public sealed class GitRunnerTests : IDisposable
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            _runner.RunAsync(_tempDirectory, ["-c", "alias.waittest=!sleep 10", "waittest"], cancellationToken: cts.Token));
+            _runner.RunAsync(
+                _tempDirectory,
+                ["-c", "alias.waittest=!sleep 10", "waittest"],
+                new GitOptions { KillOnCancel = true },
+                cancellationToken: cts.Token));
     }
 
     [Fact]
@@ -182,6 +186,32 @@ public sealed class GitRunnerTests : IDisposable
         });
 
         Assert.NotEqual(0, exception.ExitCode);
+    }
+
+    [Fact]
+    public async Task RunAsync_DefaultOptions_CancelAfterStart_RunsToEnd()
+    {
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+
+        var result = await _runner.RunAsync(
+            _tempDirectory,
+            ["-c", "alias.slow=!sleep 2; exit 0", "slow"],
+            GitOptions.Default,
+            cancellationToken: cancellation.Token);
+
+        Assert.Equal(0, result.ExitCode);
+    }
+
+    [Fact]
+    public async Task RunAsync_BackgroundRead_CancelAfterStart_Throws()
+    {
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _runner.RunAsync(
+            _tempDirectory,
+            ["-c", "alias.slow=!sleep 2; exit 0", "slow"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellation.Token));
     }
 
     public void Dispose()

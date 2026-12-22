@@ -274,7 +274,7 @@ public sealed partial class MainWindow
             {
                 try
                 {
-                    await remaining.RefreshInfoAsync(token);
+                    await remaining.RefreshInfoAsync(CancellationToken.None);
                     remaining.CancelHistoryLoad();
                     App.FireAndForget(remaining.LoadHistoryAsync(), "Load history");
                 }
@@ -532,7 +532,7 @@ public sealed partial class MainWindow
             Optional: true));
 
         progress.ShowOutput = viewModel.ShowFullOutput;
-        progress.Begin("Creating worktree", request.BranchName);
+        progress.Begin("Creating worktree", request.BranchName, ProgressKind.Local);
         var token = progress.Cancellation.Token;
         var warnings = new List<string>();
         string? error = null;

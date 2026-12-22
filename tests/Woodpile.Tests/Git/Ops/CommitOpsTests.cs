@@ -64,6 +64,50 @@ public sealed class CommitOpsTests
     }
 
     [Fact]
+    public async Task CommitAsync_CancelWhileHookRuns_FinishesCommit()
+    {
+        using var repo = new TempRepo();
+        InstallPreCommitHook(repo, "#!/bin/sh\nsleep 2\n");
+        repo.WriteFile("file.txt", "content");
+        repo.Run("add", "file.txt");
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+
+        await new CommitOps(repo.Runner).CommitAsync(repo.RepoPath, "Slow commit", cancellationToken: cancellation.Token);
+
+        Assert.Equal("Slow commit", repo.Run("log", "-1", "--format=%s").StandardOutput.Trim());
+        Assert.False(File.Exists(Path.Combine(repo.RepoPath, ".git", "index.lock")));
+    }
+
+    [Fact]
+    public async Task CommitAsync_CancelledBeforeStart_DoesNotCommit()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base");
+        var head = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        repo.WriteFile("file.txt", "changed");
+        repo.Run("add", "file.txt");
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => new CommitOps(repo.Runner).CommitAsync(repo.RepoPath, "Never", cancellationToken: cancellation.Token));
+
+        Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
+    }
+
+    private static void InstallPreCommitHook(TempRepo repo, string body)
+    {
+        var hook = Path.Combine(repo.RepoPath, ".git", "hooks", "pre-commit");
+        Directory.CreateDirectory(Path.GetDirectoryName(hook)!);
+        File.WriteAllText(hook, body);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
     public async Task ReadIdentity_ReturnsConfiguredNameAndEmail()
     {
         using var repo = new TempRepo();

@@ -111,6 +111,7 @@ public sealed class TagOps
         await _runner.RunAsync(
             repoPath,
             ["push", remote, "refs/tags/" + tagName],
+            new GitOptions { KillOnCancel = true },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
@@ -130,6 +131,7 @@ public sealed class TagOps
         await _runner.RunAsync(
             repoPath,
             ["push", remote, "--delete", "refs/tags/" + tagName],
+            new GitOptions { KillOnCancel = true },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }

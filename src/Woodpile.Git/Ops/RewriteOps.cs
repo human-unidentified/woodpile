@@ -169,14 +169,15 @@ public sealed class RewriteOps
             var headSha = await ReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false);
             if (action == "reword" && string.Equals(headSha, sha, StringComparison.OrdinalIgnoreCase))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 await _runner.RunAsync(
                     repoPath,
                     ["commit", "--amend", "--only", "-F", "-"],
                     new GitOptions { StandardInput = editorMessage },
-                    cancellationToken: cancellationToken,
+                    cancellationToken: CancellationToken.None,
                     onOutput: onOutput).ConfigureAwait(false);
                 keepBackup = true;
-                return new RewriteOperationResult(backup, await ReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false), false);
+                return new RewriteOperationResult(backup, await ReadHeadShaAsync(repoPath, CancellationToken.None).ConfigureAwait(false), false);
             }
 
             var isRoot = await IsRootCommitAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
@@ -211,22 +212,23 @@ public sealed class RewriteOps
                     arguments.Add($"{sha}^");
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
                 rebaseStarted = true;
                 var result = await _runner.RunAsync(
                     repoPath,
                     arguments,
                     new GitOptions { ThrowOnError = false, AdditionalEnvironment = environment },
-                    cancellationToken: cancellationToken,
+                    cancellationToken: CancellationToken.None,
                     onOutput: onOutput).ConfigureAwait(false);
                 if (result.ExitCode != 0)
                 {
-                    var state = await new Parsing.StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+                    var state = await new Parsing.StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken: CancellationToken.None).ConfigureAwait(false);
                     if (result.ExitCode == 1 && state == RepoState.Rebasing)
                     {
                         keepBackup = true;
                         return new RewriteOperationResult(
                             backup,
-                            await ReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false),
+                            await ReadHeadShaAsync(repoPath, CancellationToken.None).ConfigureAwait(false),
                             true);
                     }
 
@@ -236,7 +238,7 @@ public sealed class RewriteOps
                 keepBackup = true;
                 return new RewriteOperationResult(
                     backup,
-                    await ReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false),
+                    await ReadHeadShaAsync(repoPath, CancellationToken.None).ConfigureAwait(false),
                     false)
                 {
                     AutostashConflictMessage = ReadAutostashConflictMessage(result),

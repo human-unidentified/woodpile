@@ -55,7 +55,7 @@ internal static class ShortcutCatalog
         new(View, "Ctrl+Shift+G", "Show Changes", Surface.MenuAndButton, "_Changes"),
         new(View, "Ctrl+Shift+H", "Show History", Surface.MenuAndButton, "_History"),
         new(View, "F5", "Refresh repository", Surface.Menu, "_Refresh"),
-        new(View, "Esc", "Clear search, close blame or details, or dismiss overlay", Surface.Local),
+        new(View, "Esc", "Clear search, close blame or details, dismiss overlay, or ask to stop a running git command", Surface.Local),
 
         new(Diff, "Ctrl+A", "Select all lines or text", Surface.Local),
         new(Diff, "Ctrl+C", "Copy the selection", Surface.Local),

@@ -12,6 +12,8 @@ public sealed class ProcessRunner
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        var token = request.KillOnCancel ? cancellationToken : CancellationToken.None;
         using var process = new Process { StartInfo = CreateStartInfo(request) };
         var watch = Stopwatch.StartNew();
 
@@ -21,18 +23,18 @@ public sealed class ProcessRunner
         }
 
         TryApplyPriority(process, request.PriorityClass);
-        using var cancellationRegistration = cancellationToken.Register(() => process.TryKill());
+        using var cancellationRegistration = token.Register(() => process.TryKill());
 
         var stdoutTask = onOutput is null
-            ? process.StandardOutput.ReadToEndAsync(cancellationToken)
-            : ReadWithOutputAsync(process.StandardOutput, onOutput, cancellationToken);
+            ? process.StandardOutput.ReadToEndAsync(token)
+            : ReadWithOutputAsync(process.StandardOutput, onOutput, token);
         var stderrTask = onOutput is null
-            ? process.StandardError.ReadToEndAsync(cancellationToken)
-            : ReadWithOutputAsync(process.StandardError, onOutput, cancellationToken);
+            ? process.StandardError.ReadToEndAsync(token)
+            : ReadWithOutputAsync(process.StandardError, onOutput, token);
 
-        await WriteStandardInputAsync(process, request.StandardInput, cancellationToken).ConfigureAwait(false);
+        await WriteStandardInputAsync(process, request.StandardInput, token).ConfigureAwait(false);
 
-        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        await process.WaitForExitAsync(token).ConfigureAwait(false);
         var stdout = await stdoutTask.ConfigureAwait(false);
         var stderr = await stderrTask.ConfigureAwait(false);
         watch.Stop();

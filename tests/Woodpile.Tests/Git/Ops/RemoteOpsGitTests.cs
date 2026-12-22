@@ -9,6 +9,31 @@ namespace Woodpile.Tests.Git.Ops;
 public sealed class RemoteOpsGitTests
 {
     [Fact]
+    public async Task FetchAsync_CancelWhileRunning_KillsGit()
+    {
+        using var repo = new TempRepo();
+        var barePath = CreateBareRemote(repo);
+        try
+        {
+            repo.WriteFile("file.txt", "base");
+            repo.Commit("Base commit");
+            repo.Run("remote", "add", "origin", barePath);
+            repo.Run("config", "remote.origin.uploadpack", "sleep 5; git-upload-pack");
+            using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => new RemoteOps(repo.Runner).FetchAsync(repo.RepoPath, cancellationToken: cancellation.Token));
+
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(4));
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+
+    [Fact]
     public async Task FastForwardAsync_UpdatesNonCurrentBranchWithoutCheckout()
     {
         using var repo = new TempRepo();

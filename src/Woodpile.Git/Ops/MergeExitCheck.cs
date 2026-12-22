@@ -8,6 +8,7 @@ internal static class MergeExitCheck
 {
     // Git exits with 1 both for a merge that stopped on conflicts and for one it refused to start.
     // Only a repository state of Merging or Rebasing proves that the operation really started.
+    // Callers pass CancellationToken.None. The check runs after a git write and must not lose its result.
     public static async Task ThrowUnlessStartedAsync(
         GitRunner runner,
         string repoPath,

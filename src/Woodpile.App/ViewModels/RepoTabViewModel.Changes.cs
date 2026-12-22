@@ -512,7 +512,7 @@ public partial class RepoTabViewModel
         await RunMutatingAsync(async token =>
         {
             await action(token);
-            await RefreshInfoAsync(token);
+            await RefreshInfoAsync(CancellationToken.None);
         }, cancellationToken);
         return null;
     }

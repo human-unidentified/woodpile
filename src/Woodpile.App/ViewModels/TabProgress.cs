@@ -17,9 +17,11 @@ public sealed partial class TabProgress : ObservableObject
     private bool _logDirty;
     private bool _pendingCr;
     private int _lastElapsedSeconds = -1;
+    private TaskCompletionSource _idle = new();
 
     public TabProgress()
     {
+        _idle.SetResult();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         _timer.Tick += (_, _) => OnTimerTick();
     }
@@ -60,7 +62,19 @@ public sealed partial class TabProgress : ObservableObject
     [ObservableProperty]
     private string _stepText = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CancelToolTip))]
+    private bool _isStopping;
+
     public CancellationTokenSource Cancellation { get; private set; } = new();
+
+    public ProgressKind Kind { get; private set; }
+
+    public bool StopRequested { get; private set; }
+
+    public bool IsQueued { get; set; }
+
+    public string? CancelToolTip => IsStopping ? ProgressStopText.WaitingHint : null;
 
     public bool HasStep => StepCount > 0 && !string.IsNullOrEmpty(StepText);
 
@@ -97,11 +111,11 @@ public sealed partial class TabProgress : ObservableObject
         OnPropertyChanged(nameof(ShowLog));
     }
 
-    public void Begin(string title, string detail)
+    public void Begin(string title, string detail, ProgressKind kind = ProgressKind.Local)
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Dispatcher.UIThread.Post(() => Begin(title, detail));
+            Dispatcher.UIThread.Post(() => Begin(title, detail, kind));
             return;
         }
 
@@ -119,6 +133,11 @@ public sealed partial class TabProgress : ObservableObject
         StepIndex = 0;
         StepCount = 0;
         StepText = string.Empty;
+        Kind = kind;
+        StopRequested = false;
+        IsStopping = false;
+        IsQueued = false;
+        _idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         IsRunning = true;
         IsVisible = true;
         Cancellation.Dispose();
@@ -203,6 +222,7 @@ public sealed partial class TabProgress : ObservableObject
         _timer.Stop();
         Elapsed = FormatElapsed(_stopwatch.Elapsed);
         IsRunning = false;
+        IsStopping = false;
         Succeeded = string.IsNullOrEmpty(error);
         Error = Succeeded ? null : error;
         if (!Succeeded)
@@ -212,6 +232,7 @@ public sealed partial class TabProgress : ObservableObject
 
         Append(Succeeded ? "\nCompleted successfully.\n" : $"\n{error}\n");
         FlushLog();
+        _idle.TrySetResult();
     }
 
     public void Dismiss()
@@ -226,7 +247,9 @@ public sealed partial class TabProgress : ObservableObject
         _stopwatch.Stop();
         FlushLog();
         IsRunning = false;
+        IsStopping = false;
         IsVisible = false;
+        _idle.TrySetResult();
     }
 
     public void SetStep(int stepIndex, int stepCount, string stepText)
@@ -238,6 +261,20 @@ public sealed partial class TabProgress : ObservableObject
     }
 
     public void Cancel() => Cancellation.Cancel();
+
+    public void RequestStop()
+    {
+        if (!IsRunning || StopRequested)
+        {
+            return;
+        }
+
+        StopRequested = true;
+        IsStopping = true;
+        Cancellation.Cancel();
+    }
+
+    public Task WhenIdleAsync() => _idle.Task;
 
     private void OnTimerTick()
     {
