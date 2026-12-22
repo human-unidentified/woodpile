@@ -19,6 +19,44 @@ public sealed class DiffTextSelectionTests
         Assert.Equal(expected, DiffTextSelection.ColumnAt(x, left, width, length));
     }
 
+    [Theory]
+    [InlineData("abcd", 100.0, 0)]
+    [InlineData("abcd", 103.0, 0)]
+    [InlineData("abcd", 105.0, 1)]
+    [InlineData("abcd", 132.0, 4)]
+    [InlineData("abcd", 500.0, 4)]
+    [InlineData("abcd", 50.0, 0)]
+    [InlineData("", 120.0, 0)]
+    public void IndexAt_mapsThePointerToTheNearestCharacterEdge(string text, double x, int expected)
+    {
+        Assert.Equal(expected, DiffTextSelection.IndexAt(text, x, 100.0, 8.0));
+    }
+
+    [Theory]
+    [InlineData(16.0, 0)]
+    [InlineData(26.0, 1)]
+    [InlineData(37.0, 2)]
+    public void IndexAt_countsATabAsFourColumns(double x, int expected)
+    {
+        Assert.Equal(expected, DiffTextSelection.IndexAt("\tab", x, 0.0, 8.0));
+    }
+
+    [Fact]
+    public void IndexAt_neverReturnsTheMiddleOfASurrogatePair()
+    {
+        Assert.Equal(1, DiffTextSelection.IndexAt("a\U0001F600b", 16.0, 0.0, 8.0));
+    }
+
+    [Theory]
+    [InlineData(0.0, 0)]
+    [InlineData(499.0, 0)]
+    [InlineData(500.0, 1)]
+    [InlineData(999.0, 1)]
+    public void SideAt_splitsTheViewInTwoHalves(double x, int expected)
+    {
+        Assert.Equal(expected, DiffTextSelection.SideAt(x, 1001.0));
+    }
+
     [Fact]
     public void CharAt_returnsTheCharacterUnderThePointer()
     {
@@ -76,6 +114,20 @@ public sealed class DiffTextSelectionTests
         selection.SelectAll(1, sideRows.Length);
 
         Assert.Equal("one\nthree", selection.BuildText(sideRows.Length, row => sideRows[row]));
+    }
+
+    [Theory]
+    [InlineData(0, "l0\nl1")]
+    [InlineData(1, "r0\nr2")]
+    public void BuildText_readsOnlyTheSideWhereTheDragStarted(int side, string expected)
+    {
+        string?[] left = ["l0", "l1", null];
+        string?[] right = ["r0", null, "r2"];
+        var selection = new DiffTextSelection();
+        selection.Begin(side, new DiffTextPosition(0, 0));
+        selection.Extend(new DiffTextPosition(2, 2));
+
+        Assert.Equal(expected, selection.BuildText(3, row => (selection.Side == 0 ? left : right)[row]));
     }
 
     [Fact]

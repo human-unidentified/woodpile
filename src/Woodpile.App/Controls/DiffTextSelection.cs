@@ -211,6 +211,12 @@ internal sealed class DiffTextSelection
         return Math.Clamp((int)Math.Round((x - textLeft) / charWidth), 0, length);
     }
 
+    /// <summary>The source index at the nearest character edge for a pointer x.</summary>
+    public static int IndexAt(string text, double x, double textLeft, double charWidth) =>
+        ColumnToIndex(text, ColumnAt(x, textLeft, charWidth, DisplayColumn(text, text.Length)));
+
+    public static int SideAt(double x, double width) => x >= Math.Floor(width / 2.0) ? 1 : 0;
+
     public static int CharAt(double x, double textLeft, double charWidth, int length)
     {
         if (charWidth <= 0 || length == 0)
