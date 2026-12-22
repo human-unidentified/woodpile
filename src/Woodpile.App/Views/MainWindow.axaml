@@ -1461,31 +1461,113 @@
                     <Grid Grid.Column="2" RowDefinitions="Auto,*">
                         <StackPanel Grid.Row="0">
                             <Border Classes="operation"
+                                    Classes.ok="{Binding ActiveTab.AllConflictsResolved}"
                                     IsVisible="{Binding ActiveTab.HasOperationBanner}">
                                 <StackPanel Spacing="{StaticResource Space8}">
-                                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
-                                        <TextBlock Text="{Binding ActiveTab.OperationBannerText}"
-                                                   Classes="caption"
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
+                                        <Border Classes="warnDot"
+                                                VerticalAlignment="Center"
+                                                IsVisible="{Binding !ActiveTab.AllConflictsResolved}">
+                                            <TextBlock Text="!" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <Border Classes="okDot"
+                                                VerticalAlignment="Center"
+                                                IsVisible="{Binding ActiveTab.AllConflictsResolved}">
+                                            <controls:StrokeIcon Data="{StaticResource IconCheck}"
+                                                                 Size="12"
+                                                                 HorizontalAlignment="Center"
+                                                                 VerticalAlignment="Center"
+                                                                 Foreground="{DynamicResource WpOkBgBrush}" />
+                                        </Border>
+                                        <TextBlock Grid.Column="1"
+                                                   Classes="title"
                                                    VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource WpTextBrush}" />
-                                        <Button Grid.Column="1" Classes="mini banner" Content="{Binding ActiveTab.AbortOperationText}" Click="OnOperationAbortClick" VerticalAlignment="Center" ToolTip.Tip="{Binding ActiveTab.AbortOperationTooltip}" />
-                                        <Button Grid.Column="2" Classes="mini banner" Content="Skip" Click="OnOperationSkipClick" IsVisible="{Binding ActiveTab.CanSkipOperation}" VerticalAlignment="Center" ToolTip.Tip="{Binding ActiveTab.SkipOperationTooltip}" />
-                                        <Button Grid.Column="3" Classes="mini banner primary" Content="Continue" Click="OnOperationContinueClick" IsEnabled="{Binding ActiveTab.CanContinueOperation}" VerticalAlignment="Center" />
+                                                   TextTrimming="CharacterEllipsis"
+                                                   AutomationProperties.Name="{Binding ActiveTab.OperationTitleText}">
+                                            <Run Text="{Binding ActiveTab.OperationVerb}" />
+                                            <Run Text=" " />
+                                            <Run Classes="mono" Text="{Binding ActiveTab.OperationSubject}" />
+                                            <Run Text=" " />
+                                            <Run Text="{Binding ActiveTab.OperationConnector}" />
+                                            <Run Text=" " />
+                                            <Run Classes="mono" Text="{Binding ActiveTab.OperationTarget}" />
+                                            <Run Text=" &#183; " />
+                                            <Run Classes.warn="{Binding !ActiveTab.AllConflictsResolved}"
+                                                 Classes.ok="{Binding ActiveTab.AllConflictsResolved}"
+                                                 Text="{Binding ActiveTab.OperationCountText}" />
+                                        </TextBlock>
+                                        <Button Grid.Column="2" Classes="outline" Content="{Binding ActiveTab.AbortOperationText}" Click="OnOperationAbortClick" VerticalAlignment="Center" ToolTip.Tip="{Binding ActiveTab.AbortOperationTooltip}" />
+                                        <Button Grid.Column="3" Classes="outline" Content="{Binding ActiveTab.SkipOperationText}" Click="OnOperationSkipClick" IsVisible="{Binding ActiveTab.CanSkipOperation}" VerticalAlignment="Center" ToolTip.Tip="{Binding ActiveTab.SkipOperationTooltip}" />
+                                        <Button Grid.Column="4" Classes="primary" Content="{Binding ActiveTab.ContinueOperationText}" Click="OnOperationContinueClick" IsEnabled="{Binding ActiveTab.CanContinueOperation}" VerticalAlignment="Center" ToolTip.Tip="{Binding ActiveTab.ContinueOperationTooltip}" ToolTip.ShowOnDisabled="True" />
                                     </Grid>
                                     <ListBox Classes="plain"
                                              ItemsSource="{Binding ActiveTab.ConflictFiles}"
-                                             IsVisible="{Binding ActiveTab.HasConflicts}"
-                                             MaxHeight="110"
+                                             IsVisible="{Binding ActiveTab.HasConflictRows}"
+                                             MaxHeight="140"
                                              ScrollViewer.AllowAutoHide="False">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="vm:ConflictFileItem">
-                                                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space8}" Margin="0,2">
-                                                    <TextBlock Text="{Binding Path}" Classes="caption" VerticalAlignment="Center" Foreground="{DynamicResource WpTextBrush}" TextTrimming="CharacterEllipsis" />
-                                                    <Button Grid.Column="1" Classes="mini banner" Content="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenInEditorLabel}" Click="OnConflictOpenEditorClick" VerticalAlignment="Center" ToolTip.Tip="Open the conflicted file in the configured editor" />
-                                                    <Button Grid.Column="2" Classes="mini banner" Content="Merge tool" Click="OnConflictMergeToolClick" VerticalAlignment="Center" ToolTip.Tip="Resolve the file in the external merge tool from Settings" />
-                                                    <Button Grid.Column="3" Classes="mini banner" Content="Ours" Click="OnConflictOursClick" VerticalAlignment="Center" ToolTip.Tip="Keep our version of the file" />
-                                                    <Button Grid.Column="4" Classes="mini banner" Content="Theirs" Click="OnConflictTheirsClick" VerticalAlignment="Center" ToolTip.Tip="Keep their version of the file" />
-                                                    <Button Grid.Column="5" Classes="mini banner" Content="Resolve" Click="OnConflictResolveClick" VerticalAlignment="Center" ToolTip.Tip="Mark the conflict as resolved" />
+                                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}" Margin="0,2">
+                                                    <controls:StrokeIcon Data="{StaticResource IconWarning}"
+                                                                         Size="14"
+                                                                         VerticalAlignment="Center"
+                                                                         IsVisible="{Binding IsOpen}"
+                                                                         Foreground="{DynamicResource WpWarnBrush}" />
+                                                    <controls:StrokeIcon Data="{StaticResource IconCheck}"
+                                                                         Size="14"
+                                                                         VerticalAlignment="Center"
+                                                                         IsVisible="{Binding IsResolved}"
+                                                                         Foreground="{DynamicResource WpOkBrush}" />
+                                                    <TextBlock Grid.Column="1"
+                                                               Classes="mono"
+                                                               Classes.resolved="{Binding IsResolved}"
+                                                               VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource WpTextBrush}">
+                                                        <Run Classes="muted" Text="{Binding Directory}" /><Run Text="{Binding FileName}" />
+                                                    </TextBlock>
+                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource Space4}" IsVisible="{Binding IsOpen}">
+                                                        <Button Classes="mini flat" Content="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenInEditorLabel}" Click="OnConflictOpenEditorClick" VerticalAlignment="Center" ToolTip.Tip="Open the conflicted file in the configured editor" />
+                                                        <Button Classes="mini flat" Content="Merge tool" Click="OnConflictMergeToolClick" VerticalAlignment="Center" ToolTip.Tip="Resolve the file in the external merge tool from Settings" />
+                                                        <Button Classes="mini flat" VerticalAlignment="Center" ToolTip.Tip="Keep one version of the file">
+                                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}">
+                                                                <TextBlock Text="Take" VerticalAlignment="Center" />
+                                                                <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
+                                                                                     Size="10"
+                                                                                     VerticalAlignment="Center" />
+                                                            </StackPanel>
+                                                            <Button.Flyout>
+                                                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                                    <MenuItem Click="OnConflictOursClick" ToolTip.Tip="Keep our version of the file">
+                                                                        <MenuItem.Header>
+                                                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                                                                <TextBlock Text="Ours" />
+                                                                                <TextBlock Classes="mono muted" Text="{Binding OursLabel}" />
+                                                                            </StackPanel>
+                                                                        </MenuItem.Header>
+                                                                    </MenuItem>
+                                                                    <MenuItem Click="OnConflictTheirsClick" ToolTip.Tip="Keep their version of the file">
+                                                                        <MenuItem.Header>
+                                                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                                                                                <TextBlock Text="Theirs" />
+                                                                                <TextBlock Classes="mono muted" Text="{Binding TheirsLabel}" />
+                                                                            </StackPanel>
+                                                                        </MenuItem.Header>
+                                                                    </MenuItem>
+                                                                </MenuFlyout>
+                                                            </Button.Flyout>
+                                                        </Button>
+                                                        <Button Classes="mini flat" VerticalAlignment="Center" Click="OnConflictResolveClick" ToolTip.Tip="Mark the conflict as resolved">
+                                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}">
+                                                                <controls:StrokeIcon Data="{StaticResource IconCheck}" Size="12" VerticalAlignment="Center" />
+                                                                <TextBlock Text="Mark resolved" VerticalAlignment="Center" />
+                                                            </StackPanel>
+                                                        </Button>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource Space8}" IsVisible="{Binding IsResolved}">
+                                                        <TextBlock Classes="caption muted" Text="resolved" VerticalAlignment="Center" />
+                                                        <Button Classes="mini flat" Content="Undo" Click="OnConflictUndoClick" VerticalAlignment="Center" ToolTip.Tip="Mark the file as a conflict again. The file content stays as it is." />
+                                                    </StackPanel>
                                                 </Grid>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>

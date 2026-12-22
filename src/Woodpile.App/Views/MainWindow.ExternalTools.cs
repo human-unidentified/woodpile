@@ -94,7 +94,7 @@ public sealed partial class MainWindow
         viewModel.StatusMessage = result switch
         {
             { ExitCode: not 0 } => $"The merge tool closed with exit code {result.ExitCode}. {item.Path} is not marked resolved.",
-            { HasConflictMarkers: true } => $"{item.Path} still has conflict markers. Press Resolve when it is ready.",
+            { HasConflictMarkers: true } => $"{item.Path} still has conflict markers. Press Mark resolved when it is ready.",
             _ => $"The merge tool made no change to {item.Path}.",
         };
         await tab.RefreshStatusAsync();

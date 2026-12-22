@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Woodpile.Git.Model;
 
 namespace Woodpile.App.ViewModels;
 
@@ -17,6 +18,12 @@ public partial class RepoTabViewModel
     private bool _hasConflicts;
 
     [ObservableProperty]
+    private bool _hasConflictRows;
+
+    [ObservableProperty]
+    private bool _allConflictsResolved;
+
+    [ObservableProperty]
     private bool _canContinueOperation;
 
     [ObservableProperty]
@@ -24,19 +31,107 @@ public partial class RepoTabViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SkipOperationTooltip))]
+    [NotifyPropertyChangedFor(nameof(SkipOperationNoun))]
+    [NotifyPropertyChangedFor(nameof(SkipOperationText))]
     private string _skipOperationName = "revert";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AbortOperationText))]
     [NotifyPropertyChangedFor(nameof(AbortOperationTooltip))]
+    [NotifyPropertyChangedFor(nameof(ContinueOperationText))]
     private string _abortOperationName = "merge";
 
     public string AbortOperationText => $"Abort {AbortOperationName}";
 
     public string AbortOperationTooltip => $"Cancel the {AbortOperationName} and return to the state before it (git {AbortOperationName} --abort)";
 
-    public string SkipOperationTooltip => $"Drop this {SkipOperationName} and keep the branch as it is (git {SkipOperationName} --skip)";
+    public string SkipOperationNoun => SkipOperationName == "rebase" ? "commit" : SkipOperationName;
+
+    public string SkipOperationTooltip => SkipOperationName == "rebase"
+        ? "Drop this commit and go on with the next one (git rebase --skip)"
+        : $"Drop this {SkipOperationName} and keep the branch as it is (git {SkipOperationName} --skip)";
 
     [ObservableProperty]
-    private string _operationBannerText = string.Empty;
+    private string _operationVerb = string.Empty;
+
+    [ObservableProperty]
+    private string _operationSubject = string.Empty;
+
+    [ObservableProperty]
+    private string _operationConnector = string.Empty;
+
+    [ObservableProperty]
+    private string _operationTarget = string.Empty;
+
+    [ObservableProperty]
+    private string _operationTitleText = string.Empty;
+
+    [ObservableProperty]
+    private string _operationCountText = string.Empty;
+
+    [ObservableProperty]
+    private string _continueOperationTooltip = string.Empty;
+
+    public string ContinueOperationText => $"Continue {AbortOperationName}";
+
+    public string SkipOperationText => $"Skip {SkipOperationNoun}";
+
+    private string _conflictSessionKey = string.Empty;
+    private readonly List<string> _sessionConflictPaths = [];
+
+    private List<ConflictFileItem> BuildConflictRows(RepoStatus status, IReadOnlyList<string> unmergedPaths)
+    {
+        var key = $"{status.State}:{status.Operation?.Step}";
+        if (status.State == RepoState.Clean || key != _conflictSessionKey)
+        {
+            _conflictSessionKey = key;
+            _sessionConflictPaths.Clear();
+        }
+
+        foreach (var path in unmergedPaths)
+        {
+            if (!_sessionConflictPaths.Contains(path))
+            {
+                _sessionConflictPaths.Add(path);
+            }
+        }
+
+        var labels = OperationBannerFormatter.SideLabels(status.State, status.Operation, status.Branch);
+        return _sessionConflictPaths
+            .Select(path => new ConflictFileItem(path, !unmergedPaths.Contains(path), labels.Ours, labels.Theirs))
+            .ToList();
+    }
+
+    private void ApplyOperationBanner(RepoStatus status, int remaining)
+    {
+        var total = ConflictFiles.Count;
+        HasConflicts = remaining > 0;
+        HasConflictRows = total > 0;
+        HasOperationBanner = status.State != RepoState.Clean || HasConflicts;
+        AllConflictsResolved = remaining == 0;
+        CanContinueOperation = status.State != RepoState.Clean && !HasConflicts;
+        CanSkipOperation = status.State is RepoState.Reverting or RepoState.CherryPicking or RepoState.Rebasing;
+        SkipOperationName = status.State switch
+        {
+            RepoState.CherryPicking => "cherry-pick",
+            RepoState.Rebasing => "rebase",
+            _ => "revert",
+        };
+        AbortOperationName = status.State switch
+        {
+            RepoState.Rebasing => "rebase",
+            RepoState.CherryPicking => "cherry-pick",
+            RepoState.Reverting => "revert",
+            _ => "merge",
+        };
+
+        var title = OperationBannerFormatter.Title(status.State, status.Operation, status.Branch);
+        OperationVerb = title.Verb;
+        OperationSubject = title.Subject;
+        OperationConnector = title.Connector;
+        OperationTarget = title.Target;
+        OperationTitleText = title.Text;
+        OperationCountText = OperationBannerFormatter.CountText(status.State, status.Operation, remaining, total);
+        ContinueOperationTooltip = OperationBannerFormatter.ContinueTooltip(AbortOperationName, remaining);
+    }
 }

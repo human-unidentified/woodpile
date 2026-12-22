@@ -258,12 +258,12 @@ public sealed partial class MainWindow
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
-                var operation = tab.SkipOperationName;
+                var operation = tab.SkipOperationNoun;
                 var confirm = await new ConfirmDialog(
                     $"Skip {operation}",
                     $"Skip this {operation}?",
                     $"The {operation} is dropped. Resolved conflicts and staged changes of this operation are lost.",
-                    "Skip",
+                    $"Skip {operation}",
                     dangerous: true).ShowDialog<bool>(this);
                 if (!confirm)
                 {
@@ -363,7 +363,7 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (sender is Button { DataContext: ConflictFileItem item })
+            if (sender is Control { DataContext: ConflictFileItem item })
             {
                 await ResolveConflictAsync(item, "ours");
             }
@@ -374,18 +374,30 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (sender is Button { DataContext: ConflictFileItem item })
+            if (sender is Control { DataContext: ConflictFileItem item })
             {
                 await ResolveConflictAsync(item, "theirs");
             }
         }, "Resolve conflict");
     }
 
+    private async void OnConflictUndoClick(object? sender, RoutedEventArgs e)
+    {
+        await RunUiAsync(async () =>
+        {
+            if (sender is Control { DataContext: ConflictFileItem item }
+                && DataContext is MainWindowViewModel { ActiveTab: { } tab })
+            {
+                await RunProgressCommandAsync(tab, "Undo resolve", (output, token) => tab.UnresolveConflictAsync(item.Path, token));
+            }
+        }, "Undo resolve");
+    }
+
     private async void OnConflictResolveClick(object? sender, RoutedEventArgs e)
     {
         await RunUiAsync(async () =>
         {
-            if (sender is Button { DataContext: ConflictFileItem item })
+            if (sender is Control { DataContext: ConflictFileItem item })
             {
                 await ResolveConflictAsync(item, "resolved");
             }

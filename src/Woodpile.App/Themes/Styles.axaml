@@ -793,12 +793,16 @@
         <Setter Property="MinWidth" Value="14" />
     </Style>
     <Style Selector="Border.operation">
-        <Setter Property="Background" Value="{DynamicResource WpHunkBrush}" />
+        <Setter Property="Background" Value="{DynamicResource WpWarnBgBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource WpWarnBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Padding" Value="8" />
         <Setter Property="Margin" Value="12,8" />
+    </Style>
+    <Style Selector="Border.operation.ok">
+        <Setter Property="Background" Value="{DynamicResource WpOkBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WpOkBrush}" />
     </Style>
     <Style Selector="Border.banner">
         <Setter Property="Background" Value="{DynamicResource WpWarnBgBrush}" />
@@ -840,6 +844,17 @@
         <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{DynamicResource WpWarnBgBrush}" />
+    </Style>
+    <Style Selector="Border.okDot">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Background" Value="{DynamicResource WpOkBrush}" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="TextBlock.resolved">
+        <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
+        <Setter Property="TextDecorations" Value="Strikethrough" />
     </Style>
     <Style Selector="Border.keycap">
         <Setter Property="BorderBrush" Value="{DynamicResource WpBorderBrush}" />
