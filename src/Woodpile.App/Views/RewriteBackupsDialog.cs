@@ -60,7 +60,9 @@ public sealed class RewriteBackupsDialog : DialogBase
         ToolTip.SetTip(
             deleteOldButton,
             old.Count > 0
-                ? $"Delete the {old.Count} backups that are older than 30 days. You see the list first."
+                ? old.Count == 1
+                    ? "Delete the 1 backup that is older than 30 days. You see it first."
+                    : $"Delete the {old.Count} backups that are older than 30 days. You see the list first."
                 : "No backups older than 30 days");
         AddCancelButton("Close", () => Close(null), isDefault: true);
 

@@ -149,11 +149,13 @@ public partial class RepoTabViewModel
     {
         UpdateSubjectCounter();
         UpdateCommitState();
+        _amendAtLastEdit = Amend;
         _draftTimer.Stop();
         _draftTimer.Start();
     }
 
     private readonly DispatcherTimer _draftTimer;
+    private bool _amendAtLastEdit;
 
     internal event Action<string>? CommitDraftChanged;
 
@@ -170,7 +172,7 @@ public partial class RepoTabViewModel
 
     private void RaiseCommitDraft()
     {
-        if (Amend || CommitMessage == _autoFilledMessage)
+        if (_amendAtLastEdit || CommitMessage == _autoFilledMessage)
         {
             return;
         }

@@ -74,6 +74,8 @@ public sealed partial class TabProgress : ObservableObject
 
     public bool IsQueued { get; set; }
 
+    public bool IsClosing { get; set; }
+
     public string? CancelToolTip => IsStopping ? ProgressStopText.WaitingHint : null;
 
     public bool HasStep => StepCount > 0 && !string.IsNullOrEmpty(StepText);
