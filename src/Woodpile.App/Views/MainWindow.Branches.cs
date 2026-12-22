@@ -284,9 +284,9 @@ public sealed partial class MainWindow
         }, "Merge");
     }
 
-    private async Task ConfirmAndMergeBranchAsync(RepoTabViewModel tab, string branchName)
+    private async Task ConfirmAndMergeBranchAsync(RepoTabViewModel tab, string sourceRef, string? sourceLabel = null)
     {
-        var dialog = new MergeDialog(branchName, tab.BranchName);
+        var dialog = new MergeDialog(sourceLabel ?? sourceRef, tab.BranchName);
         var result = await dialog.ShowDialog<MergeDialogResult?>(this);
         if (result is null)
         {
@@ -296,7 +296,7 @@ public sealed partial class MainWindow
         await RunProgressCommandAsync(
             tab,
             "Merging",
-            (output, token) => tab.MergeBranchAsync(branchName, result.Mode, output, token));
+            (output, token) => tab.MergeBranchAsync(sourceRef, result.Mode, output, token));
     }
 
     private void ShowPickerFlyout(Button? button, IReadOnlyList<BranchPickEntry> entries, string placeholder)

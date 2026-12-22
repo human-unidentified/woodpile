@@ -603,6 +603,9 @@ public sealed partial class MainWindow
                 "Checkout detached",
                 (output, token) => tab.CheckoutDetachedAsync(commit.Sha, output, token));
         }, isEnabled: !commit.IsHead);
+        AddAction("Merge into current…",
+            () => ConfirmAndMergeBranchAsync(tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"),
+            isEnabled: !commit.IsHead);
         AddAction("Cherry-pick", async () =>
         {
             var ok = await new ConfirmDialog(
