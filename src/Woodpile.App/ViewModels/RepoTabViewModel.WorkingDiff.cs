@@ -32,13 +32,22 @@ public partial class RepoTabViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PartialStagingActionLabel))]
     [NotifyPropertyChangedFor(nameof(DiscardSelectedLinesLabel))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedLines))]
     [NotifyPropertyChangedFor(nameof(CanApplySelectedLines))]
+    [NotifyPropertyChangedFor(nameof(ShowDiscardSelectedLines))]
     [NotifyPropertyChangedFor(nameof(CanDiscardSelectedLines))]
     private int _selectedWorkingDiffLinesCount;
 
-    public bool CanApplySelectedLines => SelectedWorkingDiffLinesCount > 0;
+    public string? PartialActionsBlockedReason =>
+        DisabledActionRules.PartialChangeBlockedReason(_workingDiffFile?.HasDecodingErrors == true);
 
-    public bool CanDiscardSelectedLines => CanApplySelectedLines && _workingChange is { IsStaged: false };
+    public bool HasSelectedLines => SelectedWorkingDiffLinesCount > 0;
+
+    public bool CanApplySelectedLines => HasSelectedLines && PartialActionsBlockedReason is null;
+
+    public bool ShowDiscardSelectedLines => HasSelectedLines && _workingChange is { IsStaged: false };
+
+    public bool CanDiscardSelectedLines => ShowDiscardSelectedLines && PartialActionsBlockedReason is null;
 
     public string PartialStagingActionLabel =>
         $"{(_workingChange?.IsStaged == true ? "Unstage" : "Stage")} selected lines ({SelectedWorkingDiffLinesCount})";
@@ -213,6 +222,7 @@ public partial class RepoTabViewModel
             }
 
             _workingDiffFile = diffFile;
+            NotifyWorkingDiffChange();
             if (diffFile.IsRenamed && diffFile.Hunks.Count == 0)
             {
                 var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : change.OldPath ?? string.Empty;
@@ -475,6 +485,9 @@ public partial class RepoTabViewModel
     private void NotifyWorkingDiffChange()
     {
         OnPropertyChanged(nameof(PartialStagingActionLabel));
+        OnPropertyChanged(nameof(PartialActionsBlockedReason));
+        OnPropertyChanged(nameof(CanApplySelectedLines));
+        OnPropertyChanged(nameof(ShowDiscardSelectedLines));
         OnPropertyChanged(nameof(CanDiscardSelectedLines));
     }
 

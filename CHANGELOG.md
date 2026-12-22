@@ -8,6 +8,7 @@
 - A force delete of a branch and `Drop stash` now keep a backup. `Actions > Backups…` lists it as `Branch deleted` or `Stash dropped`, and `Restore` brings it back.
 
 ### Fixed
+- Stage, unstage and discard of lines or hunks no longer damage a file that is not UTF-8. These actions are now off for such a file, with a tooltip. Stage or discard the whole file.
 - The commit details no longer cut off the parents or the author line under a long subject. The header has a fixed height, the subject takes two lines and then an ellipsis, only the message body scrolls, and a right click offers `Copy message`. `Fixup with previous` in the header is now `Fixup`.
 - The commit details no longer blink or jump when you select another commit. The parents show at once, and the old files and diff stay for up to 150 ms until the new ones arrive.
 - Restoring a backup no longer drops your uncommitted changes. The dialog has `Stash local changes first`, on by default, and the status bar names the stash. With a clean tree the dialog no longer warns about lost changes.
