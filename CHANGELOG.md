@@ -10,6 +10,7 @@
 
 ### Fixed
 - In the Bottom layout, `Reword...`, `Fixup with previous` and `Drop...` stay visible under the commit header. Before, a low details panel cut them off and the header scroll bar was hidden.
+- In the Right layout, the commit description has normal weight and only the `HEAD` row is bold. Before, every description was bold, so `HEAD` did not stand out.
 - `Delete` on the current branch, `Discard` on staged files and `Edit history` during a merge or rebase are off in the menus, with a tooltip that says why. `Reword`, `Fixup` and `Drop` buttons are off during a merge or rebase. Before, the first two opened a message window or did nothing, and the last opened a message window after the click.
 - `Create pull request` is off for the base branch, in the local and the remote branch menu. A tooltip says why. Before, the item opened a message window.
 - Settings keeps the saved git path without an error when the git check takes longer than 10 seconds. Before, a slow check showed an error and turned `OK` off.

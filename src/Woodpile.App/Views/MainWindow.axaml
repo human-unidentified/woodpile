@@ -136,7 +136,8 @@
                                                  Foreground="{DynamicResource WoodpileAccentTextBrush}" />
                         </Border>
                         <TextBlock Text="{Binding Subject}"
-                                   Classes="title"
+                                   Classes="item"
+                                   Classes.strong="{Binding IsHead}"
                                    TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
