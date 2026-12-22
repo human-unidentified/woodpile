@@ -126,6 +126,8 @@ Use the demo repository and a neutral path such as `D:\Sources\harbor-notes`, no
    .\tools\ui-shot.ps1 shot D:\Sources\settings-wide.png -ProcessId $uiPid -Title Settings
    ```
 
+   `start` copies the app into `%TEMP%\woodpile-ui-shot` and deletes that folder first. Two agents at the same time need two folders. Pass `-RunDir <folder>` or set `WOODPILE_UI_SHOT_DIR`. `start` prints the folder it uses.
+
    Wait 6-7 seconds after `start` before the first click. After toggling `All branches`, wait 5 seconds before the next click. Coordinates depend on display scaling.
 
 5. Attach the necessary light-theme screenshots to the pull request. Repeat with `-Theme Dark` only when explicitly requested by the user.
