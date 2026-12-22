@@ -12,6 +12,8 @@ public static class DisabledActionRules
 
     public const string FixupRootCommitHint = "The first commit has no previous commit to squash into.";
 
+    public const string WorktreeTabBusyHint = "An operation is running in this worktree tab";
+
     public static string? RewriteBlockedReason(bool repositoryHasOperation) =>
         repositoryHasOperation ? "Finish or abort the current merge/rebase before rewriting history." : null;
 }

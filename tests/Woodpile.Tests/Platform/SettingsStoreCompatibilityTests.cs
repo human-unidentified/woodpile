@@ -99,6 +99,46 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
     }
 
     [Fact]
+    public void CommitDrafts_RoundTripThroughJson()
+    {
+        var path = Path.Combine(_tempDirectory, "settings.json");
+        var key = @"C:\Работа\my repo";
+        var store = CreateStore(path);
+        var settings = store.Load();
+        settings.Repositories["main"] = new Settings.RepositorySettings
+        {
+            CommitDrafts = { [key] = "Тема\r\n\r\nline two" },
+        };
+
+        store.Save(settings);
+        var reloaded = CreateStore(path).Load();
+
+        Assert.Equal("Тема\r\n\r\nline two", reloaded.Repositories["main"].CommitDrafts[key]);
+    }
+
+    [Fact]
+    public void RepositorySettings_WithoutCommitDrafts_LoadsEmptyDictionary()
+    {
+        var path = WriteSettings("""{ "repositories": { "main": { "baseBranch": "develop" } } }""");
+
+        var repository = CreateStore(path).Load().Repositories["main"];
+
+        Assert.NotNull(repository.CommitDrafts);
+        Assert.Empty(repository.CommitDrafts);
+    }
+
+    [Fact]
+    public void RepositorySettings_UnknownField_IsKeptOnSave()
+    {
+        var path = WriteSettings("""{ "repositories": { "main": { "baseBranch": "develop", "futureField": 1 } } }""");
+        var store = CreateStore(path);
+
+        store.Save(store.Load());
+
+        Assert.Contains("\"futureField\": 1", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void Load_SectionsSetToNull_UsesDefaults()
     {
         var path = WriteSettings("""

@@ -1074,6 +1074,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         var wasActive = ReferenceEquals(ActiveTab, tab);
+        tab.FlushCommitDraft();
         tab.Progress.Cancel();
         Tabs.RemoveAt(index);
         tab.Dispose();
@@ -1089,19 +1090,74 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public void CloseTabsForPath(string path)
     {
+        foreach (var tab in TabsForPath(path))
+        {
+            CloseTab(tab);
+        }
+    }
+
+    public bool HasRunningOperationForPath(string path) =>
+        TabsForPath(path).Any(tab => tab.Progress.IsRunning);
+
+    private List<RepoTabViewModel> TabsForPath(string path)
+    {
         var root = TryGetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var rootWithSeparator = root + Path.DirectorySeparatorChar;
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        foreach (var tab in Tabs.Where(tab =>
+        return Tabs.Where(tab =>
         {
             var candidate = TryGetFullPath(tab.RepoPath);
             return string.Equals(candidate, root, comparison)
                 || candidate.StartsWith(rootWithSeparator, comparison);
-        }).ToList())
+        }).ToList();
+    }
+
+    public string? GetCommitDraft(RepoTabViewModel tab)
+    {
+        var key = FindRepositorySettingsKey(GetRepositorySettingsKey(tab.Session));
+        var drafts = key is null ? null : _repositorySettings[key].CommitDrafts;
+        var draftKey = drafts?.Keys.FirstOrDefault(existing => PathsEqual(existing, tab.RepoPath));
+        return draftKey is null ? null : drafts![draftKey];
+    }
+
+    private void StoreCommitDraft(RepoTabViewModel tab, string? text)
+    {
+        var repositoryKey = GetRepositorySettingsKey(tab.Session);
+        var existingKey = FindRepositorySettingsKey(repositoryKey);
+        var draftKey = TryGetFullPath(tab.RepoPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.IsNullOrWhiteSpace(text))
         {
-            tab.Progress.Cancel();
-            CloseTab(tab);
+            if (existingKey is null)
+            {
+                return;
+            }
+
+            var repository = _repositorySettings[existingKey];
+            var stored = repository.CommitDrafts?.Keys.FirstOrDefault(existing => PathsEqual(existing, draftKey));
+            if (stored is null)
+            {
+                return;
+            }
+
+            repository.CommitDrafts!.Remove(stored);
+            if (repository.IsEmpty)
+            {
+                _repositorySettings.Remove(existingKey);
+            }
+
+            return;
         }
+
+        var key = existingKey ?? repositoryKey;
+        if (!_repositorySettings.TryGetValue(key, out var target))
+        {
+            target = new Settings.RepositorySettings();
+            _repositorySettings[key] = target;
+        }
+
+        target.CommitDrafts ??= new();
+        var existingDraft = target.CommitDrafts.Keys.FirstOrDefault(existing => PathsEqual(existing, draftKey));
+        target.CommitDrafts[existingDraft ?? draftKey] = text;
     }
 
     partial void OnActiveTabChanging(RepoTabViewModel? oldValue, RepoTabViewModel? newValue) =>
@@ -1225,9 +1281,20 @@ public partial class MainWindowViewModel : ViewModelBase
             tab.CommitSucceeded += message =>
             {
                 GetOrCreateRepositorySettings(GetRepositorySettingsKey(session)).RememberCommitMessage(message);
+                StoreCommitDraft(tab, null);
+                SaveSettings();
+            };
+            tab.CommitDraftChanged += text =>
+            {
+                StoreCommitDraft(tab, text);
                 SaveSettings();
             };
             tab.SetDisplayName(repository.DisplayName);
+            if (string.IsNullOrEmpty(tab.CommitMessage) && GetCommitDraft(tab) is { } draft)
+            {
+                tab.CommitMessage = draft;
+            }
+
             tab.SetAutoFetchMinutes(AutoFetchMinutes);
             tab.SearchStatusChanged += text =>
             {

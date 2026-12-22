@@ -111,6 +111,12 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         _activityTimer.Start();
         _autoFetchTimer = new DispatcherTimer();
         _autoFetchTimer.Tick += (_, _) => App.FireAndForget(AutoFetchAsync(), "Auto fetch");
+        _draftTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _draftTimer.Tick += (_, _) =>
+        {
+            _draftTimer.Stop();
+            RaiseCommitDraft();
+        };
         _sidebarFilterTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
         _sidebarFilterTimer.Tick += (_, _) =>
         {
@@ -261,6 +267,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         CancelAndDispose(ref _pathIndexCancellation);
         CancelAndDispose(ref _eligibilityCancellation);
         _sidebarFilterTimer.Stop();
+        _draftTimer.Stop();
         _searchGeneration++;
         _pathIndexDisposed = true;
         _pathIndexBuildRequested = false;

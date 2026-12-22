@@ -19,6 +19,11 @@ public sealed partial class MainWindow
         bool closeOnSuccess = false,
         ProgressKind kind = ProgressKind.Local)
     {
+        if (_closeAfterOperations)
+        {
+            return "Woodpile is closing.";
+        }
+
         var progress = tab.Progress;
         if (progress.IsRunning)
         {
@@ -79,13 +84,18 @@ public sealed partial class MainWindow
 
     private async Task OfferRecoveryAfterStopAsync(RepoTabViewModel tab, ProgressKind kind)
     {
+        if (_closeAfterOperations || DataContext is MainWindowViewModel viewModel && !viewModel.Tabs.Contains(tab))
+        {
+            return;
+        }
+
         if (tab.HasOperationBanner)
         {
             await ConfirmAndAbortOperationAsync(tab);
         }
-        else if (kind == ProgressKind.Rewrite && DataContext is MainWindowViewModel viewModel)
+        else if (kind == ProgressKind.Rewrite && DataContext is MainWindowViewModel statusViewModel)
         {
-            viewModel.StatusMessage = "Git finished. To undo, restore the backup in History edits.";
+            statusViewModel.StatusMessage = "Git finished. To undo, restore the backup in History edits.";
         }
     }
 

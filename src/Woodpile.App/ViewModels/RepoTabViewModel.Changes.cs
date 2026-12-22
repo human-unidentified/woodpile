@@ -149,6 +149,33 @@ public partial class RepoTabViewModel
     {
         UpdateSubjectCounter();
         UpdateCommitState();
+        _draftTimer.Stop();
+        _draftTimer.Start();
+    }
+
+    private readonly DispatcherTimer _draftTimer;
+
+    internal event Action<string>? CommitDraftChanged;
+
+    public void FlushCommitDraft()
+    {
+        if (!_draftTimer.IsEnabled)
+        {
+            return;
+        }
+
+        _draftTimer.Stop();
+        RaiseCommitDraft();
+    }
+
+    private void RaiseCommitDraft()
+    {
+        if (Amend || CommitMessage == _autoFilledMessage)
+        {
+            return;
+        }
+
+        CommitDraftChanged?.Invoke(CommitMessage);
     }
 
     partial void OnSubjectLimitChanged(int value) => UpdateSubjectCounter();
@@ -255,6 +282,7 @@ public partial class RepoTabViewModel
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 CommitMessage = string.Empty;
+                _draftTimer.Stop();
                 Amend = false;
                 BypassHooks = false;
                 SignOff = false;
