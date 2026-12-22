@@ -114,7 +114,7 @@ public sealed class IndexOpsTests
     }
 
     [Fact]
-    public async Task RestoreAllWorktree_DiscardsTrackedChangesAndKeepsUntracked()
+    public async Task RestoreIndexAndWorktree_DiscardsTrackedChangesAndKeepsUntracked()
     {
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "base");
@@ -125,13 +125,33 @@ public sealed class IndexOpsTests
         await index.StageAsync(repo.RepoPath, ["file.txt"]);
         repo.WriteFile("file.txt", "changed again");
 
-        await index.RestoreAllWorktreeAsync(repo.RepoPath);
+        await index.RestoreIndexAndWorktreeAsync(repo.RepoPath, ["file.txt"]);
 
         Assert.Equal("base", File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt")));
         Assert.Equal("untracked", File.ReadAllText(Path.Combine(repo.RepoPath, "new.txt")));
         var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
         Assert.DoesNotContain(status.Changes, change => change.Path == "file.txt");
         Assert.Contains(status.Changes, change => change.Path == "new.txt" && change.Status == Woodpile.Git.Model.FileChangeStatus.Untracked);
+    }
+
+    [Fact]
+    public async Task RestoreIndexAndWorktree_ChangesOnlyTheNamedPaths()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("deleted.txt", "deleted");
+        repo.WriteFile("old.txt", "renamed");
+        repo.WriteFile("later.txt", "base");
+        repo.Commit("Base");
+        repo.Run("rm", "--quiet", "deleted.txt");
+        repo.Run("mv", "old.txt", "new.txt");
+        repo.WriteFile("added.txt", "added");
+        repo.Run("add", "added.txt");
+        repo.WriteFile("later.txt", "edited after the question");
+
+        await new IndexOps(repo.Runner).RestoreIndexAndWorktreeAsync(repo.RepoPath, ["deleted.txt", "new.txt", "old.txt", "added.txt"]);
+
+        Assert.Equal("edited after the question", File.ReadAllText(Path.Combine(repo.RepoPath, "later.txt")));
+        Assert.Equal(" M later.txt\0", repo.Run("status", "--porcelain", "-z").StandardOutput);
     }
 
     [Fact]

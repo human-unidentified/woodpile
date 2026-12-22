@@ -69,6 +69,8 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\FileTreeEntry.cs" Link="App\FileTreeEntry.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\FileTreeBuilder.cs" Link="App\FileTreeBuilder.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\TransientStatus.cs" Link="App\TransientStatus.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\FileChangeItem.cs" Link="App\FileChangeItem.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\DiscardTargets.cs" Link="App\DiscardTargets.cs" />
   </ItemGroup>
 
   <ItemGroup>

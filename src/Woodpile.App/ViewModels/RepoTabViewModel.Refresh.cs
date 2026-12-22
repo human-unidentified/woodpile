@@ -101,6 +101,7 @@ public partial class RepoTabViewModel
             : $"{changedFileCount} changed files";
 
         var selectedPath = SelectedChange?.Path;
+        var selectedIsStaged = SelectedChange?.IsStaged == true;
         var unmergedCount = 0;
         IsApplyingStatus = true;
         try
@@ -150,8 +151,11 @@ public partial class RepoTabViewModel
         }
         else
         {
-            var replacement = StagedChanges.FirstOrDefault(item => string.Equals(item.Path, selectedPath, StringComparison.Ordinal))
-                ?? UnstagedChanges.FirstOrDefault(item => string.Equals(item.Path, selectedPath, StringComparison.Ordinal));
+            // A partly staged file is in both lists. Stay on the side that the user looks at.
+            var sameSide = selectedIsStaged ? StagedChanges : UnstagedChanges;
+            var otherSide = selectedIsStaged ? UnstagedChanges : StagedChanges;
+            var replacement = sameSide.FirstOrDefault(item => string.Equals(item.Path, selectedPath, StringComparison.Ordinal))
+                ?? otherSide.FirstOrDefault(item => string.Equals(item.Path, selectedPath, StringComparison.Ordinal));
             if (replacement is null)
             {
                 SelectedChange = null;

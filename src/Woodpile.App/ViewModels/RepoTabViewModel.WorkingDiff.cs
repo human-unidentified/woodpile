@@ -461,7 +461,7 @@ public partial class RepoTabViewModel
                 return;
             }
 
-            if (shown is not null && files.FirstOrDefault() is { } fresh && WorkingDiffSelectionState.HasSameContent(shown, fresh))
+            if (shown is not null && files.FirstOrDefault() is { } fresh && shown.HasSameContent(fresh))
             {
                 return;
             }

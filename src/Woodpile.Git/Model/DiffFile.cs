@@ -8,4 +8,16 @@ public sealed record DiffFile(
     bool IsDeletedFile,
     bool IsRenamed,
     IReadOnlyList<DiffHunk> Hunks,
-    bool HasDecodingErrors = false);
+    bool HasDecodingErrors = false)
+{
+    public bool HasSameContent(DiffFile other) =>
+        OldPath == other.OldPath
+        && NewPath == other.NewPath
+        && IsBinary == other.IsBinary
+        && IsNewFile == other.IsNewFile
+        && IsDeletedFile == other.IsDeletedFile
+        && IsRenamed == other.IsRenamed
+        && Hunks.Count == other.Hunks.Count
+        && Hunks.Zip(other.Hunks).All(pair =>
+            pair.First.Header == pair.Second.Header && pair.First.Lines.SequenceEqual(pair.Second.Lines));
+}

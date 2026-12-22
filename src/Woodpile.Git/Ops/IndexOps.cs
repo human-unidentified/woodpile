@@ -163,14 +163,21 @@ public sealed class IndexOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
-    public async Task RestoreAllWorktreeAsync(
+    public async Task RestoreIndexAndWorktreeAsync(
         string repoPath,
+        IReadOnlyList<string> paths,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
+        if (paths.Count == 0)
+        {
+            return;
+        }
+
         await _runner.RunAsync(
             repoPath,
-            ["restore", "--staged", "--worktree", "--", "."],
+            ["restore", "--staged", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
+            new GitOptions { StandardInput = BuildPathspecInput(paths) },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
