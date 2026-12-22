@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Woodpile.App.ViewModels;
 
@@ -258,12 +259,25 @@ public sealed partial class MainWindow
                 OnStageAllClick(this, e);
                 break;
             case Key.M:
-                tab.ShowWorkspace(changes: true);
-                Dispatcher.UIThread.Post(
-                    () => CommitMessageBox.Focus(NavigationMethod.Tab),
-                    DispatcherPriority.Loaded);
+                FocusCommitMessage(tab);
                 break;
         }
+    }
+
+    private void OnGoToCommitMessageClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { CanRunCommands: true, ActiveTab: { } tab })
+        {
+            FocusCommitMessage(tab);
+        }
+    }
+
+    private void FocusCommitMessage(RepoTabViewModel tab)
+    {
+        tab.ShowWorkspace(changes: true);
+        Dispatcher.UIThread.Post(
+            () => CommitMessageBox.Focus(NavigationMethod.Tab),
+            DispatcherPriority.Loaded);
     }
 
     private static KeyModifiers PlatformModifier => Shortcuts.PlatformModifier;

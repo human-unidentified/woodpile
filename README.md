@@ -45,6 +45,7 @@ Not there yet: interactive rebase, syntax highlighting in diff, Git LFS UI.
 | `Ctrl+Shift+G` / `Ctrl+Shift+H` | Show Changes / History |
 | `Ctrl+F` | Search history |
 | `Ctrl+Shift+B` | Switch or create a branch |
+| `Ctrl+Shift+E` | Browse files of the repository in a new window |
 | `Ctrl+Shift+A` | Blame the selected file |
 | `Ctrl+D` | Open the selected file in the external diff tool (set it in **Settings → External tools**) |
 | `Ctrl+Enter` | Commit |
@@ -72,7 +73,7 @@ In the blame view:
 | `[` | Blame the previous revision of the current line |
 | `Alt+Left` / `Alt+Right` | Back / forward |
 
-The full list is in **Help → Keyboard shortcuts**. On macOS use `Cmd` instead of `Ctrl`.
+The full list, in groups, is in **Help → Keyboard shortcuts**. Each key also shows in a menu item or in the tooltip of its button. On macOS use `Cmd` instead of `Ctrl`.
 
 ## Worktrees and AI agents
 
