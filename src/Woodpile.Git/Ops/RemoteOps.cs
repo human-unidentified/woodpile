@@ -1,3 +1,5 @@
+using Woodpile.Git.Model;
+using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Ops;
@@ -225,15 +227,62 @@ public sealed class RemoteOps
         arguments.Add(options.Remote);
         arguments.Add(options.RemoteBranch);
 
-        var result = await _runner.RunAsync(
-            repoPath,
-            arguments,
-            new GitOptions { ThrowOnError = false },
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
+        var backup = options.Rebase
+            ? await CreateRebaseBackupAsync(repoPath, cancellationToken).ConfigureAwait(false)
+            : null;
+        GitResult result;
+        try
+        {
+            result = await _runner.RunAsync(
+                repoPath,
+                arguments,
+                new GitOptions { ThrowOnError = false },
+                cancellationToken: cancellationToken,
+                onOutput: onOutput).ConfigureAwait(false);
 
-        await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: false, cancellationToken).ConfigureAwait(false);
+            await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: false, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await DropUnusedBackupAsync(repoPath, backup).ConfigureAwait(false);
+            throw;
+        }
+
+        await DropUnusedBackupAsync(repoPath, backup).ConfigureAwait(false);
         return result;
+    }
+
+    private async Task<RewriteBackup?> CreateRebaseBackupAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        var head = await _runner.RunAsync(
+            repoPath,
+            ["rev-parse", "--verify", "-q", "HEAD"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return head.ExitCode == 0
+            ? await new RewriteOps(_runner).CreateBackupAsync(repoPath, null, cancellationToken).ConfigureAwait(false)
+            : null;
+    }
+
+    // Keep the backup when the rebase moved HEAD or stopped on a conflict. Delete it when nothing changed.
+    private async Task DropUnusedBackupAsync(string repoPath, RewriteBackup? backup)
+    {
+        if (backup is null)
+        {
+            return;
+        }
+
+        var head = await _runner.RunAsync(
+            repoPath,
+            ["rev-parse", "--verify", "-q", "HEAD"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: CancellationToken.None).ConfigureAwait(false);
+        var state = await new StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken: CancellationToken.None).ConfigureAwait(false);
+        if (state != RepoState.Rebasing
+            && string.Equals(head.StandardOutput.Trim(), backup.Sha, StringComparison.OrdinalIgnoreCase))
+        {
+            await new RewriteOps(_runner).DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None).ConfigureAwait(false);
+        }
     }
 
     public async Task PushWithOptionsAsync(
@@ -331,13 +380,26 @@ public sealed class RemoteOps
             PullStrategy.Rebase => new[] { "pull", "--rebase", "--progress" },
             _ => new[] { "pull", "--ff-only", "--progress" },
         };
-        var result = await _runner.RunAsync(
-            repoPath,
-            arguments,
-            new GitOptions { ThrowOnError = false },
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
-        await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: false, cancellationToken).ConfigureAwait(false);
+        var backup = strategy == PullStrategy.Rebase
+            ? await CreateRebaseBackupAsync(repoPath, cancellationToken).ConfigureAwait(false)
+            : null;
+        try
+        {
+            var result = await _runner.RunAsync(
+                repoPath,
+                arguments,
+                new GitOptions { ThrowOnError = false },
+                cancellationToken: cancellationToken,
+                onOutput: onOutput).ConfigureAwait(false);
+            await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: false, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await DropUnusedBackupAsync(repoPath, backup).ConfigureAwait(false);
+            throw;
+        }
+
+        await DropUnusedBackupAsync(repoPath, backup).ConfigureAwait(false);
     }
 
     public static string? ToWebUrl(string? remoteUrl)
