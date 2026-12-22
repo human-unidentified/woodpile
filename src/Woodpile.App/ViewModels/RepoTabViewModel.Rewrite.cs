@@ -124,6 +124,17 @@ public partial class RepoTabViewModel
     public Task<string?> DeleteRewriteBackupAsync(string backupRef, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RewriteOps(Session.Runner).DeleteBackupAsync(RepoPath, backupRef, token), cancellationToken);
 
+    public Task<string?> DeleteRewriteBackupsAsync(IReadOnlyList<string> backupRefs, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(async token =>
+        {
+            var operations = new RewriteOps(Session.Runner);
+            foreach (var backupRef in backupRefs)
+            {
+                await operations.DeleteBackupAsync(RepoPath, backupRef, token);
+                onOutput?.Invoke($"Deleted {backupRef}\n");
+            }
+        }, cancellationToken);
+
     private void CancelEligibilityCheck()
     {
         _eligibilityCancellation?.Cancel();
