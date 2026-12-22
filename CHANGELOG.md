@@ -13,6 +13,7 @@
 
 ### Changed
 
+- The size in `Choose UI Font` and `Choose Diff Font` is a number field with arrows, next to the slider. The size block sits closer to the weight list.
 - The numeric fields in Settings use `−` and `+` buttons on the left and right of the number, with the value centered.
 - The commit area layout, commit message font and subject counter, and the `Changes` header.
 - Dialogs, Settings and the command log follow the Windows 11 design system.

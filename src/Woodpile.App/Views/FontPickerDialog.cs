@@ -18,7 +18,7 @@ public sealed class FontPickerDialog : DialogBase
     private readonly ListBox _weightList;
     private readonly TextBox _sampleBox;
     private readonly Slider _sizeSlider;
-    private readonly TextBox _sizeBox;
+    private readonly NumericUpDown _sizeNumber;
     private readonly Button _useFontButton;
     private List<FamilyEntry> _families = [new FamilyEntry(SystemDefaultLabel, null)];
     private readonly List<FontWeight> _weights = [];
@@ -60,10 +60,17 @@ public sealed class FontPickerDialog : DialogBase
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        _sizeBox = WithHint(new TextBox
+        _sizeNumber = WithHint(WithWidth(new NumericUpDown
         {
-            Text = _currentSize.ToString("0.#", CultureInfo.InvariantCulture),
-        }, "Font size in points, from 8 to 32.");
+            Minimum = 8,
+            Maximum = 32,
+            Increment = 1,
+            Value = (decimal)_currentSize,
+            FormatString = "0.#",
+            NumberFormat = NumberFormatInfo.InvariantInfo,
+            ParsingNumberStyle = NumberStyles.Float,
+            VerticalAlignment = VerticalAlignment.Center,
+        }, 120), "Font size in points, from 8 to 32.");
 
         var familyPanel = new Grid
         {
@@ -78,29 +85,22 @@ public sealed class FontPickerDialog : DialogBase
 
         var sizeRow = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*,64"),
-            ColumnSpacing = UiTokens.Space(8),
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = UiTokens.Space(12),
         };
-        sizeRow.Children.Add(new TextBlock { Text = "Size:", VerticalAlignment = VerticalAlignment.Center });
-        Grid.SetColumn(_sizeSlider, 1);
         sizeRow.Children.Add(_sizeSlider);
-        Grid.SetColumn(_sizeBox, 2);
-        sizeRow.Children.Add(_sizeBox);
-        WithHint(sizeRow, "Font size in points, from 8 to 32.");
+        Grid.SetColumn(_sizeNumber, 1);
+        sizeRow.Children.Add(_sizeNumber);
 
-        var rightPanel = new Grid
-        {
-            RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"),
-            RowSpacing = UiTokens.Space(8),
-        };
-        rightPanel.Children.Add(new TextBlock { Text = "Weight", Classes = { "strong" } });
-        Grid.SetRow(_weightList, 1);
-        rightPanel.Children.Add(_weightList);
-        var sizeLabel = new TextBlock { Text = "Size", Margin = new Thickness(0, UiTokens.Space(4), 0, 0), Classes = { "strong" } };
-        Grid.SetRow(sizeLabel, 2);
-        rightPanel.Children.Add(sizeLabel);
-        Grid.SetRow(sizeRow, 3);
-        rightPanel.Children.Add(sizeRow);
+        var weightPanel = new StackPanel { Spacing = UiTokens.Space(8) };
+        weightPanel.Children.Add(new TextBlock { Text = "Weight", Classes = { "strong" } });
+        weightPanel.Children.Add(_weightList);
+        var sizePanel = new StackPanel { Spacing = UiTokens.Space(8) };
+        sizePanel.Children.Add(new TextBlock { Text = "Size", Classes = { "strong" } });
+        sizePanel.Children.Add(sizeRow);
+        var rightPanel = new StackPanel { Spacing = UiTokens.Space(16) };
+        rightPanel.Children.Add(weightPanel);
+        rightPanel.Children.Add(sizePanel);
 
         var samplePanel = new StackPanel { Spacing = UiTokens.Space(8) };
         samplePanel.Children.Add(new TextBlock { Text = "Sample Text", Classes = { "strong" } });
@@ -147,24 +147,18 @@ public sealed class FontPickerDialog : DialogBase
 
             _currentSize = Math.Clamp(Math.Round(e.NewValue), 8, 32);
             _syncing = true;
-            _sizeBox.Text = _currentSize.ToString("0.#", CultureInfo.InvariantCulture);
+            _sizeNumber.Value = (decimal)_currentSize;
             _syncing = false;
             UpdateSample();
         };
-        _sizeBox.TextChanged += (_, _) =>
+        _sizeNumber.ValueChanged += (_, e) =>
         {
-            if (_syncing)
+            if (_syncing || e.NewValue is not { } value)
             {
                 return;
             }
 
-            if (!double.TryParse(_sizeBox.Text?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
-                || !double.IsFinite(value))
-            {
-                return;
-            }
-
-            _currentSize = Math.Clamp(value, 8, 32);
+            _currentSize = Math.Clamp((double)value, 8, 32);
             _syncing = true;
             _sizeSlider.Value = _currentSize;
             _syncing = false;
