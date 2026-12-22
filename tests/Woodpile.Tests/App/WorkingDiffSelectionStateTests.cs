@@ -29,7 +29,7 @@ public sealed class WorkingDiffSelectionStateTests
         state.Reset(newFile, DiffSelectionMap.Flatten(newFile).Map);
 
         Assert.Empty(state.GetGroups(newFile));
-        Assert.Equal(0, state.Select([], newFile));
+        Assert.Equal(1, state.Select([1], newFile));
     }
 
     [Fact]
@@ -57,6 +57,13 @@ public sealed class WorkingDiffSelectionStateTests
         Assert.Equal(1, state.Select([1], file));
     }
 
+    [Fact]
+    public void HasSameContent_isTrueForEqualTextAndFalseForChangedText()
+    {
+        Assert.True(WorkingDiffSelectionState.HasSameContent(CreateFile(), CreateFile()));
+        Assert.False(WorkingDiffSelectionState.HasSameContent(CreateFile(), CreateFile("changed")));
+    }
+
     private static WorkingDiffSelectionState Load(DiffFile file)
     {
         var state = new WorkingDiffSelectionState();
@@ -64,7 +71,7 @@ public sealed class WorkingDiffSelectionStateTests
         return state;
     }
 
-    private static DiffFile CreateFile() => new(
+    private static DiffFile CreateFile(string added = "new") => new(
         "a.txt",
         "a.txt",
         false,
@@ -77,7 +84,7 @@ public sealed class WorkingDiffSelectionStateTests
                 [
                     new DiffLine(DiffLineKind.Context, 1, 1, "same"),
                     new DiffLine(DiffLineKind.Removed, 2, null, "old"),
-                    new DiffLine(DiffLineKind.Added, null, 2, "new"),
+                    new DiffLine(DiffLineKind.Added, null, 2, added),
                 ]),
         ]);
 }
