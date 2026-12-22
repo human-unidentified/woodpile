@@ -238,9 +238,6 @@ public partial class RepoTabViewModel
             return;
         }
 
-        var currentNames = _allBranches.Where(branch => branch.IsCurrent)
-            .Select(branch => branch.Name)
-            .ToHashSet(StringComparer.Ordinal);
         var branchByName = _allBranches.ToDictionary(branch => branch.Name, StringComparer.Ordinal);
         for (var i = 0; i < Branches.Count; i++)
         {
@@ -249,8 +246,7 @@ public partial class RepoTabViewModel
             {
                 if (!folder.IsExpanded)
                 {
-                    var prefix = folder.FullName + "/";
-                    folder.ContainsCurrent = currentNames.Any(name => name.StartsWith(prefix, StringComparison.Ordinal));
+                    folder.ContainsCurrent = ContainsCurrentBranch(folder);
                 }
 
                 continue;

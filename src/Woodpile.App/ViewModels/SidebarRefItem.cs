@@ -7,4 +7,6 @@ public sealed record SidebarRefItem(
     int Depth = 0) : ITreeRow
 {
     public string Key => "leaf:" + Name;
+
+    public override string ToString() => Name;
 }

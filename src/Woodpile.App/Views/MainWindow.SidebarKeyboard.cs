@@ -399,7 +399,9 @@ public sealed partial class MainWindow
         }
 
         var focused = GetFocusedControl();
-        if (focused is null || IsWithin(focused, LocalBranchesList))
+        if (focused is null
+            || (IsWithin(focused, LocalBranchesList)
+                && (FindSidebarRow(focused)?.DataContext as ITreeRow)?.Key == "leaf:" + branch.Name))
         {
             RestoreLocalBranchSelection(branch.Name);
         }

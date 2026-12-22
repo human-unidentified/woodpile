@@ -942,6 +942,7 @@
                                         <Button Classes="it treeRow"
                                                 Classes.selected="{Binding IsSelected}"
                                                 Focusable="False"
+                                                ToolTip.Tip="{Binding Name}"
                                                 Click="OnBranchClick"
                                                 DoubleTapped="OnBranchDoubleTapped"
                                                 ContextRequested="OnBranchContextRequested"
@@ -959,8 +960,7 @@
                                                            Classes.strong="{Binding IsCurrent}"
                                                            Margin="4,0,0,0"
                                                            VerticalAlignment="Center"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           ToolTip.Tip="{Binding Name}" />
+                                                           TextTrimming="CharacterEllipsis" />
                                                 <StackPanel Grid.Column="2"
                                                             Orientation="Horizontal"
                                                             Spacing="{StaticResource Space8}"
@@ -997,6 +997,7 @@
                                                         <controls:StrokeIcon Data="{StaticResource IconFolder}"
                                                                              Size="12"
                                                                              Foreground="{DynamicResource WpMutedBrush}"
+                                                                             AutomationProperties.Name="{Binding WorktreeTooltip}"
                                                                              VerticalAlignment="Center" />
                                                     </StackPanel>
                                                 </StackPanel>
@@ -1005,6 +1006,7 @@
                                     </DataTemplate>
                                     <DataTemplate x:DataType="vm:SidebarRefItem">
                                         <Border Classes="treeRow"
+                                                ToolTip.Tip="{Binding Name}"
                                                 Tapped="OnSidebarRefTapped"
                                                 DoubleTapped="OnRemoteBranchDoubleTapped"
                                                 ContextRequested="OnSidebarRefContextRequested">
@@ -1015,8 +1017,7 @@
                                                            Text="{Binding Label}"
                                                            Margin="4,0,0,0"
                                                            VerticalAlignment="Center"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           ToolTip.Tip="{Binding Name}" />
+                                                           TextTrimming="CharacterEllipsis" />
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
@@ -1029,7 +1030,7 @@
                                                         Focusable="False"
                                                         Click="OnSidebarChevronClick"
                                                         ToolTip.Tip="{Binding ToggleText}"
-                                                        AutomationProperties.Name="{Binding ToggleText}">
+                                                        AutomationProperties.Name="{Binding ToggleName}">
                                                     <Panel>
                                                         <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
                                                                              Size="10"
