@@ -41,7 +41,7 @@ Put the task ID in the commit body: `Task: M11-04`.
 git push -u origin HEAD
 gh pr create --fill
 gh pr checks --watch
-gh pr merge --rebase --auto
+gh pr merge --rebase
 ```
 
 `main` allows **Rebase and merge** and **Squash and merge**; merge commits are disabled and a linear history is required.
@@ -58,7 +58,7 @@ Before a squash, write the commit body. List the main changes. Give each `fix:` 
 gh pr merge --squash --subject "test: clean up the test suite" --body-file squash-body.md
 ```
 Write the pull request title and every commit message as a Conventional Commit.
-Wait for the `build-windows` and `test-windows` checks to pass; the branch is deleted after merge.
+Merge only when all checks pass: `build-windows`, `test-windows` and `build-linux`. Do not use `--auto`: it merges when only the required checks pass. The branch is deleted after merge.
 Without `gh`, `git push` prints a link to open the pull request in a browser.
 
 ## 4. Return to `main`
@@ -132,7 +132,7 @@ Use the demo repository and a neutral path such as `D:\Sources\harbor-notes`, no
 
 ## Parallel agents
 
-Give each agent its own worktree and branch: one worktree = one task = one pull request.
+Give each agent its own worktree and branch: one worktree = one task = one pull request. Put agent worktrees in `.worktree/<branch-name>` (see `AGENTS.md`, "Git workflow").
 If another pull request changes the same file, update your branch with **Update branch** or rebase it on `origin/main`.
 Use `git push --force-with-lease` only on your own branch and only before review starts.
 
