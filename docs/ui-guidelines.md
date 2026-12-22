@@ -149,4 +149,6 @@ A top-level window is a window with its own entry on the task bar, such as `Brow
 
 1. Run the app on the demo repository (see `docs/contributing.md`, section UI check).
 2. Check the changed views yourself in the light theme with `tools/ui-shot.ps1`. Do not attach screenshots to the pull request and do not commit them, except the README image. Check the dark theme only when the user explicitly requests it. If your tool has subagents, a cheaper subagent may review the images.
-3. Compare it with the rules above. Fix the differences before you open the pull request.
+3. Always check two sizes. The first is the normal size. The second is the minimum size: the smallest window and the smallest panel that the splitters allow. Use short and long text at both sizes.
+4. Nothing may be cut without an ellipsis or a visible scroll bar.
+5. Compare the screens with the rules above. Fix the differences before you open the pull request.
