@@ -230,25 +230,104 @@ public partial class RepoTabViewModel
         {
             rows.RemoveRange(index + 1, rows.CountBelow(index));
         }
-        else
+        else if (!InsertFolderRows(rows, section, index, folder))
         {
-            var prefix = folder.FullName + "/";
-            var inside = BuildSection(TakeSidebarSnapshot(), section, prefix).Rows;
-            var start = inside.FindIndex(row => string.Equals(row.Key, folder.Key, StringComparison.Ordinal));
-            if (start < 0)
-            {
-                rebuild = true;
-            }
-            else
-            {
-                rows.InsertRange(index + 1, inside.GetRange(start + 1, inside.Count - start - 1));
-            }
+            rebuild = true;
         }
 
         if (rebuild)
         {
             App.FireAndForget(RebuildSidebarAsync(), "Filter sidebar");
         }
+    }
+
+    /// <summary>Whether this folder and every folder inside it are open, and whether all of them are closed.</summary>
+    public (bool AllExpanded, bool AllCollapsed) SidebarFolderExpansion(SidebarFolderRow folder)
+    {
+        var allExpanded = true;
+        var allCollapsed = true;
+        foreach (var key in FolderKeysUnder(folder, SectionOf(folder.Key).Section))
+        {
+            var expanded = _appliedFilter.Length > 0
+                ? !_collapsedWhileFiltering.Contains(key)
+                : FolderState.IsExpanded(key);
+            allExpanded &= expanded;
+            allCollapsed &= !expanded;
+        }
+
+        return (allExpanded, allCollapsed);
+    }
+
+    // At most one Remove and one Add event, however many folders change.
+    public void SetSidebarFolderTree(SidebarFolderRow folder, bool expanded)
+    {
+        var (rows, section) = SectionOf(folder.Key);
+        var index = rows.IndexOfKey(folder.Key);
+        if (index < 0 || rows.RowAt(index) is not SidebarFolderRow row)
+        {
+            return;
+        }
+
+        var keys = FolderKeysUnder(row, section);
+        if (_appliedFilter.Length > 0)
+        {
+            if (expanded)
+            {
+                _collapsedWhileFiltering.ExceptWith(keys);
+            }
+            else
+            {
+                _collapsedWhileFiltering.UnionWith(keys);
+            }
+        }
+        else if (FolderState.SetAll(keys, expanded))
+        {
+            SaveFolderState();
+        }
+
+        row.IsExpanded = expanded;
+        row.ContainsCurrent = !expanded && section == RefTreeSection.Heads && ContainsCurrentBranch(row);
+        var rebuild = _sidebarBuildPending;
+        rows.RemoveRange(index + 1, rows.CountBelow(index));
+        if (expanded && !InsertFolderRows(rows, section, index, row))
+        {
+            rebuild = true;
+        }
+
+        if (rebuild)
+        {
+            App.FireAndForget(RebuildSidebarAsync(), "Filter sidebar");
+        }
+    }
+
+    private bool InsertFolderRows(TreeRowsSource<ITreeRow> rows, RefTreeSection section, int index, SidebarFolderRow folder)
+    {
+        var inside = BuildSection(TakeSidebarSnapshot(), section, folder.FullName + "/").Rows;
+        var start = inside.FindIndex(row => string.Equals(row.Key, folder.Key, StringComparison.Ordinal));
+        if (start < 0)
+        {
+            return false;
+        }
+
+        rows.InsertRange(index + 1, inside.GetRange(start + 1, inside.Count - start - 1));
+        return true;
+    }
+
+    // Under a filter, only the folders with a match count: the others have no row.
+    private IReadOnlyList<string> FolderKeysUnder(SidebarFolderRow folder, RefTreeSection section)
+    {
+        var names = section switch
+        {
+            RefTreeSection.Heads => _allBranches.Select(branch => branch.Name),
+            RefTreeSection.Remotes => _allRemoteRefs.Select(pair => pair.Name),
+            _ => _allTags.Select(pair => pair.Name),
+        };
+        if (_appliedFilter.Length > 0)
+        {
+            names = names.Where(name => name.Contains(_appliedFilter, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return RefTreeBuilder.FolderKeysUnder(names, section, folder.FullName);
     }
 
     partial void OnBranchesAsTreeChanged(bool value)

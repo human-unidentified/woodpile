@@ -61,6 +61,7 @@ In markup use `{StaticResource Space8}` for `Spacing`, `ColumnSpacing` and `RowS
 - A `TextBlock` with `resolved` is muted and struck through. The operation banner uses it for a file that is resolved.
 - Text boxes: `compact`, `mono`, `message`, `error`.
 - Tree rows: `Border.treeRow` is one row of a sidebar tree (small left padding, minimum height 28). Add `folder` for a folder row, which shows the list selection. A leaf that is a button uses `it treeRow`. `Button.chevron` opens and closes a folder and fills the row height.
+- On/off button with only an icon: `ToggleButton.icon`. A frame and a fill show that it is on. It has a tooltip that says what a click does, and a name for screen readers.
 
 If no role fits, add it to `Themes/Styles.axaml` and to this page first. Then use it.
 Add new styles at the end of their section. If two styles of the same level set one property, the style declared later wins.

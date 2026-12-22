@@ -20,6 +20,12 @@ public static class DisabledActionRules
     public static string? PartialChangeBlockedReason(bool hasDecodingErrors) =>
         hasDecodingErrors ? "This file is not UTF-8. Stage or discard the whole file." : null;
 
+    public static string? ExpandAllBlockedReason(bool allExpanded) =>
+        allExpanded ? "This folder and all folders inside it are already open." : null;
+
+    public static string? CollapseAllBlockedReason(bool allCollapsed) =>
+        allCollapsed ? "This folder and all folders inside it are already closed." : null;
+
     public const string FixupRootCommitHint = "The first commit has no previous commit to squash into.";
 
     public const string WorktreeTabBusyHint = "An operation is running in this worktree tab";

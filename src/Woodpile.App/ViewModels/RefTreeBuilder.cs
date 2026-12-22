@@ -99,6 +99,29 @@ public static class RefTreeBuilder
         return keys;
     }
 
+    /// <summary>The key of the folder and of every folder inside it that holds one of the names.</summary>
+    public static IReadOnlyList<string> FolderKeysUnder(IEnumerable<string> names, RefTreeSection section, string folderPath)
+    {
+        var prefix = folderPath + "/";
+        var keys = new HashSet<string>(StringComparer.Ordinal) { KeyOf(section, folderPath) };
+        foreach (var name in names)
+        {
+            if (!name.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var index = name.IndexOf('/', prefix.Length);
+            while (index >= 0)
+            {
+                keys.Add(KeyOf(section, name[..index]));
+                index = name.IndexOf('/', index + 1);
+            }
+        }
+
+        return [.. keys];
+    }
+
     public static bool DefaultExpanded(RefTreeSection section, string folderPath) => section switch
     {
         RefTreeSection.Heads => true,

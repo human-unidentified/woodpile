@@ -65,6 +65,7 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\SidebarRefItem.cs" Link="App\SidebarRefItem.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\SidebarFolderState.cs" Link="App\SidebarFolderState.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\TreeRowsSource.cs" Link="App\TreeRowsSource.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\BranchTreeToggle.cs" Link="App\BranchTreeToggle.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\FileTreeEntry.cs" Link="App\FileTreeEntry.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\FileTreeBuilder.cs" Link="App\FileTreeBuilder.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\TransientStatus.cs" Link="App\TransientStatus.cs" />

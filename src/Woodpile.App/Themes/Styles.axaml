@@ -442,6 +442,45 @@
         <Setter Property="Opacity" Value="0.45" />
     </Style>
 
+    <!-- An on/off button with only an icon. The frame and the fill show "on". -->
+    <Style Selector="ToggleButton.icon">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="MinWidth" Value="28" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpHoverBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpPressedBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.icon:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WoodpileAccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.icon:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WoodpileAccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.icon:checked:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpPressedBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WoodpileAccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
+    </Style>
+
     <!-- Reference badges -->
     <Style Selector="Border.ref">
         <Setter Property="Background" Value="Transparent" />
