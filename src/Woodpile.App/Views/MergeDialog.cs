@@ -6,20 +6,20 @@ namespace Woodpile.App.Views;
 
 public sealed class MergeDialog : DialogBase
 {
-    public MergeDialog(string branchName, string currentBranch)
+    public MergeDialog(string sourceLabel, string currentBranch)
         : base("Confirm Merge", DialogSize.Small)
     {
-        SetContext("Merge", branchName);
+        SetContext("Merge", sourceLabel);
         var noFastForwardBox = Option(
             "Create a new commit even if fast-forward is possible",
-            "Keeps the history of the branch visible as a merge commit.",
+            "Records the merge in a separate commit.",
             false,
             "Always creates a merge commit, also when a fast-forward is possible (git merge --no-ff).");
         var squashBox = Option(
             "Squash the changes into one commit",
             "Stages the changes but does not commit. You write the commit message. The merge is not recorded.",
             false,
-            "Stages the changes of the branch and leaves the commit to you. No merge commit is created (git merge --squash).");
+            "Stages the changes for you to commit (git merge --squash).");
         squashBox.IsCheckedChanged += (_, _) =>
         {
             var squash = squashBox.IsChecked == true;
