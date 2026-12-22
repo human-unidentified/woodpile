@@ -16,6 +16,7 @@ public sealed class DisabledActionRulesTests
     {
         Assert.Contains("Unstage", DisabledActionRules.DiscardBlockedReason(true));
         Assert.Null(DisabledActionRules.DiscardBlockedReason(false));
+        Assert.StartsWith("This file", DisabledActionRules.DiscardBlockedReason(true, singleFile: true));
     }
 
     [Fact]

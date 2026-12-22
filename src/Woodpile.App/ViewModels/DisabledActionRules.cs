@@ -5,8 +5,12 @@ public static class DisabledActionRules
     public static string? DeleteBranchBlockedReason(bool isCurrentBranch) =>
         isCurrentBranch ? "Cannot delete the current branch. Switch to another branch first." : null;
 
-    public static string? DiscardBlockedReason(bool anyFileStaged) =>
-        anyFileStaged ? "Some files are staged. Unstage them before you discard." : null;
+    public static string? DiscardBlockedReason(bool anyFileStaged, bool singleFile = false) =>
+        !anyFileStaged ? null
+        : singleFile ? "This file is staged. Unstage it before you discard."
+        : "Some files are staged. Unstage them before you discard.";
+
+    public const string FixupRootCommitHint = "The first commit has no previous commit to squash into.";
 
     public static string? RewriteBlockedReason(bool repositoryHasOperation) =>
         repositoryHasOperation ? "Finish or abort the current merge/rebase before rewriting history." : null;

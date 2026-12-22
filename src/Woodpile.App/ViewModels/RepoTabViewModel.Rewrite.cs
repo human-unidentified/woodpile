@@ -25,6 +25,9 @@ public partial class RepoTabViewModel
 
     public bool HasRewriteBlockedReason => RewriteBlockedReason.Length > 0;
 
+    public RewriteEligibility? GetCachedRewriteEligibility(HistoryRow row) =>
+        string.Equals(SelectedCommit?.Sha, row.Sha, StringComparison.Ordinal) ? _selectedRewriteEligibility : null;
+
     private void UpdateRewriteState()
     {
         var eligibility = _selectedRewriteEligibility;
@@ -37,7 +40,7 @@ public partial class RepoTabViewModel
             return;
         }
 
-        var repositoryReason = DisabledActionRules.RewriteBlockedReason(_repoState != RepoState.Clean);
+        var repositoryReason = DisabledActionRules.RewriteBlockedReason(HasOperationBanner);
         var canExecute = eligibility.CanRewrite && repositoryReason is null;
         CanRewriteSelectedCommit = eligibility.CanRewrite;
         CanExecuteRewriteOperations = canExecute;

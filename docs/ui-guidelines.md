@@ -82,7 +82,7 @@ Do not add a line to hide a new violation. Fix the view.
 - Do not open a message window after the click for such a case.
 - Never add a git call or a network call to open a menu or to an enabled-state binding.
 - A check that needs git or the network can run after the click. Then a message window is fine.
-- Put the rule in a small class in `ViewModels` (for example `DisabledActionRules`) and test it. Keep the old check in the handler as a safety net, but without a window when the item is off.
+- Put the rule in a small static class in `ViewModels`, such as `DisabledActionRules` or `PullRequestBranchRule`, and test it. Keep the old check in the handler as a safety net, but without a window when the item is off.
 
 ### Resizable windows and forms
 
