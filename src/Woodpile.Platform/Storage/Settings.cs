@@ -63,7 +63,9 @@ public sealed class Settings
 
         public string DisplayName { get; set; } = string.Empty;
 
-        public string PullBehavior { get; set; } = "ff-only";
+        public const string DefaultPullBehavior = "ff-only";
+
+        public string PullBehavior { get; set; } = DefaultPullBehavior;
 
         public bool IgnoreDirtySubmodules { get; set; }
 
@@ -75,9 +77,9 @@ public sealed class Settings
 
         [JsonIgnore]
         public bool IsEmpty =>
-            DisplayName.Length == 0
-            && BaseBranch.Length == 0
-            && PullBehavior == new RepositorySettings().PullBehavior
+            string.IsNullOrEmpty(DisplayName)
+            && string.IsNullOrEmpty(BaseBranch)
+            && (string.IsNullOrEmpty(PullBehavior) || PullBehavior == DefaultPullBehavior)
             && !IgnoreDirtySubmodules
             && !HealthSuggestionDismissed
             && HistoryGraphWidth <= 0
