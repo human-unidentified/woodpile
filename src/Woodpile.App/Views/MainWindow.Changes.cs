@@ -404,9 +404,9 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab } && tab.CaptureShownDiff() is { } shown)
             {
-                await RunQuietAsync(tab, "Apply hunk", token => tab.ApplyHunkAsync(hunk.Index, cancellationToken: token));
+                await RunShownDiffAsync(tab, "Apply hunk", AppliedVerb(shown), token => tab.ApplyHunkAsync(shown, hunk.Index, token));
             }
         }, "Apply hunk");
     }
@@ -442,16 +442,33 @@ public sealed partial class MainWindow
         }, "Apply selected lines");
     }
 
-    private async Task ApplySelectedLinesAsync(RepoTabViewModel tab) =>
-        await RunQuietAsync(tab, "Apply selected lines", token => tab.ApplySelectedLinesAsync(cancellationToken: token));
+    private async Task ApplySelectedLinesAsync(RepoTabViewModel tab)
+    {
+        if (tab.CaptureShownDiff() is { SelectedLines.Count: > 0 } shown)
+        {
+            await RunShownDiffAsync(tab, "Apply selected lines", AppliedVerb(shown), token => tab.ApplySelectedLinesAsync(shown, token));
+        }
+    }
+
+    private static string AppliedVerb(ShownDiff shown) => shown.Change.IsStaged ? "unstaged" : "staged";
+
+    private async Task RunShownDiffAsync(RepoTabViewModel tab, string title, string verb, Func<CancellationToken, Task<bool>> operation)
+    {
+        var done = true;
+        await RunQuietAsync(tab, title, async token => done = await operation(token));
+        if (!done && DataContext is MainWindowViewModel viewModel && ReferenceEquals(viewModel.ActiveTab, tab))
+        {
+            viewModel.StatusMessage = $"The file changed. Nothing was {verb}.";
+        }
+    }
 
     private async void OnDiscardSelectedLinesClick(object? sender, RoutedEventArgs e)
     {
         await RunUiAsync(async () =>
         {
             if (DataContext is not MainWindowViewModel { ActiveTab: { } tab }
-                || tab.SelectedChange is not { } change
-                || !tab.CanDiscardSelectedLines)
+                || !tab.CanDiscardSelectedLines
+                || tab.CaptureShownDiff() is not { SelectedLines.Count: > 0 } shown)
             {
                 return;
             }
@@ -460,13 +477,13 @@ public sealed partial class MainWindow
             var noun = count == 1 ? "line" : "lines";
             var confirm = await new ConfirmDialog(
                 "Discard selected lines",
-                $"Discard {count} selected {noun} in '{change.Path}'? This cannot be undone.",
+                $"Discard {count} selected {noun} in '{shown.Change.Path}'? This cannot be undone.",
                 count == 1 ? "Your edits in this line will be lost." : "Your edits in these lines will be lost.",
                 "Discard",
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)
             {
-                await RunQuietAsync(tab, "Discard selected lines", token => tab.DiscardSelectedLinesAsync(cancellationToken: token));
+                await RunShownDiffAsync(tab, "Discard selected lines", "discarded", token => tab.DiscardSelectedLinesAsync(shown, token));
             }
         }, "Discard selected lines");
     }
@@ -506,26 +523,23 @@ public sealed partial class MainWindow
             return;
         }
 
-        var untrackedFileCount = 0;
+        // The list is read before the question, so a file that appears later is not deleted.
+        var untrackedFiles = new List<string>();
+        var untrackedFolders = new List<string>();
         foreach (var item in items.Where(item => item.Status == '?'))
         {
             if (item.Path.EndsWith('/') || item.Path.EndsWith('\\'))
             {
-                try
-                {
-                    untrackedFileCount += (await tab.Session.ReadUntrackedFilesAsync(item.Path)).Count;
-                }
-                catch (GitException)
-                {
-                    untrackedFileCount++;
-                }
+                untrackedFiles.AddRange(await tab.Session.ReadUntrackedFilesAsync(item.Path));
+                untrackedFolders.Add(item.Path);
             }
             else
             {
-                untrackedFileCount++;
+                untrackedFiles.Add(item.Path);
             }
         }
 
+        var untrackedFileCount = untrackedFiles.Count;
         var allUntracked = items.All(item => item.Status == '?');
         var trashName = PlatformShell.TrashName;
         string title;
@@ -552,8 +566,10 @@ public sealed partial class MainWindow
         {
             title = "Discard changes";
             var discardCount = items.Count(item => item.Status != '?');
-            var keepNote = untrackedFileCount > 0
-                ? (untrackedFileCount == 1 ? "1 untracked file is kept." : $"{untrackedFileCount} untracked files are kept.")
+            var trashNote = untrackedFileCount > 0
+                ? (untrackedFileCount == 1
+                    ? $"1 untracked file is moved to the {trashName}."
+                    : $"{untrackedFileCount} untracked files are moved to the {trashName}.")
                 : string.Empty;
             question = items.Count == 1 && untrackedFileCount == 0
                 ? $"Discard changes to '{items[0].Path}'?"
@@ -561,12 +577,12 @@ public sealed partial class MainWindow
             var lossNote = items.Count == 1 && untrackedFileCount == 0
                 ? "Your edits in this file will be lost. This cannot be undone."
                 : "Your edits in these files will be lost. This cannot be undone.";
-            detailText = keepNote.Length > 0 ? $"{keepNote} {lossNote}" : lossNote;
+            detailText = trashNote.Length > 0 ? $"{lossNote} {trashNote}" : lossNote;
             confirmText = "Discard";
             dangerous = true;
-            if (discardCount > 1)
+            if (discardCount > 1 || untrackedFileCount > 0)
             {
-                listedItems = items.Where(item => item.Status != '?').Select(item => item.Path).ToList();
+                listedItems = items.Select(item => item.Status == '?' ? $"{item.Path} (untracked)" : item.Path).ToList();
             }
         }
 
@@ -579,7 +595,8 @@ public sealed partial class MainWindow
             listedItems).ShowDialog<bool>(this);
         if (confirm)
         {
-            await RunQuietAsync(tab, "Discard", token => tab.DiscardChangesAsync(items, cancellationToken: token));
+            var tracked = items.Where(item => item.Status != '?').Select(item => item.Path).ToList();
+            await RunQuietAsync(tab, "Discard", token => tab.DiscardChangesAsync(tracked, untrackedFiles, untrackedFolders, cancellationToken: token));
         }
     }
 
@@ -612,6 +629,7 @@ public sealed partial class MainWindow
                 return;
             }
 
+            var paths = DiscardTargets.ForAll(tab.StagedChanges.Concat(tab.UnstagedChanges));
             var confirm = await new ConfirmDialog(
                 "Discard all changes",
                 "Discard ALL changes in the working copy?",
@@ -620,7 +638,7 @@ public sealed partial class MainWindow
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)
             {
-                await RunProgressCommandAsync(tab, "Discard all", (output, token) => tab.DiscardAllChangesAsync(output, token));
+                await RunProgressCommandAsync(tab, "Discard all", (output, token) => tab.DiscardAllChangesAsync(paths, output, token));
             }
         }, "Discard");
     }
@@ -629,7 +647,7 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+            if (DataContext is not MainWindowViewModel { ActiveTab: { } tab } || tab.CaptureShownDiff() is not { } shown)
             {
                 return;
             }
@@ -642,7 +660,7 @@ public sealed partial class MainWindow
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)
             {
-                await RunQuietAsync(tab, "Discard hunk", token => tab.DiscardHunkAsync(hunk.Index, cancellationToken: token));
+                await RunShownDiffAsync(tab, "Discard hunk", "discarded", token => tab.DiscardHunkAsync(shown, hunk.Index, token));
             }
         }, "Discard hunk");
     }

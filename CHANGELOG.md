@@ -21,6 +21,11 @@
 - The commit message box keeps its text after Woodpile closes. Each worktree has its own draft. Before, the text was lost.
 - Auto-fetch uses the same queue as your commands. It skips a run when the repository is busy and stops when you start a command. Before, a pull, push or rebase could fail with "cannot lock ref".
 - A cherry-pick or revert that stops on conflicts no longer shows "Cherry-pick failed". The conflict banner shows, as for a merge. The progress sheet now shows the git output of both commands.
+- Discard of a hunk or of selected lines no longer removes a change that you did not confirm. If the file changed while the question was open, nothing changes and the status bar says so. Stage and unstage of hunks and lines check the file in the same way.
+- `Discard all` restores only the files that changed when it asked. Delete of an untracked folder deletes only the files that the question counted.
+- The Discard question for tracked and untracked files no longer says that the untracked files are kept. It lists them and says that they move to the Recycle Bin or Trash.
+- `Abort rebase` and `Skip commit` now say that all uncommitted changes in tracked files are lost.
+- A refresh no longer moves the selection of a partly staged file from the unstaged list to the staged list.
 - Discard on a selection of tracked and untracked files now deletes the untracked files too. Before, it restored only the tracked files, although the dialog named both.
 - The close prompt no longer says "The creating worktree operation" for an operation it does not know. It says "An operation". The status text after a history edit now points to `Actions > Backups…`.
 - The `Backups…` window has a `Delete old backups…` button. It lists the backups older than 30 days and deletes them only after you confirm. The button is off when there are none.

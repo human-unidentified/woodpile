@@ -97,7 +97,10 @@ public static class PatchBuilder
             : result;
     }
 
-    public static string BuildHunk(DiffFile file, int hunkIndex, bool reverse = false)
+    public static string BuildHunk(DiffFile file, int hunkIndex, bool reverse = false) =>
+        Build(file, [WholeHunk(file, hunkIndex)], reverse);
+
+    public static (int HunkIndex, IReadOnlySet<int> LineIndexes) WholeHunk(DiffFile file, int hunkIndex)
     {
         var hunk = file.Hunks[hunkIndex];
         var selected = new HashSet<int>();
@@ -109,7 +112,7 @@ public static class PatchBuilder
             }
         }
 
-        return Build(file, hunkIndex, selected, reverse);
+        return (hunkIndex, selected);
     }
 
     private static HunkPatch BuildHunkBody(DiffHunk hunk, int index, IReadOnlySet<int> selectedLineIndexes, bool reverse)
