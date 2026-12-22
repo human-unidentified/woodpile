@@ -766,9 +766,18 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public void BeginSettingsPreview() => _saveGate.Hold();
-
-    public void EndSettingsPreview(bool save) => _saveGate.Release(save, SaveSettings);
+    public SettingsPreviewSession<SettingsDialogResult> BeginSettingsPreview(
+        string? repoPath,
+        Action<SettingsDialogResult> applyToUi) =>
+        new(
+            CreateSettingsDialogResult(repoPath),
+            result =>
+            {
+                ApplySettingsDialogResult(result, repoPath);
+                applyToUi(result);
+            },
+            _saveGate,
+            SaveSettings);
 
     public SettingsDialogResult CreateSettingsDialogResult(string? repoPath)
     {
@@ -954,11 +963,29 @@ public partial class MainWindowViewModel : ViewModelBase
         string pullBehavior,
         bool ignoreDirtySubmodules)
     {
+        var isDefault = displayName.Length == 0
+            && baseBranch.Length == 0
+            && pullBehavior == new Settings.RepositorySettings().PullBehavior
+            && !ignoreDirtySubmodules;
+        var existingKey = FindRepositorySettingsKey(GetRepositorySettingsKey(repoPath));
+        if (existingKey is null && isDefault)
+        {
+            return;
+        }
+
         var repository = GetOrCreateRepositorySettings(repoPath);
         repository.DisplayName = displayName;
         repository.BaseBranch = baseBranch;
         repository.PullBehavior = pullBehavior;
         repository.IgnoreDirtySubmodules = ignoreDirtySubmodules;
+        if (isDefault
+            && !repository.HealthSuggestionDismissed
+            && repository.HistoryGraphWidth <= 0
+            && repository.RecentCommitMessages.Count == 0
+            && repository.ExtensionData is not { Count: > 0 })
+        {
+            _repositorySettings.Remove(existingKey ?? GetRepositorySettingsKey(repoPath));
+        }
     }
 
     public void PersistPreferences() => SaveSettings();
@@ -1439,7 +1466,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void SaveSettings()
     {
-        if (_settingsStore.IsReadOnly || _saveGate.IsHeld)
+        if (_settingsStore.IsReadOnly || _saveGate.TrySkip())
         {
             return;
         }

@@ -145,25 +145,23 @@ public sealed partial class MainWindow
                 _settingsPage = initialTab;
             }
 
-            var dialog = new SettingsDialog(
-                viewModel.CreateSettingsDialogResult(repoPath),
-                repoPath,
-                _platformShell,
-                result =>
-                {
-                    _settingsPage = result.Page;
-                    viewModel.ApplySettingsDialogResult(result, repoPath);
-                    ApplyLiveSettings(viewModel);
-                },
-                accepted =>
-                {
-                    _settingsDialog = null;
-                    viewModel.EndSettingsPreview(save: accepted);
-                },
-                _settingsPage);
-            _settingsDialog = dialog;
-            viewModel.BeginSettingsPreview();
-            await dialog.ShowDialog(this);
+            var session = viewModel.BeginSettingsPreview(repoPath, _ => ApplyLiveSettings(viewModel));
+            try
+            {
+                var dialog = new SettingsDialog(
+                    session,
+                    repoPath,
+                    _platformShell,
+                    _settingsPage);
+                _settingsDialog = dialog;
+                await dialog.ShowDialog(this);
+                _settingsPage = dialog.SelectedPage;
+            }
+            finally
+            {
+                _settingsDialog = null;
+                session.Cancel();
+            }
         }, "Settings");
     }
 
