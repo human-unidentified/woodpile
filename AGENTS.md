@@ -29,7 +29,8 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 ## Git workflow
 
 - `main` is protected. Never commit to `main` and never push to it. All changes go through a pull request.
-- One task = one branch = one pull request. Start from a fresh `main`:
+- One task = one branch = one pull request by default. Small related tasks may share one branch and one pull request. Use one commit per task with `Task: <id>` in the body, and merge with Rebase and merge so each task stays one commit on `main`. This gives fewer merge conflicts and a faster flow. Keep a large or risky task in its own pull request.
+- Start from a fresh `main`:
   `git switch main && git pull --ff-only && git switch -c <type>/<short-name>`.
 - Your own working copies for development tasks go under the repository root at `.worktree/<branch-name>` (singular, ignored by `.gitignore`), with `/` in branch names replaced by `-` (for example, `.worktree/fix-example`). Give each task its own branch and worktree. Remove the worktree and the merged branch after the PR is complete. This folder is not the `.worktrees` folder that the Woodpile app creates for its users (see "Data and paths").
 - Branch names: `feat/…`, `fix/…`, `refactor/…`, `docs/…`, `ci/…`, `chore/…`. Lower case, words joined with `-`. Example: `fix/progress-sheet-per-tab`.
