@@ -24,6 +24,7 @@ public sealed class FontPickerDialog : DialogBase
     private readonly List<FontWeight> _weights = [];
     private double _currentSize;
     private bool _syncing;
+    private bool _sizeInvalid;
     private bool _loadingFamilies = true;
 
     public FontPickerDialog(string title, FontSelection initial)
@@ -69,6 +70,7 @@ public sealed class FontPickerDialog : DialogBase
             FormatString = "0.#",
             NumberFormat = NumberFormatInfo.InvariantInfo,
             ParsingNumberStyle = NumberStyles.Float,
+            ClipValueToMinMax = false,
             VerticalAlignment = VerticalAlignment.Center,
         }, 120), "Font size in points, from 8 to 32.");
 
@@ -92,15 +94,20 @@ public sealed class FontPickerDialog : DialogBase
         Grid.SetColumn(_sizeNumber, 1);
         sizeRow.Children.Add(_sizeNumber);
 
-        var weightPanel = new StackPanel { Spacing = UiTokens.Space(8) };
-        weightPanel.Children.Add(new TextBlock { Text = "Weight", Classes = { "strong" } });
-        weightPanel.Children.Add(_weightList);
-        var sizePanel = new StackPanel { Spacing = UiTokens.Space(8) };
-        sizePanel.Children.Add(new TextBlock { Text = "Size", Classes = { "strong" } });
-        sizePanel.Children.Add(sizeRow);
-        var rightPanel = new StackPanel { Spacing = UiTokens.Space(16) };
-        rightPanel.Children.Add(weightPanel);
-        rightPanel.Children.Add(sizePanel);
+        _weightList.VerticalAlignment = VerticalAlignment.Top;
+        var rightPanel = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*,0,Auto,Auto"),
+            RowSpacing = UiTokens.Space(8),
+        };
+        rightPanel.Children.Add(new TextBlock { Text = "Weight", Classes = { "strong" } });
+        Grid.SetRow(_weightList, 1);
+        rightPanel.Children.Add(_weightList);
+        var sizeHeader = new TextBlock { Text = "Size", Classes = { "strong" } };
+        Grid.SetRow(sizeHeader, 3);
+        rightPanel.Children.Add(sizeHeader);
+        Grid.SetRow(sizeRow, 4);
+        rightPanel.Children.Add(sizeRow);
 
         var samplePanel = new StackPanel { Spacing = UiTokens.Space(8) };
         samplePanel.Children.Add(new TextBlock { Text = "Sample Text", Classes = { "strong" } });
@@ -149,7 +156,7 @@ public sealed class FontPickerDialog : DialogBase
             _syncing = true;
             _sizeNumber.Value = (decimal)_currentSize;
             _syncing = false;
-            UpdateSample();
+            UpdateSizeValidity();
         };
         _sizeNumber.ValueChanged += (_, e) =>
         {
@@ -158,11 +165,28 @@ public sealed class FontPickerDialog : DialogBase
                 return;
             }
 
-            _currentSize = Math.Clamp((double)value, 8, 32);
+            if (value < 8 || value > 32)
+            {
+                return;
+            }
+
+            _currentSize = Math.Round((double)value, 1);
             _syncing = true;
             _sizeSlider.Value = _currentSize;
+            if ((decimal)_currentSize != value)
+            {
+                _sizeNumber.Value = (decimal)_currentSize;
+            }
+
             _syncing = false;
-            UpdateSample();
+            UpdateSizeValidity();
+        };
+        _sizeNumber.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == NumericUpDown.TextProperty && !_syncing)
+            {
+                UpdateSizeValidity();
+            }
         };
 
         _ = LoadFamiliesAsync(normalized);
@@ -262,6 +286,16 @@ public sealed class FontPickerDialog : DialogBase
         }
     }
 
+    private void UpdateSizeValidity()
+    {
+        _sizeInvalid = !double.TryParse(_sizeNumber.Text?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var size)
+            || !double.IsFinite(size)
+            || size < 8
+            || size > 32;
+        _sizeNumber.Classes.Set("error", _sizeInvalid);
+        UpdateSample();
+    }
+
     private void OnFamilyChanged()
     {
         if (_syncing)
@@ -337,7 +371,7 @@ public sealed class FontPickerDialog : DialogBase
         if (usable)
         {
             SetFooterText(null);
-            _useFontButton.IsEnabled = !_loadingFamilies;
+            _useFontButton.IsEnabled = !_loadingFamilies && !_sizeInvalid;
         }
         else
         {
