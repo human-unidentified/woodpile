@@ -78,9 +78,11 @@ public sealed class SidebarFolderStateTests
             state.Set($"heads/{i}", false);
         }
 
-        Assert.Equal(SidebarFolderState.MaxKeys, state.ToSettings().Collapsed.Count);
-        Assert.Null(state.Saved("heads/0"));
-        Assert.False(state.Saved("heads/1"));
+        var saved = state.ToSettings().Collapsed;
+        Assert.Equal(SidebarFolderState.MaxKeys, saved.Count);
+        Assert.DoesNotContain("heads/0", saved);
+        Assert.Contains("heads/1", saved);
+        Assert.False(state.IsExpanded("heads/0"));
     }
 
     [Fact]
