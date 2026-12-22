@@ -1251,7 +1251,6 @@ public partial class MainWindowViewModel : ViewModelBase
 
             Tabs.Insert(Math.Min(insertIndex, Tabs.Count), tab);
             App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
-            App.FireAndForget(tab.PruneOldRewriteBackupsAsync(), "Prune rewrite backups");
             App.FireAndForget(RefreshTabInfoSafeAsync(tab), "Refresh tab info");
             if (!_settingsStore.IsReadOnly)
             {

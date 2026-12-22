@@ -106,22 +106,6 @@ public partial class RepoTabViewModel
         return error ?? result?.AutostashConflictMessage;
     }
 
-    public async Task PruneOldRewriteBackupsAsync()
-    {
-        try
-        {
-            await Session.RunMutatingAsync(
-                async token =>
-                {
-                    await new RewriteOps(Session.Runner).PruneOldBackupsAsync(RepoPath, cancellationToken: token);
-                },
-                CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
-        {
-        }
-    }
-
     public async Task<IReadOnlyList<RewriteBackup>> GetRewriteBackupsAsync()
     {
         try
