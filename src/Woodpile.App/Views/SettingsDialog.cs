@@ -17,6 +17,7 @@ namespace Woodpile.App.Views;
 public sealed class SettingsDialog : DialogBase
 {
     private const int GitCheckDelayMilliseconds = 400;
+    private const int GitCheckTimeoutSeconds = 10;
     private const string AccentErrorText = "Accent color must be a color in #RRGGBB format.";
     private const string AutoFetchErrorText = "Fetch automatically must be a whole number from 0 to 1440.";
     private const string ThresholdErrorText = "Active threshold must be a whole number from 1 to 1440.";
@@ -29,9 +30,7 @@ public sealed class SettingsDialog : DialogBase
     private static readonly string[] AccentSwatches = [SystemAccent, .. AccentPresets.Values];
 
     private readonly IPlatformShell _platformShell;
-    private readonly Action<SettingsDialogResult> _onChanged;
-    private readonly Action<bool> _onClosed;
-    private readonly SettingsDialogResult _snapshot;
+    private readonly SettingsPreviewSession<SettingsDialogResult> _session;
     private readonly Button _okButton;
     private readonly ListBox _pageList;
     private readonly TextBlock _pageTitle;
@@ -84,19 +83,18 @@ public sealed class SettingsDialog : DialogBase
     private bool _closed;
     private bool _initializing = true;
 
+    public string SelectedPage => _selectedPage;
+
     public SettingsDialog(
-        SettingsDialogResult initial,
+        SettingsPreviewSession<SettingsDialogResult> session,
         string? activeRepoPath,
         IPlatformShell platformShell,
-        Action<SettingsDialogResult> onChanged,
-        Action<bool> onClosed,
         string? initialTab = null)
         : base("Settings", new DialogSizing(880, 640, 800, 520, DialogResize.Both))
     {
         _platformShell = platformShell;
-        _onChanged = onChanged;
-        _onClosed = onClosed;
-        _snapshot = initial;
+        _session = session;
+        var initial = session.Snapshot;
         _initializing = true;
 
         _acceptedGitPath = initial.GitPath?.Trim() ?? string.Empty;
@@ -160,7 +158,7 @@ public sealed class SettingsDialog : DialogBase
         resetUiFontButton.Click += async (_, _) => await UiErrorBoundary.RunUiAsync(this, async () =>
         {
             var defaultFont = DefaultUiFont();
-            if (!await ConfirmFontResetAsync("interface", defaultFont))
+            if (_uiFontSelection == defaultFont || !await ConfirmFontResetAsync("interface", defaultFont))
             {
                 return;
             }
@@ -187,7 +185,7 @@ public sealed class SettingsDialog : DialogBase
         resetDiffFontButton.Click += async (_, _) => await UiErrorBoundary.RunUiAsync(this, async () =>
         {
             var defaultFont = DefaultDiffFont();
-            if (!await ConfirmFontResetAsync("diff", defaultFont))
+            if (_diffFontSelection == defaultFont || !await ConfirmFontResetAsync("diff", defaultFont))
             {
                 return;
             }
@@ -720,10 +718,8 @@ public sealed class SettingsDialog : DialogBase
             _gitCheckCts = null;
             if (!_accepted)
             {
-                _onChanged(_snapshot with { Page = _selectedPage });
+                _session.Cancel();
             }
-
-            _onClosed(_accepted);
         };
     }
 
@@ -1190,7 +1186,7 @@ public sealed class SettingsDialog : DialogBase
         var cts = new CancellationTokenSource();
         _gitCheckCts = cts;
         var path = _gitPathBox.Text;
-        _gitCheckPending = true;
+        _gitCheckPending = !string.Equals(path?.Trim() ?? string.Empty, _acceptedGitPath, StringComparison.Ordinal);
         UpdateValidationState();
         App.FireAndForget(CheckGitVersionAsync(path, delay, cts.Token), "Check git version");
     }
@@ -1204,7 +1200,21 @@ public sealed class SettingsDialog : DialogBase
                 await Task.Delay(GitCheckDelayMilliseconds, cancellationToken);
             }
 
-            await UpdateGitVersionAsync(configuredPath, cancellationToken);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(GitCheckTimeoutSeconds));
+            try
+            {
+                await UpdateGitVersionAsync(configuredPath, timeout.Token);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+            }
+
+            if (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                _gitPathError = $"Git did not answer in {GitCheckTimeoutSeconds} seconds. Check the git path.";
+                SetGitStatus(_gitPathError, "danger");
+            }
         }
         catch (OperationCanceledException)
         {
@@ -1347,8 +1357,8 @@ public sealed class SettingsDialog : DialogBase
             return;
         }
 
-        _onChanged(BuildResult());
         _accepted = true;
+        _session.Accept(BuildResult());
         Close();
     }
 
@@ -1359,7 +1369,7 @@ public sealed class SettingsDialog : DialogBase
             return;
         }
 
-        _onChanged(BuildResult());
+        _session.Change(BuildResult());
     }
 
     private SettingsDialogResult BuildResult() =>
