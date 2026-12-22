@@ -244,7 +244,7 @@ public sealed class RemoteOps
         }
         catch
         {
-            await DropUnusedBackupAsync(repoPath, backup).ConfigureAwait(false);
+            await TryDropUnusedBackupAsync(repoPath, backup).ConfigureAwait(false);
             throw;
         }
 
@@ -264,7 +264,9 @@ public sealed class RemoteOps
             : null;
     }
 
-    // Keep the backup when the rebase moved HEAD or stopped on a conflict. Delete it when nothing changed.
+    // Cleanup uses CancellationToken.None because it must also run after the pull was cancelled.
+    // Keep the backup when the rebase rewrote local commits or stopped on a conflict.
+    // Delete it when the old HEAD is still an ancestor of HEAD (no change or a fast-forward).
     private async Task DropUnusedBackupAsync(string repoPath, RewriteBackup? backup)
     {
         if (backup is null)
@@ -272,16 +274,33 @@ public sealed class RemoteOps
             return;
         }
 
-        var head = await _runner.RunAsync(
+        var state = await new StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken: CancellationToken.None).ConfigureAwait(false);
+        if (state == RepoState.Rebasing)
+        {
+            return;
+        }
+
+        var ancestor = await _runner.RunAsync(
             repoPath,
-            ["rev-parse", "--verify", "-q", "HEAD"],
+            ["merge-base", "--is-ancestor", backup.Sha, "HEAD"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken: CancellationToken.None).ConfigureAwait(false);
-        var state = await new StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken: CancellationToken.None).ConfigureAwait(false);
-        if (state != RepoState.Rebasing
-            && string.Equals(head.StandardOutput.Trim(), backup.Sha, StringComparison.OrdinalIgnoreCase))
+        if (ancestor.ExitCode == 0)
         {
             await new RewriteOps(_runner).DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
+    // A failed cleanup only leaves an extra backup ref. It must not hide the pull error.
+    private async Task TryDropUnusedBackupAsync(string repoPath, RewriteBackup? backup)
+    {
+        try
+        {
+            await DropUnusedBackupAsync(repoPath, backup).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is GitException or IOException)
+        {
+            // The runner already wrote the failed git command to the command log.
         }
     }
 
@@ -395,7 +414,7 @@ public sealed class RemoteOps
         }
         catch
         {
-            await DropUnusedBackupAsync(repoPath, backup).ConfigureAwait(false);
+            await TryDropUnusedBackupAsync(repoPath, backup).ConfigureAwait(false);
             throw;
         }
 

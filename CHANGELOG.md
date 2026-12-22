@@ -38,8 +38,8 @@
 - Dialogs, Settings and the command log follow the Windows 11 design system.
 
 ### Fixed
-- `Unstage` and `Unstage all` show the git error when a repository with commits cannot restore the index. Before, Woodpile then removed every file from the index, and the next commit could delete them.
-- `Pull` with rebase saves a backup of the current branch first. You can restore it in `History edits`. Woodpile deletes the backup when the pull changes nothing. Before, a pull with rebase had no backup.
+- `Unstage` and `Unstage all` show the git error when a repository with commits cannot restore the index. Before, Woodpile then removed the files from the index, and the next commit could delete them.
+- `Pull` with rebase saves a backup of the current branch first. You can restore it in `History edits`. Woodpile deletes the backup when the pull does not rewrite local commits. Before, a pull with rebase had no backup.
 - `Reword`, `Fixup` and `Drop` work when the git setting `rebase.abbreviateCommands` is `true`. Before, they failed with an unclear error.
 - Opening `History edits` or a repository no longer deletes backups older than 30 days. Before, opening the window could delete the old backup that you wanted to restore.
 - In the Bottom layout, `Reword...`, `Fixup with previous` and `Drop...` stay visible under the commit header. Before, a low details panel cut them off and the header scroll bar was hidden.
