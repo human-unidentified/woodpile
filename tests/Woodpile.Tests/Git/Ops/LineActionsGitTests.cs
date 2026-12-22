@@ -1,0 +1,277 @@
+using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
+using Woodpile.Git.Parsing;
+using Woodpile.Tests.Fixtures;
+
+namespace Woodpile.Tests.Git.Ops;
+
+[Trait("Category", "Integration")]
+public sealed class LineActionsGitTests
+{
+    private static readonly string BaseText = string.Join('\n', Enumerable.Range(1, 30).Select(i => $"line {i}")) + "\n";
+
+    [Fact]
+    public async Task Crlf_StagesOnlySelectedLine()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "a\r\nb\r\nc\r\nd\r\n");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "a\r\nB\r\nc\r\nD\r\n");
+
+        var diff = await ReadDiffAsync(repo);
+        await StageAsync(repo, diff, "-b", "+B");
+
+        Assert.Equal("a\r\nB\r\nc\r\nd\r\n", IndexContent(repo, "file.txt"));
+        Assert.Equal("a\r\nB\r\nc\r\nD\r\n", WorktreeContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task NoNewlineAtEnd_StagesChangedLastLine()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "a\nb\nc");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "A\nb\nC");
+
+        var diff = await ReadDiffAsync(repo);
+        await StageAsync(repo, diff, "-c", "+C");
+
+        Assert.Equal("a\nb\nC", IndexContent(repo, "file.txt"));
+        Assert.Equal("A\nb\nC", WorktreeContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task NoNewlineAtEnd_StagesAddedLine()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "a\nb\n");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "a\nb\nc");
+
+        var diff = await ReadDiffAsync(repo);
+        await StageAsync(repo, diff, "+c");
+
+        Assert.Equal("a\nb\nc", IndexContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task OnlyRemovedLines_StagesOnlySelectedLine()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "a\nb\nc\nd\ne\n");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "a\nc\ne\n");
+
+        var diff = await ReadDiffAsync(repo);
+        await StageAsync(repo, diff, "-d");
+
+        Assert.Equal("a\nb\nc\ne\n", IndexContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task MixedHunk_OneSideOfReplacedPair_StagesOnlyThatSide()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "a\nb\nc\nd\n");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "a\nB\nC\nd\n");
+
+        var diff = await ReadDiffAsync(repo);
+        await StageAsync(repo, diff, "+B", "-c");
+
+        Assert.Equal("a\nb\nB\nd\n", IndexContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task MixedHunk_UnstageOneSideOfReplacedPair()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "a\nb\nc\nd\n");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "a\nB\nC\nd\n");
+        repo.Run("add", "file.txt");
+
+        var diff = await ReadDiffAsync(repo, staged: true);
+        await UnstageAsync(repo, diff, "-b", "+B");
+
+        Assert.Equal("a\nb\nC\nd\n", IndexContent(repo, "file.txt"));
+        Assert.Equal("a\nB\nC\nd\n", WorktreeContent(repo, "file.txt"));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task SelectionInSeveralHunks_Stage(int hunkCount)
+    {
+        using var repo = new TempRepo();
+        CommitBaseAndEdit(repo, hunkCount);
+
+        var diff = await ReadDiffAsync(repo);
+        Assert.Equal(hunkCount, diff.Hunks.Count);
+        await StageAsync(repo, diff, Picks(hunkCount));
+
+        Assert.Equal(ExpectedStaged(hunkCount), IndexContent(repo, "file.txt"));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task SelectionInSeveralHunks_Unstage(int hunkCount)
+    {
+        using var repo = new TempRepo();
+        CommitBaseAndEdit(repo, hunkCount);
+        repo.Run("add", "file.txt");
+
+        var diff = await ReadDiffAsync(repo, staged: true);
+        Assert.Equal(hunkCount, diff.Hunks.Count);
+        await UnstageAsync(repo, diff, Picks(hunkCount));
+
+        var expected = ExpectedStaged(hunkCount);
+        var all = EditedText(hunkCount);
+        Assert.Equal(all, WorktreeContent(repo, "file.txt"));
+        Assert.Equal(StagedAfterUnstage(hunkCount), IndexContent(repo, "file.txt"));
+        Assert.NotEqual(expected, IndexContent(repo, "file.txt"));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task SelectionInSeveralHunks_Discard(int hunkCount)
+    {
+        using var repo = new TempRepo();
+        CommitBaseAndEdit(repo, hunkCount);
+
+        var diff = await ReadDiffAsync(repo);
+        await DiscardAsync(repo, diff, Picks(hunkCount));
+
+        Assert.Equal(StagedAfterUnstage(hunkCount), WorktreeContent(repo, "file.txt"));
+        Assert.Equal(BaseText, IndexContent(repo, "file.txt"));
+    }
+
+    [Fact]
+    public async Task IntentToAddFile_StagesOnlySelectedLines()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("keep.txt", "keep\n");
+        repo.Commit("Base");
+        repo.WriteFile("new.txt", "one\ntwo\nthree\n");
+        repo.Run("add", "-N", "new.txt");
+
+        var diff = await ReadDiffAsync(repo);
+        Assert.True(diff.IsNewFile);
+        await StageAsync(repo, diff, "+one", "+three");
+
+        Assert.Equal("one\nthree\n", IndexContent(repo, "new.txt"));
+        Assert.Equal("one\ntwo\nthree\n", WorktreeContent(repo, "new.txt"));
+    }
+
+    [Fact]
+    public async Task IntentToAddFile_DiscardsOnlySelectedLines()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("keep.txt", "keep\n");
+        repo.Commit("Base");
+        repo.WriteFile("new.txt", "one\ntwo\nthree\n");
+        repo.Run("add", "-N", "new.txt");
+
+        var diff = await ReadDiffAsync(repo);
+        await DiscardAsync(repo, diff, "+two");
+
+        Assert.Equal("one\nthree\n", WorktreeContent(repo, "new.txt"));
+    }
+
+    private static readonly int[] HunkLineNumbers = [2, 15, 28];
+
+    private static string EditedText(int hunkCount) => Edit(BaseText, Enumerable.Range(0, hunkCount));
+
+    private static string Edit(string text, IEnumerable<int> hunks)
+    {
+        var lines = text.Split('\n').ToList();
+        foreach (var hunk in hunks)
+        {
+            lines[HunkLineNumbers[hunk] - 1] = $"changed {HunkLineNumbers[hunk]}";
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    private static void CommitBaseAndEdit(TempRepo repo, int hunkCount)
+    {
+        repo.WriteFile("file.txt", BaseText);
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", EditedText(hunkCount));
+    }
+
+    // Select the changes of the first and the last hunk only.
+    private static string[] Picks(int hunkCount) =>
+    [
+        $"-line {HunkLineNumbers[0]}",
+        $"+changed {HunkLineNumbers[0]}",
+        $"-line {HunkLineNumbers[hunkCount - 1]}",
+        $"+changed {HunkLineNumbers[hunkCount - 1]}",
+    ];
+
+    private static string ExpectedStaged(int hunkCount) => Edit(BaseText, [0, hunkCount - 1]);
+
+    private static string StagedAfterUnstage(int hunkCount) =>
+        Edit(BaseText, Enumerable.Range(1, hunkCount - 2));
+
+    private static string IndexContent(TempRepo repo, string path) => repo.Run("show", ":" + path).StandardOutput;
+
+    private static string WorktreeContent(TempRepo repo, string path) => File.ReadAllText(Path.Combine(repo.RepoPath, path));
+
+    private static async Task<DiffFile> ReadDiffAsync(TempRepo repo, bool staged = false) =>
+        (await new DiffParser(repo.Runner).ReadWorkingDiffAsync(repo.RepoPath, staged: staged)).Single();
+
+    private static IReadOnlyList<(int HunkIndex, IReadOnlySet<int> LineIndexes)> Select(DiffFile diff, string[] picks)
+    {
+        var (lines, map) = DiffSelectionMap.Flatten(diff);
+        var selected = new List<int>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var marker = lines[i].Kind switch
+            {
+                DiffLineKind.Added => "+",
+                DiffLineKind.Removed => "-",
+                _ => null,
+            };
+            if (marker is not null && picks.Contains(marker + lines[i].Text.TrimEnd('\r')))
+            {
+                selected.Add(i);
+            }
+        }
+
+        Assert.Equal(picks.Length, selected.Count);
+        return DiffSelectionMap.ToHunkGroups(map, selected, diff);
+    }
+
+    private static Task StageAsync(TempRepo repo, DiffFile diff, params string[] picks) =>
+        ApplyToIndexAsync(repo, diff, Select(diff, picks), reverse: false);
+
+    private static Task UnstageAsync(TempRepo repo, DiffFile diff, params string[] picks) =>
+        ApplyToIndexAsync(repo, diff, Select(diff, picks), reverse: true);
+
+    private static async Task ApplyToIndexAsync(
+        TempRepo repo,
+        DiffFile diff,
+        IReadOnlyList<(int HunkIndex, IReadOnlySet<int> LineIndexes)> groups,
+        bool reverse)
+    {
+        var index = new IndexOps(repo.Runner);
+        foreach (var group in groups)
+        {
+            var patch = PatchBuilder.Build(diff, group.HunkIndex, group.LineIndexes, reverse);
+            await index.ApplyPatchToIndexAsync(repo.RepoPath, patch, reverse);
+        }
+    }
+
+    private static async Task DiscardAsync(TempRepo repo, DiffFile diff, params string[] picks)
+    {
+        var index = new IndexOps(repo.Runner);
+        foreach (var group in Select(diff, picks))
+        {
+            var patch = PatchBuilder.Build(diff, group.HunkIndex, group.LineIndexes, reverse: true);
+            await index.ApplyPatchToWorktreeAsync(repo.RepoPath, patch, reverse: true);
+        }
+    }
+}
