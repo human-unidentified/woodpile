@@ -70,6 +70,30 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void SaveAndLoad_RoundTripsTreeViewSettingsAndSidebarFolders()
+    {
+        var store = new SettingsStore(_settingsPath);
+        var settings = new Settings { Ui = new() { BranchesAsTree = false, FilesAsTree = false } };
+        settings.Repositories["main"] = new Settings.RepositorySettings
+        {
+            SidebarFolders = new()
+            {
+                Expanded = ["tags/release", "remotes/origin/feature"],
+                Collapsed = ["heads/задача"],
+            },
+        };
+
+        store.Save(settings);
+        var loaded = store.Load();
+
+        Assert.False(loaded.Ui.BranchesAsTree);
+        Assert.False(loaded.Ui.FilesAsTree);
+        var folders = loaded.Repositories["main"].SidebarFolders;
+        Assert.Equal(["tags/release", "remotes/origin/feature"], folders.Expanded);
+        Assert.Equal(["heads/задача"], folders.Collapsed);
+    }
+
+    [Fact]
     public void SaveAndLoad_RoundTripsExternalTools()
     {
         var store = new SettingsStore(_settingsPath);

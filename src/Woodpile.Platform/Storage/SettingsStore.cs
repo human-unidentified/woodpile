@@ -137,5 +137,11 @@ public sealed class SettingsStore
         settings.ExternalTools.MergePath ??= string.Empty;
         settings.ExternalTools.MergeArguments ??= string.Empty;
         settings.Repositories ??= new();
+        foreach (var repository in settings.Repositories.Values.OfType<Settings.RepositorySettings>())
+        {
+            repository.SidebarFolders ??= new();
+            repository.SidebarFolders.Expanded ??= [];
+            repository.SidebarFolders.Collapsed ??= [];
+        }
     }
 }
