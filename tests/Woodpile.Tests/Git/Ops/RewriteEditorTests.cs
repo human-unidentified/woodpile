@@ -29,6 +29,28 @@ public sealed class RewriteEditorTests : IDisposable
     }
 
     [Fact]
+    public void ApplySequencePlan_AbbreviatedAndFullPick_WritesFullWord()
+    {
+        var todo = WriteTodo("p 1111111 First\np 1234567 Second\n");
+        Assert.True(RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "drop")));
+        Assert.Equal("p 1111111 First\ndrop 1234567 Second\n", File.ReadAllText(todo));
+
+        todo = WriteTodo("pick 1111111 First\npick 1234567 Second\n");
+        Assert.True(RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "drop")));
+        Assert.Equal("pick 1111111 First\ndrop 1234567 Second\n", File.ReadAllText(todo));
+    }
+
+    [Fact]
+    public void ApplySequencePlan_AbbreviatedPickWithCrLf_KeepsLineEndings()
+    {
+        var todo = WriteTodo("p 1111111 First\r\np 1234567 Second\r\np 2222222 Third\r\n");
+
+        Assert.True(RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "reword")));
+
+        Assert.Equal("p 1111111 First\r\nreword 1234567 Second\r\np 2222222 Third\r\n", File.ReadAllText(todo));
+    }
+
+    [Fact]
     public void ApplySequencePlan_KeepsCrLfLineEndings()
     {
         var todo = WriteTodo("pick 1111111 First\r\npick 1234567 Second\r\npick 2222222 Third\r\n");
