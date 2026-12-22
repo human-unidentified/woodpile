@@ -581,7 +581,8 @@ public sealed partial class MainWindow
         }
 
         AddAction("Copy SHA", () => CopyTextAsync(commit.Sha));
-        AddAction("Create branch...", () => OpenCreateBranchDialogAsync(viewModel, tab));
+        AddAction("Create branch...",
+            () => OpenCreateBranchDialogAsync(viewModel, tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"));
         AddAction("Create tag...", () => OpenCreateTagDialogAsync(viewModel, tab, commit.Sha, commit.ShortSha, commit.Subject));
         AddAction("Create worktree...", () => OpenCreateWorktreeDialogAsync(viewModel, tab, commit.Sha, null));
         AddAction("Checkout detached", async () =>
