@@ -104,6 +104,7 @@ public sealed partial class MainWindow : Window
         DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
 
         ToolTip.SetTip(BranchButton, Shortcuts.Format("Switch branch or create a new one (Ctrl+Shift+B)"));
+        ToolTip.SetTip(StageAllButton, Shortcuts.Format("Stage all unstaged changes (Ctrl+Shift+S)"));
         ToolTip.SetTip(SidebarPinButton, Shortcuts.Format("Toggle sidebar pin (Ctrl+B)"));
         WorkspaceGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         MainContentGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
