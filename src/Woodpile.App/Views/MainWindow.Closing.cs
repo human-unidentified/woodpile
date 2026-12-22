@@ -9,6 +9,7 @@ public sealed partial class MainWindow
     private bool _closeAfterOperations;
     private bool _closeConfirmed;
     private bool _closePromptOpen;
+    private int _closeGeneration;
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
@@ -78,6 +79,7 @@ public sealed partial class MainWindow
         }
 
         _closeAfterOperations = true;
+        var generation = ++_closeGeneration;
         if (DataContext is MainWindowViewModel viewModel)
         {
             viewModel.StatusMessage = ProgressStopText.WaitingForClose;
@@ -89,7 +91,7 @@ public sealed partial class MainWindow
         }
 
         await Task.WhenAll(running.Select(tab => tab.Progress.WhenIdleAsync()));
-        if (!_closeAfterOperations)
+        if (!_closeAfterOperations || generation != _closeGeneration)
         {
             return;
         }
@@ -112,6 +114,7 @@ public sealed partial class MainWindow
             if (cancelClose && _closeAfterOperations)
             {
                 _closeAfterOperations = false;
+                _closeGeneration++;
                 if (DataContext is MainWindowViewModel viewModel)
                 {
                     viewModel.StatusMessage = string.Empty;

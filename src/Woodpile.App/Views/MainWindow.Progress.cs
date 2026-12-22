@@ -99,7 +99,7 @@ public sealed partial class MainWindow
         }
         else if (kind == ProgressKind.Rewrite && !stoppedBeforeStart && DataContext is MainWindowViewModel statusViewModel)
         {
-            statusViewModel.StatusMessage = "Git finished. To undo, restore the backup in Backups.";
+            statusViewModel.StatusMessage = "Git finished. To undo, restore the backup in Actions > Backups….";
         }
     }
 
