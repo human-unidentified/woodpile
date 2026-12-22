@@ -20,6 +20,23 @@ public sealed class RefTreeBuilderTests
     private static string[] Describe(IEnumerable<RefTreeRow> rows) =>
         rows.Select(r => $"{new string(' ', r.Depth)}{r.Label}{(r.Kind == RefTreeRowKind.Folder ? "/" : "")}").ToArray();
 
+    [Theory]
+    [InlineData("feature")]
+    [InlineData("feature/api")]
+    public void Build_OfOneFolder_EqualsTheSameRangeOfTheFullBuild(string folder)
+    {
+        string[] names = ["main", "feature/x", "feature/api/b", "feature/api/a", "feature/api/v2/c", "features/y", "feature"];
+
+        var full = Build(names, saved: _ => true).ToList();
+        var own = Build(names.Where(name => name.StartsWith(folder + "/", StringComparison.Ordinal)), saved: _ => true).ToList();
+
+        var key = "heads/" + folder;
+        var start = own.FindIndex(row => row.FolderKey == key) + 1;
+        var fullStart = full.FindIndex(row => row.FolderKey == key) + 1;
+        var expected = full.Skip(fullStart).TakeWhile(row => row.Depth > full[fullStart - 1].Depth);
+        Assert.Equal(expected, own.Skip(start));
+    }
+
     [Fact]
     public void Build_PutsFoldersBeforeLeavesWithoutTrailingSlash()
     {
