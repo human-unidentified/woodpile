@@ -1,7 +1,7 @@
 # Contributing
 
 `main` is protected: never commit to it or push to it. Every change goes through a pull request.
-One task = one branch = one pull request. Keep each pull request small and focused.
+One task = one branch = one pull request by default. Keep each pull request small and focused. Small related tasks may share one branch and one pull request. Use one commit per task with `Task: <id>` in the body, and merge with Rebase and merge so each task stays one commit on `main`. This gives fewer merge conflicts and a faster flow. Keep a large or risky task in its own pull request.
 
 ## 1. Start a task
 
@@ -136,7 +136,7 @@ Use the demo repository and a neutral path such as `D:\Sources\harbor-notes`, no
 
 ## Parallel agents
 
-Give each agent its own worktree and branch: one worktree = one task = one pull request. Put agent worktrees in `.worktree/<branch-name>` (see `AGENTS.md`, "Git workflow").
+Give each agent its own worktree and branch: one worktree = one branch = one pull request (one task, or a few small related tasks). Put agent worktrees in `.worktree/<branch-name>` (see `AGENTS.md`, "Git workflow").
 If another pull request changes the same file, update your branch with **Update branch** or rebase it on `origin/main`.
 Use `git push --force-with-lease` only on your own branch and only before review starts.
 
