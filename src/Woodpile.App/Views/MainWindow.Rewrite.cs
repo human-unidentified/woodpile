@@ -187,11 +187,13 @@ public sealed partial class MainWindow
         bool stashLocalChanges)
     {
         string? stash = null;
-        await RunProgressCommandAsync(tab, title, (output, token) =>
+        var error = await RunProgressCommandAsync(tab, title, (output, token) =>
             tab.UndoRewriteAsync(backupRef, stashLocalChanges, name => stash = name, output, token));
         if (stash is not null)
         {
-            viewModel.StatusMessage = $"Your local changes are in the stash \"{stash}\".";
+            viewModel.StatusMessage = error is null
+                ? $"Your local changes are in the stash \"{stash}\"."
+                : $"{title} failed. Your changes are in the stash \"{stash}\".";
         }
     }
 

@@ -421,6 +421,7 @@ public sealed class RewriteOps
         string repoPath,
         string backupRef,
         bool stashLocalChanges,
+        Action<string>? onStashed = null,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
@@ -445,9 +446,7 @@ public sealed class RewriteOps
             throw BranchMismatch(backupBranch);
         }
 
-        var stashNeeded = stashLocalChanges
-            && await HasLocalChangesAsync(repoPath, cancellationToken).ConfigureAwait(false);
-        var shortSha = stashNeeded
+        var shortSha = stashLocalChanges
             ? (await _runner.RunAsync(
                 repoPath,
                 ["rev-parse", "--short=7", $"{backupRef}^{{commit}}"],
@@ -459,12 +458,19 @@ public sealed class RewriteOps
 
         // The first write is done, so a cancel must not stop between the stash and the reset.
         string? stashMessage = null;
-        if (stashNeeded)
+        if (stashLocalChanges)
         {
-            stashMessage = $"Woodpile: before restoring {shortSha}";
+            // git decides what there is to stash. Only a new refs/stash value proves that a stash was made.
+            var message = $"Woodpile: before restoring {shortSha}";
+            var before = await ReadStashShaAsync(repoPath).ConfigureAwait(false);
             await new StashOps(_runner)
-                .CreateAsync(repoPath, stashMessage, includeUntracked: true, onOutput, CancellationToken.None)
+                .CreateAsync(repoPath, message, includeUntracked: true, onOutput, CancellationToken.None)
                 .ConfigureAwait(false);
+            if (await ReadStashShaAsync(repoPath).ConfigureAwait(false) != before)
+            {
+                stashMessage = message;
+                onStashed?.Invoke(message);
+            }
         }
 
         await _runner.RunAsync(
@@ -483,10 +489,20 @@ public sealed class RewriteOps
         // A change inside a submodule is left out: neither stash nor reset touches it.
         var result = await _runner.RunAsync(
             repoPath,
-            ["status", "--porcelain=v2", "-z", "--untracked-files=normal", "--ignore-submodules=dirty"],
+            ["status", "--porcelain=v2", "-z", "--no-show-stash", "--untracked-files=normal", "--ignore-submodules=dirty"],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return result.StandardOutput.Length > 0;
+    }
+
+    private async Task<string> ReadStashShaAsync(string repoPath)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["rev-parse", "-q", "--verify", "refs/stash"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: CancellationToken.None).ConfigureAwait(false);
+        return result.StandardOutput.Trim();
     }
 
     private static InvalidOperationException BranchMismatch(string branch) =>
