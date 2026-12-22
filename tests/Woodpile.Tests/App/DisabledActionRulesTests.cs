@@ -1,5 +1,6 @@
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
 
 namespace Woodpile.Tests.App;
 
@@ -13,7 +14,21 @@ public sealed class DisabledActionRulesTests
     {
         var backup = new RewriteBackup("refs/woodpile/backup/x", "0123456789abcdef", DateTimeOffset.Now, name, "subject", kind);
 
-        var reason = DisabledActionRules.RestoreBackupBlockedReason(backup, ["main", "feature/a"]);
+        var reason = DisabledActionRules.RestoreBackupBlockedReason(backup, ["main", "feature/a"], operationReason: null);
+
+        Assert.Equal(blocked, reason is not null);
+    }
+
+    [Theory]
+    [InlineData(BackupKind.Head, true)]
+    [InlineData(BackupKind.Branch, false)]
+    [InlineData(BackupKind.Stash, false)]
+    public void RestoreBackup_DuringAnOperation_IsBlockedOnlyWhenItResetsTheBranch(BackupKind kind, bool blocked)
+    {
+        var backup = new RewriteBackup("refs/woodpile/backup/x", "0123456789abcdef", DateTimeOffset.Now, "gone", "subject", kind);
+
+        var reason = DisabledActionRules.RestoreBackupBlockedReason(
+            backup, ["main"], RewriteOps.UnfinishedOperationMessage);
 
         Assert.Equal(blocked, reason is not null);
     }

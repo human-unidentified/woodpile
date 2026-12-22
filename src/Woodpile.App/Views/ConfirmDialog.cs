@@ -17,7 +17,9 @@ public sealed class ConfirmDialog : DialogBase
         string confirmText,
         bool dangerous,
         IReadOnlyList<string>? items = null,
-        ConfirmOption? option = null)
+        ConfirmOption? option = null,
+        string? blockedReason = null,
+        Func<Task<string?>>? readBlockedReason = null)
         : base(title, DialogSizing.WidthOnly(420))
     {
         var mark = new TextBlock
@@ -82,16 +84,30 @@ public sealed class ConfirmDialog : DialogBase
 
         SetBody(body);
 
-        if (dangerous)
+        Button? confirmButton = null;
+        void Block(string? reason)
         {
-            AddCancelButton("Cancel", () => Close(false), isDefault: true);
-            AddDangerButton(confirmText, () => Close(true));
+            confirmButton!.IsEnabled = reason is null;
+            ToolTip.SetTip(confirmButton, reason);
         }
-        else
+
+        async void Confirm()
         {
-            AddCancelButton("Cancel", () => Close(false));
-            AddPrimaryButton(confirmText, () => Close(true));
+            // The state can change while the dialog is open.
+            if (readBlockedReason is not null && await readBlockedReason() is { } reason)
+            {
+                Block(reason);
+                return;
+            }
+
+            Close(true);
         }
+
+        // A disabled button cannot take the focus, so Cancel gets it.
+        AddCancelButton("Cancel", () => Close(false), isDefault: dangerous || blockedReason is not null);
+        confirmButton = dangerous ? AddDangerButton(confirmText, Confirm) : AddPrimaryButton(confirmText, Confirm);
+        ToolTip.SetShowOnDisabled(confirmButton, true);
+        Block(blockedReason);
     }
 
     public bool HasOption { get; private set; }
