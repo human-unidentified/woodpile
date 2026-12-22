@@ -94,7 +94,7 @@ public sealed partial class MainWindow
                     return;
                 }
 
-                if (hasShift && !hasAlt && ShortcutLetters.All.Contains(LetterOf(e.Key)))
+                if (hasShift && !hasAlt && e.Key is Key.F or Key.L or Key.P or Key.S or Key.M)
                 {
                     e.Handled = true;
                     RunTabShortcut(viewModel, e);
@@ -243,21 +243,21 @@ public sealed partial class MainWindow
             return;
         }
 
-        switch (LetterOf(e.Key))
+        switch (e.Key)
         {
-            case ShortcutLetters.Fetch:
+            case Key.F:
                 OnFetchClick(this, e);
                 break;
-            case ShortcutLetters.Pull:
+            case Key.L:
                 OnPullClick(this, e);
                 break;
-            case ShortcutLetters.Push:
+            case Key.P:
                 OnPushClick(this, e);
                 break;
-            case ShortcutLetters.StageAll when tab.HasUnstagedChanges:
+            case Key.S when tab.HasUnstagedChanges:
                 OnStageAllClick(this, e);
                 break;
-            case ShortcutLetters.CommitMessage:
+            case Key.M:
                 tab.ShowWorkspace(changes: true);
                 Dispatcher.UIThread.Post(
                     () => CommitMessageBox.Focus(NavigationMethod.Tab),
@@ -265,8 +265,6 @@ public sealed partial class MainWindow
                 break;
         }
     }
-
-    private static char LetterOf(Key key) => key is >= Key.A and <= Key.Z ? (char)('A' + (key - Key.A)) : '\0';
 
     private static KeyModifiers PlatformModifier => Shortcuts.PlatformModifier;
 }

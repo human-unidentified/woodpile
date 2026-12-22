@@ -2013,10 +2013,10 @@
                                     <Button Grid.Column="1"
                                             Classes="flat compact"
                                             Content="Stage all"
+                                            x:Name="StageAllButton"
                                             Click="OnStageAllClick"
                                             IsEnabled="{Binding ActiveTab.HasUnstagedChanges}"
-                                            Padding="2,8"
-                                            ToolTip.Tip="Stage all unstaged changes " />
+                                            Padding="2,8" />
                                 </Grid>
                                 <ScrollViewer Grid.Row="3"
                                               Padding="{DynamicResource WpScrollBarGutter}"
