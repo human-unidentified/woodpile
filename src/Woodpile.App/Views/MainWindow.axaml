@@ -192,6 +192,8 @@
             <MenuItem Header="_File">
                 <MenuItem Header="_Open repository…" InputGesture="Ctrl+T" Click="OnOpenRepositoryClick" />
                 <MenuItem Header="_Close tab" InputGesture="Ctrl+W" IsEnabled="{Binding HasActiveTab}" Click="OnCloseTabMenuClick" />
+                <MenuItem Header="_Next tab" InputGesture="Ctrl+Tab" IsEnabled="{Binding HasActiveTab}" Click="OnNextTabMenuClick" />
+                <MenuItem Header="_Previous tab" InputGesture="Ctrl+Shift+Tab" IsEnabled="{Binding HasActiveTab}" Click="OnPreviousTabMenuClick" />
                 <Separator />
                 <MenuItem Header="_Settings…" Click="OnSettingsClick" />
                 <Separator />
@@ -235,6 +237,8 @@
             </MenuItem>
             <MenuItem Header="_Actions">
                 <MenuItem Header="_Commit…" InputGesture="Ctrl+Enter" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" />
+                <MenuItem Header="Stage _all" InputGesture="Ctrl+Shift+S" IsEnabled="{Binding ActiveTab.HasUnstagedChanges}" Click="OnStageAllClick" />
+                <MenuItem Header="Go to commit messa_ge" InputGesture="Ctrl+Shift+M" IsEnabled="{Binding CanRunCommands}" Click="OnGoToCommitMessageClick" />
                 <MenuItem Header="_Discard…" IsEnabled="{Binding CanDiscard}" Click="OnDiscardToolbarClick" />
                 <Separator />
                 <MenuItem Header="New _branch…" IsEnabled="{Binding CanRunCommands}" Click="OnCreateBranchClick" />
@@ -373,7 +377,7 @@
                         Padding="6,4"
                         Foreground="{DynamicResource WpMutedBrush}"
                         VerticalAlignment="Center"
-                        ToolTip.Tip="Open repository"
+                        ToolTip.Tip="Open repository. Shortcut: Ctrl+T"
                         AutomationProperties.Name="Open repository">
                     <controls:StrokeIcon Data="{StaticResource IconPlus}" Size="14" />
                 </Button>
@@ -389,7 +393,7 @@
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{StaticResource Space16}">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
-                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" ToolTip.Tip="Show the changed files and write a commit">
+                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" ToolTip.Tip="Show the changed files and write a commit. Shortcut: Ctrl+Shift+G">
                             <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
                                 <Panel HorizontalAlignment="Center">
                                     <controls:StrokeIcon Data="{StaticResource IconCommit}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
@@ -406,7 +410,7 @@
                                 <TextBlock Text="Commit" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnPullClick" ToolTip.Tip="Download new commits and merge them into this branch (git pull)">
+                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnPullClick" ToolTip.Tip="Download new commits and merge them into this branch (git pull). Shortcut: Ctrl+Shift+L">
                             <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
                                 <Panel HorizontalAlignment="Center">
                                     <controls:StrokeIcon Data="{StaticResource IconPull}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
@@ -423,7 +427,7 @@
                                 <TextBlock Text="Pull" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnPushClick" ToolTip.Tip="Upload your commits to the remote (git push)">
+                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnPushClick" ToolTip.Tip="Upload your commits to the remote (git push). Shortcut: Ctrl+Shift+P">
                             <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
                                 <Panel HorizontalAlignment="Center">
                                     <controls:StrokeIcon Data="{StaticResource IconPush}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
@@ -440,7 +444,7 @@
                                 <TextBlock Text="Push" HorizontalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnFetchClick" ToolTip.Tip="Download new commits without changing your files (git fetch)">
+                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnFetchClick" ToolTip.Tip="Download new commits without changing your files (git fetch). Shortcut: Ctrl+Shift+F">
                             <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
                                 <controls:StrokeIcon Data="{StaticResource IconFetch}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
                                 <TextBlock Text="Fetch" HorizontalAlignment="Center" />
@@ -1532,12 +1536,12 @@
                                                               Content="Changes"
                                                               IsChecked="{Binding ActiveTab.IsChangesView, Mode=OneWay}"
                                                               Click="OnShowChangesClick"
-                                                              ToolTip.Tip="Show the working copy changes" />
+                                                              ToolTip.Tip="Show the working copy changes. Shortcut: Ctrl+Shift+G" />
                                                 <ToggleButton Classes="seg"
                                                               Content="History"
                                                               IsChecked="{Binding !ActiveTab.IsChangesView, Mode=OneWay}"
                                                               Click="OnShowHistoryClick"
-                                                              ToolTip.Tip="Show the commit history" />
+                                                              ToolTip.Tip="Show the commit history. Shortcut: Ctrl+Shift+H" />
                                             </StackPanel>
                                         </Border>
                                         <Border Grid.Column="1"
@@ -1919,12 +1923,12 @@
                                                       Content="Changes"
                                                       IsChecked="{Binding ActiveTab.IsChangesView, Mode=OneWay}"
                                                       Click="OnShowChangesClick"
-                                                      ToolTip.Tip="Show the working copy changes" />
+                                                      ToolTip.Tip="Show the working copy changes. Shortcut: Ctrl+Shift+G" />
                                         <ToggleButton Classes="seg"
                                                       Content="History"
                                                       IsChecked="{Binding !ActiveTab.IsChangesView, Mode=OneWay}"
                                                       Click="OnShowHistoryClick"
-                                                      ToolTip.Tip="Show the commit history" />
+                                                      ToolTip.Tip="Show the commit history. Shortcut: Ctrl+Shift+H" />
                                     </StackPanel>
                                 </Border>
                                 <TextBlock Grid.Column="1"
@@ -2151,7 +2155,8 @@
                                                 <Button Classes="primary"
                                                         Content="{Binding ActiveTab.CommitButtonText}"
                                                         IsEnabled="{Binding ActiveTab.CanCommit}"
-                                                        Click="OnCommitClick" />
+                                                        Click="OnCommitClick"
+                                                        ToolTip.Tip="Create the commit from the staged changes. Shortcut: Ctrl+Enter" />
                                             </StackPanel>
                                         </Grid>
                                     </StackPanel>
@@ -2293,7 +2298,7 @@
                                         <Button Classes="mini"
                                                 Content="Blame"
                                                 Click="OnBlameFileHistoryClick"
-                                                ToolTip.Tip="Show who changed each line of the selected version" />
+                                                ToolTip.Tip="Show who changed each line of the selected version. Shortcut: Ctrl+Shift+A" />
                                         <Button Classes="mini"
                                                 Content="Close"
                                                 Click="OnCloseFileHistoryClick" />
