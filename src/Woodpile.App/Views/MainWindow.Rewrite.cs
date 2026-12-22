@@ -252,12 +252,10 @@ public sealed partial class MainWindow
                 return;
             }
 
-            StoredMessage message;
-            string? historyBlock;
+            RewordCheck check;
             try
             {
-                message = await tab.ReadStoredMessageAsync(commit.Sha);
-                historyBlock = await tab.ReadHistoryEditBlockAsync(commit.Sha, "reword");
+                check = await tab.ReadRewordCheckAsync(commit.Sha);
             }
             catch (GitException exception)
             {
@@ -267,13 +265,13 @@ public sealed partial class MainWindow
 
             var result = await new CommitMessageDialog(
                 "Reword commit",
-                message.Text,
+                check.Message.Text,
                 viewModel.CommitGuideColumn,
                 viewModel.ShowCommitGuide,
                 viewModel.DiffTypefaceValue.FontFamily,
                 viewModel.DiffFontSelection.Size,
-                text => historyBlock ?? CommitMessageRules.BlockedReason(message, text)).ShowDialog<string?>(this);
-            if (result is null || CommitMessageRules.IsUnchanged(message, result))
+                check.BlockedReason).ShowDialog<string?>(this);
+            if (result is null || CommitMessageRules.IsUnchanged(check.Message, result))
             {
                 return;
             }

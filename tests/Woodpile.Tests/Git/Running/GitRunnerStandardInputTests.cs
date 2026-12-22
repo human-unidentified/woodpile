@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
 
@@ -55,6 +56,34 @@ public sealed class GitRunnerStandardInputTests
         await repo.Runner.RunToStreamAsync(repo.RepoPath, HashStandardInput, output, KillOnTimeout, timeout.Token);
 
         Assert.Equal(EmptyBlob, System.Text.Encoding.ASCII.GetString(output.ToArray()).Trim());
+    }
+
+    // The amend of a damaged message reuses it with --no-edit, so git gets no standard input text.
+    [Fact]
+    public async Task Amend_HookThatReadsStandardInput_Ends()
+    {
+        using var repo = new TempRepo();
+        repo.Run("config", "i18n.commitEncoding", "windows-1251");
+        var messageFile = Path.Combine(repo.RepoPath, ".git", "cp1251.txt");
+        File.WriteAllBytes(messageFile, [0xCF, 0xF0, 0x0A]);
+        repo.Run("commit", "--allow-empty", "-F", messageFile);
+        var hook = Path.Combine(repo.RepoPath, ".git", "hooks", "pre-commit");
+        File.WriteAllText(hook, "#!/bin/sh\nread x\nexit 0\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        var operations = new CommitOps(repo.Runner);
+        var shown = await operations.ReadLastCommitMessageAsync(repo.RepoPath);
+        var head = repo.Run("rev-parse", "HEAD").StandardOutput;
+        repo.WriteFile("new.txt", "new");
+        repo.Run("add", "new.txt");
+        using var openInput = new OpenStandardInput();
+
+        await operations.CommitAsync(repo.RepoPath, shown, amend: true).WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.NotEqual(head, repo.Run("rev-parse", "HEAD").StandardOutput);
     }
 
     // The test host can give its children a stdin that is already closed. The app has no console, so

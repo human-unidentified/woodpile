@@ -21,7 +21,8 @@
 - The commit message box keeps its text after Woodpile closes. Each worktree has its own draft. Before, the text was lost.
 - Auto-fetch uses the same queue as your commands. It skips a run when the repository is busy and stops when you start a command. Before, a pull, push or rebase could fail with "cannot lock ref".
 - A cherry-pick or revert that stops on conflicts no longer shows "Cherry-pick failed". The conflict banner shows, as for a merge. The progress sheet now shows the git output of both commands.
-- Amend and Reword no longer damage a commit message that is not UTF-8. An unchanged message is reused by git. Where git would change its bytes, Amend, Reword, Fixup and Drop are off and say why: set `i18n.commitEncoding` to the encoding of the message. Commit is also off while the box holds the `�` characters of such a message.
+- Amend and Reword no longer damage a commit message that is not UTF-8. An unchanged message of this kind is reused by git. Where git would damage a message, the app names the commit and says why. In that case Commit and Amend are off, and Reword can't save. Fixup and Drop show the reason after a click and change nothing.
+- Reword of an older commit no longer damages the new message when `i18n.commitEncoding` is set.
 - Discard of a hunk or of selected lines no longer removes a change that you did not confirm. If the file changed while the question was open, nothing changes and the status bar says so. Stage and unstage of hunks and lines check the file in the same way.
 - `Discard all` restores only the files that changed when it asked. Delete of an untracked folder deletes only the files that the question counted.
 - The Discard question for tracked and untracked files no longer says that the untracked files are kept. It lists them and says that they move to the Recycle Bin or Trash.

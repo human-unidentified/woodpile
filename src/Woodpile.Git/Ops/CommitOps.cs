@@ -34,13 +34,22 @@ public sealed class CommitOps
             throw new InvalidOperationException(reason);
         }
 
-        // An unchanged message stays git's own copy, so its bytes do not pass through the UTF-8 decoder.
-        var reuse = stored is not null && CommitMessageRules.IsUnchanged(stored, message);
+        // An unchanged damaged message stays git's own copy. Only then: with i18n.commitEncoding set,
+        // --no-edit would label a UTF-8 message with that encoding.
+        var reuse = stored is { IsDamaged: true } && CommitMessageRules.IsUnchanged(stored, message);
         var arguments = reuse
             ? new List<string> { "commit", "--no-edit", amend ? "--cleanup=verbatim" : "--cleanup=strip" }
             : ["-c", "i18n.commitEncoding=UTF-8", "commit", "-F", "-"];
+        var input = reuse ? null : message;
         if (amend)
         {
+            // The default cleanup of -F would strip spaces from a message that the user did not change.
+            if (!reuse && CommitMessageRules.IsUnchanged(stored!, message))
+            {
+                arguments.Add("--cleanup=verbatim");
+                input = stored!.Text + "\n";
+            }
+
             arguments.Add("--amend");
             await new RewriteOps(_runner)
                 .CreateBackupAsync(repoPath, null, cancellationToken)
@@ -60,7 +69,7 @@ public sealed class CommitOps
         await _runner.RunAsync(
             repoPath,
             arguments,
-            new GitOptions { StandardInput = reuse ? null : message },
+            new GitOptions { StandardInput = input },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
