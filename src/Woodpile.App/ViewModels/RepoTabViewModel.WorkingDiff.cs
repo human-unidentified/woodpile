@@ -440,6 +440,29 @@ public partial class RepoTabViewModel
         SelectedWorkingDiffLinesCount = _workingDiffSelection.Select(flatIndexes, _workingDiffFile);
     }
 
+    private async Task RefreshWorkingDiffAfterStatusAsync(FileChangeItem change)
+    {
+        var shown = _workingDiffFile;
+        try
+        {
+            var files = await Session.ReadWorkingDiffAsync(change.Path, staged: change.IsStaged, oldPath: change.OldPath);
+            if (_disposed || !ReferenceEquals(_workingDiffFile, shown) || !Equals(_workingChange, change))
+            {
+                return;
+            }
+
+            if (shown is not null && files.FirstOrDefault() is { } fresh && WorkingDiffSelectionState.HasSameContent(shown, fresh))
+            {
+                return;
+            }
+        }
+        catch (GitException)
+        {
+        }
+
+        await LoadWorkingDiffAsync(change);
+    }
+
     public void ClearWorkingDiffSelection()
     {
         _workingDiffSelection.ClearSelection();

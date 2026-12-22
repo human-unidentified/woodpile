@@ -16,6 +16,17 @@ internal sealed class WorkingDiffSelectionState
         _selectedIndexes = [];
     }
 
+    public static bool HasSameContent(DiffFile left, DiffFile right) =>
+        left.OldPath == right.OldPath
+        && left.NewPath == right.NewPath
+        && left.IsBinary == right.IsBinary
+        && left.IsNewFile == right.IsNewFile
+        && left.IsDeletedFile == right.IsDeletedFile
+        && left.IsRenamed == right.IsRenamed
+        && left.Hunks.Count == right.Hunks.Count
+        && left.Hunks.Zip(right.Hunks).All(pair =>
+            pair.First.Header == pair.Second.Header && pair.First.Lines.SequenceEqual(pair.Second.Lines));
+
     public void ClearSelection() => _selectedIndexes = [];
 
     public int Select(IReadOnlyList<int> flatIndexes, DiffFile? currentFile)
