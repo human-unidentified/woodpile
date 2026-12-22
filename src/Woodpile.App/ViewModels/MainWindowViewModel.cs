@@ -965,7 +965,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         var isDefault = displayName.Length == 0
             && baseBranch.Length == 0
-            && pullBehavior == new Settings.RepositorySettings().PullBehavior
+            && pullBehavior == Settings.RepositorySettings.DefaultPullBehavior
             && !ignoreDirtySubmodules;
         var existingKey = FindRepositorySettingsKey(GetRepositorySettingsKey(repoPath));
         if (existingKey is null && isDefault)

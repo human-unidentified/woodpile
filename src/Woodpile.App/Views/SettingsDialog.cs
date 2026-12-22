@@ -1206,13 +1206,13 @@ public sealed class SettingsDialog : DialogBase
                 cancellationToken);
             if (timedOut)
             {
-                if (string.Equals(configuredPath?.Trim() ?? string.Empty, _acceptedGitPath, StringComparison.Ordinal))
+                _gitPathError = GitCheckTimeout.ErrorFor(configuredPath, _acceptedGitPath, GitCheckTimeoutSeconds);
+                if (_gitPathError is null)
                 {
                     SetGitStatus($"Git did not answer in {GitCheckTimeoutSeconds} seconds. The saved path stays.", "muted");
                 }
                 else
                 {
-                    _gitPathError = $"Git did not answer in {GitCheckTimeoutSeconds} seconds. Check the git path.";
                     SetGitStatus(_gitPathError, "danger");
                 }
             }
