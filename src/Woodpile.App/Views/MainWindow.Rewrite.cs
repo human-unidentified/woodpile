@@ -319,6 +319,7 @@ public sealed partial class MainWindow
             }
 
             var files = !tab.IsCommitFilesStale
+                    && tab.CommitFiles.Count > 0
                     && string.Equals(tab.SelectedCommit?.Sha, commit.Sha, StringComparison.OrdinalIgnoreCase)
                 ? tab.CommitFiles.Select(file => file.Path).ToList()
                 : (await tab.Session.ReadCommitFileChangesAsync(commit.Sha)).Select(change => change.Path).ToList();

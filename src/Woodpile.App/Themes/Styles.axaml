@@ -316,7 +316,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource WpBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="4" />
-        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="MinHeight" Value="{StaticResource WpOutlineButtonHeight}" />
         <Setter Property="Padding" Value="8,3" />
         <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
         <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />

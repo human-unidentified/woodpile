@@ -74,7 +74,7 @@ public sealed partial class MainWindow
                 target = RepoTabViewModel.BlameTargetFor(change);
             }
         }
-        else if (tab.SelectedCommitFile is { } file)
+        else if (!tab.IsCommitFilesStale && tab.SelectedCommitFile is { } file)
         {
             target = tab.BlameTargetFor(file)?.Target;
         }
