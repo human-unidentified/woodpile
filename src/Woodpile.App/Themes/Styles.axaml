@@ -129,6 +129,13 @@
                     </DataValidationErrors>
                 </ControlTemplate>
             </Setter>
+            <Style Selector="^:focus-within /template/ ButtonSpinner#PART_Spinner">
+                <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
+                <Setter Property="BorderThickness" Value="{DynamicResource TextControlBorderThemeThicknessFocused}" />
+            </Style>
+            <Style Selector="^.error:focus-within /template/ ButtonSpinner#PART_Spinner">
+                <Setter Property="BorderBrush" Value="{DynamicResource WpDangerBrush}" />
+            </Style>
         </ControlTheme>
     </Styles.Resources>
     <!-- Buttons center their content; list rows and links opt out below. -->
