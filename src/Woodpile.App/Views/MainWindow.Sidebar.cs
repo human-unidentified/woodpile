@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -18,6 +17,12 @@ public sealed partial class MainWindow
         }
 
         if (SidebarScrollViewer.Extent.Height <= 0 || SidebarScrollViewer.Viewport.Height <= 0)
+        {
+            return;
+        }
+
+        // The first row update puts its own old offset back, so restore only after it.
+        if (DataContext is MainWindowViewModel { ActiveTab.HasSidebarRows: false })
         {
             return;
         }
@@ -84,232 +89,6 @@ public sealed partial class MainWindow
             case "Submodules":
                 viewModel.SidebarSubmodulesExpanded = !viewModel.SidebarSubmodulesExpanded;
                 break;
-        }
-
-        UpdateSidebarLayout();
-    }
-
-    private void UpdateSidebarLayout()
-    {
-        if (DataContext is not MainWindowViewModel viewModel)
-        {
-            return;
-        }
-
-        var sidebarHeight = SidebarScrollViewer.Bounds.Height;
-        if (sidebarHeight > 0)
-        {
-            var maxHeight = sidebarHeight * SidebarWorktreesMaxHeightRatio;
-            if (Math.Abs(SidebarWorktreesScroll.MaxHeight - maxHeight) > 0.01)
-            {
-                SidebarWorktreesScroll.MaxHeight = maxHeight;
-            }
-        }
-
-        var hasRefList = viewModel.SidebarRemotesExpanded || viewModel.SidebarTagsExpanded;
-        var hasExpandedList = viewModel.SidebarBranchesExpanded || hasRefList;
-        if (!hasExpandedList)
-        {
-            if (SidebarScrollViewer.VerticalScrollBarVisibility != ScrollBarVisibility.Auto)
-            {
-                SidebarScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            }
-
-            SetSidebarListRowExpanded(LocalBranchesList, false, 0);
-            SetSidebarListRowExpanded(RemoteBranchesList, false, 0);
-            SetSidebarListRowExpanded(TagsList, false, 0);
-            return;
-        }
-
-        // Each expanded list row is Auto with MaxHeight: short lists keep their content height and only
-        // the lists that need more room share the remaining sidebar height.
-        var listStates = new (Control List, bool Expanded, int RowCount, double Weight)[]
-        {
-            (LocalBranchesList, viewModel.SidebarBranchesExpanded, LocalBranchesList.ItemCount, hasRefList ? 0.25 : 1),
-            (RemoteBranchesList, viewModel.SidebarRemotesExpanded, RemoteBranchesList.ItemCount, 1),
-            (TagsList, viewModel.SidebarTagsExpanded, TagsList.ItemCount, 1),
-        };
-        var listRowIndices = new int[listStates.Length];
-        for (var index = 0; index < listStates.Length; index++)
-        {
-            listRowIndices[index] = Grid.GetRow(listStates[index].List);
-        }
-
-        if (sidebarHeight <= 0)
-        {
-            // Not measured yet: show up to eight rows per expanded list until the first layout pass gives a height.
-            for (var index = 0; index < listStates.Length; index++)
-            {
-                var state = listStates[index];
-                SetSidebarListRowExpanded(
-                    state.List,
-                    state.Expanded,
-                    state.Expanded ? Math.Min(state.RowCount, SidebarListFullRows) * SidebarListRowHeight : 0);
-            }
-
-            if (SidebarScrollViewer.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled)
-            {
-                SidebarScrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
-            }
-
-            return;
-        }
-
-        var available = Math.Max(0, sidebarHeight - GetSidebarNonListHeight(listRowIndices));
-        var shortHeight = 0.0;
-        var minLongHeight = 0.0;
-        for (var index = 0; index < listStates.Length; index++)
-        {
-            var state = listStates[index];
-            if (!state.Expanded)
-            {
-                continue;
-            }
-
-            var natural = state.RowCount * SidebarListRowHeight;
-            if (state.RowCount <= SidebarListFullRows)
-            {
-                shortHeight += natural;
-            }
-            else
-            {
-                minLongHeight += Math.Min(state.RowCount, SidebarListMinRows) * SidebarListRowHeight;
-            }
-        }
-
-        var useOuterScroll = shortHeight + minLongHeight > available + 0.01;
-        var scrollVisibility = useOuterScroll ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-        if (SidebarScrollViewer.VerticalScrollBarVisibility != scrollVisibility)
-        {
-            SidebarScrollViewer.VerticalScrollBarVisibility = scrollVisibility;
-        }
-
-        var maxHeights = new double[listStates.Length];
-        if (useOuterScroll)
-        {
-            for (var index = 0; index < listStates.Length; index++)
-            {
-                var state = listStates[index];
-                if (state.Expanded)
-                {
-                    maxHeights[index] = Math.Min(state.RowCount, SidebarListFullRows) * SidebarListRowHeight;
-                }
-            }
-        }
-        else
-        {
-            var remaining = available;
-            var longLists = new List<int>();
-            for (var index = 0; index < listStates.Length; index++)
-            {
-                var state = listStates[index];
-                if (!state.Expanded)
-                {
-                    continue;
-                }
-
-                if (state.RowCount <= SidebarListFullRows)
-                {
-                    maxHeights[index] = state.RowCount * SidebarListRowHeight;
-                    remaining = Math.Max(0, remaining - maxHeights[index]);
-                }
-                else
-                {
-                    longLists.Add(index);
-                }
-            }
-
-            while (longLists.Count > 0)
-            {
-                var totalWeight = longLists.Sum(index => listStates[index].Weight);
-                var capped = false;
-                for (var longIndex = 0; longIndex < longLists.Count; longIndex++)
-                {
-                    var index = longLists[longIndex];
-                    var natural = listStates[index].RowCount * SidebarListRowHeight;
-                    var share = totalWeight > 0 ? remaining * listStates[index].Weight / totalWeight : 0;
-                    if (natural <= share + 0.01)
-                    {
-                        maxHeights[index] = natural;
-                        remaining = Math.Max(0, remaining - natural);
-                        longLists.RemoveAt(longIndex);
-                        capped = true;
-                        break;
-                    }
-                }
-
-                if (capped)
-                {
-                    continue;
-                }
-
-                foreach (var index in longLists)
-                {
-                    maxHeights[index] = totalWeight > 0
-                        ? remaining * listStates[index].Weight / totalWeight
-                        : 0;
-                }
-
-                break;
-            }
-        }
-
-        for (var index = 0; index < listStates.Length; index++)
-        {
-            var state = listStates[index];
-            SetSidebarListRowExpanded(state.List, state.Expanded, maxHeights[index]);
-        }
-
-        if (!useOuterScroll && SidebarScrollViewer.Offset.Y != 0)
-        {
-            SidebarScrollViewer.Offset = new Vector(0, 0);
-        }
-    }
-
-    private double GetSidebarNonListHeight(int[] listRows)
-    {
-        var rows = SidebarContentGrid.RowDefinitions;
-        var total = SidebarContentGrid.Margin.Top + SidebarContentGrid.Margin.Bottom;
-        total += SidebarContentGrid.RowSpacing * Math.Max(0, rows.Count - 1);
-        for (var index = 0; index < rows.Count; index++)
-        {
-            if (Array.IndexOf(listRows, index) < 0)
-            {
-                total += rows[index].ActualHeight;
-            }
-        }
-
-        return total;
-    }
-
-    private void SetSidebarListRowExpanded(Control list, bool expanded, double maxHeight)
-    {
-        var row = Grid.GetRow(list);
-        if (row < 0 || row >= SidebarContentGrid.RowDefinitions.Count)
-        {
-            return;
-        }
-
-        var definition = SidebarContentGrid.RowDefinitions[row];
-        if (!definition.Height.Equals(GridLength.Auto))
-        {
-            definition.Height = GridLength.Auto;
-        }
-
-        if (definition.MinHeight != 0)
-        {
-            definition.MinHeight = 0;
-        }
-
-        var targetMaxHeight = expanded ? Math.Max(0, maxHeight) : double.PositiveInfinity;
-        if (double.IsPositiveInfinity(definition.MaxHeight) && double.IsPositiveInfinity(targetMaxHeight))
-        {
-            return;
-        }
-
-        if (Math.Abs(definition.MaxHeight - targetMaxHeight) > 0.01)
-        {
-            definition.MaxHeight = targetMaxHeight;
         }
     }
 
@@ -461,42 +240,50 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnBranchGroupTapped(object? sender, TappedEventArgs e)
+    private void OnSidebarChevronClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Control { DataContext: BranchItem { IsGroup: true } branch }
-            && DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        if (sender is Control { DataContext: SidebarFolderRow folder } control
+            && DataContext is MainWindowViewModel { ActiveTab: { } tab }
+            && FindVisualAncestor<ListBox>(control) is { } list)
         {
             e.Handled = true;
-            tab.ToggleBranchGroup(branch.FullPath);
+            ToggleSidebarFolder(tab, list, folder);
+        }
+    }
+
+    private void OnSidebarFolderDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        // Two fast clicks on the chevron are two toggles. They must not add a third one here.
+        if (sender is not Control { DataContext: SidebarFolderRow folder } control
+            || FindVisualAncestor<Button>(e.Source as Control) is not null
+            || DataContext is not MainWindowViewModel { ActiveTab: { } tab }
+            || FindVisualAncestor<ListBox>(control) is not { } list)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        ToggleSidebarFolder(tab, list, folder);
+    }
+
+    private void OnSidebarRefContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (IsWithin(sender as Control, RemoteBranchesList))
+        {
+            OnRemoteBranchContextRequested(sender, e);
+        }
+        else if (IsWithin(sender as Control, TagsList))
+        {
+            OnTagContextRequested(sender, e);
         }
     }
 
     private void OnSidebarRefTapped(object? sender, TappedEventArgs e)
     {
-        if (sender is not Control { DataContext: SidebarRefItem item })
+        if (sender is Control { DataContext: SidebarRefItem item } control)
         {
-            return;
+            App.FireAndForget(OpenSidebarRefAsync(control, item), "Open commit");
         }
-
-        if (item.IsGroup)
-        {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } groupTab })
-            {
-                e.Handled = true;
-                if (IsWithin(sender as Control, RemoteBranchesList))
-                {
-                    groupTab.ToggleRemoteGroup(item.FullPath);
-                }
-                else if (IsWithin(sender as Control, TagsList))
-                {
-                    groupTab.ToggleTagGroup(item.FullPath);
-                }
-            }
-
-            return;
-        }
-
-        App.FireAndForget(OpenSidebarRefAsync(sender as Control, item), "Open commit");
     }
 
     private async Task OpenSidebarRefAsync(Control? control, SidebarRefItem item)
@@ -518,101 +305,166 @@ public sealed partial class MainWindow
         }, "Open commit");
     }
 
-    private static bool IsSidebarGroupItem(object? dataContext) =>
-        dataContext is BranchItem { IsGroup: true } or SidebarRefItem { IsGroup: true };
-
-    private void ToggleSidebarGroup(RepoTabViewModel tab, ListBox list, object? dataContext)
+    private void ToggleSidebarFolder(RepoTabViewModel tab, ListBox list, SidebarFolderRow folder)
     {
-        if (dataContext is BranchItem { IsGroup: true } branch)
+        if (list.ItemsSource is not TreeRowsSource<ITreeRow> rows)
         {
-            tab.ToggleBranchGroup(branch.FullPath);
+            return;
         }
-        else if (dataContext is SidebarRefItem { IsGroup: true } item)
+
+        var index = rows.IndexOfKey(folder.Key);
+        var focusWasInList = IsFocusInside(list);
+        var hidesSelection = folder.IsExpanded
+            && index >= 0
+            && list.SelectedIndex > index
+            && list.SelectedIndex <= index + rows.CountBelow(index);
+        tab.ToggleSidebarFolder(folder);
+        if (hidesSelection)
         {
-            if (ReferenceEquals(list, RemoteBranchesList))
-            {
-                tab.ToggleRemoteGroup(item.FullPath);
-            }
-            else if (ReferenceEquals(list, TagsList))
-            {
-                tab.ToggleTagGroup(item.FullPath);
-            }
+            list.SelectedItem = folder;
+        }
+
+        list.UpdateLayout();
+        if (focusWasInList && (hidesSelection || !IsFocusInside(list)))
+        {
+            list.ContainerFromItem(folder)?.Focus(NavigationMethod.Directional);
         }
     }
 
     private void HandleSidebarExpandKey(RepoTabViewModel tab, ListBox list, ListBoxItem row, Key key)
     {
-        var data = row.DataContext;
-        var isGroup = IsSidebarGroupItem(data);
-        var isExpanded = data switch
+        var index = list.IndexFromContainer(row);
+        if (index < 0 || list.ItemsSource is not TreeRowsSource<ITreeRow> rows)
         {
-            BranchItem branch => branch.IsExpanded,
-            SidebarRefItem item => item.IsExpanded,
-            _ => true,
-        };
+            return;
+        }
 
+        var current = rows.RowAt(index);
+        var folder = current as SidebarFolderRow;
         if (key == Key.Right)
         {
-            if (isGroup && !isExpanded)
+            if (folder is { IsExpanded: false })
             {
-                ToggleSidebarGroup(tab, list, data);
+                ToggleSidebarFolder(tab, list, folder);
+            }
+            else if (folder is not null && rows.CountBelow(index) > 0)
+            {
+                _ = FocusRefListRow(list, index + 1);
             }
 
             return;
         }
 
-        if (isGroup && isExpanded)
+        if (folder is { IsExpanded: true })
         {
-            ToggleSidebarGroup(tab, list, data);
+            ToggleSidebarFolder(tab, list, folder);
             return;
         }
 
-        FocusParentSidebarGroup(list, row);
-    }
-
-    private static void FocusParentSidebarGroup(ListBox list, ListBoxItem row)
-    {
-        var parentPath = row.DataContext switch
+        for (var parent = index - 1; parent >= 0; parent--)
         {
-            BranchItem { IsGroup: true } branch => GetParentGroupPath(branch.FullPath),
-            BranchItem branch => GetParentGroupPathFromName(branch.Name),
-            SidebarRefItem { IsGroup: true } item => GetParentGroupPath(item.FullPath),
-            SidebarRefItem item => GetParentGroupPathFromName(item.Name),
-            _ => null,
-        };
-        if (parentPath is null)
-        {
-            return;
-        }
-
-        foreach (var candidate in list.Items)
-        {
-            var isParent = candidate switch
+            if (rows.RowAt(parent).Depth < current.Depth)
             {
-                BranchItem { IsGroup: true } group => string.Equals(group.FullPath, parentPath, StringComparison.Ordinal),
-                SidebarRefItem { IsGroup: true } group => string.Equals(group.FullPath, parentPath, StringComparison.Ordinal),
-                _ => false,
-            };
-            if (isParent && candidate is not null && list.ContainerFromItem(candidate) is ListBoxItem container)
-            {
-                SelectAndFocusListRow(container, NavigationMethod.Directional);
-                container.BringIntoView();
+                _ = FocusRefListRow(list, parent);
                 return;
             }
         }
     }
 
-    private static string? GetParentGroupPath(string fullPath)
+    private void OnSidebarListSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        var trimmed = fullPath.TrimEnd('/');
-        var slash = trimmed.LastIndexOf('/');
-        return slash > 0 ? trimmed[..(slash + 1)] : null;
+        if (_syncingSidebarSelection || sender is not ListBox { SelectedItem: not null } list)
+        {
+            return;
+        }
+
+        _syncingSidebarSelection = true;
+        try
+        {
+            foreach (var other in SidebarRefLists)
+            {
+                if (!ReferenceEquals(other, list))
+                {
+                    other.SelectedItem = null;
+                }
+            }
+        }
+        finally
+        {
+            _syncingSidebarSelection = false;
+        }
     }
 
-    private static string? GetParentGroupPathFromName(string name)
+    private void OnActiveTabSidebarRowsChanging()
     {
-        var slash = name.LastIndexOf('/');
-        return slash > 0 ? name[..(slash + 1)] : null;
+        _sidebarRowKeys.Clear();
+        _sidebarRowsOffset = SidebarScrollViewer.Offset;
+        var focused = FindSidebarRow(GetFocusedControl()) as ListBoxItem;
+        foreach (var list in SidebarRefLists)
+        {
+            var selected = (list.SelectedItem as ITreeRow)?.Key;
+            var withFocus = focused is not null && IsWithin(focused, list) ? (focused.DataContext as ITreeRow)?.Key : null;
+            _sidebarRowKeys.Add((list, selected, withFocus));
+        }
+    }
+
+    private void OnActiveTabSidebarRowsChanged()
+    {
+        foreach (var (list, selected, withFocus) in _sidebarRowKeys)
+        {
+            if (list.ItemsSource is not TreeRowsSource<ITreeRow> rows)
+            {
+                continue;
+            }
+
+            if (selected is not null && rows.IndexOfKey(selected) is var selectedIndex and >= 0)
+            {
+                list.SelectedIndex = selectedIndex;
+            }
+
+            var focused = GetFocusedControl();
+            if (withFocus is null
+                || rows.IndexOfKey(withFocus) is not (var index and >= 0)
+                || !(focused is null || ReferenceEquals(focused, this) || IsWithin(focused, list)))
+            {
+                continue;
+            }
+
+            list.UpdateLayout();
+            if (list.ContainerFromIndex(index) is null)
+            {
+                list.ScrollIntoView(index);
+                list.UpdateLayout();
+            }
+
+            list.ContainerFromIndex(index)?.Focus(NavigationMethod.Directional);
+            list.UpdateLayout();
+        }
+
+        SidebarScrollViewer.UpdateLayout();
+        SidebarScrollViewer.Offset = _sidebarRowsOffset;
+
+        _sidebarRowKeys.Clear();
+    }
+
+    private ListBox[] SidebarRefLists => [LocalBranchesList, RemoteBranchesList, TagsList];
+
+    private static ListBoxItem? FocusRefListRow(ListBox list, int index)
+    {
+        list.SelectedIndex = index;
+        list.ScrollIntoView(index);
+        if (list.ContainerFromIndex(index) is null)
+        {
+            list.UpdateLayout();
+        }
+
+        if (list.ContainerFromIndex(index) is not ListBoxItem container)
+        {
+            return null;
+        }
+
+        SelectAndFocusListRow(container, NavigationMethod.Directional);
+        return container;
     }
 
     private void CancelPendingBranchClick()

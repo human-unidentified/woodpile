@@ -10,3 +10,4 @@ All repository documentation is written in English.
 - [release.md](release.md) — release process: tags, changelog, portable zip and versioning.
 - [linux/README.md](linux/README.md) — build and run Woodpile on Linux.
 - [ui-guidelines.md](ui-guidelines.md) — sizes, spacing and rules for dialogs and screens.
+- [ui-checklist.md](ui-checklist.md) — typical UI problems and how to check for them.

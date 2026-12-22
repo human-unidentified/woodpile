@@ -60,7 +60,7 @@ public partial class RepoTabViewModel
 
         if (_refsLoaded)
         {
-            ApplySidebarFilter();
+            await RebuildSidebarAsync();
         }
     }
 
@@ -223,6 +223,12 @@ public partial class RepoTabViewModel
         {
             UpdateCurrentBranchRows();
         }
+
+        var opened = ExpandCurrentBranchFolders();
+        if (!_bulkInfoRefresh && (opened || (changed && _sidebarBuildPending)))
+        {
+            App.FireAndForget(RebuildSidebarAsync(), "Filter sidebar");
+        }
     }
 
     private void UpdateCurrentBranchRows()
@@ -232,28 +238,21 @@ public partial class RepoTabViewModel
             return;
         }
 
-        var currentNames = _allBranches.Where(branch => branch.IsCurrent)
-            .Select(branch => branch.Name)
-            .ToHashSet(StringComparer.Ordinal);
         var branchByName = _allBranches.ToDictionary(branch => branch.Name, StringComparer.Ordinal);
         for (var i = 0; i < Branches.Count; i++)
         {
-            var visible = Branches[i];
-            if (visible.IsGroup)
+            var row = Branches.RowAt(i);
+            if (row is SidebarFolderRow folder)
             {
-                if (!visible.IsExpanded && visible.FullPath.Length > 0)
+                if (!folder.IsExpanded)
                 {
-                    var groupIsCurrent = currentNames.Any(name => name.StartsWith(visible.FullPath, StringComparison.Ordinal));
-                    if (visible.IsCurrent != groupIsCurrent)
-                    {
-                        Branches[i] = visible with { IsCurrent = groupIsCurrent };
-                    }
+                    folder.ContainsCurrent = ContainsCurrentBranch(folder);
                 }
 
                 continue;
             }
 
-            if (!branchByName.TryGetValue(visible.Name, out var branch))
+            if (row is not BranchItem visible || !branchByName.TryGetValue(visible.Name, out var branch))
             {
                 continue;
             }
@@ -267,7 +266,7 @@ public partial class RepoTabViewModel
             };
             if (!Equals(updated, visible))
             {
-                Branches[i] = updated;
+                Branches.ReplaceAt(i, updated);
             }
         }
     }
@@ -317,7 +316,7 @@ public partial class RepoTabViewModel
 
         if (UpdateBranchWorktreeMap(worktrees) && _refsLoaded && !_bulkInfoRefresh)
         {
-            ApplySidebarFilter();
+            await RebuildSidebarAsync();
         }
     }
 
@@ -336,9 +335,10 @@ public partial class RepoTabViewModel
             _lastRefsOutput = snapshot.RawOutput;
             _refsLoaded = true;
             BuildRefLists(snapshot.Refs);
+            ExpandCurrentBranchFolders();
             if (!_bulkInfoRefresh)
             {
-                ApplySidebarFilter();
+                await RebuildSidebarAsync();
             }
 
             RefsChanged?.Invoke();

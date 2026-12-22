@@ -1,16 +1,12 @@
-using Avalonia;
-
 namespace Woodpile.App.ViewModels;
 
 public sealed record SidebarRefItem(
     string Label,
     string Sha,
     string Name = "",
-    int Depth = 0,
-    string FullPath = "",
-    bool IsExpanded = true)
+    int Depth = 0) : ITreeRow
 {
-    public bool IsGroup => string.IsNullOrEmpty(Name);
+    public string Key => "leaf:" + Name;
 
-    public Thickness IndentMargin => new(Depth * 12, 0, 0, 0);
+    public override string ToString() => Name;
 }

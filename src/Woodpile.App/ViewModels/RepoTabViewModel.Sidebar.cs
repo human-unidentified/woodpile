@@ -26,17 +26,27 @@ public partial class RepoTabViewModel
         SidebarFoldersChanged?.Invoke(folders);
     }
 
-    [ObservableProperty]
-    private ObservableCollection<BranchItem> _branches = [];
+    public TreeRowsSource<ITreeRow> Branches { get; } = new();
 
-    [ObservableProperty]
-    private ObservableCollection<SidebarRefItem> _remoteBranches = [];
+    public TreeRowsSource<ITreeRow> RemoteBranches { get; } = new();
 
-    [ObservableProperty]
-    private ObservableCollection<SidebarRefItem> _tags = [];
+    public TreeRowsSource<ITreeRow> Tags { get; } = new();
+
+    public IReadOnlyList<BranchItem> AllBranches => _allBranches;
+
+    public IReadOnlyList<(string Name, string Sha)> AllRemoteRefs => _allRemoteRefs;
+
+    public event Action? SidebarRowsChanging;
+
+    public event Action? SidebarRowsChanged;
+
+    public bool HasSidebarRows { get; private set; }
 
     [ObservableProperty]
     private ObservableCollection<StashEntry> _stashes = [];
+
+    // Made at the first use: the object initializer sets SidebarFolders after the constructor.
+    private SidebarFolderState FolderState => _folderState ??= new SidebarFolderState(SidebarFolders);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasChanges))]
@@ -100,12 +110,15 @@ public partial class RepoTabViewModel
     {
         for (var i = 0; i < Branches.Count; i++)
         {
-            var branch = Branches[i];
-            var isSelected = !string.IsNullOrEmpty(branch.Sha)
-                && string.Equals(branch.Sha, sha, StringComparison.OrdinalIgnoreCase);
+            if (Branches.RowAt(i) is not BranchItem branch)
+            {
+                continue;
+            }
+
+            var isSelected = IsShownCommit(branch.Sha, sha);
             if (branch.IsSelected != isSelected)
             {
-                Branches[i] = branch with { IsSelected = isSelected };
+                Branches.ReplaceAt(i, branch with { IsSelected = isSelected });
             }
         }
     }
@@ -184,162 +197,321 @@ public partial class RepoTabViewModel
         }
     }
 
-    public void ToggleBranchGroup(string fullPath) => ToggleGroup(_collapsedBranchGroups, fullPath);
-
-    public void ToggleRemoteGroup(string fullPath) => ToggleGroup(_collapsedRemoteGroups, fullPath);
-
-    public void ToggleTagGroup(string fullPath) => ToggleGroup(_collapsedTagGroups, fullPath);
-
-    private void ToggleGroup(HashSet<string> collapsedGroups, string fullPath)
+    public void ToggleSidebarFolder(SidebarFolderRow folder)
     {
-        if (string.IsNullOrEmpty(fullPath) || !string.IsNullOrWhiteSpace(SidebarFilter))
+        var (rows, section) = SectionOf(folder.Key);
+        var index = rows.IndexOfKey(folder.Key);
+        if (index < 0)
         {
             return;
         }
 
-        if (!collapsedGroups.Add(fullPath))
+        var expand = !folder.IsExpanded;
+        if (_appliedFilter.Length > 0)
         {
-            collapsedGroups.Remove(fullPath);
-        }
-
-        ApplySidebarFilter();
-    }
-
-    private void ApplySidebarFilter()
-    {
-        _sidebarFilterTimer.Stop();
-        var filter = SidebarFilter.Trim();
-        bool Matches(string name) => filter.Length == 0 || name.Contains(filter, StringComparison.OrdinalIgnoreCase);
-        var currentNames = _allBranches.Where(branch => branch.IsCurrent).Select(branch => branch.Name).ToHashSet(StringComparer.Ordinal);
-        var branchByName = _allBranches.ToDictionary(branch => branch.Name, StringComparer.Ordinal);
-        var branchTree = _allBranches.Count > 15;
-        var filteredBranches = _allBranches.Where(branch => Matches(branch.Name)).ToList();
-        var none = new HashSet<string>(StringComparer.Ordinal);
-        var collapsedBranches = filter.Length == 0 ? _collapsedBranchGroups : none;
-        var collapsedRemotes = filter.Length == 0 ? _collapsedRemoteGroups : none;
-        var collapsedTags = filter.Length == 0 ? _collapsedTagGroups : none;
-
-        var selectedSha = SelectedCommit?.Sha;
-        var branchItems = new List<BranchItem>();
-        foreach (var item in BuildTree(filteredBranches.Select(branch => branch.Name), branchTree, collapsedBranches))
-        {
-            if (item.Name.Length == 0)
+            if (expand)
             {
-                var isExpanded = !collapsedBranches.Contains(item.GroupPath);
-                var groupIsCurrent = !isExpanded
-                    && currentNames.Any(name => name.StartsWith(item.GroupPath, StringComparison.Ordinal));
-                branchItems.Add(new BranchItem(
-                    string.Empty,
-                    groupIsCurrent,
-                    item.Label,
-                    Depth: item.Depth,
-                    FullPath: item.GroupPath,
-                    IsExpanded: isExpanded));
+                _collapsedWhileFiltering.Remove(folder.Key);
             }
             else
             {
-                var isCurrent = currentNames.Contains(item.Name);
-                var worktreePath = _branchWorktrees.TryGetValue(item.Name, out var occupiedPath) ? occupiedPath : null;
-                var branch = branchByName[item.Name];
-                var sha = branch.Sha;
-                var upstream = branch.Upstream;
-                branchItems.Add(new BranchItem(
-                    item.Name,
-                    isCurrent,
-                    item.Label,
-                    worktreePath,
-                    worktreePath is null ? null : $"Checked out in worktree: {worktreePath}",
-                    sha,
-                    item.Depth,
-                    !string.IsNullOrEmpty(sha) && string.Equals(sha, selectedSha, StringComparison.OrdinalIgnoreCase),
-                    upstream,
-                    branch.Ahead,
-                    branch.Behind));
+                _collapsedWhileFiltering.Add(folder.Key);
+            }
+        }
+        else if (FolderState.Set(folder.Key, expand))
+        {
+            SaveFolderState();
+        }
+
+        folder.IsExpanded = expand;
+        folder.ContainsCurrent = !expand && section == RefTreeSection.Heads && ContainsCurrentBranch(folder);
+        var rebuild = _sidebarBuildPending;
+        if (!expand)
+        {
+            rows.RemoveRange(index + 1, rows.CountBelow(index));
+        }
+        else
+        {
+            var prefix = folder.FullName + "/";
+            var inside = BuildSection(TakeSidebarSnapshot(), section, prefix).Rows;
+            var start = inside.FindIndex(row => string.Equals(row.Key, folder.Key, StringComparison.Ordinal));
+            if (start < 0)
+            {
+                rebuild = true;
+            }
+            else
+            {
+                rows.InsertRange(index + 1, inside.GetRange(start + 1, inside.Count - start - 1));
             }
         }
 
-        var filteredRemoteRefs = _allRemoteRefs.Where(pair => Matches(pair.Name)).ToList();
-        var remoteShas = filteredRemoteRefs.ToDictionary(pair => pair.Name, pair => pair.Sha, StringComparer.Ordinal);
-        var remoteItems = new List<SidebarRefItem>();
-        foreach (var item in BuildTree(filteredRemoteRefs.Select(pair => pair.Name), forceTree: true, collapsedRemotes))
+        if (rebuild)
         {
-            var sha = item.Name.Length == 0 ? string.Empty : remoteShas[item.Name];
-            remoteItems.Add(new SidebarRefItem(
-                item.Label,
-                sha,
-                item.Name,
-                item.Depth,
-                item.GroupPath,
-                !collapsedRemotes.Contains(item.GroupPath)));
+            App.FireAndForget(RebuildSidebarAsync(), "Filter sidebar");
         }
-
-        var filteredTags = _allTags.Where(pair => Matches(pair.Name)).ToList();
-        var tagShas = filteredTags.ToDictionary(pair => pair.Name, pair => pair.Sha, StringComparer.Ordinal);
-        var tagItems = new List<SidebarRefItem>();
-        foreach (var item in BuildTree(filteredTags.Select(pair => pair.Name), forceTree: true, collapsedTags))
-        {
-            var sha = item.Name.Length == 0 ? string.Empty : tagShas[item.Name];
-            tagItems.Add(new SidebarRefItem(
-                item.Label,
-                sha,
-                item.Name,
-                item.Depth,
-                item.GroupPath,
-                !collapsedTags.Contains(item.GroupPath)));
-        }
-
-        Branches = new ObservableCollection<BranchItem>(branchItems);
-        RemoteBranches = new ObservableCollection<SidebarRefItem>(remoteItems);
-        Tags = new ObservableCollection<SidebarRefItem>(tagItems);
-
-        BranchesHeader = $"LOCAL BRANCHES ({filteredBranches.Count})";
-        BranchesCount = filteredBranches.Count;
-        RemotesHeader = $"REMOTES ({filteredRemoteRefs.Count})";
-        RemotesCount = filteredRemoteRefs.Count;
-        TagsHeader = $"TAGS ({filteredTags.Count})";
-        TagsCount = filteredTags.Count;
-        SidebarFilterApplied?.Invoke();
     }
 
-    private static List<(string Label, string Name, int Depth, string GroupPath)> BuildTree(
-        IEnumerable<string> names,
-        bool forceTree,
-        HashSet<string> collapsedGroups)
+    partial void OnBranchesAsTreeChanged(bool value)
     {
-        var list = names.ToList();
-        if (!forceTree && list.Count <= 15)
+        if (_refsLoaded)
         {
-            return list.Select(name => (name, name, 0, string.Empty)).ToList();
+            App.FireAndForget(RebuildSidebarAsync(), "Filter sidebar");
         }
-
-        var result = new List<(string Label, string Name, int Depth, string GroupPath)>();
-        var seenFolders = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var name in list)
-        {
-            var parts = name.Split('/');
-            var prefix = string.Empty;
-            var hidden = false;
-            for (var depth = 0; depth < parts.Length - 1; depth++)
-            {
-                prefix = depth == 0 ? parts[depth] : prefix + "/" + parts[depth];
-                var groupPath = prefix + "/";
-                if (collapsedGroups.Contains(groupPath))
-                {
-                    hidden = true;
-                }
-
-                if (seenFolders.Add(prefix) && !hidden)
-                {
-                    result.Add((parts[depth] + "/", string.Empty, depth, groupPath));
-                }
-            }
-
-            if (!hidden)
-            {
-                result.Add((parts[^1], name, parts.Length - 1, string.Empty));
-            }
-        }
-
-        return result;
     }
+
+    private async Task RebuildSidebarAsync()
+    {
+        _sidebarFilterTimer.Stop();
+        var snapshot = TakeSidebarSnapshot();
+        var generation = ++_sidebarGeneration;
+        _sidebarBuildPending = true;
+        SidebarSection branches;
+        SidebarSection remotes;
+        SidebarSection tags;
+        try
+        {
+            (branches, remotes, tags) = await Task.Run(() => (
+                BuildSection(snapshot, RefTreeSection.Heads),
+                BuildSection(snapshot, RefTreeSection.Remotes),
+                BuildSection(snapshot, RefTreeSection.Tags)));
+        }
+        finally
+        {
+            if (generation == _sidebarGeneration)
+            {
+                _sidebarBuildPending = false;
+            }
+        }
+
+        if (_disposed || generation != _sidebarGeneration)
+        {
+            return;
+        }
+
+        ShowRows((Branches, branches.Rows), (RemoteBranches, remotes.Rows), (Tags, tags.Rows));
+
+        BranchesHeader = $"LOCAL BRANCHES ({branches.Matched})";
+        BranchesCount = branches.Matched;
+        RemotesHeader = $"REMOTES ({remotes.Matched})";
+        RemotesCount = remotes.Matched;
+        TagsHeader = $"TAGS ({tags.Matched})";
+        TagsCount = tags.Matched;
+        UpdateBranchSelection(SelectedCommit?.Sha);
+        HasSidebarRows = true;
+        if (!string.Equals(snapshot.Filter, _appliedFilter, StringComparison.Ordinal))
+        {
+            _appliedFilter = snapshot.Filter;
+            SidebarFilterApplied?.Invoke();
+        }
+    }
+
+    private void ShowRows(params (TreeRowsSource<ITreeRow> Source, List<ITreeRow> Rows)[] sections)
+    {
+        var changed = sections.Where(section => !SameRows(section.Source, section.Rows)).ToList();
+        if (changed.Count == 0)
+        {
+            return;
+        }
+
+        SidebarRowsChanging?.Invoke();
+        foreach (var (source, rows) in changed)
+        {
+            source.Replace(rows);
+        }
+
+        SidebarRowsChanged?.Invoke();
+    }
+
+    private static bool SameRows(TreeRowsSource<ITreeRow> current, List<ITreeRow> rows)
+    {
+        if (current.Count != rows.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var same = current.RowAt(i) is SidebarFolderRow old && rows[i] is SidebarFolderRow folder
+                ? old.Key == folder.Key
+                    && old.Depth == folder.Depth
+                    && old.IsExpanded == folder.IsExpanded
+                    && old.ContainsCurrent == folder.ContainsCurrent
+                : current.RowAt(i).Equals(rows[i]);
+            if (!same)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private SidebarSnapshot TakeSidebarSnapshot()
+    {
+        var filter = SidebarFilter.Trim();
+        if (!string.Equals(filter, _collapsedFilter, StringComparison.Ordinal))
+        {
+            _collapsedWhileFiltering.Clear();
+            _collapsedFilter = filter;
+        }
+
+        return new SidebarSnapshot(
+            [.. _allBranches],
+            [.. _allRemoteRefs],
+            [.. _allTags],
+            new Dictionary<string, string>(_branchWorktrees, StringComparer.Ordinal),
+            FolderState.Clone(),
+            new HashSet<string>(_collapsedWhileFiltering, StringComparer.Ordinal),
+            filter,
+            BranchesAsTree,
+            SelectedCommit?.Sha);
+    }
+
+    // Runs off the UI thread: it reads the snapshot only. A folder path limits the rows to that folder.
+    private static SidebarSection BuildSection(SidebarSnapshot snapshot, RefTreeSection section, string folderPrefix = "")
+    {
+        bool Wanted(string name) => name.StartsWith(folderPrefix, StringComparison.Ordinal);
+
+        var current = new HashSet<string>(StringComparer.Ordinal);
+        Dictionary<string, BranchItem>? branches = null;
+        Dictionary<string, string>? shas = null;
+        IEnumerable<string> names;
+        if (section == RefTreeSection.Heads)
+        {
+            branches = snapshot.Branches.Where(branch => Wanted(branch.Name)).ToDictionary(branch => branch.Name, StringComparer.Ordinal);
+            current.UnionWith(branches.Values.Where(branch => branch.IsCurrent).Select(branch => branch.Name));
+            names = branches.Keys;
+        }
+        else
+        {
+            shas = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (name, sha) in section == RefTreeSection.Remotes ? snapshot.Remotes : snapshot.Tags)
+            {
+                if (Wanted(name))
+                {
+                    shas[name] = sha;
+                }
+            }
+
+            names = shas.Keys;
+        }
+
+        var tree = RefTreeBuilder.Build(
+            names,
+            section,
+            section != RefTreeSection.Heads || snapshot.BranchesAsTree,
+            snapshot.Filter,
+            current,
+            snapshot.Folders.Saved,
+            snapshot.CollapsedWhileFiltering);
+        var matched = snapshot.Filter.Length == 0
+            ? names.Count()
+            : names.Count(name => name.Contains(snapshot.Filter, StringComparison.OrdinalIgnoreCase));
+        var rows = new List<ITreeRow>(tree.Count);
+        foreach (var row in tree)
+        {
+            if (row.Kind == RefTreeRowKind.Folder)
+            {
+                rows.Add(new SidebarFolderRow(row.FolderKey!, row.Label, row.Depth, row.IsExpanded, row.ContainsCurrent));
+            }
+            else if (branches is not null)
+            {
+                var branch = branches[row.FullName!];
+                var worktreePath = snapshot.Worktrees.GetValueOrDefault(branch.Name);
+                rows.Add(branch with
+                {
+                    DisplayLabel = row.Label,
+                    Depth = row.Depth,
+                    WorktreePath = worktreePath,
+                    WorktreeTooltip = worktreePath is null ? null : $"Checked out in worktree: {worktreePath}",
+                    IsSelected = IsShownCommit(branch.Sha, snapshot.SelectedSha),
+                });
+            }
+            else
+            {
+                rows.Add(new SidebarRefItem(row.Label, shas![row.FullName!], row.FullName!, row.Depth));
+            }
+        }
+
+        return new SidebarSection(rows, matched);
+    }
+
+    private static bool IsShownCommit(string sha, string? shownSha) =>
+        !string.IsNullOrEmpty(sha) && string.Equals(sha, shownSha, StringComparison.OrdinalIgnoreCase);
+
+    private bool ContainsCurrentBranch(SidebarFolderRow folder)
+    {
+        var prefix = folder.FullName + "/";
+        return _allBranches.Any(branch => branch.IsCurrent
+            && branch.Name.StartsWith(prefix, StringComparison.Ordinal)
+            && branch.Name.Contains(_appliedFilter, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private (TreeRowsSource<ITreeRow> Rows, RefTreeSection Section) SectionOf(string folderKey) =>
+        folderKey.StartsWith("heads/", StringComparison.Ordinal) ? (Branches, RefTreeSection.Heads)
+        : folderKey.StartsWith("remotes/", StringComparison.Ordinal) ? (RemoteBranches, RefTreeSection.Remotes)
+        : (Tags, RefTreeSection.Tags);
+
+    // Returns true when folders opened, so the rows must be built again.
+    private bool ExpandCurrentBranchFolders()
+    {
+        var current = _lastStatus?.Branch;
+        if (!_refsLoaded || string.IsNullOrEmpty(current))
+        {
+            return false;
+        }
+
+        var previous = _lastCurrentBranch;
+        _lastCurrentBranch = current;
+        if (previous is null || string.Equals(previous, current, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var opened = false;
+        foreach (var key in RefTreeBuilder.FolderKeysOf(current, RefTreeSection.Heads))
+        {
+            opened |= _collapsedWhileFiltering.Remove(key);
+        }
+
+        if (FolderState.ExpandFoldersOf(current, RefTreeSection.Heads))
+        {
+            SaveFolderState();
+            opened = true;
+        }
+
+        return opened;
+    }
+
+    // Only call this after the refs are loaded: before that, every saved folder looks unknown.
+    private void SaveFolderState()
+    {
+        var existing = new HashSet<string>(StringComparer.Ordinal);
+        void Add(IEnumerable<string> names, RefTreeSection section)
+        {
+            foreach (var name in names)
+            {
+                existing.UnionWith(RefTreeBuilder.FolderKeysOf(name, section));
+            }
+        }
+
+        Add(_allBranches.Select(branch => branch.Name), RefTreeSection.Heads);
+        Add(_allRemoteRefs.Select(pair => pair.Name), RefTreeSection.Remotes);
+        Add(_allTags.Select(pair => pair.Name), RefTreeSection.Tags);
+        FolderState.Prune(existing);
+        ReportSidebarFolders(FolderState.ToSettings());
+    }
+
+    private sealed record SidebarSnapshot(
+        BranchItem[] Branches,
+        (string Name, string Sha)[] Remotes,
+        (string Name, string Sha)[] Tags,
+        Dictionary<string, string> Worktrees,
+        SidebarFolderState Folders,
+        HashSet<string> CollapsedWhileFiltering,
+        string Filter,
+        bool BranchesAsTree,
+        string? SelectedSha);
+
+    private sealed record SidebarSection(List<ITreeRow> Rows, int Matched);
 }

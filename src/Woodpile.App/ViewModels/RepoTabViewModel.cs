@@ -43,9 +43,13 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private bool _pathIndexDisposed;
     private readonly List<BranchItem> _allBranches = [];    private readonly List<(string Name, string Sha)> _allRemoteRefs = [];
     private readonly List<(string Name, string Sha)> _allTags = [];
-    private readonly HashSet<string> _collapsedBranchGroups = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _collapsedRemoteGroups = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _collapsedTagGroups = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _collapsedWhileFiltering = new(StringComparer.Ordinal);
+    private string _collapsedFilter = string.Empty;
+    private string _appliedFilter = string.Empty;
+    private SidebarFolderState? _folderState;
+    private int _sidebarGeneration;
+    private bool _sidebarBuildPending;
+    private string? _lastCurrentBranch;
 
     [ObservableProperty]
     private string _sidebarFilter = string.Empty;
@@ -121,7 +125,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         _sidebarFilterTimer.Tick += (_, _) =>
         {
             _sidebarFilterTimer.Stop();
-            ApplySidebarFilter();
+            App.FireAndForget(RebuildSidebarAsync(), "Filter sidebar");
         };
     }
 

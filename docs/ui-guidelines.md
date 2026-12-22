@@ -13,7 +13,7 @@ Woodpile should feel like a polished Windows 11 or macOS app. It should not feel
 - A control does one thing. Its label or tooltip says what it does.
 - Do not add a hidden mode, a gesture or an extra setting when a visible control does the job.
 - Each setting has one source of truth. A quick toggle near a list changes the same setting as Settings.
-- A click selects. A visible chevron or the Left and Right keys expand and collapse.
+- A click selects. A visible chevron, a double-click, Enter, or the Left and Right keys expand and collapse.
 - Follow the platform conventions of Windows 11 and macOS. Fewer options that work well are better than many options.
 - If you are not sure, copy the behavior of a mature app (SourceTree, Fork, JetBrains IDEs, VS Code). Name that app in the plan or the pull request.
 
@@ -60,6 +60,7 @@ In markup use `{StaticResource Space8}` for `Spacing`, `ColumnSpacing` and `RowS
   `operation` is the yellow banner for a merge, rebase, cherry-pick or revert. Add `ok` when no conflict is left: the banner turns green (`WpOkBgBrush`, `WpOkBrush`). `warnDot` and `okDot` are the round status icons in its header.
 - A `TextBlock` with `resolved` is muted and struck through. The operation banner uses it for a file that is resolved.
 - Text boxes: `compact`, `mono`, `message`, `error`.
+- Tree rows: `Border.treeRow` is one row of a sidebar tree (small left padding, minimum height 28). Add `folder` for a folder row, which shows the list selection. A leaf that is a button uses `it treeRow`. `Button.chevron` opens and closes a folder and fills the row height.
 
 If no role fits, add it to `Themes/Styles.axaml` and to this page first. Then use it.
 Add new styles at the end of their section. If two styles of the same level set one property, the style declared later wins.
@@ -152,3 +153,4 @@ A top-level window is a window with its own entry on the task bar, such as `Brow
 3. Always check two sizes. The first is the normal size. The second is the minimum size: the smallest window and the smallest panel that the splitters allow. Use short and long text at both sizes.
 4. Nothing may be cut without an ellipsis or a visible scroll bar.
 5. Compare the screens with the rules above. Fix the differences before you open the pull request.
+6. Go through the last section of [ui-checklist.md](ui-checklist.md).

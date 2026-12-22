@@ -31,4 +31,6 @@ public sealed record SettingsDialogResult(
     public ExternalToolChoice DiffTool { get; init; } = ExternalToolChoice.None;
 
     public ExternalToolChoice MergeTool { get; init; } = ExternalToolChoice.None;
+
+    public bool BranchesAsTree { get; init; } = true;
 }
