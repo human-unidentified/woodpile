@@ -33,6 +33,30 @@ public sealed class ProcessRunnerTests
         Assert.Equal(0, exited?.ExitCode);
     }
 
+    [Fact]
+    public async Task RunToStreamAsync_WritesRawOutputToStream()
+    {
+        var request = await CreateRequestAsync("--version");
+        using var destination = new MemoryStream();
+
+        var result = await new ProcessRunner().RunToStreamAsync(request, destination);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(string.Empty, result.StandardOutput);
+        Assert.StartsWith("git version", System.Text.Encoding.UTF8.GetString(destination.ToArray()));
+    }
+
+    [Fact]
+    public async Task RunToStreamAsync_CancelledToken_ThrowsOperationCanceledException()
+    {
+        var request = await CreateRequestAsync("--version");
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => new ProcessRunner().RunToStreamAsync(request, new MemoryStream(), cancellation.Token));
+    }
+
     private static async Task<ProcessRequest> CreateRequestAsync(string argument)
     {
         var location = await new GitLocator().LocateAsync();

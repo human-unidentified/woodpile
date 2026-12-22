@@ -41,6 +41,46 @@ public sealed class ProcessRunner
     }
 
     /// <summary>
+    /// Copies the raw standard output bytes to <paramref name="destination"/> with no text decoding.
+    /// The result has an empty standard output.
+    /// </summary>
+    public async Task<ProcessResult> RunToStreamAsync(
+        ProcessRequest request,
+        Stream destination,
+        CancellationToken cancellationToken = default)
+    {
+        using var process = new Process { StartInfo = CreateStartInfo(request) };
+        var watch = Stopwatch.StartNew();
+
+        if (!process.Start())
+        {
+            throw new InvalidOperationException($"Failed to start '{request.FileName}'.");
+        }
+
+        TryApplyPriority(process, request.PriorityClass);
+        using var cancellationRegistration = cancellationToken.Register(() => process.TryKill());
+
+        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        var stdinTask = WriteStandardInputAsync(process, request.StandardInput, cancellationToken);
+        try
+        {
+            await process.StandardOutput.BaseStream.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
+            await stdinTask.ConfigureAwait(false);
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            process.TryKill();
+            throw;
+        }
+
+        var stderr = await stderrTask.ConfigureAwait(false);
+        watch.Stop();
+
+        return new ProcessResult(string.Empty, stderr, process.ExitCode, watch.Elapsed);
+    }
+
+    /// <summary>
     /// Yields the standard output split at <paramref name="separator"/>. After the output ends and the
     /// process exits, calls <paramref name="onExited"/> with the exit code and standard error.
     /// An exception from <paramref name="onExited"/> reaches the caller of the enumeration.
