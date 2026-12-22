@@ -71,7 +71,7 @@ git branch -d fix/changes-empty-state
 
 ## UI check
 
-Every pull request that changes a view needs the minimum necessary light-theme screenshots, attached to the pull request. Inspect screenshots with one subagent using a suitable economical model when subagents are available; otherwise inspect them yourself. Check and capture the dark theme only when the user explicitly requests it.
+Every pull request that changes a view needs the minimum necessary light-theme screenshots, attached to the pull request. If your tool has subagents, give the screenshot review to one subagent, with a cheaper model if your tool lets you choose. Otherwise review them yourself. Check and capture the dark theme only when the user explicitly requests it.
 Use the demo repository and a neutral path such as `D:\Sources\harbor-notes`, not a user profile folder, so the screenshots are reusable in the README.
 `tools/ui-shot.ps1` runs a temporary portable copy of the app; `%APPDATA%\Woodpile` is not read or changed.
 

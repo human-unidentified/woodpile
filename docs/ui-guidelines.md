@@ -115,5 +115,5 @@ Do not add a line to hide a new violation. Fix the view.
 ## Check a change
 
 1. Run the app on the demo repository (see `docs/contributing.md`, section UI check).
-2. Take the minimum necessary screenshots of changed views in the light theme. Check and capture the dark theme only when the user explicitly requests it. Delegate screenshot inspection to one subagent using a suitable economical model when available.
+2. Take the minimum necessary screenshots of changed views in the light theme. Check and capture the dark theme only when the user explicitly requests it. If your tool has subagents, give the screenshot review to one subagent, with a cheaper model if your tool lets you choose. Otherwise review them yourself.
 3. Compare it with the rules above. Fix the differences before you open the pull request.
