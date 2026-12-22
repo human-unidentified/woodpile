@@ -12,7 +12,11 @@ namespace Woodpile.App.Views;
 
 public sealed class RewriteBackupsDialog : DialogBase
 {
-    public RewriteBackupsDialog(IReadOnlyList<RewriteBackup> backups, IReadOnlyList<string> localBranches)
+    public RewriteBackupsDialog(
+        IReadOnlyList<RewriteBackup> backups,
+        IReadOnlyList<string> localBranches,
+        string? operationReason,
+        Func<Task<string?>> readOperationReason)
         : base("Backups", new DialogSizing(880, 480, 640, 360, DialogResize.Both))
     {
         var list = new ListBox
@@ -36,12 +40,33 @@ public sealed class RewriteBackupsDialog : DialogBase
         listArea.Children.Add(emptyText);
         SetBody(listArea);
 
-        var restoreButton = AddButton("Restore", () =>
+        Button? restoreButton = null;
+        void UpdateRestoreButton()
         {
-            if (list.SelectedIndex >= 0 && list.SelectedIndex < backups.Count)
+            var blockedReason = list.SelectedIndex >= 0 && list.SelectedIndex < backups.Count
+                ? DisabledActionRules.RestoreBackupBlockedReason(backups[list.SelectedIndex], localBranches, operationReason)
+                : null;
+            restoreButton!.IsEnabled = list.SelectedIndex >= 0 && list.SelectedIndex < backups.Count && blockedReason is null;
+            ToolTip.SetTip(restoreButton, blockedReason);
+        }
+
+        restoreButton = AddButton("Restore", async () =>
+        {
+            if (list.SelectedIndex < 0 || list.SelectedIndex >= backups.Count)
             {
-                Close(new RewriteBackupAction(RewriteBackupActionKind.Restore, [backups[list.SelectedIndex]]));
+                return;
             }
+
+            var selected = backups[list.SelectedIndex];
+            // An operation can start or end while this window is open.
+            operationReason = await readOperationReason();
+            if (DisabledActionRules.RestoreBackupBlockedReason(selected, localBranches, operationReason) is not null)
+            {
+                UpdateRestoreButton();
+                return;
+            }
+
+            Close(new RewriteBackupAction(RewriteBackupActionKind.Restore, [selected]));
         }, DialogButtonKind.Outline);
         restoreButton.IsEnabled = false;
         ToolTip.SetShowOnDisabled(restoreButton, true);
@@ -71,11 +96,7 @@ public sealed class RewriteBackupsDialog : DialogBase
         list.SelectionChanged += (_, _) =>
         {
             var hasSelection = list.SelectedIndex >= 0 && list.SelectedIndex < backups.Count;
-            var blockedReason = hasSelection
-                ? DisabledActionRules.RestoreBackupBlockedReason(backups[list.SelectedIndex], localBranches)
-                : null;
-            restoreButton.IsEnabled = hasSelection && blockedReason is null;
-            ToolTip.SetTip(restoreButton, blockedReason);
+            UpdateRestoreButton();
             deleteButton.IsEnabled = hasSelection;
         };
     }

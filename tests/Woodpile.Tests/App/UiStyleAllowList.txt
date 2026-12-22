@@ -17,7 +17,6 @@ src/Woodpile.App/Views/MainWindow.Appearance.cs | font-size | FontSize = 14.0 * 
 src/Woodpile.App/Views/MainWindow.HistoryColumns.cs | named-brush | Brushes.Black).Width; | brush is only needed to measure text
 src/Woodpile.App/Views/SettingsDialog.cs | primary-button-text | _okButton = AddPrimaryButton("OK", Accept); | Settings previews changes and OK saves them (docs/ui-guidelines.md)
 src/Woodpile.App/Views/SettingsDialog.cs | fixed-width-field | _accentBox = WithWidth(new TextBox | hex color field has a fixed length
-src/Woodpile.App/Views/ConfirmDialog.cs | one-primary-button | AddPrimaryButton(confirmText, () => Close(true)); | the other branch of the same if, only one button is added
 src/Woodpile.App/Views/MainWindow.axaml | font-size | FontSize="{Binding DiffFontSelection.Size}" | size comes from the diff font setting
 src/Woodpile.App/Views/MainWindow.axaml | spacing | * | old numeric Margin and Padding. Spacing tokens exist only for 2, 4, 8, 12, 16 and 24. Replace in a later task
 src/Woodpile.App/Views/MainWindow.axaml | shape | * | old numeric CornerRadius and BorderThickness. Add shape tokens in a later task

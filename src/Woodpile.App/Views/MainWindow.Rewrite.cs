@@ -22,7 +22,11 @@ public sealed partial class MainWindow
         await RunUiAsync(async () =>
         {
             var backups = await tab.GetRewriteBackupsAsync();
-            var action = await new RewriteBackupsDialog(backups, tab.LocalBranchNames.ToList()).ShowDialog<RewriteBackupAction?>(this);
+            var action = await new RewriteBackupsDialog(
+                backups,
+                tab.LocalBranchNames.ToList(),
+                await tab.ReadRestoreBlockedReasonAsync(),
+                tab.ReadRestoreBlockedReasonAsync).ShowDialog<RewriteBackupAction?>(this);
             if (action is null)
             {
                 return;
@@ -73,7 +77,9 @@ public sealed partial class MainWindow
                     null,
                     "Restore",
                     dangerous: true,
-                    option: await tab.HasLocalChangesAsync() ? StashBeforeResetOption : null);
+                    option: await tab.HasLocalChangesAsync() ? StashBeforeResetOption : null,
+                    blockedReason: await tab.ReadRestoreBlockedReasonAsync(),
+                    readBlockedReason: tab.ReadRestoreBlockedReasonAsync);
                 if (!await dialog.ShowDialog<bool>(this))
                 {
                     return;
@@ -130,7 +136,9 @@ public sealed partial class MainWindow
             $"{operation} completed. Undo the rewrite and return to {result.Backup.ShortSha}?",
             null,
             "Undo",
-            dangerous: false).ShowDialog<bool>(this);
+            dangerous: false,
+            blockedReason: await tab.ReadRestoreBlockedReasonAsync(),
+            readBlockedReason: tab.ReadRestoreBlockedReasonAsync).ShowDialog<bool>(this);
         if (!undo)
         {
             viewModel.StatusMessage = $"{operation} completed. Backup: {result.Backup.RefName}";
@@ -151,7 +159,9 @@ public sealed partial class MainWindow
                     "Reset hard to the backup? New commits stay in a new backup.",
                     "Undo",
                     dangerous: true,
-                    option: dirty ? StashBeforeResetOption : null);
+                    option: dirty ? StashBeforeResetOption : null,
+                    blockedReason: await tab.ReadRestoreBlockedReasonAsync(),
+                    readBlockedReason: tab.ReadRestoreBlockedReasonAsync);
                 if (!await dialog.ShowDialog<bool>(this))
                 {
                     return;

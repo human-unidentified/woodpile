@@ -124,6 +124,19 @@ public partial class RepoTabViewModel
         }
     }
 
+    public async Task<string?> ReadRestoreBlockedReasonAsync()
+    {
+        try
+        {
+            return await new RewriteOps(Session.Runner).ReadRestoreBlockedReasonAsync(RepoPath);
+        }
+        catch (GitException)
+        {
+            // The git layer checks again before it changes anything.
+            return null;
+        }
+    }
+
     public Task<bool> HasLocalChangesAsync() =>
         new RewriteOps(Session.Runner).HasLocalChangesAsync(RepoPath);
 

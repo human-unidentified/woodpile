@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Woodpile.Git.Model;
+using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Processes;
 
@@ -496,6 +497,21 @@ public sealed class RewriteOps
             .ToList();
     }
 
+    public const string UnfinishedOperationMessage = "Finish or abort the current merge or rebase first.";
+
+    /// <summary>Why the branch cannot be reset to a backup now, or null.</summary>
+    public async Task<string?> ReadRestoreBlockedReasonAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default)
+    {
+        var state = await new StatusParser(_runner)
+            .ReadStateAsync(repoPath, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        return state is RepoState.Rebasing or RepoState.Merging or RepoState.CherryPicking or RepoState.Reverting
+            ? UnfinishedOperationMessage
+            : null;
+    }
+
     public async Task<string?> UndoBackupAsync(
         string repoPath,
         string backupRef,
@@ -508,6 +524,11 @@ public sealed class RewriteOps
         if (KindOf(backupRef) != BackupKind.Head)
         {
             throw new InvalidOperationException("This backup is not a history backup. The branch cannot be reset to it.");
+        }
+
+        if (await ReadRestoreBlockedReasonAsync(repoPath, cancellationToken).ConfigureAwait(false) is { } blocked)
+        {
+            throw new InvalidOperationException(blocked);
         }
 
         var currentBranch = await ReadCurrentBranchAsync(repoPath, cancellationToken).ConfigureAwait(false);
