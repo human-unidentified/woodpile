@@ -24,6 +24,7 @@
 
 ### Added
 
+- Keys for Fetch (`Ctrl+Shift+F`), Pull (`Ctrl+Shift+L`), Push (`Ctrl+Shift+P`), Stage all (`Ctrl+Shift+S`) and the commit message box (`Ctrl+Shift+M`). They work when the matching button is enabled. On macOS use `Cmd`.
 - `Repository → Browse files` (`Ctrl+Shift+E`) opens a window with the file tree of the current branch. It opens a folder on one click. The window closes when its tab closes. The size, place and tree width of the window are saved.
 - Remote branch menus can open the Pull dialog with the selected remote and branch.
 - Remote branch menus can rebase the current branch onto the selected remote branch.

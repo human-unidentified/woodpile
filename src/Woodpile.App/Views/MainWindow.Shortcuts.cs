@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using Avalonia.Threading;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
@@ -90,6 +91,13 @@ public sealed partial class MainWindow
                         await OpenBlameForSelectionAsync(blameTab);
                     }
 
+                    return;
+                }
+
+                if (hasShift && !hasAlt && ShortcutLetters.All.Contains(LetterOf(e.Key)))
+                {
+                    e.Handled = true;
+                    RunTabShortcut(viewModel, e);
                     return;
                 }
 
@@ -227,6 +235,38 @@ public sealed partial class MainWindow
             }
         }, "Keyboard shortcut");
     }
+
+    private void RunTabShortcut(MainWindowViewModel viewModel, KeyEventArgs e)
+    {
+        if (!viewModel.CanRunCommands || viewModel.ActiveTab is not { } tab)
+        {
+            return;
+        }
+
+        switch (LetterOf(e.Key))
+        {
+            case ShortcutLetters.Fetch:
+                OnFetchClick(this, e);
+                break;
+            case ShortcutLetters.Pull:
+                OnPullClick(this, e);
+                break;
+            case ShortcutLetters.Push:
+                OnPushClick(this, e);
+                break;
+            case ShortcutLetters.StageAll when tab.HasUnstagedChanges:
+                OnStageAllClick(this, e);
+                break;
+            case ShortcutLetters.CommitMessage:
+                tab.ShowWorkspace(changes: true);
+                Dispatcher.UIThread.Post(
+                    () => CommitMessageBox.Focus(NavigationMethod.Tab),
+                    DispatcherPriority.Loaded);
+                break;
+        }
+    }
+
+    private static char LetterOf(Key key) => key is >= Key.A and <= Key.Z ? (char)('A' + (key - Key.A)) : '\0';
 
     private static KeyModifiers PlatformModifier => Shortcuts.PlatformModifier;
 }
