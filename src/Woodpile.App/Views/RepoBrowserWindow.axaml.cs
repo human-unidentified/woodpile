@@ -1,0 +1,161 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Woodpile.App.ViewModels;
+
+namespace Woodpile.App.Views;
+
+public sealed partial class RepoBrowserWindow : Window
+{
+    private const double DefaultTreeWidth = 280;
+    private const double MinTreeWidth = 160;
+    private const int CascadeStep = 32;
+
+    private readonly Action<BrowserWindowState>? _saveState;
+    private readonly int _cascadeIndex;
+    private readonly bool _hasSavedPosition;
+    private RepoBrowserViewModel? _viewModel;
+    private PixelPoint _normalPosition;
+    private Size _normalSize;
+    private bool _placementReady;
+
+    public RepoBrowserWindow()
+    {
+        InitializeComponent();
+    }
+
+    public RepoBrowserWindow(
+        RepoBrowserViewModel viewModel,
+        BrowserWindowState saved,
+        int cascadeIndex,
+        Action<BrowserWindowState> saveState) : this()
+    {
+        _viewModel = viewModel;
+        _saveState = saveState;
+        _cascadeIndex = cascadeIndex;
+        DataContext = viewModel;
+        WindowFonts.Attach(this);
+
+        Width = Math.Max(MinWidth, saved.Width ?? Width);
+        Height = Math.Max(MinHeight, saved.Height ?? Height);
+        _normalSize = new Size(Width, Height);
+        BodyGrid.ColumnDefinitions[0].Width = new GridLength(Math.Max(MinTreeWidth, saved.TreeWidth > 0 ? saved.TreeWidth : DefaultTreeWidth));
+        BodyGrid.ColumnDefinitions[0].MinWidth = MinTreeWidth;
+        if (saved.X is int x && saved.Y is int y)
+        {
+            _hasSavedPosition = true;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = new PixelPoint(x + (CascadeStep * cascadeIndex), y + (CascadeStep * cascadeIndex));
+        }
+        else
+        {
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        if (saved.Maximized)
+        {
+            WindowState = WindowState.Maximized;
+        }
+
+        viewModel.CloseRequested += Close;
+        Opened += OnOpened;
+        Closing += OnClosing;
+        Closed += OnClosed;
+        PositionChanged += (_, _) =>
+        {
+            if (_placementReady && WindowState == WindowState.Normal)
+            {
+                _normalPosition = Position;
+            }
+        };
+        Resized += (_, _) =>
+        {
+            if (_placementReady && WindowState == WindowState.Normal)
+            {
+                _normalSize = ClientSize;
+            }
+        };
+    }
+
+    private void OnOpened(object? sender, EventArgs e)
+    {
+        var position = Position;
+        if (!_hasSavedPosition && _cascadeIndex > 0)
+        {
+            position = new PixelPoint(position.X + (CascadeStep * _cascadeIndex), position.Y + (CascadeStep * _cascadeIndex));
+        }
+
+        if (WindowState == WindowState.Normal)
+        {
+            position = WindowPlacement.EnsureVisible(this, position, Width, Height);
+            if (position != Position)
+            {
+                Position = position;
+            }
+
+            _normalPosition = Position;
+            _normalSize = ClientSize;
+        }
+
+        _placementReady = true;
+    }
+
+    private void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (WindowState == WindowState.Normal)
+        {
+            _normalPosition = Position;
+            _normalSize = ClientSize;
+        }
+
+        var treeWidth = BodyGrid.ColumnDefinitions[0].ActualWidth;
+        _saveState?.Invoke(new BrowserWindowState(
+            _normalPosition.X,
+            _normalPosition.Y,
+            _normalSize.Width,
+            _normalSize.Height,
+            WindowState == WindowState.Maximized,
+            treeWidth > MinTreeWidth ? treeWidth : 0));
+    }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        if (_viewModel is { } viewModel)
+        {
+            viewModel.CloseRequested -= Close;
+            DataContext = null;
+            viewModel.Dispose();
+            _viewModel = null;
+        }
+    }
+
+    private async void OnRefreshClick(object? sender, RoutedEventArgs e) => await RefreshAsync();
+
+    private async void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled)
+        {
+            return;
+        }
+
+        if (e.Key == Key.W && e.KeyModifiers == Shortcuts.PlatformModifier)
+        {
+            e.Handled = true;
+            Close();
+        }
+        else if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None)
+        {
+            e.Handled = true;
+            await RefreshAsync();
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_viewModel is { } viewModel)
+        {
+            await viewModel.RefreshAsync();
+        }
+    }
+}

@@ -71,6 +71,7 @@ public sealed partial class MainWindow : Window
     private Control? _focusBeforeProgress;
     private bool _scrollProgressLogToEnd;
     private string _settingsPage = "General";
+    private RepoBrowserWindows? _browserWindows;
 
     public MainWindow()
     {
@@ -120,6 +121,7 @@ public sealed partial class MainWindow : Window
         Opened += OnWindowOpened;
         Closing += (_, _) =>
         {
+            _browserWindows?.CloseAll();
             if (DataContext is MainWindowViewModel viewModel)
             {
                 foreach (var tab in viewModel.Tabs)
@@ -687,6 +689,22 @@ public sealed partial class MainWindow : Window
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception)
         {
             await new ErrorDialog("Refresh failed", FormatError(exception)).ShowDialog(this);
+        }
+    }
+
+    private void OnBrowseFilesClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { CanRunCommands: true, ActiveTab: { } tab })
+        {
+            OpenBrowserWindow(tab);
+        }
+    }
+
+    private void OpenBrowserWindow(RepoTabViewModel tab, string? reference = null)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            (_browserWindows ??= new RepoBrowserWindows(viewModel)).Open(tab, reference);
         }
     }
 

@@ -15,6 +15,7 @@
 
 ### Added
 
+- `Repository → Browse files` (`Ctrl+Shift+E`) opens a window with the file tree of the current branch. It opens a folder on one click. The window closes when its tab closes. The size, place and tree width of the window are saved.
 - Remote branch menus can open the Pull dialog with the selected remote and branch.
 - Remote branch menus can rebase the current branch onto the selected remote branch.
 - `Merge into current…` in History merges the commit whose menu you opened into the current branch.

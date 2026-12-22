@@ -1,0 +1,67 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Woodpile.App.ViewModels"
+        xmlns:controls="using:Woodpile.App.Controls"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="640"
+        x:Class="Woodpile.App.Views.RepoBrowserWindow"
+        x:DataType="vm:RepoBrowserViewModel"
+        Icon="/Assets/woodpile.ico"
+        Title="{Binding Title}"
+        Width="1000" Height="640"
+        MinWidth="720" MinHeight="480"
+        KeyDown="OnWindowKeyDown">
+
+    <Grid RowDefinitions="Auto,Auto,*">
+        <Border Grid.Row="0" Classes="paneBar">
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
+                <controls:StrokeIcon Data="{StaticResource IconBranch}"
+                                     Size="14"
+                                     Foreground="{DynamicResource WpMutedBrush}"
+                                     VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding RefText}"
+                           Classes="item strong"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding CommitSha}" />
+                <TextBlock Grid.Column="2"
+                           Text="{Binding ShortSha}"
+                           Classes="mono meta muted"
+                           VerticalAlignment="Center"
+                           ToolTip.Tip="{Binding CommitSha}" />
+                <Button Grid.Column="3"
+                        Classes="mini icon"
+                        Click="OnRefreshClick"
+                        ToolTip.Tip="Read the files again (F5)"
+                        AutomationProperties.Name="Refresh">
+                    <controls:StrokeIcon Data="{StaticResource IconRefresh}" Size="12" />
+                </Button>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1"
+                Classes="banner"
+                Margin="{StaticResource WpPanePadding}"
+                IsVisible="{Binding HasBanner}">
+            <TextBlock Text="{Binding Banner}" Classes="caption" TextWrapping="Wrap" />
+        </Border>
+
+        <Grid Grid.Row="2" x:Name="BodyGrid" ColumnDefinitions="280,6,*">
+            <Border Grid.Column="1"
+                    Width="1"
+                    HorizontalAlignment="Center"
+                    Background="{DynamicResource WpBorderBrush}" />
+            <GridSplitter Grid.Column="1"
+                          Focusable="False"
+                          ResizeDirection="Columns"
+                          Background="Transparent" />
+            <TextBlock Grid.Column="2"
+                       Text="Select a file or a folder."
+                       Classes="emptyHint"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+        </Grid>
+    </Grid>
+</Window>

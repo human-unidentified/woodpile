@@ -179,6 +179,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool WindowMaximized { get; private set; }
 
+    public BrowserWindowState BrowserWindow { get; private set; } = BrowserWindowState.Default;
+
     public bool FetchFromAllRemotes { get; set; } = true;
 
     public bool FetchPrune { get; set; } = true;
@@ -586,6 +588,14 @@ public partial class MainWindowViewModel : ViewModelBase
             WindowWidth = settings.Window.Width is > 200 and < 100000 ? settings.Window.Width : null;
             WindowHeight = settings.Window.Height is > 150 and < 100000 ? settings.Window.Height : null;
             WindowMaximized = settings.Window.Maximized;
+            var browserWindow = settings.BrowserWindow ?? new();
+            BrowserWindow = new BrowserWindowState(
+                browserWindow.X,
+                browserWindow.Y,
+                browserWindow.Width is > 200 and < 100000 ? browserWindow.Width : null,
+                browserWindow.Height is > 150 and < 100000 ? browserWindow.Height : null,
+                browserWindow.Maximized,
+                settings.Ui.BrowserTreeWidth is > 0 and < 100000 ? settings.Ui.BrowserTreeWidth : 0);
             FetchFromAllRemotes = settings.Fetch.FromAllRemotes;
             FetchPrune = settings.Fetch.Prune;
             FetchAllTags = settings.Fetch.AllTags;
@@ -1010,6 +1020,15 @@ public partial class MainWindowViewModel : ViewModelBase
         WindowWidth = Math.Max(200, width);
         WindowHeight = Math.Max(150, height);
         WindowMaximized = maximized;
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
+    public void SaveBrowserWindow(BrowserWindowState state)
+    {
+        BrowserWindow = state;
         if (!_suppressSave)
         {
             SaveSettings();
@@ -1444,6 +1463,12 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Window.Width = WindowWidth;
             settings.Window.Height = WindowHeight;
             settings.Window.Maximized = WindowMaximized;
+            settings.BrowserWindow ??= new();
+            settings.BrowserWindow.X = BrowserWindow.X;
+            settings.BrowserWindow.Y = BrowserWindow.Y;
+            settings.BrowserWindow.Width = BrowserWindow.Width;
+            settings.BrowserWindow.Height = BrowserWindow.Height;
+            settings.BrowserWindow.Maximized = BrowserWindow.Maximized;
             settings.Layout ??= new();
             settings.Layout.Mode = Layout;
             settings.Layout.HistoryHeight = HistoryHeight;
@@ -1480,6 +1505,7 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.DiffFontWeight = DiffFontSelection.Weight.ToString();
             settings.Ui.DiffViewMode = DiffMode == DiffViewMode.SideBySide ? "SideBySide" : "Inline";
             settings.Ui.ShowFullOutput = ShowFullOutput;
+            settings.Ui.BrowserTreeWidth = BrowserWindow.TreeWidth;
             settings.Fetch ??= new();
             settings.Fetch.FromAllRemotes = FetchFromAllRemotes;
             settings.Fetch.Prune = FetchPrune;

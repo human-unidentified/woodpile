@@ -357,6 +357,8 @@ public partial class RepoTabViewModel
             {
                 ApplySidebarFilter();
             }
+
+            RefsChanged?.Invoke();
         }
 
         await RefreshStashesAsync(generation, cancellationToken);
