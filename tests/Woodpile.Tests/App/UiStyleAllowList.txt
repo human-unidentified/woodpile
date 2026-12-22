@@ -8,7 +8,7 @@ src/Woodpile.App/Controls/BlameViewControl.cs | spacing | BorderThickness = new 
 src/Woodpile.App/Controls/BlameViewControl.cs | shape | CornerRadius = new CornerRadius(4), | hit-test button drawn by the control
 src/Woodpile.App/Controls/BlameViewControl.cs | font-size | FontSize = fontSize, | size comes from the diff font setting
 src/Woodpile.App/Views/CommitMessageDialog.cs | font-size | messageBox.FontSize = messageFontSize; | size comes from the diff font setting
-src/Woodpile.App/Views/DialogBase.cs | font-weight | FontWeight = weight; | weight comes from the UI font setting
+src/Woodpile.App/Views/WindowFonts.cs | font-weight | window.FontWeight = weight; | weight comes from the UI font setting
 src/Woodpile.App/Views/FontPickerDialog.cs | font-weight | _sampleBox.FontWeight = weight; | sample shows the font the user picks
 src/Woodpile.App/Views/FontPickerDialog.cs | font-size | _sampleBox.FontSize = _currentSize; | sample shows the size the user picks
 src/Woodpile.App/Views/FontPickerDialog.cs | multiline-height | TextBox with AcceptsReturn and Height | read-only sample with a fixed preview height

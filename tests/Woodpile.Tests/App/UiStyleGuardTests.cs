@@ -102,24 +102,26 @@ public sealed class UiStyleGuardTests
 
     private static void AddIconOnlyButtonViolations(List<Violation> violations)
     {
-        var path = Path.Combine(AppRoot, "Views", "MainWindow.axaml");
-        var document = XDocument.Load(path, LoadOptions.SetLineInfo);
-        foreach (var button in document.Descendants().Where(e => e.Name.LocalName is "Button" or "ToggleButton"))
+        foreach (var path in Directory.EnumerateFiles(Path.Combine(AppRoot, "Views"), "*.axaml", SearchOption.AllDirectories))
         {
-            var hasText = button.Attribute("Content") is not null
-                || button.Descendants().Any(e => e.Name.LocalName is "TextBlock" or "Run" or "FadingTextBlock");
-            if (hasText)
+            var document = XDocument.Load(path, LoadOptions.SetLineInfo);
+            foreach (var button in document.Descendants().Where(e => e.Name.LocalName is "Button" or "ToggleButton"))
             {
-                continue;
-            }
+                var hasText = button.Attribute("Content") is not null
+                    || button.Descendants().Any(e => e.Name.LocalName is "TextBlock" or "Run" or "FadingTextBlock");
+                if (hasText)
+                {
+                    continue;
+                }
 
-            var hasTip = button.Attributes().Any(a => a.Name.LocalName == "ToolTip.Tip");
-            var hasName = button.Attributes().Any(a => a.Name.LocalName == "AutomationProperties.Name");
-            if (!hasTip || !hasName)
-            {
-                var line = ((System.Xml.IXmlLineInfo)button).LineNumber;
-                var source = File.ReadAllLines(path)[line - 1].Trim();
-                violations.Add(new Violation("src/Woodpile.App/Views/MainWindow.axaml", line, "icon-button-name", source));
+                var hasTip = button.Attributes().Any(a => a.Name.LocalName == "ToolTip.Tip");
+                var hasName = button.Attributes().Any(a => a.Name.LocalName == "AutomationProperties.Name");
+                if (!hasTip || !hasName)
+                {
+                    var line = ((System.Xml.IXmlLineInfo)button).LineNumber;
+                    var source = File.ReadAllLines(path)[line - 1].Trim();
+                    violations.Add(new Violation(Relative(path), line, "icon-button-name", source));
+                }
             }
         }
     }
