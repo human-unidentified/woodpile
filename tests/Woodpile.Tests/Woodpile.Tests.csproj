@@ -36,6 +36,7 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\RepoTreeRowsSource.cs" Link="App\RepoTreeRowsSource.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\BlameAge.cs" Link="App\BlameAge.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\DiffSelection.cs" Link="App\DiffSelection.cs" />
+    <Compile Include="..\..\src\Woodpile.App\Controls\DiffTextSelection.cs" Link="App\DiffTextSelection.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\BlameLayout.cs" Link="App\BlameLayout.cs" />
     <Compile Include="..\..\src\Woodpile.App\Controls\MonoTextMetrics.cs" Link="App\MonoTextMetrics.cs" />
     <Compile Include="..\..\src\Woodpile.App\Themes\AccentColors.cs" Link="App\AccentColors.cs" />

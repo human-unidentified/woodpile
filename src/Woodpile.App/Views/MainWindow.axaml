@@ -2199,6 +2199,7 @@
                                                                Lines="{Binding ActiveTab.ChangesDiffLines}"
                                                                Hunks="{Binding ActiveTab.WorkingDiffHunks}"
                                                                ShowHunkButtons="True"
+                                                               SelectsLines="True"
                                                                SelectionChanged="OnWorkingDiffSelectionChanged"
                                                                StageHunkRequested="OnStageHunkRequested"
                                                                DiscardHunkRequested="OnDiscardHunkRequested"
