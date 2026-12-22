@@ -127,9 +127,6 @@ public sealed partial class MainWindow
     private async void OnSettingsClick(object? sender, RoutedEventArgs e) =>
         await ShowSettingsDialogAsync();
 
-    private async void OnStatusRepositorySettingsClick(object? sender, RoutedEventArgs e) =>
-        await ShowSettingsDialogAsync("Repository");
-
     private async Task ShowSettingsDialogAsync(string? initialTab = null)
     {
         await RunUiAsync(async () =>
