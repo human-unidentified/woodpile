@@ -24,6 +24,7 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\FontFamilyFallback.cs" Link="App\FontFamilyFallback.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\DiffFontSettings.cs" Link="App\DiffFontSettings.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\HistoryReveal.cs" Link="App\HistoryReveal.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\ShortcutLetters.cs" Link="App\ShortcutLetters.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\WorkingDiffSelectionState.cs" Link="App\WorkingDiffSelectionState.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\NameValidationState.cs" Link="App\NameValidationState.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\SettingsSaveGate.cs" Link="App\SettingsSaveGate.cs" />

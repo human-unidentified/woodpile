@@ -48,6 +48,9 @@ Not there yet: interactive rebase, syntax highlighting in diff, Git LFS UI.
 | `Ctrl+Shift+A` | Blame the selected file |
 | `Ctrl+D` | Open the selected file in the external diff tool (set it in **Settings → External tools**) |
 | `Ctrl+Enter` | Commit |
+| `Ctrl+Shift+F` / `Ctrl+Shift+L` / `Ctrl+Shift+P` | Fetch / Pull / Push |
+| `Ctrl+Shift+S` | Stage all unstaged changes |
+| `Ctrl+Shift+M` | Go to the commit message box |
 | `Space` | Stage or unstage the selected changes |
 | `Delete` | Discard or delete the selected change |
 | `Ctrl+A` / `Ctrl+C` | Select all files / copy their paths (in Changes and in commit files) |

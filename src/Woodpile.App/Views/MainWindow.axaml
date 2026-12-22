@@ -225,9 +225,9 @@
                 <MenuItem Header="S_witch branch…" InputGesture="Ctrl+Shift+B" IsEnabled="{Binding CanRunCommands}" Click="OnSwitchBranchClick" />
                 <MenuItem Header="_Browse files" InputGesture="Ctrl+Shift+E" IsEnabled="{Binding CanRunCommands}" Click="OnBrowseFilesClick" />
                 <Separator />
-                <MenuItem Header="_Fetch…" IsEnabled="{Binding CanRunCommands}" Click="OnFetchClick" />
-                <MenuItem Header="_Pull…" IsEnabled="{Binding CanRunCommands}" Click="OnPullClick" />
-                <MenuItem Header="P_ush…" IsEnabled="{Binding CanRunCommands}" Click="OnPushClick" />
+                <MenuItem Header="_Fetch…" InputGesture="Ctrl+Shift+F" IsEnabled="{Binding CanRunCommands}" Click="OnFetchClick" />
+                <MenuItem Header="_Pull…" InputGesture="Ctrl+Shift+L" IsEnabled="{Binding CanRunCommands}" Click="OnPullClick" />
+                <MenuItem Header="P_ush…" InputGesture="Ctrl+Shift+P" IsEnabled="{Binding CanRunCommands}" Click="OnPushClick" />
                 <Separator />
                 <MenuItem Header="_Open remote in browser" IsEnabled="{Binding CanRunCommands}" Click="OnRemoteClick" />
                 <MenuItem Header="Open in _terminal" IsEnabled="{Binding CanRunCommands}" Click="OnOpenTerminalClick" />
@@ -2016,7 +2016,7 @@
                                             Click="OnStageAllClick"
                                             IsEnabled="{Binding ActiveTab.HasUnstagedChanges}"
                                             Padding="2,8"
-                                            ToolTip.Tip="Stage all unstaged changes" />
+                                            ToolTip.Tip="Stage all unstaged changes " />
                                 </Grid>
                                 <ScrollViewer Grid.Row="3"
                                               Padding="{DynamicResource WpScrollBarGutter}"
