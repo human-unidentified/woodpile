@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-22
+
+The conflict banner is redesigned. It names the branches, counts the conflicts left and has actions for each file.
+Blame, the Browse files window and keys for Fetch, Pull, Push and Stage all are new.
+Settings has OK and Cancel. Menu items that cannot run now are off, with a tooltip that says why.
+Unstage, pull with rebase and History edits no longer risk your work.
+The Linux build is not tested. Use it at your own risk.
+
 ### Added
 - Keys for Fetch (`Ctrl+Shift+F`), Pull (`Ctrl+Shift+L`), Push (`Ctrl+Shift+P`), Stage all (`Ctrl+Shift+S`) and the commit message box (`Ctrl+Shift+M`). They work when the matching button is enabled. On macOS use `Cmd`.
 - `Repository → Browse files` (`Ctrl+Shift+E`) opens a window with the file tree of the current branch. It opens a folder on one click. The window closes when its tab closes. The size, place and tree width of the window are saved.
