@@ -24,6 +24,9 @@ public sealed class KeyboardShortcutsDialog : DialogBase
             ($"{modifier}+Shift+Tab", "Previous tab"),
             ($"{modifier}+Shift+B", "Switch branch or create a branch"),
             ($"{modifier}+Shift+E", "Browse files of the repository in a new window"),
+            ($"{modifier}+Shift+F", "Fetch"),
+            ($"{modifier}+Shift+L", "Pull"),
+            ($"{modifier}+Shift+P", "Push"),
         };
         var history = new (string Shortcut, string Action)[]
         {
@@ -37,6 +40,8 @@ public sealed class KeyboardShortcutsDialog : DialogBase
         var changes = new (string Shortcut, string Action)[]
         {
             ($"{modifier}+Enter", "Commit changes from the commit message box"),
+            ($"{modifier}+Shift+S", "Stage all unstaged changes"),
+            ($"{modifier}+Shift+M", "Go to the commit message box"),
             ($"{modifier}+D", "Open the selected file in the external diff tool"),
             ("Space", "Stage or unstage selected changes"),
             ("Delete", "Delete or discard the selected change"),
