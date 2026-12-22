@@ -137,8 +137,21 @@ public partial class RepoTabViewModel
         }
     }
 
-    public Task<IReadOnlyList<string>> ReadIgnoredCollisionsAsync(string backupRef, CancellationToken cancellationToken = default) =>
-        new IgnoredCollisionReader(Session.Runner).ReadAsync(RepoPath, backupRef, cancellationToken);
+    public Task<RestoreScan> ScanRestoreAsync(string backupRef, bool stashLocalChanges, CancellationToken cancellationToken = default) =>
+        new RewriteOps(Session.Runner).ScanRestoreAsync(RepoPath, backupRef, stashLocalChanges, cancellationToken);
+
+    public async Task<string?> ReadRestoreRefusalAsync(string backupRef, bool stashLocalChanges)
+    {
+        try
+        {
+            return (await ScanRestoreAsync(backupRef, stashLocalChanges)).Refusal;
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
+        {
+            // The git layer checks again before it changes anything.
+            return null;
+        }
+    }
 
     public Task<bool> HasLocalChangesAsync() =>
         new RewriteOps(Session.Runner).HasLocalChangesAsync(RepoPath);

@@ -71,17 +71,17 @@ public sealed partial class MainWindow
             }
             else if (action.Kind == RewriteBackupActionKind.Restore)
             {
-                var ignored = await tab.ReadIgnoredCollisionsAsync(selected.RefName);
+                var scan = await tab.ScanRestoreAsync(selected.RefName, stashLocalChanges: true);
                 var dialog = new ConfirmDialog(
                     "Restore backup",
                     $"Reset the current branch and working tree to backup {selected.ShortSha} ({selected.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
-                    ignored.Count > 0 ? IgnoredCollisionsText : null,
+                    scan.Files.Count > 0 ? IgnoredCollisionsText : null,
                     "Restore",
                     dangerous: true,
-                    ignored,
+                    scan.Files,
                     option: await tab.HasLocalChangesAsync() ? StashBeforeResetOption : null,
-                    blockedReason: await tab.ReadRestoreBlockedReasonAsync(),
-                    readBlockedReason: tab.ReadRestoreBlockedReasonAsync);
+                    blockedReason: scan.Refusal,
+                    readBlockedReason: stash => tab.ReadRestoreRefusalAsync(selected.RefName, stash));
                 if (!await dialog.ShowDialog<bool>(this))
                 {
                     return;
@@ -140,7 +140,7 @@ public sealed partial class MainWindow
             "Undo",
             dangerous: false,
             blockedReason: await tab.ReadRestoreBlockedReasonAsync(),
-            readBlockedReason: tab.ReadRestoreBlockedReasonAsync).ShowDialog<bool>(this);
+            readBlockedReason: _ => tab.ReadRestoreBlockedReasonAsync()).ShowDialog<bool>(this);
         if (!undo)
         {
             viewModel.StatusMessage = $"{operation} completed. Backup: {result.Backup.RefName}";
@@ -153,21 +153,21 @@ public sealed partial class MainWindow
             var head = await tab.Session.ReadHeadAsync();
             var dirty = await tab.HasLocalChangesAsync();
             var changed = dirty || !string.Equals(head.Sha, result.HeadSha, StringComparison.OrdinalIgnoreCase);
-            var ignored = await tab.ReadIgnoredCollisionsAsync(result.Backup.RefName);
-            if (changed || ignored.Count > 0)
+            var scan = await tab.ScanRestoreAsync(result.Backup.RefName, stashLocalChanges: true);
+            if (changed || scan.Files.Count > 0 || scan.Refusal is not null)
             {
                 var resetText = changed ? "Reset hard to the backup? New commits stay in a new backup." : null;
-                var ignoredText = ignored.Count > 0 ? IgnoredCollisionsText : null;
+                var ignoredText = scan.Files.Count > 0 ? IgnoredCollisionsText : null;
                 var dialog = new ConfirmDialog(
                     "Undo history edit",
                     changed ? "There are new commits or changes since the rewrite." : $"Reset hard to {result.Backup.ShortSha}?",
                     string.Join(" ", new[] { resetText, ignoredText }.OfType<string>()),
                     "Undo",
                     dangerous: true,
-                    ignored,
+                    scan.Files,
                     option: dirty ? StashBeforeResetOption : null,
-                    blockedReason: await tab.ReadRestoreBlockedReasonAsync(),
-                    readBlockedReason: tab.ReadRestoreBlockedReasonAsync);
+                    blockedReason: scan.Refusal,
+                    readBlockedReason: stash => tab.ReadRestoreRefusalAsync(result.Backup.RefName, stash));
                 if (!await dialog.ShowDialog<bool>(this))
                 {
                     return;
@@ -211,7 +211,7 @@ public sealed partial class MainWindow
             tab.UndoRewriteAsync(backupRef, stashLocalChanges, name => stash = name, output, token));
         if (stash is not null)
         {
-            var content = stashLocalChanges ? "Your local changes are" : "The replaced ignored files are";
+            var content = stashLocalChanges ? "Your local changes are" : "The replaced files are";
             viewModel.StatusMessage = error is null
                 ? $"{content} in the stash \"{stash}\"."
                 : $"{title} failed. Your changes are in the stash \"{stash}\".";

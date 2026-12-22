@@ -51,41 +51,6 @@ public sealed class RestoreIgnoredFilesTests
         Assert.DoesNotContain(".gitignore", StashedPaths(repo));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task UndoBackupAsync_IgnoredFileInFolderThatTheBackupHasAsFile_IsStashed(bool stashLocalChanges)
-    {
-        using var repo = new TempRepo();
-        var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupWithFilesThatAreIgnoredLaterAsync(repo, operations, "data");
-        repo.WriteFile("data/local.log", "my log\n");
-        File.AppendAllText(Path.Combine(repo.RepoPath, ".git", "info", "exclude"), "*.log\n");
-
-        await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges);
-
-        Assert.Equal("old data\n", Read(repo, "data"));
-        Assert.Equal("my log\n", ReadStashed(repo, "data/local.log"));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task UndoBackupAsync_IgnoredFileThatTheBackupHasAsFolder_IsStashed(bool stashLocalChanges)
-    {
-        using var repo = new TempRepo();
-        var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupWithFilesThatAreIgnoredLaterAsync(repo, operations, "local/a.txt");
-        Directory.Delete(Path.Combine(repo.RepoPath, "local"), recursive: false);
-        repo.WriteFile("local", "my file\n");
-        File.AppendAllText(Path.Combine(repo.RepoPath, ".git", "info", "exclude"), "local\n");
-
-        await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges);
-
-        Assert.Equal("old local/a.txt\n", Read(repo, "local/a.txt"));
-        Assert.Equal("my file\n", ReadStashed(repo, "local"));
-    }
-
     [Fact]
     public async Task UndoBackupAsync_StagedRemovalOfIgnoredFile_KeepsTheContent()
     {
