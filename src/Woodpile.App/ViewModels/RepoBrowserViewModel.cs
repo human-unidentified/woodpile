@@ -16,6 +16,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     private readonly RepoTreeCache _cache;
     private readonly IRepoBrowserHost _host;
     private readonly Func<string, Exception, string> _describeError;
+    private readonly Action<Task> _observeBackground;
     private readonly string _repoName;
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _reload;
@@ -31,7 +32,8 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         IRepoBrowserHost host,
         string repoName,
         string reference,
-        Func<string, Exception, string>? describeError = null)
+        Func<string, Exception, string>? describeError = null,
+        Action<Task>? observeBackground = null)
     {
         _session = session;
         _ops = new RepoTreeOps(session.Runner);
@@ -40,6 +42,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         _repoName = repoName;
         Reference = reference;
         _describeError = describeError ?? ((summary, _) => summary);
+        _observeBackground = observeBackground ?? (_ => { });
         _host.RefsChanged += OnRefsChanged;
         _host.Closed += OnHostClosed;
     }
@@ -53,6 +56,8 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
 
     public string RefText => IsFullSha(Reference) ? Reference[..7] : Reference;
 
+    public string RefTooltip => CommitSha.Length > 0 ? $"{Reference} ({CommitSha})" : Reference;
+
     public string Title => $"Browse: {_repoName} @ {RefText}";
 
     public string CommitSha
@@ -63,6 +68,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
             if (SetField(ref _commitSha, value))
             {
                 OnPropertyChanged(nameof(ShortSha));
+                OnPropertyChanged(nameof(RefTooltip));
             }
         }
     }
@@ -161,7 +167,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     {
         if (!_disposed)
         {
-            _ = ReloadIfCommitChangedAsync();
+            _observeBackground(ReloadIfCommitChangedAsync());
         }
     }
 
@@ -196,7 +202,11 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
 
     private void MarkUnavailable(Exception exception)
     {
-        _describeError("Could not read the files of this ref.", exception);
+        if (exception is not GitException && Directory.Exists(_session.RepoPath))
+        {
+            _describeError("Could not read the files of this ref.", exception);
+        }
+
         IsAvailable = false;
         ReplaceRows([]);
         Banner = Directory.Exists(_session.RepoPath)
@@ -205,7 +215,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     }
 
     private static bool IsExpected(Exception exception) =>
-        exception is GitException or IOException or InvalidOperationException or Win32Exception;
+        exception is GitException or IOException or Win32Exception;
 
     private static bool IsFullSha(string reference) =>
         reference.Length == 40 && reference.All(Uri.IsHexDigit);

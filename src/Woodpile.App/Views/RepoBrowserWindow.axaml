@@ -26,7 +26,7 @@
                            Classes="item strong"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"
-                           ToolTip.Tip="{Binding CommitSha}" />
+                           ToolTip.Tip="{Binding RefTooltip}" />
                 <TextBlock Grid.Column="2"
                            Text="{Binding ShortSha}"
                            Classes="mono meta muted"
@@ -126,7 +126,8 @@
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding SelectedTitle}"
                                    Classes="title"
-                                   TextTrimming="CharacterEllipsis" />
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding SelectedTitle}" />
                         <TextBlock Text="{Binding SelectedDetails}" Classes="caption muted" />
                     </StackPanel>
                 </Border>

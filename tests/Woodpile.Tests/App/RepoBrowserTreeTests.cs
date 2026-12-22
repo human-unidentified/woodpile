@@ -15,7 +15,7 @@ public sealed class RepoBrowserTreeTests
         using var repo = CreateRepo();
         await using var browser = await OpenAsync(repo);
 
-        Assert.Equal(["docs", "src", "ünï", "alpha.txt", "Zeta.txt"], Names(browser.ViewModel));
+        Assert.Equal(["docs", "src", "папка", "alpha.txt", "Zeta.txt"], Names(browser.ViewModel));
         Assert.All(browser.ViewModel.Rows.Snapshot(), row => Assert.Equal(0, row.Depth));
     }
 
@@ -29,7 +29,7 @@ public sealed class RepoBrowserTreeTests
 
         await browser.ViewModel.ExpandAsync(src);
 
-        Assert.Equal(["docs", "src", "lib", "a.cs", "ünï", "alpha.txt", "Zeta.txt"], Names(browser.ViewModel));
+        Assert.Equal(["docs", "src", "lib", "a.cs", "папка", "alpha.txt", "Zeta.txt"], Names(browser.ViewModel));
         var insert = Assert.Single(events);
         Assert.Equal(NotifyCollectionChangedAction.Add, insert.Action);
         Assert.Equal(2, insert.NewItems!.Count);
@@ -45,7 +45,7 @@ public sealed class RepoBrowserTreeTests
         using var repo = CreateRepo();
         await using var browser = await OpenAsync(repo);
 
-        await browser.ViewModel.ExpandAsync(Find(browser.ViewModel, "ünï"));
+        await browser.ViewModel.ExpandAsync(Find(browser.ViewModel, "папка"));
 
         Assert.Contains("ф файл.txt", Names(browser.ViewModel));
     }
@@ -64,7 +64,7 @@ public sealed class RepoBrowserTreeTests
 
         viewModel.Collapse(src);
 
-        Assert.Equal(["docs", "src", "ünï", "alpha.txt", "Zeta.txt"], Names(viewModel));
+        Assert.Equal(["docs", "src", "папка", "alpha.txt", "Zeta.txt"], Names(viewModel));
         var removal = Assert.Single(events);
         Assert.Equal(NotifyCollectionChangedAction.Remove, removal.Action);
         Assert.Equal(3, removal.OldItems!.Count);
@@ -115,7 +115,7 @@ public sealed class RepoBrowserTreeTests
 
         await viewModel.RefreshAsync();
 
-        Assert.Equal(["docs", "src", "lib", "a.cs", "c.cs", "ünï", "alpha.txt", "Zeta.txt"], Names(viewModel));
+        Assert.Equal(["docs", "src", "lib", "a.cs", "c.cs", "папка", "alpha.txt", "Zeta.txt"], Names(viewModel));
         Assert.Equal("src/a.cs", viewModel.SelectedRow?.Path);
         Assert.True(Find(viewModel, "src").IsExpanded);
     }
@@ -152,7 +152,7 @@ public sealed class RepoBrowserTreeTests
         Assert.Same(src, viewModel.SelectedRow);
         viewModel.CollapseOrAscend(src);
         Assert.False(src.IsExpanded);
-        Assert.Equal(["docs", "src", "ünï", "alpha.txt", "Zeta.txt"], Names(viewModel));
+        Assert.Equal(["docs", "src", "папка", "alpha.txt", "Zeta.txt"], Names(viewModel));
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public sealed class RepoBrowserTreeTests
         repo.WriteFile("src/a.cs", "a\n");
         repo.WriteFile("src/lib/b.cs", "b\n");
         repo.WriteFile("docs/readme.md", "r\n");
-        repo.WriteFile("ünï/ф файл.txt", "x\n");
+        repo.WriteFile("папка/ф файл.txt", "x\n");
         repo.WriteFile("alpha.txt", "a\n");
         repo.WriteFile("Zeta.txt", "z\n");
         repo.Commit("First");

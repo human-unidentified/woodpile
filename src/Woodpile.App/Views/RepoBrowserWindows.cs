@@ -3,16 +3,11 @@ using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
-/// <summary>Keeps the open Browse files windows. One window shows one repository at one ref.</summary>
+/// <summary>Opens the Browse files windows. One window shows one repository at one ref.</summary>
 internal sealed class RepoBrowserWindows
 {
-    private static readonly StringComparer KeyComparer = OperatingSystem.IsWindows()
-        ? StringComparer.OrdinalIgnoreCase
-        : StringComparer.Ordinal;
-
     private readonly MainWindowViewModel _settingsOwner;
-    private readonly Dictionary<string, RepoBrowserWindow> _windows = new(KeyComparer);
-    private readonly Dictionary<string, CacheEntry> _caches = new(KeyComparer);
+    private readonly BrowserWindowRegistry<RepoBrowserWindow> _registry = new();
 
     public RepoBrowserWindows(MainWindowViewModel settingsOwner)
     {
@@ -22,8 +17,8 @@ internal sealed class RepoBrowserWindows
     public void Open(RepoTabViewModel tab, string? reference = null)
     {
         reference ??= tab.BrowserReference;
-        var key = $"{tab.RepoPath}\n{reference}";
-        if (_windows.TryGetValue(key, out var existing))
+        var repoPath = tab.RepoPath;
+        if (_registry.TryGet(repoPath, reference, out var existing))
         {
             if (existing.WindowState == WindowState.Minimized)
             {
@@ -34,53 +29,23 @@ internal sealed class RepoBrowserWindows
             return;
         }
 
-        var cache = AcquireCache(tab.RepoPath);
-        var viewModel = new RepoBrowserViewModel(tab.Session, cache, tab, tab.Title, reference, UiErrors.Failed);
-        var window = new RepoBrowserWindow(viewModel, _settingsOwner.BrowserWindow, _windows.Count, _settingsOwner.SaveBrowserWindow);
-        _windows[key] = window;
-        var repoPath = tab.RepoPath;
-        window.Closed += (_, _) =>
+        RepoBrowserViewModel? viewModel = null;
+        var window = _registry.Add(repoPath, reference, (cache, index) =>
         {
-            _windows.Remove(key);
-            ReleaseCache(repoPath);
-        };
+            viewModel = new RepoBrowserViewModel(
+                tab.Session, cache, tab, tab.Title, reference, UiErrors.Failed, task => App.FireAndForget(task, "Browse files refresh"));
+            return new RepoBrowserWindow(viewModel, _settingsOwner.BrowserWindow, index, _settingsOwner.SaveBrowserWindow);
+        });
+        window.Closed += (_, _) => _registry.Remove(repoPath, reference);
         window.Show();
-        App.FireAndForget(viewModel.InitializeAsync(), "Browse files");
-    }
-
-    private RepoTreeCache AcquireCache(string repoPath)
-    {
-        if (!_caches.TryGetValue(repoPath, out var entry))
-        {
-            entry = new CacheEntry();
-            _caches[repoPath] = entry;
-        }
-
-        entry.Users++;
-        return entry.Cache;
-    }
-
-    private void ReleaseCache(string repoPath)
-    {
-        if (_caches.TryGetValue(repoPath, out var entry) && --entry.Users <= 0)
-        {
-            entry.Cache.Clear();
-            _caches.Remove(repoPath);
-        }
+        App.FireAndForget(viewModel!.InitializeAsync(), "Browse files");
     }
 
     public void CloseAll()
     {
-        foreach (var window in _windows.Values.ToList())
+        foreach (var window in _registry.Snapshot())
         {
             window.Close();
         }
-    }
-
-    private sealed class CacheEntry
-    {
-        public RepoTreeCache Cache { get; } = new();
-
-        public int Users { get; set; }
     }
 }

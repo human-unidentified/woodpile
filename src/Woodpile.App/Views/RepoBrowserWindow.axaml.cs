@@ -20,6 +20,7 @@ public sealed partial class RepoBrowserWindow : Window
     private PixelPoint _normalPosition;
     private Size _normalSize;
     private bool _placementReady;
+    private bool _hasNormalPosition;
 
     public RepoBrowserWindow()
     {
@@ -42,6 +43,12 @@ public sealed partial class RepoBrowserWindow : Window
         Width = Math.Max(MinWidth, saved.Width ?? Width);
         Height = Math.Max(MinHeight, saved.Height ?? Height);
         _normalSize = new Size(Width, Height);
+        if (saved.X is int savedX && saved.Y is int savedY)
+        {
+            _normalPosition = new PixelPoint(savedX + (CascadeStep * cascadeIndex), savedY + (CascadeStep * cascadeIndex));
+            _hasNormalPosition = true;
+        }
+
         BodyGrid.ColumnDefinitions[0].Width = new GridLength(Math.Max(MinTreeWidth, saved.TreeWidth > 0 ? saved.TreeWidth : DefaultTreeWidth));
         BodyGrid.ColumnDefinitions[0].MinWidth = MinTreeWidth;
         if (saved.X is int x && saved.Y is int y)
@@ -98,6 +105,7 @@ public sealed partial class RepoBrowserWindow : Window
 
             _normalPosition = Position;
             _normalSize = ClientSize;
+            _hasNormalPosition = true;
         }
 
         _placementReady = true;
@@ -109,12 +117,14 @@ public sealed partial class RepoBrowserWindow : Window
         {
             _normalPosition = Position;
             _normalSize = ClientSize;
+            _hasNormalPosition = true;
         }
 
+        var offset = CascadeStep * _cascadeIndex;
         var treeWidth = BodyGrid.ColumnDefinitions[0].ActualWidth;
         _saveState?.Invoke(new BrowserWindowState(
-            _normalPosition.X,
-            _normalPosition.Y,
+            _hasNormalPosition ? _normalPosition.X - offset : null,
+            _hasNormalPosition ? _normalPosition.Y - offset : null,
             _normalSize.Width,
             _normalSize.Height,
             WindowState == WindowState.Maximized,

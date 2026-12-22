@@ -102,6 +102,22 @@ public sealed class RepoBrowserViewModelTests
     }
 
     [Fact]
+    public async Task RefsChanged_HandsTheBackgroundTaskToTheObserver()
+    {
+        using var repo = CreateRepo();
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var host = new FakeHost();
+        var observed = new List<Task>();
+        using var viewModel = new RepoBrowserViewModel(
+            session, new RepoTreeCache(), host, "harbor", "main", observeBackground: observed.Add);
+
+        host.RaiseRefsChanged();
+
+        var task = Assert.Single(observed);
+        await task;
+    }
+
+    [Fact]
     public async Task Dispose_UnsubscribesFromTheTabAndIgnoresLaterEvents()
     {
         using var repo = CreateRepo();
