@@ -1,10 +1,8 @@
-using Woodpile.Git.Model;
-
 namespace Woodpile.App.ViewModels;
 
 public static class PullRequestBranchRule
 {
-    public static string ResolveBaseBranch(string? configured, IReadOnlyList<RefInfo> refs)
+    public static string ResolveBaseBranch(string? configured, IEnumerable<string> localBranchNames)
     {
         if (!string.IsNullOrWhiteSpace(configured))
         {
@@ -12,8 +10,7 @@ public static class PullRequestBranchRule
         }
 
         var auto = new[] { "develop", "main", "master" }.FirstOrDefault(candidate =>
-            refs.Any(reference => reference.Kind == RefKind.LocalBranch
-                && string.Equals(reference.Name, candidate, StringComparison.Ordinal)));
+            localBranchNames.Contains(candidate, StringComparer.Ordinal));
         return auto ?? "main";
     }
 
