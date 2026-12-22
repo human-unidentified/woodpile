@@ -20,7 +20,6 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            await tab.PruneOldRewriteBackupsAsync();
             var backups = await tab.GetRewriteBackupsAsync();
             var action = await new RewriteBackupsDialog(backups).ShowDialog<RewriteBackupAction?>(this);
             if (action is null)
