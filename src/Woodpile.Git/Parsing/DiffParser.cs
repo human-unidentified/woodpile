@@ -424,6 +424,7 @@ public sealed class DiffParser
         private bool _isNewFile;
         private bool _isDeletedFile;
         private bool _isRenamed;
+        private bool _hasDecodingErrors;
 
         public FileBuilder(string diffLine)
         {
@@ -512,17 +513,24 @@ public sealed class DiffParser
 
         public void AddContext(string text)
         {
-            _hunkLines.Add(new DiffLine(DiffLineKind.Context, _oldLine++, _newLine++, text));
+            AddLine(new DiffLine(DiffLineKind.Context, _oldLine++, _newLine++, text));
         }
 
         public void AddAdded(string text)
         {
-            _hunkLines.Add(new DiffLine(DiffLineKind.Added, null, _newLine++, text));
+            AddLine(new DiffLine(DiffLineKind.Added, null, _newLine++, text));
         }
 
         public void AddRemoved(string text)
         {
-            _hunkLines.Add(new DiffLine(DiffLineKind.Removed, _oldLine++, null, text));
+            AddLine(new DiffLine(DiffLineKind.Removed, _oldLine++, null, text));
+        }
+
+        private void AddLine(DiffLine line)
+        {
+            // Stdout is read as UTF-8, so bytes in another encoding arrive as the replacement character.
+            _hasDecodingErrors |= line.Text.Contains('\uFFFD');
+            _hunkLines.Add(line);
         }
 
         public void MarkLastLineNoNewline()
@@ -552,7 +560,8 @@ public sealed class DiffParser
             _isNewFile,
             _isDeletedFile,
             _isRenamed,
-            _hunks.ToArray());
+            _hunks.ToArray(),
+            _hasDecodingErrors);
 
         private static void ParseHunkStarts(string header, out int oldLine, out int newLine)
         {

@@ -2264,11 +2264,16 @@
                                                         Content="{Binding ActiveTab.PartialStagingActionLabel}"
                                                         Click="OnApplySelectedLinesClick"
                                                         IsEnabled="{Binding ActiveTab.CanApplySelectedLines}"
-                                                        IsVisible="{Binding ActiveTab.CanApplySelectedLines}" />
+                                                        IsVisible="{Binding ActiveTab.HasSelectedLines}"
+                                                        ToolTip.Tip="{Binding ActiveTab.PartialActionsBlockedReason}"
+                                                        ToolTip.ShowOnDisabled="True" />
                                                 <Button Classes="outline"
                                                         Content="{Binding ActiveTab.DiscardSelectedLinesLabel}"
                                                         Click="OnDiscardSelectedLinesClick"
-                                                        IsVisible="{Binding ActiveTab.CanDiscardSelectedLines}" />
+                                                        IsEnabled="{Binding ActiveTab.CanDiscardSelectedLines}"
+                                                        IsVisible="{Binding ActiveTab.ShowDiscardSelectedLines}"
+                                                        ToolTip.Tip="{Binding ActiveTab.PartialActionsBlockedReason}"
+                                                        ToolTip.ShowOnDisabled="True" />
                                                 <Button Classes="outline"
                                                         Content="{Binding ActiveTab.SelectedChangeActionLabel}"
                                                         Click="OnStageSelectedChangeClick"
@@ -2291,6 +2296,7 @@
                                                                Lines="{Binding ActiveTab.ChangesDiffLines}"
                                                                Hunks="{Binding ActiveTab.WorkingDiffHunks}"
                                                                ShowHunkButtons="True"
+                                                               HunkActionsBlockedReason="{Binding ActiveTab.PartialActionsBlockedReason}"
                                                                SelectsLines="True"
                                                                SelectionChanged="OnWorkingDiffSelectionChanged"
                                                                StageHunkRequested="OnStageHunkRequested"

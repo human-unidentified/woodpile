@@ -17,6 +17,9 @@ public static class DisabledActionRules
         : singleFile ? "This file is staged. Unstage it before you discard."
         : "Some files are staged. Unstage them before you discard.";
 
+    public static string? PartialChangeBlockedReason(bool hasDecodingErrors) =>
+        hasDecodingErrors ? "This file is not UTF-8. Stage or discard the whole file." : null;
+
     public const string FixupRootCommitHint = "The first commit has no previous commit to squash into.";
 
     public const string WorktreeTabBusyHint = "An operation is running in this worktree tab";
