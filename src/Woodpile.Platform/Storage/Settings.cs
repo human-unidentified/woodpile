@@ -68,6 +68,22 @@ public sealed class Settings
         public bool HealthSuggestionDismissed { get; set; }
 
         public double HistoryGraphWidth { get; set; }
+
+        public List<string> RecentCommitMessages { get; set; } = [];
+
+        public void RememberCommitMessage(string message)
+        {
+            if (string.IsNullOrWhiteSpace(message))
+            {
+                return;
+            }
+
+            RecentCommitMessages = (RecentCommitMessages ?? [])
+                .Prepend(message)
+                .Distinct(StringComparer.Ordinal)
+                .Take(10)
+                .ToList();
+        }
     }
 
     public sealed class WindowSettings

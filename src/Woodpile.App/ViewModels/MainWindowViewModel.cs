@@ -1164,6 +1164,11 @@ public partial class MainWindowViewModel : ViewModelBase
                 HealthSuggestionDismissed = repository.HealthSuggestionDismissed,
                 HasCustomGraphWidth = repository.HistoryGraphWidth > 0,
             };
+            tab.CommitSucceeded += message =>
+            {
+                GetOrCreateRepositorySettings(GetRepositorySettingsKey(session)).RememberCommitMessage(message);
+                SaveSettings();
+            };
             tab.SetDisplayName(repository.DisplayName);
             tab.SetAutoFetchMinutes(AutoFetchMinutes);
             tab.SearchStatusChanged += text =>
