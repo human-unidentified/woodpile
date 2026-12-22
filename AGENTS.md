@@ -6,7 +6,7 @@
 
 ## Build and verify
 
-- `dotnet build Woodpile.sln` — must be warning-free (`TreatWarningsAsErrors` is on).
+- `dotnet build Woodpile.sln` — must be warning-free (`TreatWarningsAsErrors` is on). Do not hide warnings with `#pragma` or `NoWarn`.
 - `dotnet test Woodpile.sln` — must pass. Run it before you push.
 - `.\build.cmd` — Native AOT publish for `win-x64` into `output\win-x64\` (no trim/AOT warnings). `.\build.cmd win-arm64` needs the C++ ARM64 build tools.
 - `dotnet run --project src/Woodpile.App` — run the app.
@@ -31,12 +31,11 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 - `main` is protected. Never commit to `main` and never push to it. All changes go through a pull request.
 - One task = one branch = one pull request. Start from a fresh `main`:
   `git switch main && git pull --ff-only && git switch -c <type>/<short-name>`.
-- Agent worktrees belong under the repository root at `.worktree/<branch-name>`, with `/` in branch names replaced by `-` (for example, `.worktree/fix-example`). Give each task its own branch and worktree; remove the worktree and merged branch after the PR is complete.
+- Your own working copies for development tasks go under the repository root at `.worktree/<branch-name>` (singular, ignored by `.gitignore`), with `/` in branch names replaced by `-` (for example, `.worktree/fix-example`). Give each task its own branch and worktree. Remove the worktree and the merged branch after the PR is complete. This folder is not the `.worktrees` folder that the Woodpile app creates for its users (see "Data and paths").
 - Branch names: `feat/…`, `fix/…`, `refactor/…`, `docs/…`, `ci/…`, `chore/…`. Lower case, words joined with `-`. Example: `fix/progress-sheet-per-tab`.
 - Commit messages: Conventional Commits, English, imperative, max 72 characters, no period. Example: `fix: keep Cancel as default in destructive dialogs`. Put the task ID in the body: `Task: M11-04`.
-- Before you push: `dotnet build Woodpile.sln` (no warnings) and `dotnet test Woodpile.sln` (green).
 - Push the branch and open a pull request: `git push -u origin HEAD`, then `gh pr create --fill`.
-- After the `build-windows` check is green, a pull request is merged with **Rebase and merge** or **Squash and merge**. Merge commits are disabled and `main` requires a linear history. Rebase keeps the branch commits and their descriptions; squash creates one commit from the pull request title.
+- Merge a pull request only when all CI checks are green: `build-windows`, `test-windows` and `build-linux`. If one check is red or still running, do not merge. Merge commits are disabled and `main` requires a linear history, so use **Rebase and merge** or **Squash and merge**. Rebase keeps the branch commits and their descriptions. Squash creates one commit from the pull request title.
 - Choose the merge method by the commits:
   - Use rebase when each commit is a separate change that is useful in the history, for example a feature split into steps.
   - Use squash when the pull request has many small or unimportant commits, for example test cleanup or review fixes.
@@ -68,10 +67,11 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 - Prefer classic, simple solutions over clever abstractions or extra tooling.
 - One public type per file, `sealed` by default, `record` for models. Dependencies via constructor; no DI container. No static mutable state.
 - Comments only where "why" is non-obvious.
-- AOT-safe code only: no reflection, `dynamic`, `Activator.CreateInstance`, `Type.GetType(string)`. JSON via source-generated `JsonSerializerContext`. XAML compiled bindings (`x:DataType` on every View).
+- AOT-safe code only: no reflection, `dynamic`, `Activator.CreateInstance`, `Type.GetType(string)`. JSON via source-generated `JsonSerializerContext`. XAML compiled bindings (`x:DataType` on every View and every `DataTemplate`).
 - Every git call is async and takes a `CancellationToken`. The UI thread never waits for git: no `.Result`, `.Wait()`, `Thread.Sleep`.
-- Git is invoked only through `GitRunner` with `ProcessStartInfo.ArgumentList` (never one concatenated string).
+- Git is invoked only through `GitRunner` with `ProcessStartInfo.ArgumentList` (never one concatenated string). File paths go after `--`.
 - No extra NuGet packages without user approval.
+- Before you use a library API (especially Avalonia 12), check it in the current documentation. API names in task plans are only hints.
 - A `CancellationToken` parameter is always the last parameter of a method. Optional parameters go before it.
 - Fill a bound collection in one step. Build a `List<T>` first, then assign a new collection or call a batch add. Do not call `Clear()` and then `Add` in a loop on a collection that the UI shows.
 - A binding through `ActiveTab` must give a safe value when no tab is open. An overlay stays hidden and a command stays disabled.
@@ -127,5 +127,5 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 - Portable mode: a `portable.flag` file next to the exe → everything in a `data` folder next to the exe.
 - Linux: `~/.config/Woodpile`, `~/.local/state/Woodpile/logs`, `~/.cache/Woodpile`.
 - macOS: `~/Library/Application Support/Woodpile`, `~/Library/Logs/Woodpile`, `~/Library/Caches/Woodpile`.
-- Worktrees: path `repo\.worktrees\<branch>` (`/` in branch → `-`), `/.worktrees/` entry in `.git/info/exclude`; labels in `.git/worktrees/<id>/woodpile.json` plus `branch.<name>.description`.
+- Worktrees that the app creates for its users (product feature, not your development worktree): path `repo\.worktrees\<branch>` (`/` in branch → `-`), `/.worktrees/` entry in `.git/info/exclude`. Labels in `.git/worktrees/<id>/woodpile.json` plus `branch.<name>.description`.
 - Reference large repository for measurements: path is provided via the `WOODPILE_TEST_REPO` environment variable.
