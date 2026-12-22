@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Interactivity;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 
 namespace Woodpile.App.Views;
@@ -251,10 +252,12 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var message = string.Empty;
+            StoredMessage message;
+            string? historyBlock;
             try
             {
-                message = await tab.Session.ReadBodyAsync(commit.Sha);
+                message = await tab.ReadStoredMessageAsync(commit.Sha);
+                historyBlock = await tab.ReadHistoryEditBlockAsync(commit.Sha, "reword");
             }
             catch (GitException exception)
             {
@@ -264,12 +267,13 @@ public sealed partial class MainWindow
 
             var result = await new CommitMessageDialog(
                 "Reword commit",
-                message,
+                message.Text,
                 viewModel.CommitGuideColumn,
                 viewModel.ShowCommitGuide,
                 viewModel.DiffTypefaceValue.FontFamily,
-                viewModel.DiffFontSelection.Size).ShowDialog<string?>(this);
-            if (result is null)
+                viewModel.DiffFontSelection.Size,
+                text => historyBlock ?? CommitMessageRules.BlockedReason(message, text)).ShowDialog<string?>(this);
+            if (result is null || CommitMessageRules.IsUnchanged(message, result))
             {
                 return;
             }
@@ -318,6 +322,12 @@ public sealed partial class MainWindow
                 return;
             }
 
+            if (await tab.ReadHistoryEditBlockAsync(commit.Sha, "fixup") is { } reason)
+            {
+                viewModel.StatusMessage = reason;
+                return;
+            }
+
             var confirm = await new ConfirmDialog(
                 "Fixup with previous",
                 $"Squash commit {commit.ShortSha} '{commit.Subject}' into its previous commit?",
@@ -357,6 +367,12 @@ public sealed partial class MainWindow
         {
             if (await EnsureRewriteReadyAsync(tab, commit) is null)
             {
+                return;
+            }
+
+            if (await tab.ReadHistoryEditBlockAsync(commit.Sha, "drop") is { } reason)
+            {
+                viewModel.StatusMessage = reason;
                 return;
             }
 

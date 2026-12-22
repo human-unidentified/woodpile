@@ -161,9 +161,26 @@ public sealed class MergeOps
         }
 
         var hasMessage = !string.IsNullOrWhiteSpace(message);
+        var keepPrepared = false;
+        if (hasMessage)
+        {
+            var stored = await new StoredMessageReader(_runner)
+                .ReadForNewCommitAsync(repoPath, message!, cancellationToken)
+                .ConfigureAwait(false);
+            if (CommitMessageRules.BlockedReason(stored, message!) is { } reason)
+            {
+                throw new InvalidOperationException(reason);
+            }
+
+            keepPrepared = stored is not null && CommitMessageRules.IsUnchanged(stored, message!);
+            hasMessage = !keepPrepared;
+        }
+
         await _runner.RunAsync(
             repoPath,
-            hasMessage ? ["commit", "-F", "-"] : ["commit", "--no-edit"],
+            hasMessage ? ["-c", "i18n.commitEncoding=UTF-8", "commit", "-F", "-"]
+                : keepPrepared ? ["commit", "--no-edit", "--cleanup=strip"]
+                : ["commit", "--no-edit"],
             new GitOptions
             {
                 AdditionalEnvironment = NoEditorEnvironment,

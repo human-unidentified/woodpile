@@ -108,6 +108,12 @@ public sealed class RewriteOps
             throw new ArgumentException("Commit message is required.", nameof(newMessage));
         }
 
+        var stored = await new StoredMessageReader(_runner).ReadAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
+        if (CommitMessageRules.BlockedReason(stored, newMessage) is { } reason)
+        {
+            throw new InvalidOperationException(reason);
+        }
+
         return await ExecuteRebaseAsync(
             repoPath,
             sha,
@@ -167,6 +173,12 @@ public sealed class RewriteOps
         Action<string>? onOutput,
         CancellationToken cancellationToken)
     {
+        if (await ReadHistoryEditBlockAsync(repoPath, sha, action, cancellationToken).ConfigureAwait(false) is { } reason)
+        {
+            throw new InvalidOperationException(reason);
+        }
+
+        var stored = await new StoredMessageReader(_runner).ReadAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
         var backup = await CreateBackupAsync(repoPath, null, cancellationToken).ConfigureAwait(false);
         var keepBackup = false;
         var rebaseStarted = false;
@@ -176,10 +188,13 @@ public sealed class RewriteOps
             if (action == "reword" && string.Equals(headSha, sha, StringComparison.OrdinalIgnoreCase))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var reuse = CommitMessageRules.IsUnchanged(stored, editorMessage);
                 await _runner.RunAsync(
                     repoPath,
-                    ["commit", "--amend", "--only", "-F", "-"],
-                    new GitOptions { StandardInput = editorMessage },
+                    reuse
+                        ? ["commit", "--amend", "--only", "--no-edit", "--cleanup=verbatim"]
+                        : ["-c", "i18n.commitEncoding=UTF-8", "commit", "--amend", "--only", "-F", "-"],
+                    new GitOptions { StandardInput = reuse ? null : editorMessage },
                     cancellationToken: CancellationToken.None,
                     onOutput: onOutput).ConfigureAwait(false);
                 keepBackup = true;
@@ -266,6 +281,44 @@ public sealed class RewriteOps
             await DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None).ConfigureAwait(false);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Why a history edit of <paramref name="sha"/> would change the bytes of another commit message, or null.
+    /// </summary>
+    /// <param name="action">The rebase action: reword, fixup or drop.</param>
+    public async Task<string?> ReadHistoryEditBlockAsync(
+        string repoPath,
+        string sha,
+        string action,
+        CancellationToken cancellationToken = default)
+    {
+        if (await new StoredMessageReader(_runner).HasOwnEncodingAsync(repoPath, cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        var ranges = new List<string[]> { new[] { $"{sha}..HEAD" } };
+        // A fixup writes the parent again, with the parent's message.
+        if (action == "fixup")
+        {
+            ranges.Add(["-1", $"{sha}^"]);
+        }
+
+        foreach (var range in ranges)
+        {
+            var result = await _runner.RunAsync(
+                repoPath,
+                ["log", "--no-show-signature", "--encoding=UTF-8", "--format=%B", .. range],
+                new GitOptions { BackgroundRead = true },
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (result.StandardOutput.Contains('\uFFFD'))
+            {
+                return CommitMessageRules.HistoryWouldChange;
+            }
+        }
+
+        return null;
     }
 
     private static string? ReadAutostashConflictMessage(GitResult result)
