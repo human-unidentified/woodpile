@@ -46,6 +46,30 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void SaveAndLoad_KeepsTenDistinctRecentCommitMessagesPerRepository()
+    {
+        var store = new SettingsStore(_settingsPath);
+        var settings = new Settings();
+        var repository = new Settings.RepositorySettings();
+        settings.Repositories["first"] = repository;
+        settings.Repositories["second"] = new Settings.RepositorySettings();
+
+        for (var index = 0; index < 11; index++)
+        {
+            repository.RememberCommitMessage($"Subject {index}\n\nBody");
+        }
+
+        repository.RememberCommitMessage("Subject 3\n\nBody");
+        repository.RememberCommitMessage(" ");
+        store.Save(settings);
+        var loaded = store.Load();
+
+        Assert.Equal(new[] { 3, 10, 9, 8, 7, 6, 5, 4, 2, 1 }.Select(index => $"Subject {index}\n\nBody"),
+            loaded.Repositories["first"].RecentCommitMessages);
+        Assert.Empty(loaded.Repositories["second"].RecentCommitMessages);
+    }
+
+    [Fact]
     public void SaveAndLoad_RoundTripsExternalTools()
     {
         var store = new SettingsStore(_settingsPath);

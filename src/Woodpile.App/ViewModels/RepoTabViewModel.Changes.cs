@@ -242,6 +242,8 @@ public partial class RepoTabViewModel
         CanCommit = (StagedChanges.Count > 0 || Amend) && !string.IsNullOrWhiteSpace(CommitMessage);
     }
 
+    internal event Action<string>? CommitSucceeded;
+
     public Task<string?> CommitAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(async token =>
         {
@@ -258,6 +260,7 @@ public partial class RepoTabViewModel
                 SignOff = false;
                 AmendWarning = string.Empty;
                 SelectedChange = null;
+                CommitSucceeded?.Invoke(message);
             });
         }, cancellationToken);
 

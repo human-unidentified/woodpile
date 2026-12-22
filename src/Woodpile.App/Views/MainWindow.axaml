@@ -2075,7 +2075,7 @@
                                                        IsVisible="{Binding ActiveTab.IsIdentityMissing}" />
                                             <Button Grid.Column="1"
                                                     Classes="flat compact"
-                                                    ToolTip.Tip="Options for the next commit. They reset after the commit.">
+                                                    ToolTip.Tip="Set options for the next commit or reuse a recent message.">
                                                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}">
                                                     <TextBlock Text="Options" VerticalAlignment="Center" />
                                                     <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
@@ -2083,7 +2083,7 @@
                                                                          VerticalAlignment="Center" />
                                                 </StackPanel>
                                                 <Button.Flyout>
-                                                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                    <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="OnCommitOptionsOpening">
                                                         <MenuItem Header="Bypass commit hooks"
                                                                   ToggleType="CheckBox"
                                                                   IsChecked="{Binding ActiveTab.BypassHooks, Mode=TwoWay}"
@@ -2092,6 +2092,8 @@
                                                                   ToggleType="CheckBox"
                                                                   IsChecked="{Binding ActiveTab.SignOff, Mode=TwoWay}"
                                                                   ToolTip.Tip="Adds a Signed-off-by line to the message (--signoff)." />
+                                                        <Separator />
+                                                        <MenuItem Header="Recent commit messages" />
                                                     </MenuFlyout>
                                                 </Button.Flyout>
                                             </Button>
