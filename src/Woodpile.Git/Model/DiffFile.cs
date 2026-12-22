@@ -7,4 +7,5 @@ public sealed record DiffFile(
     bool IsNewFile,
     bool IsDeletedFile,
     bool IsRenamed,
-    IReadOnlyList<DiffHunk> Hunks);
+    IReadOnlyList<DiffHunk> Hunks,
+    bool HasDecodingErrors = false);

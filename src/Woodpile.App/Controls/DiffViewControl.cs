@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
@@ -31,6 +32,9 @@ public sealed class DiffViewControl : Decorator
 
     public static readonly StyledProperty<bool> ShowHunkButtonsProperty =
         AvaloniaProperty.Register<DiffViewControl, bool>(nameof(ShowHunkButtons));
+
+    public static readonly StyledProperty<string?> HunkActionsBlockedReasonProperty =
+        AvaloniaProperty.Register<DiffViewControl, string?>(nameof(HunkActionsBlockedReason));
 
     public static readonly StyledProperty<bool> SelectsLinesProperty =
         AvaloniaProperty.Register<DiffViewControl, bool>(nameof(SelectsLines));
@@ -104,6 +108,12 @@ public sealed class DiffViewControl : Decorator
         set => SetValue(ShowHunkButtonsProperty, value);
     }
 
+    public string? HunkActionsBlockedReason
+    {
+        get => GetValue(HunkActionsBlockedReasonProperty);
+        set => SetValue(HunkActionsBlockedReasonProperty, value);
+    }
+
     public bool SelectsLines
     {
         get => GetValue(SelectsLinesProperty);
@@ -138,6 +148,10 @@ public sealed class DiffViewControl : Decorator
         {
             _canvas.ShowHunkButtons = ShowHunkButtons;
         }
+        else if (change.Property == HunkActionsBlockedReasonProperty)
+        {
+            _canvas.HunkActionsBlockedReason = HunkActionsBlockedReason;
+        }
         else if (change.Property == ModeProperty)
         {
             _canvas.Mode = Mode;
@@ -171,6 +185,8 @@ public sealed class DiffViewControl : Decorator
         private IReadOnlyList<SideBySideRow> _rows = [];
         private IReadOnlyList<HunkItem> _hunks = [];
         private bool _showHunkButtons;
+        private string? _hunkActionsBlockedReason;
+        private Rect _blockedToolTipRect;
         private DiffViewMode _mode = DiffViewMode.Inline;
         private ScrollViewer? _scrollViewer;
         private bool? _cachedDarkTheme;
@@ -202,6 +218,21 @@ public sealed class DiffViewControl : Decorator
             PointerMoved += OnPointerMoved;
             PointerReleased += OnPointerReleased;
             PointerCaptureLost += (_, _) => _dragging = false;
+            PointerExited += (_, _) => CloseBlockedToolTip();
+            // The hunk buttons are drawn, not controls, so the tooltip opens at the drawn button by hand.
+            ToolTip.SetServiceEnabled(this, false);
+            ToolTip.SetPlacement(this, PlacementMode.Custom);
+            ToolTip.SetCustomPopupPlacementCallback(this, placement =>
+            {
+                // Avalonia reads this rectangle in window coordinates, not in the coordinates of this control.
+                var origin = TopLevel.GetTopLevel(this) is { } topLevel
+                    ? this.TranslatePoint(_blockedToolTipRect.Position, topLevel)
+                    : null;
+                placement.AnchorRectangle = new Rect(origin ?? _blockedToolTipRect.Position, _blockedToolTipRect.Size);
+                placement.Anchor = PopupAnchor.BottomRight;
+                placement.Gravity = PopupGravity.BottomLeft;
+                placement.Offset = new Point(0, 4);
+            });
             Cursor = new Cursor(StandardCursorType.Ibeam);
             ContextMenu = _contextMenu = BuildContextMenu();
         }
@@ -248,6 +279,16 @@ public sealed class DiffViewControl : Decorator
             set
             {
                 _hunks = value;
+                InvalidateVisual();
+            }
+        }
+
+        public string? HunkActionsBlockedReason
+        {
+            set
+            {
+                _hunkActionsBlockedReason = value;
+                CloseBlockedToolTip();
                 InvalidateVisual();
             }
         }
@@ -344,7 +385,11 @@ public sealed class DiffViewControl : Decorator
         public void Attach(ScrollViewer scrollViewer)
         {
             _scrollViewer = scrollViewer;
-            scrollViewer.ScrollChanged += (_, _) => InvalidateVisual();
+            scrollViewer.ScrollChanged += (_, _) =>
+            {
+                CloseBlockedToolTip();
+                InvalidateVisual();
+            };
         }
 
         protected override Size MeasureOverride(Size availableSize)
@@ -460,6 +505,7 @@ public sealed class DiffViewControl : Decorator
                         var buttonHeight = Math.Max(0, _rowHeight - 2);
                         var discardLabel = CreateText("Discard hunk", foreground);
                         var stageLabel = CreateText(hunk.Label, foreground);
+                        using var dimmed = context.PushOpacity(_hunkActionsBlockedReason is null ? 1 : 0.45);
                         var discardRect = PlaceHunkButton(context, buttonPen, buttonBackground, discardLabel, width - 8, buttonY, buttonHeight);
                         var stageRect = PlaceHunkButton(context, buttonPen, buttonBackground, stageLabel, discardRect.X - 6, buttonY, buttonHeight);
                         headerTextRight = stageRect.X - 8;
@@ -538,6 +584,11 @@ public sealed class DiffViewControl : Decorator
                     }
 
                     e.Handled = true;
+                    if (_hunkActionsBlockedReason is not null)
+                    {
+                        return;
+                    }
+
                     if (target.IsDiscard)
                     {
                         DiscardHunkRequested?.Invoke(this, target.Hunk);
@@ -578,10 +629,44 @@ public sealed class DiffViewControl : Decorator
             NotifySelectionChanged();
         }
 
+        private void UpdateBlockedToolTip(Point point)
+        {
+            if (_hunkActionsBlockedReason is not null && _showHunkButtons && _mode == DiffViewMode.Inline)
+            {
+                foreach (var target in _hunkHitTargets)
+                {
+                    if (!target.Rect.Contains(point))
+                    {
+                        continue;
+                    }
+
+                    if (_blockedToolTipRect != target.Rect)
+                    {
+                        CloseBlockedToolTip();
+                        _blockedToolTipRect = target.Rect;
+                        ToolTip.SetTip(this, _hunkActionsBlockedReason);
+                        ToolTip.SetIsOpen(this, true);
+                    }
+
+                    return;
+                }
+            }
+
+            CloseBlockedToolTip();
+        }
+
+        private void CloseBlockedToolTip()
+        {
+            _blockedToolTipRect = default;
+            ToolTip.SetIsOpen(this, false);
+            ToolTip.SetTip(this, null);
+        }
+
         private void OnPointerMoved(object? sender, PointerEventArgs e)
         {
             if (!_dragging)
             {
+                UpdateBlockedToolTip(e.GetPosition(this));
                 return;
             }
 

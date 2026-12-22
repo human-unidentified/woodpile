@@ -19,6 +19,13 @@ public sealed class DisabledActionRulesTests
     }
 
     [Fact]
+    public void PartialChange_IsBlockedOnlyForAFileWithDecodingErrors()
+    {
+        Assert.Contains("not UTF-8", DisabledActionRules.PartialChangeBlockedReason(true));
+        Assert.Null(DisabledActionRules.PartialChangeBlockedReason(false));
+    }
+
+    [Fact]
     public void DeleteBranch_IsBlockedOnlyForTheCurrentBranch()
     {
         Assert.NotNull(DisabledActionRules.DeleteBranchBlockedReason(true));
