@@ -27,14 +27,18 @@ To keep settings next to the program (portable mode), create an empty file `port
 | **Search** | By message, author, hash and file path (`author:`, `msg:`, `sha:`, `file:`), with a cached path index |
 | **Changes** | Stage and unstage by file, hunk or line; discard; commit and amend; stash; submodule changes; select several files for a combined diff |
 | **Diff** | Inline and side-by-side, virtualized for large files; combined diff for several files |
-| **Branches and remotes** | Create, checkout, rename, delete, merge; fetch, pull, push; tags |
-| **Conflicts** | Banner with `Abort` / `Continue`; per-file `Ours` / `Theirs` / open in editor |
+| **Branches and remotes** | Create, checkout, rename, delete, merge; rebase onto a branch or remote branch; reset to a remote branch (soft, mixed or hard); fetch, pull, push; tags; `Create pull request` link |
+| **Conflicts** | Banner with `Abort` / `Continue` for merge, rebase, cherry-pick and revert; per-file `Ours` / `Theirs` / open in editor |
+| **Commits** | Cherry-pick and revert from the history menu |
+| **Blame** | Author, date and age per group of lines; go to a line, find, blame the previous revision, back and forward |
+| **Files** | `Browse files` window with the file tree of the current branch |
+| **External tools** | External diff tool and merge tool (WinMerge, KDiff3, Beyond Compare and others), set in **Settings → External tools** |
 | **Worktrees** | Create, open in a tab, lock, prune, delete; agent and task labels; activity status |
 | **History editing** | Reword, fixup and drop local commits, with an automatic backup ref and undo |
 | **Interface** | Repository tabs with custom names, three layouts, light and dark theme, accent color, font settings, keyboard shortcuts |
 | **Diagnostics** | Command log table with copy, log files with masked credentials, repository health checks, Git version check, About |
 
-Not there yet: interactive rebase, syntax highlighting in diff, Git LFS UI.
+Not there yet: interactive rebase, clone, init, remote management (add, rename, remove), syntax highlighting in diff, Git LFS UI.
 
 ## Keyboard
 
