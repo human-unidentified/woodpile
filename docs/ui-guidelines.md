@@ -26,7 +26,7 @@ Put one role class on a `TextBlock`. Add a color class when needed. Do not set `
 | `badge` | 10 | Digits in a badge only. |
 | `mono` | 12 | SHA, paths, command output. Use `mono meta` for 11. |
 
-Color classes: `muted`, `accent`, `ok`, `warn`, `danger`, `onAccent`. Add `strong` for the text color with semibold weight.
+Color classes: `muted`, `accent`, `ok`, `warn`, `danger`, `onAccent`. Add `strong` for the text color with semibold weight. History uses `strong` on the text of the HEAD row (the commit that is checked out).
 
 ### Colors
 
