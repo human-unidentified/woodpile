@@ -164,22 +164,20 @@ public sealed partial class MainWindow
         IReadOnlyList<FileChangeItem> items)
     {
         var flyout = new MenuFlyout();
-        void AddAction(string header, Func<Task> action)
+        void AddAction(string header, Func<Task> action, bool isEnabled = true)
         {
-            var menuItem = new MenuItem { Header = header };
+            var menuItem = new MenuItem { Header = header, IsEnabled = isEnabled };
             menuItem.Click += async (_, _) => await RunUiAsync(action, header);
             flyout.Items.Add(menuItem);
         }
 
         AddAction(items.All(item => item.IsStaged) ? "Unstage" : "Stage", () => ToggleStageFilesAsync(tab, items));
-        if (items.All(item => item.Status == '?'))
-        {
-            AddAction($"Delete {items.Count} files\u2026", () => DiscardSelectedChangeAsync(tab, items));
-        }
-        else
-        {
-            AddAction($"Discard {items.Count} files\u2026", () => DiscardSelectedChangeAsync(tab, items));
-        }
+        var discardBlocked = DisabledActionRules.DiscardBlockedReason(items.Any(item => item.IsStaged));
+        var discardHeader = items.All(item => item.Status == '?')
+            ? $"Delete {items.Count} files\u2026"
+            : $"Discard {items.Count} files\u2026";
+        AddAction(discardHeader, () => DiscardSelectedChangeAsync(tab, items), isEnabled: discardBlocked is null);
+        SetDisabledHint(flyout, discardBlocked);
 
         AddAction(
             "Copy paths",
@@ -245,9 +243,9 @@ public sealed partial class MainWindow
         CommitFileItem? commitFile = null)
     {
         var flyout = new MenuFlyout();
-        void AddAction(string header, Func<Task> action)
+        void AddAction(string header, Func<Task> action, bool isEnabled = true)
         {
-            var menuItem = new MenuItem { Header = header };
+            var menuItem = new MenuItem { Header = header, IsEnabled = isEnabled };
             menuItem.Click += async (_, _) => await RunUiAsync(action, header);
             flyout.Items.Add(menuItem);
         }
@@ -271,9 +269,12 @@ public sealed partial class MainWindow
         AddAction("Copy path", () => CopyTextAsync(path));
         if (change is not null)
         {
+            var discardBlocked = DisabledActionRules.DiscardBlockedReason(change.IsStaged);
             AddAction(
                 change.Status == '?' ? "Delete" : "Discard changes...",
-                () => DiscardSelectedChangeAsync(tab, [change]));
+                () => DiscardSelectedChangeAsync(tab, [change]),
+                isEnabled: discardBlocked is null);
+            SetDisabledHint(flyout, discardBlocked);
         }
 
         flyout.ShowAt(anchor, showAtPointer: true);
@@ -537,8 +538,23 @@ public sealed partial class MainWindow
             isEnabled: !branch.IsCurrent,
             foreground: LookupBrush("WpDangerBrush"),
             gesture: new KeyGesture(Key.Delete));
+        SetDisabledHint(flyout, DisabledActionRules.DeleteBranchBlockedReason(branch.IsCurrent));
 
         flyout.ShowAt(anchor, showAtPointer: showAtPointer);
+    }
+
+    private static void SetDisabledHint(MenuFlyout flyout, string? reason) =>
+        SetDisabledHint(flyout.Items[^1] as MenuItem, reason);
+
+    private static void SetDisabledHint(MenuItem? item, string? reason)
+    {
+        if (item is null || reason is null)
+        {
+            return;
+        }
+
+        ToolTip.SetShowOnDisabled(item, true);
+        ToolTip.SetTip(item, reason);
     }
 
     private async void OnHistoryContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -663,14 +679,20 @@ public sealed partial class MainWindow
         AddAction("Reset hard...", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Hard, "Changes are discarded."));
         if (eligibility is { CanRewrite: true })
         {
+            var rewriteBlocked = DisabledActionRules.RewriteBlockedReason(tab.HasOperationBanner);
+            var rewriteAllowed = rewriteBlocked is null;
             var editHistory = AddSubmenu("Edit history");
-            AddChildAction(editHistory, "Reword...", () => RewordCommitAsync(viewModel, tab, commit));
+            AddChildAction(editHistory, "Reword...", () => RewordCommitAsync(viewModel, tab, commit), rewriteAllowed);
             AddChildAction(
                 editHistory,
                 "Fixup into previous",
                 () => FixupCommitAsync(viewModel, tab, commit),
-                isEnabled: !eligibility.IsRoot);
-            AddChildAction(editHistory, "Drop...", () => DropCommitAsync(viewModel, tab, commit));
+                isEnabled: rewriteAllowed && !eligibility.IsRoot);
+            AddChildAction(editHistory, "Drop...", () => DropCommitAsync(viewModel, tab, commit), rewriteAllowed);
+            foreach (var editItem in editHistory.Items.OfType<MenuItem>())
+            {
+                SetDisabledHint(editItem, rewriteBlocked);
+            }
         }
 
         AddAction("Backups...", () => OpenHistoryEditsAsync(viewModel, tab));

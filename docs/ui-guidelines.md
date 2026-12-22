@@ -76,6 +76,14 @@ Do not add a line to hide a new violation. Fix the view.
 - Do not write `(s)`. Use the right plural form.
 - The status bar shows no normal state (`0`, `off`, `idle`). The `warn` color means the user must act.
 
+### Disable, do not refuse
+
+- If the app knows from memory that an action cannot run, turn the menu item or button off. Memory means the view model, the sidebar data or the selected row. Add a tooltip that says why. Use `ToolTip.SetShowOnDisabled` on a menu item.
+- Do not open a message window after the click for such a case.
+- Never add a git call or a network call to open a menu or to an enabled-state binding.
+- A check that needs git or the network can run after the click. Then a message window is fine.
+- Put the rule in a small class in `ViewModels` (for example `DisabledActionRules`) and test it. Keep the old check in the handler as a safety net, but without a window when the item is off.
+
 ### Resizable windows and forms
 
 - A path, command, URL or pattern field fills the row (`EditorWidth.Fill`). A fixed width is only for numbers, hex values and font size.
