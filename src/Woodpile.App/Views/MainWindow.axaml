@@ -1492,7 +1492,7 @@
                                             <Run Text=" " />
                                             <Run Classes="mono" Text="{Binding ActiveTab.OperationTarget}" />
                                             <Run Text=" &#183; " />
-                                            <Run Classes.warn="{Binding !ActiveTab.AllConflictsResolved}"
+                                            <Run Classes.warn="{Binding ActiveTab.HasConflicts}"
                                                  Classes.ok="{Binding ActiveTab.AllConflictsResolved}"
                                                  Text="{Binding ActiveTab.OperationCountText}" />
                                         </TextBlock>
@@ -1518,14 +1518,14 @@
                                                                          VerticalAlignment="Center"
                                                                          IsVisible="{Binding IsResolved}"
                                                                          Foreground="{DynamicResource WpOkBrush}" />
-                                                    <TextBlock Grid.Column="1"
-                                                               Classes="mono"
-                                                               Classes.resolved="{Binding IsResolved}"
-                                                               VerticalAlignment="Center"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               Foreground="{DynamicResource WpTextBrush}">
-                                                        <Run Classes="muted" Text="{Binding Directory}" /><Run Text="{Binding FileName}" />
-                                                    </TextBlock>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Classes="mono muted"
+                                                                   Classes.resolved="{Binding IsResolved}"
+                                                                   Text="{Binding Directory}" />
+                                                        <TextBlock Classes="mono"
+                                                                   Classes.resolved="{Binding IsResolved}"
+                                                                   Text="{Binding FileName}" />
+                                                    </StackPanel>
                                                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource Space4}" IsVisible="{Binding IsOpen}">
                                                         <Button Classes="mini flat" Content="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenInEditorLabel}" Click="OnConflictOpenEditorClick" VerticalAlignment="Center" ToolTip.Tip="Open the conflicted file in the configured editor" />
                                                         <Button Classes="mini flat" Content="Merge tool" Click="OnConflictMergeToolClick" VerticalAlignment="Center" ToolTip.Tip="Resolve the file in the external merge tool from Settings" />

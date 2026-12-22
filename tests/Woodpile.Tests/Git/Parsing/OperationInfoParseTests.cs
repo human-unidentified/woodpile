@@ -26,6 +26,16 @@ public sealed class OperationInfoParseTests
     }
 
     [Theory]
+    [InlineData("Merge branch 'main' of https://example.com/repo.git", true)]
+    [InlineData("Merge branch 'main' of https://example.com/repo.git\n\n# Conflicts:\n", true)]
+    [InlineData("Merge branch 'feature' into main", false)]
+    [InlineData(null, false)]
+    public void IsPullMerge_DetectsTheOfUrlSuffix(string? message, bool expected)
+    {
+        Assert.Equal(expected, OperationInfoReader.IsPullMerge(message));
+    }
+
+    [Theory]
     [InlineData("refs/heads/feature/sync\n", "feature/sync")]
     [InlineData("detached HEAD\n", null)]
     [InlineData("", null)]

@@ -49,10 +49,19 @@ public sealed class OperationBannerFormatterTests
     [InlineData(1, 1, "1 conflict left")]
     [InlineData(3, 3, "3 conflicts left")]
     [InlineData(0, 3, "All conflicts resolved")]
-    [InlineData(0, 0, "All conflicts resolved")]
+    [InlineData(0, 0, "No conflicts")]
     public void CountText_Merge_ShowsConflictsLeft(int remaining, int total, string expected)
     {
         Assert.Equal(expected, OperationBannerFormatter.CountText(RepoState.Merging, null, remaining, total));
+    }
+
+    [Fact]
+    public void SessionKey_CherryPickOfAnotherCommit_StartsANewSession()
+    {
+        var first = OperationBannerFormatter.SessionKey(RepoState.CherryPicking, new OperationInfo("1a2b3c4", null, 0, 0));
+        var second = OperationBannerFormatter.SessionKey(RepoState.CherryPicking, new OperationInfo("5d6e7f8", null, 0, 0));
+
+        Assert.NotEqual(first, second);
     }
 
     [Fact]
