@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
@@ -168,7 +169,8 @@ public sealed partial class MainWindow
             var current = FindSidebarRow(focused);
             if (e.Key == Key.Enter)
             {
-                if (current is null || !current.IsEffectivelyEnabled)
+                // A toggle button changes its state only when it handles the key itself.
+                if (current is null or ToggleButton || !current.IsEffectivelyEnabled)
                 {
                     return;
                 }
