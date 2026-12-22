@@ -105,7 +105,7 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 - If no role fits, add it to `Themes/Styles.axaml` and `docs/ui-guidelines.md` first.
 - Do not hard-code a remote name.
 - Follow the screen rules in `docs/ui-guidelines.md`: contrast, one main button, no raw error text, a name for icon-only buttons.
-- Before you change the look, read `docs/ui-guidelines.md`.
+- Before you change the look, read `docs/ui-guidelines.md`. Before you write or review a view, read `docs/ui-checklist.md`: it lists the UI problems that Woodpile already had.
 - Dialogs use the shared helpers in `DialogBase` (`Form`, `AddRow`, `Option`, `SetContext`) and the text roles `body`, `caption` and `heading`.
 - No error before the first edit of a field. A scroll bar never lies on content: use `WpScrollBarGutter`.
 
