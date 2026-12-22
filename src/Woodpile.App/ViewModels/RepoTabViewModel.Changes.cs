@@ -356,59 +356,14 @@ public partial class RepoTabViewModel
             }
 
             var tracked = items.Where(item => item.Status != '?').Select(item => item.Path).ToList();
-            if (tracked.Count > 0)
-            {
-                await new IndexOps(Session.Runner).RestoreWorktreeAsync(RepoPath, tracked, onOutput, cancellationToken: token);
-                return;
-            }
-
-            await Task.Run(async () =>
-            {
-                foreach (var item in items.Where(item => item.Status == '?'))
-                {
-                    token.ThrowIfCancellationRequested();
-                    var fullPath = ToFullPath(item.Path);
-                    if (item.Path.EndsWith('/') || item.Path.EndsWith('\\'))
-                    {
-                        var files = await Session.ReadUntrackedFilesAsync(item.Path, token);
-                        foreach (var file in files)
-                        {
-                            token.ThrowIfCancellationRequested();
-                            _platformShell.DeleteToRecycleBin(ToFullPath(file));
-                        }
-
-                        DeleteEmptyDirectories(fullPath);
-                    }
-                    else
-                    {
-                        _platformShell.DeleteToRecycleBin(fullPath);
-                    }
-                }
-            }, token);
+            var untracked = items.Where(item => item.Status == '?').Select(item => item.Path).ToList();
+            await Task.Run(() => new DiscardOps(Session, _platformShell).DiscardAsync(tracked, untracked, onOutput, token), token);
         }, cancellationToken);
 
     private string ToFullPath(string relativePath) =>
         Path.Combine(
             RepoPath,
             relativePath.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
-
-    private static void DeleteEmptyDirectories(string path)
-    {
-        if (!Directory.Exists(path))
-        {
-            return;
-        }
-
-        foreach (var directory in Directory.EnumerateDirectories(path))
-        {
-            DeleteEmptyDirectories(directory);
-        }
-
-        if (!Directory.EnumerateFileSystemEntries(path).Any())
-        {
-            Directory.Delete(path, recursive: false);
-        }
-    }
 
     public Task<string?> DiscardAllChangesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).RestoreAllWorktreeAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
