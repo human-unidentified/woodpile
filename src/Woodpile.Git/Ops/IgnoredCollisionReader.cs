@@ -32,7 +32,12 @@ public sealed class IgnoredCollisionReader
         var inHead = await ReadRawDiffAsync(
             repoPath, ["diff-index", "--cached", "--no-renames", "-z", "HEAD", "--"], cancellationToken).ConfigureAwait(false);
         var onDisk = await ReadRawDiffAsync(
-            repoPath, ["diff-files", "--no-renames", "--diff-filter=DT", "-z"], cancellationToken).ConfigureAwait(false);
+            repoPath, ["diff-files", "--no-renames", "-z"], cancellationToken).ConfigureAwait(false);
+        if (await ReadJunctionAboveAsync(repoPath, inCommit.Concat(onDisk).Select(entry => entry.Path), cancellationToken)
+            .ConfigureAwait(false) is { } junction)
+        {
+            return Refuse($"{junction} is a junction to another folder.");
+        }
 
         var submodules = inCommit.Concat(inHead)
             .Where(entry => entry.NewMode == SubmoduleMode)
@@ -44,7 +49,7 @@ public sealed class IgnoredCollisionReader
             candidates[entry.Path] = (true, entry.OldMode == SubmoduleMode);
         }
 
-        foreach (var entry in inHead.Where(entry => entry.Status == 'D').Concat(onDisk))
+        foreach (var entry in inHead.Where(entry => entry.Status == 'D').Concat(onDisk.Where(entry => entry.Status is 'D' or 'T')))
         {
             candidates.TryAdd(entry.Path, (false, entry.OldMode == SubmoduleMode));
         }
@@ -122,6 +127,16 @@ public sealed class IgnoredCollisionReader
             }
         }
 
+        // A rename that changes only the letter case leaves a tracked file at the path of the commit.
+        var sameName = new HashSet<string>(files, StringComparer.OrdinalIgnoreCase);
+        foreach (var added in inCommit.Where(entry => entry.Status == 'A' && sameName.Contains(entry.Path)))
+        {
+            if (ReadDiskPath(repoPath, added.Path, listings) is { } onDiskPath)
+            {
+                files.Remove(onDiskPath);
+            }
+        }
+
         foreach (var parentFile in parentFiles.ToList())
         {
             // A tracked file is safe: git stash keeps it itself.
@@ -169,6 +184,46 @@ public sealed class IgnoredCollisionReader
 
         return entries.FirstOrDefault(item => item.Name == name)
             ?? entries.FirstOrDefault(item => item.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The path with the letter case of the disk, or null when it is not there.</summary>
+    private static string? ReadDiskPath(string repoPath, string path, Dictionary<string, FileSystemInfo[]> listings)
+    {
+        var folder = repoPath;
+        var names = new List<string>();
+        foreach (var segment in path.Split('/'))
+        {
+            if (FindEntry(folder, segment, listings) is not { } entry)
+            {
+                return null;
+            }
+
+            names.Add(entry.Name);
+            folder = entry.FullName;
+        }
+
+        return string.Join('/', names);
+    }
+
+    /// <summary>A junction above a path that the reset or the stash can write. Also above tracked files.</summary>
+    private async Task<string?> ReadJunctionAboveAsync(string repoPath, IEnumerable<string> paths, CancellationToken cancellationToken)
+    {
+        var folders = paths
+            .SelectMany(path => Enumerable.Range(0, path.Length).Where(end => path[end] == '/').Select(end => path[..end]))
+            .Distinct()
+            .Order(StringComparer.Ordinal);
+        foreach (var folder in folders)
+        {
+            // git lists a symlink by its own name, and a junction only by what is inside.
+            if (new DirectoryInfo(Path.Combine(repoPath, folder)).LinkTarget is not null
+                && !(await ListFilesAsync(repoPath, ["--cached", "--others"], folder, cancellationToken).ConfigureAwait(false))
+                    .Contains(folder))
+            {
+                return folder;
+            }
+        }
+
+        return null;
     }
 
     private async Task<bool> IsFileForGitAsync(string repoPath, string path, CancellationToken cancellationToken)
@@ -239,7 +294,8 @@ public sealed class IgnoredCollisionReader
         IEnumerable<string> paths,
         CancellationToken cancellationToken)
     {
-        // Without "--no-index", a file where the index has a folder counts as tracked. No path here is in the index.
+        // Without "--no-index", a file where the index has a folder counts as tracked. With it, a tracked file can be
+        // reported too, so the caller removes the paths that are in the index.
         // check-ignore refuses literal pathspec mode. "./" keeps a leading ":" from being pathspec magic.
         var input = string.Concat(paths.Select(path => (path.StartsWith(':') ? "./" + path : path) + "\0"));
         var arguments = new[] { "check-ignore", "--no-index", "-z", "--stdin" };

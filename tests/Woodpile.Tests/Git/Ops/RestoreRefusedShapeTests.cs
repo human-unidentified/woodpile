@@ -201,6 +201,47 @@ public sealed class RestoreRefusedShapeTests
         Assert.StartsWith("Woodpile: ignored files and staged changes before restoring ", stash);
     }
 
+    [Fact]
+    public async Task UndoBackupAsync_JunctionThatReplacedATrackedFolder_Refuses()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var repo = new TempRepo();
+        using var outside = new TempRepo();
+        var operations = new RewriteOps(repo.Runner);
+        repo.WriteFile("local/a.txt", "old\n");
+        repo.Commit("First");
+        var backup = await operations.CreateBackupAsync(repo.RepoPath);
+        repo.WriteFile("local/a.txt", "newer\n");
+        repo.Commit("Second");
+        var junction = Path.Combine(repo.RepoPath, "local");
+        Directory.Delete(junction, recursive: true);
+        outside.WriteFile("a.txt", "mine\n");
+        using (var process = Process.Start(new ProcessStartInfo("cmd", ["/c", "mklink", "/J", junction, outside.RepoPath])
+        {
+            RedirectStandardOutput = true,
+        })!)
+        {
+            await process.WaitForExitAsync();
+        }
+
+        try
+        {
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: false));
+
+            Assert.StartsWith("local is a junction", exception.Message);
+            Assert.Equal("mine\n", Read(outside, "a.txt"));
+        }
+        finally
+        {
+            Directory.Delete(junction);
+        }
+    }
+
     private static async Task<(string Backup, string Kept, string Named)> CreateShapeAsync(
         TempRepo repo,
         RewriteOps operations,
