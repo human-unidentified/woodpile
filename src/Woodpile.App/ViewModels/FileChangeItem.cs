@@ -6,6 +6,8 @@ public sealed record FileChangeItem(string Path, string? OldPath, char Status, b
         ? $"{OldPath} -> {Path}"
         : Path;
 
+    public string ToolTipText => $"{DisplayPath}\nDouble-click to open in editor";
+
     public string Label => $"{Status}  {DisplayPath}";
 
     public string StatusText => Status.ToString();
