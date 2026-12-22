@@ -1,6 +1,8 @@
 # Woodpile on Linux
 
-Woodpile builds for `linux-x64` from the same code as on Windows. The Linux build is not tested by the author yet. Expect problems, and report them as issues.
+**The Linux build is not tested. Use it at your own risk.**
+
+Woodpile builds for `linux-x64` from the same code as on Windows. Expect problems, and report them as issues.
 
 There are no Linux release archives yet. Get a build from CI, or build it yourself.
 
