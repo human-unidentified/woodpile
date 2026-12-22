@@ -54,7 +54,7 @@ public sealed class OperationInfoGitTests
     {
         using var repo = new TempRepo();
         var tip = MergeSequencerTestHelpers.CreateConflictingCommit(repo, "feature");
-        await Assert.ThrowsAsync<GitException>(() => new MergeOps(repo.Runner).CherryPickAsync(repo.RepoPath, tip));
+        await new MergeOps(repo.Runner).CherryPickAsync(repo.RepoPath, tip);
 
         var status = await new StatusParser(repo.Runner).ReadStatusAsync(repo.RepoPath);
 

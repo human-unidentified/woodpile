@@ -6,14 +6,17 @@ namespace Woodpile.Git.Ops;
 
 internal static class MergeExitCheck
 {
-    // Git exits with 1 both for a merge that stopped on conflicts and for one it refused to start.
-    // Only a repository state of Merging or Rebasing proves that the operation really started.
+    public static readonly RepoState[] MergeOrRebase = [RepoState.Merging, RepoState.Rebasing];
+
+    // Git exits with 1 both for an operation that stopped on conflicts and for one it refused to start.
+    // Only one of the started states (Merging, Rebasing, CherryPicking or Reverting) proves that it really started.
     // Callers pass CancellationToken.None. The check runs after a git write and must not lose its result.
     public static async Task ThrowUnlessStartedAsync(
         GitRunner runner,
         string repoPath,
         IReadOnlyList<string> arguments,
         GitResult result,
+        IReadOnlyCollection<RepoState> startedStates,
         bool allowUnmergedIndex,
         CancellationToken cancellationToken)
     {
@@ -25,7 +28,7 @@ internal static class MergeExitCheck
         if (result.ExitCode == 1)
         {
             var state = await new StatusParser(runner).ReadStateAsync(repoPath, cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (state is RepoState.Merging or RepoState.Rebasing)
+            if (startedStates.Contains(state))
             {
                 return;
             }
