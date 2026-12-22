@@ -39,7 +39,7 @@ public sealed partial class MainWindow
                     e.Handled = true;
                     if (progressTab.Progress.IsRunning)
                     {
-                        progressTab.Progress.Cancel();
+                        await RequestProgressStopAsync(progressTab);
                     }
                     else
                     {

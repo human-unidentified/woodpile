@@ -33,6 +33,26 @@ public sealed class RewriteDropFixupTests
     }
 
     [Fact]
+    public async Task DropAsync_TokenCancelledBeforeStart_LeavesNoBackup()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("Base");
+        repo.WriteFile("file.txt", "two\n");
+        repo.Commit("Change");
+        var target = Head(repo);
+        var operations = new RewriteOps(repo.Runner);
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate(), cancellationToken: cancellation.Token));
+
+        Assert.Empty(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Equal(target, Head(repo));
+    }
+
+    [Fact]
     public async Task FixupAsync_SquashesIntoPreviousKeepingPreviousMessage()
     {
         using var repo = new TempRepo();

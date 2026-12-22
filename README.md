@@ -64,7 +64,7 @@ Not there yet: interactive rebase, clone, init, remote management (add, rename, 
 | `Ctrl+1` / `2` / `3` | Layout: details at the bottom / on the right / off |
 | `Ctrl+B` | Pin or auto-hide the sidebar |
 | `F5` | Refresh |
-| `Esc` | Clear search, close blame or details |
+| `Esc` | Clear search, close blame or details, or ask to stop a running git command |
 
 In the blame view:
 

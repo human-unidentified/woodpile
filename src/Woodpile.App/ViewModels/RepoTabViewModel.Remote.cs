@@ -142,7 +142,7 @@ public partial class RepoTabViewModel
         ExecuteAndRefreshAsync(async token =>
         {
             await new RemoteOps(Session.Runner).PullWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token);
-            await RefreshInfoAsync(token);
+            await RefreshInfoAsync(CancellationToken.None);
         }, cancellationToken);
 
     public Task<string?> PushAsync(PushOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
@@ -155,7 +155,7 @@ public partial class RepoTabViewModel
         ExecuteAndRefreshAsync(async token =>
         {
             await new MergeOps(Session.Runner).MergeAsync(RepoPath, branchName, mode, onOutput, cancellationToken: token);
-            await RefreshInfoAsync(token);
+            await RefreshInfoAsync(CancellationToken.None);
         }, cancellationToken);
 
     public Task<string?> RebaseBranchAsync(string branchName, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>

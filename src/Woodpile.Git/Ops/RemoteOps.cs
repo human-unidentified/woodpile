@@ -113,6 +113,7 @@ public sealed class RemoteOps
         await _runner.RunAsync(
             repoPath,
             ["fetch", "--end-of-options", remote, $"{remoteBranch}:{localBranch}"],
+            new GitOptions { KillOnCancel = true },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
@@ -137,6 +138,7 @@ public sealed class RemoteOps
         await _runner.RunAsync(
             repoPath,
             ["push", "--delete", "--end-of-options", remote, branchName],
+            new GitOptions { KillOnCancel = true },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
@@ -178,6 +180,7 @@ public sealed class RemoteOps
         await _runner.RunAsync(
             repoPath,
             arguments,
+            new GitOptions { KillOnCancel = true },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
@@ -240,7 +243,7 @@ public sealed class RemoteOps
                 cancellationToken: cancellationToken,
                 onOutput: onOutput).ConfigureAwait(false);
 
-            await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: false, cancellationToken).ConfigureAwait(false);
+            await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: false, CancellationToken.None).ConfigureAwait(false);
         }
         catch
         {
@@ -333,6 +336,7 @@ public sealed class RemoteOps
         await _runner.RunAsync(
             repoPath,
             arguments,
+            new GitOptions { KillOnCancel = true },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
@@ -376,9 +380,7 @@ public sealed class RemoteOps
         IReadOnlyDictionary<string, string>? additionalEnvironment = null,
         CancellationToken cancellationToken = default)
     {
-        var options = additionalEnvironment is null
-            ? null
-            : new GitOptions { AdditionalEnvironment = additionalEnvironment };
+        var options = new GitOptions { KillOnCancel = true, AdditionalEnvironment = additionalEnvironment };
         await _runner.RunAsync(
             repoPath,
             ["fetch", "--all", "--prune", "--progress"],
@@ -410,7 +412,7 @@ public sealed class RemoteOps
                 new GitOptions { ThrowOnError = false },
                 cancellationToken: cancellationToken,
                 onOutput: onOutput).ConfigureAwait(false);
-            await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: false, cancellationToken).ConfigureAwait(false);
+            await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, allowUnmergedIndex: false, CancellationToken.None).ConfigureAwait(false);
         }
         catch
         {
