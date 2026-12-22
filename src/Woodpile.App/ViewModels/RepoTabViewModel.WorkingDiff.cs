@@ -8,6 +8,7 @@ namespace Woodpile.App.ViewModels;
 
 public partial class RepoTabViewModel
 {
+    private readonly WorkingDiffSelectionState _workingDiffSelection = new();
     private CancellationTokenSource? _changesDiffCancellation;
 
     [ObservableProperty]
@@ -57,8 +58,7 @@ public partial class RepoTabViewModel
         CancelAndDispose(ref _changesDiffCancellation);
         ChangesDiffLines = null;
         WorkingDiffHunks = [];
-        _workingDiffSelectionMap = [];
-        _selectedWorkingDiffIndexes = [];
+        _workingDiffSelection.Reset(null, []);
         SelectedWorkingDiffLinesCount = 0;
         _workingDiffFile = null;
         IsMultiFileDiff = false;
@@ -233,8 +233,8 @@ public partial class RepoTabViewModel
 
             var flattened = DiffSelectionMap.Flatten(diffFile);
             WorkingDiffHunks = hunkItems;
-            _workingDiffSelectionMap = flattened.Map;
-            _selectedWorkingDiffIndexes = [];
+            _workingDiffSelection.Reset(diffFile, flattened.Map);
+            SelectedWorkingDiffLinesCount = 0;
             ChangesDiffLines = flattened.Lines;
         }
         catch (OperationCanceledException)
@@ -437,26 +437,17 @@ public partial class RepoTabViewModel
 
     public void SetWorkingDiffSelection(IReadOnlyList<int> flatIndexes)
     {
-        _selectedWorkingDiffIndexes = flatIndexes
-            .Where(index => index >= 0 && index < _workingDiffSelectionMap.Count)
-            .Distinct()
-            .OrderBy(index => index)
-            .ToList();
-        var groups = GetSelectedWorkingDiffGroups();
-        SelectedWorkingDiffLinesCount = groups.Sum(group => group.LineIndexes.Count);
+        SelectedWorkingDiffLinesCount = _workingDiffSelection.Select(flatIndexes, _workingDiffFile);
+    }
+
+    public void ClearWorkingDiffSelection()
+    {
+        _workingDiffSelection.ClearSelection();
+        SelectedWorkingDiffLinesCount = 0;
     }
 
     private IReadOnlyList<(int HunkIndex, IReadOnlySet<int> LineIndexes)> GetSelectedWorkingDiffGroups()
-    {
-        if (_workingDiffFile is not { } file
-            || _workingDiffSelectionMap.Count == 0
-            || _selectedWorkingDiffIndexes.Count == 0)
-        {
-            return [];
-        }
-
-        return DiffSelectionMap.ToHunkGroups(_workingDiffSelectionMap, _selectedWorkingDiffIndexes, file);
-    }
+        => _workingDiffSelection.GetGroups(_workingDiffFile);
 
     private void NotifyWorkingDiffChange()
     {
