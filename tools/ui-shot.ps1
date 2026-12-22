@@ -22,6 +22,7 @@ param(
 # start runs a temporary portable copy in -RunDir <folder>, else $env:WOODPILE_UI_SHOT_DIR, else %TEMP%\woodpile-ui-shot (use your own folder per agent; start deletes it only when it is empty or holds an old ui-shot run); click, key, and shot target a running process by -ProcessId.
 # By default they use the top-most window of the process. -Title <text> picks the first window whose title contains the text.
 # -Main picks the main window (title ends with '- Woodpile', else the largest window), even if a tooltip or dialog is on top.
+# hover X Y posts a mouse move (not the real mouse) so a tooltip opens; then run shot without -Main to capture it.
 # resize W H sets the outer window size in screen pixels (DIP x scale, for example x1.5 at 150 %) with SetWindowPos and SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE: no mouse, no focus change.
 # Windows clamps the size to the minimum (WM_GETMINMAXINFO), so 'resize 1 1' gives the minimum size. list prints the window sizes.
 
@@ -136,8 +137,8 @@ if ($Action -eq 'stop') {
     return
 }
 
-if ($Action -notin @('list', 'click', 'key', 'shot', 'resize')) {
-    throw "Unknown action '$Action'. Use start, stop, list, click X Y, key VK, shot Out, or resize W H."
+if ($Action -notin @('list', 'click', 'hover', 'key', 'shot', 'resize')) {
+    throw "Unknown action '$Action'. Use start, stop, list, click X Y, hover X Y, key VK, shot Out, or resize W H."
 }
 if ($ProcessId -le 0) {
     throw 'ProcessId is required: pass -ProcessId <pid> printed by start.'
@@ -270,6 +271,28 @@ switch ($Action) {
         Start-Sleep -Milliseconds 60
         [W2]::PostMessage($h, 0x0202, [IntPtr]0, $l) | Out-Null
         "click $($p.X),$($p.Y) on '$([W2]::Title($h))'"
+    }
+    'hover' {
+        $x = ConvertTo-Integer -Text $Arg1 -Name 'X'
+        $y = ConvertTo-Integer -Text $Arg2 -Name 'Y'
+        $r = Get-WindowRect $h
+        $width = $r.R - $r.L
+        $height = $r.B - $r.T
+        if ($x -lt 0 -or $y -lt 0 -or $x -ge $width -or $y -ge $height) {
+            throw "Hover point ($x,$y) is outside the target window '$([W2]::Title($h))' ($($width)x$($height)). No message was sent."
+        }
+
+        $p = New-Object W2+POINT
+        $p.X = $r.L + $x
+        $p.Y = $r.T + $y
+        [W2]::ScreenToClient($h, [ref]$p) | Out-Null
+        $l = [IntPtr](($p.Y -shl 16) -bor ($p.X -band 0xFFFF))
+        # Two moves, then a wait: the tooltip opens after its show delay. Run shot without -Main to capture the tooltip.
+        [W2]::PostMessage($h, 0x0200, [IntPtr]0, $l) | Out-Null
+        Start-Sleep -Milliseconds 100
+        [W2]::PostMessage($h, 0x0200, [IntPtr]0, $l) | Out-Null
+        Start-Sleep -Milliseconds 1500
+        "hover $($p.X),$($p.Y) on '$([W2]::Title($h))'"
     }
     'key' {
         $keyCode = ConvertTo-Integer -Text $Arg1 -Name 'Key'
