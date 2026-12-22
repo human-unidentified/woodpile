@@ -8,7 +8,7 @@ using Woodpile.Platform.Shell;
 
 namespace Woodpile.App.ViewModels;
 
-public partial class RepoTabViewModel : ViewModelBase, IDisposable
+public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowserHost
 {
     private const int BatchSize = 500;
     private const int EligibilityDebounceMs = 300;
@@ -230,6 +230,12 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
         }
     }
 
+    public event Action? RefsChanged;
+
+    public event Action? Closed;
+
+    public string BrowserReference => _lastStatus?.Branch is { Length: > 0 } branch ? branch : "HEAD";
+
     public void Dispose()
     {
         if (_disposed)
@@ -237,6 +243,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        Closed?.Invoke();
+        Closed = null;
+        RefsChanged = null;
         _disposed = true;
         _activityTimer.Stop();
         _autoFetchTimer.Stop();

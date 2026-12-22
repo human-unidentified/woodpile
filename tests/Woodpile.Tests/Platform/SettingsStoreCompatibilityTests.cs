@@ -45,6 +45,10 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         Assert.True(settings.Commit.ShowColumnGuide);
         Assert.Equal(72, settings.Commit.GuideColumn);
         Assert.False(settings.Commit.PushAfterCommit);
+        Assert.Null(settings.BrowserWindow.X);
+        Assert.Null(settings.BrowserWindow.Width);
+        Assert.False(settings.BrowserWindow.Maximized);
+        Assert.Equal(0, settings.Ui.BrowserTreeWidth);
         if (hasRepositories)
         {
             Assert.Equal("develop", settings.Repositories["/home/user/second"].BaseBranch);
@@ -74,6 +78,27 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
     }
 
     [Fact]
+    public void SaveAfterLoad_BrowserWindowSettings_AreKept()
+    {
+        var path = CopyGolden("v0.1.3");
+        var store = CreateStore(path);
+        var settings = store.Load();
+        settings.BrowserWindow.X = 120;
+        settings.BrowserWindow.Width = 900.5;
+        settings.BrowserWindow.Maximized = true;
+        settings.Ui.BrowserTreeWidth = 310;
+
+        store.Save(settings);
+        var reloaded = CreateStore(path).Load();
+
+        Assert.Equal(120, reloaded.BrowserWindow.X);
+        Assert.Equal(900.5, reloaded.BrowserWindow.Width);
+        Assert.True(reloaded.BrowserWindow.Maximized);
+        Assert.Equal(310, reloaded.Ui.BrowserTreeWidth);
+        Assert.Equal(40, reloaded.Window.X);
+    }
+
+    [Fact]
     public void Load_SectionsSetToNull_UsesDefaults()
     {
         var path = WriteSettings("""
@@ -82,6 +107,7 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
               "recentRepositories": null,
               "general": null,
               "window": null,
+              "browserWindow": null,
               "layout": null,
               "sidebar": null,
               "ui": null,
@@ -98,6 +124,7 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         Assert.Empty(settings.OpenRepositories);
         Assert.Empty(settings.RecentRepositories);
         Assert.Equal("code", settings.General.EditorCommand);
+        Assert.Null(settings.BrowserWindow.Height);
         Assert.Equal("System", settings.Ui.Theme);
         Assert.Equal("Inline", settings.Ui.DiffViewMode);
         Assert.Equal("Bottom", settings.Layout.Mode);

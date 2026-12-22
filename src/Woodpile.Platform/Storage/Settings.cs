@@ -18,6 +18,8 @@ public sealed class Settings
 
     public WindowSettings Window { get; set; } = new();
 
+    public WindowSettings BrowserWindow { get; set; } = new();
+
     public LayoutSettings Layout { get; set; } = new();
 
     public SidebarSettings Sidebar { get; set; } = new();
@@ -196,6 +198,8 @@ public sealed class Settings
         public string DiffViewMode { get; set; } = "Inline";
 
         public bool ShowFullOutput { get; set; }
+
+        public double BrowserTreeWidth { get; set; }
     }
 
     public sealed class FetchSettings

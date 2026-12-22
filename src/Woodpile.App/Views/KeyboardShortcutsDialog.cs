@@ -23,6 +23,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
             ($"{modifier}+Tab", "Next tab"),
             ($"{modifier}+Shift+Tab", "Previous tab"),
             ($"{modifier}+Shift+B", "Switch branch or create a branch"),
+            ($"{modifier}+Shift+E", "Browse files of the repository in a new window"),
         };
         var history = new (string Shortcut, string Action)[]
         {
@@ -48,6 +49,15 @@ public sealed class KeyboardShortcutsDialog : DialogBase
             ("Esc", "Clear search, close blame or details, or dismiss overlay"),
         };
 
+        var browser = new (string Shortcut, string Action)[]
+        {
+            ("Up / Down", "Move through the file tree"),
+            ("Right / Left", "Expand or collapse a folder; go to the first child or the parent"),
+            ("Enter", "Expand or collapse the selected folder"),
+            ("F5", "Read the files again"),
+            ($"{modifier}+W", "Close the window"),
+        };
+
         var left = new StackPanel
         {
             Spacing = UiTokens.Space(16),
@@ -64,6 +74,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
             {
                 CreateGroup("History", history),
                 CreateGroup("View", view),
+                CreateGroup("Browse files window", browser),
             },
         };
         var columns = new Grid { ColumnSpacing = UiTokens.Space(24), RowSpacing = UiTokens.Space(16) };
