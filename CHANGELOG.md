@@ -24,6 +24,7 @@
 - `Merge into current…` in History merges the commit whose menu you opened into the current branch.
 - Reuse one of the ten most recent commit messages saved for each repository from the commit Options menu.
 - Diff views let you select lines with a click, `Shift`+click, `Ctrl`+click, a drag or the keyboard, and copy them with `Ctrl+C`. On the Changes screen, selected `+` and `-` lines can be staged, unstaged or discarded; the old `Hunks | Lines` switch and line list are gone.
+- Diff views in History, file history and the diff preview window select text by character with a drag, a double click (word), a triple click (line) or `Shift`+click. `Ctrl+C` or the `Copy` menu item copies the code without line numbers and `+`/`-` signs. `Ctrl+A` selects all and `Esc` clears. In side by side mode a selection covers one side. The Changes screen keeps line selection.
 - The commit subject and description in the details pane can be selected and copied with `Ctrl+C` or the context menu.
 - When a merge stops on conflicts or after a squash merge, the commit message box shows the message that git prepared (`MERGE_MSG` or `SQUASH_MSG`) if the box is empty. `Continue` commits a merge with the text of the box, so you can edit the message first.
 - The `Confirm Merge` window shows which branch merges into the current branch. The option `Create a new commit even if fast-forward is possible` (`--no-ff`) is off by default. A second option squashes the changes (`--squash`): git stages them and you write the commit message.

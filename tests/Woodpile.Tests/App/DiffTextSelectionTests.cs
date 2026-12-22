@@ -1,0 +1,113 @@
+using Woodpile.App.Controls;
+
+namespace Woodpile.Tests.App;
+
+public sealed class DiffTextSelectionTests
+{
+    private static readonly string[] Rows = ["alpha beta", "", "gamma", "delta"];
+
+    private static string? TextAt(int row) => Rows[row];
+
+    [Theory]
+    [InlineData(104.0, 104.0, 8.0, 10, 0)]
+    [InlineData(107.0, 104.0, 8.0, 10, 0)]
+    [InlineData(109.0, 104.0, 8.0, 10, 1)]
+    [InlineData(200.0, 104.0, 8.0, 10, 10)]
+    [InlineData(50.0, 104.0, 8.0, 10, 0)]
+    public void ColumnAt_roundsToTheNearestCharacterEdge(double x, double left, double width, int length, int expected)
+    {
+        Assert.Equal(expected, DiffTextSelection.ColumnAt(x, left, width, length));
+    }
+
+    [Fact]
+    public void CharAt_returnsTheCharacterUnderThePointer()
+    {
+        Assert.Equal(1, DiffTextSelection.CharAt(115.0, 104.0, 8.0, 10));
+        Assert.Equal(9, DiffTextSelection.CharAt(500.0, 104.0, 8.0, 10));
+        Assert.Equal(0, DiffTextSelection.CharAt(110.0, 104.0, 8.0, 0));
+    }
+
+    [Theory]
+    [InlineData("foo_bar = 1;", 2, 0, 7)]
+    [InlineData("foo_bar = 1;", 7, 7, 8)]
+    [InlineData("foo_bar = 1;", 8, 8, 9)]
+    [InlineData("a  b", 1, 1, 3)]
+    [InlineData("", 0, 0, 0)]
+    public void WordRange_selectsOneRunOfTheSameKind(string text, int index, int start, int end)
+    {
+        Assert.Equal((start, end), DiffTextSelection.WordRange(text, index));
+    }
+
+    [Fact]
+    public void BuildText_cutsFirstAndLastRowAndKeepsMiddleRows()
+    {
+        var selection = new DiffTextSelection();
+        selection.Begin(0, new DiffTextPosition(0, 6));
+        selection.Extend(new DiffTextPosition(3, 2));
+
+        Assert.Equal("beta\n\ngamma\nde", selection.BuildText(Rows.Length, TextAt));
+    }
+
+    [Fact]
+    public void BuildText_worksWhenTheDragGoesUpwards()
+    {
+        var selection = new DiffTextSelection();
+        selection.Begin(0, new DiffTextPosition(2, 3));
+        selection.Extend(new DiffTextPosition(0, 6));
+
+        Assert.Equal("beta\n\ngam", selection.BuildText(Rows.Length, TextAt));
+    }
+
+    [Fact]
+    public void BuildText_isEmptyWhenAnchorEqualsCaret()
+    {
+        var selection = new DiffTextSelection();
+        selection.Begin(0, new DiffTextPosition(1, 0));
+
+        Assert.True(selection.IsEmpty);
+        Assert.Equal(string.Empty, selection.BuildText(Rows.Length, TextAt));
+    }
+
+    [Fact]
+    public void BuildText_skipsRowsWithoutTextOnTheSelectedSide()
+    {
+        string?[] sideRows = ["one", null, "three"];
+        var selection = new DiffTextSelection();
+        selection.SelectAll(1, sideRows.Length);
+
+        Assert.Equal("one\nthree", selection.BuildText(sideRows.Length, row => sideRows[row]));
+    }
+
+    [Fact]
+    public void SelectAll_coversEveryRow()
+    {
+        var selection = new DiffTextSelection();
+        selection.SelectAll(0, Rows.Length);
+
+        Assert.Equal("alpha beta\n\ngamma\ndelta", selection.BuildText(Rows.Length, TextAt));
+    }
+
+    [Fact]
+    public void Clear_removesTheSelection()
+    {
+        var selection = new DiffTextSelection();
+        selection.SelectAll(0, Rows.Length);
+        selection.Clear();
+
+        Assert.True(selection.IsEmpty);
+        Assert.Null(selection.RowRange(0, 5));
+    }
+
+    [Fact]
+    public void RowRange_clampsColumnsToTheRowLength()
+    {
+        var selection = new DiffTextSelection();
+        selection.Set(0, new DiffTextPosition(0, 3), new DiffTextPosition(1, 99));
+
+        Assert.Equal((3, 10), selection.RowRange(0, 10));
+        Assert.Equal((0, 4), selection.RowRange(1, 4));
+        Assert.Null(selection.RowRange(2, 4));
+        Assert.True(selection.ContinuesAfter(0));
+        Assert.False(selection.ContinuesAfter(1));
+    }
+}
