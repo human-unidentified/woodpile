@@ -89,15 +89,10 @@ public sealed partial class MainWindow
     private async Task CreatePullRequestAsync(
         MainWindowViewModel viewModel,
         RepoTabViewModel tab,
-        BranchItem branch,
+        string remote,
+        string sourceBranch,
         IReadOnlyList<RefInfo> refs)
     {
-        if (!TrySplitUpstream(branch.Upstream ?? string.Empty, out var remote, out _))
-        {
-            await new ErrorDialog("Create pull request", "Branch has no upstream remote.").ShowDialog(this);
-            return;
-        }
-
         try
         {
             var remoteUrl = await new RemoteOps(tab.Session.Runner).ReadRemoteUrlAsync(tab.RepoPath, remote);
@@ -109,7 +104,15 @@ public sealed partial class MainWindow
             }
 
             var baseBranch = ResolveBaseBranchName(viewModel, tab, refs);
-            var url = RemoteOps.ToPullRequestUrl(webUrl, branch.Name, baseBranch);
+            if (string.Equals(sourceBranch, baseBranch, StringComparison.Ordinal))
+            {
+                await new ErrorDialog(
+                    "Create pull request",
+                    $"\"{sourceBranch}\" is the base branch. Choose another branch for the pull request.").ShowDialog(this);
+                return;
+            }
+
+            var url = RemoteOps.ToPullRequestUrl(webUrl, sourceBranch, baseBranch);
             await RunShellActionAsync("Create pull request", () => _platformShell.OpenUrl(url));
         }
         catch (GitException exception)

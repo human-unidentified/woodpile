@@ -501,8 +501,8 @@ public sealed partial class MainWindow
 
         AddAction(
             "Create pull request...",
-            () => CreatePullRequestAsync(viewModel, tab, branch, refs),
-            isEnabled: hasUpstream);
+            () => CreatePullRequestAsync(viewModel, tab, remote, branch.Name, refs),
+            isEnabled: hasRemoteParts);
         AddAction("Copy branch name", () => CopyTextAsync(branch.Name));
         flyout.Items.Add(new Separator());
 
@@ -636,9 +636,10 @@ public sealed partial class MainWindow
 
             await RunProgressCommandAsync(tab, "Revert", (_, token) => tab.RevertAsync(commit.Sha, null, token));
         });
-        AddAction("Reset soft", () => ConfirmAndResetAsync(tab, commit, ResetMode.Soft, "Changes stay staged."));
-        AddAction("Reset mixed", () => ConfirmAndResetAsync(tab, commit, ResetMode.Mixed, "Changes stay in the working tree."));
-        AddAction("Reset hard...", () => ConfirmAndResetAsync(tab, commit, ResetMode.Hard, "Changes are discarded."));
+        var commitLabel = $"{commit.ShortSha} ({commit.Subject})";
+        AddAction("Reset soft", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Soft, "Changes stay staged."));
+        AddAction("Reset mixed", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Mixed, "Changes stay in the working tree."));
+        AddAction("Reset hard...", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Hard, "Changes are discarded."));
         if (eligibility is { CanRewrite: true })
         {
             var editHistory = AddSubmenu("Edit history");
@@ -657,7 +658,9 @@ public sealed partial class MainWindow
 
     private async Task ConfirmAndResetAsync(
         RepoTabViewModel tab,
-        HistoryRow commit,
+        string targetRev,
+        string shortName,
+        string displayName,
         ResetMode mode,
         string detail)
     {
@@ -681,7 +684,7 @@ public sealed partial class MainWindow
         string detailText;
         if (mode == ResetMode.Hard)
         {
-            question = $"Reset current branch and discard changes to {commit.ShortSha}?";
+            question = $"Reset current branch and discard changes to {shortName}?";
             try
             {
                 var status = await tab.Session.ReadStatusAsync();
@@ -701,7 +704,7 @@ public sealed partial class MainWindow
         }
         else
         {
-            question = $"Move {tab.BranchName} to {commit.ShortSha} ({commit.Subject})?";
+            question = $"Move {tab.BranchName} to {displayName}?";
             detailText = $"{detail} A backup ref is created first.";
         }
 
@@ -725,6 +728,6 @@ public sealed partial class MainWindow
         await RunProgressCommandAsync(
             tab,
             label,
-            (output, token) => tab.ResetAsync(commit.Sha, mode, output, token));
+            (output, token) => tab.ResetAsync(targetRev, mode, output, token));
     }
 }

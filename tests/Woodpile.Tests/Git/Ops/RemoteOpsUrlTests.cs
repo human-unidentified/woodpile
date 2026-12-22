@@ -45,4 +45,22 @@ public sealed class RemoteOpsUrlTests
     {
         Assert.Null(RemoteOps.ToWebUrl(input));
     }
+
+    [Theory]
+    [InlineData("git@github.com:team/repo.git", "https://github.com/team/repo/compare/main...feature%2Fx?expand=1")]
+    [InlineData("https://user@github.com/team/repo.git", "https://github.com/team/repo/compare/main...feature%2Fx?expand=1")]
+    [InlineData("ssh://git@github.com:22/team/repo.git", "https://github.com/team/repo/compare/main...feature%2Fx?expand=1")]
+    [InlineData("https://dev.azure.com/org/project/_git/repo", "https://dev.azure.com/org/project/_git/repo/pullrequestcreate?sourceRef=feature%2Fx&targetRef=main")]
+    [InlineData("git@ssh.dev.azure.com:v3/org/project/repo", "https://dev.azure.com/org/project/_git/repo/pullrequestcreate?sourceRef=feature%2Fx&targetRef=main")]
+    [InlineData("https://tfs.example.com/tfs/DefaultCollection/Project/_git/repo", "https://tfs.example.com/tfs/DefaultCollection/Project/_git/repo/pullrequestcreate?sourceRef=feature%2Fx&targetRef=main")]
+    [InlineData("https://user@tfs.example.com:8443/tfs/Coll/Project%20One/_git/repo", "https://tfs.example.com:8443/tfs/Coll/Project%20One/_git/repo/pullrequestcreate?sourceRef=feature%2Fx&targetRef=main")]
+    [InlineData("ssh://tfs.example.com:22/tfs/Coll/Project/_git/repo", "https://tfs.example.com/tfs/Coll/Project/_git/repo/pullrequestcreate?sourceRef=feature%2Fx&targetRef=main")]
+    [InlineData("ssh://user@tfs.example.com:22/tfs/Coll/Project/_git/repo", "https://tfs.example.com/tfs/Coll/Project/_git/repo/pullrequestcreate?sourceRef=feature%2Fx&targetRef=main")]
+    public void PullRequestUrl_FromRemoteUrl_WorksForGitHubAndAzureDevOps(string remoteUrl, string expected)
+    {
+        var webUrl = RemoteOps.ToWebUrl(remoteUrl);
+
+        Assert.NotNull(webUrl);
+        Assert.Equal(expected, RemoteOps.ToPullRequestUrl(webUrl, "feature/x", "main"));
+    }
 }
