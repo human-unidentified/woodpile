@@ -25,7 +25,9 @@ public static class OperationBannerFormatter
 
     public static string CountText(RepoState state, OperationInfo? info, int remaining, int total)
     {
-        var conflicts = remaining == 0
+        var conflicts = total == 0 && remaining == 0
+            ? "No conflicts"
+            : remaining == 0
             ? "All conflicts resolved"
             : remaining == total || total < remaining
                 ? $"{remaining} {Plural(remaining)} left"
@@ -34,6 +36,8 @@ public static class OperationBannerFormatter
             ? $"step {info.Step} of {info.TotalSteps} \u00B7 {conflicts}"
             : conflicts;
     }
+
+    public static string SessionKey(RepoState state, OperationInfo? info) => $"{state}:{info?.Source}:{info?.Step}";
 
     public static string ContinueTooltip(string operationName, int remaining) =>
         remaining > 0
