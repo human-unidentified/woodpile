@@ -21,7 +21,7 @@ public sealed partial class MainWindow
         await RunUiAsync(async () =>
         {
             var backups = await tab.GetRewriteBackupsAsync();
-            var action = await new RewriteBackupsDialog(backups).ShowDialog<RewriteBackupAction?>(this);
+            var action = await new RewriteBackupsDialog(backups, tab.LocalBranchNames.ToList()).ShowDialog<RewriteBackupAction?>(this);
             if (action is null)
             {
                 return;
@@ -30,7 +30,7 @@ public sealed partial class MainWindow
             if (action.Kind == RewriteBackupActionKind.DeleteOld)
             {
                 var items = action.Backups
-                    .Select(backup => $"{backup.Branch}  {backup.ShortSha}  {backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm}")
+                    .Select(backup => $"{(backup.Kind == BackupKind.Head ? backup.Branch : $"{RewriteBackupsDialog.KindText(backup)}: {backup.Branch}")}  {backup.ShortSha}  {backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm}")
                     .ToList();
                 var confirmDeleteOld = await new ConfirmDialog(
                     "Delete old backups",
@@ -51,7 +51,20 @@ public sealed partial class MainWindow
             }
 
             var selected = action.Backups[0];
-            if (action.Kind == RewriteBackupActionKind.Restore)
+            if (action.Kind == RewriteBackupActionKind.Restore && selected.Kind != BackupKind.Head)
+            {
+                // Creating a branch or a stash entry loses nothing, so no dialog asks first.
+                var isBranch = selected.Kind == BackupKind.Branch;
+                var error = await RunProgressCommandAsync(tab, isBranch ? "Restore branch" : "Restore stash", (output, token) =>
+                    tab.RestoreRefBackupAsync(selected.RefName, output, token));
+                if (error is null)
+                {
+                    viewModel.StatusMessage = isBranch
+                        ? $"Restored branch {selected.Branch}."
+                        : $"Restored the stash \"{selected.Branch}\".";
+                }
+            }
+            else if (action.Kind == RewriteBackupActionKind.Restore)
             {
                 var dialog = new ConfirmDialog(
                     "Restore backup",
@@ -73,7 +86,7 @@ public sealed partial class MainWindow
             {
                 var confirm = await new ConfirmDialog(
                     "Delete backup",
-                    $"Delete history backup {selected.ShortSha} ({selected.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
+                    $"Delete backup {selected.ShortSha} ({selected.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
                     null,
                     "Delete",
                     dangerous: true).ShowDialog<bool>(this);

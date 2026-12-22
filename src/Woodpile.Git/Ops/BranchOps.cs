@@ -1,3 +1,4 @@
+using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Ops;
@@ -197,10 +198,41 @@ public sealed class BranchOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
-        await _runner.RunAsync(
+        var backup = force
+            ? await BackUpBranchAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false)
+            : null;
+        try
+        {
+            await _runner.RunAsync(
+                repoPath,
+                ["branch", force ? "-D" : "-d", branchName],
+                cancellationToken: backup is null ? cancellationToken : CancellationToken.None,
+                onOutput: onOutput).ConfigureAwait(false);
+        }
+        catch (GitException) when (backup is not null)
+        {
+            await new RewriteOps(_runner)
+                .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
+                .ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private async Task<RewriteBackup?> BackUpBranchAsync(
+        string repoPath,
+        string branchName,
+        CancellationToken cancellationToken)
+    {
+        var tip = await _runner.RunAsync(
             repoPath,
-            ["branch", force ? "-D" : "-d", branchName],
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
+            ["rev-parse", "--verify", "--quiet", $"refs/heads/{branchName}^{{commit}}"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        // Without a commit there is nothing to keep, and git reports the problem itself.
+        return tip.ExitCode == 0
+            ? await new RewriteOps(_runner)
+                .CreateRefBackupAsync(repoPath, BackupKind.Branch, tip.StandardOutput.Trim(), branchName, cancellationToken)
+                .ConfigureAwait(false)
+            : null;
     }
 }

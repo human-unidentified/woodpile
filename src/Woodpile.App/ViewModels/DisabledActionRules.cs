@@ -1,9 +1,16 @@
+using Woodpile.Git.Model;
+
 namespace Woodpile.App.ViewModels;
 
 public static class DisabledActionRules
 {
     public static string? DeleteBranchBlockedReason(bool isCurrentBranch) =>
         isCurrentBranch ? "Cannot delete the current branch. Switch to another branch first." : null;
+
+    public static string? RestoreBackupBlockedReason(RewriteBackup backup, IEnumerable<string> localBranches) =>
+        backup.Kind == BackupKind.Branch && localBranches.Contains(backup.Branch, StringComparer.Ordinal)
+            ? $"A branch named {backup.Branch} already exists"
+            : null;
 
     public static string? DiscardBlockedReason(bool anyFileStaged, bool singleFile = false) =>
         !anyFileStaged ? null

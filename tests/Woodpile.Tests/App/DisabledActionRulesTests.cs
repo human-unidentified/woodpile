@@ -1,9 +1,23 @@
 using Woodpile.App.ViewModels;
+using Woodpile.Git.Model;
 
 namespace Woodpile.Tests.App;
 
 public sealed class DisabledActionRulesTests
 {
+    [Theory]
+    [InlineData(BackupKind.Branch, "feature/a", true)]
+    [InlineData(BackupKind.Branch, "gone", false)]
+    [InlineData(BackupKind.Head, "feature/a", false)]
+    public void RestoreBackup_IsBlockedOnlyWhenTheDeletedBranchNameIsTaken(BackupKind kind, string name, bool blocked)
+    {
+        var backup = new RewriteBackup("refs/woodpile/backup/x", "0123456789abcdef", DateTimeOffset.Now, name, "subject", kind);
+
+        var reason = DisabledActionRules.RestoreBackupBlockedReason(backup, ["main", "feature/a"]);
+
+        Assert.Equal(blocked, reason is not null);
+    }
+
     [Fact]
     public void DeleteBranch_IsBlockedOnlyForTheCurrentBranch()
     {
