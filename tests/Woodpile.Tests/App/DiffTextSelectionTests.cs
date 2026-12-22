@@ -79,6 +79,65 @@ public sealed class DiffTextSelectionTests
     }
 
     [Fact]
+    public void Tabs_mapBetweenDisplayColumnsAndSourceIndexes()
+    {
+        const string text = "\tab\tc";
+
+        Assert.Equal("    ab  c", DiffTextSelection.ExpandTabs(text));
+        Assert.Equal(4, DiffTextSelection.DisplayColumn(text, 1));
+        Assert.Equal(8, DiffTextSelection.DisplayColumn(text, 4));
+        Assert.Equal(0, DiffTextSelection.ColumnToIndex(text, 1));
+        Assert.Equal(1, DiffTextSelection.ColumnToIndex(text, 3));
+        Assert.Equal(2, DiffTextSelection.ColumnToIndex(text, 5));
+        Assert.Equal(4, DiffTextSelection.ColumnToIndex(text, 8));
+        Assert.Equal(5, DiffTextSelection.ColumnToIndex(text, 99));
+        Assert.Equal(0, DiffTextSelection.CharIndexAtColumn(text, 3));
+        Assert.Equal(1, DiffTextSelection.CharIndexAtColumn(text, 4));
+        Assert.Equal(3, DiffTextSelection.CharIndexAtColumn(text, 7));
+    }
+
+    [Fact]
+    public void BuildText_keepsRealTabs()
+    {
+        string[] rows = ["\tindent", "a\tb"];
+        var selection = new DiffTextSelection();
+        selection.Set(0, new DiffTextPosition(0, 0), new DiffTextPosition(1, 3));
+
+        Assert.Equal("\tindent\na\tb", selection.BuildText(rows.Length, row => rows[row]));
+    }
+
+    [Fact]
+    public void BuildText_dropsTrailingCarriageReturn()
+    {
+        string[] rows = ["one\r", "two\r"];
+        var selection = new DiffTextSelection();
+        selection.SelectAll(0, rows.Length);
+
+        Assert.Equal("one\ntwo", selection.BuildText(rows.Length, row => rows[row]));
+    }
+
+    [Fact]
+    public void BuildText_doesNotCutASurrogatePair()
+    {
+        string[] rows = ["a\U0001F600b"];
+        var selection = new DiffTextSelection();
+        selection.Set(0, new DiffTextPosition(0, 0), new DiffTextPosition(0, 2));
+
+        Assert.Equal("a", selection.BuildText(rows.Length, row => rows[row]));
+    }
+
+    [Fact]
+    public void Covers_isTrueOnlyInsideTheRowRange()
+    {
+        var selection = new DiffTextSelection();
+        selection.Set(0, new DiffTextPosition(3, 1), new DiffTextPosition(1, 0));
+
+        Assert.False(selection.Covers(0));
+        Assert.True(selection.Covers(2));
+        Assert.False(selection.Covers(4));
+    }
+
+    [Fact]
     public void SelectAll_coversEveryRow()
     {
         var selection = new DiffTextSelection();

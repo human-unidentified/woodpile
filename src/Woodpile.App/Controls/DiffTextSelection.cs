@@ -83,6 +83,9 @@ internal sealed class DiffTextSelection
         return (start, end);
     }
 
+    public bool Covers(int row) =>
+        !IsEmpty && row >= Math.Min(Anchor.Row, Caret.Row) && row <= Math.Max(Anchor.Row, Caret.Row);
+
     public bool ContinuesAfter(int row)
     {
         var lastRow = Math.Max(Anchor.Row, Caret.Row);
@@ -102,16 +105,101 @@ internal sealed class DiffTextSelection
         var parts = new List<string>();
         for (var row = Math.Max(0, firstRow); row <= lastRow; row++)
         {
-            if (textAt(row) is not { } text || RowRange(row, text.Length) is not { } range)
+            if (textAt(row) is not { } text || RowRange(row, ContentLength(text)) is not { } range)
             {
                 continue;
             }
 
-            parts.Add(text[range.Start..range.End]);
+            var start = SnapToPair(text, range.Start);
+            var end = SnapToPair(text, range.End);
+            parts.Add(text[start..end]);
         }
 
         return string.Join('\n', parts);
     }
+
+    public const int TabSize = 4;
+
+    /// <summary>Length without a trailing carriage return.</summary>
+    public static int ContentLength(string text) =>
+        text.Length > 0 && text[^1] == '\r' ? text.Length - 1 : text.Length;
+
+    public static string ExpandTabs(string text)
+    {
+        if (!text.Contains('\t'))
+        {
+            return text;
+        }
+
+        var result = new System.Text.StringBuilder(text.Length + 16);
+        foreach (var c in text)
+        {
+            if (c == '\t')
+            {
+                result.Append(' ', TabSize - (result.Length % TabSize));
+            }
+            else
+            {
+                result.Append(c);
+            }
+        }
+
+        return result.ToString();
+    }
+
+    public static int DisplayColumn(string text, int index)
+    {
+        var column = 0;
+        for (var i = 0; i < index && i < text.Length; i++)
+        {
+            column += CellWidth(text[i], column);
+        }
+
+        return column;
+    }
+
+    /// <summary>The source index at the nearest character edge of a display column.</summary>
+    public static int ColumnToIndex(string text, int displayColumn)
+    {
+        var length = ContentLength(text);
+        var column = 0;
+        for (var i = 0; i < length; i++)
+        {
+            var width = CellWidth(text[i], column);
+            if (displayColumn - column <= width / 2.0)
+            {
+                return SnapToPair(text, i);
+            }
+
+            column += width;
+        }
+
+        return length;
+    }
+
+    /// <summary>The source index of the character that covers a display column.</summary>
+    public static int CharIndexAtColumn(string text, int displayColumn)
+    {
+        var length = ContentLength(text);
+        var column = 0;
+        for (var i = 0; i < length; i++)
+        {
+            column += CellWidth(text[i], column);
+            if (displayColumn < column)
+            {
+                return SnapToPair(text, i);
+            }
+        }
+
+        return Math.Max(length - 1, 0);
+    }
+
+    private static int CellWidth(char c, int column) => c == '\t' ? TabSize - (column % TabSize) : 1;
+
+    private static int SnapToPair(string text, int index) =>
+        index > 0 && index < text.Length && char.IsLowSurrogate(text[index]) && char.IsHighSurrogate(text[index - 1])
+            ? index - 1
+            : index;
 
     public static int ColumnAt(double x, double textLeft, double charWidth, int length)
     {

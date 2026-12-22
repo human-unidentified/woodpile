@@ -164,6 +164,7 @@ public sealed class DiffViewControl : Decorator
         private bool _selectsLines;
         private double? _charWidth;
         private MenuItem? _copyItem;
+        private ContextMenu? _contextMenu;
         private IReadOnlyList<int> _selectedIndexes = [];
         private bool _dragging;
         private IReadOnlyList<DiffLine> _lines = [];
@@ -202,7 +203,7 @@ public sealed class DiffViewControl : Decorator
             PointerReleased += OnPointerReleased;
             PointerCaptureLost += (_, _) => _dragging = false;
             Cursor = new Cursor(StandardCursorType.Ibeam);
-            ContextMenu = BuildContextMenu();
+            ContextMenu = _contextMenu = BuildContextMenu();
         }
 
         public event EventHandler<HunkItem>? StageHunkRequested;
@@ -230,6 +231,7 @@ public sealed class DiffViewControl : Decorator
                 _selection.Clear();
                 NotifySelectionChanged();
                 Cursor = value ? null : new Cursor(StandardCursorType.Ibeam);
+                ContextMenu = value ? null : _contextMenu;
                 InvalidateVisual();
             }
         }
@@ -589,8 +591,13 @@ public sealed class DiffViewControl : Decorator
                 var row = DragTargetIndex(textPoint.Y);
                 if (row >= 0)
                 {
+                    var before = _textSelection.Caret;
                     _textSelection.Extend(PositionAt(row, textPoint.X, _textSelection.Side));
-                    InvalidateVisual();
+                    if (_textSelection.Caret != before)
+                    {
+                        InvalidateVisual();
+                    }
+
                     e.Handled = true;
                 }
 
@@ -788,13 +795,13 @@ public sealed class DiffViewControl : Decorator
             var selectAll = new MenuItem { Header = "Select all", InputGesture = new KeyGesture(Key.A, gesture) };
             selectAll.Click += (_, _) => SelectAll();
             var menu = new ContextMenu { ItemsSource = new[] { _copyItem, selectAll } };
-            menu.Opening += (_, _) => _copyItem.IsEnabled = SelectedText().Length > 0;
+            menu.Opening += (_, _) => _copyItem.IsEnabled = !_textSelection.IsEmpty;
             return menu;
         }
 
         private string SelectedText() => _selectsLines
             ? DiffSelection.BuildCopyText(_lines, _selection.Indexes)
-            : _textSelection.BuildText(RowCount(), row => TextAt(row, _textSelection.Side));
+            : _textSelection.BuildText(RowCount(), row => TextAt(row, _textSelection.Side, forCopy: true));
 
         private void SelectAll()
         {
@@ -849,9 +856,15 @@ public sealed class DiffViewControl : Decorator
             else if (e.ClickCount >= 2)
             {
                 var text = TextAt(row, side) ?? string.Empty;
+                text = text[..DiffTextSelection.ContentLength(text)];
                 if (e.ClickCount == 2)
                 {
-                    var index = DiffTextSelection.CharAt(point.X, TextOrigin(row, side), CharWidth, text.Length);
+                    var column = DiffTextSelection.CharAt(
+                        point.X,
+                        TextOrigin(row, side),
+                        CharWidth,
+                        DiffTextSelection.DisplayColumn(text, text.Length));
+                    var index = DiffTextSelection.CharIndexAtColumn(text, column);
                     var (start, end) = DiffTextSelection.WordRange(text, index);
                     _textSelection.Set(side, new DiffTextPosition(row, start), new DiffTextPosition(row, end));
                 }
@@ -874,9 +887,12 @@ public sealed class DiffViewControl : Decorator
         private DiffTextPosition PositionAt(int row, double x, int side)
         {
             var text = TextAt(row, side) ?? string.Empty;
-            return new DiffTextPosition(
-                row,
-                DiffTextSelection.ColumnAt(x, TextOrigin(row, side), CharWidth, text.Length));
+            var column = DiffTextSelection.ColumnAt(
+                x,
+                TextOrigin(row, side),
+                CharWidth,
+                DiffTextSelection.DisplayColumn(text, text.Length));
+            return new DiffTextPosition(row, DiffTextSelection.ColumnToIndex(text, column));
         }
 
         private bool IsFullWidthRow(int row) =>
@@ -896,7 +912,7 @@ public sealed class DiffViewControl : Decorator
             return side == 1 && !IsFullWidthRow(row) ? Math.Floor(Bounds.Width / 2.0) + left : left;
         }
 
-        private string? TextAt(int row, int side)
+        private string? TextAt(int row, int side, bool forCopy = false)
         {
             DiffLine? line;
             if (_mode == DiffViewMode.SideBySide)
@@ -914,35 +930,42 @@ public sealed class DiffViewControl : Decorator
                 line = row >= 0 && row < _lines.Count ? _lines[row] : null;
             }
 
-            if (line is null || line.Kind == DiffLineKind.Message)
+            if (line is null
+                || line.Kind == DiffLineKind.Message
+                || (forCopy && line.Kind is DiffLineKind.HunkHeader or DiffLineKind.FileHeader))
             {
                 return null;
             }
 
-            return line.Text.Contains('\r') ? line.Text.Replace("\r", string.Empty) : line.Text;
+            return line.Text;
         }
 
         private void DrawTextSelection(DrawingContext context, int row, int side, double textLeft, double y)
         {
-            if (_selectsLines || _textSelection.IsEmpty || (side >= 0 && side != _textSelection.Side))
+            if (_selectsLines
+                || (side >= 0 && side != _textSelection.Side)
+                || !_textSelection.Covers(row))
             {
                 return;
             }
 
-            if (TextAt(row, side < 0 ? 0 : side) is not { } text || _textSelection.RowRange(row, text.Length) is not { } range)
+            if (TextAt(row, side < 0 ? 0 : side) is not { } text
+                || _textSelection.RowRange(row, DiffTextSelection.ContentLength(text)) is not { } range)
             {
                 return;
             }
 
             var charWidth = CharWidth;
+            var startColumn = DiffTextSelection.DisplayColumn(text, range.Start);
+            var endColumn = DiffTextSelection.DisplayColumn(text, range.End);
             var lineBreak = _textSelection.ContinuesAfter(row) ? charWidth : 0;
-            var width = ((range.End - range.Start) * charWidth) + lineBreak;
+            var width = ((endColumn - startColumn) * charWidth) + lineBreak;
             if (width <= 0)
             {
                 return;
             }
 
-            context.DrawRectangle(_selectionBackground, null, new Rect(textLeft + (range.Start * charWidth), y, width, _rowHeight));
+            context.DrawRectangle(_selectionBackground, null, new Rect(textLeft + (startColumn * charWidth), y, width, _rowHeight));
         }
 
         private int RowCount() => _mode == DiffViewMode.SideBySide ? _rows.Count : _lines.Count;
@@ -1226,6 +1249,8 @@ public sealed class DiffViewControl : Decorator
             {
                 text = text.Replace("\r", string.Empty);
             }
+
+            text = DiffTextSelection.ExpandTabs(text);
 
             return new FormattedText(
                 text,
