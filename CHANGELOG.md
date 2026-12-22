@@ -6,6 +6,8 @@
 - Settings has `Cancel` and `OK` buttons. Changes show in the app at once, but the app saves them only when you press `OK`. `Cancel`, `Esc` and the close button undo them. `OK` is off while a field has an error, for example a wrong git path. Before, every change was saved at once and a wrong git path was saved. `Reset` for the interface font and the diff font asks for confirmation first.
 
 ### Fixed
+- Settings keeps the saved git path without an error when the git check takes longer than 10 seconds. Before, a slow check showed an error and turned `OK` off.
+- The app saves repository settings when `settings.json` has `null` for the recent commit messages. Before, it crashed.
 - Settings shows `File not found: <path>` when the git path does not exist. A folder path finds git inside the folder. Before, Settings showed a green check with git from PATH. The app still falls back to git from PATH and writes a warning to the log.
 - Choosing a recent commit message asks `Replace the current message?` when the message box has a different text.
 - `Unstage selected lines` and `Unstage hunk` on a renamed file keep the rename. Before, they moved the file back to the old path in the index.

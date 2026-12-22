@@ -26,6 +26,7 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\HistoryReveal.cs" Link="App\HistoryReveal.cs" />    <Compile Include="..\..\src\Woodpile.App\ViewModels\WorkingDiffSelectionState.cs" Link="App\WorkingDiffSelectionState.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\NameValidationState.cs" Link="App\NameValidationState.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\SettingsSaveGate.cs" Link="App\SettingsSaveGate.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\TimeLimitedCheck.cs" Link="App\TimeLimitedCheck.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\SettingsPreviewSession.cs" Link="App\SettingsPreviewSession.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\CommitMessageReplace.cs" Link="App\CommitMessageReplace.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\IRepoBrowserHost.cs" Link="App\IRepoBrowserHost.cs" />

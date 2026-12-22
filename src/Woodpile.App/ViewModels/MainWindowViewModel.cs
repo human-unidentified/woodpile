@@ -978,11 +978,7 @@ public partial class MainWindowViewModel : ViewModelBase
         repository.BaseBranch = baseBranch;
         repository.PullBehavior = pullBehavior;
         repository.IgnoreDirtySubmodules = ignoreDirtySubmodules;
-        if (isDefault
-            && !repository.HealthSuggestionDismissed
-            && repository.HistoryGraphWidth <= 0
-            && repository.RecentCommitMessages.Count == 0
-            && repository.ExtensionData is not { Count: > 0 })
+        if (repository.IsEmpty)
         {
             _repositorySettings.Remove(existingKey ?? GetRepositorySettingsKey(repoPath));
         }
