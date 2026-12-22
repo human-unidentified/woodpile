@@ -45,6 +45,7 @@
 - Woodpile builds for Linux. Run `build-linux.sh` on Linux to get `output/linux-x64`. The CI build also uploads a `woodpile-linux-x64.tar.gz` artifact. The guide is in `docs/linux/README.md`.
 
 ### Fixed
+- A diff font that cannot be loaded no longer replaces your choice in the settings file. The font picker loads the font list in the background and shows `Loading fonts…` until it is ready.
 - `Create branch...` in History starts the new branch at the commit whose menu you opened.
 - Changing the diff font no longer fails when a system lists a font that cannot be loaded. The font picker skips that font, and the diff uses a working monospace fallback.
 - A commit-graph without changed-path filters now shows `commit-graph: no path filters` in the status bar. `Optimize` writes the filters, and the blame hint `Optimize the repository to speed up blame` shows in such a repository. `Optimize` does not change refs, the index or files.

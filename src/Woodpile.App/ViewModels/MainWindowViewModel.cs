@@ -550,10 +550,10 @@ public partial class MainWindowViewModel : ViewModelBase
                 settings.Ui.UiFontFamily.Trim(),
                 settings.Ui.UiFontSize is >= 8 and <= 32 ? settings.Ui.UiFontSize : 12,
                 FontSelection.ParseWeight(settings.Ui.UiFontWeight)).Normalize();
-            DiffFontSelection = FontSafety.ResolveDiffSelection(new FontSelection(
+            DiffFontSelection = new FontSelection(
                 string.IsNullOrWhiteSpace(settings.Ui.DiffFontFamily) ? FontSafety.DefaultDiffFontFamily : settings.Ui.DiffFontFamily.Trim(),
                 settings.Ui.DiffFontSize is >= 8 and <= 32 ? settings.Ui.DiffFontSize : 13,
-                FontSelection.ParseWeight(settings.Ui.DiffFontWeight)));
+                FontSelection.ParseWeight(settings.Ui.DiffFontWeight)).Normalize();
             DiffTypefaceValue = DiffFontSelection.ToTypeface();
             DiffMode = ParseDiffMode(settings.Ui.DiffViewMode);
             SidebarWidth = settings.Sidebar.Width > 0
@@ -800,7 +800,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Theme = NormalizeTheme(result.Theme);
         Accent = NormalizeAccent(result.Accent);
         UiFontSelection = result.UiFont.Normalize();
-        DiffFontSelection = FontSafety.ResolveDiffSelection(result.DiffFont);
+        DiffFontSelection = result.DiffFont.Normalize();
         DiffTypefaceValue = DiffFontSelection.ToTypeface();
         Layout = NormalizeLayout(result.LayoutMode);
         SidebarMode = NormalizeSidebarMode(result.SidebarMode);
