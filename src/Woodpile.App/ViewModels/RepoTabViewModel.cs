@@ -219,7 +219,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
                 catch (OperationCanceledException)
                 {
                 }
-                catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+                catch (Exception exception) when (RefreshParts.IsReadError(exception))
                 {
                     (Avalonia.Application.Current as App)?.LogCritical("Repository watcher refresh", exception);
                 }
@@ -450,7 +450,18 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         {
             await RunMutatingAsync(async token =>
             {
-                await action(token);
+                try
+                {
+                    await action(token);
+                }
+                catch
+                {
+                    // A command that failed or stopped can still change the repository.
+                    await RefreshAfterCommandAsync();
+                    ReloadHistoryIfOutdated();
+                    throw;
+                }
+
                 await RefreshAfterCommandAsync();
             }, cancellationToken);
             if (_disposed)

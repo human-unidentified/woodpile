@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
@@ -19,6 +20,7 @@ public partial class RepoTabViewModel
 
     private int _runningCommands;
     private bool _historyCheckDeferred;
+    private readonly RefreshRetry _refreshRetry = new();
 
     // Most own commands load the history at their end, so a load in the middle of one is wasted.
     private void ReloadHistoryIfOutdated()
@@ -37,59 +39,94 @@ public partial class RepoTabViewModel
 
     private async Task RefreshForChangeAsync(RepoChangeKind kind)
     {
-        if ((kind & RepoChangeKind.Status) != 0)
+        var (failed, error) = await RefreshParts.RunAsync(kind, async part =>
         {
-            await RefreshStatusAsync();
+            try
+            {
+                await RefreshPartAsync(part, CancellationToken.None);
+            }
+            finally
+            {
+                // Without its status, the tab did not know a new detached HEAD when the refs were read.
+                if (part == RepoChangeKind.Refs
+                    || (part == RepoChangeKind.Status
+                        && (kind & RepoChangeKind.Refs) == 0
+                        && (_refreshRetry.Failed & RepoChangeKind.Status) != 0))
+                {
+                    ReloadHistoryIfOutdated();
+                }
+            }
+        });
+        var (again, report) = _refreshRetry.After(kind, failed);
+        lock (_changeGate)
+        {
+            _pendingChange |= again;
         }
 
-        if ((kind & RepoChangeKind.Worktrees) != 0)
+        if (report && error is not null)
         {
-            await RefreshWorktreesAsync();
-        }
-
-        if ((kind & RepoChangeKind.Refs) != 0)
-        {
-            await RefreshRefsAsync();
-            ReloadHistoryIfOutdated();
-        }
-
-        if ((kind & RepoChangeKind.Submodules) != 0)
-        {
-            await RefreshSubmodulesAsync();
+            RefreshFailed?.Invoke(UiErrors.Failed("Could not refresh all parts of the view. Press F5.", error));
         }
     }
 
+    private Task RefreshPartAsync(RepoChangeKind part, CancellationToken cancellationToken) => part switch
+    {
+        RepoChangeKind.Status => RefreshStatusAsync(cancellationToken),
+        RepoChangeKind.Worktrees => RefreshWorktreesAsync(cancellationToken),
+        RepoChangeKind.Refs => RefreshRefsAsync(cancellationToken),
+        _ => RefreshSubmodulesAsync(cancellationToken),
+    };
+
+    /// <summary>Refreshes every part, then throws the first error.</summary>
     public async Task RefreshInfoAsync(CancellationToken cancellationToken = default)
     {
+        RepoChangeKind failed;
+        Exception? error;
         _bulkInfoRefresh = true;
         try
         {
-            await RefreshStatusAsync(cancellationToken);
-            await RefreshWorktreesAsync(cancellationToken);
-            await RefreshRefsAsync(cancellationToken);
-            await RefreshSubmodulesAsync(cancellationToken);
+            (failed, error) = await RefreshParts.RunAsync(RefreshParts.All, part => RefreshPartAsync(part, cancellationToken));
         }
         finally
         {
             _bulkInfoRefresh = false;
         }
 
+        _refreshRetry.After(RefreshParts.All, failed);
         if (_refsLoaded)
         {
             await RebuildSidebarAsync();
+        }
+
+        if (error is not null)
+        {
+            ExceptionDispatchInfo.Throw(error);
         }
     }
 
     public event Action<string>? RefreshFailed;
 
-    /// <summary>The command before it succeeded, so a failed refresh is not reported as an error of the command.</summary>
+    private string? _unseenRefreshError;
+
+    /// <summary>Keeps the message of a tab that is not active until the user opens the tab.</summary>
+    public void KeepRefreshError(string text) => _unseenRefreshError = text;
+
+    /// <returns>The kept message, or null when all parts work again.</returns>
+    public string? TakeRefreshError()
+    {
+        var text = _refreshRetry.Failed == RepoChangeKind.None ? null : _unseenRefreshError;
+        _unseenRefreshError = null;
+        return text;
+    }
+
+    /// <summary>A failed refresh is not reported as an error of the command.</summary>
     public async Task RefreshAfterCommandAsync()
     {
         try
         {
             await RefreshInfoAsync(CancellationToken.None);
         }
-        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        catch (Exception exception) when (RefreshParts.IsReadError(exception))
         {
             RefreshFailed?.Invoke(UiErrors.Failed("The command finished, but the view could not refresh. Press F5.", exception));
         }
