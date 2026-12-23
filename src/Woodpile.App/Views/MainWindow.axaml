@@ -2249,7 +2249,9 @@
                                                           Content="{Binding ActiveTab.PushAfterCommitText}"
                                                           IsChecked="{Binding PushAfterCommit, Mode=TwoWay}"
                                                           IsVisible="{Binding ActiveTab.HasUpstream}"
-                                                          ToolTip.Tip="Pushes the current branch to its upstream after a successful commit. If the push fails, the commit stays." />
+                                                          IsEnabled="{Binding ActiveTab.CanPushAfterCommit, FallbackValue=False}"
+                                                          ToolTip.ShowOnDisabled="True"
+                                                          ToolTip.Tip="{Binding ActiveTab.PushAfterCommitTip}" />
                                             </WrapPanel>
                                             <StackPanel Grid.Column="1"
                                                         Orientation="Horizontal"

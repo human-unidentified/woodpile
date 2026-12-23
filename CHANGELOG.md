@@ -94,6 +94,7 @@
 - With a remote name that has a slash, for example `team/origin`, `Delete remote branch`, `Push`, `Fast-forward`, `Track remote branch`, `Create pull request` and `Checkout as local branch` use the right remote and branch. Before, Woodpile split the name at the first slash, so a delete could go to another remote.
 - A command that adds or removes no commits in the history, for example `Lock worktree`, a stash or a new branch, no longer reads the whole history again. Only the labels of the rows change. A checkout, a new branch or a worktree action that fails or is cancelled also refreshes the tab, so a change that it made before the error shows.
 - Stage, unstage and discard refresh only the changed files, so the next `Space` in Changes does not wait for the branches, worktrees and submodules. The state of a submodule still updates after you stage it.
+- When the upstream of the current branch does not exist on the remote, for example after a delete, `Push to origin/x` below the commit message and `Pull origin/x` in the branch menu are off, with a tooltip that says why. Before, a commit with the check box on created the deleted branch on the remote again, and the pull always failed.
 
 ## [0.1.4] - 2026-12-22
 
