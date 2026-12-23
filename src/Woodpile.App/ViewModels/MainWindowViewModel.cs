@@ -1155,6 +1155,11 @@ public partial class MainWindowViewModel : ViewModelBase
         tab.Progress.Cancel();
         Tabs.RemoveAt(index);
         tab.Dispose();
+        // The tabs of its worktrees share the index.
+        if (!Tabs.Any(other => PathsEqual(other.Session.CommonDir, tab.Session.CommonDir)))
+        {
+            _pathIndexCoordinator.Release(tab.Session.CommonDir);
+        }
 
         if (wasActive)
         {
