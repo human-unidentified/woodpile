@@ -137,15 +137,7 @@ public sealed class BranchOpsTests
         }
         finally
         {
-            if (Directory.Exists(barePath))
-            {
-                foreach (var file in Directory.EnumerateFiles(barePath, "*", SearchOption.AllDirectories))
-                {
-                    File.SetAttributes(file, FileAttributes.Normal);
-                }
-
-                Directory.Delete(barePath, recursive: true);
-            }
+            TestDirectory.Delete(barePath);
         }
     }
 
@@ -178,15 +170,7 @@ public sealed class BranchOpsTests
         }
         finally
         {
-            if (Directory.Exists(barePath))
-            {
-                foreach (var file in Directory.EnumerateFiles(barePath, "*", SearchOption.AllDirectories))
-                {
-                    File.SetAttributes(file, FileAttributes.Normal);
-                }
-
-                Directory.Delete(barePath, recursive: true);
-            }
+            TestDirectory.Delete(barePath);
         }
     }
 

@@ -1,6 +1,8 @@
 using System.Text;
 using Woodpile.Git.Search;
 
+using Woodpile.Tests.Fixtures;
+
 namespace Woodpile.Tests.Git.Search;
 
 public sealed class PathIndexTests : IDisposable
@@ -82,11 +84,5 @@ public sealed class PathIndexTests : IDisposable
         Assert.EndsWith(Path.Combine("paths.bin"), first);
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_tempDirectory))
-        {
-            Directory.Delete(_tempDirectory, recursive: true);
-        }
-    }
+    public void Dispose() => TestDirectory.Delete(_tempDirectory);
 }

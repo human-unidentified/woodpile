@@ -12,15 +12,7 @@ public sealed class ExternalToolOpsTests : IDisposable
     private readonly FakeLauncher _launcher = new();
     private readonly ExternalToolChoice _tool = new(ExternalToolCatalog.CustomId, "fake-tool", "$LOCAL $REMOTE");
 
-    public void Dispose()
-    {
-        foreach (var file in Directory.EnumerateFiles(_tempParent, "*", SearchOption.AllDirectories))
-        {
-            File.SetAttributes(file, FileAttributes.Normal);
-        }
-
-        Directory.Delete(_tempParent, recursive: true);
-    }
+    public void Dispose() => TestDirectory.Delete(_tempParent);
 
     private ExternalToolOps CreateOps(TempRepo repo) =>
         new(repo.Runner, _launcher, new FakeEnvironment(), new FakeFiles(), _tempParent);

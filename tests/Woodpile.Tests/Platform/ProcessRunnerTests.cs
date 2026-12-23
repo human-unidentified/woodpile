@@ -1,6 +1,8 @@
 using Woodpile.Git.Running;
 using Woodpile.Platform.Processes;
 
+using Woodpile.Tests.Fixtures;
+
 namespace Woodpile.Tests.Platform;
 
 [Trait("Category", "Integration")]
@@ -54,7 +56,7 @@ public sealed class ProcessRunnerTests
         }
         finally
         {
-            Directory.Delete(folder, recursive: true);
+            TestDirectory.Delete(folder);
         }
     }
 

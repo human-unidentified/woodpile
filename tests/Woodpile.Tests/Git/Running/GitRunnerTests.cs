@@ -1,6 +1,8 @@
 using Woodpile.Git.Running;
 using Woodpile.Platform.Logging;
 
+using Woodpile.Tests.Fixtures;
+
 namespace Woodpile.Tests.Git.Running;
 
 [Trait("Category", "Integration")]
@@ -214,18 +216,5 @@ public sealed class GitRunnerTests : IDisposable
             cancellationToken: cancellation.Token));
     }
 
-    public void Dispose()
-    {
-        if (!Directory.Exists(_tempDirectory))
-        {
-            return;
-        }
-
-        foreach (var file in Directory.EnumerateFiles(_tempDirectory, "*", SearchOption.AllDirectories))
-        {
-            File.SetAttributes(file, FileAttributes.Normal);
-        }
-
-        Directory.Delete(_tempDirectory, recursive: true);
-    }
+    public void Dispose() => TestDirectory.Delete(_tempDirectory);
 }

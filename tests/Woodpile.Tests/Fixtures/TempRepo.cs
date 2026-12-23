@@ -55,30 +55,5 @@ public sealed class TempRepo : IDisposable
     public GitResult Run(params string[] arguments) =>
         Runner.RunAsync(RepoPath, arguments).GetAwaiter().GetResult();
 
-    public void Dispose()
-    {
-        if (!Directory.Exists(RepoPath))
-        {
-            return;
-        }
-
-        foreach (var file in Directory.EnumerateFiles(RepoPath, "*", SearchOption.AllDirectories))
-        {
-            File.SetAttributes(file, FileAttributes.Normal);
-        }
-
-        // A watcher or a git process can hold a file for a moment. A leftover temp folder must not fail a test.
-        for (var attempt = 0; attempt < 3; attempt++)
-        {
-            try
-            {
-                Directory.Delete(RepoPath, recursive: true);
-                return;
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                Thread.Sleep(50);
-            }
-        }
-    }
+    public void Dispose() => TestDirectory.Delete(RepoPath);
 }

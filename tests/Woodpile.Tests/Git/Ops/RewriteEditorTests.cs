@@ -2,6 +2,8 @@ using System.Text.Json;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 
+using Woodpile.Tests.Fixtures;
+
 namespace Woodpile.Tests.Git.Ops;
 
 public sealed class RewriteEditorTests : IDisposable
@@ -10,7 +12,7 @@ public sealed class RewriteEditorTests : IDisposable
 
     private readonly string _directory = Directory.CreateTempSubdirectory("woodpile-editor-").FullName;
 
-    public void Dispose() => Directory.Delete(_directory, recursive: true);
+    public void Dispose() => TestDirectory.Delete(_directory);
 
     [Theory]
     [InlineData("reword")]

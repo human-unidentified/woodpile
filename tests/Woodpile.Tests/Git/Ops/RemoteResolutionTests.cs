@@ -100,18 +100,5 @@ public sealed class RemoteResolutionTests
         return path;
     }
 
-    private static void DeleteDirectory(string path)
-    {
-        if (!Directory.Exists(path))
-        {
-            return;
-        }
-
-        foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
-        {
-            File.SetAttributes(file, FileAttributes.Normal);
-        }
-
-        Directory.Delete(path, recursive: true);
-    }
+    private static void DeleteDirectory(string path) => TestDirectory.Delete(path);
 }

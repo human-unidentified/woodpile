@@ -69,11 +69,5 @@ public sealed class PathIndexRebuildTests : IDisposable
         Assert.Contains(secondSha, first.Search("second"));
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_tempDirectory))
-        {
-            Directory.Delete(_tempDirectory, recursive: true);
-        }
-    }
+    public void Dispose() => TestDirectory.Delete(_tempDirectory);
 }

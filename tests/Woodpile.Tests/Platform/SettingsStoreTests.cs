@@ -1,5 +1,7 @@
 using Woodpile.Platform.Storage;
 
+using Woodpile.Tests.Fixtures;
+
 namespace Woodpile.Tests.Platform;
 
 public sealed class SettingsStoreTests : IDisposable
@@ -457,11 +459,5 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(Path.Combine("/Users/test", "Library", "Caches", "Woodpile"), paths.CacheDirectory);
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_tempDirectory))
-        {
-            Directory.Delete(_tempDirectory, recursive: true);
-        }
-    }
+    public void Dispose() => TestDirectory.Delete(_tempDirectory);
 }
