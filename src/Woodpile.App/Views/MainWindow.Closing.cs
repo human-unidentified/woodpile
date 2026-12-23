@@ -12,6 +12,17 @@ public sealed partial class MainWindow
     private int _closeGeneration;
     private int _quietFailures;
 
+    /// <summary>Not null when Woodpile must start again after this window closes.</summary>
+    public StartMode? RestartMode { get; private set; }
+
+    /// <summary>Closes the window as the user does. A cancelled close also cancels the restart.</summary>
+    /// <param name="restartMode">Null for a close with no restart.</param>
+    public void CloseAfterError(StartMode? restartMode)
+    {
+        RestartMode = restartMode;
+        Close();
+    }
+
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
         if (!_closeConfirmed
@@ -38,6 +49,15 @@ public sealed partial class MainWindow
             }
         }
 
+        if (RestartMode is not null
+            && e.CloseReason != WindowCloseReason.OSShutdown
+            && DataContext is MainWindowViewModel { IsAutoFetchRunning: true } fetching)
+        {
+            e.Cancel = true;
+            Dispatcher.UIThread.Post(async () => await RunUiAsync(() => CloseAfterAutoFetchAsync(fetching), "Restart"));
+            return;
+        }
+
         _settingsDialog?.Close();
         _browserWindows?.CloseAll();
         if (DataContext is MainWindowViewModel closingViewModel)
@@ -54,6 +74,13 @@ public sealed partial class MainWindow
         }
     }
 
+    // A close leaves a running auto-fetch alone, but the new process must not meet it.
+    private async Task CloseAfterAutoFetchAsync(MainWindowViewModel viewModel)
+    {
+        await viewModel.StopAutoFetchAsync();
+        Close();
+    }
+
     private async Task CloseWhenIdleAsync(MainWindowViewModel viewModel)
     {
         List<RepoTabViewModel> busy;
@@ -65,6 +92,7 @@ public sealed partial class MainWindow
             busy = viewModel.Tabs.Where(tab => tab.IsBusy).ToList();
             if (busy.Count > 0 && !await ConfirmCloseAsync(busy, wholeWindow: true))
             {
+                RestartMode = null;
                 return;
             }
         }
@@ -75,11 +103,13 @@ public sealed partial class MainWindow
 
         if (busy.Count == 0)
         {
-            if (!await HasNewQuietFailureAsync(failuresAtStart))
+            if (await HasNewQuietFailureAsync(failuresAtStart))
             {
-                Close();
+                RestartMode = null;
+                return;
             }
 
+            Close();
             return;
         }
 
@@ -103,6 +133,7 @@ public sealed partial class MainWindow
         if (await HasNewQuietFailureAsync(failuresAtStart))
         {
             _closeAfterOperations = false;
+            RestartMode = null;
             viewModel.StatusMessage = string.Empty;
             return;
         }
@@ -151,6 +182,7 @@ public sealed partial class MainWindow
             {
                 _closeAfterOperations = false;
                 _closeGeneration++;
+                RestartMode = null;
                 if (DataContext is MainWindowViewModel viewModel)
                 {
                     viewModel.StatusMessage = string.Empty;

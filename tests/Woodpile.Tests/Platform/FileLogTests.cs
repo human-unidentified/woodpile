@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Logging;
 
@@ -135,6 +136,53 @@ public sealed class FileLogTests : IDisposable
         log.Log(entry);
 
         Assert.Same(entry, received);
+    }
+
+    [Fact]
+    public async Task Log_KeepsEveryLineOfTwoWriters()
+    {
+        const int count = 1000;
+        var now = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+        var first = new FileLog(_tempDirectory, clock: () => now);
+        var second = new FileLog(_tempDirectory, clock: () => now);
+
+        await Task.WhenAll(
+            Task.Run(() => WriteLines(first, "first")),
+            Task.Run(() => WriteLines(second, "second")));
+
+        var lines = File.ReadAllLines(first.CurrentLogPath);
+        Assert.Equal(count, lines.Count(line => line.Contains("| first |", StringComparison.Ordinal)));
+        Assert.Equal(count, lines.Count(line => line.Contains("| second |", StringComparison.Ordinal)));
+
+        static void WriteLines(FileLog log, string tab)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                log.Info(tab, $"line {i}");
+            }
+        }
+    }
+
+    [Fact]
+    public void Log_WaitsOnlyOnceForALockedFile()
+    {
+        var now = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+        var log = new FileLog(_tempDirectory, clock: () => now);
+        log.Info("app", "before");
+        using (new FileStream(log.CurrentLogPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var watch = Stopwatch.StartNew();
+            for (var i = 0; i < 20; i++)
+            {
+                log.Info("app", "locked");
+            }
+
+            Assert.True(watch.ElapsedMilliseconds < 1000, $"20 lines took {watch.ElapsedMilliseconds} ms.");
+        }
+
+        log.Info("app", "after");
+
+        Assert.Contains("after", File.ReadAllText(log.CurrentLogPath));
     }
 
     public void Dispose() => TestDirectory.Delete(_tempDirectory);
