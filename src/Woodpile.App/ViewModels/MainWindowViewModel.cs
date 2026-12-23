@@ -33,6 +33,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly List<CommandLogEntry> _pendingCommands = [];
     private readonly DispatcherTimer _commandLogTimer;
     private int _commandLogFlushQueued;
+    private readonly AskPass? _askPass;
     private GitRunner? _gitRunner;
     private bool _suppressSave;
     // True from the start: the window can close, and save, before the first tab opens.
@@ -361,8 +362,13 @@ public partial class MainWindowViewModel : ViewModelBase
     {
     }
 
-    public MainWindowViewModel(SettingsStore settingsStore, FileLog? fileLog, IPlatformShell platformShell)
+    public MainWindowViewModel(
+        SettingsStore settingsStore,
+        FileLog? fileLog,
+        IPlatformShell platformShell,
+        AskPass? askPass = null)
     {
+        _askPass = askPass;
         _settingsStore = settingsStore;
         _fileLog = fileLog;
         _platformShell = platformShell;
@@ -1345,7 +1351,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var tabFolder = Path.GetFileName(fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             var tabRunner = _fileLog is null
                 ? runner
-                : new GitRunner(runner.ExecutablePath, new TabCommandLog(_fileLog, string.IsNullOrEmpty(tabFolder) ? fullPath : tabFolder));
+                : new GitRunner(runner.ExecutablePath, new TabCommandLog(_fileLog, string.IsNullOrEmpty(tabFolder) ? fullPath : tabFolder), _askPass);
             var session = await RepoSession.OpenAsync(tabRunner, fullPath, mutatingGateFactory: GetOrCreateMutatingGate);
             var openTab = Tabs.FirstOrDefault(tab => PathsEqual(tab.RepoPath, session.RepoPath));
             if (openTab is not null)
@@ -1485,7 +1491,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         var location = await CreateGitLocator().LocateAsync(string.IsNullOrWhiteSpace(GitPath) ? null : GitPath);
-        _gitRunner = new GitRunner(location.ExecutablePath, _fileLog);
+        _gitRunner = new GitRunner(location.ExecutablePath, _fileLog, _askPass);
         return _gitRunner;
     }
 

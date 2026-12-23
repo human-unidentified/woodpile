@@ -22,6 +22,9 @@ internal static class GitTestEnvironment
             + "[core]\n\tfsmonitor = false\n\tfsync = none\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n"
             + $"[init]\n\ttemplateDir = {templates.Replace('\\', '/')}\n");
 
+        // Git Bash sets these. The askpass tests need a user with no askpass program of its own.
+        Environment.SetEnvironmentVariable("GIT_ASKPASS", null);
+        Environment.SetEnvironmentVariable("SSH_ASKPASS", null);
         Environment.SetEnvironmentVariable("GIT_CONFIG_NOSYSTEM", "1");
         Environment.SetEnvironmentVariable("GIT_CONFIG_GLOBAL", testConfig);
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
