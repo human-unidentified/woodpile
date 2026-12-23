@@ -19,12 +19,21 @@ public static class OperationBannerFormatter
                 info?.Target ?? string.Empty),
             RepoState.CherryPicking => new OperationTitle("Cherry-picking", source, string.Empty, string.Empty),
             RepoState.Reverting => new OperationTitle("Reverting", source, string.Empty, string.Empty),
+            RepoState.Bisecting => new OperationTitle("Bisecting", string.Empty, string.Empty, string.Empty),
             _ => new OperationTitle("Conflicts", string.Empty, string.Empty, string.Empty),
         };
     }
 
+    /// <summary>False when git has no "--abort" and "--continue" for the state: a bisect, or conflicts of a stash.</summary>
+    public static bool CanFinish(RepoState state) => state is not (RepoState.Clean or RepoState.Bisecting);
+
     public static string CountText(RepoState state, OperationInfo? info, int remaining, int total)
     {
+        if (state == RepoState.Bisecting && total == 0 && remaining == 0)
+        {
+            return "To finish, run git bisect reset in a terminal";
+        }
+
         var conflicts = total == 0 && remaining == 0
             ? "No conflicts"
             : remaining == 0

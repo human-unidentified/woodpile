@@ -23,6 +23,7 @@
 - A tab that is closed during a refresh no longer keeps running `git status` in the background.
 - `Optimize` compares `git status` fairly before it decides about fsmonitor. Before, it timed the first run, which also starts the monitor, and could turn a useful fsmonitor off again.
 - `Optimize` stops a running auto-fetch and does not wait for it.
+- During a `git bisect` the banner says `Bisecting` and how to finish it. `Abort merge` and `Continue merge` no longer show when git has no merge to abort, also for the conflicts of a stash.
 - `Discard` no longer destroys a new file that is where a tracked folder was, or new files in a folder where a tracked file was. It moves selected new files to the Recycle Bin first. When a file that was not selected is in the way, it changes nothing and names that file.
 - `Unstage` of a renamed file unstages both the new and the old path.
 - `Discard` of a folder or of several files no longer removes a nested git repository. The dialog names it. `Discard` of a file added with `git add -N` moves it to the Recycle Bin and does not empty it.
