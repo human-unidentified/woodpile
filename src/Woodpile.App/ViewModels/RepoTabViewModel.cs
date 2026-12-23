@@ -34,8 +34,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private SearchResultsSource? _activeSearchSource;
     private CancellationTokenSource? _searchCancellation;
     private int _searchGeneration;
-    private HistoryRow? _selectedBeforeSearch;
-    private bool _hadSelectionBeforeSearch;
+    private string? _selectedBeforeSearch;
+    private string? _selectedInSearch;
+    private HistoryPlace? _placeBeforeSearch;
     private readonly PathIndexBuildCoordinator _pathIndexCoordinator;
     private PathIndex? _pathIndex;
     private TaskCompletionSource<PathIndex?> _pathIndexReady = new(TaskCreationOptions.RunContinuationsAsynchronously);

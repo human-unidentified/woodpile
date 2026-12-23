@@ -54,6 +54,7 @@
 - The history no longer jumps or goes empty when it reloads: on a click on a tag or branch of another branch, a commit, fetch or tag, and on `All branches`. The rows that you see stay in place, and the details do not blink.
 - A switch to another tab and back keeps the selected commit.
 - A click on a branch, a tag or a parent commit puts the commit in the middle of the history when it is out of view. Before, it was at the edge of the list.
+- `Esc` in the history search brings back the commits that you saw before the search. When you selected a commit in the results, the history shows it with the commits around it. A refresh during a search no longer replaces the results with the full history for a moment.
 - A tab remembers the scroll position of its history and its sidebar, also when new commits arrive while another tab is open. Before, the tab came back at another place.
 - The sidebar keeps its place when a branch or tag appears above the visible rows, and when a section opens at the end of the list.
 - After `Space` or a click on a check box in Changes, the next file gets the focus at once. Before, the focus went to the first file or was lost.
