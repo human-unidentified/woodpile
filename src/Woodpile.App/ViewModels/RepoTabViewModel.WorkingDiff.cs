@@ -147,7 +147,7 @@ public partial class RepoTabViewModel
         catch (OperationCanceledException)
         {
         }
-        catch (GitException exception)
+        catch (Exception exception) when (IsDiffReadError(exception))
         {
             ChangesDiffHeader = UiErrors.Failed("Could not load the diff. Try again.", exception);
             ChangesDiffLines = [];
@@ -255,12 +255,16 @@ public partial class RepoTabViewModel
         catch (OperationCanceledException)
         {
         }
-        catch (GitException exception)
+        catch (Exception exception) when (IsDiffReadError(exception))
         {
             ChangesDiffHeader = UiErrors.Failed("Could not load the diff. Try again.", exception);
             ChangesDiffLines = [];
         }
     }
+
+    // Another program can lock a working file, for example an editor or a build.
+    private static bool IsDiffReadError(Exception exception) =>
+        exception is GitException or IOException or UnauthorizedAccessException;
 
     private async Task<List<DiffLine>> BuildWorkingFileDiffLinesAsync(FileChangeItem change, CancellationToken token)
     {
@@ -390,7 +394,7 @@ public partial class RepoTabViewModel
                 lines.AddRange(hunk.Lines);
             }
         }
-        catch (GitException exception)
+        catch (Exception exception) when (IsDiffReadError(exception))
         {
             lines.Add(new DiffLine(DiffLineKind.Context, null, null, UiErrors.Failed("Could not load the diff. Try again.", exception)));
         }
