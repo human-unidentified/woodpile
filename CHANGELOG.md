@@ -92,6 +92,7 @@
 - When git cannot read the repository, Pull, Push, Backups, Reset and the branch and tag actions show the error. Before, a failed read looked like "no remotes", "no backups" or "not pushed". A search that git stops says "Found N, search stopped".
 - The history no longer reads all commits again when a refresh finds only other branches or tags that changed, for example after an auto-fetch in a large repository. Only the labels of the rows change.
 - With a remote name that has a slash, for example `team/origin`, `Delete remote branch`, `Push`, `Fast-forward`, `Track remote branch`, `Create pull request` and `Checkout as local branch` use the right remote and branch. Before, Woodpile split the name at the first slash, so a delete could go to another remote.
+- A command that adds or removes no commits in the history, for example `Lock worktree`, a stash or a new branch, no longer reads the whole history again. Only the labels of the rows change. A checkout, a new branch or a worktree action that fails or is cancelled also refreshes the tab, so a change that it made before the error shows.
 
 ## [0.1.4] - 2026-12-22
 

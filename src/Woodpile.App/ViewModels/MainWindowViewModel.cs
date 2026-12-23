@@ -1522,63 +1522,36 @@ public partial class MainWindowViewModel : ViewModelBase
         return gate;
     }
 
-    public async Task<string?> CreateBranchAsync(
+    public Task<string?> CreateBranchAsync(
         RepoTabViewModel tab,
         string branchName,
         bool checkout,
         string? startPoint,
-        CancellationToken cancellationToken = default)
-    {
-        try
+        CancellationToken cancellationToken = default) =>
+        tab.ExecuteAndRefreshAsync(async token =>
         {
-            await tab.RunMutatingAsync(async token =>
+            var operations = new BranchOps(tab.Session.Runner);
+            if (checkout)
             {
-                var operations = new BranchOps(tab.Session.Runner);
-                if (checkout)
-                {
-                    await operations.CreateAndCheckoutAsync(tab.RepoPath, branchName, startPoint, token);
-                }
-                else
-                {
-                    await operations.CreateAsync(tab.RepoPath, branchName, startPoint, token);
-                }
+                await operations.CreateAndCheckoutAsync(tab.RepoPath, branchName, startPoint, token);
+            }
+            else
+            {
+                await operations.CreateAsync(tab.RepoPath, branchName, startPoint, token);
+            }
 
-                StatusMessage = DefaultStatusMessage;
-                await tab.RefreshAfterCommandAsync();
-            }, cancellationToken);
-            App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
-            return null;
-        }
-        catch (GitException exception)
-        {
-            var error = exception.StandardError.Trim();
-            return error.Length > 0 ? error : exception.Message;
-        }
-    }
+            StatusMessage = DefaultStatusMessage;
+        }, cancellationToken);
 
-    public async Task<string?> CheckoutBranchAsync(
+    public Task<string?> CheckoutBranchAsync(
         RepoTabViewModel tab,
         string branchName,
-        CancellationToken cancellationToken = default)
-    {
-        try
+        CancellationToken cancellationToken = default) =>
+        tab.ExecuteAndRefreshAsync(async token =>
         {
-            await tab.RunMutatingAsync(async token =>
-            {
-                var operations = new BranchOps(tab.Session.Runner);
-                await operations.CheckoutAsync(tab.RepoPath, branchName, token);
-                StatusMessage = DefaultStatusMessage;
-                await tab.RefreshAfterCommandAsync();
-            }, cancellationToken);
-            App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
-            return null;
-        }
-        catch (GitException exception)
-        {
-            var error = exception.StandardError.Trim();
-            return error.Length > 0 ? error : exception.Message;
-        }
-    }
+            await new BranchOps(tab.Session.Runner).CheckoutAsync(tab.RepoPath, branchName, token);
+            StatusMessage = DefaultStatusMessage;
+        }, cancellationToken);
 
     private void AddRecent(string path)
     {
