@@ -66,6 +66,7 @@ public sealed partial class MainWindow
             return;
         }
 
+        var offset = SidebarScrollViewer.Offset;
         switch (section)
         {
             case "WorkingCopy":
@@ -90,6 +91,10 @@ public sealed partial class MainWindow
                 viewModel.SidebarSubmodulesExpanded = !viewModel.SidebarSubmodulesExpanded;
                 break;
         }
+
+        // The scroll viewer takes a row of the new list as its anchor before the list has its place.
+        SidebarScrollViewer.UpdateLayout();
+        SidebarScrollViewer.Offset = offset;
     }
 
     private void OnSidebarRevealClick(object? sender, RoutedEventArgs e)
@@ -448,8 +453,30 @@ public sealed partial class MainWindow
         }
     }
 
+    private (ListBox List, string Key, double Y)? _sidebarAnchor;
+
+    private (ListBox List, string Key, double Y)? FirstVisibleSidebarRow()
+    {
+        foreach (var list in SidebarRefLists.Where(list => list.IsEffectivelyVisible))
+        {
+            var first = list.GetRealizedContainers()
+                .Where(row => row.IsVisible)
+                .Select(row => (Row: row, Y: row.TranslatePoint(default, SidebarScrollViewer)?.Y ?? -1))
+                .Where(row => row.Y >= 0 && row.Y < SidebarScrollViewer.Viewport.Height)
+                .OrderBy(row => row.Y)
+                .FirstOrDefault();
+            if (first.Row?.DataContext is ITreeRow { Key: var key })
+            {
+                return (list, key, first.Y);
+            }
+        }
+
+        return null;
+    }
+
     private void OnActiveTabSidebarRowsChanging()
     {
+        _sidebarAnchor = SidebarScrollViewer.Offset.Y > 0 ? FirstVisibleSidebarRow() : null;
         _sidebarRowKeys.Clear();
         _sidebarRowsOffset = SidebarScrollViewer.Offset;
         var focused = FindSidebarRow(GetFocusedControl()) as ListBoxItem;
@@ -496,6 +523,23 @@ public sealed partial class MainWindow
 
         SidebarScrollViewer.UpdateLayout();
         SidebarScrollViewer.Offset = _sidebarRowsOffset;
+        if (_sidebarAnchor is { } anchor
+            && anchor.List.ItemsSource is TreeRowsSource<ITreeRow> anchorRows
+            && anchorRows.IndexOfKey(anchor.Key) is var anchorIndex and >= 0)
+        {
+            SidebarScrollViewer.UpdateLayout();
+            if (anchor.List.ContainerFromIndex(anchorIndex) is null)
+            {
+                anchor.List.ScrollIntoView(anchorIndex);
+                SidebarScrollViewer.UpdateLayout();
+            }
+
+            if (anchor.List.ContainerFromIndex(anchorIndex)?.TranslatePoint(default, SidebarScrollViewer) is { } point)
+            {
+                SidebarScrollViewer.Offset = new Vector(0, SidebarScrollViewer.Offset.Y + point.Y - anchor.Y);
+                SidebarScrollViewer.UpdateLayout();
+            }
+        }
 
         _sidebarRowKeys.Clear();
     }

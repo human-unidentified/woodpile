@@ -34,6 +34,7 @@
 - Reword, Fixup and Drop are off when Woodpile cannot check whether the commit is already on a remote.
 - The history no longer jumps or goes empty when it reloads: on a click on a tag or branch of another branch, a commit, fetch or tag, and on `All branches`. The rows that you see stay in place, and the details do not blink.
 - A switch to another tab and back keeps the selected commit.
+- The sidebar keeps its place when a branch or tag appears above the visible rows, and when a section opens at the end of the list.
 - `Discard` no longer destroys a new file that is where a tracked folder was, or new files in a folder where a tracked file was. It moves selected new files to the Recycle Bin first. When a file that was not selected is in the way, it changes nothing and names that file.
 - `Unstage` of a renamed file unstages both the new and the old path.
 - `Discard` of a folder or of several files no longer removes a nested git repository. The dialog names it. `Discard` of a file added with `git add -N` moves it to the Recycle Bin and does not empty it.
