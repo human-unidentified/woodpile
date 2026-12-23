@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -12,12 +13,18 @@ public sealed class FileLog : ICommandLog
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
+    private static readonly TimeSpan WriteWait = TimeSpan.FromMilliseconds(100);
+
+    // On Unix, .NET locks a file that is open for writing only with FileShare.None. Other programs can still read it.
+    private static readonly FileShare WriteShare = OperatingSystem.IsWindows() ? FileShare.Read : FileShare.None;
+
     private readonly string _logsDirectory;
     private readonly string _defaultTab;
     private readonly Func<DateTimeOffset> _clock;
     private readonly int _retentionDays;
     private readonly object _gate = new();
     private DateTime? _lastPruneDate;
+    private bool _isLogLocked;
 
     public FileLog(
         string logsDirectory,
@@ -99,12 +106,42 @@ public sealed class FileLog : ICommandLog
             var line = $"{now.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture)} | {level} | {tab} | {MaskSecrets(message)}{Environment.NewLine}";
             lock (_gate)
             {
-                File.AppendAllText(CurrentLogPath, line, TextEncodings.Utf8NoBom);
+                AppendLine(CurrentLogPath, line);
                 TryPruneOldFiles(now);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+        }
+    }
+
+    private void AppendLine(string path, string line)
+    {
+        var start = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            try
+            {
+                using (var stream = new FileStream(path, FileMode.Append, FileAccess.Write, WriteShare))
+                {
+                    stream.Write(TextEncodings.Utf8NoBom.GetBytes(line));
+                }
+
+                _isLogLocked = false;
+                return;
+            }
+            // Another writer or tool has the file open. A shared append is no answer: two writers overwrite each other.
+            catch (IOException)
+            {
+                // After one long lock no line waits until a write succeeds: the UI thread can stand in this queue.
+                if (_isLogLocked || Stopwatch.GetElapsedTime(start) >= WriteWait)
+                {
+                    _isLogLocked = true;
+                    throw;
+                }
+
+                Thread.Yield();
+            }
         }
     }
 

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -24,6 +25,8 @@ public sealed partial class App : Application
     private FileLog? _fileLog;
     private readonly IPlatformShell _platformShell = new PlatformShell();
     private bool _showingCrashDialog;
+    private Exception? _errorBehindDialog;
+    private CrashDialogRule _crashDialogRule = new(StartMode.Normal);
     private string _accentOverride = "System";
     private Color? _accentColor;
 
@@ -53,9 +56,8 @@ public sealed partial class App : Application
         };
         Dispatcher.UIThread.UnhandledException += (_, e) =>
         {
-            _fileLog?.Error("ui", e.Exception);
             e.Handled = true;
-            ScheduleCrashDialog(e.Exception);
+            ReportUiError(e.Exception);
         };
         TaskScheduler.UnobservedTaskException += (_, e) =>
         {
@@ -79,18 +81,45 @@ public sealed partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            var startMode = AppRestart.ReadMode(desktop.Args ?? []);
+            _crashDialogRule = new CrashDialogRule(startMode);
             var askPassServer = StartAskPassServer(desktop);
-            desktop.Exit += (_, _) => askPassServer?.Dispose();
+            desktop.Exit += (_, _) =>
+            {
+                askPassServer?.Dispose();
+                RestartIfRequested(desktop);
+            };
             var viewModel = new MainWindowViewModel(
                 new SettingsStore(paths.SettingsPath),
                 _fileLog,
                 _platformShell,
-                askPassServer?.AskPass);
+                askPassServer?.AskPass)
+            {
+                OpensWithoutTabs = startMode == StartMode.WithoutTabs,
+            };
             viewModel.LoadPreferences();
             desktop.MainWindow = new MainWindow(viewModel);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    // The window is closed here: the settings are saved and no git command of the app writes.
+    private void RestartIfRequested(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        if (desktop.MainWindow is not MainWindow { RestartMode: { } mode })
+        {
+            return;
+        }
+
+        try
+        {
+            AppRestart.Start(mode);
+        }
+        catch (Exception exception) when (exception is Win32Exception or IOException or InvalidOperationException)
+        {
+            LogCritical("Restart", exception);
+        }
     }
 
     private AskPassServer? StartAskPassServer(IClassicDesktopStyleApplicationLifetime desktop)
@@ -134,6 +163,19 @@ public sealed partial class App : Application
         }
     }
 
+    private void ReportUiError(Exception exception)
+    {
+        _fileLog?.Error("ui", exception);
+        _crashDialogRule.AddError();
+        if (_showingCrashDialog)
+        {
+            _errorBehindDialog = exception;
+            return;
+        }
+
+        ScheduleCrashDialog(exception);
+    }
+
     private void ScheduleCrashDialog(Exception exception)
     {
         Dispatcher.UIThread.Post(() => FireAndForget(ShowCrashDialogAsync(exception), "Crash dialog"));
@@ -143,19 +185,34 @@ public sealed partial class App : Application
     {
         if (_showingCrashDialog
             || ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop
-            || desktop.MainWindow is not { IsVisible: true } owner)
+            || desktop.MainWindow is not MainWindow { IsVisible: true } owner)
         {
             return;
         }
 
         _showingCrashDialog = true;
+        _errorBehindDialog = null;
         try
         {
+            var kind = _crashDialogRule.KindOf(Program.StartupWatch.Elapsed);
             var dialog = new CrashDialog(
+                kind,
                 exception.Message,
                 _fileLog?.CurrentLogPath ?? string.Empty,
                 _platformShell);
-            await dialog.ShowDialog(owner);
+            if (await dialog.ShowDialog<bool>(owner))
+            {
+                owner.CloseAfterError(kind == CrashDialogKind.OpenWithoutTabsOrClose ? StartMode.WithoutTabs : StartMode.Restarted);
+            }
+            else if (kind != CrashDialogKind.RestartOrContinue)
+            {
+                owner.CloseAfterError(null);
+            }
+            else if (_errorBehindDialog is { } next)
+            {
+                // The user saw a dialog for the first error only.
+                ScheduleCrashDialog(next);
+            }
         }
         catch (Exception dialogException)
         {

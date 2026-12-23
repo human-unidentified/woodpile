@@ -1,6 +1,7 @@
 namespace Woodpile.App.ViewModels;
 
-public sealed record FailedRepositoryItem(string Path)
+/// <param name="IsSkipped">The app did not try to open it.</param>
+public sealed record FailedRepositoryItem(string Path, bool IsSkipped = false)
 {
-    public string Display => $"Could not open: {Path}";
+    public string Display => IsSkipped ? $"Not opened: {Path}" : $"Could not open: {Path}";
 }

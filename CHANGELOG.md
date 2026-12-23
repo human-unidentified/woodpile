@@ -11,6 +11,7 @@
 - A long path is cut on the left, so the folder or file name stays visible. The tooltip of a file in Changes and of the diff title shows the full path. The repository path is no longer repeated next to `Changes` and `History`.
 - The folders of the sidebar stay open or closed for each repository, also after a restart. A click on a folder only selects it. The chevron, a double-click, `Enter`, and `Left` and `Right` open and close it. Folders under a remote and tag folders start closed. Local branches always show as folders, and `Settings > Appearance > Show branches as tree` turns this off. A branch that another worktree uses shows a folder icon with a tooltip, without the word `worktree`, so the name has more room.
 - A click on `commit-graph: …` or `fsmonitor: …` in the status bar opens a small panel, not Settings. It shows the git commands that `Optimize` runs, and has `Optimize` and `Learn more`.
+- After an unexpected error, Woodpile offers `Restart Woodpile`. The restart waits for running git commands and keeps the open tabs and the message of a new commit. From the second error on, `Continue` is not there. When the error comes again right after the restart, `Open without tabs` starts Woodpile with a list of your repositories.
 ### Added
 - Changes shows staged and unstaged files as a tree. The check box of a folder, `Space`, `Delete` and the folder menu stage, unstage or discard all files of the folder in that list. The button above the staged files switches between the tree and the flat list.
 - Commit details and commit comparison show files as a tree. A folder shows the diff of all its files, and its menu has `Copy folder path`, `Expand all` and `Collapse all`. The button above the files and `Settings > Appearance > Show changed files as tree` turn this off. The flat list now cuts a long path on the left, so the file name stays visible.
@@ -19,6 +20,7 @@
 - Woodpile asks for a user name, a password or the passphrase of an SSH key when git or ssh needs it, and it shows the fingerprint of an unknown SSH host. Before, such a fetch, pull or push failed, or waited forever with the OpenSSH of Windows. Git Credential Manager and your own askpass program (`core.askPass`, `GIT_ASKPASS` or `SSH_ASKPASS`) still come first. Woodpile does not save the answers.
 
 ### Fixed
+- The log file no longer loses lines when two Woodpile windows write to it at the same moment.
 - A branch or tag name that starts with `-` is no longer read as a git option. Before, a rename of a branch to `-f` renamed the current branch over it, and the old commits of that branch had no name left.
 - A change in an ignored folder no longer runs `git status`, for example during a build into `bin` and `obj`. This follows all ignore rules of git: `.gitignore`, `.git/info/exclude` and `core.excludesFile`. It also works for other worktrees and for submodules.
 - A broken `woodpile.json` with worktree labels is no longer overwritten with empty labels. `Woodpile status` then fails with code `1`, and `Edit labels…` shows the error. `Edit labels…` also keeps a status that changed while the dialog was open.

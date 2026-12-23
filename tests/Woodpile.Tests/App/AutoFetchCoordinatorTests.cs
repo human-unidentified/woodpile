@@ -34,6 +34,31 @@ public sealed class AutoFetchCoordinatorTests
     }
 
     [Fact]
+    public async Task StopAllAsync_WaitsUntilEveryFetchEnds()
+    {
+        var coordinator = new AutoFetchCoordinator();
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        coordinator.TryBegin(@"C:\a\.git", first);
+        coordinator.TryBegin(@"C:\b\.git", second);
+
+        var stop = coordinator.StopAllAsync();
+
+        Assert.True(first.IsCancellationRequested);
+        Assert.True(second.IsCancellationRequested);
+        coordinator.End(@"C:\a\.git");
+        Assert.False(stop.IsCompleted);
+        Assert.True(coordinator.IsAnyRunning);
+        coordinator.End(@"C:\b\.git");
+        await stop.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(coordinator.IsAnyRunning);
+    }
+
+    [Fact]
+    public void StopAllAsync_NothingRuns_IsComplete() =>
+        Assert.True(new AutoFetchCoordinator().StopAllAsync().IsCompleted);
+
+    [Fact]
     public void CancelRunning_AfterEnd_DoesNothing()
     {
         var coordinator = new AutoFetchCoordinator();
