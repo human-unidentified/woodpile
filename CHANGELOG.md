@@ -17,6 +17,7 @@
 - A force delete of a branch and `Drop stash` now keep a backup. `Actions > Backups…` lists it as `Branch deleted` or `Stash dropped`, and `Restore` brings it back.
 
 ### Fixed
+- Woodpile no longer closes with an error when files change at the moment a repository opens.
 - `Discard` no longer destroys a new file that is where a tracked folder was, or new files in a folder where a tracked file was. It moves selected new files to the Recycle Bin first. When a file that was not selected is in the way, it changes nothing and names that file.
 - `Unstage` of a renamed file unstages both the new and the old path.
 - `Discard` of a folder or of several files no longer removes a nested git repository. The dialog names it. `Discard` of a file added with `git add -N` moves it to the Recycle Bin and does not empty it.
