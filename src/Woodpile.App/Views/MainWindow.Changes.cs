@@ -466,15 +466,16 @@ public sealed partial class MainWindow
             }
 
             var paths = DiscardTargets.ForAll(tab.StagedChanges.Concat(tab.UnstagedChanges));
+            var newFiles = await tab.ReadNewFilesAsync(paths);
             var confirm = await new ConfirmDialog(
                 "Discard all changes",
                 "Discard ALL changes in the working copy?",
-                $"{tab.ChangesSummary}. Untracked files are kept. This cannot be undone.",
+                DiscardQuestion.AllDetail(tab.ChangesSummary, newFiles.Count, PlatformShell.TrashName),
                 "Discard all",
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)
             {
-                await RunProgressCommandAsync(tab, "Discard all", (output, token) => tab.DiscardAllChangesAsync(paths, output, token));
+                await RunProgressCommandAsync(tab, "Discard all", (output, token) => tab.DiscardAllChangesAsync(paths, newFiles, output, token));
             }
         }, "Discard");
     }

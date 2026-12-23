@@ -413,8 +413,18 @@ public partial class RepoTabViewModel
             RepoPath,
             relativePath.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
 
-    public Task<string?> DiscardAllChangesAsync(IReadOnlyList<string> paths, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).RestoreIndexAndWorktreeAsync(RepoPath, paths, onOutput, cancellationToken: token), cancellationToken);
+    /// <summary>The new files that <see cref="DiscardAllChangesAsync"/> moves to the bin. Read them before the question.</summary>
+    public Task<IReadOnlyList<string>> ReadNewFilesAsync(IReadOnlyList<string> paths) =>
+        Task.Run(() => new DiscardOps(Session, _platformShell).ReadNewFilesAsync(paths));
+
+    public Task<string?> DiscardAllChangesAsync(
+        IReadOnlyList<string> paths,
+        IReadOnlyList<string> newFiles,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default) =>
+        ExecuteIndexOperationAsync(
+            token => Task.Run(() => new DiscardOps(Session, _platformShell).DiscardAllAsync(paths, newFiles, onOutput, token), token),
+            cancellationToken);
 
     /// <summary>The diff on the screen now. Take it before a question to the user, and pass it to the operation.</summary>
     public ShownDiff? CaptureShownDiff() =>
