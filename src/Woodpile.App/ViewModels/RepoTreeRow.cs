@@ -58,6 +58,10 @@ public sealed class RepoTreeRow : INotifyPropertyChanged
 
     public string ToolTipText => Path;
 
+    public string ToggleText => _isExpanded ? "Collapse" : "Expand";
+
+    public string ToggleName => $"{ToggleText} {Name}";
+
     public bool IsExpanded
     {
         get => _isExpanded;
@@ -72,6 +76,8 @@ public sealed class RepoTreeRow : INotifyPropertyChanged
             OnPropertyChanged(nameof(IsExpanded));
             OnPropertyChanged(nameof(ShowCollapsedChevron));
             OnPropertyChanged(nameof(ShowExpandedChevron));
+            OnPropertyChanged(nameof(ToggleText));
+            OnPropertyChanged(nameof(ToggleName));
         }
     }
 
