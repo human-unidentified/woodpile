@@ -1,3 +1,4 @@
+using System.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -41,13 +42,14 @@ public sealed partial class MainWindow
                 return;
             }
 
-            if (selectedItems.Count == 1 && ReferenceEquals(selectedItems[0], row))
+            // The list creates a new row object on every read, so rows are compared by commit.
+            if (selectedItems.Count == 1 && selectedItems[0] is HistoryRow shown && shown.Sha == row.Sha)
             {
                 return;
             }
 
             selectedItems.Clear();
-            if (HistoryList.Items.OfType<HistoryRow>().Contains(row))
+            if (HistoryList.ItemsSource is IList rows && rows.Contains(row))
             {
                 selectedItems.Add(row);
                 HistoryList.ScrollIntoView(row);
@@ -96,31 +98,20 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var selected = new List<HistoryRow>();
-            if (list.SelectedItems is not null)
+            var rows = list.ItemsSource as IList;
+            var selection = HistorySelection.Resolve(
+                rows is null ? [] : list.Selection.SelectedIndexes,
+                () => rows!.IndexOf(tab.SelectedCommit));
+            var shown = RowAt(selection.Shown);
+            if (shown is not null && RowAt(selection.Older) is { } older)
             {
-                foreach (var item in list.Items)
-                {
-                    if (item is HistoryRow row && list.SelectedItems.Contains(row))
-                    {
-                        selected.Add(row);
-                    }
-                }
-            }
-
-            if (selected.Count == 2)
-            {
-                await tab.ShowCommitComparisonAsync(selected[1], selected[0]);
+                await tab.ShowCommitComparisonAsync(older, shown);
                 return;
             }
 
-            HistoryRow? target = selected.Count switch
-            {
-                0 => null,
-                1 => selected[0],
-                _ => tab.SelectedCommit is { } current && selected.Contains(current) ? current : selected[0],
-            };
-            await tab.ShowSingleCommitAsync(target);
+            await tab.ShowSingleCommitAsync(shown);
+
+            HistoryRow? RowAt(int? index) => index is { } i && i < rows!.Count ? rows[i] as HistoryRow : null;
         }, "Commit details");
     }
 

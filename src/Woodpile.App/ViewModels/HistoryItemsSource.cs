@@ -122,8 +122,7 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
             return -1;
         }
 
-        var index = _index.IndexOfSha(row.Sha);
-        return index >= 0 && Equals(this[index], row) ? index : -1;
+        return _index.IndexOfSha(row.Sha);
     }
 
     public void CopyTo(Array array, int index)
