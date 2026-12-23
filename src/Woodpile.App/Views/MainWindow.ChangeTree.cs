@@ -291,7 +291,7 @@ public sealed partial class MainWindow
             var files = ChangesList(isStaged).SelectedItems?.Contains(row) == true && selected.Count > 1
                 ? selected
                 : tab.ChangeFilesOf(isStaged, [row]);
-            await ToggleStageFilesAsync(tab, files);
+            await ToggleStageAndFocusNextAsync(tab, files, keepSelection: true);
         }, "Update staging");
     }
 
