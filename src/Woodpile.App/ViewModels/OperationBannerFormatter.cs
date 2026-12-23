@@ -24,7 +24,7 @@ public static class OperationBannerFormatter
         };
     }
 
-    /// <summary>False when git has no "--abort" and "--continue" for the state: a bisect, or conflicts of a stash.</summary>
+    /// <summary>False when git has no "--continue" for the state: a bisect, or conflicts of a stash or a squash merge.</summary>
     public static bool CanFinish(RepoState state) => state is not (RepoState.Clean or RepoState.Bisecting);
 
     public static string CountText(RepoState state, OperationInfo? info, int remaining, int total)
