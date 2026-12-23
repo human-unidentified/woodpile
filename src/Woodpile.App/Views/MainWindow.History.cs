@@ -125,6 +125,28 @@ public sealed partial class MainWindow
         }
     }
 
+    // A "replace" event of the collection would clear the selection and the focus, so the visible rows get their new data here.
+    private void OnHistoryLabelsUpdated()
+    {
+        if (HistoryList.ItemsSource is not IList rows)
+        {
+            return;
+        }
+
+        // The panel keeps the focused row when it is out of view, and GetRealizedContainers() does not return that row.
+        foreach (var container in HistoryList.ItemsPanelRoot?.Children ?? [])
+        {
+            if (container is ListBoxItem { DataContext: HistoryRow } item
+                && HistoryList.IndexFromContainer(item) is var index and >= 0
+                && index < rows.Count)
+            {
+                var row = rows[index];
+                item.SetCurrentValue(DataContextProperty, row);
+                item.SetCurrentValue(ContentControl.ContentProperty, row);
+            }
+        }
+    }
+
     private void SyncHistorySelectionFromViewModel()
     {
         if (_syncingHistorySelection

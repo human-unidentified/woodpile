@@ -77,6 +77,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private int _submodulesGeneration;
     private RepoStatus? _lastStatus;
     private string? _lastRefsOutput;
+    private IReadOnlyList<RefInfo> _lastRefs = [];
     private bool _refsLoaded;
 
     public RepoTabViewModel(
@@ -271,6 +272,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         _activityTimer.Stop();
         _autoFetchTimer.Stop();
         CancelAndDispose(ref _historyCancellation);
+        CancelAndDispose(ref _historyLabelsCancellation);
         CancelAndDispose(ref _detailsCancellation);
         CancelAndDispose(ref _staleDetailsCancellation);
         CancelAndDispose(ref _fileDiffCancellation);
