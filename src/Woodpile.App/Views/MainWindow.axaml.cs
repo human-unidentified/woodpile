@@ -98,6 +98,7 @@ public sealed partial class MainWindow : Window
         StagedChangesList.AddHandler(InputElement.KeyDownEvent, OnChangesListKeyDown, RoutingStrategies.Tunnel);
         UnstagedChangesList.AddHandler(InputElement.KeyDownEvent, OnChangesListKeyDown, RoutingStrategies.Tunnel);
         CommitFilesList.AddHandler(InputElement.KeyDownEvent, OnCommitFilesKeyDown, RoutingStrategies.Tunnel);
+        CommitFilesList.SizeChanged += OnCommitFilesSizeChanged;
         CommitMessageBox.AddHandler(InputElement.KeyDownEvent, OnCommitMessageKeyDown, RoutingStrategies.Tunnel);
         if (Shortcuts.IsMacOS)
         {
@@ -229,6 +230,8 @@ public sealed partial class MainWindow : Window
             _historySelectionTab.SidebarRowsChanging -= OnActiveTabSidebarRowsChanging;
             _historySelectionTab.SidebarRowsChanged -= OnActiveTabSidebarRowsChanged;
             _historySelectionTab.CommitSelectionChanged -= OnCommitSelectionChanged;
+            _historySelectionTab.CommitRowsShown -= ShowCommitRows;
+            _historySelectionTab.CommitRowsClearing -= OnCommitRowsClearing;
         }
 
         _historySelectionTab = tab;
@@ -240,6 +243,8 @@ public sealed partial class MainWindow : Window
             tab.SidebarRowsChanging += OnActiveTabSidebarRowsChanging;
             tab.SidebarRowsChanged += OnActiveTabSidebarRowsChanged;
             tab.CommitSelectionChanged += OnCommitSelectionChanged;
+            tab.CommitRowsShown += ShowCommitRows;
+            tab.CommitRowsClearing += OnCommitRowsClearing;
             ApplyGraphColumnWidth(tab);
         }
 
@@ -249,7 +254,11 @@ public sealed partial class MainWindow : Window
         {
             // Posted: the file lists must have the items of the new tab first.
             Dispatcher.UIThread.Post(() => RestoreChangeSelection(tab));
-            Dispatcher.UIThread.Post(ApplyCommitSelection);
+            Dispatcher.UIThread.Post(() =>
+            {
+                ApplyCommitSelection();
+                ShowCommitRows(0, reveal: true);
+            });
         }
     }
 

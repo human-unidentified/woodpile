@@ -9,6 +9,7 @@ public partial class RepoTabViewModel
     private readonly HashSet<string> _collapsedCommitFolders = new(StringComparer.Ordinal);
     private string? _commitFoldersKey;
     private CommitFileTree? _commitTree;
+    private HashSet<string>? _keptCommitKeys;
     private IReadOnlyList<CommitFileItem> _selectedCommitFiles = [];
 
     [ObservableProperty]
@@ -16,6 +17,17 @@ public partial class RepoTabViewModel
 
     /// <summary>The window must show <see cref="SelectedCommitRows"/> as the selection of the list.</summary>
     public event Action? CommitSelectionChanged;
+
+    /// <summary>
+    /// The list has new rows. The window scrolls to the given offset (null keeps the offset) and, when the
+    /// second value is true, brings the selected row into view.
+    /// </summary>
+    public event Action<double?, bool>? CommitRowsShown;
+
+    /// <summary>The window must write <see cref="CommitListOffset"/> before the rows go away.</summary>
+    public event Action? CommitRowsClearing;
+
+    public double CommitListOffset { get; set; }
 
     public IReadOnlyList<CommitFileItem> SelectedCommitFiles => _selectedCommitFiles;
 
@@ -82,6 +94,7 @@ public partial class RepoTabViewModel
         var files = _selectedCommitFiles;
         ShowCommitTree(CommitFiles);
         SelectCommitRows(_commitTree.RowsFor(files));
+        CommitRowsShown?.Invoke(null, true);
     }
 
     private void ShowCommitFiles(IReadOnlyList<FileChange> changes)
@@ -96,7 +109,11 @@ public partial class RepoTabViewModel
 
         // Closed folders stay closed only while the same commit or pair is shown.
         var key = IsComparingCommits ? $"{_comparisonFromSha}..{_comparisonToSha}" : _selectedSha;
-        if (!string.Equals(key, _commitFoldersKey, StringComparison.Ordinal))
+        var isNewContent = !string.Equals(key, _commitFoldersKey, StringComparison.Ordinal);
+        var wasCleared = _commitTree is null;
+        var selectedKeys = isNewContent ? [] : wasCleared ? _keptCommitKeys ?? [] : SelectedCommitKeys();
+        _keptCommitKeys = null;
+        if (isNewContent)
         {
             _collapsedCommitFolders.Clear();
             _commitFoldersKey = key;
@@ -108,16 +125,32 @@ public partial class RepoTabViewModel
         IsCommitFilesStale = false;
         CancelStaleDelayWhenReplaced();
 
-        if (_commitTree!.FirstFileRow is { } first)
+        // A reload of the same content keeps the selection of the user.
+        var selected = _commitTree!.Rows.Cast<ITreeRow>().Where(row => selectedKeys.Contains(row.Key)).ToList();
+        var isReload = selected.Count > 0;
+        if (!isReload && _commitTree.FirstFileRow is { } first)
         {
-            SelectCommitRows([first]);
+            selected = [first];
+        }
+
+        SelectCommitRows(selected);
+        if (selected.Count == 0)
+        {
+            ShowDiff(fileItems.Count == 0 ? "No file changes" : "Select a file", null);
+        }
+
+        // A reload keeps the offset, also when the user scrolled away from the selected row.
+        if (isReload)
+        {
+            CommitRowsShown?.Invoke(wasCleared ? CommitListOffset : null, false);
         }
         else
         {
-            SelectCommitRows([]);
-            ShowDiff(fileItems.Count == 0 ? "No file changes" : "Select a file", null);
+            CommitRowsShown?.Invoke(0, true);
         }
     }
+
+    private HashSet<string> SelectedCommitKeys() => SelectedCommitRows.Select(row => row.Key).ToHashSet();
 
     private void ShowCommitTree(IReadOnlyList<CommitFileItem> files)
     {
@@ -132,6 +165,14 @@ public partial class RepoTabViewModel
 
     private void ClearCommitFiles()
     {
+        // A history reload clears the commit and then selects it again.
+        if (_commitTree is not null && SelectedCommitRows.Count > 0)
+        {
+            _keptCommitKeys = SelectedCommitKeys();
+            CommitListOffset = 0;
+            CommitRowsClearing?.Invoke();
+        }
+
         ChangeCommitRows(() =>
         {
             CommitFiles = [];
