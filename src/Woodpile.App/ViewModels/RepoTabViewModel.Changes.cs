@@ -504,11 +504,7 @@ public partial class RepoTabViewModel
 
     private async Task<string?> ExecuteIndexOperationAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
     {
-        await RunMutatingAsync(async token =>
-        {
-            await action(token);
-            await RefreshAfterCommandAsync();
-        }, cancellationToken);
+        await RunMutatingAsync(action, RefreshAfterCommandAsync, cancellationToken);
         return null;
     }
 

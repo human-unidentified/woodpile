@@ -10,6 +10,7 @@ public sealed partial class MainWindow
     private bool _closeConfirmed;
     private bool _closePromptOpen;
     private int _closeGeneration;
+    private int _quietFailures;
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
@@ -17,8 +18,7 @@ public sealed partial class MainWindow
             && e.CloseReason != WindowCloseReason.OSShutdown
             && DataContext is MainWindowViewModel viewModel)
         {
-            var running = viewModel.Tabs.Where(tab => tab.Progress.IsRunning).ToList();
-            if (running.Count > 0)
+            if (viewModel.Tabs.Any(tab => tab.IsBusy))
             {
                 e.Cancel = true;
                 if (_closeAfterOperations)
@@ -31,7 +31,7 @@ public sealed partial class MainWindow
                 }
                 else if (!_closePromptOpen)
                 {
-                    Dispatcher.UIThread.Post(async () => await RunUiAsync(() => CloseWhenIdleAsync(running), "Close"));
+                    Dispatcher.UIThread.Post(async () => await RunUiAsync(() => CloseWhenIdleAsync(viewModel), "Close"));
                 }
 
                 return;
@@ -54,21 +54,16 @@ public sealed partial class MainWindow
         }
     }
 
-    private async Task CloseWhenIdleAsync(IReadOnlyList<RepoTabViewModel> running)
+    private async Task CloseWhenIdleAsync(MainWindowViewModel viewModel)
     {
+        List<RepoTabViewModel> busy;
+        var failuresAtStart = _quietFailures;
         _closePromptOpen = true;
         try
         {
-            var prompt = ProgressStopText.ForClose(
-                running.Select(tab => (tab.Progress.Title, tab.Title, tab.Progress.Kind)).ToList(),
-                wholeWindow: true);
-            var confirm = await new ConfirmDialog(
-                prompt.Title,
-                prompt.Question,
-                prompt.Detail,
-                prompt.ConfirmText,
-                dangerous: running.All(tab => tab.Progress.Kind == ProgressKind.Network)).ShowDialog<bool>(this);
-            if (!confirm)
+            await Task.WhenAll(viewModel.Tabs.Select(tab => tab.WaitForQuietCommandAsync()));
+            busy = viewModel.Tabs.Where(tab => tab.IsBusy).ToList();
+            if (busy.Count > 0 && !await ConfirmCloseAsync(busy, wholeWindow: true))
             {
                 return;
             }
@@ -78,26 +73,67 @@ public sealed partial class MainWindow
             _closePromptOpen = false;
         }
 
-        _closeAfterOperations = true;
-        var generation = ++_closeGeneration;
-        if (DataContext is MainWindowViewModel viewModel)
+        if (busy.Count == 0)
         {
-            viewModel.StatusMessage = ProgressStopText.WaitingForClose;
+            if (!await HasNewQuietFailureAsync(failuresAtStart))
+            {
+                Close();
+            }
+
+            return;
         }
 
-        foreach (var tab in running)
+        _closeAfterOperations = true;
+        var generation = ++_closeGeneration;
+        viewModel.StatusMessage = ProgressStopText.WaitingForClose;
+        foreach (var tab in busy)
         {
             tab.Progress.RequestStop();
         }
 
-        await Task.WhenAll(running.Select(tab => tab.Progress.WhenIdleAsync()));
-        if (!_closeAfterOperations || generation != _closeGeneration)
+        while (viewModel.Tabs.Any(tab => tab.IsBusy))
         {
+            await Task.WhenAll(viewModel.Tabs.Select(tab => tab.WhenIdleAsync()));
+            if (!_closeAfterOperations || generation != _closeGeneration)
+            {
+                return;
+            }
+        }
+
+        if (await HasNewQuietFailureAsync(failuresAtStart))
+        {
+            _closeAfterOperations = false;
+            viewModel.StatusMessage = string.Empty;
             return;
         }
 
         _closeConfirmed = true;
         Close();
+    }
+
+    /// <summary>True when a quiet command failed during the wait. The window stays open to show its error.</summary>
+    private async Task<bool> HasNewQuietFailureAsync(int failuresAtStart)
+    {
+        // The tab is idle before the error reaches RunQuietAsync.
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        return _quietFailures != failuresAtStart;
+    }
+
+    private Task<bool> ConfirmCloseAsync(IReadOnlyList<RepoTabViewModel> busy, bool wholeWindow)
+    {
+        // A command without a progress sheet leaves the title of the last sheet there.
+        List<(string Operation, string Tab, ProgressKind Kind)> running = busy
+            .Select(tab => tab.Progress.IsRunning
+                ? (tab.Progress.Title, tab.Title, tab.Progress.Kind)
+                : (string.Empty, tab.Title, ProgressKind.Local))
+            .ToList();
+        var prompt = ProgressStopText.ForClose(running, wholeWindow);
+        return new ConfirmDialog(
+            prompt.Title,
+            prompt.Question,
+            prompt.Detail,
+            prompt.ConfirmText,
+            dangerous: running.All(item => item.Kind == ProgressKind.Network)).ShowDialog<bool>(this);
     }
 
     private async Task OfferCancelPendingCloseAsync()
@@ -129,29 +165,18 @@ public sealed partial class MainWindow
 
     private async Task RequestCloseTabAsync(MainWindowViewModel viewModel, RepoTabViewModel tab)
     {
-        if (!tab.Progress.IsRunning)
+        if (!await tab.WaitForQuietCommandAsync())
         {
-            viewModel.CloseTab(tab);
-            return;
+            if (!await ConfirmCloseAsync([tab], wholeWindow: false))
+            {
+                return;
+            }
+
+            tab.Progress.IsClosing = true;
+            tab.Progress.RequestStop();
+            await tab.WhenIdleAsync();
         }
 
-        var prompt = ProgressStopText.ForClose(
-            [(tab.Progress.Title, tab.Title, tab.Progress.Kind)],
-            wholeWindow: false);
-        var confirm = await new ConfirmDialog(
-            prompt.Title,
-            prompt.Question,
-            prompt.Detail,
-            prompt.ConfirmText,
-            dangerous: tab.Progress.Kind == ProgressKind.Network).ShowDialog<bool>(this);
-        if (!confirm)
-        {
-            return;
-        }
-
-        tab.Progress.IsClosing = true;
-        tab.Progress.RequestStop();
-        await tab.Progress.WhenIdleAsync();
         if (viewModel.Tabs.Contains(tab))
         {
             viewModel.CloseTab(tab);

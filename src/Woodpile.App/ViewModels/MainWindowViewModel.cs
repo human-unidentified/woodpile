@@ -1161,7 +1161,7 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     public bool HasRunningOperationForPath(string path) =>
-        TabsForPath(path).Any(tab => tab.Progress.IsRunning);
+        TabsForPath(path).Any(tab => tab.IsBusy);
 
     private List<RepoTabViewModel> TabsForPath(string path)
     {
