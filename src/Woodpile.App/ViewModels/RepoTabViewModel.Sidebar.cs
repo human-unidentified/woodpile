@@ -79,10 +79,19 @@ public partial class RepoTabViewModel
     private int _stashCount;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusBranch))]
     private string _branchName = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusBranch))]
+    private string _headSha = string.Empty;
+
+    public BranchStatus StatusBranch =>
+        BranchStatus.Create(_lastStatus is null ? BranchName : _lastStatus.Branch, HeadSha, Upstream, Ahead, Behind);
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUpstream))]
+    [NotifyPropertyChangedFor(nameof(StatusBranch))]
     [NotifyPropertyChangedFor(nameof(PushAfterCommitText))]
     private string _upstream = string.Empty;
 
@@ -93,10 +102,12 @@ public partial class RepoTabViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAhead))]
     [NotifyPropertyChangedFor(nameof(CleanPlaceholderSubtitle))]
+    [NotifyPropertyChangedFor(nameof(StatusBranch))]
     private int _ahead;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasBehind))]
+    [NotifyPropertyChangedFor(nameof(StatusBranch))]
     private int _behind;
 
     public bool HasAhead => Ahead > 0;

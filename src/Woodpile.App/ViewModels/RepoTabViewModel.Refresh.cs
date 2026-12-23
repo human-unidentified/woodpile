@@ -75,7 +75,18 @@ public partial class RepoTabViewModel
             return;
         }
 
+        var headSha = string.Empty;
+        if (status.Branch is null)
+        {
+            headSha = (await Session.ReadHeadAsync(cancellationToken)).Sha ?? string.Empty;
+            if (generation != _statusGeneration)
+            {
+                return;
+            }
+        }
+
         _lastStatus = status;
+        HeadSha = headSha;
         ApplyStatus(status);
         await FillPendingMessageAsync(cancellationToken);
         UpdateCurrentWorktreeStatus(status);
@@ -90,8 +101,7 @@ public partial class RepoTabViewModel
     private void ApplyStatus(RepoStatus status)
     {
         var previousSelection = SelectedChanges;
-        BranchName = status.Branch ?? "detached HEAD";
-        Upstream = status.Upstream ?? string.Empty;
+        BranchName = status.Branch ?? "detached HEAD";        Upstream = status.Upstream ?? string.Empty;
         Ahead = status.Ahead;
         Behind = status.Behind;
         _repoState = status.State;

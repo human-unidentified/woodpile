@@ -903,6 +903,9 @@
     <Style Selector="ListBox ListBoxItem:selected Border.treeRow.folder TextBlock.group">
         <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
     </Style>
+    <Style Selector="TextBlock.statusBranch">
+        <Setter Property="MaxWidth" Value="220" />
+    </Style>
     <Style Selector="Border.badge">
         <Setter Property="Background" Value="{DynamicResource WoodpileAccentBrush}" />
         <Setter Property="CornerRadius" Value="8" />
