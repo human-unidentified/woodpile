@@ -79,6 +79,11 @@ public static class DiscardTargets
     public static IReadOnlyList<string> ShownDeleted(IEnumerable<FileChangeItem> items) =>
         items.Where(item => !item.IsStaged && item.Status == 'D').Select(item => item.Path).ToList();
 
+    public static int CountTouched(IReadOnlyList<FileChangeItem> items, Func<string, bool> hasGitFolder) =>
+        // A nested repository stays where it is, so it does not count. git lists it as a folder, so only those rows
+        // need a look on disk.
+        items.Count(item => !(item.Status == '?' && IsFolder(item.Path) && hasGitFolder(item.Path)));
+
     /// <summary>The files whose edits "Discard all" throws away. New files go to the bin with their edits.</summary>
     public static int CountWithLostEdits(IEnumerable<FileChangeItem> items, IReadOnlyList<string> newFiles) =>
         items
