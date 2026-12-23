@@ -25,7 +25,7 @@ To keep settings next to the program (portable mode), create an empty file `port
 |---|---|
 | **History** | Commit graph, branch / remote / tag badges, unpushed markers, `Current branch` / `All branches`, compare two commits, file history |
 | **Search** | By message, author, hash and file path (`author:`, `msg:`, `sha:`, `file:`), with a cached path index |
-| **Changes** | Stage and unstage by file, hunk or line; discard; commit and amend; stash; submodule changes; select several files for a combined diff |
+| **Changes** | Files as a tree or a flat list; stage and unstage by folder, file, hunk or line; discard; commit and amend; stash; submodule changes; select several files for a combined diff |
 | **Diff** | Inline and side-by-side, virtualized for large files; combined diff for several files |
 | **Branches and remotes** | Create, checkout, rename, delete, merge; rebase onto a branch or remote branch; reset to a remote branch (soft, mixed or hard); fetch, pull, push; tags; `Create pull request` link |
 | **Conflicts** | Banner with `Abort` / `Continue` for merge, rebase, cherry-pick and revert; per-file `Ours` / `Theirs` / open in editor |
@@ -60,7 +60,7 @@ Not there yet: interactive rebase, clone, init, remote management (add, rename, 
 | `Delete` | Discard or delete the selected change |
 | `Ctrl+A` / `Ctrl+C` | Select all files / copy their paths (in Changes and in commit files) |
 | `F2` / `Delete` | Rename / delete the selected branch in the sidebar |
-| `Left` / `Right` / `Enter` | Close or open a folder in the sidebar or in commit files |
+| `Left` / `Right` / `Enter` | Close or open a folder in the sidebar, Changes or commit files |
 | `Shift+F10` or `Menu` | Open the context menu (sidebar and history) |
 | `Ctrl+1` / `2` / `3` | Layout: details at the bottom / on the right / off |
 | `Ctrl+B` | Pin or auto-hide the sidebar |

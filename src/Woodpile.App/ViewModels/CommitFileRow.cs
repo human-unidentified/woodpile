@@ -33,6 +33,10 @@ public sealed class CommitFileRow(CommitFileItem file, string label, int depth, 
         }
     }
 
+    public bool? IsStaged => null;
+
+    public string CheckName => string.Empty;
+
     public string StatusText => File.StatusText;
 
     public bool IsAdded => File.IsAdded;

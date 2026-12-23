@@ -49,7 +49,7 @@ internal static class ShortcutCatalog
         new(History, "Enter", "Open commit details in Off layout; activate a sidebar item", Surface.Local),
         new(History, "Space", "Select the focused history commit", Surface.Local),
         new(History, "Up / Down", "Move through sidebar lists", Surface.Local),
-        new(History, "Left / Right / Enter", "Close or open a folder in the sidebar or in commit files", Surface.Local),
+        new(History, "Left / Right / Enter", "Close or open a folder in the sidebar, Changes or commit files", Surface.Local),
 
         new(View, "Ctrl+1 / Ctrl+2 / Ctrl+3", "Layout: Bottom / Right / Off", Surface.Menu, "_Bottom / _Right / _Off"),
         new(View, "Ctrl+B", "Toggle sidebar pin and auto-hide", Surface.MenuAndButton, "_Auto-hide"),

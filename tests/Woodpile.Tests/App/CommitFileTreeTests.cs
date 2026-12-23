@@ -152,8 +152,10 @@ public sealed class CommitFileTreeTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void ToggleTooltip_SaysThatChangesStaysFlat(bool asTree) =>
-        Assert.EndsWith("Changes is always a flat list.", FileTreeToggle.Tooltip(asTree), StringComparison.Ordinal);
+    public void ToggleTooltip_SaysWhatAClickDoes(bool asTree) =>
+        Assert.Equal(
+            asTree ? "Show changed files as a flat list." : "Show changed files as folders.",
+            FileTreeToggle.Tooltip(asTree));
 
     private static CommitFileItem File(string path) => new(path, null, "M  " + path, FileChangeStatus.Modified);
 

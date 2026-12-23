@@ -4,6 +4,6 @@ namespace Woodpile.App.ViewModels;
 public static class FileTreeToggle
 {
     public static string Tooltip(bool asTree) => asTree
-        ? "Show changed files as a flat list. Changes is always a flat list."
-        : "Show changed files as folders. Changes is always a flat list.";
+        ? "Show changed files as a flat list."
+        : "Show changed files as folders.";
 }
