@@ -76,15 +76,8 @@ public sealed class SearchResultsSource : IList, INotifyCollectionChanged
             return -1;
         }
 
-        for (var i = 0; i < _indices.Count; i++)
-        {
-            if (Equals(this[i], row))
-            {
-                return i;
-            }
-        }
-
-        return -1;
+        var fullIndex = _fullSource.IndexOfSha(row.Sha);
+        return fullIndex < 0 ? -1 : _indices.IndexOf(fullIndex);
     }
 
     public void CopyTo(Array array, int index)
