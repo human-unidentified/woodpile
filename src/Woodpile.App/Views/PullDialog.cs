@@ -18,8 +18,9 @@ public sealed class PullDialog : DialogBase
         IReadOnlyList<RemoteItem> remotes,
         IReadOnlyList<string> remoteBranches,
         string localBranch,
+        string upstream,
         string selectedRemote,
-        string selectedRemoteBranch,
+        string? selectedRemoteBranch,
         bool commitMerged,
         bool includeMessages,
         bool noFastForward,
@@ -47,6 +48,7 @@ public sealed class PullDialog : DialogBase
         var branchCombo = new ComboBox
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
+            PlaceholderText = "Choose a branch",
         };
         var refreshButton = new Button
         {
@@ -81,9 +83,9 @@ public sealed class PullDialog : DialogBase
         void ShowBranches(IReadOnlyList<string> branches, string? preferred)
         {
             branchCombo.ItemsSource = branches;
-            branchCombo.SelectedItem = branches.FirstOrDefault(branch => branch == preferred)
-                ?? branches.FirstOrDefault(branch => branch == localBranch)
-                ?? branches.FirstOrDefault();
+            branchCombo.SelectedItem = preferred is null
+                ? PullTarget.DefaultBranch(branches, remoteCombo.SelectedItem as string ?? string.Empty, upstream, localBranch)
+                : branches.FirstOrDefault(branch => branch == preferred);
         }
 
         var branchRequests = new LatestRequest();
@@ -215,7 +217,7 @@ public sealed class PullDialog : DialogBase
             Children = { fields, modeColumn, mergeOptionsBox },
         });
         AddCancelButton("Cancel", () => Close(null));
-        AddPrimaryButton("Pull", () =>
+        var pullButton = AddPrimaryButton("Pull", () =>
         {
             var remote = remoteCombo.SelectedItem as string ?? string.Empty;
             var branch = branchCombo.SelectedItem as string ?? string.Empty;
@@ -233,5 +235,15 @@ public sealed class PullDialog : DialogBase
                 string.Equals(mode, RebaseMode, StringComparison.Ordinal),
                 string.Equals(mode, FastForwardOnlyMode, StringComparison.Ordinal)));
         });
+        ToolTip.SetShowOnDisabled(pullButton, true);
+
+        void UpdatePullButton()
+        {
+            pullButton.IsEnabled = branchCombo.SelectedItem is string;
+            ToolTip.SetTip(pullButton, pullButton.IsEnabled ? null : "Choose a branch first.");
+        }
+
+        branchCombo.SelectionChanged += (_, _) => UpdatePullButton();
+        UpdatePullButton();
     }
 }

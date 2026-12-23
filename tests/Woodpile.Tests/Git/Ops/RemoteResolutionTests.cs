@@ -38,6 +38,21 @@ public sealed class RemoteResolutionTests
     }
 
     [Fact]
+    public async Task ResolveRemoteAsync_UpstreamRemoteHasASlash_TakesTheLongestName()
+    {
+        using var repo = new TempRepo();
+        repo.Run("remote", "add", "origin", "https://example.invalid/origin.git");
+        repo.Run("remote", "add", "team/fork", "https://example.invalid/fork.git");
+
+        var remote = await new RemoteOps(repo.Runner).ResolveRemoteAsync(
+            repo.RepoPath,
+            preferredRemote: "origin",
+            upstream: "team/fork/topic");
+
+        Assert.Equal("team/fork", remote);
+    }
+
+    [Fact]
     public async Task ResolveRemoteAsync_FallsBackToFirstRemote()
     {
         using var repo = new TempRepo();
