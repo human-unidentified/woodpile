@@ -181,7 +181,7 @@ public sealed class BlameViewControl : Decorator
                 IsLightDismissEnabled = false,
                 HorizontalOffset = 8,
             };
-            _toolTipTimer.Tick += (_, _) => ShowToolTip();
+            _toolTipTimer.OnTick(ShowToolTip);
             ActualThemeVariantChanged += (_, _) => InvalidateVisual();
             PointerPressed += OnPointerPressed;
             PointerMoved += OnPointerMoved;

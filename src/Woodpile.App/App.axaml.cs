@@ -163,7 +163,7 @@ public sealed partial class App : Application
         }
     }
 
-    private void ReportUiError(Exception exception)
+    internal void ReportUiError(Exception exception)
     {
         _fileLog?.Error("ui", exception);
         _crashDialogRule.AddError();

@@ -592,7 +592,7 @@ public sealed partial class MainWindow
         _branchClickTimer.Start();
     }
 
-    private async void OnBranchClickTimerTick(object? sender, EventArgs e)
+    private async void OnBranchClickTimerTick()
     {
         await RunUiAsync(async () =>
         {

@@ -87,7 +87,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         _session = session;
         _operations = new BlameOps(session.Runner);
         _showCommit = showCommit;
-        _batchTimer.Tick += (_, _) => DrainRun();
+        _batchTimer.OnTick(DrainRun);
     }
 
     public event EventHandler? CloseRequested;

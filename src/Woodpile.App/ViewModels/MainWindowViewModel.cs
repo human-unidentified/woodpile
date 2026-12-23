@@ -373,7 +373,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _fileLog = fileLog;
         _platformShell = platformShell;
         _commandLogTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-        _commandLogTimer.Tick += (_, _) => FlushPendingCommands();
+        _commandLogTimer.OnTick(FlushPendingCommands);
         if (_fileLog is not null)
         {
             _fileLog.CommandLogged += OnGitCommandLogged;

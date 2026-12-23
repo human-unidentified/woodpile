@@ -80,7 +80,7 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         _baseMinHeight = MinHeight;
-        _branchClickTimer.Tick += OnBranchClickTimerTick;
+        _branchClickTimer.OnTick(OnBranchClickTimerTick);
         ProgressOverlay.PropertyChanged += OnProgressOverlayPropertyChanged;
         ProgressCancelButton.PropertyChanged += OnProgressCancelButtonPropertyChanged;
         ProgressLogBox.TextChanged += (_, _) => _scrollProgressLogToEnd = true;
