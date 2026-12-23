@@ -16,6 +16,23 @@ public sealed class PathIndexGitTests : IDisposable
     }
 
     [Fact]
+    public async Task BuildAsync_RenamedFile_IsFoundByTheOldName()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("old-name.txt", "text\n");
+        repo.Commit("Add");
+        repo.Run("mv", "old-name.txt", "new-name.txt");
+        repo.Commit("Rename");
+        var renameSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        var index = new PathIndex();
+
+        await new PathIndexBuilder(repo.Runner).BuildAsync(repo.RepoPath, index, Path.Combine(_tempDirectory, "paths.bin"));
+
+        Assert.Equal(renameSha, index.Search("old-name")[0]);
+        Assert.Equal([renameSha], index.Search("new-name"));
+    }
+
+    [Fact]
     public async Task BuildAsync_IndexesHistoryAndLoadsIncrementallyFromCache()
     {
         using var repo = new TempRepo();
