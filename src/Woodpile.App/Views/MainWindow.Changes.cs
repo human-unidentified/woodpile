@@ -232,63 +232,109 @@ public sealed partial class MainWindow
             }
 
             e.Handled = true;
-            var sourceList = sender as ListBox;
-            var inputAtKeyPress = _userInputCount;
-            if (await ToggleStageFilesAsync(tab, items) && sourceList is not null)
-            {
-                DispatcherTimer.RunOnce(
-                    () =>
-                    {
-                        // The user went elsewhere: a jump back would send the next key to a file.
-                        if ((inputAtKeyPress != _userInputCount && GetFocusedControl() is not null)
-                            || DataContext is not MainWindowViewModel viewModel
-                            || !ReferenceEquals(viewModel.ActiveTab, tab))
-                        {
-                            return;
-                        }
-
-                        if ((sourceList.IsEffectivelyVisible && FocusFirstChangeItem(sourceList))
-                            || !CommitMessageBox.IsEffectivelyVisible)
-                        {
-                            return;
-                        }
-
-                        CommitMessageBox.Focus(NavigationMethod.Tab);
-                    },
-                    TimeSpan.FromMilliseconds(100));
-            }
+            await ToggleStageAndFocusNextAsync(tab, items);
         }, "Changes");
+    }
+
+    /// <param name="keepSelection">Moves only the focus, unless the selected file leaves its list too.</param>
+    private async Task ToggleStageAndFocusNextAsync(
+        RepoTabViewModel tab,
+        IReadOnlyList<FileChangeItem> items,
+        bool keepSelection = false)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        var list = ChangesList(items[0].IsStaged);
+        var nextKey = list.ItemsSource is TreeRowsSource<ITreeRow> rows ? NextChangeRow.KeyAfter(rows, items) : null;
+        var select = !keepSelection || (tab.SelectedChange is { } selected && items.Contains(selected));
+        var inputAtStart = _userInputCount;
+        var isFocused = false;
+
+        // The command also refreshes branches and submodules. The next Space must not wait for that.
+        tab.StatusApplied += FocusWhenFilesLeft;
+        try
+        {
+            if (!await ToggleStageFilesAsync(tab, items))
+            {
+                return;
+            }
+        }
+        finally
+        {
+            tab.StatusApplied -= FocusWhenFilesLeft;
+        }
+
+        FocusWhenFilesLeft();
+
+        void FocusWhenFilesLeft()
+        {
+            if (!isFocused && !NextChangeRow.HasAny(items[0].IsStaged ? tab.StagedChanges : tab.UnstagedChanges, items))
+            {
+                isFocused = true;
+                Dispatcher.UIThread.Post(FocusNext);
+            }
+        }
+
+        void FocusNext()
+        {
+            // The user went elsewhere: a jump back would send the next key to a file.
+            if ((inputAtStart != _userInputCount && GetFocusedControl() is not null)
+                || DataContext is not MainWindowViewModel viewModel
+                || !ReferenceEquals(viewModel.ActiveTab, tab))
+            {
+                return;
+            }
+
+            list.UpdateLayout();
+            if (!(list.IsEffectivelyVisible && FocusChangeItem(list, nextKey, select)) && CommitMessageBox.IsEffectivelyVisible)
+            {
+                CommitMessageBox.Focus(NavigationMethod.Tab);
+            }
+        }
     }
 
     private void FocusChangesList()
     {
-        if (!FocusFirstChangeItem(UnstagedChangesList) && !FocusFirstChangeItem(StagedChangesList))
+        if (!FocusChangeItem(UnstagedChangesList) && !FocusChangeItem(StagedChangesList))
         {
             CommitMessageBox.Focus(NavigationMethod.Tab);
         }
     }
 
-    private static bool FocusFirstChangeItem(ListBox list)
+    /// <param name="key">The row to focus. Without it or when it is gone, the first file gets the focus.</param>
+    private static bool FocusChangeItem(ListBox list, string? key = null, bool select = true)
     {
         if (list.ItemsSource is not TreeRowsSource<ITreeRow> { Count: > 0 } rows || !list.IsEffectivelyVisible)
         {
             return false;
         }
 
-        // A file, so a repeated Space does not act on a whole folder. With all folders closed there is no file row.
-        var index = 0;
-        while (index < rows.Count - 1 && rows.RowAt(index) is FileFolderRow)
+        var index = key is null ? -1 : rows.IndexOfKey(key);
+        if (index < 0)
         {
-            index++;
-        }
-
-        if (rows.RowAt(index) is FileFolderRow)
-        {
+            // A file, so a repeated Space does not act on a whole folder. With all folders closed there is no file row.
             index = 0;
+            while (index < rows.Count - 1 && rows.RowAt(index) is FileFolderRow)
+            {
+                index++;
+            }
+
+            if (rows.RowAt(index) is FileFolderRow)
+            {
+                index = 0;
+            }
         }
 
-        list.SelectedIndex = index;
+        if (select)
+        {
+            list.SelectedIndex = index;
+        }
+
         list.ScrollIntoView(index);
+        list.UpdateLayout();
         // Rows are virtual: the first row control in the tree can belong to any file.
         var container = list.ContainerFromIndex(index);
         container?.Focus(NavigationMethod.Tab);
