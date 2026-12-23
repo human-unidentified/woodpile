@@ -3,7 +3,8 @@
 ## [Unreleased]
 
 ### Changed
-- A long path is cut on the left, so the folder or file name stays visible. The tooltip of the repository path, of a file in Changes and of the diff title shows the full path. The repository path is no longer repeated next to `Changes` and `History`.
+- The bar with the current branch and the repository path below the toolbar is gone. The status bar now shows the current branch at the left, with the push and pull counts. A click opens the branch picker. A detached HEAD shows the short commit id. The repository path is in the tooltip of its tab, and `Copy path` is in the tab menu.
+- A long path is cut on the left, so the folder or file name stays visible. The tooltip of a file in Changes and of the diff title shows the full path. The repository path is no longer repeated next to `Changes` and `History`.
 - The folders of the sidebar stay open or closed for each repository, also after a restart. A click on a folder only selects it. The chevron, a double-click, `Enter`, and `Left` and `Right` open and close it. Folders under a remote and tag folders start closed. Local branches always show as folders, and `Settings > Appearance > Show branches as tree` turns this off. A branch that another worktree uses shows a folder icon with a tooltip, without the word `worktree`, so the name has more room.
 - A click on `commit-graph: …` or `fsmonitor: …` in the status bar opens a small panel, not Settings. It shows the git commands that `Optimize` runs, and has `Optimize` and `Learn more`.
 ### Added

@@ -60,6 +60,7 @@ In markup use `{StaticResource Space8}` for `Spacing`, `ColumnSpacing` and `RowS
   `operation` is the yellow banner for a merge, rebase, cherry-pick or revert. Add `ok` when no conflict is left: the banner turns green (`WpOkBgBrush`, `WpOkBrush`). `warnDot` and `okDot` are the round status icons in its header.
 - A `TextBlock` with `resolved` is muted and struck through. The operation banner uses it for a file that is resolved.
 - Text boxes: `compact`, `mono`, `message`, `error`.
+- `TextBlock.statusBranch` limits the width of the branch name in the status bar, so the message and the buttons stay visible.
 - Tree rows: `Border.treeRow` is one row of a sidebar tree (small left padding, minimum height 28). Add `folder` for a folder row, which shows the list selection. A leaf that is a button uses `it treeRow`. `Button.chevron` opens and closes a folder and fills the row height.
 - On/off button with only an icon: `ToggleButton.icon`. A frame and a fill show that it is on. It has a tooltip that says what a click does, and a name for screen readers.
 
@@ -91,6 +92,7 @@ Do not add a line to hide a new violation. Fix the view.
 - A placeholder shows an example value, not the label. A tooltip adds new information.
 - Do not show raw exception text. Say what failed and what to do. Write details to the log file (`UiErrors.Failed`).
 - Do not write `(s)`. Use the right plural form.
+- The current branch is always at the left of the status bar.
 - The status bar shows no normal state (`0`, `off`, `idle`). The `warn` color means the user must act.
 
 ### Disable, do not refuse

@@ -524,12 +524,48 @@
 
         <!-- Status bar -->
         <Border Grid.Row="6" Classes="statusBar">
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding StatusMessage}"
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
+                <Button x:Name="BranchButton"
+                        Classes="flat status"
+                        IsVisible="{Binding HasActiveTab}"
+                        Click="OnBranchPickerClick"
+                        AutomationProperties.Name="{Binding ActiveTab.StatusBranch.AccessibleName}">
+                    <ToolTip.Tip>
+                        <StackPanel Spacing="{StaticResource Space4}">
+                            <TextBlock Text="{Binding ActiveTab.StatusBranch.Tooltip}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="BranchTipHint" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ToolTip.Tip>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
+                        <controls:StrokeIcon Data="{StaticResource IconBranch}"
+                                             Size="14"
+                                             Foreground="{DynamicResource WoodpileAccentTextBrush}"
+                                             VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding ActiveTab.StatusBranch.Label}"
+                                   Classes="caption muted statusBranch"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="{StaticResource Space2}"
+                                    IsVisible="{Binding ActiveTab.HasAhead}">
+                            <controls:StrokeIcon Data="{StaticResource IconPush}" Size="12" Foreground="{DynamicResource WpMutedBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding ActiveTab.Ahead}" Classes="caption muted" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="{StaticResource Space2}"
+                                    IsVisible="{Binding ActiveTab.HasBehind}">
+                            <controls:StrokeIcon Data="{StaticResource IconPull}" Size="12" Foreground="{DynamicResource WpMutedBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding ActiveTab.Behind}" Classes="caption muted" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+                <TextBlock Grid.Column="1"
+                           Text="{Binding StatusMessage}"
+                           ToolTip.Tip="{Binding StatusMessage}"
                            Classes="caption muted"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
-                <StackPanel Grid.Column="1"
+                <StackPanel Grid.Column="2"
                             Orientation="Horizontal"
                             Spacing="{StaticResource Space16}">
                     <Button Classes="flat status"
@@ -662,97 +698,10 @@
         </Border>
 
         <!-- Workspace -->
-        <Grid Grid.Row="3" RowDefinitions="Auto,*">
-
-            <!-- Current branch bar -->
-            <Border Grid.Row="0"
-                    Classes="lineBottom"
-                    Padding="10,6"
-                    Background="{DynamicResource WpPaneBrush}"
-                    IsVisible="{Binding HasActiveTab}">
-                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto"
-                      ColumnSpacing="{StaticResource Space16}">
-                    <Button x:Name="BranchButton"
-                            Click="OnBranchPickerClick"
-                            Background="{DynamicResource WpCardBrush}"
-                            BorderBrush="{DynamicResource WpBorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="4"
-                            Padding="6,3"
-                            MaxWidth="320">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
-                            <controls:StrokeIcon Data="{StaticResource IconBranch}"
-                                                 Size="16"
-                                                 StrokeThickness="1.4"
-                                                 Foreground="{DynamicResource WoodpileAccentTextBrush}"
-                                                 VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding ActiveTab.BranchName}"
-                                       Classes="caption strong"
-                                       VerticalAlignment="Center"
-                                       MaxWidth="260"
-                                       TextTrimming="CharacterEllipsis" />
-                            <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
-                                                 Size="12"
-                                                 VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding ActiveTab.Upstream}"
-                               Classes="caption muted"
-                               VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="2"
-                                Orientation="Horizontal"
-                                Spacing="{StaticResource Space8}"
-                                VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal"
-                                    IsVisible="{Binding ActiveTab.HasAhead}">
-                            <TextBlock Classes="caption strong"
-                                       Text="{Binding ActiveTab.Ahead}" />
-                            <TextBlock Text=" to push"
-                                       Classes="caption muted" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal"
-                                    IsVisible="{Binding ActiveTab.HasBehind}">
-                            <TextBlock Classes="caption strong"
-                                       Text="{Binding ActiveTab.Behind}" />
-                            <TextBlock Text=" to pull"
-                                       Classes="caption muted" />
-                        </StackPanel>
-                    </StackPanel>
-                    <Grid Grid.Column="3"
-                          ColumnDefinitions="Auto,*"
-                          ColumnSpacing="{StaticResource Space8}"
-                          VerticalAlignment="Center">
-                        <controls:StrokeIcon Data="{StaticResource IconFolder}"
-                                             Size="14"
-                                             Foreground="{DynamicResource WpMutedBrush}"
-                                             VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding ActiveTab.RepoPath}"
-                                   Classes="caption muted"
-                                   VerticalAlignment="Center"
-                                   TextTrimming="PrefixCharacterEllipsis"
-                                   ToolTip.Tip="{Binding ActiveTab.RepoPath}" />
-                    </Grid>
-                    <Button Grid.Column="4"
-                            Classes="flat"
-                            Click="OnShowChangesClick"
-                            Padding="8,3"
-                            VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}">
-                            <TextBlock Text="{Binding ActiveTab.ChangesSummary}"
-                                       Classes="caption accent" />
-                            <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
-                                                 Size="12"
-                                                 Foreground="{DynamicResource WoodpileAccentTextBrush}"
-                                                 VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                </Grid>
-            </Border>
+        <Grid Grid.Row="3">
 
             <!-- Main area: workspace or empty state -->
-            <Grid Grid.Row="1">
+            <Grid>
 
                 <!-- Workspace -->
                 <Grid x:Name="WorkspaceGrid"
