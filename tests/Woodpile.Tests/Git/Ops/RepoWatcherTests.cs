@@ -10,6 +10,7 @@ public sealed class RepoWatcherTests
     private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(1);
     private const int MaxAttempts = 5;
+    private const int OpenCount = 1000;
 
     [Fact]
     public async Task WorkingTreeChange_RaisesDebouncedStatusEvent()
@@ -25,6 +26,39 @@ public sealed class RepoWatcherTests
             attempt => repo.WriteFile("file.txt", $"change {attempt}"));
 
         Assert.True(kind.HasFlag(RepoChangeKind.Status));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OpenWhileFilesChange_DoesNotThrow(bool worktreeWatcher)
+    {
+        // An exception in a watcher event handler ends the whole process, so a failure here stops the test run.
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base");
+        using var stop = new CancellationTokenSource();
+        var writers = Enumerable.Range(0, 4)
+            .Select(writer => Task.Factory.StartNew(
+                () =>
+                {
+                    // Own threads, so the thread pool stays free for the watcher events.
+                    var path = Path.Combine(repo.RepoPath, $"busy{writer}.txt");
+                    while (!stop.IsCancellationRequested)
+                    {
+                        File.WriteAllText(path, "x");
+                    }
+                },
+                TaskCreationOptions.LongRunning))
+            .ToArray();
+
+        for (var i = 0; i < OpenCount; i++)
+        {
+            using IDisposable watcher = worktreeWatcher ? new WorktreeWatcher(repo.RepoPath) : CreateWatcher(repo);
+        }
+
+        await stop.CancelAsync();
+        await Task.WhenAll(writers);
     }
 
     [Fact]

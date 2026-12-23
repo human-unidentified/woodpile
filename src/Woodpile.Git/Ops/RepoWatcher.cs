@@ -21,6 +21,8 @@ public sealed class RepoWatcher : IDisposable
         _repoPath = Path.GetFullPath(repoPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         _gitDir = Path.GetFullPath(gitDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
+        // Events can arrive as soon as a watcher is enabled, so the timer exists first.
+        _timer = new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
         _workingWatcher = TryCreateWatcher(_repoPath);
         _gitWatcher = TryCreateWatcher(_gitDir);
         var resolvedCommonDir = _gitDir;
@@ -64,21 +66,23 @@ public sealed class RepoWatcher : IDisposable
             _commonWatcher.Error += OnWatcherError;
             _commonWatcher.EnableRaisingEvents = true;
         }
-
-        _timer = new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
     }
 
     public event EventHandler<RepoChangeKind>? Changed;
 
     public void Dispose()
     {
-        if (_disposed)
+        lock (_gate)
         {
-            return;
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _timer.Dispose();
         }
 
-        _disposed = true;
-        _timer.Dispose();
         if (_workingWatcher is not null)
         {
             _workingWatcher.EnableRaisingEvents = false;
