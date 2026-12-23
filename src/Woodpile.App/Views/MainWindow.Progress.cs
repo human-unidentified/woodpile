@@ -307,6 +307,11 @@ public sealed partial class MainWindow
 
     private async Task RunQuietAsync(RepoTabViewModel tab, string title, Func<CancellationToken, Task> action)
     {
+        if (_closeAfterOperations)
+        {
+            return;
+        }
+
         var status = $"{title}…";
         var version = ++_quietStatusVersion;
         if (DataContext is MainWindowViewModel viewModel && ReferenceEquals(viewModel.ActiveTab, tab))
@@ -320,11 +325,13 @@ public sealed partial class MainWindow
         }
         catch (GitException exception)
         {
+            _quietFailures++;
             await RefreshAfterQuietErrorAsync(tab);
             await new ErrorDialog($"{title} failed", FormatError(exception)).ShowDialog(this);
         }
         catch (Exception exception)
         {
+            _quietFailures++;
             (Application.Current as App)?.LogCritical(title, exception);
             await RefreshAfterQuietErrorAsync(tab);
             await new ErrorDialog($"{title} failed", exception.Message).ShowDialog(this);

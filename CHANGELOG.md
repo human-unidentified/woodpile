@@ -77,6 +77,7 @@
 - Discard on a selection of tracked and untracked files now deletes the untracked files too. Before, it restored only the tracked files, although the dialog named both.
 - The close prompt no longer says "The creating worktree operation" for an operation it does not know. It says "An operation". The status text after a history edit now points to `Actions > Backups…`.
 - The `Backups…` window has a `Delete old backups…` button. It lists the backups older than 30 days and deletes them only after you confirm. The button is off when there are none.
+- Closing the window or a tab during `Discard`, stage or unstage waits until git finishes, also when the command still waits in the queue. Before, `Discard` could move new files to the Recycle Bin and then not restore the other files.
 
 ## [0.1.4] - 2026-12-22
 
