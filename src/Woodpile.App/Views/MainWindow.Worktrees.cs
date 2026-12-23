@@ -119,10 +119,10 @@ public sealed partial class MainWindow
             {
                 await tab.RunMutatingAsync(async token =>
                 {
-                    await operations.WriteMetadataAsync(item.Path, result, token);
-                    if (!string.IsNullOrEmpty(item.BranchName))
+                    var saved = await operations.UpdateMetadataAsync(item.Path, current, result, token);
+                    if (!string.IsNullOrEmpty(item.BranchName) && result.Task != current.Task.Trim())
                     {
-                        await operations.SetBranchDescriptionAsync(item.Path, item.BranchName, result.Task, token);
+                        await operations.SetBranchDescriptionAsync(item.Path, item.BranchName, saved.Task, token);
                     }
                 }, CancellationToken.None);
 
