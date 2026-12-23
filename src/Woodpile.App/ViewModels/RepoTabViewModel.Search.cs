@@ -66,27 +66,59 @@ public partial class RepoTabViewModel
             return;
         }
 
+        var wasActive = IsSearchActive;
         _activeSearchSource = null;
         IsSearchActive = false;
         IsFileSearch = false;
-        HistoryItems = _historySource;
+        if (wasActive && _historySource is not null)
+        {
+            ShowHistoryAfterSearch(_historySource);
+        }
+        else
+        {
+            HistoryItems = _historySource;
+        }
+
         if (_historySource is not null)
         {
             HistorySummary = _historySource.Count == 1 ? "1 commit" : $"{_historySource.Count:N0} commits";
-            if (_hadSelectionBeforeSearch && _selectedBeforeSearch is not null)
-            {
-                var index = _historySource.IndexOfSha(_selectedBeforeSearch.Sha);
-                if (index >= 0 && index < _historySource.Count)
-                {
-                    ResetCommitComparison();
-                    SelectedCommit = _historySource[index] as HistoryRow;
-                }
-            }
         }
 
-        _selectedBeforeSearch = null;
-        _hadSelectionBeforeSearch = false;
+        ForgetPlaceBeforeSearch();
         SearchStatusChanged?.Invoke(null);
+    }
+
+    private void ShowHistoryAfterSearch(HistoryItemsSource source)
+    {
+        var (sha, isReveal) = SearchReturn.Resolve(
+            SelectedCommit?.Sha ?? _selectedInSearch,
+            _selectedBeforeSearch,
+            source.IndexOfSha);
+        HistoryRowsReplacing?.Invoke();
+        try
+        {
+            ResetCommitComparison();
+            HistoryItems = source;
+            if (sha is not null && source[source.IndexOfSha(sha)] is HistoryRow row)
+            {
+                SelectReloadedCommit(row);
+            }
+            else
+            {
+                SelectedCommit = null;
+            }
+        }
+        finally
+        {
+            HistoryRowsReplaced?.Invoke(isReveal, _placeBeforeSearch);
+        }
+    }
+
+    private void ForgetPlaceBeforeSearch()
+    {
+        _selectedBeforeSearch = null;
+        _selectedInSearch = null;
+        _placeBeforeSearch = null;
     }
 
     private async Task RunSearchAsync(string rawQuery, int generation, CancellationToken token)
@@ -106,10 +138,15 @@ public partial class RepoTabViewModel
 
         try
         {
-            if (!IsSearchActive)
+            if (IsSearchActive)
             {
-                _selectedBeforeSearch = SelectedCommit;
-                _hadSelectionBeforeSearch = SelectedCommit is not null;
+                // The new results have no selection. The choice in the old ones still counts.
+                _selectedInSearch = SelectedCommit?.Sha ?? _selectedInSearch;
+            }
+            else
+            {
+                _selectedBeforeSearch = SelectedCommit?.Sha;
+                _placeBeforeSearch = FirstVisibleRow?.Invoke();
             }
 
             IsSearchActive = true;

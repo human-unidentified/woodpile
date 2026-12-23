@@ -12,7 +12,6 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow
 {
-    private HistoryPlace? _historyAnchor;
     private bool _historyHadFocus;
 
     /// <summary>Null at the top of the list: there a new commit must show.</summary>
@@ -109,12 +108,11 @@ public sealed partial class MainWindow
 
     private void OnHistoryRowsReplacing()
     {
-        _historyAnchor = FirstVisibleHistoryRow();
         _historyHadFocus = IsFocusInside(HistoryList);
         _syncingHistorySelection = true;
     }
 
-    private void OnHistoryRowsReplaced(bool revealSelected)
+    private void OnHistoryRowsReplaced(bool revealSelected, HistoryPlace? place)
     {
         try
         {
@@ -126,13 +124,9 @@ public sealed partial class MainWindow
             var selected = tab.SelectedCommit is { } commit ? rows.IndexOfSha(commit.Sha) : -1;
             HistoryList.SelectedIndex = selected;
             HistoryList.UpdateLayout();
-            if (!revealSelected)
-            {
-                RestoreHistoryPlace(_historyAnchor);
-            }
-
-            var isAnchorLost = _historyAnchor is { } old && rows.IndexOfSha(old.Sha) < 0;
-            if ((revealSelected || isAnchorLost) && selected >= 0)
+            RestoreHistoryPlace(place);
+            var isPlaceLost = place is { } old && rows.IndexOfSha(old.Sha) < 0;
+            if ((revealSelected || isPlaceLost) && selected >= 0)
             {
                 RevealHistoryRow(selected);
             }

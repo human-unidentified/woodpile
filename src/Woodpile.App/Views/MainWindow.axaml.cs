@@ -252,9 +252,9 @@ public sealed partial class MainWindow : Window
             _historySelectionTab.HistoryRowsReplaced -= OnHistoryRowsReplaced;
             _historySelectionTab.HistorySelectionRestored -= OnHistorySelectionRestored;
             _historySelectionTab.HistoryLabelsUpdated -= OnHistoryLabelsUpdated;
-            var firstVisible = _tabPlaces.TryGetValue(_historySelectionTab, out var place) ? place.History?.Sha : null;
+            var firstVisible = _tabPlaces.TryGetValue(_historySelectionTab, out var place) ? place.History : null;
             // A reload in the background keeps the old rows until this commit is loaded.
-            _historySelectionTab.FirstVisibleCommit = () => firstVisible;
+            _historySelectionTab.FirstVisibleRow = () => firstVisible;
             _historySelectionTab.SidebarFilterApplied -= OnActiveTabSidebarFilterApplied;
             _historySelectionTab.SidebarRowsChanging -= OnActiveTabSidebarRowsChanging;
             _historySelectionTab.SidebarRowsChanged -= OnActiveTabSidebarRowsChanged;
@@ -275,7 +275,7 @@ public sealed partial class MainWindow : Window
             tab.HistoryRowsReplaced += OnHistoryRowsReplaced;
             tab.HistorySelectionRestored += OnHistorySelectionRestored;
             tab.HistoryLabelsUpdated += OnHistoryLabelsUpdated;
-            tab.FirstVisibleCommit = () => FirstVisibleHistoryRow()?.Sha;
+            tab.FirstVisibleRow = FirstVisibleHistoryRow;
             tab.SidebarFilterApplied += OnActiveTabSidebarFilterApplied;
             tab.SidebarRowsChanging += OnActiveTabSidebarRowsChanging;
             tab.SidebarRowsChanged += OnActiveTabSidebarRowsChanged;

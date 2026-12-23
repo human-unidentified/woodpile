@@ -42,8 +42,8 @@ public partial class RepoTabViewModel
 
     public event Action? HistoryRowsReplacing;
 
-    /// <summary>True: the list scrolls to the selected commit. False: it keeps the rows that the user sees.</summary>
-    public event Action<bool>? HistoryRowsReplaced;
+    /// <summary>True: the list scrolls to the selected commit. False: it goes to the given place.</summary>
+    public event Action<bool, HistoryPlace?>? HistoryRowsReplaced;
 
     /// <summary>The selected commit is loaded now. The list marks it and does not scroll.</summary>
     public event Action? HistorySelectionRestored;
@@ -52,7 +52,7 @@ public partial class RepoTabViewModel
     public event Action? HistoryLabelsUpdated;
 
     /// <summary>Gives the first commit in a scrolled list, else null.</summary>
-    public Func<string?>? FirstVisibleCommit { get; set; }
+    public Func<HistoryPlace?>? FirstVisibleRow { get; set; }
 
     public Task LoadHistoryAsync() => LoadHistoryAsync(revealSha: null);
 
@@ -113,6 +113,7 @@ public partial class RepoTabViewModel
                     return;
                 }
 
+                var place = FirstVisibleRow?.Invoke();
                 HistoryRowsReplacing?.Invoke();
                 try
                 {
@@ -122,7 +123,7 @@ public partial class RepoTabViewModel
                 }
                 finally
                 {
-                    HistoryRowsReplaced?.Invoke(isRevealed);
+                    HistoryRowsReplaced?.Invoke(isRevealed, place);
                 }
             }
 
@@ -160,13 +161,14 @@ public partial class RepoTabViewModel
                 maxLane = Math.Max(maxLane, rowsMaxLane);
                 if (!isShown)
                 {
-                    if (!HistoryReloadRule.CanShow(
+                    // The search results use the old rows until the search runs again.
+                    if (IsSearchActive || !HistoryReloadRule.CanShow(
                         source.IndexOfSha,
                         source.Count,
                         sha => _historySource?.IndexOfSha(sha) ?? -1,
                         revealSha,
                         SelectedCommit?.Sha ?? selectedSha,
-                        FirstVisibleCommit?.Invoke()))
+                        FirstVisibleRow?.Invoke()?.Sha))
                     {
                         return;
                     }
@@ -198,14 +200,12 @@ public partial class RepoTabViewModel
                     _shaToReselect = selectedSha;
                     _historyVersion = (refsSnapshot.RawOutput, head is { IsDetached: true } ? head.Sha ?? string.Empty : string.Empty);
                     _historyTips = tips;
-                    if (!IsSearchActive
-                        && !IsComparingCommits
-                        && _historySource is { Count: > 0 }
-                        && ReferenceEquals(HistoryItems, _historySource))
+                    if (_historySource is { Count: > 0 }
+                        && (IsSearchActive || (!IsComparingCommits && ReferenceEquals(HistoryItems, _historySource))))
                     {
                         isShown = false;
                         _loadingSource = source;
-                        if (revealSha is not null)
+                        if (revealSha is not null || (IsSearchActive && _isAllBranchesShown != showAllBranches))
                         {
                             HistorySummary = "Loading history...";
                         }
@@ -217,8 +217,7 @@ public partial class RepoTabViewModel
                     _isAllBranchesShown = showAllBranches;
                     _activeSearchSource = null;
                     IsSearchActive = false;
-                    _selectedBeforeSearch = null;
-                    _hadSelectionBeforeSearch = false;
+                    ForgetPlaceBeforeSearch();
                     SearchStatusChanged?.Invoke(null);
                     ResetCommitComparison();
                     SelectedCommit = null;
@@ -245,6 +244,10 @@ public partial class RepoTabViewModel
                     }
 
                     HistorySummary = "0 commits";
+                    if (IsSearchActive)
+                    {
+                        ScheduleSearch(SearchText);
+                    }
                 });
                 return false;
             }
