@@ -111,7 +111,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         Blame = new BlameViewModel(session, ShowCommitFromBlame);
         Blame.CloseRequested += (_, _) => CloseBlame();
 
-        _watcher = new RepoWatcher(session.RepoPath, session.GitDir, session.CommonDir);
+        _watcher = new RepoWatcher(session.RepoPath, session.GitDir, session.CommonDir, session.Runner);
         _watcher.Changed += OnRepositoryChanged;
         _activityTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         _activityTimer.Tick += (_, _) => UpdateAllWorktreeActivityDisplay();

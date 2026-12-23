@@ -10,6 +10,9 @@ public sealed record GitOptions
 
     public bool ThrowOnError { get; init; } = true;
 
+    /// <summary>An exit code that is a normal answer of the command, so the command log does not show it as an error.</summary>
+    public int? NormalExitCode { get; init; }
+
     public string? StandardInput { get; init; }
 
     public IReadOnlyDictionary<string, string>? AdditionalEnvironment { get; init; }

@@ -11,9 +11,10 @@ public sealed record CommandLogItem(
     string WorkingDirectory,
     TimeSpan Duration,
     int? ExitCode,
-    string? Error)
+    string? Error,
+    bool IsNormalExit)
 {
-    public bool IsError => ExitCode != 0;
+    public bool IsError => ExitCode != 0 && !IsNormalExit;
 
     public string TimeText => Time.LocalDateTime.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
 
@@ -39,5 +40,6 @@ public sealed record CommandLogItem(
         entry.WorkingDirectory,
         entry.Duration,
         entry.ExitCode,
-        entry.Error is null ? null : FileLog.MaskSecrets(entry.Error));
+        entry.Error is null ? null : FileLog.MaskSecrets(entry.Error),
+        entry.IsNormalExit);
 }

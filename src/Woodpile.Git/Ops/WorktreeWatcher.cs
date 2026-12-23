@@ -1,4 +1,5 @@
 using System.IO;
+using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Ops;
 
@@ -6,14 +7,20 @@ public sealed class WorktreeWatcher : IDisposable
 {
     private readonly string _worktreePath;
     private readonly FileSystemWatcher? _watcher;
+    private readonly FileSystemWatcher? _indexWatcher;
+    private readonly WorkingTreeChanges _workingChanges;
     private readonly Timer _timer;
+    private readonly EventPause _pause = new();
     private readonly object _gate = new();
+    private bool _raise;
     private bool _disposed;
 
-    public WorktreeWatcher(string worktreePath)
+    /// <summary>With a runner, a change of an ignored path raises no event.</summary>
+    public WorktreeWatcher(string worktreePath, GitRunner? runner = null)
     {
         _worktreePath = Path.GetFullPath(worktreePath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         _timer = new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
+        _workingChanges = new WorkingTreeChanges(_worktreePath, runner, Schedule);
         _watcher = TryCreateWatcher(_worktreePath);
         if (_watcher is not null)
         {
@@ -23,6 +30,18 @@ public sealed class WorktreeWatcher : IDisposable
             _watcher.Renamed += OnRenamed;
             _watcher.Error += OnError;
             _watcher.EnableRaisingEvents = true;
+        }
+
+        // The index says which ignored files are tracked. Our own "git status" does not write it.
+        if (FindGitDir(_worktreePath) is { } gitDir && (_indexWatcher = TryCreateWatcher(gitDir)) is not null)
+        {
+            _indexWatcher.IncludeSubdirectories = false;
+            _indexWatcher.Filter = "index";
+            _indexWatcher.Changed += (_, _) => ScheduleAlways();
+            _indexWatcher.Created += (_, _) => ScheduleAlways();
+            _indexWatcher.Renamed += (_, _) => ScheduleAlways();
+            _indexWatcher.Error += OnError;
+            _indexWatcher.EnableRaisingEvents = true;
         }
     }
 
@@ -41,10 +60,40 @@ public sealed class WorktreeWatcher : IDisposable
             _timer.Dispose();
         }
 
+        _workingChanges.Dispose();
         if (_watcher is not null)
         {
             _watcher.EnableRaisingEvents = false;
             _watcher.Dispose();
+        }
+
+        if (_indexWatcher is not null)
+        {
+            _indexWatcher.EnableRaisingEvents = false;
+            _indexWatcher.Dispose();
+        }
+    }
+
+    private static string? FindGitDir(string worktreePath)
+    {
+        const string prefix = "gitdir:";
+        var path = Path.Combine(worktreePath, ".git");
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                return path;
+            }
+
+            // A linked worktree has a file here that names its git folder.
+            var line = File.ReadLines(path).FirstOrDefault() ?? string.Empty;
+            return line.StartsWith(prefix, StringComparison.Ordinal)
+                ? Path.GetFullPath(line[prefix.Length..].Trim(), worktreePath)
+                : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
         }
     }
 
@@ -56,6 +105,8 @@ public sealed class WorktreeWatcher : IDisposable
             {
                 IncludeSubdirectories = true,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
+                // A build fills the default buffer, and then the paths of the events are lost.
+                InternalBufferSize = 64 * 1024,
             };
         }
         catch (Exception exception) when (exception is IOException or ArgumentException or PlatformNotSupportedException)
@@ -66,7 +117,7 @@ public sealed class WorktreeWatcher : IDisposable
 
     private void OnChanged(object sender, FileSystemEventArgs e)
     {
-        if (!IsIgnored(e.FullPath))
+        if (!IsIgnored(e.FullPath) && _workingChanges.Add(e.FullPath, e.ChangeType))
         {
             Schedule();
         }
@@ -74,13 +125,25 @@ public sealed class WorktreeWatcher : IDisposable
 
     private void OnRenamed(object sender, RenamedEventArgs e)
     {
-        if (!IsIgnored(e.FullPath) || !IsIgnored(e.OldFullPath))
+        var added = !IsIgnored(e.FullPath) && _workingChanges.Add(e.FullPath, e.ChangeType);
+        added |= !IsIgnored(e.OldFullPath) && _workingChanges.Add(e.OldFullPath, e.ChangeType);
+        if (added)
         {
             Schedule();
         }
     }
 
-    private void OnError(object sender, ErrorEventArgs e) => Schedule();
+    private void OnError(object sender, ErrorEventArgs e) => ScheduleAlways();
+
+    private void ScheduleAlways()
+    {
+        lock (_gate)
+        {
+            _raise = true;
+        }
+
+        Schedule();
+    }
 
     private bool IsIgnored(string fullPath)
     {
@@ -110,20 +173,33 @@ public sealed class WorktreeWatcher : IDisposable
                 return;
             }
 
-            _timer.Change(300, Timeout.Infinite);
+            _timer.Change(_pause.Next(Environment.TickCount64), Timeout.Infinite);
         }
     }
 
-    private void OnTimer(object? state)
+    private async void OnTimer(object? state)
     {
+        bool raise;
         lock (_gate)
         {
             if (_disposed)
             {
                 return;
             }
+
+            _pause.Reset();
+            raise = _raise;
+            _raise = false;
         }
 
-        Activity?.Invoke(this, EventArgs.Empty);
+        if (raise)
+        {
+            _workingChanges.Clear();
+        }
+
+        if ((raise || await _workingChanges.TakeVisibleAsync().ConfigureAwait(false)) && !_disposed)
+        {
+            Activity?.Invoke(this, EventArgs.Empty);
+        }
     }
 }
