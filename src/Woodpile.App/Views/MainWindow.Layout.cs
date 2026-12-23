@@ -427,22 +427,29 @@ public sealed partial class MainWindow
         else if (_currentLayout == "Bottom" && MainContentGrid.RowDefinitions.Count >= 3)
         {
             var rows = MainContentGrid.RowDefinitions;
-            // Changes covers these rows. Their minimum heights would push its Commit button out of a low window.
+            var available = MainContentGrid.Bounds.Height;
+            var splitter = rows[1].ActualHeight > 0 ? rows[1].ActualHeight : LayoutLimits.SplitterSize;
+            // Changes covers these rows. Rows higher than the window would push its Commit button out.
+            // Only the limits change, so History gets its splitter height back.
             if (ChangesOverlay.IsVisible)
             {
                 rows[0].MinHeight = 0;
                 rows[2].MinHeight = 0;
+                if (available > 0)
+                {
+                    rows[2].MaxHeight = Math.Max(0, available - splitter);
+                }
+
                 return;
             }
 
             rows[0].MinHeight = LayoutLimits.HistoryMinHeight;
-            var available = MainContentGrid.Bounds.Height;
+            rows[2].MaxHeight = double.PositiveInfinity;
             if (available <= 0)
             {
                 return;
             }
 
-            var splitter = rows[1].ActualHeight > 0 ? rows[1].ActualHeight : LayoutLimits.SplitterSize;
             var room = available - LayoutLimits.HistoryMinHeight - splitter;
             var border = DetailsBorder.BorderThickness.Top;
             var needed = GetCommitDetailsHeight(GetCommitDetailsForm(room - border)) + border;
