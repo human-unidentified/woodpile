@@ -23,7 +23,7 @@ public sealed class SettingsDialog : DialogBase
     private const string ThresholdErrorText = "Active threshold must be a whole number from 1 to 1440.";
     private const string SystemAccent = "System";
     private const string FilesAsTreeHint =
-        "Shows changed files in folders in commit details and commit comparison. Changes is always a flat list.";
+        "Shows changed files in folders in commit details, commit comparison and Changes.";
     private static readonly string[] Pages = ["General", "External tools", "Appearance", "Repository", "Worktrees"];
     private static readonly string[] ThemeLabels = ["System", "Light", "Dark"];
     private static readonly string[] LayoutLabels = ["Bottom", "Right", "Off"];

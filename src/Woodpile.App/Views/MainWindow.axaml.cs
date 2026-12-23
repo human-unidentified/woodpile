@@ -232,9 +232,12 @@ public sealed partial class MainWindow : Window
             _historySelectionTab.CommitSelectionChanged -= OnCommitSelectionChanged;
             _historySelectionTab.CommitRowsShown -= ShowCommitRows;
             _historySelectionTab.CommitRowsClearing -= OnCommitRowsClearing;
+            _historySelectionTab.ChangeRowsChanging -= OnChangeRowsChanging;
+            _historySelectionTab.ChangeRowsChanged -= OnChangeRowsChanged;
         }
 
         _historySelectionTab = tab;
+        _changeListViews = null;
         if (tab is not null)
         {
             tab.PropertyChanged += OnActiveTabPropertyChanged;
@@ -245,6 +248,8 @@ public sealed partial class MainWindow : Window
             tab.CommitSelectionChanged += OnCommitSelectionChanged;
             tab.CommitRowsShown += ShowCommitRows;
             tab.CommitRowsClearing += OnCommitRowsClearing;
+            tab.ChangeRowsChanging += OnChangeRowsChanging;
+            tab.ChangeRowsChanged += OnChangeRowsChanged;
             ApplyGraphColumnWidth(tab);
         }
 
@@ -253,7 +258,7 @@ public sealed partial class MainWindow : Window
         if (tab is not null)
         {
             // Posted: the file lists must have the items of the new tab first.
-            Dispatcher.UIThread.Post(() => RestoreChangeSelection(tab));
+            Dispatcher.UIThread.Post(() => ApplyChangeSelection(tab));
             Dispatcher.UIThread.Post(() =>
             {
                 ApplyCommitSelection();
@@ -266,53 +271,14 @@ public sealed partial class MainWindow : Window
     {
         if (_historySelectionTab is { } tab)
         {
-            RestoreChangeSelection(tab);
+            ApplyChangeSelection(tab);
+            RestoreChangeListViews();
         }
     }
 
     private void OnActiveTabSidebarFilterApplied()
     {
         Dispatcher.UIThread.Post(() => SidebarScrollViewer.Offset = new Vector(0, 0));
-    }
-
-    private void RestoreChangeSelection(RepoTabViewModel tab)
-    {
-        if (DataContext is not MainWindowViewModel viewModel || !ReferenceEquals(viewModel.ActiveTab, tab))
-        {
-            return;
-        }
-
-        _syncingChangeSelection = true;
-        try
-        {
-            StagedChangesList.UnselectAll();
-            UnstagedChangesList.UnselectAll();
-            if (tab.SelectedChange is not { } selected)
-            {
-                tab.SelectedChangeCount = 0;
-                tab.SelectedChangesAllUntracked = false;
-                return;
-            }
-
-            var list = selected.IsStaged ? StagedChangesList : UnstagedChangesList;
-            list.Selection.BeginBatchUpdate();
-            foreach (var index in ChangeSelection.IndexesOf(list.Items, tab.SelectedChanges))
-            {
-                list.Selection.Select(index);
-            }
-
-            list.Selection.EndBatchUpdate();
-
-            var shown = ChangeSelection.InListOrder(list.Items, list.SelectedItems);
-            tab.SelectedChangeCount = shown.Count;
-            tab.SelectedChangesAllUntracked = shown.Count > 0 && shown.All(item => item.Status == '?');
-            // An action must never use a file that the list does not show as selected.
-            tab.SetSelectedChanges(shown, shown.Contains(selected) ? selected : shown.LastOrDefault());
-        }
-        finally
-        {
-            _syncingChangeSelection = false;
-        }
     }
 
     private void OnActiveTabPropertyChanged(object? sender, PropertyChangedEventArgs e)

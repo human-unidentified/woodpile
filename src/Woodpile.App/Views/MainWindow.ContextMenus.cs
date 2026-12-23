@@ -73,51 +73,6 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnChangeFileContextRequested(object? sender, ContextRequestedEventArgs e)
-    {
-        if (sender is not Control anchor
-            || DataContext is not MainWindowViewModel viewModel
-            || viewModel.ActiveTab is not { } tab)
-        {
-            return;
-        }
-
-        var file = FindContextItem(e.Source, tab.SelectedChange);
-        if (file is null)
-        {
-            return;
-        }
-
-        e.Handled = true;
-        var selected = tab.SelectedChanges;
-        if (selected.Count == 0 || !selected.Contains(file))
-        {
-            SelectSingleChangeItem(tab, file);
-            selected = [file];
-        }
-
-        if (selected.Count > 1)
-        {
-            ShowMultiChangeContextMenu(anchor, tab, selected);
-        }
-        else
-        {
-            ShowFileContextMenu(anchor, tab, file.Path, viewModel, file);
-        }
-    }
-
-    private void SelectSingleChangeItem(RepoTabViewModel tab, FileChangeItem file)
-    {
-        StagedChangesList.UnselectAll();
-        UnstagedChangesList.UnselectAll();
-        var list = file.IsStaged ? StagedChangesList : UnstagedChangesList;
-        var target = list.Items.OfType<FileChangeItem>()
-            .FirstOrDefault(item => item.IsStaged == file.IsStaged && string.Equals(item.Path, file.Path, StringComparison.Ordinal))
-            ?? file;
-        list.SelectedItem = target;
-        tab.SetSelectedChanges([target], target);
-    }
-
     private void OnCommitMessageContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (sender is not SelectableTextBlock text
@@ -170,9 +125,9 @@ public sealed partial class MainWindow
         AddAction(
             "Copy paths",
             () => CopyTextAsync(string.Join(Environment.NewLine, files.Select(file => file.Path))));
-        if (folder is not null)
+        if (folder is not null && CommitTree(tab) is { } tree)
         {
-            ShowCommitFolderItems(flyout, tab, folder);
+            AddFolderItems(flyout, tree, folder);
         }
 
         flyout.ShowAt(anchor, showAtPointer: true);
@@ -181,7 +136,8 @@ public sealed partial class MainWindow
     private void ShowMultiChangeContextMenu(
         Control anchor,
         RepoTabViewModel tab,
-        IReadOnlyList<FileChangeItem> items)
+        IReadOnlyList<FileChangeItem> items,
+        FileFolderRow? folder)
     {
         var flyout = new MenuFlyout();
         void AddAction(string header, Func<Task> action, bool isEnabled = true)
@@ -193,15 +149,22 @@ public sealed partial class MainWindow
 
         AddAction(items.All(item => item.IsStaged) ? "Unstage" : "Stage", () => ToggleStageFilesAsync(tab, items));
         var discardBlocked = DisabledActionRules.DiscardBlockedReason(items.Any(item => item.IsStaged));
+        var count = items.Count == 1 ? "1 file" : $"{items.Count} files";
         var discardHeader = items.All(item => item.Status == '?')
-            ? $"Delete {items.Count} files\u2026"
-            : $"Discard {items.Count} files\u2026";
-        AddAction(discardHeader, () => DiscardSelectedChangeAsync(tab, items), isEnabled: discardBlocked is null);
+            ? $"Delete {count}\u2026"
+            : $"Discard {count}\u2026";
+        var fromFolder = tab.SelectedChangeRows.OfType<FileFolderRow>().Any();
+        AddAction(discardHeader, () => DiscardSelectedChangeAsync(tab, items, fromFolder), isEnabled: discardBlocked is null);
         SetDisabledHint(flyout, discardBlocked);
 
         AddAction(
             "Copy paths",
             () => CopyTextAsync(string.Join(Environment.NewLine, items.Select(item => item.Path))));
+        if (folder is not null && ChangeTree(tab, folder.IsStaged == true) is { } tree)
+        {
+            AddFolderItems(flyout, tree, folder);
+        }
+
         flyout.ShowAt(anchor, showAtPointer: true);
     }
 
@@ -218,9 +181,9 @@ public sealed partial class MainWindow
         if (row?.DataContext is FileFolderRow folder)
         {
             // Two fast clicks on the chevron are two toggles. They must not add a third one here.
-            if (source.FindAncestorOfType<Button>(includeSelf: true) is null && !tab.IsCommitFilesStale)
+            if (source.FindAncestorOfType<Button>(includeSelf: true) is null && TreeOf(tab, folder) is { } tree)
             {
-                ToggleCommitFolder(tab, folder, !folder.IsExpanded);
+                ToggleFolder(tree, folder, !folder.IsExpanded);
             }
 
             return;
@@ -228,7 +191,7 @@ public sealed partial class MainWindow
 
         var (path, isDeleted) = row?.DataContext switch
         {
-            FileChangeItem change => (change.Path, change.IsDeleted),
+            ChangeFileRow { File: var change } => (change.Path, change.IsDeleted),
             CommitFileRow { File: var file } => (file.Path, file.IsDeleted),
             _ => (null, false),
         };

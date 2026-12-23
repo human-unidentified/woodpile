@@ -58,26 +58,6 @@ public sealed partial class MainWindow
         }
     }
 
-    private async void OnChangeToggleStageClick(object? sender, RoutedEventArgs e)
-    {
-        await RunUiAsync(async () =>
-        {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } tab }
-                && sender is CheckBox { DataContext: FileChangeItem item })
-            {
-                var selected = tab.SelectedChanges;
-                if (selected.Count > 1 && selected.Contains(item))
-                {
-                    await ToggleStageFilesAsync(tab, selected);
-                }
-                else
-                {
-                    await ToggleStageFileAsync(tab, item);
-                }
-            }
-        }, "Update staging");
-    }
-
     private async void OnStageSelectedChangeClick(object? sender, RoutedEventArgs e)
     {
         await RunUiAsync(async () =>
@@ -87,21 +67,13 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var items = GetSelectedChangeItems(tab);
-            if (items.Count == 0 && tab.SelectedChange is { } item)
-            {
-                items.Add(item);
-            }
-
+            var items = ActionFiles(tab).Files;
             if (items.Count > 0)
             {
                 await ToggleStageFilesAsync(tab, items);
             }
         }, "Update staging");
     }
-
-    private async Task ToggleStageFileAsync(RepoTabViewModel tab, FileChangeItem item) =>
-        await ToggleStageFilesAsync(tab, [item]);
 
     private async Task ToggleStageFilesAsync(RepoTabViewModel tab, IReadOnlyList<FileChangeItem> items)
     {
@@ -123,54 +95,6 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnChangesListSelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (_syncingChangeSelection
-            || sender is not ListBox list
-            || DataContext is not MainWindowViewModel { ActiveTab: { } tab }
-            || tab.IsApplyingStatus
-            // A tab switch changes the items of the list before the window moves to the new tab.
-            // The selection events of that moment belong to neither tab.
-            || !ReferenceEquals(tab, _historySelectionTab))
-        {
-            return;
-        }
-
-        _syncingChangeSelection = true;
-        try
-        {
-            var other = ReferenceEquals(list, StagedChangesList) ? UnstagedChangesList : StagedChangesList;
-            if (list.SelectedItems is { Count: > 0 })
-            {
-                other.UnselectAll();
-            }
-
-            var selected = ChangeSelection.InListOrder(list.Items, list.SelectedItems);
-            tab.SelectedChangeCount = selected.Count;
-            tab.SelectedChangesAllUntracked = selected.Count > 0 && selected.All(item => item.Status == '?');
-            var added = e.AddedItems.OfType<FileChangeItem>().LastOrDefault();
-            var primary = tab.SelectedChange;
-            if (added is not null)
-            {
-                primary = added;
-            }
-            else if (selected.Count == 0)
-            {
-                primary = null;
-            }
-            else if (primary is null || !selected.Contains(primary))
-            {
-                primary = selected[^1];
-            }
-
-            tab.SetSelectedChanges(selected, primary);
-        }
-        finally
-        {
-            _syncingChangeSelection = false;
-        }
-    }
-
     private async void OnCommitFilesKeyDown(object? sender, KeyEventArgs e)
     {
         await RunUiAsync(async () =>
@@ -182,7 +106,7 @@ public sealed partial class MainWindow
 
             if (e.KeyModifiers == KeyModifiers.None)
             {
-                e.Handled = HandleCommitTreeKey(tab, e.Source, e.Key);
+                e.Handled = CommitTree(tab) is { } tree && HandleTreeKey(tree, e.Source, e.Key);
                 return;
             }
 
@@ -252,33 +176,26 @@ public sealed partial class MainWindow
 
             if (e.Key == Key.Delete)
             {
-                var selected = GetSelectedChangeItems(tab);
-                if (selected.Count == 0 && GetFocusedChangeItem() is { } focusedDeleteItem)
-                {
-                    selected.Add(focusedDeleteItem);
-                }
-
+                var (selected, fromFolder) = ActionFiles(tab, orFocused: true);
                 if (selected.Count == 0)
                 {
                     return;
                 }
 
                 e.Handled = true;
-                await DiscardSelectedChangeAsync(tab, selected);
+                await DiscardSelectedChangeAsync(tab, selected, fromFolder);
                 return;
             }
 
             if (e.Key != Key.Space)
             {
+                e.Handled = sender is ListBox treeList
+                    && ChangeTree(tab, ReferenceEquals(treeList, StagedChangesList)) is { } tree
+                    && HandleTreeKey(tree, e.Source, e.Key);
                 return;
             }
 
-            var items = GetSelectedChangeItems(tab);
-            if (items.Count == 0 && GetFocusedChangeItem() is { } focusedItem)
-            {
-                items.Add(focusedItem);
-            }
-
+            var items = ActionFiles(tab, orFocused: true).Files;
             if (items.Count == 0)
             {
                 return;
@@ -320,45 +237,29 @@ public sealed partial class MainWindow
 
     private static bool FocusFirstChangeItem(ListBox list)
     {
-        if (list.ItemCount == 0 || !list.IsEffectivelyVisible)
+        if (list.ItemsSource is not TreeRowsSource<ITreeRow> { Count: > 0 } rows || !list.IsEffectivelyVisible)
         {
             return false;
         }
 
-        list.SelectedIndex = 0;
-        list.ScrollIntoView(0);
+        // A file, so a repeated Space does not act on a whole folder. With all folders closed there is no file row.
+        var index = 0;
+        while (index < rows.Count - 1 && rows.RowAt(index) is FileFolderRow)
+        {
+            index++;
+        }
+
+        if (rows.RowAt(index) is FileFolderRow)
+        {
+            index = 0;
+        }
+
+        list.SelectedIndex = index;
+        list.ScrollIntoView(index);
         // Rows are virtual: the first row control in the tree can belong to any file.
-        var container = list.ContainerFromIndex(0);
+        var container = list.ContainerFromIndex(index);
         container?.Focus(NavigationMethod.Tab);
         return container is not null;
-    }
-
-    private FileChangeItem? GetFocusedChangeItem()
-    {
-        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
-        for (Visual? visual = focused; visual is not null; visual = visual.GetVisualParent())
-        {
-            if (visual is ListBoxItem { DataContext: FileChangeItem item })
-            {
-                return item;
-            }
-        }
-
-        return null;
-    }
-
-    private List<FileChangeItem> GetSelectedChangeItems(RepoTabViewModel tab)
-    {
-        if (DataContext is not MainWindowViewModel viewModel || !ReferenceEquals(viewModel.ActiveTab, tab))
-        {
-            return [];
-        }
-
-        return
-        [
-            .. ChangeSelection.InListOrder(StagedChangesList.Items, StagedChangesList.SelectedItems),
-            .. ChangeSelection.InListOrder(UnstagedChangesList.Items, UnstagedChangesList.SelectedItems),
-        ];
     }
 
     private async void OnStageHunkRequested(object? sender, HunkItem hunk)
@@ -458,20 +359,16 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var items = GetSelectedChangeItems(tab);
-            if (items.Count == 0 && tab.SelectedChange is { } single)
-            {
-                items.Add(single);
-            }
-
+            var (items, fromFolder) = ActionFiles(tab);
             if (items.Count > 0)
             {
-                await DiscardSelectedChangeAsync(tab, items);
+                await DiscardSelectedChangeAsync(tab, items, fromFolder);
             }
         }, "Discard");
     }
 
-    private async Task DiscardSelectedChangeAsync(RepoTabViewModel tab, IReadOnlyList<FileChangeItem> items)
+    /// <param name="fromFolder">A folder row gave the files. The user did not name them one by one, so Cancel is the default.</param>
+    private async Task DiscardSelectedChangeAsync(RepoTabViewModel tab, IReadOnlyList<FileChangeItem> items, bool fromFolder = false)
     {
         if (items.Count == 0)
         {
@@ -484,22 +381,8 @@ public sealed partial class MainWindow
             return;
         }
 
-        // The list is read before the question, so a file that appears later is not deleted.
-        var untrackedFiles = new List<string>();
-        var untrackedFolders = new List<string>();
-        foreach (var item in items.Where(item => item.Status == '?'))
-        {
-            if (item.Path.EndsWith('/') || item.Path.EndsWith('\\'))
-            {
-                untrackedFiles.AddRange(await tab.Session.ReadUntrackedFilesAsync(item.Path));
-                untrackedFolders.Add(item.Path);
-            }
-            else
-            {
-                untrackedFiles.Add(item.Path);
-            }
-        }
-
+        var (tracked, untrackedFiles, untrackedFolders) =
+            await DiscardTargets.ForSelectionAsync(items, folder => tab.Session.ReadUntrackedFilesAsync(folder));
         var untrackedFileCount = untrackedFiles.Count;
         var allUntracked = items.All(item => item.Status == '?');
         var trashName = PlatformShell.TrashName;
@@ -517,7 +400,7 @@ public sealed partial class MainWindow
                 : $"Delete {untrackedFileCount} files?";
             detailText = $"Files are moved to the {trashName}.";
             confirmText = $"Move to {trashName}";
-            dangerous = false;
+            dangerous = fromFolder;
             if (untrackedFileCount != 1)
             {
                 listedItems = items.Select(item => item.Path).ToList();
@@ -556,7 +439,6 @@ public sealed partial class MainWindow
             listedItems).ShowDialog<bool>(this);
         if (confirm)
         {
-            var tracked = items.Where(item => item.Status != '?').Select(item => item.Path).ToList();
             await RunQuietAsync(tab, "Discard", token => tab.DiscardChangesAsync(tracked, untrackedFiles, untrackedFolders, cancellationToken: token));
         }
     }
@@ -572,15 +454,10 @@ public sealed partial class MainWindow
 
             if (tab.IsChangesView)
             {
-                var selectedItems = GetSelectedChangeItems(tab);
-                if (selectedItems.Count == 0 && tab.SelectedChange is { } selected)
-                {
-                    selectedItems.Add(selected);
-                }
-
+                var (selectedItems, fromFolder) = ActionFiles(tab);
                 if (selectedItems.Count > 0)
                 {
-                    await DiscardSelectedChangeAsync(tab, selectedItems);
+                    await DiscardSelectedChangeAsync(tab, selectedItems, fromFolder);
                     return;
                 }
             }
