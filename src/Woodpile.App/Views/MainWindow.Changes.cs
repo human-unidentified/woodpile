@@ -609,7 +609,7 @@ public sealed partial class MainWindow
                 var error = await RunProgressCommandAsync(tab, "Committing", (output, token) => tab.CommitAsync(output, token));
                 if (push && string.IsNullOrEmpty(error) && !tab.Progress.StopRequested)
                 {
-                    await PushAfterCommitAsync(viewModel, tab);
+                    await RunUiAsync(() => PushAfterCommitAsync(viewModel, tab), "Push");
                 }
             }
         }, "Commit");

@@ -198,75 +198,47 @@ public partial class RepoTabViewModel
                 $"--grep={query.Text}",
                 "--format=%H",
             ];
-            var batch = new List<int>();
-            await foreach (var rawLine in Session.Runner.StreamAsync(
-                               RepoPath,
-                               arguments,
-                               '\n',
-                               new GitOptions { BackgroundRead = true },
-                               token).ConfigureAwait(false))
-            {
-                token.ThrowIfCancellationRequested();
-                var sha = rawLine.Trim();
-                if (sha.Length != 40)
-                {
-                    continue;
-                }
-
-                var indexPosition = index.TryGetIndex(sha);
-                if (indexPosition < 0)
-                {
-                    continue;
-                }
-
-                batch.Add(indexPosition);
-                if (batch.Count < 100)
-                {
-                    continue;
-                }
-
-                var toAdd = batch;
-                batch = [];
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    if (token.IsCancellationRequested || generation != _searchGeneration || !ReferenceEquals(_activeSearchSource, resultSource))
-                    {
-                        return;
-                    }
-
-                    foreach (var item in toAdd)
-                    {
-                        resultSource.AddIndex(item);
-                    }
-
-                    HistorySummary = $"Found {resultSource.Count}";
-                });
-            }
-
-            if (batch.Count > 0)
-            {
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    if (token.IsCancellationRequested || generation != _searchGeneration || !ReferenceEquals(_activeSearchSource, resultSource))
-                    {
-                        return;
-                    }
-
-                    foreach (var item in batch)
-                    {
-                        resultSource.AddIndex(item);
-                    }
-
-                    HistorySummary = $"Found {resultSource.Count}";
-                });
-            }
+            await ShowGitMatchesAsync(
+                Session.Runner.StreamAsync(RepoPath, arguments, '\n', new GitOptions { BackgroundRead = true }, token),
+                resultSource,
+                index,
+                generation,
+                token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
         }
-        catch (GitException)
+    }
+
+    private async Task ShowGitMatchesAsync(
+        IAsyncEnumerable<string> lines,
+        SearchResultsSource resultSource,
+        HistoryIndex index,
+        int generation,
+        CancellationToken token)
+    {
+        var completed = await CommitSearch.ReadAsync(lines, index.TryGetIndex, positions => ShowAsync(positions, stopped: false))
+            .ConfigureAwait(false);
+        if (!completed)
         {
+            await ShowAsync([], stopped: true).ConfigureAwait(false);
         }
+
+        async Task ShowAsync(IReadOnlyList<int> positions, bool stopped) =>
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (token.IsCancellationRequested || generation != _searchGeneration || !ReferenceEquals(_activeSearchSource, resultSource))
+                {
+                    return;
+                }
+
+                foreach (var position in positions)
+                {
+                    resultSource.AddIndex(position);
+                }
+
+                HistorySummary = CommitSearch.Summary(resultSource.Count, stopped);
+            });
     }
 
     private void StartPathIndexBuild()
@@ -491,77 +463,23 @@ public partial class RepoTabViewModel
                 "--",
                 $"*{query.Text}*",
             ];
-            var batch = new List<int>();
-            await foreach (var rawLine in Session.Runner.StreamAsync(
-                               RepoPath,
-                               arguments,
-                               '\n',
-                               new GitOptions
-                               {
-                                   BackgroundRead = true,
-                                   AdditionalEnvironment = new Dictionary<string, string> { ["GIT_LITERAL_PATHSPECS"] = "0" },
-                               },
-                               token).ConfigureAwait(false))
-            {
-                token.ThrowIfCancellationRequested();
-                var sha = rawLine.Trim();
-                if (sha.Length != 40)
-                {
-                    continue;
-                }
-
-                var position = source.Index.TryGetIndex(sha);
-                if (position < 0)
-                {
-                    continue;
-                }
-
-                batch.Add(position);
-                if (batch.Count < 100)
-                {
-                    continue;
-                }
-
-                var toAdd = batch;
-                batch = [];
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    if (token.IsCancellationRequested || generation != _searchGeneration || !ReferenceEquals(_activeSearchSource, resultSource))
+            await ShowGitMatchesAsync(
+                Session.Runner.StreamAsync(
+                    RepoPath,
+                    arguments,
+                    '\n',
+                    new GitOptions
                     {
-                        return;
-                    }
-
-                    foreach (var item in toAdd)
-                    {
-                        resultSource.AddIndex(item);
-                    }
-
-                    HistorySummary = $"Found {resultSource.Count}";
-                });
-            }
-
-            if (batch.Count > 0)
-            {
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    if (token.IsCancellationRequested || generation != _searchGeneration || !ReferenceEquals(_activeSearchSource, resultSource))
-                    {
-                        return;
-                    }
-
-                    foreach (var item in batch)
-                    {
-                        resultSource.AddIndex(item);
-                    }
-
-                    HistorySummary = $"Found {resultSource.Count}";
-                });
-            }
+                        BackgroundRead = true,
+                        AdditionalEnvironment = new Dictionary<string, string> { ["GIT_LITERAL_PATHSPECS"] = "0" },
+                    },
+                    token),
+                resultSource,
+                source.Index,
+                generation,
+                token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
-        {
-        }
-        catch (GitException)
         {
         }
         finally
