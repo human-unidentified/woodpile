@@ -112,17 +112,8 @@ public partial class RepoTabViewModel
         return error ?? result?.AutostashConflictMessage;
     }
 
-    public async Task<IReadOnlyList<RewriteBackup>> GetRewriteBackupsAsync()
-    {
-        try
-        {
-            return await new RewriteOps(Session.Runner).ListBackupsAsync(RepoPath).ConfigureAwait(false);
-        }
-        catch (GitException)
-        {
-            return [];
-        }
-    }
+    public Task<IReadOnlyList<RewriteBackup>> GetRewriteBackupsAsync() =>
+        new RewriteOps(Session.Runner).ListBackupsAsync(RepoPath);
 
     public async Task<string?> ReadRestoreBlockedReasonAsync()
     {

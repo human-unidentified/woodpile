@@ -1,7 +1,6 @@
 using Avalonia.Threading;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
-using Woodpile.Git.Running;
 
 namespace Woodpile.App.ViewModels;
 
@@ -9,130 +8,56 @@ public partial class RepoTabViewModel
 {
     public async Task<IReadOnlyList<string>> GetLocalBranchNamesAsync(CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var refs = await Session.ReadRefsAsync(cancellationToken).ConfigureAwait(false);
-            return refs
-                .Where(reference => reference.Kind == RefKind.LocalBranch)
-                .Select(reference => reference.Name)
-                .Distinct(StringComparer.Ordinal)
-                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        }
-        catch (GitException)
-        {
-            return [];
-        }
+        var refs = await Session.ReadRefsAsync(cancellationToken).ConfigureAwait(false);
+        return refs
+            .Where(reference => reference.Kind == RefKind.LocalBranch)
+            .Select(reference => reference.Name)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     public async Task<IReadOnlyList<string>> GetTagNamesAsync(CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var refs = await Session.ReadRefsAsync(cancellationToken).ConfigureAwait(false);
-            return refs
-                .Where(reference => reference.Kind == RefKind.Tag)
-                .Select(reference => reference.Name)
-                .Distinct(StringComparer.Ordinal)
-                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        }
-        catch (GitException)
-        {
-            return [];
-        }
+        var refs = await Session.ReadRefsAsync(cancellationToken).ConfigureAwait(false);
+        return refs
+            .Where(reference => reference.Kind == RefKind.Tag)
+            .Select(reference => reference.Name)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     public async Task<IReadOnlyList<RemoteItem>> GetRemotesAsync(CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var result = await Session.Runner.RunAsync(
-                RepoPath,
-                ["remote", "-v"],
-                new GitOptions { BackgroundRead = true },
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            var map = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var rawLine in result.StandardOutput.Split('\n'))
-            {
-                var line = rawLine.TrimEnd('\r');
-                var tab = line.IndexOf('\t');
-                if (tab < 0)
-                {
-                    continue;
-                }
-
-                var name = line[..tab];
-                var rest = line[(tab + 1)..];
-                const string fetchSuffix = "(fetch)";
-                if (rest.EndsWith(fetchSuffix, StringComparison.Ordinal))
-                {
-                    map[name] = rest[..^fetchSuffix.Length].Trim();
-                }
-            }
-
-            return map
-                .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
-                .Select(pair => new RemoteItem(pair.Key, pair.Value))
-                .ToList();
-        }
-        catch (GitException)
-        {
-            return [];
-        }
+        var remotes = await new RemoteOps(Session.Runner).ListAsync(RepoPath, cancellationToken).ConfigureAwait(false);
+        return remotes.Select(remote => new RemoteItem(remote.Name, remote.Url)).ToList();
     }
 
-    public async Task<string?> ResolveRemoteAsync(
+    public Task<string?> ResolveRemoteAsync(
         string? preferredRemote = null,
-        CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            return await new RemoteOps(Session.Runner)
-                .ResolveRemoteAsync(RepoPath, preferredRemote, Upstream, cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (GitException)
-        {
-            return null;
-        }
-    }
+        CancellationToken cancellationToken = default) =>
+        new RemoteOps(Session.Runner).ResolveRemoteAsync(RepoPath, preferredRemote, Upstream, cancellationToken);
 
-    public async Task<IReadOnlyList<string>> ListRemoteHeadsAsync(
+    public Task<IReadOnlyList<string>> ListRemoteHeadsAsync(
         string remote,
-        CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            return await new RemoteOps(Session.Runner).ListRemoteHeadsAsync(RepoPath, remote, cancellationToken).ConfigureAwait(false);
-        }
-        catch (GitException)
-        {
-            return [];
-        }
-    }
+        CancellationToken cancellationToken = default) =>
+        new RemoteOps(Session.Runner).ListRemoteHeadsAsync(RepoPath, remote, cancellationToken);
 
     public async Task<IReadOnlyList<string>> GetCachedRemoteBranchNamesAsync(
         string remote,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var refs = await Session.ReadRefsAsync(cancellationToken).ConfigureAwait(false);
-            var prefix = remote + "/";
-            return refs
-                .Where(reference => reference.Kind == RefKind.RemoteBranch
-                    && reference.Name.StartsWith(prefix, StringComparison.Ordinal)
-                    && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal))
-                .Select(reference => reference.Name[prefix.Length..])
-                .Distinct(StringComparer.Ordinal)
-                .OrderBy(name => name, StringComparer.Ordinal)
-                .ToList();
-        }
-        catch (GitException)
-        {
-            return [];
-        }
+        var refs = await Session.ReadRefsAsync(cancellationToken).ConfigureAwait(false);
+        var prefix = remote + "/";
+        return refs
+            .Where(reference => reference.Kind == RefKind.RemoteBranch
+                && reference.Name.StartsWith(prefix, StringComparison.Ordinal)
+                && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal))
+            .Select(reference => reference.Name[prefix.Length..])
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
     }
 
     public Task<string?> FetchAsync(FetchOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>

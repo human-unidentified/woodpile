@@ -99,19 +99,12 @@ public sealed class CommitOps
         string repoPath,
         CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var result = await _runner.RunAsync(
-                repoPath,
-                ["branch", "-r", "--contains", "HEAD"],
-                new GitOptions { BackgroundRead = true, ThrowOnError = false },
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            return result.ExitCode == 0 && !string.IsNullOrWhiteSpace(result.StandardOutput);
-        }
-        catch (GitException)
-        {
-            return false;
-        }
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["branch", "-r", "--contains", "HEAD"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return !string.IsNullOrWhiteSpace(result.StandardOutput);
     }
 
     private async Task<string> ReadConfigAsync(string repoPath, string key, CancellationToken cancellationToken)

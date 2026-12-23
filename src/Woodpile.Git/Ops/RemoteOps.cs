@@ -37,6 +37,41 @@ public sealed class RemoteOps
         return result.StandardOutput.Trim();
     }
 
+    /// <summary>Lists the remotes with their fetch URLs, sorted by name.</summary>
+    public async Task<IReadOnlyList<(string Name, string Url)>> ListAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["remote", "-v"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var rawLine in result.StandardOutput.Split('\n'))
+        {
+            var line = rawLine.TrimEnd('\r');
+            var tab = line.IndexOf('\t');
+            if (tab < 0)
+            {
+                continue;
+            }
+
+            var name = line[..tab];
+            var rest = line[(tab + 1)..];
+            const string fetchSuffix = "(fetch)";
+            if (rest.EndsWith(fetchSuffix, StringComparison.Ordinal))
+            {
+                map[name] = rest[..^fetchSuffix.Length].Trim();
+            }
+        }
+
+        return map
+            .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(pair => (pair.Key, pair.Value))
+            .ToList();
+    }
+
     public async Task<string?> ResolveRemoteAsync(
         string repoPath,
         string? preferredRemote = null,
