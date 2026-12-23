@@ -41,6 +41,7 @@ public partial class RepoTabViewModel
         CancelAndDispose(ref _historyCancellation);
         var cancellation = new CancellationTokenSource();
         _historyCancellation = cancellation;
+        _historyVersion = (_lastRefsOutput, HeadSha);
         var token = cancellation.Token;
         CancelAndDispose(ref _searchCancellation);
         _searchGeneration++;
@@ -53,7 +54,8 @@ public partial class RepoTabViewModel
             var unpushedTask = TryReadUnpushedAsync(token);
             var worktreesTask = TryReadWorktreesAsync(token);
             var head = await headTask.ConfigureAwait(false);
-            var refs = await refsTask.ConfigureAwait(false);
+            var refsSnapshot = await refsTask.ConfigureAwait(false);
+            var refs = refsSnapshot.Refs;
             var unpushed = await unpushedTask.ConfigureAwait(false);
             var worktrees = await worktreesTask.ConfigureAwait(false);
             var worktreeAgents = await ReadWorktreeAgentMapAsync(worktrees, token).ConfigureAwait(false);
@@ -67,6 +69,7 @@ public partial class RepoTabViewModel
                     selectedSha = SelectedCommit?.Sha ?? _shaToReselect;
                     _shaToReselect = selectedSha;
                     _historySource = source;
+                    _historyVersion = (refsSnapshot.RawOutput, head is { IsDetached: true } ? head.Sha ?? string.Empty : string.Empty);
                     _activeSearchSource = null;
                     IsSearchActive = false;
                     _selectedBeforeSearch = null;
@@ -301,15 +304,15 @@ public partial class RepoTabViewModel
         }
     }
 
-    private async Task<IReadOnlyList<RefInfo>> TryReadRefsAsync(CancellationToken cancellationToken)
+    private async Task<RefSnapshot> TryReadRefsAsync(CancellationToken cancellationToken)
     {
         try
         {
-            return await Session.ReadRefsAsync(cancellationToken).ConfigureAwait(false);
+            return await Session.ReadRefsSnapshotAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (GitException)
         {
-            return [];
+            return new RefSnapshot(string.Empty, []);
         }
     }
 
