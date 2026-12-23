@@ -13,7 +13,28 @@ public partial class RepoTabViewModel
     public bool IsApplyingStatus { get; private set; }
 
     private bool _reloadWorkingDiffAfterStatus;
-    private long _lastOwnHistoryReloadAt;
+
+    // What the shown history was built from. An own refresh can read a change of another program first.
+    private (string? Refs, string DetachedSha) _historyVersion;
+
+    private int _runningCommands;
+    private bool _historyCheckDeferred;
+
+    // Most own commands load the history at their end, so a load in the middle of one is wasted.
+    private void ReloadHistoryIfOutdated()
+    {
+        if (_runningCommands > 0)
+        {
+            _historyCheckDeferred = true;
+            return;
+        }
+
+        if (!_disposed && _historyVersion != (_lastRefsOutput, HeadSha))
+        {
+            CancelHistoryLoad();
+            App.FireAndForget(LoadHistoryAsync(), "Load history");
+        }
+    }
 
     private async Task RefreshForChangeAsync(RepoChangeKind kind)
     {
@@ -29,12 +50,8 @@ public partial class RepoTabViewModel
 
         if ((kind & RepoChangeKind.Refs) != 0)
         {
-            var refsChanged = await RefreshRefsAsync();
-            if (refsChanged && Environment.TickCount64 - _lastOwnHistoryReloadAt >= 1000)
-            {
-                CancelHistoryLoad();
-                App.FireAndForget(LoadHistoryAsync(), "Load history");
-            }
+            await RefreshRefsAsync();
+            ReloadHistoryIfOutdated();
         }
 
         if ((kind & RepoChangeKind.Submodules) != 0)

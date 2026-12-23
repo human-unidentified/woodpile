@@ -376,11 +376,14 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
             Progress.IsQueued = true;
         }
 
+        var started = false;
         try
         {
             await Session.RunMutatingAsync(
                 token => Dispatcher.UIThread.InvokeAsync(async () =>
                 {
+                    started = true;
+                    _runningCommands++;
                     if (tracked)
                     {
                         Progress.IsQueued = false;
@@ -395,6 +398,13 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
             if (tracked)
             {
                 Progress.IsQueued = false;
+            }
+
+            if (started && --_runningCommands == 0 && _historyCheckDeferred)
+            {
+                _historyCheckDeferred = false;
+                // The caller continues first, and it can start the load itself.
+                Dispatcher.UIThread.Post(ReloadHistoryIfOutdated, DispatcherPriority.Background);
             }
         }
     }
@@ -413,7 +423,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
                 return null;
             }
 
-            _lastOwnHistoryReloadAt = Environment.TickCount64;
             CancelHistoryLoad();
             App.FireAndForget(LoadHistoryAsync(), "Load history");
             return null;
