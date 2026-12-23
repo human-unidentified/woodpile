@@ -161,7 +161,7 @@ public sealed class StatusParser
                     continue;
                 }
 
-                AddXYChanges(changes, fields[1], path, null);
+                AddXYChanges(changes, fields, path, null);
             }
             else if (token.StartsWith("2 ", StringComparison.Ordinal))
             {
@@ -172,7 +172,7 @@ public sealed class StatusParser
                     continue;
                 }
 
-                AddXYChanges(changes, fields[1], path, oldPath);
+                AddXYChanges(changes, fields, path, oldPath);
             }
             else if (token.StartsWith("u ", StringComparison.Ordinal))
             {
@@ -182,7 +182,7 @@ public sealed class StatusParser
                     continue;
                 }
 
-                changes.Add(new FileChange(path, null, FileChangeStatus.Unmerged, IsStaged: false));
+                changes.Add(new FileChange(path, null, FileChangeStatus.Unmerged, IsStaged: false) { IsSubmodule = IsSubmodule(fields) });
             }
             else if (token.StartsWith("? ", StringComparison.Ordinal))
             {
@@ -193,12 +193,16 @@ public sealed class StatusParser
         return new RepoStatus(branch, upstream, ahead, behind, changes, state);
     }
 
+    // The third field is "N..." for a file and "S" with three flags for a submodule.
+    private static bool IsSubmodule(string[] fields) => fields[2].StartsWith('S');
+
     private static void AddXYChanges(
         List<FileChange> changes,
-        string xy,
+        string[] fields,
         string path,
         string? oldPath)
     {
+        var xy = fields[1];
         if (xy.Length < 2)
         {
             return;
@@ -211,7 +215,10 @@ public sealed class StatusParser
                 path,
                 staged is FileChangeStatus.Renamed or FileChangeStatus.Copied ? oldPath : null,
                 staged.Value,
-                IsStaged: true));
+                IsStaged: true)
+            {
+                IsSubmodule = IsSubmodule(fields),
+            });
         }
 
         var unstaged = MapStatus(xy[1]);
@@ -224,6 +231,7 @@ public sealed class StatusParser
                 IsStaged: false)
             {
                 MovedFrom = unstaged == FileChangeStatus.Renamed ? oldPath : null,
+                IsSubmodule = IsSubmodule(fields),
             });
         }
     }

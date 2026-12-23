@@ -167,9 +167,22 @@ public partial class RepoTabViewModel
         }
         catch (Exception exception) when (RefreshParts.IsReadError(exception))
         {
-            RefreshFailed?.Invoke(UiErrors.Failed("The command finished, but the view could not refresh. Press F5.", exception));
+            ReportFailedRefresh(exception);
         }
     }
+
+    private async Task RefreshStatusAfterCommandAsync()
+    {
+        var (failed, error) = await RefreshParts.RunAsync(RepoChangeKind.Status, part => RefreshPartAsync(part, CancellationToken.None));
+        _refreshRetry.After(RepoChangeKind.Status, failed);
+        if (error is not null)
+        {
+            ReportFailedRefresh(error);
+        }
+    }
+
+    private void ReportFailedRefresh(Exception exception) =>
+        RefreshFailed?.Invoke(UiErrors.Failed("The command finished, but the view could not refresh. Press F5.", exception));
 
     public async Task RefreshStatusAsync(CancellationToken cancellationToken = default)
     {

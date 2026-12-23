@@ -8,4 +8,6 @@ public sealed record FileChange(
 {
     /// <summary>The old path of an unstaged rename ("git add -N"). <see cref="OldPath"/> is for staged changes.</summary>
     public string? MovedFrom { get; init; }
+
+    public bool IsSubmodule { get; init; }
 }

@@ -511,7 +511,22 @@ public partial class RepoTabViewModel
 
     private async Task<string?> ExecuteIndexOperationAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
     {
-        await RunMutatingAsync(action, RefreshAfterCommandAsync, cancellationToken);
+        RepoStatus? before = null;
+        await RunMutatingAsync(
+            token =>
+            {
+                before = _lastStatus;
+                return action(token);
+            },
+            RefreshStatusAfterCommandAsync,
+            cancellationToken);
+
+        // The submodules refresh outside the queue, so the next command does not wait for "git submodule status".
+        if (RefreshParts.AfterIndexCommand(before, _lastStatus) is var parts and not RepoChangeKind.None)
+        {
+            OnRepositoryChanged(this, parts);
+        }
+
         return null;
     }
 
