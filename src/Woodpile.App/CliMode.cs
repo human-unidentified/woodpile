@@ -32,6 +32,13 @@ public static class CliMode
 
         if (!string.Equals(args[0], "status", StringComparison.OrdinalIgnoreCase))
         {
+            // Last, because a hook of our git inherits the environment and can start the other modes.
+            if (AskPassHelper.IsRequested(args, Environment.GetEnvironmentVariable(AskPass.ModeVariable)))
+            {
+                exitCode = AskPassHelper.RunAsync(args[0]).GetAwaiter().GetResult();
+                return true;
+            }
+
             exitCode = 0;
             return false;
         }

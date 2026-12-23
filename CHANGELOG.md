@@ -16,6 +16,7 @@
 - Commit details and commit comparison show files as a tree. A folder shows the diff of all its files, and its menu has `Copy folder path`, `Expand all` and `Collapse all`. The button above the files and `Settings > Appearance > Show changed files as tree` turn this off. The flat list now cuts a long path on the left, so the file name stays visible.
 - A button beside the sidebar filter switches local branches between folders and a flat list. It changes the same setting as `Settings > Appearance > Show branches as tree`. A right click or the menu key on a sidebar folder offers `Expand all` and `Collapse all`.
 - A force delete of a branch and `Drop stash` now keep a backup. `Actions > Backups…` lists it as `Branch deleted` or `Stash dropped`, and `Restore` brings it back.
+- Woodpile asks for a user name, a password or the passphrase of an SSH key when git or ssh needs it, and it shows the fingerprint of an unknown SSH host. Before, such a fetch, pull or push failed, or waited forever with the OpenSSH of Windows. Git Credential Manager and your own askpass program (`core.askPass`, `GIT_ASKPASS` or `SSH_ASKPASS`) still come first. Woodpile does not save the answers.
 
 ### Fixed
 - A branch or tag name that starts with `-` is no longer read as a git option. Before, a rename of a branch to `-f` renamed the current branch over it, and the old commits of that branch had no name left.

@@ -9,9 +9,10 @@ public sealed class GitRunner
 {
     private readonly string _executablePath;
     private readonly ICommandLog? _log;
+    private readonly AskPass? _askPass;
     private readonly ProcessRunner _processRunner = new();
 
-    public GitRunner(string executablePath, ICommandLog? log = null)
+    public GitRunner(string executablePath, ICommandLog? log = null, AskPass? askPass = null)
     {
         if (string.IsNullOrWhiteSpace(executablePath))
         {
@@ -20,6 +21,7 @@ public sealed class GitRunner
 
         _executablePath = executablePath;
         _log = log;
+        _askPass = askPass;
     }
 
     public string ExecutablePath => _executablePath;
@@ -182,6 +184,8 @@ public sealed class GitRunner
                 environment[pair.Key] = pair.Value;
             }
         }
+
+        _askPass?.AddTo(environment, deny: options.BackgroundRead);
 
         return new ProcessRequest(_executablePath, arguments, repoPath)
         {

@@ -81,6 +81,7 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 
 - Always `-c core.quotepath=false -c color.ui=false`.
 - Environment: `GIT_TERMINAL_PROMPT=0`, `LC_ALL=C`; for background reads (status, log) also `GIT_OPTIONAL_LOCKS=0`.
+- Questions of git and ssh (`AskPass`): `SSH_ASKPASS` points to `Woodpile.exe`, and `SSH_ASKPASS_REQUIRE=force`. Never set `GIT_ASKPASS`: it wins over `core.askPass` of the user. When the user has an own `SSH_ASKPASS`, set none of these variables. `WOODPILE_ASKPASS_PIPE` and `WOODPILE_ASKPASS_TOKEN` connect the helper to the open window. `WOODPILE_ASKPASS_COMMAND` names the git command, so one Cancel refuses all its questions. `WOODPILE_ASKPASS_MODE=deny` refuses every question: background reads have it, and any command that runs without a user action must set it. Never log an answer or the token.
 - `GitRunner` sets `GIT_LITERAL_PATHSPECS=1`. Git reads every pathspec as a plain path, so `*`, `?` and `[` in a file name are not wildcards. A call that needs globs sets `GIT_LITERAL_PATHSPECS=0` in `AdditionalEnvironment`.
 - UTF-8 stdout/stderr; machine-readable formats only (`-z`, `--porcelain`, custom `--format`).
 - Read stdout as a stream (`IAsyncEnumerable`), not "wait for completion then parse".
