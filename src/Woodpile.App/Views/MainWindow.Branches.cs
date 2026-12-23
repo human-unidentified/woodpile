@@ -111,21 +111,9 @@ public sealed partial class MainWindow
         }
     }
 
-    private static PullStrategy ResolvePullStrategy(MainWindowViewModel viewModel, RepoTabViewModel tab)
-    {
-        var behavior = viewModel.GetRepositorySettings(tab.RepoPath).PullBehavior;
-        if (string.Equals(behavior, "merge", StringComparison.OrdinalIgnoreCase))
-        {
-            return PullStrategy.Merge;
-        }
-
-        if (string.Equals(behavior, "rebase", StringComparison.OrdinalIgnoreCase))
-        {
-            return PullStrategy.Rebase;
-        }
-
-        return PullStrategy.FastForwardOnly;
-    }
+    // A pull without the dialog does not show its mode, so a last choice from another repository must not start a rebase.
+    private static PullStrategy PullStrategyWithoutDialog(MainWindowViewModel viewModel, RepoTabViewModel tab) =>
+        PullMode.For(viewModel.GetRepositorySettings(tab.RepoPath).PullBehavior, lastWasRebase: false);
 
     private static string ResolveBaseBranchName(
         MainWindowViewModel viewModel,

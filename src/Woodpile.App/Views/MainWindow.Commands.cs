@@ -74,24 +74,9 @@ public sealed partial class MainWindow
             ? viewModel.PullRemote
             : remotes[0].Name);
         var selectedBranch = selectedRemoteBranch?[(defaultRemote.Length + 1)..];
-        var branches = (await tab.GetCachedRemoteBranchNamesAsync(defaultRemote)).ToList();
-        if (selectedBranch is not null && !branches.Contains(selectedBranch, StringComparer.Ordinal))
-        {
-            branches.Add(selectedBranch);
-        }
-
-        if (branches.Count == 0)
-        {
-            branches.Add(tab.BranchName);
-        }
-
+        var branches = await ReadBranchesAsync(defaultRemote);
         var defaultBranch = selectedBranch
             ?? (branches.Contains(tab.BranchName, StringComparer.Ordinal) ? tab.BranchName : branches[0]);
-        var repositoryBehavior = viewModel.GetRepositorySettings(tab.RepoPath).PullBehavior;
-        var rebase = viewModel.PullRebase
-            || string.Equals(repositoryBehavior, "rebase", StringComparison.OrdinalIgnoreCase);
-        var fastForwardOnly = !rebase
-            && !string.Equals(repositoryBehavior, "merge", StringComparison.OrdinalIgnoreCase);
 
         var dialog = new PullDialog(
             remotes,
@@ -102,8 +87,8 @@ public sealed partial class MainWindow
             viewModel.PullCommitMerged,
             viewModel.PullIncludeMessages,
             viewModel.PullNoFastForward,
-            rebase,
-            fastForwardOnly,
+            PullMode.For(viewModel.GetRepositorySettings(tab.RepoPath).PullBehavior, viewModel.PullRebase),
+            ReadBranchesAsync,
             remote => tab.ListRemoteHeadsAsync(remote),
             behind: selectedRemoteBranch is null && tab.HasBehind ? tab.Behind : null);
         var result = await dialog.ShowDialog<PullDialogResult?>(this);
@@ -128,6 +113,22 @@ public sealed partial class MainWindow
             result.FastForwardOnly);
         var pullDetail = $"{result.Remote}/{result.RemoteBranch} into {tab.BranchName}";
         await RunProgressCommandAsync(tab, "Pulling", (output, token) => tab.PullAsync(options, output, token), pullDetail, kind: options.Rebase ? ProgressKind.Rewrite : ProgressKind.Local);
+
+        async Task<IReadOnlyList<string>> ReadBranchesAsync(string remote)
+        {
+            var names = (await tab.GetCachedRemoteBranchNamesAsync(remote)).ToList();
+            if (selectedBranch is not null && remote == defaultRemote && !names.Contains(selectedBranch, StringComparer.Ordinal))
+            {
+                names.Add(selectedBranch);
+            }
+
+            if (names.Count == 0)
+            {
+                names.Add(tab.BranchName);
+            }
+
+            return names;
+        }
     }
 
     private async void OnPushClick(object? sender, RoutedEventArgs e)
