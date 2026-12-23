@@ -962,7 +962,12 @@ public sealed class RewriteOps
             ["for-each-ref", "--count=1", "--contains", sha, "refs/remotes"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (remote.ExitCode == 0 && remote.StandardOutput.Trim().Length > 0)
+        if (remote.ExitCode != 0)
+        {
+            return new RewriteEligibility(false, "Cannot check if the commit is already published.", isRoot);
+        }
+
+        if (remote.StandardOutput.Trim().Length > 0)
         {
             return new RewriteEligibility(false, "Commit is already published to a remote.", isRoot);
         }
