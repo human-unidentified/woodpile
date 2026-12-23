@@ -139,11 +139,7 @@ public partial class RepoTabViewModel
         ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).FetchWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> PullAsync(PullOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(async token =>
-        {
-            await new RemoteOps(Session.Runner).PullWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token);
-            await RefreshInfoAsync(CancellationToken.None);
-        }, cancellationToken);
+        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> PushAsync(PushOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PushWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken);
@@ -152,11 +148,7 @@ public partial class RepoTabViewModel
         ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullAsync(RepoPath, strategy, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> MergeBranchAsync(string branchName, MergeMode mode = MergeMode.Default, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(async token =>
-        {
-            await new MergeOps(Session.Runner).MergeAsync(RepoPath, branchName, mode, onOutput, cancellationToken: token);
-            await RefreshInfoAsync(CancellationToken.None);
-        }, cancellationToken);
+        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).MergeAsync(RepoPath, branchName, mode, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> RebaseBranchAsync(string branchName, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
