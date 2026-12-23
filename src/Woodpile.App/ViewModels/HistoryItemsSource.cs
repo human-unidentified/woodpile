@@ -10,10 +10,10 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
 {
     private readonly HistoryIndex _index;
     private readonly List<GraphRow> _graphRows = new();
-    private readonly string? _headSha;
-    private readonly IReadOnlyDictionary<string, IReadOnlyList<RefBadge>> _labelsBySha;
+    private string? _headSha;
+    private IReadOnlyDictionary<string, IReadOnlyList<RefBadge>> _labelsBySha;
     private readonly HistoryColumnWidths _columns;
-    private readonly IReadOnlySet<string> _unpushedShas;
+    private IReadOnlySet<string> _unpushedShas;
 
     public HistoryItemsSource(
         HistoryIndex index,
@@ -26,6 +26,17 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
         _headSha = headSha;
         _labelsBySha = labelsBySha;
         _columns = columns;
+        _unpushedShas = unpushedShas;
+    }
+
+    /// <summary>Rows that the list reads from now on have the new labels. The list keeps the rows that it already read.</summary>
+    public void UpdateLabels(
+        string? headSha,
+        IReadOnlyDictionary<string, IReadOnlyList<RefBadge>> labelsBySha,
+        IReadOnlySet<string> unpushedShas)
+    {
+        _headSha = headSha;
+        _labelsBySha = labelsBySha;
         _unpushedShas = unpushedShas;
     }
 

@@ -83,6 +83,7 @@
 - The Pull dialog shows the branches of the selected remote. Before, it kept the branches of the first remote. The merge or rebase mode of the repository in Settings now wins over the last choice in the dialog.
 - When one part of a refresh fails, for example `git status`, the branches, worktrees and submodules still refresh. The status bar says that a part could not refresh. A command that fails also refreshes the tab, so a change that it made before the error shows.
 - When git cannot read the repository, Pull, Push, Backups, Reset and the branch and tag actions show the error. Before, a failed read looked like "no remotes", "no backups" or "not pushed". A search that git stops says "Found N, search stopped".
+- The history no longer reads all commits again when a refresh finds only other branches or tags that changed, for example after an auto-fetch in a large repository. Only the labels of the rows change.
 
 ## [0.1.4] - 2026-12-22
 
