@@ -423,7 +423,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
                 return null;
             }
 
-            CancelHistoryLoad();
             App.FireAndForget(LoadHistoryAsync(), "Load history");
             return null;
         }

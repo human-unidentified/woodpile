@@ -1532,7 +1532,6 @@ public partial class MainWindowViewModel : ViewModelBase
                 StatusMessage = DefaultStatusMessage;
                 await tab.RefreshAfterCommandAsync();
             }, cancellationToken);
-            tab.CancelHistoryLoad();
             App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
             return null;
         }
@@ -1557,7 +1556,6 @@ public partial class MainWindowViewModel : ViewModelBase
                 StatusMessage = DefaultStatusMessage;
                 await tab.RefreshAfterCommandAsync();
             }, cancellationToken);
-            tab.CancelHistoryLoad();
             App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
             return null;
         }

@@ -33,6 +33,7 @@ public partial class RepoTabViewModel
     private bool _isCommitFilesStale;
 
     private bool _isDiffStale;
+    private bool _keepCommitDetails;
     private CancellationTokenSource? _staleDetailsCancellation;
 
     [ObservableProperty]
@@ -73,12 +74,47 @@ public partial class RepoTabViewModel
     partial void OnSelectedCommitChanged(HistoryRow? value)
     {
         UpdateSelectedCommitMarks(value?.Sha);
-        if (IsComparingCommits)
+        if (IsComparingCommits || _keepCommitDetails)
         {
             return;
         }
 
         App.FireAndForget(LoadCommitDetailsAsync(value), "Load commit details");
+    }
+
+    /// <summary>True while a history reload selects a commit. The list does not scroll to it.</summary>
+    public bool IsRestoringSelection { get; private set; }
+
+    /// <summary>Selects the row that a history reload made for a commit. When its details are shown, they stay.</summary>
+    private void SelectReloadedCommit(HistoryRow row)
+    {
+        _keepCommitDetails = SelectedCommit is not null
+            && _detailsCancellation is not null
+            && string.Equals(_selectedSha, row.Sha, StringComparison.Ordinal);
+        IsRestoringSelection = true;
+        try
+        {
+            SelectedCommit = row;
+            if (_keepCommitDetails)
+            {
+                CancelEligibilityCheck();
+                StartEligibilityCheck(row);
+            }
+        }
+        finally
+        {
+            _keepCommitDetails = false;
+            IsRestoringSelection = false;
+        }
+    }
+
+    private void StartEligibilityCheck(HistoryRow row)
+    {
+        _selectedRewriteEligibility = null;
+        UpdateRewriteState();
+        var cancellation = new CancellationTokenSource();
+        _eligibilityCancellation = cancellation;
+        _ = LoadEligibilityAsync(row, cancellation, cancellation.Token);
     }
 
     private async Task<string> FormatCommitBinaryMessageAsync(
@@ -307,12 +343,7 @@ public partial class RepoTabViewModel
         CommitParents = new ObservableCollection<SidebarRefItem>(row.Parents
             .Select(parentSha => new SidebarRefItem(parentSha[..Math.Min(7, parentSha.Length)], parentSha)));
         KeepCommitContentUntilReplaced();
-        _selectedRewriteEligibility = null;
-        UpdateRewriteState();
-
-        var eligibilityCancellation = new CancellationTokenSource();
-        _eligibilityCancellation = eligibilityCancellation;
-        _ = LoadEligibilityAsync(row, eligibilityCancellation, eligibilityCancellation.Token);
+        StartEligibilityCheck(row);
 
         var cancellation = new CancellationTokenSource();
         _detailsCancellation = cancellation;
@@ -351,6 +382,8 @@ public partial class RepoTabViewModel
         {
             if (!token.IsCancellationRequested)
             {
+                // Without this a reload keeps the error as the details of the commit.
+                CancelAndDispose(ref _detailsCancellation);
                 ClearCommitContent();
                 DiffHeader = UiErrors.Failed("Could not load the commit. Try again.", exception);
             }

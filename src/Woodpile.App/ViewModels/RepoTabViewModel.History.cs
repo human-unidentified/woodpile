@@ -31,11 +31,29 @@ public partial class RepoTabViewModel
     // Survives a reload that is cancelled before it could select the commit again.
     private string? _shaToReselect;
 
-    public async Task LoadHistoryAsync()
+    private bool _isAllBranchesShown;
+
+    private CancellationTokenSource? _runningHistoryLoad;
+
+    public event Action? HistoryRowsReplacing;
+
+    /// <summary>True: the list scrolls to the selected commit. False: it keeps the rows that the user sees.</summary>
+    public event Action<bool>? HistoryRowsReplaced;
+
+    /// <summary>The selected commit is loaded now. The list marks it and does not scroll.</summary>
+    public event Action? HistorySelectionRestored;
+
+    /// <summary>Gives the first commit in a scrolled list, else null.</summary>
+    public Func<string?>? FirstVisibleCommit { get; set; }
+
+    public Task LoadHistoryAsync() => LoadHistoryAsync(revealSha: null);
+
+    /// <returns>True when the load selected the commit to reveal.</returns>
+    private async Task<bool> LoadHistoryAsync(string? revealSha)
     {
         if (_disposed)
         {
-            return;
+            return false;
         }
 
         CancelAndDispose(ref _historyCancellation);
@@ -46,7 +64,10 @@ public partial class RepoTabViewModel
         CancelAndDispose(ref _searchCancellation);
         _searchGeneration++;
 
+        _runningHistoryLoad = cancellation;
+
         var historyIndex = new HistoryIndex();
+        var isRevealed = false;
         try
         {
             var headTask = TryReadHeadAsync(token);
@@ -62,14 +83,123 @@ public partial class RepoTabViewModel
             var labelsBySha = BuildRefLabels(refs, head, worktrees, RepoPath, worktreeAgents);
             var source = new HistoryItemsSource(historyIndex, head?.Sha, labelsBySha, HistoryColumns, unpushed);
             string? selectedSha = null;
+            var showAllBranches = ShowAllBranches;
+            var isShown = true;
+            var isSelectionPending = false;
+            var maxLane = -1;
+
+            void ShowNewRows()
+            {
+                isShown = true;
+                _historySource = source;
+                MaxGraphLane = _isAllBranchesShown == showAllBranches ? Math.Max(MaxGraphLane, maxLane) : maxLane;
+                _isAllBranchesShown = showAllBranches;
+                // The search runs again at the end of the load. Until then its old results stay.
+                if (IsSearchActive)
+                {
+                    return;
+                }
+
+                HistoryRowsReplacing?.Invoke();
+                try
+                {
+                    ResetCommitComparison();
+                    HistoryItems = source;
+                    isSelectionPending = !TrySelectCommit();
+                }
+                finally
+                {
+                    HistoryRowsReplaced?.Invoke(isRevealed);
+                }
+            }
+
+            bool TrySelectCommit()
+            {
+                var isReveal = revealSha is not null && !isRevealed;
+                if (!TrySelect(isReveal ? revealSha : SelectedCommit?.Sha ?? selectedSha))
+                {
+                    return false;
+                }
+
+                isRevealed |= isReveal;
+                return true;
+            }
+
+            bool TrySelect(string? sha)
+            {
+                if (sha is null)
+                {
+                    return true;
+                }
+
+                if (source.IndexOfSha(sha) is not (var index and >= 0) || source[index] is not HistoryRow row)
+                {
+                    return false;
+                }
+
+                SelectReloadedCommit(row);
+                return true;
+            }
+
+            void AddRows(List<Commit> commits, List<GraphRow> rows, int rowsMaxLane)
+            {
+                source.AddBatch(commits, rows);
+                maxLane = Math.Max(maxLane, rowsMaxLane);
+                if (!isShown)
+                {
+                    if (!HistoryReloadRule.CanShow(
+                        source.IndexOfSha,
+                        source.Count,
+                        sha => _historySource?.IndexOfSha(sha) ?? -1,
+                        revealSha,
+                        SelectedCommit?.Sha ?? selectedSha,
+                        FirstVisibleCommit?.Invoke()))
+                    {
+                        return;
+                    }
+
+                    ShowNewRows();
+                }
+                else if (isSelectionPending && !IsSearchActive && TrySelectCommit())
+                {
+                    isSelectionPending = false;
+                    HistorySelectionRestored?.Invoke();
+                }
+
+                if (maxLane > MaxGraphLane)
+                {
+                    MaxGraphLane = maxLane;
+                }
+
+                if (!IsSearchActive)
+                {
+                    HistorySummary = $"{source.Count:N0} commits";
+                }
+            }
+
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (!token.IsCancellationRequested)
                 {
-                    selectedSha = SelectedCommit?.Sha ?? _shaToReselect;
+                    selectedSha = revealSha ?? SelectedCommit?.Sha ?? _shaToReselect;
                     _shaToReselect = selectedSha;
-                    _historySource = source;
                     _historyVersion = (refsSnapshot.RawOutput, head is { IsDetached: true } ? head.Sha ?? string.Empty : string.Empty);
+                    if (!IsSearchActive
+                        && !IsComparingCommits
+                        && _historySource is { Count: > 0 }
+                        && ReferenceEquals(HistoryItems, _historySource))
+                    {
+                        isShown = false;
+                        if (revealSha is not null)
+                        {
+                            HistorySummary = "Loading history...";
+                        }
+
+                        return;
+                    }
+
+                    _historySource = source;
+                    _isAllBranchesShown = showAllBranches;
                     _activeSearchSource = null;
                     IsSearchActive = false;
                     _selectedBeforeSearch = null;
@@ -83,13 +213,28 @@ public partial class RepoTabViewModel
                 }
             });
 
-            if (!ShowAllBranches && head?.Sha is null)
+            if (!showAllBranches && head?.Sha is null)
             {
-                await Dispatcher.UIThread.InvokeAsync(() => HistorySummary = "0 commits");
-                return;
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    if (!isShown)
+                    {
+                        selectedSha = null;
+                        SelectedCommit = null;
+                        ShowNewRows();
+                    }
+
+                    HistorySummary = "0 commits";
+                });
+                return false;
             }
 
-            var scope = ShowAllBranches
+            var scope = showAllBranches
                 ? HistoryScope.AllBranches
                 : HistoryScope.ForCurrentBranch(refs, head);
             var layout = new GraphLayout();
@@ -120,13 +265,7 @@ public partial class RepoTabViewModel
                             return;
                         }
 
-                        source.AddBatch(commitsToAdd, rowsToAdd);
-                        if (maxLaneToAdd > MaxGraphLane)
-                        {
-                            MaxGraphLane = maxLaneToAdd;
-                        }
-
-                        HistorySummary = $"{source.Count:N0} commits";
+                        AddRows(commitsToAdd, rowsToAdd, maxLaneToAdd);
                     });
                 }
             }
@@ -143,13 +282,7 @@ public partial class RepoTabViewModel
                         return;
                     }
 
-                    source.AddBatch(commitsToAdd, rowsToAdd);
-                    if (maxLaneToAdd > MaxGraphLane)
-                    {
-                        MaxGraphLane = maxLaneToAdd;
-                    }
-
-                    HistorySummary = $"{source.Count:N0} commits";
+                    AddRows(commitsToAdd, rowsToAdd, maxLaneToAdd);
                 });
             }
 
@@ -162,7 +295,34 @@ public partial class RepoTabViewModel
                         return;
                     }
 
+                    if (!isShown)
+                    {
+                        ShowNewRows();
+                    }
+
+                    MaxGraphLane = maxLane;
                     _shaToReselect = null;
+                    if (IsSearchActive)
+                    {
+                        ScheduleSearch(SearchText);
+                        return;
+                    }
+
+                    if (isSelectionPending)
+                    {
+                        // The commit is not in the new history. After a failed reveal the old commit can be there.
+                        if (SelectedCommit is null || !TrySelect(SelectedCommit.Sha))
+                        {
+                            SelectedCommit = null;
+                            if (!showAllBranches)
+                            {
+                                TrySelect(head?.Sha);
+                            }
+                        }
+
+                        HistorySelectionRestored?.Invoke();
+                    }
+
                     HistorySummary = source.Count == 1 ? "1 commit" : $"{source.Count:N0} commits";
                     if (selectedSha is not null && SelectedCommit is null)
                     {
@@ -173,7 +333,7 @@ public partial class RepoTabViewModel
                         }
                     }
 
-                    if (SelectedCommit is null && !ShowAllBranches && head?.Sha is { } headSha)
+                    if (SelectedCommit is null && !showAllBranches && head?.Sha is { } headSha)
                     {
                         var headIndex = source.IndexOfSha(headSha);
                         if (headIndex >= 0 && headIndex < source.Count)
@@ -217,6 +377,12 @@ public partial class RepoTabViewModel
                 }
             });
         }
+        finally
+        {
+            Interlocked.CompareExchange(ref _runningHistoryLoad, null, cancellation);
+        }
+
+        return isRevealed;
     }
 
     public async Task SelectCommitByShaAsync(string sha)
@@ -235,10 +401,14 @@ public partial class RepoTabViewModel
         CloseBlame();
         CloseFileHistory();
         IsChangesView = false;
-        if (HistoryReveal.NeedsAllBranches(index >= 0, ShowAllBranches))
+        if (HistoryReveal.NeedsLoad(index >= 0, ShowAllBranches, isLoading: _runningHistoryLoad is not null))
         {
             ShowAllBranches = true;
-            await LoadHistoryAsync();
+            if (await LoadHistoryAsync(sha))
+            {
+                return;
+            }
+
             index = _historySource?.IndexOfSha(sha) ?? -1;
         }
 
