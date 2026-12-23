@@ -78,15 +78,21 @@ public sealed record DiscardQuestion(
             listedItems);
     }
 
-    public static string AllDetail(string changesSummary, int newFileCount, string trashName)
+    public static string AllDetail(int changedCount, int newFileCount, string trashName)
     {
+        var lossNote = changedCount switch
+        {
+            0 => string.Empty,
+            1 => "1 changed file. Your edits in it will be lost. This cannot be undone. ",
+            _ => $"{changedCount} changed files. Your edits in them will be lost. This cannot be undone. ",
+        };
         var trashNote = newFileCount switch
         {
             0 => string.Empty,
-            1 => $" 1 new file is moved to the {trashName}.",
-            _ => $" {newFileCount} new files are moved to the {trashName}.",
+            1 => $"1 new file is moved to the {trashName}. ",
+            _ => $"{newFileCount} new files are moved to the {trashName}. ",
         };
-        return $"{changesSummary}. Untracked files are kept.{trashNote} This cannot be undone.";
+        return lossNote + trashNote + "Untracked files are kept.";
     }
 
     // A new folder counts as one folder, not as its files. A folder with a nested repository stays, so only

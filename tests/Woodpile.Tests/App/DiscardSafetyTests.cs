@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Parsing;
 using Woodpile.Platform.Shell;
 using Woodpile.Tests.Fixtures;
 
@@ -457,13 +458,254 @@ public sealed class DiscardSafetyTests
     }
 
     [Theory]
-    [InlineData(0, "")]
-    [InlineData(1, " 1 new file is moved to the Recycle Bin.")]
-    [InlineData(3, " 3 new files are moved to the Recycle Bin.")]
-    public void DiscardAllQuestion_NamesTheNewFilesOnlyWhenThereAreSome(int newFiles, string note) =>
-        Assert.Equal(
-            $"2 staged. Untracked files are kept.{note} This cannot be undone.",
-            DiscardQuestion.AllDetail("2 staged", newFiles, "Recycle Bin"));
+    [InlineData(4, 2, "4 changed files. Your edits in them will be lost. This cannot be undone. 2 new files are moved to the Recycle Bin. Untracked files are kept.")]
+    [InlineData(1, 0, "1 changed file. Your edits in it will be lost. This cannot be undone. Untracked files are kept.")]
+    [InlineData(0, 1, "1 new file is moved to the Recycle Bin. Untracked files are kept.")]
+    public void DiscardAllQuestion_PutsTheLostEditsBeforeTheBin(int changed, int newFiles, string detail) =>
+        Assert.Equal(detail, DiscardQuestion.AllDetail(changed, newFiles, "Recycle Bin"));
+
+    [Fact]
+    public void CountWithLostEdits_LeavesOutNewAndUntrackedFiles() =>
+        Assert.Equal(1, DiscardTargets.CountWithLostEdits(
+            [
+                new("edited.txt", null, 'M', IsStaged: true),
+                new("edited.txt", null, 'M', IsStaged: false),
+                new("added.txt", null, 'A', IsStaged: true),
+                new("untracked.txt", null, '?', IsStaged: false),
+            ],
+            ["added.txt"]));
+
+    [Theory]
+    [InlineData("100644", false)]
+    [InlineData("100644", true)]
+    [InlineData("120000", false)]
+    [InlineData("120000", true)]
+    public async Task Discard_JunctionWhereATrackedFileWas_RefusesAndKeepsTheTarget(string mode, bool all)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var repo = NewRepo("d/z");
+        repo.WriteFile("d/a", "elsewhere");
+        var blob = repo.Run("hash-object", "-w", "d/a").StandardOutput.Trim();
+        repo.Run("update-index", "--add", "--cacheinfo", $"{mode},{blob},d/a");
+        repo.Run("commit", "--quiet", "-m", "add d/a");
+        File.Delete(Full(repo, "d/a"));
+        var target = Directory.CreateTempSubdirectory("woodpile-junction-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(target, "keep.txt"), "outside work");
+            CreateJunction(Full(repo, "d\\a"), target);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            {
+                if (all)
+                {
+                    await DiscardAllAsync(repo, new Bin());
+                }
+                else
+                {
+                    await DiscardAsync(repo, new Bin(), path => path == "d/a");
+                }
+            });
+
+            Assert.Equal("outside work", File.ReadAllText(Path.Combine(target, "keep.txt")));
+        }
+        finally
+        {
+            Directory.Delete(Full(repo, "d/a"));
+            Directory.Delete(target, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Discard_TrackedFolderSymlinkWithANewTarget_IsRestoredAndTheTargetStays(bool all)
+    {
+        using var repo = NewRepo("d/z");
+        repo.Run("config", "core.symlinks", "true");
+        var first = Directory.CreateTempSubdirectory("woodpile-link-").FullName;
+        var second = Directory.CreateTempSubdirectory("woodpile-link-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(second, "keep.txt"), "outside work");
+            try
+            {
+                Directory.CreateSymbolicLink(Full(repo, "d/a"), first);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // This machine cannot create symbolic links.
+                return;
+            }
+
+            repo.Commit("add link");
+            Directory.Delete(Full(repo, "d/a"));
+            Directory.CreateSymbolicLink(Full(repo, "d/a"), second);
+
+            if (all)
+            {
+                await DiscardAllAsync(repo, new Bin());
+            }
+            else
+            {
+                await DiscardAsync(repo, new Bin(), path => path == "d/a");
+            }
+
+            Assert.Equal(string.Empty, Status(repo));
+            Assert.Equal("outside work", File.ReadAllText(Path.Combine(second, "keep.txt")));
+        }
+        finally
+        {
+            if (new DirectoryInfo(Full(repo, "d/a")).LinkTarget is not null)
+            {
+                Directory.Delete(Full(repo, "d/a"));
+            }
+
+            Directory.Delete(first, recursive: true);
+            Directory.Delete(second, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Discard_WithSubmoduleRecurse_KeepsTheWorkInsideTheSubmodule(bool all)
+    {
+        using var library = NewRepo("lib.txt");
+        using var repo = NewRepo("root.txt");
+        repo.Run("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", library.RepoPath, "lib");
+        repo.Commit("add lib");
+        repo.Run("config", "submodule.recurse", "true");
+        repo.WriteFile("lib/lib.txt", "work in the submodule");
+
+        if (all)
+        {
+            await DiscardAllAsync(repo, new Bin());
+        }
+        else
+        {
+            await DiscardAsync(repo, new Bin(), path => path == "lib");
+        }
+
+        Assert.Equal("work in the submodule", Read(repo, "lib/lib.txt"));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Discard_FileThatChangedAfterTheQuestion_RefusesAndChangesNothing(bool all, bool deleted)
+    {
+        using var repo = NewRepo("a.txt", "b.txt");
+        repo.WriteFile("b.txt", "changed");
+        if (deleted)
+        {
+            File.Delete(Full(repo, "a.txt"));
+        }
+        else
+        {
+            repo.WriteFile("a.txt", "first edit");
+        }
+
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var items = (await session.ReadStatusAsync()).Changes
+            .Select(change => new FileChangeItem(change.Path, change.OldPath, Letter(change.Status), change.IsStaged))
+            .ToList();
+        var ops = new DiscardOps(session, new Bin());
+        var paths = DiscardTargets.ForAll(items);
+        // A deleted file that is back before the question, too: the list is older than the disk.
+        if (deleted)
+        {
+            repo.WriteFile("a.txt", "written again");
+        }
+
+        var shown = ops.ReadStamps(paths, DiscardTargets.ShownDeleted(items));
+        if (!deleted)
+        {
+            repo.WriteFile("a.txt", "a second, longer edit");
+        }
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => all
+            ? ops.DiscardAllAsync(paths, [], shown)
+            : ops.DiscardAsync(paths, [], [], shown: shown));
+
+        Assert.Contains("'a.txt'", error.Message);
+        Assert.Equal(deleted ? "written again" : "a second, longer edit", Read(repo, "a.txt"));
+        Assert.Equal("changed", Read(repo, "b.txt"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Discard_NewFilesOutsideTheSparseCone_LeaveTheIndex(bool all)
+    {
+        using var repo = NewRepo("in/a.txt", "out/x.txt");
+        repo.Run("sparse-checkout", "set", "--cone", "in");
+        repo.WriteFile("out/added.txt", "added");
+        repo.Run("add", "--sparse", "out/added.txt");
+        repo.WriteFile("out/intent.txt", "intent");
+        repo.Run("add", "--sparse", "-N", "out/intent.txt");
+        var shell = new Bin();
+
+        if (all)
+        {
+            await DiscardAllAsync(repo, shell);
+
+            Assert.Equal(["out/added.txt=added", "out/intent.txt=intent"], shell.Deleted.Order(StringComparer.Ordinal));
+            Assert.Equal(string.Empty, Status(repo));
+        }
+        else
+        {
+            await DiscardAsync(repo, shell, path => path == "out/intent.txt");
+
+            Assert.Equal(["out/intent.txt=intent"], shell.Deleted);
+            Assert.Equal("A  out/added.txt", Status(repo));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PartialDiscard_FileThatOnlyHasItsNameInTheIndex_Refuses(bool moved)
+    {
+        using var repo = NewRepo("old.txt");
+        if (moved)
+        {
+            File.Move(Full(repo, "old.txt"), Full(repo, "new.txt"));
+        }
+        else
+        {
+            repo.WriteFile("new.txt", "one");
+        }
+
+        var content = Read(repo, "new.txt");
+        repo.Run("add", "-N", "new.txt");
+        var file = (await new DiffParser(repo.Runner).ReadWorkingDiffAsync(repo.RepoPath, "new.txt", false, null))[0];
+        var partial = new PartialChangeOps(repo.Runner);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => partial.DiscardAsync(repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)]));
+
+        Assert.Equal(PartialChangeOps.NewFileDiscardReason, error.Message);
+        Assert.Equal(content, Read(repo, "new.txt"));
+        Assert.True(await partial.ApplyToIndexAsync(repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)], unstage: false));
+    }
+
+    private static void CreateJunction(string path, string target)
+    {
+        using var link = Process.Start(new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/J", path, target])
+        {
+            RedirectStandardOutput = true,
+            CreateNoWindow = true,
+        })!;
+        link.WaitForExit();
+        Assert.Equal(0, link.ExitCode);
+    }
 
     private static async Task<IReadOnlyList<string>> DiscardAllAsync(TempRepo repo, Bin shell)
     {

@@ -7,7 +7,9 @@ public sealed class DiscardOps
 {
     private const string SubmoduleMode = "160000";
 
-    private readonly record struct Entry(bool IsSubmodule, bool Conflicted, bool HasOurs);
+    private const string SymlinkMode = "120000";
+
+    private readonly record struct Entry(bool IsSubmodule, bool IsSymlink, bool Conflicted, bool HasOurs);
 
     private readonly RepoSession _session;
     private readonly IPlatformShell _shell;
@@ -30,11 +32,13 @@ public sealed class DiscardOps
         IReadOnlyList<string> untrackedFiles,
         IReadOnlyList<string> untrackedFolders,
         IReadOnlyList<string>? intentToAdd = null,
+        IReadOnlyDictionary<string, FileStamp?>? shown = null,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
+        ThrowIfFilesChanged(shown);
         var index = await ReadIndexAsync(cancellationToken).ConfigureAwait(false);
-        ThrowIfRestoreCannotWork(trackedPaths, untrackedFiles, index, index);
+        await ThrowIfRestoreCannotWorkAsync(trackedPaths, untrackedFiles, index, index, cancellationToken).ConfigureAwait(false);
         if (trackedPaths.Count > 0 || intentToAdd is { Count: > 0 })
         {
             ThrowIfIndexIsLocked();
@@ -82,6 +86,7 @@ public sealed class DiscardOps
     public async Task DiscardAllAsync(
         IReadOnlyList<string> paths,
         IReadOnlyList<string> newFiles,
+        IReadOnlyDictionary<string, FileStamp?>? shown = null,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
@@ -101,7 +106,8 @@ public sealed class DiscardOps
             throw new InvalidOperationException($"Nothing was discarded. '{conflicted}' is in conflict. Resolve the conflicts first.");
         }
 
-        ThrowIfRestoreCannotWork(paths, newFiles, head, index);
+        ThrowIfFilesChanged(shown);
+        await ThrowIfRestoreCannotWorkAsync(paths, newFiles, head, index, cancellationToken).ConfigureAwait(false);
         ThrowIfIndexIsLocked();
 
         MoveToBin(newFiles, cancellationToken);
@@ -119,13 +125,51 @@ public sealed class DiscardOps
             _session.RepoPath, paths.Where(head.ContainsKey).ToList(), onOutput, cancellationToken).ConfigureAwait(false);
     }
 
-    private void ThrowIfRestoreCannotWork(
+    /// <summary>
+    /// The files of <paramref name="paths"/> as the question shows them. Read them before the question and pass them
+    /// to the discard: it refuses when one of them is different then.
+    /// </summary>
+    /// <param name="shownDeleted">
+    /// The files that the list shows as deleted. They must not be on disk, also when the list is older than the disk.
+    /// </param>
+    public IReadOnlyDictionary<string, FileStamp?> ReadStamps(IReadOnlyList<string> paths, IReadOnlyCollection<string> shownDeleted)
+    {
+        var stamps = new Dictionary<string, FileStamp?>(StringComparer.Ordinal);
+        foreach (var path in paths)
+        {
+            stamps[path] = shownDeleted.Contains(path) ? null : ReadStamp(path);
+        }
+
+        return stamps;
+    }
+
+    private FileStamp? ReadStamp(string path)
+    {
+        var file = new FileInfo(ToFullPath(path));
+        return file.Exists ? new FileStamp(file.Length, file.LastWriteTimeUtc) : null;
+    }
+
+    private void ThrowIfFilesChanged(IReadOnlyDictionary<string, FileStamp?>? shown)
+    {
+        foreach (var (path, stamp) in shown ?? new Dictionary<string, FileStamp?>())
+        {
+            if (ReadStamp(path) != stamp)
+            {
+                throw new InvalidOperationException(stamp is null
+                    ? $"Nothing was discarded. '{path}' is on disk again. Refresh, then discard again."
+                    : $"Nothing was discarded. '{path}' changed while the question was open.");
+            }
+        }
+    }
+
+    private async Task ThrowIfRestoreCannotWorkAsync(
         IReadOnlyList<string> paths,
         IReadOnlyList<string> confirmed,
         Dictionary<string, Entry> source,
-        Dictionary<string, Entry> index)
+        Dictionary<string, Entry> index,
+        CancellationToken cancellationToken)
     {
-        if (ReadRestoreProblem(paths, confirmed, source, index) is { } inTheWay)
+        if (await ReadRestoreProblemAsync(paths, confirmed, source, index, cancellationToken).ConfigureAwait(false) is { } inTheWay)
         {
             throw new InvalidOperationException(
                 $"Nothing was discarded. Git does not have '{inTheWay}', and the discard would destroy it. Move it, then discard again.");
@@ -157,10 +201,10 @@ public sealed class DiscardOps
             return;
         }
 
-        // --force: it also removes an entry that differs from HEAD and from the file. --cached keeps the disk.
+        // It keeps the disk. "git rm --cached" refuses a path outside the sparse cone, and its --sparse needs Git 2.34.
         await _session.Runner.RunAsync(
             _session.RepoPath,
-            ["rm", "--cached", "--force", "--quiet", "--pathspec-from-file=-", "--pathspec-file-nul"],
+            ["update-index", "--force-remove", "-z", "--stdin"],
             new GitOptions { StandardInput = string.Concat(paths.Select(path => path + "\0")) },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
@@ -169,13 +213,15 @@ public sealed class DiscardOps
     /// <summary>
     /// The first thing on disk that "git restore" of the paths destroys or writes through, and that is not in
     /// <paramref name="confirmed"/>: a file or a link where a parent folder must be, the content of a folder where a
-    /// file must be, or a file that <paramref name="source"/> or <paramref name="index"/> does not have.
+    /// file must be, a file that <paramref name="source"/> or <paramref name="index"/> does not have, or a link to a
+    /// folder where a file must be.
     /// </summary>
-    private string? ReadRestoreProblem(
+    private async Task<string?> ReadRestoreProblemAsync(
         IReadOnlyList<string> paths,
         IReadOnlyList<string> confirmed,
         Dictionary<string, Entry> source,
-        Dictionary<string, Entry> index)
+        Dictionary<string, Entry> index,
+        CancellationToken cancellationToken)
     {
         var allowed = confirmed.ToHashSet(
             OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
@@ -221,6 +267,13 @@ public sealed class DiscardOps
                         return file;
                     }
                 }
+                else if (isFolder)
+                {
+                    if (!await IsGitSymlinkAsync(path, source, index, cancellationToken).ConfigureAwait(false))
+                    {
+                        return part;
+                    }
+                }
                 else if ((isLink || File.Exists(full)) && !(source.ContainsKey(path) && index.ContainsKey(path)))
                 {
                     return part;
@@ -229,6 +282,29 @@ public sealed class DiscardOps
         }
 
         return null;
+    }
+
+    // A link to a folder. git removes a symbolic link itself, but it deletes the files behind a junction. It sees a
+    // junction as a folder, so it reports the tracked path as deleted.
+    private async Task<bool> IsGitSymlinkAsync(
+        string path,
+        Dictionary<string, Entry> source,
+        Dictionary<string, Entry> index,
+        CancellationToken cancellationToken)
+    {
+        if (!index.TryGetValue(path, out var indexed)
+            || !source.TryGetValue(path, out var restored)
+            || !(indexed.IsSymlink || restored.IsSymlink))
+        {
+            return false;
+        }
+
+        var deleted = await _session.Runner.RunAsync(
+            _session.RepoPath,
+            ["diff-files", "--name-only", "--diff-filter=D", "-z", "--", path],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return deleted.StandardOutput.Length == 0;
     }
 
     private static string? FindFileNotIn(string folder, string relativePath, HashSet<string> allowed)
@@ -287,6 +363,7 @@ public sealed class DiscardOps
             var previous = entries.GetValueOrDefault(path);
             entries[path] = new Entry(
                 line.StartsWith(SubmoduleMode, StringComparison.Ordinal),
+                line.StartsWith(SymlinkMode, StringComparison.Ordinal),
                 stage != '0',
                 previous.HasOurs || stage == '2');
         }

@@ -10,6 +10,8 @@ namespace Woodpile.Git.Ops;
 /// </summary>
 public sealed class PartialChangeOps
 {
+    public const string NewFileDiscardReason = "This file is new. Use Delete, which moves it to the Recycle Bin.";
+
     private readonly GitRunner _runner;
 
     public PartialChangeOps(GitRunner runner)
@@ -42,6 +44,12 @@ public sealed class PartialChangeOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
+        // Only "git add -N" gives a new file in the worktree diff. git has no content of it, so a discard is final.
+        if (shown.IsNewFile)
+        {
+            throw new InvalidOperationException(NewFileDiscardReason);
+        }
+
         // The newer diff matters even when git apply would accept the patch: it moves a hunk to any place
         // with the same lines, and that place can hold an edit that the user did not confirm.
         if (!await IsCurrentAsync(repoPath, shown, staged: false, cancellationToken).ConfigureAwait(false))

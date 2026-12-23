@@ -36,6 +36,9 @@ public sealed class DiffViewControl : Decorator
     public static readonly StyledProperty<string?> HunkActionsBlockedReasonProperty =
         AvaloniaProperty.Register<DiffViewControl, string?>(nameof(HunkActionsBlockedReason));
 
+    public static readonly StyledProperty<string?> DiscardHunkBlockedReasonProperty =
+        AvaloniaProperty.Register<DiffViewControl, string?>(nameof(DiscardHunkBlockedReason));
+
     public static readonly StyledProperty<bool> SelectsLinesProperty =
         AvaloniaProperty.Register<DiffViewControl, bool>(nameof(SelectsLines));
 
@@ -114,6 +117,12 @@ public sealed class DiffViewControl : Decorator
         set => SetValue(HunkActionsBlockedReasonProperty, value);
     }
 
+    public string? DiscardHunkBlockedReason
+    {
+        get => GetValue(DiscardHunkBlockedReasonProperty);
+        set => SetValue(DiscardHunkBlockedReasonProperty, value);
+    }
+
     public bool SelectsLines
     {
         get => GetValue(SelectsLinesProperty);
@@ -152,6 +161,10 @@ public sealed class DiffViewControl : Decorator
         {
             _canvas.HunkActionsBlockedReason = HunkActionsBlockedReason;
         }
+        else if (change.Property == DiscardHunkBlockedReasonProperty)
+        {
+            _canvas.DiscardHunkBlockedReason = DiscardHunkBlockedReason;
+        }
         else if (change.Property == ModeProperty)
         {
             _canvas.Mode = Mode;
@@ -186,6 +199,7 @@ public sealed class DiffViewControl : Decorator
         private IReadOnlyList<HunkItem> _hunks = [];
         private bool _showHunkButtons;
         private string? _hunkActionsBlockedReason;
+        private string? _discardHunkBlockedReason;
         private Rect _blockedToolTipRect;
         private DiffViewMode _mode = DiffViewMode.Inline;
         private ScrollViewer? _scrollViewer;
@@ -289,6 +303,16 @@ public sealed class DiffViewControl : Decorator
             set
             {
                 _hunkActionsBlockedReason = value;
+                CloseBlockedToolTip();
+                InvalidateVisual();
+            }
+        }
+
+        public string? DiscardHunkBlockedReason
+        {
+            set
+            {
+                _discardHunkBlockedReason = value;
                 CloseBlockedToolTip();
                 InvalidateVisual();
             }
@@ -508,7 +532,12 @@ public sealed class DiffViewControl : Decorator
                         var discardLabel = CreateText("Discard hunk", foreground);
                         var stageLabel = CreateText(hunk.Label, foreground);
                         using var dimmed = context.PushOpacity(_hunkActionsBlockedReason is null ? 1 : 0.45);
-                        var discardRect = PlaceHunkButton(context, buttonPen, buttonBackground, discardLabel, width - 8, buttonY, buttonHeight);
+                        Rect discardRect;
+                        using (context.PushOpacity(_hunkActionsBlockedReason is null && _discardHunkBlockedReason is not null ? 0.45 : 1))
+                        {
+                            discardRect = PlaceHunkButton(context, buttonPen, buttonBackground, discardLabel, width - 8, buttonY, buttonHeight);
+                        }
+
                         var stageRect = PlaceHunkButton(context, buttonPen, buttonBackground, stageLabel, discardRect.X - 6, buttonY, buttonHeight);
                         headerTextRight = stageRect.X - 8;
                         _hunkHitTargets.Add(new HunkHitTarget(stageRect, hunk, IsDiscard: false));
@@ -586,7 +615,7 @@ public sealed class DiffViewControl : Decorator
                     }
 
                     e.Handled = true;
-                    if (_hunkActionsBlockedReason is not null)
+                    if (BlockedReason(target) is not null)
                     {
                         return;
                     }
@@ -633,11 +662,11 @@ public sealed class DiffViewControl : Decorator
 
         private void UpdateBlockedToolTip(Point point)
         {
-            if (_hunkActionsBlockedReason is not null && _showHunkButtons && _mode == DiffViewMode.Inline)
+            if (_showHunkButtons && _mode == DiffViewMode.Inline)
             {
                 foreach (var target in _hunkHitTargets)
                 {
-                    if (!target.Rect.Contains(point))
+                    if (!target.Rect.Contains(point) || BlockedReason(target) is not { } reason)
                     {
                         continue;
                     }
@@ -646,7 +675,7 @@ public sealed class DiffViewControl : Decorator
                     {
                         CloseBlockedToolTip();
                         _blockedToolTipRect = target.Rect;
-                        ToolTip.SetTip(this, _hunkActionsBlockedReason);
+                        ToolTip.SetTip(this, reason);
                         ToolTip.SetIsOpen(this, true);
                     }
 
@@ -656,6 +685,9 @@ public sealed class DiffViewControl : Decorator
 
             CloseBlockedToolTip();
         }
+
+        private string? BlockedReason(HunkHitTarget target) =>
+            _hunkActionsBlockedReason ?? (target.IsDiscard ? _discardHunkBlockedReason : null);
 
         private void CloseBlockedToolTip()
         {
