@@ -59,11 +59,35 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (IndexOfShownCommit(anchor.Sha) is not (var index and >= 0))
+        if (IndexOfShownCommit(anchor.Sha) is var index and >= 0)
         {
+            PlaceHistoryRow(scroll, index, anchor.Y);
+        }
+    }
+
+    /// <summary>A row out of view goes to the middle, so the user sees what is around it.</summary>
+    private void RevealHistoryRow(int index)
+    {
+        HistoryList.UpdateLayout();
+        if (HistoryList.Scroll is not { } scroll
+            || HistoryList.GetRealizedContainers().FirstOrDefault()?.Bounds.Height is not { } rowHeight)
+        {
+            HistoryList.ScrollIntoView(index);
             return;
         }
 
+        // All rows have the same height.
+        var top = HistoryList.ContainerFromIndex(index)?.TranslatePoint(default, HistoryList)?.Y
+            ?? (index * rowHeight) - scroll.Offset.Y;
+        var offset = HistoryReveal.OffsetToShow(scroll.Offset.Y, top, rowHeight, scroll.Viewport.Height, scroll.Extent.Height);
+        if (offset != scroll.Offset.Y)
+        {
+            PlaceHistoryRow(scroll, index, top + scroll.Offset.Y - offset);
+        }
+    }
+
+    private void PlaceHistoryRow(IScrollable scroll, int index, double top)
+    {
         HistoryList.ScrollIntoView(index);
         // The scroll viewer can still follow a row of the old list and move the offset in the next pass.
         for (var pass = 0; pass < 3; pass++)
@@ -74,9 +98,9 @@ public sealed partial class MainWindow
             {
                 HistoryList.ScrollIntoView(index);
             }
-            else if (Math.Abs(point.Y - anchor.Y) > 0.5)
+            else if (Math.Abs(point.Y - top) > 0.5)
             {
-                scroll.Offset = new Vector(scroll.Offset.X, scroll.Offset.Y + point.Y - anchor.Y);
+                scroll.Offset = new Vector(scroll.Offset.X, scroll.Offset.Y + point.Y - top);
             }
         }
 
@@ -110,8 +134,7 @@ public sealed partial class MainWindow
             var isAnchorLost = _historyAnchor is { } old && rows.IndexOfSha(old.Sha) < 0;
             if ((revealSelected || isAnchorLost) && selected >= 0)
             {
-                HistoryList.ScrollIntoView(selected);
-                HistoryList.UpdateLayout();
+                RevealHistoryRow(selected);
             }
 
             if (_historyHadFocus && selected >= 0)
@@ -210,7 +233,7 @@ public sealed partial class MainWindow
                 selectedItems.Add(row);
                 if (!tab.IsRestoringSelection)
                 {
-                    HistoryList.ScrollIntoView(row);
+                    RevealHistoryRow(rows.IndexOf(row));
                 }
             }
         }
