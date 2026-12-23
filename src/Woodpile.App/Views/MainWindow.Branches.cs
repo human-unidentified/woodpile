@@ -231,6 +231,7 @@ public sealed partial class MainWindow
 
     private async Task ConfirmAndMergeBranchAsync(RepoTabViewModel tab, string sourceRef, string? sourceLabel = null)
     {
+        await tab.ShowCurrentStatusAsync();
         var dialog = new MergeDialog(sourceLabel ?? sourceRef, tab.BranchName);
         var result = await dialog.ShowDialog<MergeDialogResult?>(this);
         if (result is null)

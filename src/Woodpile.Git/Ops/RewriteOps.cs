@@ -147,12 +147,6 @@ public sealed class RewriteOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
-        var eligibility = await CheckEligibilityAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
-        if (eligibility.IsRoot)
-        {
-            throw new InvalidOperationException("Cannot fixup the first commit of the repository.");
-        }
-
         return await ExecuteRebaseAsync(
             repoPath,
             sha,
@@ -189,6 +183,18 @@ public sealed class RewriteOps
         Action<string>? onOutput,
         CancellationToken cancellationToken)
     {
+        // The user can push in another program while a dialog is open.
+        var eligibility = await CheckEligibilityAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
+        if (!eligibility.CanRewrite)
+        {
+            throw new InvalidOperationException(eligibility.Reason);
+        }
+
+        if (action == "fixup" && eligibility.IsRoot)
+        {
+            throw new InvalidOperationException("Cannot fixup the first commit of the repository.");
+        }
+
         var rewritten = await ReadRewrittenMessagesAsync(repoPath, sha, action, cancellationToken).ConfigureAwait(false);
         if (rewritten.BlockedReason is { } reason)
         {

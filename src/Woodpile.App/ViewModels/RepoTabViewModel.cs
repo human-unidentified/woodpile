@@ -63,16 +63,17 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private readonly Dictionary<string, string> _branchWorktrees = new(StringComparer.Ordinal);
     private readonly IPlatformShell _platformShell;
     private readonly AutoFetchCoordinator _autoFetchCoordinator;
+    private readonly SemaphoreSlim _worktreeStatusSlots;
     private readonly PendingCommands _pendingCommands = new();
-    private readonly object _changeGate = new();
-    private RepoChangeKind _pendingChange;
-    private bool _refreshQueued;
+    private readonly RefreshQueue _refreshQueue = new();
+    private bool _isInBackground;
     private bool _bulkInfoRefresh;
     private readonly object _worktreeMetadataGate = new();
     private readonly Dictionary<string, Task<WorktreeMetadata>> _worktreeMetadataReads = new(PathComparer);
     private bool _healthChecked;
     private bool _disposed;
     private int _statusGeneration;
+    private int _shownStatusGeneration;
     private int _refsGeneration;
     private int _worktreesGeneration;
     private int _submodulesGeneration;
@@ -85,12 +86,14 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         RepoSession session,
         IPlatformShell platformShell,
         PathIndexBuildCoordinator pathIndexCoordinator,
-        AutoFetchCoordinator autoFetchCoordinator)
+        AutoFetchCoordinator autoFetchCoordinator,
+        SemaphoreSlim worktreeStatusSlots)
     {
         Session = session;
         _platformShell = platformShell;
         _pathIndexCoordinator = pathIndexCoordinator;
         _autoFetchCoordinator = autoFetchCoordinator;
+        _worktreeStatusSlots = worktreeStatusSlots;
         Progress = new TabProgress();
         var trimmed = session.RepoPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var name = Path.GetFileName(trimmed);
@@ -157,19 +160,28 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
 
     private void OnRepositoryChanged(object? sender, RepoChangeKind kind)
     {
-        lock (_changeGate)
+        if (_refreshQueue.Add(kind))
         {
-            _pendingChange |= kind;
-            if (_refreshQueued)
-            {
-                return;
-            }
+            StartQueuedRefreshes();
+        }
+    }
 
-            _refreshQueued = true;
+    /// <summary>In the background, changes only wait. When the user is back, the tab shows them at once.</summary>
+    public void SetInBackground(bool value)
+    {
+        _isInBackground = value;
+        if (_refreshQueue.SetPaused(value))
+        {
+            StartQueuedRefreshes();
         }
 
-        Dispatcher.UIThread.Post(async () => await RunQueuedRefreshesAsync());
+        if (!value)
+        {
+            ResumeWorktreeStatus();
+        }
     }
+
+    private void StartQueuedRefreshes() => Dispatcher.UIThread.Post(async () => await RunQueuedRefreshesAsync());
 
     private async Task RunQueuedRefreshesAsync()
     {
@@ -177,16 +189,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         {
             while (!_disposed)
             {
-                RepoChangeKind kind;
-                lock (_changeGate)
+                var kind = _refreshQueue.Take();
+                if (kind == RepoChangeKind.None)
                 {
-                    if (_pendingChange == RepoChangeKind.None)
-                    {
-                        return;
-                    }
-
-                    kind = _pendingChange;
-                    _pendingChange = RepoChangeKind.None;
+                    return;
                 }
 
                 try
@@ -204,19 +210,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         }
         finally
         {
-            bool reschedule;
-            lock (_changeGate)
+            if (!_disposed && _refreshQueue.Finish())
             {
-                reschedule = !_disposed && _pendingChange != RepoChangeKind.None;
-                if (!reschedule)
-                {
-                    _refreshQueued = false;
-                }
-            }
-
-            if (reschedule)
-            {
-                Dispatcher.UIThread.Post(async () => await RunQueuedRefreshesAsync());
+                StartQueuedRefreshes();
             }
         }
     }

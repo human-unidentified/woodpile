@@ -91,6 +91,7 @@ public sealed class MergeOps
 
     public async Task AbortAsync(string repoPath, RepoState state, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
     {
+        await ThrowIfStateChangedAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
         string[] arguments = state switch
         {
             RepoState.Rebasing => ["rebase", "--abort"],
@@ -107,6 +108,7 @@ public sealed class MergeOps
 
     public async Task SkipAsync(string repoPath, RepoState state, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
     {
+        await ThrowIfStateChangedAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
         string[] arguments = state switch
         {
             RepoState.Rebasing => ["rebase", "--skip"],
@@ -123,6 +125,15 @@ public sealed class MergeOps
     }
 
     /// <param name="message">For a merge: the commit message to use. Null or blank keeps the message that git prepared.</param>
+    // The view can be older than the repository: the merge can end, or a rebase can start, in another program.
+    private async Task ThrowIfStateChangedAsync(string repoPath, RepoState shown, CancellationToken cancellationToken)
+    {
+        if (await new StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken: cancellationToken).ConfigureAwait(false) != shown)
+        {
+            throw new InvalidOperationException("The repository changed in another program. Check its state, then try again.");
+        }
+    }
+
     public async Task ContinueAsync(
         string repoPath,
         RepoState state,
@@ -130,6 +141,7 @@ public sealed class MergeOps
         string? message = null,
         CancellationToken cancellationToken = default)
     {
+        await ThrowIfStateChangedAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
         if (state == RepoState.Rebasing)
         {
             await _runner.RunAsync(

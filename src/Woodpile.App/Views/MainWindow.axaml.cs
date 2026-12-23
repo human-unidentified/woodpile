@@ -201,6 +201,7 @@ public sealed partial class MainWindow : Window
         AttachHistorySelectionSync(viewModel.ActiveTab);
         ApplyLoadedSettings(viewModel);
         UpdateWindowTitle(viewModel);
+        AppFocus.Watch(viewModel);
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

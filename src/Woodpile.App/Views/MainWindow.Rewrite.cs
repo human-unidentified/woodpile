@@ -233,6 +233,7 @@ public sealed partial class MainWindow
 
     private async Task<RewriteEligibility?> EnsureRewriteReadyAsync(RepoTabViewModel tab, HistoryRow commit)
     {
+        await tab.ShowCurrentStatusAsync();
         if (tab.HasOperationBanner)
         {
             await new ErrorDialog(
@@ -241,7 +242,7 @@ public sealed partial class MainWindow
             return null;
         }
 
-        var eligibility = tab.GetCachedRewriteEligibility(commit) ?? await tab.CheckRewriteEligibilityAsync(commit);
+        var eligibility = await tab.CheckRewriteEligibilityAsync(commit);
         if (!eligibility.CanRewrite)
         {
             await new ErrorDialog(
