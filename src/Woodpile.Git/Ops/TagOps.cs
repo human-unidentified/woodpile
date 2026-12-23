@@ -16,7 +16,8 @@ public sealed class TagOps
         string tagName,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(tagName))
+        // check-ref-format accepts a leading dash, but git tag refuses it.
+        if (string.IsNullOrWhiteSpace(tagName) || tagName.StartsWith('-'))
         {
             return false;
         }
@@ -62,14 +63,12 @@ public sealed class TagOps
         if (!string.IsNullOrWhiteSpace(message))
         {
             arguments.Add("-a");
-            arguments.Add(tagName);
             arguments.Add("-m");
             arguments.Add(message.Trim());
         }
-        else
-        {
-            arguments.Add(tagName);
-        }
+
+        arguments.Add("--end-of-options");
+        arguments.Add(tagName);
 
         if (!string.IsNullOrWhiteSpace(sha))
         {
@@ -91,7 +90,7 @@ public sealed class TagOps
     {
         await _runner.RunAsync(
             repoPath,
-            ["tag", "-d", tagName],
+            ["tag", "-d", "--end-of-options", tagName],
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
@@ -110,7 +109,7 @@ public sealed class TagOps
 
         await _runner.RunAsync(
             repoPath,
-            ["push", remote, "refs/tags/" + tagName],
+            ["push", "--end-of-options", remote, "refs/tags/" + tagName],
             new GitOptions { KillOnCancel = true },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
@@ -130,7 +129,7 @@ public sealed class TagOps
 
         await _runner.RunAsync(
             repoPath,
-            ["push", remote, "--delete", "refs/tags/" + tagName],
+            ["push", "--delete", "--end-of-options", remote, "refs/tags/" + tagName],
             new GitOptions { KillOnCancel = true },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);

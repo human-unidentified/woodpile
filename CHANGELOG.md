@@ -18,6 +18,7 @@
 - A force delete of a branch and `Drop stash` now keep a backup. `Actions > Backups…` lists it as `Branch deleted` or `Stash dropped`, and `Restore` brings it back.
 
 ### Fixed
+- A branch or tag name that starts with `-` is no longer read as a git option. Before, a rename of a branch to `-f` renamed the current branch over it, and the old commits of that branch had no name left.
 - Woodpile no longer closes with an error when files change at the moment a repository opens.
 - Closing Woodpile while it still opens the tabs of the last session no longer loses the other tabs. The active tab is also restored correctly.
 - The selected commit stays selected when the history reloads twice in a row.
