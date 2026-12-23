@@ -242,6 +242,11 @@ public sealed partial class MainWindow : Window
 
         ApplyOverlayEnabledState(tab);
         Dispatcher.UIThread.Post(SyncHistorySelectionFromViewModel);
+        if (tab is not null)
+        {
+            // Posted: the Changes lists must have the items of the new tab first.
+            Dispatcher.UIThread.Post(() => RestoreChangeSelection(tab));
+        }
     }
 
     private void OnActiveTabStatusApplied()
@@ -288,6 +293,8 @@ public sealed partial class MainWindow : Window
             var shown = ChangeSelection.InListOrder(list.Items, list.SelectedItems);
             tab.SelectedChangeCount = shown.Count;
             tab.SelectedChangesAllUntracked = shown.Count > 0 && shown.All(item => item.Status == '?');
+            // An action must never use a file that the list does not show as selected.
+            tab.SetSelectedChanges(shown, shown.Contains(selected) ? selected : shown.LastOrDefault());
         }
         finally
         {
