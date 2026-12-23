@@ -355,6 +355,11 @@ public sealed partial class MainWindow
 
         searchBox.KeyDown += OnPickerKeyDown;
         listBox.KeyDown += OnPickerKeyDown;
+        if (ReferenceEquals(button, BranchButton))
+        {
+            flyout.Placement = PlacementMode.TopEdgeAlignedLeft;
+        }
+
         flyout.Opened += (_, _) => Dispatcher.UIThread.Post(() => searchBox.Focus());
 
         Refresh(string.Empty);
