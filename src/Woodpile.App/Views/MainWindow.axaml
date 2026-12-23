@@ -2282,9 +2282,10 @@
                                             <TextBlock x:Name="ChangesDiffTitle"
                                                        Grid.Column="0"
                                                        Text="{Binding ActiveTab.ChangesDiffHeader}"
+                                                       ToolTip.Tip="{Binding ActiveTab.ChangesDiffHeader}"
                                                        Classes="mono muted"
                                                        VerticalAlignment="Center"
-                                                       TextTrimming="CharacterEllipsis" />
+                                                       TextTrimming="PrefixCharacterEllipsis" />
                                             <WrapPanel x:Name="ChangesDiffActions"
                                                        Grid.Column="1"
                                                        Classes="diffActions">

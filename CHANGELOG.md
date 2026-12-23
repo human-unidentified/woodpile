@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Changed
-- A long path is cut on the left, so the folder or file name stays visible. The tooltip of the repository path and of a file in Changes shows the full path. The repository path is no longer repeated next to `Changes` and `History`.
+- A long path is cut on the left, so the folder or file name stays visible. The tooltip of the repository path, of a file in Changes and of the diff title shows the full path. The repository path is no longer repeated next to `Changes` and `History`.
 - The folders of the sidebar stay open or closed for each repository, also after a restart. A click on a folder only selects it. The chevron, a double-click, `Enter`, and `Left` and `Right` open and close it. Folders under a remote and tag folders start closed. Local branches always show as folders, and `Settings > Appearance > Show branches as tree` turns this off. A branch that another worktree uses shows a folder icon with a tooltip, without the word `worktree`, so the name has more room.
 - A click on `commit-graph: …` or `fsmonitor: …` in the status bar opens a small panel, not Settings. It shows the git commands that `Optimize` runs, and has `Optimize` and `Learn more`.
 ### Added
@@ -16,6 +16,7 @@
 - In a low window, the file lists in Changes stay visible and the Commit button stays inside the window, also during a merge. The message box gets shorter first. The left column scrolls only when this is not enough.
 - In a narrow window, the buttons of the diff move under the file name, so the name stays readable.
 - A refresh in Changes keeps all selected files and the scroll position. Before, the list showed one selected file, but an action could still change all the files of the old selection.
+- A switch to another tab and back keeps the selected files in Changes. Before, no file looked selected, but a click on one check box could also stage the old selection. With the same file names in two tabs, the selection of one tab could move to the other.
 - The sidebar lists scroll to their last row. The sections scroll together with one scroll bar, and the title, the filter and Working copy stay at the top.
 - A git command that reads input no longer waits forever. Woodpile now gives every git process an empty input.
 - Stage, unstage and discard of lines or hunks no longer damage a file that is not UTF-8. These actions are now off for such a file, with a tooltip. Stage or discard the whole file.
