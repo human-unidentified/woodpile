@@ -21,6 +21,11 @@
 - `Unstage` of a renamed file unstages both the new and the old path.
 - `Discard` of a folder or of several files no longer removes a nested git repository. The dialog names it. `Discard` of a file added with `git add -N` moves it to the Recycle Bin and does not empty it.
 - A stage of a file that still has conflict markers asks first.
+- A Space in the list of changes does not move the focus back when you already clicked another row or the message box.
+- External diff and Blame do not use a file that is not highlighted when you select a folder.
+- When you cancel a dialog of the changes list, the focus returns to the selected row.
+- The discard dialog calls a new folder a folder, not a file.
+- Discard is disabled with a reason when the selection has a conflicted file.
 - With `i18n.commitEncoding` set, the commit of a new merge, a merging pull or `Continue` of a merge stays readable when a branch name, the remote URL or the prepared message is not ASCII. The message can still be damaged when it has a list of commits, and by squash, rebase, cherry-pick and revert. With the default `commit.cleanup`, `Continue` of a merge also removes the `# Conflicts:` lines, as `git merge --continue` does.
 - `Restore` of a history backup is off while a merge, rebase, cherry-pick, revert or `git am` is not finished, with a tooltip that says why. Before, the reset left the repository in the middle of the operation.
 - Restoring a backup no longer overwrites an ignored file that the backup tracks, for example `.env`. The dialog lists these files, and Woodpile puts them into a stash first, also when `Stash local changes first` is off. Other ignored files stay where they are. When a stash cannot keep what is in the way, for example a folder with ignored files where the backup has a file, a junction or a nested repository, `Restore` is off and the dialog says what to move.

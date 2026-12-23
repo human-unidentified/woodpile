@@ -39,6 +39,13 @@ public sealed class ChangeTrees
     public void ClearSelection() => SelectedRows = [];
 
     /// <summary>
+    /// The file that External diff and Blame use: only a file with a selected row. A selected folder gives no
+    /// single file.
+    /// </summary>
+    public FileChangeItem? ToolFile(FileChangeItem? primary) =>
+        primary is not null && SelectedRows.OfType<ChangeFileRow>().Any(row => row.File == primary) ? primary : null;
+
+    /// <summary>
     /// Takes the files of a status. A list with the same files keeps its rows. The selection stays on its
     /// list, by path and folder key. When no selected row is left there and only files were selected,
     /// the file <paramref name="primaryPath"/> is selected in the other list.

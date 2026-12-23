@@ -48,10 +48,16 @@ public partial class RepoTabViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedChange))]
+    [NotifyPropertyChangedFor(nameof(CanDiscardSelectedChange))]
     [NotifyPropertyChangedFor(nameof(SelectedChangeActionLabel))]
     private FileChangeItem? _selectedChange;
 
     public bool HasSelectedChange => SelectedChange is not null;
+
+    public string? SelectedDiscardBlockedReason =>
+        DisabledActionRules.DiscardBlockedReason(false, anyFileInConflict: SelectedChanges.Any(change => change.Status == 'U'));
+
+    public bool CanDiscardSelectedChange => HasSelectedChange && SelectedDiscardBlockedReason is null;
 
     [ObservableProperty]
     private int _selectedChangeCount;

@@ -17,8 +17,9 @@ public static class DisabledActionRules
             _ => null,
         };
 
-    public static string? DiscardBlockedReason(bool anyFileStaged, bool singleFile = false) =>
-        !anyFileStaged ? null
+    public static string? DiscardBlockedReason(bool anyFileStaged, bool singleFile = false, bool anyFileInConflict = false) =>
+        anyFileInConflict ? "Resolve the conflicts first."
+        : !anyFileStaged ? null
         : singleFile ? "This file is staged. Unstage it before you discard."
         : "Some files are staged. Unstage them before you discard.";
 

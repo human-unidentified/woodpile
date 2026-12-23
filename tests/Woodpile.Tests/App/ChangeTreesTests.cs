@@ -5,6 +5,21 @@ namespace Woodpile.Tests.App;
 public sealed class ChangeTreesTests
 {
     [Fact]
+    public void ToolFile_IsNoneForASelectedFolderAndTheFileForASelectedFileRow()
+    {
+        var trees = new ChangeTrees();
+        trees.Update([], [new("src/a.cs", null, 'M', false), new("src/b.cs", null, 'M', false)], true, null);
+        var folder = trees.Unstaged.Rows.Cast<ITreeRow>().OfType<FileFolderRow>().Single();
+
+        trees.Select(false, [folder]);
+        Assert.Null(trees.ToolFile(trees.SelectedFiles[0]));
+
+        var row = trees.Unstaged.Rows.Cast<ITreeRow>().OfType<ChangeFileRow>().First();
+        trees.Select(false, [folder, row]);
+        Assert.Equal(row.File, trees.ToolFile(row.File));
+    }
+
+    [Fact]
     public void Select_AllRowsInAnyOrder_GivesEveryFileInListOrder()
     {
         var files = Files(10_000);

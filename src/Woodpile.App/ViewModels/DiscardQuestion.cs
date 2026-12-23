@@ -57,11 +57,7 @@ public sealed record DiscardQuestion(
         }
 
         var discardCount = selection.Tracked.Count;
-        var trashNote = untrackedFileCount > 0
-            ? (untrackedFileCount == 1
-                ? $" 1 untracked file is moved to the {trashName}."
-                : $" {untrackedFileCount} untracked files are moved to the {trashName}.")
-            : string.Empty;
+        var trashNote = untrackedFileCount > 0 ? " " + TrashNote(selection, trashName) : string.Empty;
         var single = touched.Count == 1 && untrackedFileCount == 0;
         var lossNote = single
             ? "Your edits in this file will be lost. This cannot be undone."
@@ -80,5 +76,29 @@ public sealed record DiscardQuestion(
             "Discard",
             Dangerous: true,
             listedItems);
+    }
+
+    // A new folder counts as one folder, not as its files. A folder with a nested repository stays, so only
+    // its files move.
+    private static string TrashNote(DiscardSelection selection, string trashName)
+    {
+        var folders = selection.UntrackedFolders
+            .Where(folder => selection.UntrackedFiles.Any(file => file.StartsWith(folder, StringComparison.Ordinal))
+                && !selection.Repositories.Any(repository => repository.StartsWith(folder, StringComparison.Ordinal)))
+            .ToList();
+        var files = selection.UntrackedFiles.Count(file => !folders.Any(folder => file.StartsWith(folder, StringComparison.Ordinal)));
+        var parts = new List<string>(2);
+        if (files > 0)
+        {
+            parts.Add(files == 1 ? "1 untracked file" : $"{files} untracked files");
+        }
+
+        if (folders.Count > 0)
+        {
+            parts.Add(folders.Count == 1 ? "1 untracked folder" : $"{folders.Count} untracked folders");
+        }
+
+        var verb = files + folders.Count == 1 ? "is" : "are";
+        return $"{string.Join(" and ", parts)} {verb} moved to the {trashName}.";
     }
 }

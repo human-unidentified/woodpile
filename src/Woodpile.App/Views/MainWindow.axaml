@@ -2314,7 +2314,9 @@
                                                 <Button Classes="outline"
                                                         Content="{Binding ActiveTab.SelectedDiscardActionLabel}"
                                                         Click="OnDiscardChangeClick"
-                                                        IsEnabled="{Binding ActiveTab.HasSelectedChange}"
+                                                        IsEnabled="{Binding ActiveTab.CanDiscardSelectedChange}"
+                                                        ToolTip.Tip="{Binding ActiveTab.SelectedDiscardBlockedReason}"
+                                                        ToolTip.ShowOnDisabled="True"
                                                         IsVisible="{Binding ActiveTab.CanShowWorkingDiffActions}" />
                                                 <Button Classes="outline"
                                                         Content="Update submodules"

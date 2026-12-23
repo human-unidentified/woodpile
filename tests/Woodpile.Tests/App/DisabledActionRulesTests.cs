@@ -59,6 +59,7 @@ public sealed class DisabledActionRulesTests
     {
         Assert.Contains("Unstage", DisabledActionRules.DiscardBlockedReason(true));
         Assert.Null(DisabledActionRules.DiscardBlockedReason(false));
+        Assert.Equal("Resolve the conflicts first.", DisabledActionRules.DiscardBlockedReason(false, anyFileInConflict: true));
         Assert.StartsWith("This file", DisabledActionRules.DiscardBlockedReason(true, singleFile: true));
     }
 

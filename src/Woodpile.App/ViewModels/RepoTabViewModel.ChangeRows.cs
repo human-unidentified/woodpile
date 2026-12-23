@@ -22,6 +22,8 @@ public partial class RepoTabViewModel
 
     public bool IsStagedSelected => _changeTrees.IsStagedSelected;
 
+    public FileChangeItem? ToolChange => _changeTrees.ToolFile(SelectedChange);
+
     /// <summary>True while the rows of a list change. The selection events of that moment are not from the user.</summary>
     public bool IsChangingChangeRows { get; private set; }
 
@@ -115,6 +117,8 @@ public partial class RepoTabViewModel
     {
         SelectedChangeCount = _selectedChanges.Count;
         SelectedChangesAllUntracked = _selectedChanges.Count > 0 && _selectedChanges.All(item => item.IsNewOnDisk);
+        OnPropertyChanged(nameof(SelectedDiscardBlockedReason));
+        OnPropertyChanged(nameof(CanDiscardSelectedChange));
     }
 
     private void ChangeRows(Action change)
