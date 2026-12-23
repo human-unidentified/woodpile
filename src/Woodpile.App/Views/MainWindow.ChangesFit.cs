@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Woodpile.App.Themes;
+using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
@@ -10,9 +11,6 @@ public sealed partial class MainWindow
     private const int ComfortableMessageLines = 4;
     private const int LowMessageLines = 2;
     private const int MaxMessageLines = 10;
-
-    // Four buttons and a short file name need about 560 units at the default 12 unit font.
-    private const int DiffHeaderOneLineWidthPerFontUnit = 46;
 
     private double _changesRowHeight = 32;
 
@@ -78,14 +76,14 @@ public sealed partial class MainWindow
     // A narrow diff pane: the buttons go under the file name, so the name stays readable.
     private void FitChangesDiffHeader()
     {
-        var available = ChangesDiffHeaderGrid.Bounds.Width;
+        var available = ChangesDiffHeader.Bounds.Width;
         if (available <= 0)
         {
             return;
         }
 
         // Only the width and the font decide, so the header does not change its height while the user selects.
-        var wrapped = available < DiffHeaderOneLineWidthPerFontUnit * UiTokens.Size("UiFont12");
+        var wrapped = DiffHeaderFit.Wraps(available, UiTokens.Size("UiFont12"), UiTokens.Space(12));
         if (wrapped == (Grid.GetRow(ChangesDiffActions) == 1))
         {
             return;
