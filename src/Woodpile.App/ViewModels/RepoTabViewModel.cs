@@ -421,50 +421,31 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         }
     }
 
-    private async Task<string?> ExecuteAndRefreshAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
+    /// <summary>Runs a command in the queue. The tab shows the new state after it, also when it failed or stopped.</summary>
+    public Task RunAndFinishAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken) =>
+        RunMutatingAsync(async token =>
+        {
+            try
+            {
+                await action(token);
+            }
+            finally
+            {
+                await FinishCommandAsync();
+            }
+        }, cancellationToken);
+
+    /// <returns>The error of the command, or null.</returns>
+    public async Task<string?> ExecuteAndRefreshAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken)
     {
         try
         {
-            await RunMutatingAsync(async token =>
-            {
-                try
-                {
-                    await action(token);
-                }
-                catch
-                {
-                    // A command that failed or stopped can still change the repository.
-                    await RefreshAfterCommandAsync();
-                    ReloadHistoryIfOutdated();
-                    throw;
-                }
-
-                await RefreshAfterCommandAsync();
-            }, cancellationToken);
-            if (_disposed)
-            {
-                return null;
-            }
-
-            App.FireAndForget(LoadHistoryAsync(), "Load history");
+            await RunAndFinishAsync(action, cancellationToken);
             return null;
         }
-        catch (OperationCanceledException)
+        catch (Exception exception) when (exception is GitException or InvalidOperationException or ArgumentException)
         {
-            throw;
-        }
-        catch (GitException exception)
-        {
-            var error = exception.StandardError.Trim();
-            return error.Length > 0 ? error : exception.Message;
-        }
-        catch (InvalidOperationException exception)
-        {
-            return exception.Message;
-        }
-        catch (ArgumentException exception)
-        {
-            return exception.Message;
+            return UiErrors.Format(exception);
         }
     }
 }

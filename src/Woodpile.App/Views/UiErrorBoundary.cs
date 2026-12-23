@@ -18,7 +18,7 @@ internal static class UiErrorBoundary
         }
         catch (GitException exception)
         {
-            await ShowErrorAsync(owner, what, FormatError(exception));
+            await ShowErrorAsync(owner, what, UiErrors.Format(exception));
         }
         catch (Exception exception)
         {
@@ -30,15 +30,4 @@ internal static class UiErrorBoundary
     // A dialog can close while git still runs for it. A closed window cannot own the error, and nobody waits for it.
     private static Task ShowErrorAsync(Window owner, string what, string message) =>
         owner.IsVisible ? new ErrorDialog($"{what} failed", message).ShowDialog(owner) : Task.CompletedTask;
-
-    public static string FormatError(Exception exception)
-    {
-        if (exception is GitException gitException)
-        {
-            var error = gitException.StandardError.Trim();
-            return error.Length > 0 ? error : gitException.Message;
-        }
-
-        return exception.Message;
-    }
 }

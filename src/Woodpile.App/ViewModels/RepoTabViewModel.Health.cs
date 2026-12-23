@@ -97,55 +97,33 @@ public partial class RepoTabViewModel
     {
         LastHealthReport = string.Empty;
         LastOptimizationRevertedFsmonitor = false;
-        try
+        RepositoryHealthOptimizationResult? result = null;
+        var error = await ExecuteAndRefreshAsync(
+            async token => result = await new RepositoryHealthOps(Session.Runner).OptimizeAsync(
+                RepoPath,
+                !OperatingSystem.IsLinux(),
+                HealthStatusDurationMs,
+                onOutput,
+                cancellationToken: token),
+            cancellationToken);
+
+        if (result is not null)
         {
-            RepositoryHealthOptimizationResult? result = null;
-            await RunMutatingAsync(async token =>
+            ApplyHealth(result.Health);
+            HealthStatusDurationMs = result.StatusAfterMs;
+            var report = $"Repository optimized. Git status now takes {result.StatusAfterMs:N0} ms (before: {result.StatusBeforeMs:N0} ms).";
+            if (result.FsmonitorReverted)
             {
-                result = await new RepositoryHealthOps(Session.Runner).OptimizeAsync(
-                    RepoPath,
-                    !OperatingSystem.IsLinux(),
-                    HealthStatusDurationMs,
-                    onOutput,
-                    cancellationToken: token);
-                await RefreshAfterCommandAsync();
-            }, cancellationToken);
-
-            if (result is not null)
-            {
-                ApplyHealth(result.Health);
-                HealthStatusDurationMs = result.StatusAfterMs;
-                var report = $"Repository optimized. Git status now takes {result.StatusAfterMs:N0} ms (before: {result.StatusBeforeMs:N0} ms).";
-                if (result.FsmonitorReverted)
-                {
-                    LastOptimizationRevertedFsmonitor = true;
-                    report += $" The file system monitor made git status slower ({result.FsmonitorBeforeMs:N0} ms before, {result.FsmonitorAfterMs:N0} ms after), so it was turned off again.";
-                }
-
-                LastHealthReport = report;
-                HealthBannerText = report;
-                IsHealthSuggestion = false;
-                IsHealthBannerVisible = true;
+                LastOptimizationRevertedFsmonitor = true;
+                report += $" The file system monitor made git status slower ({result.FsmonitorBeforeMs:N0} ms before, {result.FsmonitorAfterMs:N0} ms after), so it was turned off again.";
             }
 
-            return null;
+            LastHealthReport = report;
+            HealthBannerText = report;
+            IsHealthSuggestion = false;
+            IsHealthBannerVisible = true;
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (GitException exception)
-        {
-            var error = exception.StandardError.Trim();
-            return error.Length > 0 ? error : exception.Message;
-        }
-        catch (InvalidOperationException exception)
-        {
-            return exception.Message;
-        }
-        catch (ArgumentException exception)
-        {
-            return exception.Message;
-        }
+
+        return error;
     }
 }
