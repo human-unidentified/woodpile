@@ -62,6 +62,27 @@ public sealed class RepoWatcherTests
     }
 
     [Fact]
+    public async Task FsmonitorCookie_RaisesNoEvent()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base");
+        var cookies = Path.Combine(repo.RepoPath, ".git", "fsmonitor--daemon", "cookies");
+        Directory.CreateDirectory(cookies);
+        await Task.Delay(SettleTime);
+        using var watcher = CreateWatcher(repo);
+        var events = 0;
+        watcher.Changed += (_, _) => Interlocked.Increment(ref events);
+
+        var cookie = Path.Combine(cookies, "1234-0");
+        File.WriteAllText(cookie, string.Empty);
+        File.Delete(cookie);
+        await Task.Delay(AttemptTimeout);
+
+        Assert.Equal(0, events);
+    }
+
+    [Fact]
     public async Task RefChange_IncludesRefsFlagInEvent()
     {
         using var repo = new TempRepo();
