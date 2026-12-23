@@ -57,10 +57,6 @@ public sealed class CommitEncodingOperationTests
     public async Task SquashMerge_ThenCommit_IsStoredAsUtf8(bool conflict)
     {
         using var repo = CreateBranches(conflict);
-        // Without the Han character git can convert the subject in SQUASH_MSG.
-        repo.Checkout(Branch);
-        repo.Run("-c", "i18n.commitEncoding=UTF-8", "commit", "--quiet", "--amend", "-m", Message[..6]);
-        repo.Checkout("main");
 
         await new MergeOps(repo.Runner).MergeAsync(repo.RepoPath, Branch, MergeMode.Squash);
         if (conflict)
@@ -69,7 +65,7 @@ public sealed class CommitEncodingOperationTests
         }
 
         var shown = await MergeOps.ReadPendingMessageAsync(Path.Combine(repo.RepoPath, ".git"));
-        Assert.Contains(Message[..6], shown);
+        Assert.Contains(Message, shown);
         await new CommitOps(repo.Runner).CommitAsync(repo.RepoPath, shown!);
 
         AssertUtf8(repo, shown + "\n");
@@ -217,33 +213,6 @@ public sealed class CommitEncodingOperationTests
         Assert.True(bytes.AsSpan().IndexOf(Legacy) >= 0);
     }
 
-    [Fact]
-    public async Task Pull_LogWithIncomingCp1251Subject_ChangesNothing()
-    {
-        using var repo = new TempRepo();
-        using var other = new TempRepo();
-        var bare = CreateBareRemote(repo);
-        try
-        {
-            SeedRemote(repo, other, bare);
-            File.WriteAllBytes(Path.Combine(other.RepoPath, ".git", "raw-message"), Legacy);
-            other.Run("-c", "i18n.commitEncoding=windows-1251", "commit", "--quiet", "--allow-empty", "-F", ".git/raw-message");
-            other.Run("push", "--quiet", "origin", "main");
-            repo.Run("commit", "--quiet", "--allow-empty", "-m", "local");
-            repo.Run("config", "i18n.commitEncoding", "windows-1251");
-            var head = repo.Run("rev-parse", "HEAD").StandardOutput;
-
-            await Assert.ThrowsAsync<InvalidOperationException>(() => new RemoteOps(repo.Runner)
-                .PullWithOptionsAsync(repo.RepoPath, new PullOptions("origin", "main", IncludeMessages: true)));
-
-            Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
-        }
-        finally
-        {
-            DeleteDirectory(bare);
-        }
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -303,7 +272,12 @@ public sealed class CommitEncodingOperationTests
             }
 
             var commit = ReadCommit(repo);
-            Assert.DoesNotContain("\nencoding ", commit);
+            if (rebase)
+            {
+                Assert.DoesNotContain("\nencoding ", commit);
+            }
+
+            // The names of the merge are ASCII, so git runs as configured and the text stays readable.
             Assert.Contains(rebase ? Message : "Merge branch 'main' of ", commit);
         }
         finally

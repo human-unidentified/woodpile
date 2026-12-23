@@ -65,7 +65,7 @@ public sealed class MergeOps
         }
 
         var encoding = await new CommitEncodingChoice(_runner)
-            .ForCommitsAsync(repoPath, [$"{branchName}..HEAD"], cancellationToken)
+            .ForRebaseAsync(repoPath, branchName, cancellationToken)
             .ConfigureAwait(false);
         await new RewriteOps(_runner)
             .CreateBackupAsync(repoPath, null, cancellationToken)
@@ -184,13 +184,10 @@ public sealed class MergeOps
         }
         else
         {
-            var encoding = await new CommitEncodingChoice(_runner)
-                .ForContinueAsync(repoPath, skip: false, cancellationToken)
-                .ConfigureAwait(false);
+            var choice = new CommitEncodingChoice(_runner);
+            var encoding = await choice.ForContinueAsync(repoPath, skip: false, cancellationToken).ConfigureAwait(false);
             // With i18n.commitEncoding set, "# Conflicts:" lines must go, as with "git merge --continue".
-            var strip = keepPrepared || await new StoredMessageReader(_runner)
-                .ReadOwnEncodingAsync(repoPath, cancellationToken)
-                .ConfigureAwait(false) is not null;
+            var strip = keepPrepared || await choice.StripMatchesGitAsync(repoPath, cancellationToken).ConfigureAwait(false);
             arguments = [.. encoding, "commit", "--no-edit", .. strip ? new[] { "--cleanup=strip" } : []];
         }
 
@@ -399,7 +396,7 @@ public sealed class MergeOps
         CancellationToken cancellationToken)
     {
         var encoding = await new CommitEncodingChoice(_runner)
-            .ForCommitsAsync(repoPath, ["--no-walk", sha], cancellationToken)
+            .ForCommitsAsync(repoPath, [["--no-walk", sha]], cancellationToken)
             .ConfigureAwait(false);
         string[] arguments = [.. encoding, command, "--no-edit", sha];
         var result = await _runner.RunAsync(

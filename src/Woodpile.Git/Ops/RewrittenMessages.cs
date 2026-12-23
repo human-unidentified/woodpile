@@ -12,6 +12,9 @@ namespace Woodpile.Git.Ops;
 /// <param name="LegacyCommit">A commit whose message is not UTF-8 and cannot be converted.</param>
 internal sealed record RewrittenMessages(string? BlockedReason, string? OwnEncoding, string? LegacyCommit)
 {
+    /// <summary>The arguments that go before "rebase".</summary>
+    public string[] Override { get; init; } = [];
+
     /// <summary>The git log format that <see cref="Read"/> parses.</summary>
     public const string LogFormat = "--format=%H%x00%e%x00%B%x00";
 
