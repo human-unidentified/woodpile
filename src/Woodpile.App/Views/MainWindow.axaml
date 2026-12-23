@@ -182,7 +182,7 @@
     <Window.DataTemplates>
         <DataTemplate x:DataType="vm:FileFolderRow">
             <Grid Classes="fileTreeRow"
-                  ColumnDefinitions="16,Auto,16,*,Auto"
+                  ColumnDefinitions="16,Auto,20,*,Auto"
                   Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}">
                 <Button Classes="flat chevron"
                         Focusable="False"
@@ -229,7 +229,7 @@
         <DataTemplate x:DataType="vm:IFileRow">
             <Grid Classes="fileRow"
                   Classes.fileTreeRow="{Binding IsInTree}"
-                  ColumnDefinitions="Auto,Auto,16,*"
+                  ColumnDefinitions="Auto,Auto,20,*"
                   Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}"
                   ToolTip.Tip="{Binding Tooltip}">
                 <!-- The place of the chevron of a folder row. -->
@@ -241,14 +241,17 @@
                           Click="OnChangeToggleStageClick"
                           AutomationProperties.Name="{Binding CheckName}"
                           VerticalAlignment="Center" />
-                <TextBlock Grid.Column="2"
-                           Text="{Binding StatusText}"
-                           Classes="mono strong"
-                           Classes.statusA="{Binding IsAdded}"
-                           Classes.statusM="{Binding IsModified}"
-                           Classes.statusD="{Binding IsDeleted}"
-                           Classes.statusR="{Binding IsRenamed}"
-                           VerticalAlignment="Center" />
+                <Border Grid.Column="2"
+                        Classes="fileStatus"
+                        Classes.added="{Binding IsAdded}"
+                        Classes.modified="{Binding IsModified}"
+                        Classes.deleted="{Binding IsDeleted}"
+                        Classes.renamed="{Binding IsRenamed}"
+                        Classes.untracked="{Binding IsUntracked}"
+                        Classes.conflict="{Binding IsInConflict}"
+                        ToolTip.Tip="{Binding StatusName}">
+                    <controls:StrokeIcon Size="12" StrokeThickness="2" />
+                </Border>
                 <TextBlock Grid.Column="3"
                            Text="{Binding Text}"
                            Classes="caption"

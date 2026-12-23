@@ -64,6 +64,7 @@ In markup use `{StaticResource Space8}` for `Spacing`, `ColumnSpacing` and `RowS
 - Tree rows: `Border.treeRow` is one row of a sidebar tree (small left padding, minimum height 28). Add `folder` for a folder row, which shows the list selection. A leaf that is a button uses `it treeRow`. `Button.chevron` opens and closes a folder and fills the row height.
 - Changed-file trees: `Grid.fileTreeRow` is a folder row or a file row of the tree (minimum height 24). `Panel.chevronSpace` keeps the place of the chevron in a file row. `TextBlock.count` is the file count at the right of a folder row. In Changes each row also has a `CheckBox.row`, after the place of the chevron, so a tree row is as high as a row of the flat list. `Border.listHeaderButton` holds a button at the right of a list title.
 - In a branch tree, the solid highlight follows the list selection only. A branch at the selected commit gets a dot (`Panel.commitMark` with `Ellipse.commitMark`). Do not fill a row that is not selected.
+- `Border.fileStatus` is the status icon of a file. The class of the status (`added`, `modified`, `deleted`, `renamed`, `untracked`, `conflict`) sets the color and the sign.
 - On/off button with only an icon: `ToggleButton.icon`. A frame and a fill show that it is on. It has a tooltip that says what a click does, and a name for screen readers.
 
 If no role fits, add it to `Themes/Styles.axaml` and to this page first. Then use it.
