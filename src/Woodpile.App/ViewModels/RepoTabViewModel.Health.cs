@@ -100,7 +100,7 @@ public partial class RepoTabViewModel
         try
         {
             RepositoryHealthOptimizationResult? result = null;
-            await Session.RunMutatingAsync(async token =>
+            await RunMutatingAsync(async token =>
             {
                 result = await new RepositoryHealthOps(Session.Runner).OptimizeAsync(
                     RepoPath,

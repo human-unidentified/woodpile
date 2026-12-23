@@ -102,6 +102,8 @@ public sealed class RepositoryHealthOps
                 onOutput: onOutput).ConfigureAwait(false);
             try
             {
+                // The first status starts the monitor and fills its cache, so its time says nothing about later runs.
+                await MeasureStatusAsync(repoPath, cancellationToken).ConfigureAwait(false);
                 fsmonitorAfterMs = await MeasureStatusAsync(repoPath, cancellationToken).ConfigureAwait(false);
             }
             catch
