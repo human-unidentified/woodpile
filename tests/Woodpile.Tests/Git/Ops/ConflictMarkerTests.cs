@@ -2,6 +2,8 @@ using System.Text;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 
+using Woodpile.Tests.Fixtures;
+
 namespace Woodpile.Tests.Git.Ops;
 
 public sealed class ConflictMarkerTests : IDisposable
@@ -10,7 +12,7 @@ public sealed class ConflictMarkerTests : IDisposable
 
     private readonly string _directory = Directory.CreateTempSubdirectory("woodpile-markers-").FullName;
 
-    public void Dispose() => Directory.Delete(_directory, recursive: true);
+    public void Dispose() => TestDirectory.Delete(_directory);
 
     [Theory]
     [InlineData(Pair, true)]

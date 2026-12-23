@@ -108,11 +108,5 @@ public sealed class PathIndexGitTests : IDisposable
     private static bool IsNameOnlyLog(CommandLogEntry entry) =>
         entry.Arguments.Contains("log") && entry.Arguments.Contains("--name-only");
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_tempDirectory))
-        {
-            Directory.Delete(_tempDirectory, recursive: true);
-        }
-    }
+    public void Dispose() => TestDirectory.Delete(_tempDirectory);
 }
