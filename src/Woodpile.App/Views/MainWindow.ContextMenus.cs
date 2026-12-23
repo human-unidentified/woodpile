@@ -329,9 +329,10 @@ public sealed partial class MainWindow
         var currentBranch = tab.BranchName;
         var hasUpstream = !string.IsNullOrWhiteSpace(branch.Upstream);
         var upstream = branch.Upstream ?? string.Empty;
-        var remote = string.Empty;
-        var remoteBranch = string.Empty;
-        var hasRemoteParts = hasUpstream && TrySplitUpstream(upstream, out remote, out remoteBranch);
+        var remoteNames = remotes.Select(item => item.Name).ToList();
+        var remoteParts = RemoteBranchName.Split(remoteNames, upstream);
+        var hasRemoteParts = remoteParts is not null;
+        var (remote, remoteBranch) = remoteParts ?? (string.Empty, string.Empty);
         var flyout = new MenuFlyout();
 
         void AddAction(
@@ -466,7 +467,7 @@ public sealed partial class MainWindow
         foreach (var reference in refs
                      .Where(reference => reference.Kind == RefKind.RemoteBranch
                          && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal)
-                         && string.Equals(GetShortRemoteBranchName(reference.Name), branch.Name, StringComparison.Ordinal))
+                         && RemoteBranchName.LocalName(remoteNames, reference.Name) == branch.Name)
                      .OrderBy(reference => reference.Name, StringComparer.OrdinalIgnoreCase))
         {
             var upstreamName = reference.Name;

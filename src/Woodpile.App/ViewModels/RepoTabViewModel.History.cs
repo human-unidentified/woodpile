@@ -510,6 +510,11 @@ public partial class RepoTabViewModel
                 new GitOptions { BackgroundRead = true, ThrowOnError = false },
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 
+            if (remotes.ExitCode == 0)
+            {
+                _remoteNames = remotes.StandardOutput.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+            }
+
             if (remotes.ExitCode != 0 || string.IsNullOrWhiteSpace(remotes.StandardOutput))
             {
                 return new HashSet<string>(StringComparer.OrdinalIgnoreCase);

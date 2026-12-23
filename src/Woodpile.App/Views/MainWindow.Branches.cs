@@ -71,7 +71,7 @@ public sealed partial class MainWindow
         }
 
         value = value.Trim();
-        if (!TrySplitUpstream(value, out _, out _))
+        if (!RemoteBranchName.IsRemoteBranch(await tab.Session.ReadRefsAsync(), remotes.Select(remote => remote.Name), value))
         {
             await new ErrorDialog(
                 "Track remote branch",
@@ -122,27 +122,6 @@ public sealed partial class MainWindow
         return PullRequestBranchRule.ResolveBaseBranch(
             viewModel.GetRepositoryBaseBranch(tab.RepoPath),
             tab.LocalBranchNames);
-    }
-
-    private static bool TrySplitUpstream(string upstream, out string remote, out string remoteBranch)
-    {
-        var slash = upstream.IndexOf('/');
-        if (slash <= 0 || slash == upstream.Length - 1)
-        {
-            remote = string.Empty;
-            remoteBranch = string.Empty;
-            return false;
-        }
-
-        remote = upstream[..slash];
-        remoteBranch = upstream[(slash + 1)..];
-        return true;
-    }
-
-    private static string GetShortRemoteBranchName(string name)
-    {
-        var slash = name.IndexOf('/');
-        return slash >= 0 && slash < name.Length - 1 ? name[(slash + 1)..] : name;
     }
 
     private static IBrush? LookupBrush(string key)

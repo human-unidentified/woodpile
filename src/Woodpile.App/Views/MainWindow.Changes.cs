@@ -617,14 +617,7 @@ public sealed partial class MainWindow
 
     private async Task PushAfterCommitAsync(MainWindowViewModel viewModel, RepoTabViewModel tab)
     {
-        var upstream = tab.Upstream;
-        var remotes = await tab.GetRemotesAsync();
-        var remote = remotes
-            .Select(item => item.Name)
-            .Where(name => upstream.StartsWith(name + "/", StringComparison.Ordinal))
-            .OrderByDescending(name => name.Length)
-            .FirstOrDefault();
-        if (remote is null)
+        if (await tab.SplitRemoteBranchAsync(tab.Upstream) is not var (remote, remoteBranch))
         {
             return;
         }
@@ -632,7 +625,7 @@ public sealed partial class MainWindow
         var options = new PushOptions(
             remote,
             tab.BranchName,
-            ResolveRemoteBranch(upstream, remote, tab.BranchName),
+            remoteBranch,
             viewModel.PushTrack,
             viewModel.PushAllTags);
         await RunProgressCommandAsync(tab, "Pushing", (output, token) => tab.PushAsync(options, output, token), kind: ProgressKind.Network);

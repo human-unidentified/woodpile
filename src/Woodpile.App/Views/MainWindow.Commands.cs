@@ -59,21 +59,19 @@ public sealed partial class MainWindow
             return;
         }
 
-        var selectedRemote = selectedRemoteBranch is null
+        var selected = selectedRemoteBranch is null
             ? null
-            : remotes.Where(remote => selectedRemoteBranch.StartsWith(remote.Name + "/", StringComparison.Ordinal))
-                .OrderByDescending(remote => remote.Name.Length)
-                .FirstOrDefault();
-        if (selectedRemoteBranch is not null && selectedRemote is null)
+            : RemoteBranchName.Split(remotes.Select(remote => remote.Name), selectedRemoteBranch);
+        if (selectedRemoteBranch is not null && selected is null)
         {
             await new ErrorDialog("Pull", "The selected branch has no configured remote.").ShowDialog(this);
             return;
         }
 
-        var defaultRemote = selectedRemote?.Name
+        var defaultRemote = selected?.Remote
             ?? await tab.ResolveRemoteAsync(viewModel.PullRemote)
             ?? remotes[0].Name;
-        var selectedBranch = selectedRemoteBranch?[(defaultRemote.Length + 1)..];
+        var selectedBranch = selected?.Branch;
         var branches = await ReadBranchesAsync(defaultRemote);
 
         var dialog = new PullDialog(
@@ -154,7 +152,7 @@ public sealed partial class MainWindow
                     ? selectedRemote
                     : remotes[0].Name;
             var defaultRemoteBranch = localBranch == tab.BranchName
-                ? ResolveRemoteBranch(tab.Upstream, defaultRemote, localBranch)
+                ? RemoteBranchName.Split(remotes.Select(remote => remote.Name), tab.Upstream)?.Branch ?? localBranch
                 : localBranch;
             var dialog = new PushDialog(
                 remotes,
@@ -203,25 +201,6 @@ public sealed partial class MainWindow
                 result.ForcePush);
             await RunProgressCommandAsync(tab, "Pushing", (output, token) => tab.PushAsync(options, output, token), kind: ProgressKind.Network);
         }, "Push");
-    }
-
-    private static string ResolveRemoteBranch(string upstream, string remote, string localBranch)
-    {
-        if (!string.IsNullOrWhiteSpace(upstream))
-        {
-            if (upstream.StartsWith(remote + "/", StringComparison.Ordinal))
-            {
-                return upstream[(remote.Length + 1)..];
-            }
-
-            var slash = upstream.IndexOf('/');
-            if (slash >= 0)
-            {
-                return upstream[(slash + 1)..];
-            }
-        }
-
-        return localBranch;
     }
 
     private async void OnOperationAbortClick(object? sender, RoutedEventArgs e)

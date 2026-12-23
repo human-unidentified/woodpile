@@ -276,9 +276,8 @@ public sealed partial class MainWindow
         AddResetAction("Hard...", ResetMode.Hard, "Changes are discarded.");
         flyout.Items.Add(resetItem);
         var prIsBaseBranch = false;
-        var prBranchName = string.Empty;
-        if (DataContext is MainWindowViewModel baseViewModel
-            && TrySplitUpstream(remoteBranchName, out _, out prBranchName))
+        var prBranchName = tab.SplitKnownRemoteBranch(remoteBranchName)?.Branch ?? string.Empty;
+        if (DataContext is MainWindowViewModel baseViewModel)
         {
             prIsBaseBranch = PullRequestBranchRule.IsBaseBranch(
                 prBranchName,
@@ -289,13 +288,11 @@ public sealed partial class MainWindow
             "Create pull request...",
             async () =>
             {
-                if (DataContext is not MainWindowViewModel prViewModel
-                    || !TrySplitUpstream(remoteBranchName, out var prRemote, out var prBranch))
+                if (DataContext is MainWindowViewModel prViewModel
+                    && await SplitRemoteBranchOrShowErrorAsync(tab, remoteBranchName, "Create pull request") is var (prRemote, prBranch))
                 {
-                    return;
+                    await CreatePullRequestAsync(prViewModel, tab, prRemote, prBranch);
                 }
-
-                await CreatePullRequestAsync(prViewModel, tab, prRemote, prBranch);
             },
             isEnabled: !prIsBaseBranch);
         if (prIsBaseBranch && flyout.Items[^1] is MenuItem prItem)
@@ -367,7 +364,8 @@ public sealed partial class MainWindow
         var branchOps = new BranchOps(tab.Session.Runner);
         var result = await new CheckoutRemoteDialog(
             remoteBranchName,
-            GetShortRemoteBranchName(remoteBranchName),
+            // The remote can be removed from the config while its branches are still here.
+            RemoteBranchName.LocalName((await tab.GetRemotesAsync()).Select(remote => remote.Name), remoteBranchName),
             localBranches,
             (name, token) => branchOps.IsValidNameAsync(tab.RepoPath, name, token))
             .ShowDialog<CheckoutRemoteDialogResult?>(this);
@@ -398,7 +396,7 @@ public sealed partial class MainWindow
 
     private async Task DeleteRemoteBranchWithConfirmationAsync(RepoTabViewModel tab, string remoteBranchName)
     {
-        if (!TrySplitUpstream(remoteBranchName, out var remote, out var shortName))
+        if (await SplitRemoteBranchOrShowErrorAsync(tab, remoteBranchName, "Delete remote branch") is not var (remote, shortName))
         {
             return;
         }
@@ -419,6 +417,17 @@ public sealed partial class MainWindow
             "Delete remote branch",
             (output, token) => tab.DeleteRemoteBranchAsync(remote, shortName, output, token),
             kind: ProgressKind.Network);
+    }
+
+    private async Task<(string Remote, string Branch)?> SplitRemoteBranchOrShowErrorAsync(RepoTabViewModel tab, string name, string title)
+    {
+        var parts = await tab.SplitRemoteBranchAsync(name);
+        if (parts is null)
+        {
+            await new ErrorDialog(title, "The selected branch has no configured remote.").ShowDialog(this);
+        }
+
+        return parts;
     }
 
     private async void OnStashClick(object? sender, RoutedEventArgs e)
