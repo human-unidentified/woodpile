@@ -30,6 +30,7 @@ public sealed class WorktreeOps
         var folder = branchName.Trim().Replace('/', '-').Replace('\\', '-');
         var pattern = string.IsNullOrWhiteSpace(template) ? ".worktrees/{branch}" : template.Trim();
         var relative = pattern
+            .Replace("{repo}", Path.GetFileName(Path.TrimEndingDirectorySeparator(mainPath)))
             .Replace("{branch}", folder)
             .Replace('/', Path.DirectorySeparatorChar)
             .Replace('\\', Path.DirectorySeparatorChar);
