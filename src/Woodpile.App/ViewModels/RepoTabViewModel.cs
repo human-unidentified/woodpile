@@ -141,43 +141,18 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
             _autoFetchTimer.Interval = TimeSpan.FromMinutes(_autoFetchMinutes);
             _autoFetchTimer.Start();
         }
-    }
-
-    private async Task AutoFetchAsync()
-    {
-        if (_disposed || _autoFetchMinutes <= 0 || Progress.IsRunning)
+        else
         {
-            return;
-        }
-
-        var commonDir = Session.CommonDir;
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(120));
-        if (!_autoFetchCoordinator.TryBegin(commonDir, cancellation))
-        {
-            return;
-        }
-
-        try
-        {
-            // A false result means the queue is busy. The next tick tries again.
-            await Session.TryRunMutatingAsync(
-                token => new RemoteOps(Session.Runner).FetchAsync(
-                    RepoPath,
-                    additionalEnvironment: new Dictionary<string, string> { ["GCM_INTERACTIVE"] = "never" },
-                    cancellationToken: token),
-                cancellation.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
-        {
-        }
-        finally
-        {
-            _autoFetchCoordinator.End(commonDir);
+            AutoFetchState.Clear();
         }
     }
+
+    public AutoFetchState AutoFetchState => _autoFetchCoordinator.StateOf(Session.CommonDir);
+
+    private Task AutoFetchAsync() =>
+        _disposed || _autoFetchMinutes <= 0 || Progress.IsRunning
+            ? Task.CompletedTask
+            : AutoFetch.RunAsync(Session, _autoFetchCoordinator);
 
     private void OnRepositoryChanged(object? sender, RepoChangeKind kind)
     {

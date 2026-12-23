@@ -659,6 +659,12 @@
                             Orientation="Horizontal"
                             Spacing="{StaticResource Space16}">
                     <Button Classes="flat status"
+                            IsVisible="{Binding ActiveTab.AutoFetchState.HasFailed, FallbackValue=False}"
+                            ToolTip.Tip="{Binding ActiveTab.AutoFetchState.Tooltip}"
+                            Click="OnFetchClick">
+                        <TextBlock Text="Auto-fetch failed" Classes="caption warn" />
+                    </Button>
+                    <Button Classes="flat status"
                             Content="{Binding ActiveTab.FsmonitorStatus}"
                             IsVisible="{Binding ActiveTab.HasFsmonitorStatus}"
                             ToolTip.Tip="Git status can be faster with the file system monitor."
