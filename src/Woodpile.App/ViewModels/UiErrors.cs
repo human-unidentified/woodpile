@@ -1,3 +1,5 @@
+using Woodpile.Git.Running;
+
 namespace Woodpile.App.ViewModels;
 
 internal static class UiErrors
@@ -7,4 +9,8 @@ internal static class UiErrors
         (Avalonia.Application.Current as App)?.LogCritical(summary, exception);
         return $"{summary} Details are in the log file.";
     }
+
+    /// <summary>The text of git when it wrote one, else the message.</summary>
+    public static string Format(Exception exception) =>
+        exception is GitException git && git.StandardError.Trim() is { Length: > 0 } error ? error : exception.Message;
 }

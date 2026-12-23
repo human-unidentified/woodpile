@@ -117,18 +117,16 @@ public sealed partial class MainWindow
 
             try
             {
-                await tab.RunMutatingAsync(async token =>
+                await tab.RunAndFinishAsync(async token =>
                 {
                     var saved = await operations.UpdateMetadataAsync(item.Path, current, result, token);
                     if (!string.IsNullOrEmpty(item.BranchName) && result.Task != current.Task.Trim())
                     {
                         await operations.SetBranchDescriptionAsync(item.Path, item.BranchName, saved.Task, token);
                     }
-                }, CancellationToken.None);
 
-                await tab.RefreshInfoAsync();
-                App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
-                viewModel.StatusMessage = $"Worktree labels updated: {item.Name}";
+                    viewModel.StatusMessage = $"Worktree labels updated: {item.Name}";
+                }, CancellationToken.None);
             }
             catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or ArgumentException)
             {
@@ -255,62 +253,50 @@ public sealed partial class MainWindow
 
             sourceTab.StopWorktreeMonitor(item.Path);
             viewModel.CloseTabsForPath(item.Path);
-            await sourceTab.RunMutatingAsync(async queuedToken =>
+            try
             {
-                try
+                await sourceTab.RunMutatingAsync(async queuedToken =>
                 {
-                    await operations.RemoveAsync(mainPath, item.Path, request.Force, output, cancellationToken: queuedToken);
-                }
-                catch (GitException exception) when (!request.Force
-                    && exception.StandardError.Contains("working trees containing submodules cannot be moved or removed", StringComparison.OrdinalIgnoreCase))
-                {
-                    // Git refuses to remove a worktree that has submodules unless --force is used, even when it is clean.
-                    var status = await operations.ReadStatusAsync(item.Path, queuedToken);
-                    if (status.Changes.Count > 0)
+                    try
                     {
-                        throw;
+                        await operations.RemoveAsync(mainPath, item.Path, request.Force, output, cancellationToken: queuedToken);
+                    }
+                    catch (GitException exception) when (!request.Force
+                        && exception.StandardError.Contains("working trees containing submodules cannot be moved or removed", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Git refuses to remove a worktree that has submodules unless --force is used, even when it is clean.
+                        var status = await operations.ReadStatusAsync(item.Path, queuedToken);
+                        if (status.Changes.Count > 0)
+                        {
+                            throw;
+                        }
+
+                        await operations.RemoveAsync(mainPath, item.Path, force: true, output, cancellationToken: queuedToken);
                     }
 
-                    await operations.RemoveAsync(mainPath, item.Path, force: true, output, cancellationToken: queuedToken);
-                }
-
-                if (request.DeleteBranch && !string.IsNullOrWhiteSpace(item.BranchName))
-                {
-                    await new BranchOps(sourceTab.Session.Runner).DeleteAsync(mainPath, item.BranchName, force: false, output, cancellationToken: queuedToken);
-                }
-            }, token);
-
-            var remainingTabs = viewModel.Tabs
-                .Where(tab => PathsEqual(tab.Session.CommonDir, sourceTab.Session.CommonDir)
-                    && !PathsEqual(tab.RepoPath, item.Path))
-                .ToList();
-            foreach (var remaining in remainingTabs)
+                    if (request.DeleteBranch && !string.IsNullOrWhiteSpace(item.BranchName))
+                    {
+                        await new BranchOps(sourceTab.Session.Runner).DeleteAsync(mainPath, item.BranchName, force: false, output, cancellationToken: queuedToken);
+                    }
+                }, token);
+            }
+            finally
             {
-                try
+                var remainingTabs = viewModel.Tabs
+                    .Where(tab => PathsEqual(tab.Session.CommonDir, sourceTab.Session.CommonDir)
+                        && !PathsEqual(tab.RepoPath, item.Path))
+                    .ToList();
+                foreach (var remaining in remainingTabs)
                 {
-                    await remaining.RefreshInfoAsync(CancellationToken.None);
-                    App.FireAndForget(remaining.LoadHistoryAsync(), "Load history");
-                }
-                catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
-                {
-                    (Application.Current as App)?.LogCritical("Remove worktree: refresh remaining tabs", exception);
+                    await remaining.FinishCommandAsync();
                 }
             }
 
             return null;
         }
-        catch (GitException exception)
+        catch (Exception exception) when (exception is GitException or InvalidOperationException or ArgumentException)
         {
-            var error = exception.StandardError.Trim();
-            return error.Length > 0 ? error : exception.Message;
-        }
-        catch (InvalidOperationException exception)
-        {
-            return exception.Message;
-        }
-        catch (ArgumentException exception)
-        {
-            return exception.Message;
+            return FormatError(exception);
         }
     }
 
@@ -535,12 +521,7 @@ public sealed partial class MainWindow
 
         steps.Add(new WorktreeStep(
             "Opening worktree tab",
-            async token =>
-            {
-                await viewModel.OpenWorktreeTabAsync(worktreePath);
-                await tab.RefreshInfoAsync();
-                App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
-            },
+            async _ => await viewModel.OpenWorktreeTabAsync(worktreePath),
             Optional: true));
 
         progress.ShowOutput = viewModel.ShowFullOutput;
@@ -621,27 +602,16 @@ public sealed partial class MainWindow
             }
         }
 
-        if (!created)
-        {
-            return;
-        }
-
-        try
-        {
-            await tab.RefreshInfoAsync();
-        }
-        catch (GitException exception)
-        {
-            (Application.Current as App)?.LogCritical("Create worktree: refresh tab", exception);
-        }
-
-        if (finalError is null)
+        if (created && finalError is null)
         {
             viewModel.StatusMessage = $"Worktree created: {worktreePath}";
         }
+
+        // Git can create the branch and then fail to create the worktree.
+        await tab.FinishCommandAsync();
     }
 
-    private static string FormatError(Exception exception) => UiErrorBoundary.FormatError(exception);
+    private static string FormatError(Exception exception) => UiErrors.Format(exception);
 
     private async void OnUpdateSubmodulesClick(object? sender, RoutedEventArgs e)
     {

@@ -25,7 +25,7 @@ public partial class RepoTabViewModel
     private bool _historyCheckDeferred;
     private readonly RefreshRetry _refreshRetry = new();
 
-    // Most own commands load the history at their end, so a load in the middle of one is wasted.
+    // An own command updates the history at its end, so a load in the middle of one is wasted.
     private void ReloadHistoryIfOutdated()
     {
         if (_runningCommands > 0)
@@ -39,7 +39,12 @@ public partial class RepoTabViewModel
             return;
         }
 
-        if (HistoryTips.NeedsReload(_historyTips, ReadCurrentTips()))
+        UpdateHistory(HistoryTips.NeedsReload(_historyTips, ReadCurrentTips()));
+    }
+
+    private void UpdateHistory(bool needsLoad)
+    {
+        if (needsLoad)
         {
             App.FireAndForget(LoadHistoryAsync(), "Load history");
         }
@@ -71,11 +76,8 @@ public partial class RepoTabViewModel
             }
             finally
             {
-                // Without its status, the tab did not know a new detached HEAD when the refs were read.
-                if (part == RepoChangeKind.Refs
-                    || (part == RepoChangeKind.Status
-                        && (kind & RepoChangeKind.Refs) == 0
-                        && (_refreshRetry.Failed & RepoChangeKind.Status) != 0))
+                // The status brings a new detached HEAD, also when another refresh already read the refs.
+                if (part == RepoChangeKind.Refs || (part == RepoChangeKind.Status && (kind & RepoChangeKind.Refs) == 0))
                 {
                     ReloadHistoryIfOutdated();
                 }
@@ -143,8 +145,21 @@ public partial class RepoTabViewModel
         return text;
     }
 
+    /// <summary>
+    /// Shows the state after a command. The history loads again only when its commits changed.
+    /// The labels always update: the name of a worktree can change without a change of a ref.
+    /// </summary>
+    public async Task FinishCommandAsync()
+    {
+        await RefreshAfterCommandAsync();
+        if (!_disposed)
+        {
+            UpdateHistory(HistoryAfterCommand.NeedsLoad(_historyTips, ReadCurrentTips(), _refreshRetry.Failed));
+        }
+    }
+
     /// <summary>A failed refresh is not reported as an error of the command.</summary>
-    public async Task RefreshAfterCommandAsync()
+    private async Task RefreshAfterCommandAsync()
     {
         try
         {
