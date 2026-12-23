@@ -5,6 +5,9 @@ namespace Woodpile.Git.Ops;
 
 public sealed class IndexOps
 {
+    // With "submodule.recurse", a restore also throws away the work inside a submodule.
+    private static readonly string[] NoSubmoduleRecurse = ["-c", "submodule.recurse=false"];
+
     private readonly GitRunner _runner;
 
     public IndexOps(GitRunner runner)
@@ -157,7 +160,7 @@ public sealed class IndexOps
 
         await _runner.RunAsync(
             repoPath,
-            ["restore", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
+            [.. NoSubmoduleRecurse, "restore", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
             new GitOptions { StandardInput = BuildPathspecInput(paths) },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
@@ -176,7 +179,7 @@ public sealed class IndexOps
 
         await _runner.RunAsync(
             repoPath,
-            ["restore", "--staged", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
+            [.. NoSubmoduleRecurse, "restore", "--staged", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
             new GitOptions { StandardInput = BuildPathspecInput(paths) },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);

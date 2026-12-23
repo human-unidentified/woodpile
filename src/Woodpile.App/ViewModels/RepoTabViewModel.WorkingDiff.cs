@@ -41,13 +41,18 @@ public partial class RepoTabViewModel
     public string? PartialActionsBlockedReason =>
         DisabledActionRules.PartialChangeBlockedReason(_workingDiffFile?.HasDecodingErrors == true);
 
+    /// <summary>Why "Discard hunk" and "Discard lines" are off. Staging a part of the file stays on.</summary>
+    public string? PartialDiscardBlockedReason =>
+        PartialActionsBlockedReason
+        ?? (_workingChange is { IsStaged: false, IsNewOnDisk: true } ? PartialChangeOps.NewFileDiscardReason : null);
+
     public bool HasSelectedLines => SelectedWorkingDiffLinesCount > 0;
 
     public bool CanApplySelectedLines => HasSelectedLines && PartialActionsBlockedReason is null;
 
     public bool ShowDiscardSelectedLines => HasSelectedLines && _workingChange is { IsStaged: false };
 
-    public bool CanDiscardSelectedLines => ShowDiscardSelectedLines && PartialActionsBlockedReason is null;
+    public bool CanDiscardSelectedLines => ShowDiscardSelectedLines && PartialDiscardBlockedReason is null;
 
     public string PartialStagingActionLabel =>
         $"{(_workingChange?.IsStaged == true ? "Unstage" : "Stage")} selected lines ({SelectedWorkingDiffLinesCount})";
@@ -486,6 +491,7 @@ public partial class RepoTabViewModel
     {
         OnPropertyChanged(nameof(PartialStagingActionLabel));
         OnPropertyChanged(nameof(PartialActionsBlockedReason));
+        OnPropertyChanged(nameof(PartialDiscardBlockedReason));
         OnPropertyChanged(nameof(CanApplySelectedLines));
         OnPropertyChanged(nameof(ShowDiscardSelectedLines));
         OnPropertyChanged(nameof(CanDiscardSelectedLines));

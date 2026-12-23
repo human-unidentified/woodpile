@@ -21,6 +21,8 @@
 - `Unstage` of a renamed file unstages both the new and the old path.
 - `Discard` of a folder or of several files no longer removes a nested git repository. The dialog names it. `Discard` of a file added with `git add -N` moves it to the Recycle Bin and does not empty it.
 - `Discard all` moves new files to the Recycle Bin and says how many. Before, it deleted them for good. It stops and names the file when an untracked or ignored file is in the way, and it also restores the old path of a file moved with `git add -N`.
+- `Discard` and `Discard all` no longer delete the files behind a junction that is where a tracked file was. They keep the work inside a submodule, also with `submodule.recurse`. They stop when a file changed while the question was open, or when a deleted file is on disk again.
+- `Discard hunk` and `Discard selected lines` are off for a file added with `git add -N`. Before, they could delete the file for good.
 - A stage of a file that still has conflict markers asks first.
 - A Space in the list of changes does not move the focus back when you already clicked another row or the message box.
 - External diff and Blame do not use a file that is not highlighted when you select a folder.
