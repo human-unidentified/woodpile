@@ -2304,7 +2304,7 @@
                                                         Click="OnDiscardSelectedLinesClick"
                                                         IsEnabled="{Binding ActiveTab.CanDiscardSelectedLines}"
                                                         IsVisible="{Binding ActiveTab.ShowDiscardSelectedLines}"
-                                                        ToolTip.Tip="{Binding ActiveTab.PartialActionsBlockedReason}"
+                                                        ToolTip.Tip="{Binding ActiveTab.PartialDiscardBlockedReason}"
                                                         ToolTip.ShowOnDisabled="True" />
                                                 <Button Classes="outline"
                                                         Content="{Binding ActiveTab.SelectedChangeActionLabel}"
@@ -2331,6 +2331,7 @@
                                                                Hunks="{Binding ActiveTab.WorkingDiffHunks}"
                                                                ShowHunkButtons="True"
                                                                HunkActionsBlockedReason="{Binding ActiveTab.PartialActionsBlockedReason}"
+                                                               DiscardHunkBlockedReason="{Binding ActiveTab.PartialDiscardBlockedReason}"
                                                                SelectsLines="True"
                                                                SelectionChanged="OnWorkingDiffSelectionChanged"
                                                                StageHunkRequested="OnStageHunkRequested"

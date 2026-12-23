@@ -428,6 +428,7 @@ public sealed partial class MainWindow
             return;
         }
 
+        var shown = await tab.ReadStampsAsync(selection.Tracked, items);
         var confirm = await AskKeepingRowFocusAsync(new ConfirmDialog(
             question.Title,
             question.Question,
@@ -437,7 +438,7 @@ public sealed partial class MainWindow
             question.Items));
         if (confirm)
         {
-            await RunQuietAsync(tab, "Discard", token => tab.DiscardChangesAsync(selection, cancellationToken: token));
+            await RunQuietAsync(tab, "Discard", token => tab.DiscardChangesAsync(selection, shown, cancellationToken: token));
         }
     }
 
@@ -467,15 +468,19 @@ public sealed partial class MainWindow
 
             var paths = DiscardTargets.ForAll(tab.StagedChanges.Concat(tab.UnstagedChanges));
             var newFiles = await tab.ReadNewFilesAsync(paths);
+            var shown = await tab.ReadStampsAsync(paths, tab.StagedChanges.Concat(tab.UnstagedChanges));
             var confirm = await new ConfirmDialog(
                 "Discard all changes",
                 "Discard ALL changes in the working copy?",
-                DiscardQuestion.AllDetail(tab.ChangesSummary, newFiles.Count, PlatformShell.TrashName),
+                DiscardQuestion.AllDetail(
+                    DiscardTargets.CountWithLostEdits(tab.StagedChanges.Concat(tab.UnstagedChanges), newFiles),
+                    newFiles.Count,
+                    PlatformShell.TrashName),
                 "Discard all",
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)
             {
-                await RunProgressCommandAsync(tab, "Discard all", (output, token) => tab.DiscardAllChangesAsync(paths, newFiles, output, token));
+                await RunProgressCommandAsync(tab, "Discard all", (output, token) => tab.DiscardAllChangesAsync(paths, newFiles, shown, output, token));
             }
         }, "Discard");
     }

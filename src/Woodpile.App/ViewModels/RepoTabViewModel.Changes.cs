@@ -399,12 +399,13 @@ public partial class RepoTabViewModel
 
     public Task<string?> DiscardChangesAsync(
         DiscardSelection selection,
+        IReadOnlyDictionary<string, FileStamp?> shown,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(
             token => Task.Run(
                 () => new DiscardOps(Session, _platformShell).DiscardAsync(
-                    selection.Tracked, selection.UntrackedFiles, selection.UntrackedFolders, selection.IntentToAdd, onOutput, token),
+                    selection.Tracked, selection.UntrackedFiles, selection.UntrackedFolders, selection.IntentToAdd, shown, onOutput, cancellationToken: token),
                 token),
             cancellationToken);
 
@@ -417,13 +418,21 @@ public partial class RepoTabViewModel
     public Task<IReadOnlyList<string>> ReadNewFilesAsync(IReadOnlyList<string> paths) =>
         Task.Run(() => new DiscardOps(Session, _platformShell).ReadNewFilesAsync(paths));
 
+    /// <summary>What the discard question shows. Read it before the question.</summary>
+    public Task<IReadOnlyDictionary<string, FileStamp?>> ReadStampsAsync(IReadOnlyList<string> paths, IEnumerable<FileChangeItem> items)
+    {
+        var shownDeleted = DiscardTargets.ShownDeleted(items);
+        return Task.Run(() => new DiscardOps(Session, _platformShell).ReadStamps(paths, shownDeleted));
+    }
+
     public Task<string?> DiscardAllChangesAsync(
         IReadOnlyList<string> paths,
         IReadOnlyList<string> newFiles,
+        IReadOnlyDictionary<string, FileStamp?> shown,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(
-            token => Task.Run(() => new DiscardOps(Session, _platformShell).DiscardAllAsync(paths, newFiles, onOutput, token), token),
+            token => Task.Run(() => new DiscardOps(Session, _platformShell).DiscardAllAsync(paths, newFiles, shown, onOutput, token), token),
             cancellationToken);
 
     /// <summary>The diff on the screen now. Take it before a question to the user, and pass it to the operation.</summary>

@@ -75,6 +75,19 @@ public static class DiscardTargets
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
+    /// <summary>The files that the list shows as deleted from disk.</summary>
+    public static IReadOnlyList<string> ShownDeleted(IEnumerable<FileChangeItem> items) =>
+        items.Where(item => !item.IsStaged && item.Status == 'D').Select(item => item.Path).ToList();
+
+    /// <summary>The files whose edits "Discard all" throws away. New files go to the bin with their edits.</summary>
+    public static int CountWithLostEdits(IEnumerable<FileChangeItem> items, IReadOnlyList<string> newFiles) =>
+        items
+            .Where(item => item.Status != '?')
+            .Select(item => item.Path)
+            .Distinct(StringComparer.Ordinal)
+            .Except(newFiles, StringComparer.Ordinal)
+            .Count();
+
     private static bool IsFolder(string path) => path.EndsWith('/') || path.EndsWith('\\');
 
     /// <summary>The paths of all tracked changes. A rename has two.</summary>
