@@ -75,11 +75,12 @@ public sealed partial class MainWindow
         }, "Update staging");
     }
 
-    private async Task ToggleStageFilesAsync(RepoTabViewModel tab, IReadOnlyList<FileChangeItem> items)
+    /// <returns>False when the user cancelled.</returns>
+    private async Task<bool> ToggleStageFilesAsync(RepoTabViewModel tab, IReadOnlyList<FileChangeItem> items)
     {
         if (items.Count == 0)
         {
-            return;
+            return false;
         }
 
         if (items[0].IsStaged)
@@ -94,6 +95,12 @@ public sealed partial class MainWindow
             var title = items.Count > 1 ? "Stage files" : "Stage file";
             await RunQuietAsync(tab, title, token => tab.StageFilesAsync(paths, cancellationToken: token));
         }
+        else
+        {
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>A stage marks a conflict as resolved. So it asks first when the markers are still in a file.</summary>
@@ -116,7 +123,7 @@ public sealed partial class MainWindow
     }
 
     private Task<bool> ConfirmConflictMarkersAsync(string question, string confirmText, IReadOnlyList<string>? files = null) =>
-        new ConfirmDialog("Resolve conflict", question, null, confirmText, dangerous: true, files).ShowDialog<bool>(this);
+        AskKeepingRowFocusAsync(new ConfirmDialog("Resolve conflict", question, null, confirmText, dangerous: true, files));
 
     private async void OnCommitFilesKeyDown(object? sender, KeyEventArgs e)
     {
@@ -226,13 +233,16 @@ public sealed partial class MainWindow
 
             e.Handled = true;
             var sourceList = sender as ListBox;
-            await ToggleStageFilesAsync(tab, items);
-            if (sourceList is not null)
+            var inputAtKeyPress = _userInputCount;
+            if (await ToggleStageFilesAsync(tab, items) && sourceList is not null)
             {
                 DispatcherTimer.RunOnce(
                     () =>
                     {
-                        if (DataContext is not MainWindowViewModel viewModel || !ReferenceEquals(viewModel.ActiveTab, tab))
+                        // The user went elsewhere: a jump back would send the next key to a file.
+                        if (inputAtKeyPress != _userInputCount
+                            || DataContext is not MainWindowViewModel viewModel
+                            || !ReferenceEquals(viewModel.ActiveTab, tab))
                         {
                             return;
                         }
@@ -404,6 +414,12 @@ public sealed partial class MainWindow
             return;
         }
 
+        if (DisabledActionRules.DiscardBlockedReason(false, anyFileInConflict: items.Any(item => item.Status == 'U')) is { } blocked)
+        {
+            await new ErrorDialog("Discard", blocked).ShowDialog(this);
+            return;
+        }
+
         var selection = await DiscardTargets.ForSelectionAsync(items, folder => tab.Session.ReadUntrackedFilesAsync(folder), fromFolder);
         if (DiscardQuestion.For(items, selection, fromFolder, PlatformShell.TrashName) is not { } question)
         {
@@ -412,13 +428,13 @@ public sealed partial class MainWindow
             return;
         }
 
-        var confirm = await new ConfirmDialog(
+        var confirm = await AskKeepingRowFocusAsync(new ConfirmDialog(
             question.Title,
             question.Question,
             question.Detail,
             question.ConfirmText,
             question.Dangerous,
-            question.Items).ShowDialog<bool>(this);
+            question.Items));
         if (confirm)
         {
             await RunQuietAsync(tab, "Discard", token => tab.DiscardChangesAsync(selection, cancellationToken: token));

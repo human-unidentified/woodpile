@@ -69,7 +69,7 @@ public sealed partial class MainWindow
         }
         else if (tab.IsChangesView)
         {
-            if (tab.SelectedChange is { } change)
+            if (tab.ToolChange is { } change)
             {
                 target = RepoTabViewModel.BlameTargetFor(change);
             }

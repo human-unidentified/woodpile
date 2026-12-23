@@ -148,7 +148,8 @@ public sealed partial class MainWindow
         }
 
         AddAction(items.All(item => item.IsStaged) ? "Unstage" : "Stage", () => ToggleStageFilesAsync(tab, items));
-        var discardBlocked = DisabledActionRules.DiscardBlockedReason(items.Any(item => item.IsStaged));
+        var discardBlocked = DisabledActionRules.DiscardBlockedReason(
+            items.Any(item => item.IsStaged), anyFileInConflict: items.Any(item => item.Status == 'U'));
         // A nested repository stays where it is, so it does not count.
         var touched = items.Count(item => !(item.Status == '?' && Path.Exists(Path.Combine(ToRepoFullPath(tab, item.Path), ".git"))));
         var count = touched == 1 ? "1 file" : $"{touched} files";
@@ -265,7 +266,8 @@ public sealed partial class MainWindow
         AddAction("Copy path", () => CopyTextAsync(path));
         if (change is not null)
         {
-            var discardBlocked = DisabledActionRules.DiscardBlockedReason(change.IsStaged, singleFile: true);
+            var discardBlocked = DisabledActionRules.DiscardBlockedReason(
+                change.IsStaged, singleFile: true, anyFileInConflict: change.Status == 'U');
             AddAction(
                 change.IsNewOnDisk ? "Delete" : "Discard changes...",
                 () => DiscardSelectedChangeAsync(tab, [change]),

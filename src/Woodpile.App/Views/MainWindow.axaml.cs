@@ -93,6 +93,8 @@ public sealed partial class MainWindow : Window
         };
         ProgressLogBox.LayoutUpdated += (_, _) => ScrollProgressLogToEndOnLayout();
         AddHandler(InputElement.KeyDownEvent, OnWindowTunnelKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(InputElement.KeyDownEvent, (_, _) => _userInputCount++, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(InputElement.PointerPressedEvent, (_, _) => _userInputCount++, RoutingStrategies.Tunnel, handledEventsToo: true);
         SidebarBorder.AddHandler(InputElement.KeyDownEvent, OnSidebarKeyDown, RoutingStrategies.Tunnel);
         HistoryList.AddHandler(InputElement.KeyDownEvent, OnHistoryKeyDown, RoutingStrategies.Tunnel);
         StagedChangesList.AddHandler(InputElement.KeyDownEvent, OnChangesListKeyDown, RoutingStrategies.Tunnel);

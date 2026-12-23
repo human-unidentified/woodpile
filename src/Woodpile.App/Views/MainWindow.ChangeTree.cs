@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 
@@ -13,6 +14,9 @@ public sealed partial class MainWindow
     private sealed record ChangeListView(ListBox List, Vector Offset, (string Key, bool IsFolder)? Focused);
 
     private List<ChangeListView>? _changeListViews;
+
+    // Clicks and key presses in this window.
+    private int _userInputCount;
 
     private ListBox ChangesList(bool isStaged) => isStaged ? StagedChangesList : UnstagedChangesList;
 
@@ -170,6 +174,39 @@ public sealed partial class MainWindow
                 scroll.Offset = new Vector(scroll.Offset.X, view.Offset.Y);
             }
         }
+    }
+
+    // A refresh while the dialog is open builds new rows. The control that had the focus then shows another row.
+    private async Task<bool> AskKeepingRowFocusAsync(ConfirmDialog dialog)
+    {
+        var list = new[] { StagedChangesList, UnstagedChangesList }
+            .FirstOrDefault(candidate => GetFocusedControl() is { } focused && IsWithin(focused, candidate));
+        var key = list is null ? null : FocusedChangeRow()?.Key;
+        var rows = list?.ItemsSource;
+        var confirm = await dialog.ShowDialog<bool>(this);
+        if (!confirm && list is not null && !ReferenceEquals(rows, list.ItemsSource))
+        {
+            // Posted: the closed dialog gives the focus back first.
+            Dispatcher.UIThread.Post(() => FocusSelectedRow(list, key), DispatcherPriority.Background);
+        }
+
+        return confirm;
+    }
+
+    private static void FocusSelectedRow(ListBox list, string? key)
+    {
+        if (list.ItemsSource is not TreeRowsSource<ITreeRow> rows || list.Selection.SelectedIndexes.Count == 0)
+        {
+            return;
+        }
+
+        var index = list.Selection.SelectedIndexes
+            .OrderBy(i => rows.RowAt(i).Key == key ? 0 : 1)
+            .ThenBy(i => i)
+            .First();
+        list.ScrollIntoView(index);
+        list.UpdateLayout();
+        list.ContainerFromIndex(index)?.Focus(NavigationMethod.Directional);
     }
 
     // The focus moved to another control while git ran: leave it there.
