@@ -13,6 +13,7 @@ public sealed class WorktreeWatcher : IDisposable
     public WorktreeWatcher(string worktreePath)
     {
         _worktreePath = Path.GetFullPath(worktreePath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        _timer = new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
         _watcher = TryCreateWatcher(_worktreePath);
         if (_watcher is not null)
         {
@@ -23,21 +24,23 @@ public sealed class WorktreeWatcher : IDisposable
             _watcher.Error += OnError;
             _watcher.EnableRaisingEvents = true;
         }
-
-        _timer = new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
     }
 
     public event EventHandler? Activity;
 
     public void Dispose()
     {
-        if (_disposed)
+        lock (_gate)
         {
-            return;
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _timer.Dispose();
         }
 
-        _disposed = true;
-        _timer.Dispose();
         if (_watcher is not null)
         {
             _watcher.EnableRaisingEvents = false;
