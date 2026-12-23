@@ -2216,8 +2216,18 @@
                                                         Content="{Binding ActiveTab.CommitButtonText}"
                                                         IsEnabled="{Binding ActiveTab.CanCommit}"
                                                         Click="OnCommitClick"
-                                                        ToolTip.Tip="Create the commit from the staged changes. Shortcut: Ctrl+Enter in the message box"
-                                                        ToolTip.ShowOnDisabled="True" />
+                                                        ToolTip.ShowOnDisabled="True">
+                                                    <ToolTip.Tip>
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding ActiveTab.CommitDisabledReason}"
+                                                                       TextWrapping="Wrap"
+                                                                       IsVisible="{Binding !ActiveTab.CanCommit}" />
+                                                            <TextBlock x:Name="CommitTipHint"
+                                                                       TextWrapping="Wrap"
+                                                                       IsVisible="{Binding ActiveTab.CanCommit}" />
+                                                        </StackPanel>
+                                                    </ToolTip.Tip>
+                                                </Button>
                                             </StackPanel>
                                         </Grid>
                                     </StackPanel>
