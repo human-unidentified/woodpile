@@ -329,6 +329,7 @@ public sealed partial class MainWindow
         var currentBranch = tab.BranchName;
         var hasUpstream = !string.IsNullOrWhiteSpace(branch.Upstream);
         var upstream = branch.Upstream ?? string.Empty;
+        var upstreamDeleted = DeletedUpstream.Is(refs, branch.Name, upstream);
         var remoteNames = remotes.Select(item => item.Name).ToList();
         var remoteParts = RemoteBranchName.Split(remoteNames, upstream);
         var hasRemoteParts = remoteParts is not null;
@@ -428,9 +429,10 @@ public sealed partial class MainWindow
         AddCommand(
             hasUpstream ? $"Pull {upstream}" : "Pull",
             (output, token) => tab.PullAsync(PullStrategyWithoutDialog(viewModel, tab), output, token),
-            isEnabled: branch.IsCurrent && hasUpstream,
+            isEnabled: branch.IsCurrent && hasUpstream && !upstreamDeleted,
             title: "Pull",
             kind: PullStrategyWithoutDialog(viewModel, tab) == PullStrategy.Rebase ? ProgressKind.Rewrite : ProgressKind.Local);
+        SetDisabledHint(flyout, branch.IsCurrent && upstreamDeleted ? DisabledActionRules.DeletedUpstreamReason(upstream) : null);
         AddCommand(
             hasUpstream ? $"Fast-forward to {upstream}" : "Fast-forward",
             (output, token) => hasRemoteParts

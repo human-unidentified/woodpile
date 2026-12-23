@@ -605,7 +605,7 @@ public sealed partial class MainWindow
         {
             if (DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel && tab.CanCommit)
             {
-                var push = viewModel.PushAfterCommit && tab.HasUpstream;
+                var push = viewModel.PushAfterCommit && tab.CanPushAfterCommit;
                 var error = await RunProgressCommandAsync(tab, "Committing", (output, token) => tab.CommitAsync(output, token));
                 if (push && string.IsNullOrEmpty(error) && !tab.Progress.StopRequested)
                 {
@@ -617,6 +617,12 @@ public sealed partial class MainWindow
 
     private async Task PushAfterCommitAsync(MainWindowViewModel viewModel, RepoTabViewModel tab)
     {
+        if (tab.IsUpstreamDeleted)
+        {
+            await new ErrorDialog("Push", $"The commit is done, but it was not pushed. {tab.PushAfterCommitTip}").ShowDialog(this);
+            return;
+        }
+
         if (await tab.SplitRemoteBranchAsync(tab.Upstream) is not var (remote, remoteBranch))
         {
             return;
