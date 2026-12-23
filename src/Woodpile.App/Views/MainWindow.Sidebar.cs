@@ -521,9 +521,15 @@ public sealed partial class MainWindow
             list.UpdateLayout();
         }
 
+        RestoreSidebarPlace(_sidebarRowsOffset, _sidebarAnchor);
+        _sidebarRowKeys.Clear();
+    }
+
+    private void RestoreSidebarPlace(Vector offset, (ListBox List, string Key, double Y)? firstVisible)
+    {
         SidebarScrollViewer.UpdateLayout();
-        SidebarScrollViewer.Offset = _sidebarRowsOffset;
-        if (_sidebarAnchor is { } anchor
+        SidebarScrollViewer.Offset = offset;
+        if (firstVisible is { } anchor
             && anchor.List.ItemsSource is TreeRowsSource<ITreeRow> anchorRows
             && anchorRows.IndexOfKey(anchor.Key) is var anchorIndex and >= 0)
         {
@@ -540,8 +546,6 @@ public sealed partial class MainWindow
                 SidebarScrollViewer.UpdateLayout();
             }
         }
-
-        _sidebarRowKeys.Clear();
     }
 
     private ListBox[] SidebarRefLists => [LocalBranchesList, RemoteBranchesList, TagsList];

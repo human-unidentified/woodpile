@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -63,6 +64,8 @@ public sealed partial class MainWindow : Window
     private BranchItem? _pendingBranchClick;
     private RepoTabViewModel? _pendingBranchTab;
     private RepoTabViewModel? _historySelectionTab;
+    private RepoTabViewModel? _placedTab;
+    private readonly ConditionalWeakTable<RepoTabViewModel, TabPlace> _tabPlaces = [];
     private bool _syncingSidebarSelection;
     private Vector _sidebarRowsOffset;
     private readonly List<(ListBox List, string? Selected, string? Focused)> _sidebarRowKeys = [];
@@ -197,11 +200,21 @@ public sealed partial class MainWindow : Window
     public MainWindow(MainWindowViewModel viewModel) : this()
     {
         DataContext = viewModel;
+        viewModel.PropertyChanging += OnViewModelPropertyChanging;
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         AttachHistorySelectionSync(viewModel.ActiveTab);
         ApplyLoadedSettings(viewModel);
         UpdateWindowTitle(viewModel);
         AppFocus.Watch(viewModel);
+    }
+
+    // After the change the lists already have the rows of the new tab.
+    private void OnViewModelPropertyChanging(object? sender, PropertyChangingEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainWindowViewModel.ActiveTab))
+        {
+            SaveTabPlace();
+        }
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -239,7 +252,9 @@ public sealed partial class MainWindow : Window
             _historySelectionTab.HistoryRowsReplaced -= OnHistoryRowsReplaced;
             _historySelectionTab.HistorySelectionRestored -= OnHistorySelectionRestored;
             _historySelectionTab.HistoryLabelsUpdated -= OnHistoryLabelsUpdated;
-            _historySelectionTab.FirstVisibleCommit = null;
+            var firstVisible = _tabPlaces.TryGetValue(_historySelectionTab, out var place) ? place.History?.Sha : null;
+            // A reload in the background keeps the old rows until this commit is loaded.
+            _historySelectionTab.FirstVisibleCommit = () => firstVisible;
             _historySelectionTab.SidebarFilterApplied -= OnActiveTabSidebarFilterApplied;
             _historySelectionTab.SidebarRowsChanging -= OnActiveTabSidebarRowsChanging;
             _historySelectionTab.SidebarRowsChanged -= OnActiveTabSidebarRowsChanged;
@@ -273,9 +288,9 @@ public sealed partial class MainWindow : Window
         }
 
         ApplyOverlayEnabledState(tab);
-        Dispatcher.UIThread.Post(SyncHistorySelectionFromViewModel);
         if (tab is not null)
         {
+            Dispatcher.UIThread.Post(() => ShowTabPlace(tab));
             // Posted: the file lists must have the items of the new tab first.
             Dispatcher.UIThread.Post(() => ApplyChangeSelection(tab));
             Dispatcher.UIThread.Post(() =>
@@ -284,6 +299,42 @@ public sealed partial class MainWindow : Window
                 ShowCommitRows(0, reveal: true);
             });
         }
+    }
+
+    private void SaveTabPlace()
+    {
+        // After two switches in a row the lists do not show the place of this tab yet.
+        if (_historySelectionTab is { } tab && ReferenceEquals(_placedTab, tab))
+        {
+            _tabPlaces.AddOrUpdate(
+                tab,
+                new TabPlace(
+                    FirstVisibleHistoryRow(),
+                    tab.SelectedCommit?.Sha,
+                    SidebarScrollViewer.Offset.Y,
+                    SidebarScrollViewer.Offset.Y > 0 ? FirstVisibleSidebarRow() : null));
+        }
+    }
+
+    private void ShowTabPlace(RepoTabViewModel tab)
+    {
+        if (!ReferenceEquals(_historySelectionTab, tab))
+        {
+            return;
+        }
+
+        SyncHistorySelectionFromViewModel();
+        if (_tabPlaces.TryGetValue(tab, out var place))
+        {
+            if (place.CanRestoreHistory(tab.SelectedCommit?.Sha, IndexOfShownCommit))
+            {
+                RestoreHistoryPlace(place.History);
+            }
+
+            RestoreSidebarPlace(new Vector(0, place.SidebarOffset), place.Sidebar);
+        }
+
+        _placedTab = tab;
     }
 
     private void OnActiveTabStatusApplied()
