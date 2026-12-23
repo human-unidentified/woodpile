@@ -2,6 +2,9 @@ namespace Woodpile.App.ViewModels;
 
 public sealed record FileChangeItem(string Path, string? OldPath, char Status, bool IsStaged)
 {
+    /// <summary>The old path of an unstaged rename.</summary>
+    public string? MovedFrom { get; init; }
+
     public string DisplayPath => IsRenamed && !string.IsNullOrEmpty(OldPath)
         ? $"{OldPath} -> {Path}"
         : Path;

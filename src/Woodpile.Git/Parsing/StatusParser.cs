@@ -221,7 +221,10 @@ public sealed class StatusParser
                 path,
                 null,
                 unstaged.Value,
-                IsStaged: false));
+                IsStaged: false)
+            {
+                MovedFrom = unstaged == FileChangeStatus.Renamed ? oldPath : null,
+            });
         }
     }
 

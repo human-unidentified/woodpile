@@ -81,7 +81,7 @@ public static class DiscardTargets
     public static IReadOnlyList<string> ForAll(IEnumerable<FileChangeItem> changes) =>
         changes
             .Where(item => item.Status != '?')
-            .SelectMany(item => item.Status == 'R' && item.OldPath is { } oldPath ? [item.Path, oldPath] : new[] { item.Path })
+            .SelectMany(item => item.Status == 'R' && (item.OldPath ?? item.MovedFrom) is { } oldPath ? [item.Path, oldPath] : new[] { item.Path })
             .Distinct(StringComparer.Ordinal)
             .ToList();
 }

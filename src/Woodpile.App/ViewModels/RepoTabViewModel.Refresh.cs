@@ -122,7 +122,7 @@ public partial class RepoTabViewModel
             var unmergedPaths = new List<string>();
             foreach (var change in status.Changes)
             {
-                var item = new FileChangeItem(change.Path, change.OldPath, StatusLetter(change.Status), change.IsStaged);
+                var item = new FileChangeItem(change.Path, change.OldPath, StatusLetter(change.Status), change.IsStaged) { MovedFrom = change.MovedFrom };
                 if (change.IsStaged)
                 {
                     staged.Add(item);
