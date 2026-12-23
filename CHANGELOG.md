@@ -78,6 +78,9 @@
 - The close prompt no longer says "The creating worktree operation" for an operation it does not know. It says "An operation". The status text after a history edit now points to `Actions > Backups…`.
 - The `Backups…` window has a `Delete old backups…` button. It lists the backups older than 30 days and deletes them only after you confirm. The button is off when there are none.
 - Closing the window or a tab during `Discard`, stage or unstage waits until git finishes, also when the command still waits in the queue. Before, `Discard` could move new files to the Recycle Bin and then not restore the other files.
+- The Pull dialog shows the branches of the selected remote. Before, it kept the branches of the first remote. The merge or rebase mode of the repository in Settings now wins over the last choice in the dialog.
+- When one part of a refresh fails, for example `git status`, the branches, worktrees and submodules still refresh. The status bar says that a part could not refresh. A command that fails also refreshes the tab, so a change that it made before the error shows.
+- When git cannot read the repository, Pull, Push, Backups, Reset and the branch and tag actions show the error. Before, a failed read looked like "no remotes", "no backups" or "not pushed". A search that git stops says "Found N, search stopped".
 
 ## [0.1.4] - 2026-12-22
 

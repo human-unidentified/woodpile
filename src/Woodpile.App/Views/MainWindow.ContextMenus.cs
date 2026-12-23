@@ -435,10 +435,10 @@ public sealed partial class MainWindow
 
         AddCommand(
             hasUpstream ? $"Pull {upstream}" : "Pull",
-            (output, token) => tab.PullAsync(ResolvePullStrategy(viewModel, tab), output, token),
+            (output, token) => tab.PullAsync(PullStrategyWithoutDialog(viewModel, tab), output, token),
             isEnabled: branch.IsCurrent && hasUpstream,
             title: "Pull",
-            kind: ResolvePullStrategy(viewModel, tab) == PullStrategy.Rebase ? ProgressKind.Rewrite : ProgressKind.Local);
+            kind: PullStrategyWithoutDialog(viewModel, tab) == PullStrategy.Rebase ? ProgressKind.Rewrite : ProgressKind.Local);
         AddCommand(
             hasUpstream ? $"Fast-forward to {upstream}" : "Fast-forward",
             (output, token) => hasRemoteParts

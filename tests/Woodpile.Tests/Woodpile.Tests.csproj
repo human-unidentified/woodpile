@@ -26,6 +26,8 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\HistoryReloadRule.cs" Link="App\HistoryReloadRule.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\NextChangeRow.cs" Link="App\NextChangeRow.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\PendingCommands.cs" Link="App\PendingCommands.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\PullMode.cs" Link="App\PullMode.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\LatestRequest.cs" Link="App\LatestRequest.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\HistorySelection.cs" Link="App\HistorySelection.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\HistoryReveal.cs" Link="App\HistoryReveal.cs" />    <Compile Include="..\..\src\Woodpile.App\ViewModels\WorkingDiffSelectionState.cs" Link="App\WorkingDiffSelectionState.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\PullRequestBranchRule.cs" Link="App\PullRequestBranchRule.cs" />
