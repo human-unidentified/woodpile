@@ -70,20 +70,19 @@ public sealed partial class MainWindow
             return;
         }
 
-        var defaultRemote = selectedRemote?.Name ?? (remotes.Any(remote => remote.Name == viewModel.PullRemote)
-            ? viewModel.PullRemote
-            : remotes[0].Name);
+        var defaultRemote = selectedRemote?.Name
+            ?? await tab.ResolveRemoteAsync(viewModel.PullRemote)
+            ?? remotes[0].Name;
         var selectedBranch = selectedRemoteBranch?[(defaultRemote.Length + 1)..];
         var branches = await ReadBranchesAsync(defaultRemote);
-        var defaultBranch = selectedBranch
-            ?? (branches.Contains(tab.BranchName, StringComparer.Ordinal) ? tab.BranchName : branches[0]);
 
         var dialog = new PullDialog(
             remotes,
             branches,
             tab.BranchName,
+            tab.Upstream,
             defaultRemote,
-            defaultBranch,
+            selectedBranch,
             viewModel.PullCommitMerged,
             viewModel.PullIncludeMessages,
             viewModel.PullNoFastForward,
@@ -120,11 +119,6 @@ public sealed partial class MainWindow
             if (selectedBranch is not null && remote == defaultRemote && !names.Contains(selectedBranch, StringComparer.Ordinal))
             {
                 names.Add(selectedBranch);
-            }
-
-            if (names.Count == 0)
-            {
-                names.Add(tab.BranchName);
             }
 
             return names;

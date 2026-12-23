@@ -99,15 +99,13 @@ public sealed class RemoteOps
 
         if (!string.IsNullOrWhiteSpace(upstream))
         {
-            var slash = upstream.IndexOf('/');
-            if (slash > 0)
+            // A remote name can have a slash, so the longest name wins.
+            var match = remotes
+                .Where(remote => upstream.StartsWith(remote + "/", StringComparison.Ordinal))
+                .MaxBy(remote => remote.Length);
+            if (match is not null)
             {
-                var upstreamRemote = upstream[..slash];
-                var match = remotes.FirstOrDefault(remote => string.Equals(remote, upstreamRemote, StringComparison.Ordinal));
-                if (match is not null)
-                {
-                    return match;
-                }
+                return match;
             }
         }
 
