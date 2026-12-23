@@ -62,6 +62,7 @@ In markup use `{StaticResource Space8}` for `Spacing`, `ColumnSpacing` and `RowS
 - Text boxes: `compact`, `mono`, `message`, `error`.
 - `TextBlock.statusBranch` limits the width of the branch name in the status bar, so the message and the buttons stay visible.
 - Tree rows: `Border.treeRow` is one row of a sidebar tree (small left padding, minimum height 28). Add `folder` for a folder row, which shows the list selection. A leaf that is a button uses `it treeRow`. `Button.chevron` opens and closes a folder and fills the row height.
+- In a branch tree, the solid highlight follows the list selection only. A branch at the selected commit gets a dot (`Panel.commitMark` with `Ellipse.commitMark`). Do not fill a row that is not selected.
 - On/off button with only an icon: `ToggleButton.icon`. A frame and a fill show that it is on. It has a tooltip that says what a click does, and a name for screen readers.
 
 If no role fits, add it to `Themes/Styles.axaml` and to this page first. Then use it.

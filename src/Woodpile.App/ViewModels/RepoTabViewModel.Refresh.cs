@@ -267,6 +267,7 @@ public partial class RepoTabViewModel
         }
 
         var branchByName = _allBranches.ToDictionary(branch => branch.Name, StringComparer.Ordinal);
+        var replaced = new List<(int Index, BranchItem Row)>();
         for (var i = 0; i < Branches.Count; i++)
         {
             var row = Branches.RowAt(i);
@@ -294,9 +295,23 @@ public partial class RepoTabViewModel
             };
             if (!Equals(updated, visible))
             {
-                Branches.ReplaceAt(i, updated);
+                replaced.Add((i, updated));
             }
         }
+
+        if (replaced.Count == 0)
+        {
+            return;
+        }
+
+        // A replaced row loses the list selection. The view restores it between these events.
+        SidebarRowsChanging?.Invoke();
+        foreach (var (index, updated) in replaced)
+        {
+            Branches.ReplaceAt(index, updated);
+        }
+
+        SidebarRowsChanged?.Invoke();
     }
 
     private void UpdateCurrentWorktreeStatus(RepoStatus status)

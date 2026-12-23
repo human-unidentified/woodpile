@@ -898,7 +898,6 @@
                                 <ScrollViewer.DataTemplates>
                                     <DataTemplate x:DataType="vm:BranchItem">
                                         <Button Classes="it treeRow"
-                                                Classes.selected="{Binding IsSelected}"
                                                 Focusable="False"
                                                 ToolTip.Tip="{Binding Name}"
                                                 Click="OnBranchClick"
@@ -947,6 +946,13 @@
                                                                    IsVisible="{Binding HasBehind}"
                                                                    VerticalAlignment="Center" />
                                                     </StackPanel>
+                                                    <Panel Classes="commitMark"
+                                                           Background="Transparent"
+                                                           IsVisible="{Binding CommitMark.IsAtSelectedCommit}"
+                                                           ToolTip.Tip="At the selected commit"
+                                                           AutomationProperties.Name="At the selected commit">
+                                                        <Ellipse Classes="commitMark" />
+                                                    </Panel>
                                                     <StackPanel Orientation="Horizontal"
                                                                 Background="Transparent"
                                                                 IsVisible="{Binding IsInWorktree}"

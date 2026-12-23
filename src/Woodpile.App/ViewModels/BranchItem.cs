@@ -8,11 +8,12 @@ public sealed record BranchItem(
     string? WorktreeTooltip = null,
     string Sha = "",
     int Depth = 0,
-    bool IsSelected = false,
     string? Upstream = null,
     int Ahead = 0,
     int Behind = 0) : ITreeRow
 {
+    public SelectedCommitMark CommitMark { get; init; } = new();
+
     public string Key => "leaf:" + Name;
 
     public string Label => (DisplayLabel ?? Name).TrimStart();
