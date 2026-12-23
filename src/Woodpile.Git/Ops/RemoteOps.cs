@@ -59,10 +59,12 @@ public sealed class RemoteOps
 
             var name = line[..tab];
             var rest = line[(tab + 1)..];
-            const string fetchSuffix = "(fetch)";
-            if (rest.EndsWith(fetchSuffix, StringComparison.Ordinal))
+            // A partial clone adds its filter: "url (fetch) [blob:none]".
+            const string fetchMark = " (fetch)";
+            var mark = rest.LastIndexOf(fetchMark, StringComparison.Ordinal);
+            if (mark >= 0 && rest[(mark + fetchMark.Length)..] is "" or [' ', '[', .., ']'])
             {
-                map[name] = rest[..^fetchSuffix.Length].Trim();
+                map[name] = rest[..mark].Trim();
             }
         }
 

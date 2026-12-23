@@ -34,6 +34,7 @@
 - A commit from another program always appears in the history. Before, it could stay missing until F5 when Woodpile ran its own command at the same moment.
 - Reword, Fixup and Drop are off when Woodpile cannot check whether the commit is already on a remote.
 - The history of the current branch loads when its remote branch was deleted. Before, it showed an error after a merged branch was pruned.
+- Pull and Push find the remote in a partial clone. Before, they said that no remote is configured.
 - The history no longer jumps or goes empty when it reloads: on a click on a tag or branch of another branch, a commit, fetch or tag, and on `All branches`. The rows that you see stay in place, and the details do not blink.
 - A switch to another tab and back keeps the selected commit.
 - The sidebar keeps its place when a branch or tag appears above the visible rows, and when a section opens at the end of the list.
