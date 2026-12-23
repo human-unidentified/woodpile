@@ -82,6 +82,7 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\CommitFileRow.cs" Link="App\CommitFileRow.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\CommitFileTree.cs" Link="App\CommitFileTree.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\FileFolderRow.cs" Link="App\FileFolderRow.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\FileStatusName.cs" Link="App\FileStatusName.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\IFileRow.cs" Link="App\IFileRow.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\FileTreeToggle.cs" Link="App\FileTreeToggle.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\TransientStatus.cs" Link="App\TransientStatus.cs" />

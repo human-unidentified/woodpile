@@ -37,7 +37,7 @@ public sealed class CommitFileRow(CommitFileItem file, string label, int depth, 
 
     public string CheckName => string.Empty;
 
-    public string StatusText => File.StatusText;
+    public string StatusName => FileStatusName.Of(File.StatusText);
 
     public bool IsAdded => File.IsAdded;
 
@@ -47,6 +47,10 @@ public sealed class CommitFileRow(CommitFileItem file, string label, int depth, 
 
     public bool IsRenamed => File.IsRenamed;
 
+    public bool IsUntracked => File.StatusText == "?";
+
+    public bool IsInConflict => File.StatusText == "U";
+
     // Screen readers take the row name from ToString.
-    public override string ToString() => $"{StatusText} {Text}";
+    public override string ToString() => $"{StatusName} {Text}";
 }

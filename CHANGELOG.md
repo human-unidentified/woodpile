@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- Files in Changes and in commit details show their status as a colored icon, not a letter. The tooltip of the icon names the status. An untracked file and a conflict have their own icons.
 - A disabled Commit button says why in its tooltip.
 - In the `Browse files` window, a click on a folder only selects it. The chevron, a double-click, `Enter`, and `Left` and `Right` open and close it.
 - In the sidebar, only the selected branch has a solid highlight. Other branches at the selected commit show a small dot.

@@ -14,7 +14,8 @@ public interface IFileRow : ITreeRow
 
     string CheckName { get; }
 
-    string StatusText { get; }
+    /// <summary>The status in words. The row shows it as an icon.</summary>
+    string StatusName { get; }
 
     bool IsAdded { get; }
 
@@ -23,4 +24,8 @@ public interface IFileRow : ITreeRow
     bool IsDeleted { get; }
 
     bool IsRenamed { get; }
+
+    bool IsUntracked { get; }
+
+    bool IsInConflict { get; }
 }
