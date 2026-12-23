@@ -19,6 +19,7 @@
 
 ### Fixed
 - A branch or tag name that starts with `-` is no longer read as a git option. Before, a rename of a branch to `-f` renamed the current branch over it, and the old commits of that branch had no name left.
+- A change in an ignored folder no longer runs `git status`, for example during a build into `bin` and `obj`. This follows all ignore rules of git: `.gitignore`, `.git/info/exclude` and `core.excludesFile`. It also works for other worktrees and for submodules.
 - A broken `woodpile.json` with worktree labels is no longer overwritten with empty labels. `Woodpile status` then fails with code `1`, and `Edit labels…` shows the error. `Edit labels…` also keeps a status that changed while the dialog was open.
 - Woodpile no longer closes with an error when files change at the moment a repository opens.
 - Closing Woodpile while it still opens the tabs of the last session no longer loses the other tabs. The active tab is also restored correctly.

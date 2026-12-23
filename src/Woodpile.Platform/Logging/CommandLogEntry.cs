@@ -7,4 +7,8 @@ public sealed record CommandLogEntry(
     TimeSpan Duration,
     int? ExitCode,
     string? Error,
-    string? Tab = null);
+    string? Tab = null)
+{
+    /// <summary>The exit code is not zero, but it is a normal answer of the command.</summary>
+    public bool IsNormalExit { get; init; }
+}
