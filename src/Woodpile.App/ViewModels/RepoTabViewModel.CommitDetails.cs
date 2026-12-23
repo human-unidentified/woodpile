@@ -24,6 +24,9 @@ public partial class RepoTabViewModel
     public string CommitFullMessage { get; private set; } = string.Empty;
 
     private const int StaleDetailsDelayMs = 150;
+    private const int FastSelectionMs = 150;
+    private const int FastSelectionPauseMs = 100;
+    private long _lastDetailsLoadAt = -FastSelectionMs;
 
     // The files, body and diff of the previous commit stay on screen for a short time, so the panel does not blink.
     [ObservableProperty]
@@ -317,6 +320,15 @@ public partial class RepoTabViewModel
 
         try
         {
+            // A held arrow key passes many commits. Without the pause each of them starts and kills two git processes.
+            var now = Environment.TickCount64;
+            var isFastSelection = now - _lastDetailsLoadAt < FastSelectionMs;
+            _lastDetailsLoadAt = now;
+            if (isFastSelection)
+            {
+                await Task.Delay(FastSelectionPauseMs, token);
+            }
+
             var bodyTask = Session.ReadBodyAsync(row.Sha, token);
             var filesTask = Session.ReadCommitFileChangesAsync(row.Sha, token);
             var body = await bodyTask;
