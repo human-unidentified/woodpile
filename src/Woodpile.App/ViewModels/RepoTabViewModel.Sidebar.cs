@@ -93,11 +93,25 @@ public partial class RepoTabViewModel
     [NotifyPropertyChangedFor(nameof(HasUpstream))]
     [NotifyPropertyChangedFor(nameof(StatusBranch))]
     [NotifyPropertyChangedFor(nameof(PushAfterCommitText))]
+    [NotifyPropertyChangedFor(nameof(CanPushAfterCommit))]
+    [NotifyPropertyChangedFor(nameof(PushAfterCommitTip))]
     private string _upstream = string.Empty;
 
     public bool HasUpstream => !string.IsNullOrEmpty(Upstream);
 
     public string PushAfterCommitText => $"Push to {Upstream}";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanPushAfterCommit))]
+    [NotifyPropertyChangedFor(nameof(PushAfterCommitTip))]
+    private bool _isUpstreamDeleted;
+
+    // A push to an upstream that does not exist creates the branch on the remote.
+    public bool CanPushAfterCommit => HasUpstream && !IsUpstreamDeleted;
+
+    public string PushAfterCommitTip => IsUpstreamDeleted
+        ? DisabledActionRules.DeletedUpstreamReason(Upstream)
+        : "Pushes the current branch to its upstream after a successful commit. If the push fails, the commit stays.";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasAhead))]

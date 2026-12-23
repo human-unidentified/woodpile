@@ -46,6 +46,9 @@ public static class DisabledActionRules
 
     public const string WorktreeTabBusyHint = "An operation is running in this worktree tab";
 
+    public static string DeletedUpstreamReason(string upstream) =>
+        $"The upstream branch {upstream} does not exist on the remote. Push the branch to create it, or track another branch.";
+
     public static string? RewriteBlockedReason(bool repositoryHasOperation) =>
         repositoryHasOperation ? "Finish or abort the current merge/rebase before rewriting history." : null;
 }

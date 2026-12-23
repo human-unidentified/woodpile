@@ -8,4 +8,5 @@ public sealed record RefInfo(
     int Ahead = 0,
     int Behind = 0,
     bool IsCurrent = false,
-    string? UpstreamRef = null);
+    string? UpstreamRef = null,
+    string? UpstreamRemoteRef = null);

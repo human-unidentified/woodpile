@@ -7,7 +7,7 @@ namespace Woodpile.Git.Parsing;
 public sealed class RefParser
 {
     private const string FormatArgument =
-        "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(upstream)%00%(upstream:track,nobracket)%00%(HEAD)";
+        "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(upstream)%00%(upstream:track,nobracket)%00%(HEAD)%00%(upstream:remoteref)";
 
     private readonly GitRunner _runner;
 
@@ -106,8 +106,9 @@ public sealed class RefParser
             var upstream = NormalizeUpstream(fields[3]);
             var (ahead, behind) = ParseTrack(fields[4]);
             var isCurrent = fields[5].Trim() == "*";
+            var upstreamRemoteRef = fields.Length > 6 && fields[6].Length > 0 ? fields[6] : null;
 
-            refs.Add(new RefInfo(name, kind, targetSha, upstream, ahead, behind, isCurrent, upstreamRef));
+            refs.Add(new RefInfo(name, kind, targetSha, upstream, ahead, behind, isCurrent, upstreamRef, upstreamRemoteRef));
         }
 
         return refs;
