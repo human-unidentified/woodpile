@@ -38,7 +38,7 @@ public sealed class BranchOps
     {
         await EnsureValidNameAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false);
 
-        var arguments = new List<string> { "branch", branchName };
+        var arguments = new List<string> { "branch", "--end-of-options", branchName };
         if (!string.IsNullOrWhiteSpace(startPoint))
         {
             arguments.Add(startPoint);
@@ -58,6 +58,7 @@ public sealed class BranchOps
         var arguments = new List<string> { "switch", "-c", branchName };
         if (!string.IsNullOrWhiteSpace(startPoint))
         {
+            arguments.Add("--end-of-options");
             arguments.Add(startPoint);
         }
 
@@ -103,7 +104,7 @@ public sealed class BranchOps
 
         await _runner.RunAsync(
             repoPath,
-            ["switch", "--quiet", branchName],
+            ["switch", "--quiet", "--end-of-options", branchName],
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
@@ -124,9 +125,11 @@ public sealed class BranchOps
             throw new ArgumentException("Remote branch name is required.", nameof(remoteBranchName));
         }
 
+        await EnsureValidNameAsync(repoPath, localBranchName, cancellationToken).ConfigureAwait(false);
+
         await _runner.RunAsync(
             repoPath,
-            ["switch", "-c", localBranchName, track ? "--track" : "--no-track", remoteBranchName],
+            ["switch", "-c", localBranchName, track ? "--track" : "--no-track", "--end-of-options", remoteBranchName],
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
@@ -137,14 +140,11 @@ public sealed class BranchOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(newName))
-        {
-            throw new ArgumentException("Branch name is required.", nameof(newName));
-        }
+        await EnsureValidNameAsync(repoPath, newName, cancellationToken).ConfigureAwait(false);
 
         await _runner.RunAsync(
             repoPath,
-            ["branch", "-m", oldName, newName],
+            ["branch", "-m", "--end-of-options", oldName, newName],
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
@@ -168,7 +168,7 @@ public sealed class BranchOps
 
         await _runner.RunAsync(
             repoPath,
-            ["branch", $"--set-upstream-to={upstream}", branchName],
+            ["branch", $"--set-upstream-to={upstream}", "--end-of-options", branchName],
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
@@ -186,7 +186,7 @@ public sealed class BranchOps
 
         await _runner.RunAsync(
             repoPath,
-            ["branch", "--unset-upstream", branchName],
+            ["branch", "--unset-upstream", "--end-of-options", branchName],
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
     }
@@ -205,7 +205,7 @@ public sealed class BranchOps
         {
             await _runner.RunAsync(
                 repoPath,
-                ["branch", force ? "-D" : "-d", branchName],
+                ["branch", force ? "-D" : "-d", "--end-of-options", branchName],
                 cancellationToken: backup is null ? cancellationToken : CancellationToken.None,
                 onOutput: onOutput).ConfigureAwait(false);
         }
