@@ -473,7 +473,7 @@ public sealed class SettingsDialog : DialogBase
 
         var folderTemplateRow = new FormRow(
             "Folder template",
-            "{branch} is replaced with the branch name. / becomes -.",
+            "{branch} is the branch name with / replaced by -. {repo} is the repository folder.",
             _worktreeTemplateBox,
             EditorWidth.Fill,
             "Folder for new worktrees. {repo} is the repository folder, {branch} is the branch name with \"/\" replaced by \"-\".");
