@@ -25,10 +25,13 @@ public sealed class HistoryIndex
         {
             foreach (var commit in commits)
             {
+                if (_shaLookup is not null)
+                {
+                    _shaLookup[commit.Sha] = _store.Count;
+                }
+
                 _store.Add(commit.Sha, commit.AuthorName, commit.AuthorDate.ToUnixTimeSeconds(), commit.Subject, commit.Parents);
             }
-
-            _shaLookup = null;
         }
     }
 

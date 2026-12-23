@@ -1767,7 +1767,7 @@
                                      SelectionMode="Multiple"
                                      SelectionChanged="OnHistorySelectionChanged"
                                      ItemTemplate="{StaticResource HistoryRowSingleTemplate}"
-                                     AutoScrollToSelectedItem="True"
+                                     AutoScrollToSelectedItem="False"
                                      DoubleTapped="OnHistoryListDoubleTapped"
                                      Background="Transparent"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">

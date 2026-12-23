@@ -127,7 +127,6 @@ public sealed partial class MainWindow
                 }, CancellationToken.None);
 
                 await tab.RefreshInfoAsync();
-                tab.CancelHistoryLoad();
                 App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
                 viewModel.StatusMessage = $"Worktree labels updated: {item.Name}";
             }
@@ -290,7 +289,6 @@ public sealed partial class MainWindow
                 try
                 {
                     await remaining.RefreshInfoAsync(CancellationToken.None);
-                    remaining.CancelHistoryLoad();
                     App.FireAndForget(remaining.LoadHistoryAsync(), "Load history");
                 }
                 catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
@@ -541,7 +539,6 @@ public sealed partial class MainWindow
             {
                 await viewModel.OpenWorktreeTabAsync(worktreePath);
                 await tab.RefreshInfoAsync();
-                tab.CancelHistoryLoad();
                 App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
             },
             Optional: true));
