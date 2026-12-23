@@ -61,4 +61,16 @@ public sealed class DisabledActionRulesTests
         Assert.Contains("merge/rebase", DisabledActionRules.RewriteBlockedReason(true));
         Assert.Null(DisabledActionRules.RewriteBlockedReason(false));
     }
+
+    [Theory]
+    [InlineData(false, false, "text", null, "No files are staged. Stage a file first.")]
+    [InlineData(true, false, "  ", null, "Write a commit message first.")]
+    [InlineData(false, true, "", null, "Write a commit message first.")]
+    [InlineData(true, false, "text", "rule", "rule")]
+    [InlineData(true, false, "text", null, null)]
+    [InlineData(false, true, "text", null, null)]
+    public void Commit_SaysWhyItIsBlocked(bool hasStaged, bool amend, string message, string? rule, string? expected)
+    {
+        Assert.Equal(expected, DisabledActionRules.CommitBlockedReason(hasStaged, amend, message, rule));
+    }
 }

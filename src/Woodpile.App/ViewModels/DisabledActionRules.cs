@@ -22,6 +22,11 @@ public static class DisabledActionRules
         : singleFile ? "This file is staged. Unstage it before you discard."
         : "Some files are staged. Unstage them before you discard.";
 
+    public static string? CommitBlockedReason(bool hasStagedFiles, bool amend, string message, string? messageRuleReason) =>
+        !hasStagedFiles && !amend ? "No files are staged. Stage a file first."
+        : string.IsNullOrWhiteSpace(message) ? "Write a commit message first."
+        : messageRuleReason;
+
     public static string? PartialChangeBlockedReason(bool hasDecodingErrors) =>
         hasDecodingErrors ? "This file is not UTF-8. Stage or discard the whole file." : null;
 

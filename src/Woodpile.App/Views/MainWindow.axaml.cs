@@ -106,6 +106,7 @@ public sealed partial class MainWindow : Window
         DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
 
         BranchTipHint.Text = Shortcuts.Format("Switch branch or create a new one. Shortcut: Ctrl+Shift+B");
+        CommitTipHint.Text = Shortcuts.Format("Create the commit from the staged changes. Shortcut: Ctrl+Enter in the message box");
         ToolTip.SetTip(StageAllButton, "Stage all unstaged changes. Shortcut: Ctrl+Shift+S");
         ToolTip.SetTip(SidebarPinButton, "Toggle sidebar pin. Shortcut: Ctrl+B");
         if (Shortcuts.IsMacOS)
