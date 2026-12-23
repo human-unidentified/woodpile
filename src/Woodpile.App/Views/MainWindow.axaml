@@ -178,6 +178,79 @@
         </DataTemplate>
     </Window.Resources>
 
+    <!-- Rows of a changed-files list. -->
+    <Window.DataTemplates>
+        <DataTemplate x:DataType="vm:FileFolderRow">
+            <Grid Classes="fileTreeRow"
+                  ColumnDefinitions="16,16,*,Auto"
+                  Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}">
+                <Button Classes="flat chevron"
+                        Focusable="False"
+                        Click="OnCommitFolderChevronClick"
+                        ToolTip.Tip="{Binding ToggleText}"
+                        AutomationProperties.Name="{Binding ToggleName}">
+                    <Panel>
+                        <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
+                                             Size="10"
+                                             Foreground="{DynamicResource WpMutedBrush}"
+                                             IsVisible="{Binding IsExpanded}" />
+                        <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
+                                             Size="10"
+                                             Foreground="{DynamicResource WpMutedBrush}"
+                                             IsVisible="{Binding !IsExpanded}" />
+                    </Panel>
+                </Button>
+                <controls:StrokeIcon Grid.Column="1"
+                                     Data="{StaticResource IconFolder}"
+                                     Size="12"
+                                     Foreground="{DynamicResource WpMutedBrush}"
+                                     HorizontalAlignment="Left"
+                                     VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2"
+                           Text="{Binding Label}"
+                           Classes="caption"
+                           VerticalAlignment="Center"
+                           TextTrimming="PrefixCharacterEllipsis"
+                           ToolTip.Tip="{Binding FolderKey}" />
+                <TextBlock Grid.Column="3"
+                           Text="{Binding FileCount}"
+                           Classes="meta muted count"
+                           VerticalAlignment="Center"
+                           ToolTip.Tip="{Binding CountText}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:IFileRow">
+            <Grid Classes="fileRow"
+                  Classes.fileTreeRow="{Binding IsInTree}"
+                  ColumnDefinitions="Auto,16,*"
+                  Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}"
+                  ToolTip.Tip="{Binding Tooltip}">
+                <!-- The place of the chevron of a folder row. -->
+                <Panel Classes="chevronSpace" IsVisible="{Binding IsInTree}" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding StatusText}"
+                           Classes="mono strong"
+                           Classes.statusA="{Binding IsAdded}"
+                           Classes.statusM="{Binding IsModified}"
+                           Classes.statusD="{Binding IsDeleted}"
+                           Classes.statusR="{Binding IsRenamed}"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2"
+                           Text="{Binding Text}"
+                           Classes="caption"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           IsVisible="{Binding IsInTree}" />
+                <TextBlock Grid.Column="2"
+                           Text="{Binding Text}"
+                           Classes="caption"
+                           VerticalAlignment="Center"
+                           TextTrimming="PrefixCharacterEllipsis"
+                           IsVisible="{Binding !IsInTree}" />
+            </Grid>
+        </DataTemplate>
+    </Window.DataTemplates>
+
     <Grid x:Name="RootGrid" Background="{DynamicResource WpBgBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -1869,42 +1942,34 @@
                                                 </DockPanel>
                                             </Grid>
                                         </Border>
-                                        <TextBlock Grid.Row="1"
-                                                   Text="Files"
-                                                   Classes="sh"
-                                                   Margin="12,8,12,4" />
+                                        <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="Files"
+                                                       Classes="sh"
+                                                       VerticalAlignment="Center"
+                                                       Margin="12,8,12,4" />
+                                            <Border Grid.Column="1"
+                                                    Classes="listHeaderButton"
+                                                    VerticalAlignment="Center">
+                                                <ToggleButton Classes="icon"
+                                                              IsChecked="{Binding FilesAsTree, Mode=TwoWay}"
+                                                              ToolTip.Tip="{Binding FilesAsTreeToggleTip}"
+                                                              AutomationProperties.Name="Show changed files as folders">
+                                                    <controls:StrokeIcon Data="{StaticResource IconTreeView}" Size="16" />
+                                                </ToggleButton>
+                                            </Border>
+                                        </Grid>
                                         <ListBox x:Name="CommitFilesList"
                                                  Padding="{DynamicResource WpScrollBarGutter}"
                                                  Grid.Row="2"
                                                  Classes="flat"
-                                                 ItemsSource="{Binding ActiveTab.CommitFiles}"
+                                                 ItemsSource="{Binding ActiveTab.CommitFileRows}"
                                                  IsHitTestVisible="{Binding !ActiveTab.IsCommitFilesStale}"
-                                                 SelectedItem="{Binding ActiveTab.SelectedCommitFile, Mode=TwoWay}"
+                                                 AutoScrollToSelectedItem="False"
                                                  SelectionMode="Multiple"
                                                  SelectionChanged="OnCommitFilesSelectionChanged"
                                                  ContextRequested="OnCommitFileContextRequested"
                                                  DoubleTapped="OnFileRowDoubleTapped"
-                                                 Background="Transparent">
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:CommitFileItem">
-                                                    <Grid ColumnDefinitions="16,*"
-                                                          ToolTip.Tip="Double-click to open in editor">
-                                                        <TextBlock Text="{Binding StatusText}"
-                                                                   Classes="mono strong"
-                                                                   Classes.statusA="{Binding IsAdded}"
-                                                                   Classes.statusM="{Binding IsModified}"
-                                                                   Classes.statusD="{Binding IsDeleted}"
-                                                                   Classes.statusR="{Binding IsRenamed}"
-                                                                   VerticalAlignment="Center" />
-                                                        <TextBlock Grid.Column="1"
-                                                                   Text="{Binding DisplayPath}"
-                                                                   Classes="caption"
-                                                                   VerticalAlignment="Center"
-                                                                   TextTrimming="CharacterEllipsis" />
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
+                                                 Background="Transparent" />
                                     </Grid>
                                 </Border>
                                 <GridSplitter Focusable="False" x:Name="FilesDiffSplitter"

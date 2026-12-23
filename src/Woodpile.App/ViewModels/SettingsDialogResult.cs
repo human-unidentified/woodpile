@@ -33,4 +33,6 @@ public sealed record SettingsDialogResult(
     public ExternalToolChoice MergeTool { get; init; } = ExternalToolChoice.None;
 
     public bool BranchesAsTree { get; init; } = true;
+
+    public bool FilesAsTree { get; init; } = true;
 }

@@ -22,6 +22,8 @@ public sealed class SettingsDialog : DialogBase
     private const string AutoFetchErrorText = "Fetch automatically must be a whole number from 0 to 1440.";
     private const string ThresholdErrorText = "Active threshold must be a whole number from 1 to 1440.";
     private const string SystemAccent = "System";
+    private const string FilesAsTreeHint =
+        "Shows changed files in folders in commit details and commit comparison. Changes is always a flat list.";
     private static readonly string[] Pages = ["General", "External tools", "Appearance", "Repository", "Worktrees"];
     private static readonly string[] ThemeLabels = ["System", "Light", "Dark"];
     private static readonly string[] LayoutLabels = ["Bottom", "Right", "Off"];
@@ -49,6 +51,7 @@ public sealed class SettingsDialog : DialogBase
     private readonly ExternalToolEditor _mergeToolEditor;
     private readonly CheckBox _commitGuideCheck;
     private readonly CheckBox _branchesAsTreeBox;
+    private readonly CheckBox _filesAsTreeBox;
     private readonly NumericUpDown _commitGuideNumber;
     private int _autoFetchMinutes;
     private int _worktreeThresholdMinutes;
@@ -254,6 +257,11 @@ public sealed class SettingsDialog : DialogBase
             Content = string.Empty,
             IsChecked = initial.BranchesAsTree,
         }, "Local branches as folders. Remote branches are always shown as folders.");
+        _filesAsTreeBox = WithHint(new CheckBox
+        {
+            Content = string.Empty,
+            IsChecked = initial.FilesAsTree,
+        }, FilesAsTreeHint);
         _commitGuideCheck = WithHint(new CheckBox
         {
             Content = string.Empty,
@@ -395,12 +403,18 @@ public sealed class SettingsDialog : DialogBase
             _branchesAsTreeBox,
             EditorWidth.Auto,
             "Local branches as folders. Remote branches are always shown as folders.");
+        var filesAsTreeRow = new FormRow(
+            "Show changed files as tree",
+            "Files as folders in commit details and commit comparison.",
+            _filesAsTreeBox,
+            EditorWidth.Auto,
+            FilesAsTreeHint);
         _pageContent["Appearance"] = new FormPage(
             Card(themeRow, accentRow),
             Card(uiFontSettingRow, diffFontSettingRow),
             Card(commitGuideRow),
             Card(layoutRow, sidebarRow),
-            Card(branchesAsTreeRow));
+            Card(branchesAsTreeRow, filesAsTreeRow));
 
         if (hasRepository)
         {
@@ -646,6 +660,7 @@ public sealed class SettingsDialog : DialogBase
         foreach (var check in new[]
                  {
                      _ignoreDirtySubmodulesBox, _worktreeInitSubmodulesBox, _worktreeOpenVsCodeBox, _branchesAsTreeBox,
+                     _filesAsTreeBox,
                  })
         {
             check.IsCheckedChanged += (_, _) => NotifyChanged();
@@ -1404,6 +1419,7 @@ public sealed class SettingsDialog : DialogBase
             Page = _selectedPage,
             ShowCommitGuide = _commitGuideCheck.IsChecked == true,
             BranchesAsTree = _branchesAsTreeBox.IsChecked == true,
+            FilesAsTree = _filesAsTreeBox.IsChecked == true,
             CommitGuideColumn = (int)(_commitGuideNumber.Value ?? 72),
             DiffTool = _diffToolEditor.Choice,
             MergeTool = _mergeToolEditor.Choice,

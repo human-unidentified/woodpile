@@ -887,6 +887,25 @@
     <Style Selector="Grid.compact StackPanel.commit">
         <Setter Property="Spacing" Value="{DynamicResource Space4}" />
     </Style>
+    <!-- Rows of a changed-files tree. The height is the click target of the chevron. -->
+    <Style Selector="Grid.fileTreeRow">
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Grid.fileRow">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Panel.chevronSpace">
+        <Setter Property="Width" Value="16" />
+    </Style>
+    <!-- A button at the right of a list title. It does not touch the line above, and it clears the scroll bar. -->
+    <Style Selector="Border.listHeaderButton">
+        <Setter Property="Padding" Value="0,2,12,0" />
+    </Style>
+    <Style Selector="TextBlock.count">
+        <Setter Property="Margin" Value="8,0,0,0" />
+    </Style>
+
     <!-- A sidebar tree row. The padding equals the border and padding of Button.it.treeRow, so names line up. -->
     <Style Selector="Border.treeRow">
         <Setter Property="Background" Value="Transparent" />

@@ -30,6 +30,11 @@ public static class DisabledActionRules
     public static string? PartialChangeBlockedReason(bool hasDecodingErrors) =>
         hasDecodingErrors ? "This file is not UTF-8. Stage or discard the whole file." : null;
 
+    public const int MaxFilesToOpen = 10;
+
+    public static string? OpenFilesBlockedReason(int fileCount) =>
+        fileCount > MaxFilesToOpen ? $"Open {MaxFilesToOpen} files or fewer at once." : null;
+
     public static string? ExpandAllBlockedReason(bool allExpanded) =>
         allExpanded ? "This folder and all folders inside it are already open." : null;
 

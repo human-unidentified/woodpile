@@ -289,7 +289,10 @@ public partial class MainWindowViewModel : ViewModelBase
     public string BranchesAsTreeToggleTip => BranchTreeToggle.Tooltip(BranchesAsTree);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilesAsTreeToggleTip))]
     private bool _filesAsTree = true;
+
+    public string FilesAsTreeToggleTip => FileTreeToggle.Tooltip(FilesAsTree);
 
     partial void OnBranchesAsTreeChanged(bool value)
     {
@@ -846,6 +849,7 @@ public partial class MainWindowViewModel : ViewModelBase
             DiffTool = DiffTool,
             MergeTool = MergeTool,
             BranchesAsTree = BranchesAsTree,
+            FilesAsTree = FilesAsTree,
         };
     }
 
@@ -876,6 +880,7 @@ public partial class MainWindowViewModel : ViewModelBase
         WorktreeOpenInVsCode = result.WorktreeOpenInVsCode;
         ShowCommitGuide = result.ShowCommitGuide;
         BranchesAsTree = result.BranchesAsTree;
+        FilesAsTree = result.FilesAsTree;
         CommitGuideColumn = Settings.CommitSettings.NormalizeGuideColumn(result.CommitGuideColumn);
         DiffTool = result.DiffTool;
         MergeTool = result.MergeTool;
