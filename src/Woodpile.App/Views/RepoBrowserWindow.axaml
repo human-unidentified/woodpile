@@ -59,7 +59,7 @@
                      SelectionMode="Single"
                      IsEnabled="{Binding IsAvailable}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     Tapped="OnTreeTapped">
+                     DoubleTapped="OnTreeDoubleTapped">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
                         <VirtualizingStackPanel />
@@ -67,21 +67,29 @@
                 </ListBox.ItemsPanel>
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:RepoTreeRow">
-                        <Grid ColumnDefinitions="14,16,*,Auto"
+                        <Grid ColumnDefinitions="16,16,*,Auto"
                               ColumnSpacing="{StaticResource Space4}"
                               MinHeight="28"
+                              Background="Transparent"
                               Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}"
                               ToolTip.Tip="{Binding ToolTipText}">
-                            <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
-                                                 Size="12"
-                                                 Foreground="{DynamicResource WpMutedBrush}"
-                                                 IsVisible="{Binding ShowCollapsedChevron}"
-                                                 VerticalAlignment="Center" />
-                            <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
-                                                 Size="12"
-                                                 Foreground="{DynamicResource WpMutedBrush}"
-                                                 IsVisible="{Binding ShowExpandedChevron}"
-                                                 VerticalAlignment="Center" />
+                            <Button Classes="flat chevron"
+                                    Focusable="False"
+                                    Click="OnChevronClick"
+                                    IsVisible="{Binding IsFolder}"
+                                    ToolTip.Tip="{Binding ToggleText}"
+                                    AutomationProperties.Name="{Binding ToggleName}">
+                                <Panel>
+                                    <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
+                                                         Size="12"
+                                                         Foreground="{DynamicResource WpMutedBrush}"
+                                                         IsVisible="{Binding ShowCollapsedChevron}" />
+                                    <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
+                                                         Size="12"
+                                                         Foreground="{DynamicResource WpMutedBrush}"
+                                                         IsVisible="{Binding ShowExpandedChevron}" />
+                                </Panel>
+                            </Button>
                             <controls:StrokeIcon Grid.Column="1"
                                                  Data="{StaticResource IconFolder}"
                                                  Size="14"
