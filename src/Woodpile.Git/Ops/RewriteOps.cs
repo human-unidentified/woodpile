@@ -957,17 +957,17 @@ public sealed class RewriteOps
             return new RewriteEligibility(false, "Merge commits cannot be rewritten.", isRoot);
         }
 
-        var remote = await _runner.RunAsync(
-            repoPath,
-            ["for-each-ref", "--count=1", "--contains", sha, "refs/remotes"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (remote.ExitCode != 0)
+        bool published;
+        try
+        {
+            published = await new PublishedCheck(_runner).IsPublishedAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
+        }
+        catch (GitException)
         {
             return new RewriteEligibility(false, "Cannot check if the commit is already published.", isRoot);
         }
 
-        if (remote.StandardOutput.Trim().Length > 0)
+        if (published)
         {
             return new RewriteEligibility(false, "Commit is already published to a remote.", isRoot);
         }

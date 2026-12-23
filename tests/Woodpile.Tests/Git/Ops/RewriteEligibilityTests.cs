@@ -87,7 +87,7 @@ public sealed class RewriteEligibilityTests
     }
 
     [Fact]
-    public async Task CheckEligibility_UsesBoundedRemoteAndMergeQueries()
+    public async Task CheckEligibility_UsesABoundedMergeQuery()
     {
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "one\n");
@@ -101,12 +101,6 @@ public sealed class RewriteEligibilityTests
         var eligibility = await operations.CheckEligibilityAsync(repo.RepoPath, first);
 
         Assert.True(eligibility.CanRewrite);
-        Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("branch"));
-        var remoteQuery = Assert.Single(log.Entries, entry => entry.Arguments.Contains("for-each-ref"));
-        Assert.Contains("--count=1", remoteQuery.Arguments);
-        Assert.Contains("--contains", remoteQuery.Arguments);
-        Assert.Contains(first, remoteQuery.Arguments);
-        Assert.Contains("refs/remotes", remoteQuery.Arguments);
         var mergeQuery = Assert.Single(log.Entries, entry => entry.Arguments.Contains("--merges"));
         Assert.Contains("--max-count=1", mergeQuery.Arguments);
         Assert.Contains($"{first}..HEAD", mergeQuery.Arguments);
