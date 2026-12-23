@@ -78,6 +78,17 @@ public sealed record DiscardQuestion(
             listedItems);
     }
 
+    public static string AllDetail(string changesSummary, int newFileCount, string trashName)
+    {
+        var trashNote = newFileCount switch
+        {
+            0 => string.Empty,
+            1 => $" 1 new file is moved to the {trashName}.",
+            _ => $" {newFileCount} new files are moved to the {trashName}.",
+        };
+        return $"{changesSummary}. Untracked files are kept.{trashNote} This cannot be undone.";
+    }
+
     // A new folder counts as one folder, not as its files. A folder with a nested repository stays, so only
     // its files move.
     private static string TrashNote(DiscardSelection selection, string trashName)

@@ -230,6 +230,258 @@ public sealed class DiscardSafetyTests
         Assert.Equal(["a.cs"], files);
     }
 
+    [Fact]
+    public async Task DiscardAll_NewFiles_GoToTheBinWithTheirContentAndUntrackedFilesStay()
+    {
+        using var repo = NewRepo("moved.txt", "renamed.txt", "changed.txt");
+        repo.WriteFile("added.txt", "staged");
+        repo.Run("add", "added.txt");
+        repo.WriteFile("added.txt", "edited after add");
+        repo.WriteFile("sub/intent.txt", "intent");
+        repo.Run("add", "-N", "sub/intent.txt");
+        repo.Run("mv", "renamed.txt", "renamed2.txt");
+        repo.WriteFile("renamed2.txt", "original and more");
+        File.Move(Full(repo, "moved.txt"), Full(repo, "moved2.txt"));
+        repo.Run("add", "-N", "moved2.txt");
+        repo.WriteFile("changed.txt", "changed");
+        repo.WriteFile("untracked.txt", "keep me");
+        var shell = new Bin();
+
+        var newFiles = await DiscardAllAsync(repo, shell);
+
+        Assert.Equal(["added.txt", "moved2.txt", "renamed2.txt", "sub/intent.txt"], newFiles.Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["added.txt=edited after add", "moved2.txt=original", "renamed2.txt=original and more", "sub/intent.txt=intent"],
+            shell.Deleted.Order(StringComparer.Ordinal));
+        Assert.Equal("?? untracked.txt", Status(repo));
+        Assert.Equal("original", Read(repo, "moved.txt"));
+        Assert.Equal("original", Read(repo, "renamed.txt"));
+        Assert.Equal("original", Read(repo, "changed.txt"));
+        Assert.False(Directory.Exists(Full(repo, "sub")));
+    }
+
+    [Theory]
+    [InlineData("d/a/untracked.txt")]
+    [InlineData("d/a/deeper/skip.log")]
+    public async Task DiscardAll_FolderWhereAFileWas_WithAFileThatGitDoesNotHave_RefusesAndChangesNothing(string inTheWay)
+    {
+        using var repo = NewRepo("d/a");
+        repo.WriteFile(".git/info/exclude", "*.log");
+        File.Delete(Full(repo, "d/a"));
+        repo.WriteFile("d/a/staged.txt", "staged work");
+        repo.Run("add", "-A", "d");
+        repo.WriteFile(inTheWay, "only here");
+        var before = Status(repo);
+        var shell = new Bin();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => DiscardAllAsync(repo, shell));
+
+        Assert.Contains($"'{inTheWay}'", error.Message);
+        Assert.Equal("only here", Read(repo, inTheWay));
+        Assert.Equal("staged work", Read(repo, "d/a/staged.txt"));
+        Assert.Equal(before, Status(repo));
+        Assert.Empty(shell.Deleted);
+    }
+
+    [Fact]
+    public async Task DiscardAll_UntrackedFileAtAStagedDeletion_RefusesAndKeepsIt()
+    {
+        using var repo = NewRepo("kept.txt");
+        repo.Run("rm", "--quiet", "--cached", "kept.txt");
+        repo.WriteFile("kept.txt", "only on disk");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => DiscardAllAsync(repo, new Bin()));
+
+        Assert.Contains("'kept.txt'", error.Message);
+        Assert.Equal("only on disk", Read(repo, "kept.txt"));
+    }
+
+    [Fact]
+    public async Task DiscardAll_WhenTheBinFails_DoesNotRestore()
+    {
+        using var repo = NewRepo("changed.txt");
+        repo.WriteFile("changed.txt", "changed");
+        repo.WriteFile("added.txt", "new");
+        repo.Run("add", "added.txt");
+        var before = Status(repo);
+
+        await Assert.ThrowsAsync<IOException>(() => DiscardAllAsync(repo, new Bin { Fails = true }));
+
+        Assert.Equal("changed", Read(repo, "changed.txt"));
+        Assert.Equal(before, Status(repo));
+    }
+
+    [Fact]
+    public async Task DiscardAll_ConflictThatGitRefuses_PutsNothingInTheBin()
+    {
+        using var repo = NewRepo("f.txt");
+        repo.Run("checkout", "--quiet", "-b", "side");
+        repo.WriteFile("f.txt", "side");
+        repo.Commit("side");
+        repo.Checkout("main");
+        repo.Run("rm", "--quiet", "f.txt");
+        repo.Commit("remove");
+        await repo.Runner.RunAsync(repo.RepoPath, ["merge", "side"], new() { ThrowOnError = false });
+        repo.WriteFile("added.txt", "new");
+        repo.Run("add", "added.txt");
+        var shell = new Bin();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => DiscardAllAsync(repo, shell));
+
+        Assert.Contains("'f.txt'", error.Message);
+        Assert.Empty(shell.Deleted);
+        Assert.Equal("new", Read(repo, "added.txt"));
+    }
+
+    [Fact]
+    public async Task DiscardAll_DuringAMerge_MovesTheNewFilesOfTheMergeToTheBin()
+    {
+        using var repo = NewRepo("c.txt");
+        repo.Run("checkout", "--quiet", "-b", "side");
+        repo.WriteFile("c.txt", "side");
+        repo.WriteFile("sidenew.txt", "from the merge");
+        repo.Commit("side");
+        repo.Checkout("main");
+        repo.WriteFile("c.txt", "main");
+        repo.Commit("main");
+        await repo.Runner.RunAsync(repo.RepoPath, ["merge", "side"], new() { ThrowOnError = false });
+        var shell = new Bin();
+
+        await DiscardAllAsync(repo, shell);
+
+        Assert.Equal(["sidenew.txt=from the merge"], shell.Deleted);
+        Assert.Equal("main", Read(repo, "c.txt"));
+        Assert.Equal(string.Empty, Status(repo));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DiscardAll_WhenTheRestoreCannotWork_PutsNothingInTheBin(bool hasCommit)
+    {
+        using var repo = new TempRepo();
+        if (hasCommit)
+        {
+            repo.WriteFile("base.txt", "base");
+            repo.Commit("initial");
+        }
+
+        repo.WriteFile("added.txt", "new");
+        repo.Run("add", "added.txt");
+        repo.WriteFile("added.txt", "new and more");
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var shell = new Bin();
+        var ops = new DiscardOps(session, shell);
+        var newFiles = await ops.ReadNewFilesAsync(["added.txt"]);
+        if (hasCommit)
+        {
+            // Another git process holds the index.
+            repo.WriteFile(".git/index.lock", string.Empty);
+        }
+
+        await Assert.ThrowsAnyAsync<Exception>(() => ops.DiscardAllAsync(["added.txt"], newFiles));
+
+        Assert.Empty(shell.Deleted);
+        Assert.Equal("new and more", Read(repo, "added.txt"));
+    }
+
+    [Fact]
+    public async Task DiscardAll_Submodules_DoesNotTouchTheirFolders()
+    {
+        using var library = NewRepo("lib.txt");
+        using var repo = NewRepo("root.txt");
+        repo.Run("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", library.RepoPath, "old");
+        repo.Commit("add old");
+        repo.Run("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", library.RepoPath, "added");
+        repo.Run("rm", "--quiet", "--cached", "old");
+        var shell = new Bin();
+
+        await DiscardAllAsync(repo, shell);
+
+        Assert.Empty(shell.Deleted);
+        Assert.Equal("original", Read(repo, "old/lib.txt"));
+        Assert.Equal("original", Read(repo, "added/lib.txt"));
+        Assert.Equal("?? added/", Status(repo));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DiscardAll_CaseOnlyRename_EndsWithTheHeadContentAndKeepsTheEditInTheBin(bool edited)
+    {
+        using var repo = NewRepo("a.txt");
+        repo.Run("mv", "a.txt", "A.txt");
+        if (edited)
+        {
+            repo.WriteFile("A.txt", "edited");
+        }
+
+        var shell = new Bin();
+
+        await DiscardAllAsync(repo, shell);
+
+        Assert.Equal([edited ? "A.txt=edited" : "A.txt=original"], shell.Deleted);
+        Assert.Equal(["a.txt"], Directory.GetFiles(repo.RepoPath).Select(Path.GetFileName));
+        Assert.Equal("original", Read(repo, "a.txt"));
+        Assert.Equal(string.Empty, Status(repo));
+    }
+
+    [Fact]
+    public async Task Discard_CaseOnlyRenameWithAnEdit_EndsWithTheStagedContent()
+    {
+        using var repo = NewRepo("a.txt");
+        repo.Run("mv", "a.txt", "A.txt");
+        repo.WriteFile("A.txt", "edited");
+
+        await DiscardAsync(repo, new Bin(), _ => true);
+
+        Assert.Equal("original", Read(repo, "A.txt"));
+        Assert.Equal("R  a.txt -> A.txt", Status(repo));
+    }
+
+    [Fact]
+    public async Task Unstage_CaseOnlyRename_KeepsTheEditOnDisk()
+    {
+        using var repo = NewRepo("a.txt");
+        repo.Run("mv", "a.txt", "A.txt");
+        repo.WriteFile("A.txt", "edited");
+        repo.Run("add", "A.txt");
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var items = (await session.ReadStatusAsync()).Changes
+            .Select(change => new FileChangeItem(change.Path, change.OldPath, Letter(change.Status), change.IsStaged));
+
+        await new IndexOps(repo.Runner).UnstageAsync(repo.RepoPath, DiscardTargets.ForUnstage(items));
+
+        Assert.Equal("edited", Read(repo, "A.txt"));
+        Assert.Equal(" M a.txt", Status(repo));
+    }
+
+    [Theory]
+    [InlineData(0, "")]
+    [InlineData(1, " 1 new file is moved to the Recycle Bin.")]
+    [InlineData(3, " 3 new files are moved to the Recycle Bin.")]
+    public void DiscardAllQuestion_NamesTheNewFilesOnlyWhenThereAreSome(int newFiles, string note) =>
+        Assert.Equal(
+            $"2 staged. Untracked files are kept.{note} This cannot be undone.",
+            DiscardQuestion.AllDetail("2 staged", newFiles, "Recycle Bin"));
+
+    private static async Task<IReadOnlyList<string>> DiscardAllAsync(TempRepo repo, Bin shell)
+    {
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var paths = DiscardTargets.ForAll((await session.ReadStatusAsync()).Changes
+            .Select(change => new FileChangeItem(change.Path, change.OldPath, Letter(change.Status), change.IsStaged)
+            {
+                MovedFrom = change.MovedFrom,
+            }));
+        var ops = new DiscardOps(session, shell);
+        var newFiles = await ops.ReadNewFilesAsync(paths);
+        await ops.DiscardAllAsync(paths, newFiles);
+        return newFiles;
+    }
+
+    private static string Status(TempRepo repo) =>
+        repo.Run("status", "--porcelain", "--untracked-files=all").StandardOutput.TrimEnd();
+
     private static TempRepo NewRepo(params string[] files)
     {
         var repo = new TempRepo();
@@ -274,6 +526,8 @@ public sealed class DiscardSafetyTests
         FileChangeStatus.Deleted => 'D',
         FileChangeStatus.Renamed => 'R',
         FileChangeStatus.Untracked => '?',
+        FileChangeStatus.Copied => 'C',
+        FileChangeStatus.Unmerged => 'U',
         _ => 'M',
     };
 
