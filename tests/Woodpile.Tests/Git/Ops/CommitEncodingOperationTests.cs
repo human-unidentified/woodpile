@@ -312,6 +312,65 @@ public sealed class CommitEncodingOperationTests
         }
     }
 
+    [Theory]
+    [InlineData("fixup")]
+    [InlineData("drop")]
+    public async Task HistoryEdit_Utf8DescendantWithOtherCommitEncoding_StaysUtf8(string action)
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("root.txt", "root");
+        repo.Commit("root");
+        repo.WriteFile("a.txt", "a");
+        repo.Commit("a");
+        var target = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        repo.WriteFile("b.txt", "b");
+        repo.Run("add", "-A");
+        CommitAsUtf8(repo, Message);
+        repo.Run("config", "i18n.commitEncoding", "windows-1251");
+        var operations = new RewriteOps(repo.Runner);
+
+        Assert.Null(await operations.ReadHistoryEditBlockAsync(repo.RepoPath, target, action));
+        if (action == "drop")
+        {
+            await operations.DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate());
+        }
+        else
+        {
+            await operations.FixupAsync(repo.RepoPath, target, AppExecutableLocator.Locate());
+        }
+
+        AssertUtf8(repo, Message + "\n");
+    }
+
+    [Fact]
+    public async Task Drop_BelowACommitWithACp1251Author_KeepsTheBytes()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("root.txt", "root");
+        repo.Commit("root");
+        repo.WriteFile("a.txt", "a");
+        repo.Commit("a");
+        var target = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        repo.WriteFile("b.txt", "b");
+        repo.Run("add", "-A");
+        var tree = repo.Run("write-tree").StandardOutput.Trim();
+        var path = Path.Combine(repo.RepoPath, ".git", "raw-commit");
+        File.WriteAllBytes(path,
+        [
+            .. Encoding.ASCII.GetBytes($"tree {tree}\nparent {target}\nauthor "),
+            .. Legacy[..2],
+            .. Encoding.ASCII.GetBytes(" <t@t> 1700000000 +0000\ncommitter t <t@t> 1700000000 +0000\n\nb\n"),
+        ]);
+        repo.Run("update-ref", "HEAD", repo.Run("hash-object", "-t", "commit", "-w", path).StandardOutput.Trim());
+        repo.Run("config", "i18n.commitEncoding", "windows-1251");
+
+        await new RewriteOps(repo.Runner).DropAsync(repo.RepoPath, target, AppExecutableLocator.Locate());
+
+        var bytes = ReadCommitBytes(repo);
+        Assert.True(bytes.AsSpan().IndexOf(Legacy.AsSpan(0, 2)) >= 0);
+        Assert.Contains("\nencoding windows-1251\n", Encoding.Latin1.GetString(bytes));
+    }
+
     // main and Branch change the same file when conflict is true. The repository then gets windows-1251.
     private static TempRepo CreateBranches(bool conflict, bool legacy = false)
     {

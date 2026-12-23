@@ -17,6 +17,7 @@
 
 ### Fixed
 - With `i18n.commitEncoding` set, merge, pull, cherry-pick, revert, rebase, `Continue` and `Skip` no longer make a commit message unreadable. When git cannot keep a message, Woodpile now refuses and says why. A merge commit after conflicts no longer has the `# Conflicts:` lines. A pull that creates commits can fetch first, to check the messages.
+- With `i18n.commitEncoding` set, `Fixup` and `Drop` are no longer off when no commit needs its original bytes.
 - `Restore` of a history backup is off while a merge, rebase, cherry-pick, revert or `git am` is not finished, with a tooltip that says why. Before, the reset left the repository in the middle of the operation.
 - Restoring a backup no longer overwrites an ignored file that the backup tracks, for example `.env`. The dialog lists these files, and Woodpile puts them into a stash first, also when `Stash local changes first` is off. Other ignored files stay where they are. When a stash cannot keep what is in the way, for example a folder with ignored files where the backup has a file, a junction or a nested repository, `Restore` is off and the dialog says what to move.
 - In a low window, the file lists in Changes stay visible and the Commit button stays inside the window, also during a merge. The message box gets shorter first. The left column scrolls only when this is not enough.

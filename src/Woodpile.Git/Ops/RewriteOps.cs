@@ -251,7 +251,7 @@ public sealed class RewriteOps
                     arguments.Add($"{sha}^");
                 }
 
-                if (action == "reword" && rewritten is { OwnEncoding: not null, LegacyCommit: null })
+                if (rewritten is { OwnEncoding: not null, LegacyCommit: null })
                 {
                     arguments.InsertRange(0, ["-c", "i18n.commitEncoding=UTF-8"]);
                 }
@@ -331,19 +331,23 @@ public sealed class RewriteOps
             ranges.Add(["-1", $"{sha}^"]);
         }
 
+        var ownEncoding = await new StoredMessageReader(_runner).ReadOwnEncodingAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        // A fixup and a drop run as UTF-8 when no commit needs its original bytes. The author counts too.
+        var runsAsUtf8 = action != "reword" && ownEncoding is not null;
+        var format = runsAsUtf8 ? CommitEncodingChoice.LogFormatWithAuthor : RewrittenMessages.LogFormat;
         using var log = new MemoryStream();
         foreach (var range in ranges)
         {
             await _runner.RunToStreamAsync(
                 repoPath,
-                ["log", "--no-show-signature", "--encoding=UTF-8", RewrittenMessages.LogFormat, .. range],
+                ["log", "--no-show-signature", "--encoding=UTF-8", format, .. range],
                 log,
                 new GitOptions { BackgroundRead = true },
                 cancellationToken).ConfigureAwait(false);
         }
 
-        var ownEncoding = await new StoredMessageReader(_runner).ReadOwnEncodingAsync(repoPath, cancellationToken).ConfigureAwait(false);
-        return RewrittenMessages.Read(log.ToArray(), ownEncoding);
+        var messages = RewrittenMessages.Read(log.ToArray(), ownEncoding);
+        return runsAsUtf8 && messages.LegacyCommit is null ? messages with { BlockedReason = null } : messages;
     }
 
     private static string? ReadAutostashConflictMessage(GitResult result)
