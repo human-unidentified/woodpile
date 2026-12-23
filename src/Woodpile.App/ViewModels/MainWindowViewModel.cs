@@ -35,7 +35,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private int _commandLogFlushQueued;
     private GitRunner? _gitRunner;
     private bool _suppressSave;
-    private bool _isRestoringTabs;
+    // True from the start: the window can close, and save, before the first tab opens.
+    private bool _isRestoringTabs = true;
     private readonly SettingsSaveGate _saveGate = new();
     private Settings? _loadedSettings;
     private Dictionary<string, Settings.RepositorySettings> _repositorySettings = new();
@@ -679,7 +680,6 @@ public partial class MainWindowViewModel : ViewModelBase
         LoadPreferences();
         var settings = _loadedSettings!;
         _suppressSave = true;
-        _isRestoringTabs = true;
         try
         {
             foreach (var path in settings.RecentRepositories)
@@ -733,10 +733,26 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         RemoveFailedRepositoryPath(tab.RepoPath);
+        KeepTabOpenedDuringRestore(tab);
         ActiveTab = tab;
         AddRecent(tab.RepoPath);
         UpdateState();
         SaveSettings();
+    }
+
+    private void KeepTabOpenedDuringRestore(RepoTabViewModel tab)
+    {
+        if (!_isRestoringTabs || _loadedSettings is not { } settings)
+        {
+            return;
+        }
+
+        settings.ActiveRepository = tab.RepoPath;
+        if (!settings.OpenRepositories.Any(path => PathsEqual(path, tab.RepoPath)))
+        {
+            // A new list: InitializeAsync still walks the old one.
+            settings.OpenRepositories = [.. settings.OpenRepositories, tab.RepoPath];
+        }
     }
 
     public Task RetryFailedRepositoryAsync(FailedRepositoryItem item) => OpenRepositoryAsync(item.Path);
@@ -761,6 +777,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         RemoveFailedRepositoryPath(tab.RepoPath);
+        KeepTabOpenedDuringRestore(tab);
         ActiveTab = tab;
         UpdateState();
         SaveSettings();
