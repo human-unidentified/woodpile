@@ -150,8 +150,7 @@ public sealed partial class MainWindow
         AddAction(items.All(item => item.IsStaged) ? "Unstage" : "Stage", () => ToggleStageFilesAsync(tab, items));
         var discardBlocked = DisabledActionRules.DiscardBlockedReason(
             items.Any(item => item.IsStaged), anyFileInConflict: items.Any(item => item.Status == 'U'));
-        // A nested repository stays where it is, so it does not count.
-        var touched = items.Count(item => !(item.Status == '?' && Path.Exists(Path.Combine(ToRepoFullPath(tab, item.Path), ".git"))));
+        var touched = DiscardTargets.CountTouched(items, path => Path.Exists(Path.Combine(ToRepoFullPath(tab, path), ".git")));
         var count = touched == 1 ? "1 file" : $"{touched} files";
         var discardHeader = items.All(item => item.IsNewOnDisk)
             ? $"Delete {count}\u2026"

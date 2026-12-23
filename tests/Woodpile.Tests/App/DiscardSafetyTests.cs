@@ -475,6 +475,23 @@ public sealed class DiscardSafetyTests
             ],
             ["added.txt"]));
 
+    [Fact]
+    public void CountTouched_LooksOnDiskOnlyForFolderRows()
+    {
+        var looked = new List<string>();
+
+        var count = DiscardTargets.CountTouched(
+            [new("a.txt", null, '?', false), new("folder/", null, '?', false), new("b.txt", null, 'M', false)],
+            path =>
+            {
+                looked.Add(path);
+                return true;
+            });
+
+        Assert.Equal(["folder/"], looked);
+        Assert.Equal(2, count);
+    }
+
     [Theory]
     [InlineData("100644", false)]
     [InlineData("100644", true)]

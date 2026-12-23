@@ -18,6 +18,16 @@ public sealed partial class MainWindow
     // Clicks and key presses in this window.
     private int _userInputCount;
 
+    // A modifier alone does nothing, so it does not count.
+    private void OnAnyKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl
+            or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin))
+        {
+            _userInputCount++;
+        }
+    }
+
     private ListBox ChangesList(bool isStaged) => isStaged ? StagedChangesList : UnstagedChangesList;
 
     private TreeList? ChangeTree(RepoTabViewModel tab, bool isStaged) =>
