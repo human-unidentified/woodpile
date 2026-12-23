@@ -240,7 +240,7 @@ public sealed partial class MainWindow
                     () =>
                     {
                         // The user went elsewhere: a jump back would send the next key to a file.
-                        if (inputAtKeyPress != _userInputCount
+                        if ((inputAtKeyPress != _userInputCount && GetFocusedControl() is not null)
                             || DataContext is not MainWindowViewModel viewModel
                             || !ReferenceEquals(viewModel.ActiveTab, tab))
                         {
