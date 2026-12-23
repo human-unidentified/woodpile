@@ -1,5 +1,17 @@
 namespace Woodpile.App.ViewModels;
 
+/// <param name="UntrackedFiles">The files that go to the Recycle Bin.</param>
+/// <param name="IntentToAdd">The files of <paramref name="UntrackedFiles"/> that also have an index entry ("git add -N").</param>
+/// <param name="Repositories">Nested repositories that the discard does not touch.</param>
+/// <param name="IsRepository">The only selected row is a nested repository, so the discard removes it.</param>
+public sealed record DiscardSelection(
+    IReadOnlyList<string> Tracked,
+    IReadOnlyList<string> UntrackedFiles,
+    IReadOnlyList<string> UntrackedFolders,
+    IReadOnlyList<string> IntentToAdd,
+    IReadOnlyList<string> Repositories,
+    bool IsRepository);
+
 public static class DiscardTargets
 {
     /// <summary>
@@ -7,32 +19,63 @@ public static class DiscardTargets
     /// later is not deleted.
     /// </summary>
     /// <param name="readFolder">The untracked files of an untracked folder.</param>
-    public static async Task<(IReadOnlyList<string> Tracked, IReadOnlyList<string> UntrackedFiles, IReadOnlyList<string> UntrackedFolders)> ForSelectionAsync(
+    /// <param name="fromFolder">A folder row gave the files.</param>
+    public static async Task<DiscardSelection> ForSelectionAsync(
         IReadOnlyList<FileChangeItem> items,
-        Func<string, Task<IReadOnlyList<string>>> readFolder)
+        Func<string, Task<IReadOnlyList<string>>> readFolder,
+        bool fromFolder = false)
     {
         var tracked = new List<string>();
         var files = new List<string>();
         var folders = new List<string>();
+        var intentToAdd = new List<string>();
+        var repositories = new List<string>();
+        var isRepository = false;
         foreach (var item in items)
         {
-            if (item.Status != '?')
+            if (!item.IsNewOnDisk)
             {
                 tracked.Add(item.Path);
             }
-            else if (item.Path.EndsWith('/') || item.Path.EndsWith('\\'))
+            else if (item.Status != '?')
             {
-                files.AddRange(await readFolder(item.Path));
-                folders.Add(item.Path);
+                files.Add(item.Path);
+                intentToAdd.Add(item.Path);
             }
-            else
+            else if (!IsFolder(item.Path))
             {
                 files.Add(item.Path);
             }
+            else
+            {
+                var entries = await readFolder(item.Path);
+                // git lists a nested repository as a folder, never its files.
+                if (items.Count == 1 && !fromFolder && entries is [var only] && only == item.Path)
+                {
+                    isRepository = true;
+                    files.Add(only);
+                }
+                else
+                {
+                    files.AddRange(entries.Where(entry => !IsFolder(entry)));
+                    repositories.AddRange(entries.Where(IsFolder));
+                }
+
+                folders.Add(item.Path);
+            }
         }
 
-        return (tracked, files, folders);
+        return new DiscardSelection(tracked, files, folders, intentToAdd, repositories, isRepository);
     }
+
+    /// <summary>The paths for an unstage. A rename has two, else the old path stays deleted in the index.</summary>
+    public static IReadOnlyList<string> ForUnstage(IEnumerable<FileChangeItem> items) =>
+        items
+            .SelectMany(item => item.Status == 'R' && item.OldPath is { } oldPath ? [item.Path, oldPath] : new[] { item.Path })
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+    private static bool IsFolder(string path) => path.EndsWith('/') || path.EndsWith('\\');
 
     /// <summary>The paths of all tracked changes. A rename has two.</summary>
     public static IReadOnlyList<string> ForAll(IEnumerable<FileChangeItem> changes) =>

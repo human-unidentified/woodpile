@@ -84,6 +84,7 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\TransientStatus.cs" Link="App\TransientStatus.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\FileChangeItem.cs" Link="App\FileChangeItem.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\DiscardTargets.cs" Link="App\DiscardTargets.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\DiscardQuestion.cs" Link="App\DiscardQuestion.cs" />
   </ItemGroup>
 
   <ItemGroup>
