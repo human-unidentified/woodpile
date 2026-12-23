@@ -36,18 +36,33 @@ public sealed class ChangeFolderActionsGitTests
         var before = await ReadAsync(session);
         var files = FilesOfFolder(trees, isStaged: true, "work dir");
 
-        await new IndexOps(repo.Runner).UnstageAsync(repo.RepoPath, files.Select(file => file.Path).ToList());
+        await new IndexOps(repo.Runner).UnstageAsync(repo.RepoPath, DiscardTargets.ForUnstage(files));
 
         var staged = (await ReadAsync(session)).Where(change => change.IsStaged).Select(change => change.Path);
-        // A staged rename has one row. Unstage uses its new path, as for one file, so the old path stays staged.
         Assert.Equal(
             before.Where(change => change.IsStaged && !change.Path.StartsWith("work dir/", StringComparison.Ordinal))
                 .Select(change => change.Path)
-                .Append("work dir/old name.txt")
                 .Order(StringComparer.Ordinal),
             staged.Order(StringComparer.Ordinal));
         Assert.Equal("changed", Read(repo, "work dir/изменён.txt"));
         Assert.Equal("new", Read(repo, "work dir/новый файл.txt"));
+    }
+
+    [Fact]
+    public async Task UnstageFolderOfRenamedFiles_LeavesTheIndexEqualToHead()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("lib/one.cs", "1");
+        repo.WriteFile("lib/two.cs", "2");
+        repo.Commit("initial");
+        repo.Run("mv", "lib", "core");
+        var (_, trees) = await OpenAsync(repo);
+        var files = FilesOfFolder(trees, isStaged: true, "core");
+
+        await new IndexOps(repo.Runner).UnstageAsync(repo.RepoPath, DiscardTargets.ForUnstage(files));
+
+        Assert.Empty(repo.Run("diff", "--cached", "--name-only", "HEAD").StandardOutput);
+        Assert.Equal("1", Read(repo, "core/one.cs"));
     }
 
     [Fact]
@@ -56,11 +71,11 @@ public sealed class ChangeFolderActionsGitTests
         using var repo = MixedRepo();
         var (session, trees) = await OpenAsync(repo);
         var files = FilesOfFolder(trees, isStaged: false, "work dir");
-        var (tracked, untracked, folders) = await DiscardTargets.ForSelectionAsync(files, folder => session.ReadUntrackedFilesAsync(folder));
+        var selection = await DiscardTargets.ForSelectionAsync(files, folder => session.ReadUntrackedFilesAsync(folder));
         // Appears while the dialog is open.
         repo.WriteFile("work dir/later.txt", "later");
 
-        await new DiscardOps(session, new DeletingShell()).DiscardAsync(tracked, untracked, folders);
+        await new DiscardOps(session, new DeletingShell()).DiscardAsync(selection.Tracked, selection.UntrackedFiles, selection.UntrackedFolders);
 
         Assert.Equal("original", Read(repo, "work dir/изменён.txt"));
         Assert.Equal("original", Read(repo, "work dir/deleted.txt"));

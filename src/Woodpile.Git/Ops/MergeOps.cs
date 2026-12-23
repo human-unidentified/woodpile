@@ -327,6 +327,23 @@ public sealed class MergeOps
         await _runner.RunAsync(repoPath, ["update-index", "--unresolve", "--", path], cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<string>> ReadFilesWithConflictMarkersAsync(
+        string repoPath,
+        IReadOnlyList<string> paths,
+        CancellationToken cancellationToken = default)
+    {
+        var files = new List<string>();
+        foreach (var path in paths)
+        {
+            if (await HasConflictMarkersAsync(repoPath, path, cancellationToken).ConfigureAwait(false))
+            {
+                files.Add(path);
+            }
+        }
+
+        return files;
+    }
+
     public async Task<bool> HasConflictMarkersAsync(string repoPath, string path, CancellationToken cancellationToken = default)
     {
         var fullPath = Path.Combine(repoPath, path);

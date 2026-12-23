@@ -82,18 +82,41 @@ public sealed partial class MainWindow
             return;
         }
 
-        var paths = items.Select(item => item.Path).ToList();
         if (items[0].IsStaged)
         {
+            var unstage = DiscardTargets.ForUnstage(items);
             var title = items.Count > 1 ? "Unstage files" : "Unstage file";
-            await RunQuietAsync(tab, title, token => tab.UnstageFilesAsync(paths, cancellationToken: token));
+            await RunQuietAsync(tab, title, token => tab.UnstageFilesAsync(unstage, cancellationToken: token));
         }
-        else
+        else if (await ConfirmStageConflictsAsync(tab, items))
         {
+            var paths = items.Select(item => item.Path).ToList();
             var title = items.Count > 1 ? "Stage files" : "Stage file";
             await RunQuietAsync(tab, title, token => tab.StageFilesAsync(paths, cancellationToken: token));
         }
     }
+
+    /// <summary>A stage marks a conflict as resolved. So it asks first when the markers are still in a file.</summary>
+    private async Task<bool> ConfirmStageConflictsAsync(RepoTabViewModel tab, IEnumerable<FileChangeItem> items)
+    {
+        var conflicted = items.Where(item => item.Status == 'U').Select(item => item.Path).ToList();
+        if (conflicted.Count == 0)
+        {
+            return true;
+        }
+
+        var files = await tab.ReadFilesWithConflictMarkersAsync(conflicted);
+        return files.Count == 0
+            || await ConfirmConflictMarkersAsync(
+                files.Count == 1
+                    ? $"\"{files[0]}\" still contains conflict markers. Stage it anyway?"
+                    : $"{files.Count} files still contain conflict markers. Stage them anyway?",
+                "Stage anyway",
+                files.Count == 1 ? null : files);
+    }
+
+    private Task<bool> ConfirmConflictMarkersAsync(string question, string confirmText, IReadOnlyList<string>? files = null) =>
+        new ConfirmDialog("Resolve conflict", question, null, confirmText, dangerous: true, files).ShowDialog<bool>(this);
 
     private async void OnCommitFilesKeyDown(object? sender, KeyEventArgs e)
     {
@@ -381,65 +404,24 @@ public sealed partial class MainWindow
             return;
         }
 
-        var (tracked, untrackedFiles, untrackedFolders) =
-            await DiscardTargets.ForSelectionAsync(items, folder => tab.Session.ReadUntrackedFilesAsync(folder));
-        var untrackedFileCount = untrackedFiles.Count;
-        var allUntracked = items.All(item => item.Status == '?');
-        var trashName = PlatformShell.TrashName;
-        string title;
-        string question;
-        string detailText;
-        string confirmText;
-        bool dangerous;
-        IReadOnlyList<string>? listedItems = null;
-        if (allUntracked)
+        var selection = await DiscardTargets.ForSelectionAsync(items, folder => tab.Session.ReadUntrackedFilesAsync(folder), fromFolder);
+        if (DiscardQuestion.For(items, selection, fromFolder, PlatformShell.TrashName) is not { } question)
         {
-            title = untrackedFileCount == 1 ? "Delete file" : "Delete files";
-            question = untrackedFileCount == 1
-                ? $"Delete '{items[0].Path}'?"
-                : $"Delete {untrackedFileCount} files?";
-            detailText = $"Files are moved to the {trashName}.";
-            confirmText = $"Move to {trashName}";
-            dangerous = fromFolder;
-            if (untrackedFileCount != 1)
-            {
-                listedItems = items.Select(item => item.Path).ToList();
-            }
-        }
-        else
-        {
-            title = "Discard changes";
-            var discardCount = items.Count(item => item.Status != '?');
-            var trashNote = untrackedFileCount > 0
-                ? (untrackedFileCount == 1
-                    ? $"1 untracked file is moved to the {trashName}."
-                    : $"{untrackedFileCount} untracked files are moved to the {trashName}.")
-                : string.Empty;
-            question = items.Count == 1 && untrackedFileCount == 0
-                ? $"Discard changes to '{items[0].Path}'?"
-                : $"Discard changes to {discardCount} changed {(discardCount == 1 ? "file" : "files")}?";
-            var lossNote = items.Count == 1 && untrackedFileCount == 0
-                ? "Your edits in this file will be lost. This cannot be undone."
-                : "Your edits in these files will be lost. This cannot be undone.";
-            detailText = trashNote.Length > 0 ? $"{lossNote} {trashNote}" : lossNote;
-            confirmText = "Discard";
-            dangerous = true;
-            if (discardCount > 1 || untrackedFileCount > 0)
-            {
-                listedItems = items.Select(item => item.Status == '?' ? $"{item.Path} (untracked)" : item.Path).ToList();
-            }
+            await new ErrorDialog("Discard", $"Nothing to discard. Not touched: {string.Join(", ", selection.Repositories)} (a git repository).")
+                .ShowDialog(this);
+            return;
         }
 
         var confirm = await new ConfirmDialog(
-            title,
-            question,
-            detailText,
-            confirmText,
-            dangerous,
-            listedItems).ShowDialog<bool>(this);
+            question.Title,
+            question.Question,
+            question.Detail,
+            question.ConfirmText,
+            question.Dangerous,
+            question.Items).ShowDialog<bool>(this);
         if (confirm)
         {
-            await RunQuietAsync(tab, "Discard", token => tab.DiscardChangesAsync(tracked, untrackedFiles, untrackedFolders, cancellationToken: token));
+            await RunQuietAsync(tab, "Discard", token => tab.DiscardChangesAsync(selection, cancellationToken: token));
         }
     }
 
@@ -601,7 +583,8 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (DataContext is MainWindowViewModel { CanRunCommands: true, ActiveTab: { } tab })
+            if (DataContext is MainWindowViewModel { CanRunCommands: true, ActiveTab: { } tab }
+                && await ConfirmStageConflictsAsync(tab, tab.UnstagedChanges))
             {
                 await RunQuietAsync(tab, "Stage all", token => tab.StageAllAsync(cancellationToken: token));
             }
