@@ -51,27 +51,25 @@ public sealed partial class MainWindow
             return;
         }
 
-        var file = FindContextItem(e.Source, tab.SelectedCommitFile);
-        if (file is null)
+        var row = FindContextItem(e.Source, tab.SelectedCommitRows.FirstOrDefault());
+        if (row is null)
         {
             return;
         }
 
         e.Handled = true;
-        var selected = tab.SelectedCommitFiles;
-        if (selected.Count == 0 || !selected.Contains(file))
+        if (!tab.SelectedCommitRows.Contains(row))
         {
-            SelectSingleCommitFile(tab, file);
-            selected = [file];
+            tab.SelectCommitRows([row]);
         }
 
-        if (selected.Count > 1)
+        if (tab.SelectedCommitRows is [CommitFileRow { File: var file }])
         {
-            ShowMultiCommitFileContextMenu(anchor, tab, selected, viewModel);
+            ShowFileContextMenu(anchor, tab, file.Path, viewModel, comparison: tab.IsComparingCommits, commitFile: file);
         }
         else
         {
-            ShowFileContextMenu(anchor, tab, file.Path, viewModel, comparison: tab.IsComparingCommits, commitFile: file);
+            ShowMultiCommitFileContextMenu(anchor, tab, tab.SelectedCommitFiles, row as FileFolderRow, viewModel);
         }
     }
 
@@ -106,13 +104,6 @@ public sealed partial class MainWindow
         {
             ShowFileContextMenu(anchor, tab, file.Path, viewModel, file);
         }
-    }
-
-    private void SelectSingleCommitFile(RepoTabViewModel tab, CommitFileItem file)
-    {
-        CommitFilesList.UnselectAll();
-        CommitFilesList.SelectedItem = file;
-        tab.SetSelectedCommitFiles([file]);
     }
 
     private void SelectSingleChangeItem(RepoTabViewModel tab, FileChangeItem file)
@@ -151,6 +142,7 @@ public sealed partial class MainWindow
         Control anchor,
         RepoTabViewModel tab,
         IReadOnlyList<CommitFileItem> files,
+        FileFolderRow? folder,
         MainWindowViewModel viewModel)
     {
         var flyout = new MenuFlyout();
@@ -163,6 +155,7 @@ public sealed partial class MainWindow
 
         flyout.Items.Add(new MenuItem { Header = "File history", IsEnabled = false });
         var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
+        var openBlocked = DisabledActionRules.OpenFilesBlockedReason(files.Count);
         AddAction(
             openEditorLabel,
             () => RunShellActionAsync(openEditorLabel, () =>
@@ -172,10 +165,16 @@ public sealed partial class MainWindow
                     _platformShell.OpenInEditor(viewModel.EditorCommand, ToRepoFullPath(tab, file.Path));
                 }
             }),
-            files.Count <= 10);
+            openBlocked is null);
+        SetDisabledHint(flyout, openBlocked);
         AddAction(
             "Copy paths",
             () => CopyTextAsync(string.Join(Environment.NewLine, files.Select(file => file.Path))));
+        if (folder is not null)
+        {
+            ShowCommitFolderItems(flyout, tab, folder);
+        }
+
         flyout.ShowAt(anchor, showAtPointer: true);
     }
 
@@ -216,10 +215,21 @@ public sealed partial class MainWindow
         }
 
         var row = source.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        if (row?.DataContext is FileFolderRow folder)
+        {
+            // Two fast clicks on the chevron are two toggles. They must not add a third one here.
+            if (source.FindAncestorOfType<Button>(includeSelf: true) is null && !tab.IsCommitFilesStale)
+            {
+                ToggleCommitFolder(tab, folder, !folder.IsExpanded);
+            }
+
+            return;
+        }
+
         var (path, isDeleted) = row?.DataContext switch
         {
             FileChangeItem change => (change.Path, change.IsDeleted),
-            CommitFileItem file => (file.Path, file.IsDeleted),
+            CommitFileRow { File: var file } => (file.Path, file.IsDeleted),
             _ => (null, false),
         };
         if (path is null || isDeleted || path.EndsWith('/') || path.EndsWith('\\'))

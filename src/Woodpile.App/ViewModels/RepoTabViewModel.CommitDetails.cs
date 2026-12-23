@@ -32,21 +32,6 @@ public partial class RepoTabViewModel
     private bool _isDiffStale;
     private CancellationTokenSource? _staleDetailsCancellation;
 
-    private IReadOnlyList<CommitFileItem> _selectedCommitFiles = [];
-    public IReadOnlyList<CommitFileItem> SelectedCommitFiles => _selectedCommitFiles;
-
-    public void SetSelectedCommitFiles(IReadOnlyList<CommitFileItem> files)
-    {
-        if (IsCommitFilesStale
-            || (files.Count == _selectedCommitFiles.Count && files.SequenceEqual(_selectedCommitFiles)))
-        {
-            return;
-        }
-
-        _selectedCommitFiles = files;
-        App.FireAndForget(LoadCommitFilesDiffAsync(files), "Load file diff");
-    }
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowCommitMeta))]
     [NotifyPropertyChangedFor(nameof(ShowDetailsPlaceholder))]
@@ -156,10 +141,9 @@ public partial class RepoTabViewModel
     private void ClearCommitContent()
     {
         CancelAndDispose(ref _staleDetailsCancellation);
-        CommitFiles = [];
+        ClearCommitFiles();
         IsCommitFilesStale = false;
         _selectedCommitFiles = [];
-        SelectedCommitFile = null;
         CommitBody = string.Empty;
         ShowDiff("Select a file", null);
     }
@@ -198,8 +182,7 @@ public partial class RepoTabViewModel
         CancelAndDispose(ref _staleDetailsCancellation);
         if (IsCommitFilesStale)
         {
-            CommitFiles = [];
-            SelectedCommitFile = null;
+            ClearCommitFiles();
             CommitBody = string.Empty;
             IsCommitFilesStale = false;
         }
@@ -207,30 +190,6 @@ public partial class RepoTabViewModel
         if (_isDiffStale)
         {
             ShowDiff(SelectedCommitFile?.DisplayPath ?? "Select a file", null);
-        }
-    }
-
-    private void ShowCommitFiles(IReadOnlyList<FileChange> changes)
-    {
-        var fileItems = changes
-            .Select(change => new CommitFileItem(
-                change.Path,
-                change.OldPath,
-                $"{StatusLetter(change.Status)}  {change.Path}",
-                change.Status))
-            .ToList();
-        CommitFiles = new ObservableCollection<CommitFileItem>(fileItems);
-        IsCommitFilesStale = false;
-        CancelStaleDelayWhenReplaced();
-
-        if (fileItems.Count > 0)
-        {
-            SelectFirstCommitFile(fileItems[0]);
-        }
-        else
-        {
-            SelectedCommitFile = null;
-            ShowDiff("No file changes", null);
         }
     }
 
@@ -386,13 +345,6 @@ public partial class RepoTabViewModel
         }
     }
 
-    private void SelectFirstCommitFile(CommitFileItem first)
-    {
-        _selectedCommitFiles = [first];
-        SelectedCommitFile = first;
-        App.FireAndForget(LoadCommitFilesDiffAsync(_selectedCommitFiles), "Load file diff");
-    }
-
     private async Task LoadCommitFilesDiffAsync(IReadOnlyList<CommitFileItem> files)
     {
         if (_disposed)
@@ -429,7 +381,8 @@ public partial class RepoTabViewModel
         try
         {
             var paths = new List<string>();
-            foreach (var file in files)
+            // Only the files that fit in the diff: thousands of paths are too long for one git command.
+            foreach (var file in files.Take(MultiFileMaxFiles))
             {
                 if (!string.IsNullOrEmpty(file.OldPath)
                     && !string.Equals(file.OldPath, file.Path, StringComparison.Ordinal)
