@@ -23,7 +23,7 @@ public sealed class ProcessRunner
         }
 
         TryApplyPriority(process, request.PriorityClass);
-        using var cancellationRegistration = token.Register(() => process.TryKill());
+        await using var killOnCancel = new KillOnCancel(process, token).ConfigureAwait(false);
 
         var stdoutTask = onOutput is null
             ? process.StandardOutput.ReadToEndAsync(token)
@@ -60,7 +60,7 @@ public sealed class ProcessRunner
         }
 
         TryApplyPriority(process, request.PriorityClass);
-        using var cancellationRegistration = cancellationToken.Register(() => process.TryKill());
+        await using var killOnCancel = new KillOnCancel(process, cancellationToken).ConfigureAwait(false);
 
         var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
         var stdinTask = WriteStandardInputAsync(process, request.StandardInput, cancellationToken);
@@ -102,7 +102,7 @@ public sealed class ProcessRunner
         }
 
         TryApplyPriority(process, request.PriorityClass);
-        using var cancellationRegistration = cancellationToken.Register(() => process.TryKill());
+        await using var killOnCancel = new KillOnCancel(process, cancellationToken).ConfigureAwait(false);
         var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
         var stdinTask = WriteStandardInputAsync(process, request.StandardInput, cancellationToken);
 
