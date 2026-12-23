@@ -79,12 +79,39 @@ public sealed partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var viewModel = new MainWindowViewModel(new SettingsStore(paths.SettingsPath), _fileLog, _platformShell);
+            var askPassServer = StartAskPassServer(desktop);
+            desktop.Exit += (_, _) => askPassServer?.Dispose();
+            var viewModel = new MainWindowViewModel(
+                new SettingsStore(paths.SettingsPath),
+                _fileLog,
+                _platformShell,
+                askPassServer?.AskPass);
             viewModel.LoadPreferences();
             desktop.MainWindow = new MainWindow(viewModel);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private AskPassServer? StartAskPassServer(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        if (Environment.ProcessPath is not { } helperPath)
+        {
+            return null;
+        }
+
+        try
+        {
+            return new AskPassServer(
+                helperPath,
+                (question, token) => AskPassDialogs.ShowAsync(desktop.MainWindow, question, token));
+        }
+        // ArgumentException: on Linux and macOS a long temporary folder makes the socket path too long.
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            _fileLog?.Error("app", exception);
+            return null;
+        }
     }
 
     internal static void FireAndForget(Task task, string context)
