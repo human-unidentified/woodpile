@@ -117,7 +117,7 @@ public partial class RepoTabViewModel
     [ObservableProperty]
     private string _changesSummary = "0 changed files";
 
-    private void UpdateBranchSelection(string? sha)
+    private void UpdateSelectedCommitMarks(string? sha)
     {
         for (var i = 0; i < Branches.Count; i++)
         {
@@ -126,11 +126,7 @@ public partial class RepoTabViewModel
                 continue;
             }
 
-            var isSelected = IsShownCommit(branch.Sha, sha);
-            if (branch.IsSelected != isSelected)
-            {
-                Branches.ReplaceAt(i, branch with { IsSelected = isSelected });
-            }
+            branch.CommitMark.IsAtSelectedCommit = IsShownCommit(branch.Sha, sha);
         }
     }
 
@@ -386,7 +382,7 @@ public partial class RepoTabViewModel
         RemotesCount = remotes.Matched;
         TagsHeader = $"TAGS ({tags.Matched})";
         TagsCount = tags.Matched;
-        UpdateBranchSelection(SelectedCommit?.Sha);
+        UpdateSelectedCommitMarks(SelectedCommit?.Sha);
         HasSidebarRows = true;
         if (!string.Equals(snapshot.Filter, _appliedFilter, StringComparison.Ordinal))
         {
@@ -514,7 +510,7 @@ public partial class RepoTabViewModel
                     Depth = row.Depth,
                     WorktreePath = worktreePath,
                     WorktreeTooltip = worktreePath is null ? null : $"Checked out in worktree: {worktreePath}",
-                    IsSelected = IsShownCommit(branch.Sha, snapshot.SelectedSha),
+                    CommitMark = new(IsShownCommit(branch.Sha, snapshot.SelectedSha)),
                 });
             }
             else

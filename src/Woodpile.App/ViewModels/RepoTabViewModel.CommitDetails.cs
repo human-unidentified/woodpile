@@ -84,7 +84,7 @@ public partial class RepoTabViewModel
 
     partial void OnSelectedCommitChanged(HistoryRow? value)
     {
-        UpdateBranchSelection(value?.Sha);
+        UpdateSelectedCommitMarks(value?.Sha);
         if (IsComparingCommits)
         {
             return;
