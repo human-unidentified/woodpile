@@ -19,82 +19,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Woodpile.Git\Woodpile.Git.csproj" />
     <ProjectReference Include="..\..\src\Woodpile.Platform\Woodpile.Platform.csproj" />
-    <!-- Builds Woodpile.exe for the rebase editor tests (AppExecutableLocator); no types are used. -->
-    <ProjectReference Include="..\..\src\Woodpile.App\Woodpile.App.csproj" ReferenceOutputAssembly="false" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\FontFamilyFallback.cs" Link="App\FontFamilyFallback.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\DiffFontSettings.cs" Link="App\DiffFontSettings.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\HistoryReloadRule.cs" Link="App\HistoryReloadRule.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\NextChangeRow.cs" Link="App\NextChangeRow.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\PendingCommands.cs" Link="App\PendingCommands.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\PullMode.cs" Link="App\PullMode.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\RefreshParts.cs" Link="App\RefreshParts.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\RefreshRetry.cs" Link="App\RefreshRetry.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\CommitSearch.cs" Link="App\CommitSearch.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\LatestRequest.cs" Link="App\LatestRequest.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\HistorySelection.cs" Link="App\HistorySelection.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\HistoryReveal.cs" Link="App\HistoryReveal.cs" />    <Compile Include="..\..\src\Woodpile.App\ViewModels\WorkingDiffSelectionState.cs" Link="App\WorkingDiffSelectionState.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\PullRequestBranchRule.cs" Link="App\PullRequestBranchRule.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\DisabledActionRules.cs" Link="App\DisabledActionRules.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\ChangeTrees.cs" Link="App\ChangeTrees.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\ChangeFileTree.cs" Link="App\ChangeFileTree.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\ChangeFileRow.cs" Link="App\ChangeFileRow.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\FileListTree.cs" Link="App\FileListTree.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\DiffHeaderFit.cs" Link="App\DiffHeaderFit.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\NameValidationState.cs" Link="App\NameValidationState.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\SettingsSaveGate.cs" Link="App\SettingsSaveGate.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\TimeLimitedCheck.cs" Link="App\TimeLimitedCheck.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\GitCheckTimeout.cs" Link="App\GitCheckTimeout.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\SettingsPreviewSession.cs" Link="App\SettingsPreviewSession.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\CommitMessageReplace.cs" Link="App\CommitMessageReplace.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\IRepoBrowserHost.cs" Link="App\IRepoBrowserHost.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\RepoBrowserViewModel.cs" Link="App\RepoBrowserViewModel.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\RepoBrowserViewModel.Tree.cs" Link="App\RepoBrowserViewModel.Tree.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\BrowserWindowRegistry.cs" Link="App\BrowserWindowRegistry.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\RepoTreeCache.cs" Link="App\RepoTreeCache.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\RepoTreeRow.cs" Link="App\RepoTreeRow.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\RepoTreeRowsSource.cs" Link="App\RepoTreeRowsSource.cs" />
-    <Compile Include="..\..\src\Woodpile.App\Controls\BlameAge.cs" Link="App\BlameAge.cs" />
-    <Compile Include="..\..\src\Woodpile.App\Controls\DiffSelection.cs" Link="App\DiffSelection.cs" />
-    <Compile Include="..\..\src\Woodpile.App\Controls\DiffTextSelection.cs" Link="App\DiffTextSelection.cs" />
-    <Compile Include="..\..\src\Woodpile.App\Controls\BlameLayout.cs" Link="App\BlameLayout.cs" />
-    <Compile Include="..\..\src\Woodpile.App\Controls\MonoTextMetrics.cs" Link="App\MonoTextMetrics.cs" />
-    <Compile Include="..\..\src\Woodpile.App\Themes\AccentColors.cs" Link="App\AccentColors.cs" />
-    <Compile Include="..\..\src\Woodpile.App\Themes\AccentPresets.cs" Link="App\AccentPresets.cs" />
-    <Compile Include="..\..\src\Woodpile.App\Themes\Rgb.cs" Link="App\Rgb.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ShortcutCatalog.cs" Link="App\ShortcutCatalog.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\AutoFetchCoordinator.cs" Link="App\AutoFetchCoordinator.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\ProgressKind.cs" Link="App\ProgressKind.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\ProgressStopPrompt.cs" Link="App\ProgressStopPrompt.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\ProgressStopText.cs" Link="App\ProgressStopText.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\OperationBannerFormatter.cs" Link="App\OperationBannerFormatter.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\OperationTitle.cs" Link="App\OperationTitle.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\ConflictSideLabels.cs" Link="App\ConflictSideLabels.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\ConflictFileItem.cs" Link="App\ConflictFileItem.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\RefTreeSection.cs" Link="App\RefTreeSection.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\RefTreeRow.cs" Link="App\RefTreeRow.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\RefTreeBuilder.cs" Link="App\RefTreeBuilder.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\ITreeRow.cs" Link="App\ITreeRow.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\SidebarFolderRow.cs" Link="App\SidebarFolderRow.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\BranchItem.cs" Link="App\BranchItem.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\BranchStatus.cs" Link="App\BranchStatus.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\SelectedCommitMark.cs" Link="App\SelectedCommitMark.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\SidebarRefItem.cs" Link="App\SidebarRefItem.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\SidebarFolderState.cs" Link="App\SidebarFolderState.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\TreeRowsSource.cs" Link="App\TreeRowsSource.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\BranchTreeToggle.cs" Link="App\BranchTreeToggle.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\FileTreeEntry.cs" Link="App\FileTreeEntry.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\FileTreeBuilder.cs" Link="App\FileTreeBuilder.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\CommitFileItem.cs" Link="App\CommitFileItem.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\CommitFileRow.cs" Link="App\CommitFileRow.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\CommitFileTree.cs" Link="App\CommitFileTree.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\FileFolderRow.cs" Link="App\FileFolderRow.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\FileStatusName.cs" Link="App\FileStatusName.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\IFileRow.cs" Link="App\IFileRow.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\FileTreeToggle.cs" Link="App\FileTreeToggle.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\TransientStatus.cs" Link="App\TransientStatus.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\FileChangeItem.cs" Link="App\FileChangeItem.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\DiscardTargets.cs" Link="App\DiscardTargets.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\DiscardQuestion.cs" Link="App\DiscardQuestion.cs" />
+    <!-- Tests use the App types. The build also gives Woodpile.exe to the rebase editor tests (AppExecutableLocator). -->
+    <ProjectReference Include="..\..\src\Woodpile.App\Woodpile.App.csproj" />
   </ItemGroup>
 
   <ItemGroup>
