@@ -31,8 +31,17 @@ public partial class RepoTabViewModel
     public async Task<IReadOnlyList<RemoteItem>> GetRemotesAsync(CancellationToken cancellationToken = default)
     {
         var remotes = await new RemoteOps(Session.Runner).ListAsync(RepoPath, cancellationToken).ConfigureAwait(false);
+        _remoteNames = remotes.Select(remote => remote.Name).ToList();
         return remotes.Select(remote => new RemoteItem(remote.Name, remote.Url)).ToList();
     }
+
+    // A menu must open without a git call, so it uses the remotes of the last read.
+    private IReadOnlyList<string> _remoteNames = [];
+
+    public (string Remote, string Branch)? SplitKnownRemoteBranch(string name) => RemoteBranchName.Split(_remoteNames, name);
+
+    public async Task<(string Remote, string Branch)?> SplitRemoteBranchAsync(string name) =>
+        RemoteBranchName.Split((await GetRemotesAsync()).Select(remote => remote.Name), name);
 
     public Task<string?> ResolveRemoteAsync(
         string? preferredRemote = null,
