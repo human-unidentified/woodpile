@@ -151,7 +151,10 @@ public sealed partial class MainWindow
         if (_syncingChangeSelection
             || sender is not ListBox list
             || DataContext is not MainWindowViewModel { ActiveTab: { } tab }
-            || tab.IsApplyingStatus)
+            || tab.IsApplyingStatus
+            // A tab switch changes the items of the list before the window moves to the new tab.
+            // The selection events of that moment belong to neither tab.
+            || !ReferenceEquals(tab, _historySelectionTab))
         {
             return;
         }
