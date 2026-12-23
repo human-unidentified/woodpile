@@ -71,12 +71,12 @@ public sealed class SearchResultsSource : IList, INotifyCollectionChanged
 
     public int IndexOf(object? value)
     {
-        if (value is not HistoryRow row)
-        {
-            return -1;
-        }
+        return value is HistoryRow row ? IndexOfSha(row.Sha) : -1;
+    }
 
-        var fullIndex = _fullSource.IndexOfSha(row.Sha);
+    public int IndexOfSha(string sha)
+    {
+        var fullIndex = _fullSource.IndexOfSha(sha);
         return fullIndex < 0 ? -1 : _indices.IndexOf(fullIndex);
     }
 
