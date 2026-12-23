@@ -99,7 +99,9 @@ public sealed partial class MainWindow
         var historyHeight = viewModel.HistoryHeight;
         if (_currentLayout == "Bottom" && MainContentGrid.RowDefinitions.Count >= 3)
         {
-            var actualHeight = MainContentGrid.RowDefinitions[2].ActualHeight;
+            var detailsRow = MainContentGrid.RowDefinitions[2];
+            // Under Changes the row can be smaller than the height that the user set.
+            var actualHeight = ChangesOverlay.IsVisible ? detailsRow.Height.Value : detailsRow.ActualHeight;
             if (actualHeight > 40)
             {
                 historyHeight = actualHeight;
