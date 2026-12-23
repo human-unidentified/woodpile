@@ -114,22 +114,22 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         _watcher = new RepoWatcher(session.RepoPath, session.GitDir, session.CommonDir, session.Runner);
         _watcher.Changed += OnRepositoryChanged;
         _activityTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-        _activityTimer.Tick += (_, _) => UpdateAllWorktreeActivityDisplay();
+        _activityTimer.OnTick(UpdateAllWorktreeActivityDisplay);
         _activityTimer.Start();
         _autoFetchTimer = new DispatcherTimer();
-        _autoFetchTimer.Tick += (_, _) => App.FireAndForget(AutoFetchAsync(), "Auto fetch");
+        _autoFetchTimer.OnTick(() => App.FireAndForget(AutoFetchAsync(), "Auto fetch"));
         _draftTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        _draftTimer.Tick += (_, _) =>
+        _draftTimer.OnTick(() =>
         {
             _draftTimer.Stop();
             RaiseCommitDraft();
-        };
+        });
         _sidebarFilterTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
-        _sidebarFilterTimer.Tick += (_, _) =>
+        _sidebarFilterTimer.OnTick(() =>
         {
             _sidebarFilterTimer.Stop();
             App.FireAndForget(RebuildSidebarAsync(), "Filter sidebar");
-        };
+        });
     }
 
     public void SetAutoFetchMinutes(int minutes)

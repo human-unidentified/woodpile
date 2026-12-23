@@ -23,7 +23,7 @@ public sealed partial class TabProgress : ObservableObject
     {
         _idle.SetResult();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-        _timer.Tick += (_, _) => OnTimerTick();
+        _timer.OnTick(OnTimerTick);
     }
 
     [ObservableProperty]
