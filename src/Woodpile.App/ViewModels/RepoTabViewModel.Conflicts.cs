@@ -31,6 +31,9 @@ public partial class RepoTabViewModel
     private bool _canSkipOperation;
 
     [ObservableProperty]
+    private bool _canFinishOperation;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SkipOperationTooltip))]
     [NotifyPropertyChangedFor(nameof(SkipOperationNoun))]
     [NotifyPropertyChangedFor(nameof(SkipOperationText))]
@@ -114,6 +117,7 @@ public partial class RepoTabViewModel
         HasOperationBanner = status.State != RepoState.Clean || HasConflicts;
         AllConflictsResolved = remaining == 0 && total > 0;
         CanContinueOperation = status.State != RepoState.Clean && !HasConflicts;
+        CanFinishOperation = OperationBannerFormatter.CanFinish(status.State);
         CanSkipOperation = status.State is RepoState.Reverting or RepoState.CherryPicking or RepoState.Rebasing;
         SkipOperationName = status.State switch
         {

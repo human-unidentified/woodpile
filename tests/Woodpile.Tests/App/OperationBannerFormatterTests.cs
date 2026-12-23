@@ -56,6 +56,25 @@ public sealed class OperationBannerFormatterTests
     }
 
     [Fact]
+    public void Bisect_NamesTheOperationAndTheWayOut()
+    {
+        Assert.Equal("Bisecting", OperationBannerFormatter.Title(RepoState.Bisecting, null, "main").Text);
+        Assert.Equal("To finish, run git bisect reset in a terminal", OperationBannerFormatter.CountText(RepoState.Bisecting, null, 0, 0));
+    }
+
+    [Theory]
+    [InlineData(RepoState.Merging, true)]
+    [InlineData(RepoState.Rebasing, true)]
+    [InlineData(RepoState.CherryPicking, true)]
+    [InlineData(RepoState.Reverting, true)]
+    [InlineData(RepoState.Bisecting, false)]
+    [InlineData(RepoState.Clean, false)]
+    public void CanFinish_OnlyWithAnAbortCommand(RepoState state, bool expected)
+    {
+        Assert.Equal(expected, OperationBannerFormatter.CanFinish(state));
+    }
+
+    [Fact]
     public void SessionKey_CherryPickOfAnotherCommit_StartsANewSession()
     {
         var first = OperationBannerFormatter.SessionKey(RepoState.CherryPicking, new OperationInfo("1a2b3c4", null, 0, 0));
