@@ -26,7 +26,10 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\HistoryReveal.cs" Link="App\HistoryReveal.cs" />    <Compile Include="..\..\src\Woodpile.App\ViewModels\WorkingDiffSelectionState.cs" Link="App\WorkingDiffSelectionState.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\PullRequestBranchRule.cs" Link="App\PullRequestBranchRule.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\DisabledActionRules.cs" Link="App\DisabledActionRules.cs" />
-    <Compile Include="..\..\src\Woodpile.App\ViewModels\ChangeSelection.cs" Link="App\ChangeSelection.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\ChangeTrees.cs" Link="App\ChangeTrees.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\ChangeFileTree.cs" Link="App\ChangeFileTree.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\ChangeFileRow.cs" Link="App\ChangeFileRow.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\FileListTree.cs" Link="App\FileListTree.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\DiffHeaderFit.cs" Link="App\DiffHeaderFit.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\NameValidationState.cs" Link="App\NameValidationState.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\SettingsSaveGate.cs" Link="App\SettingsSaveGate.cs" />

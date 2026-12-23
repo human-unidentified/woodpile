@@ -351,6 +351,7 @@ public partial class RepoTabViewModel
         }
 
         _selectedChanges = ordered;
+        UpdateSelectionSummary();
         if (!Equals(SelectedChange, selected))
         {
             _suppressSelectedChangeLoad = true;
@@ -375,6 +376,12 @@ public partial class RepoTabViewModel
         }
 
         _selectedChanges = value is null ? [] : [value];
+        if (value is null)
+        {
+            _changeTrees.ClearSelection();
+        }
+
+        UpdateSelectionSummary();
         App.FireAndForget(LoadWorkingDiffSelectionAsync(_selectedChanges), "Load working diff");
     }
 

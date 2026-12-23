@@ -182,11 +182,11 @@
     <Window.DataTemplates>
         <DataTemplate x:DataType="vm:FileFolderRow">
             <Grid Classes="fileTreeRow"
-                  ColumnDefinitions="16,16,*,Auto"
+                  ColumnDefinitions="16,Auto,16,*,Auto"
                   Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}">
                 <Button Classes="flat chevron"
                         Focusable="False"
-                        Click="OnCommitFolderChevronClick"
+                        Click="OnFolderChevronClick"
                         ToolTip.Tip="{Binding ToggleText}"
                         AutomationProperties.Name="{Binding ToggleName}">
                     <Panel>
@@ -200,19 +200,26 @@
                                              IsVisible="{Binding !IsExpanded}" />
                     </Panel>
                 </Button>
-                <controls:StrokeIcon Grid.Column="1"
+                <CheckBox Grid.Column="1"
+                          Classes="row"
+                          IsChecked="{Binding IsStaged, Mode=OneWay}"
+                          IsVisible="{Binding IsStaged, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Click="OnChangeToggleStageClick"
+                          AutomationProperties.Name="{Binding CheckName}"
+                          VerticalAlignment="Center" />
+                <controls:StrokeIcon Grid.Column="2"
                                      Data="{StaticResource IconFolder}"
                                      Size="12"
                                      Foreground="{DynamicResource WpMutedBrush}"
                                      HorizontalAlignment="Left"
                                      VerticalAlignment="Center" />
-                <TextBlock Grid.Column="2"
+                <TextBlock Grid.Column="3"
                            Text="{Binding Label}"
                            Classes="caption"
                            VerticalAlignment="Center"
                            TextTrimming="PrefixCharacterEllipsis"
                            ToolTip.Tip="{Binding FolderKey}" />
-                <TextBlock Grid.Column="3"
+                <TextBlock Grid.Column="4"
                            Text="{Binding FileCount}"
                            Classes="meta muted count"
                            VerticalAlignment="Center"
@@ -222,12 +229,19 @@
         <DataTemplate x:DataType="vm:IFileRow">
             <Grid Classes="fileRow"
                   Classes.fileTreeRow="{Binding IsInTree}"
-                  ColumnDefinitions="Auto,16,*"
+                  ColumnDefinitions="Auto,Auto,16,*"
                   Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}"
                   ToolTip.Tip="{Binding Tooltip}">
                 <!-- The place of the chevron of a folder row. -->
                 <Panel Classes="chevronSpace" IsVisible="{Binding IsInTree}" />
-                <TextBlock Grid.Column="1"
+                <CheckBox Grid.Column="1"
+                          Classes="row"
+                          IsChecked="{Binding IsStaged, Mode=OneWay}"
+                          IsVisible="{Binding IsStaged, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          Click="OnChangeToggleStageClick"
+                          AutomationProperties.Name="{Binding CheckName}"
+                          VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2"
                            Text="{Binding StatusText}"
                            Classes="mono strong"
                            Classes.statusA="{Binding IsAdded}"
@@ -235,13 +249,13 @@
                            Classes.statusD="{Binding IsDeleted}"
                            Classes.statusR="{Binding IsRenamed}"
                            VerticalAlignment="Center" />
-                <TextBlock Grid.Column="2"
+                <TextBlock Grid.Column="3"
                            Text="{Binding Text}"
                            Classes="caption"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"
                            IsVisible="{Binding IsInTree}" />
-                <TextBlock Grid.Column="2"
+                <TextBlock Grid.Column="3"
                            Text="{Binding Text}"
                            Classes="caption"
                            VerticalAlignment="Center"
@@ -2059,11 +2073,18 @@
                                                 Grid.Row="0"
                                                 Classes="paneHeader"
                                                 Background="Transparent">
-                                            <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space8}" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding ActiveTab.StagedHeader}"
                                                            Classes="sh"
                                                            VerticalAlignment="Center" />
-                                                <Button Grid.Column="1"
+                                                <ToggleButton Grid.Column="1"
+                                                              Classes="icon"
+                                                              IsChecked="{Binding FilesAsTree, Mode=TwoWay}"
+                                                              ToolTip.Tip="{Binding FilesAsTreeToggleTip}"
+                                                              AutomationProperties.Name="Show changed files as folders">
+                                                    <controls:StrokeIcon Data="{StaticResource IconTreeView}" Size="16" />
+                                                </ToggleButton>
+                                                <Button Grid.Column="2"
                                                         Classes="flat compact"
                                                         Content="Unstage all"
                                                         Click="OnUnstageAllClick"
@@ -2075,7 +2096,8 @@
                                         <ListBox x:Name="StagedChangesList"
                                                  Grid.Row="1"
                                                  Classes="flat"
-                                                 ItemsSource="{Binding ActiveTab.StagedChanges}"
+                                                 ItemsSource="{Binding ActiveTab.StagedRows}"
+                                                 Padding="{DynamicResource WpScrollBarGutter}"
                                                  SelectionMode="Multiple"
                                                  SelectionChanged="OnChangesListSelectionChanged"
                                                  ContextRequested="OnChangeFileContextRequested"
@@ -2088,31 +2110,6 @@
                                                     <VirtualizingStackPanel />
                                                 </ItemsPanelTemplate>
                                             </ListBox.ItemsPanel>
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:FileChangeItem">
-                                                    <Grid ColumnDefinitions="Auto,16,*"
-                                                          Margin="{DynamicResource WpScrollBarGutter}"
-                                                          ToolTip.Tip="{Binding ToolTipText}">
-                                                        <CheckBox Classes="row"
-                                                                  IsChecked="{Binding IsStaged, Mode=OneWay}"
-                                                                  Click="OnChangeToggleStageClick"
-                                                                  VerticalAlignment="Center" />
-                                                        <TextBlock Grid.Column="1"
-                                                                   Text="{Binding StatusText}"
-                                                                   Classes="mono strong"
-                                                                   Classes.statusA="{Binding IsAdded}"
-                                                                   Classes.statusM="{Binding IsModified}"
-                                                                   Classes.statusD="{Binding IsDeleted}"
-                                                                   Classes.statusR="{Binding IsRenamed}"
-                                                                   VerticalAlignment="Center" />
-                                                        <TextBlock Grid.Column="2"
-                                                                   Text="{Binding DisplayPath}"
-                                                                   Classes="caption"
-                                                                   VerticalAlignment="Center"
-                                                                   TextTrimming="PrefixCharacterEllipsis" />
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
                                         </ListBox>
                                         <TextBlock Grid.Row="1"
                                                    Text="No staged files. Select files below and press Space or Stage all."
@@ -2137,7 +2134,8 @@
                                         <ListBox x:Name="UnstagedChangesList"
                                                  Grid.Row="3"
                                                  Classes="flat"
-                                                 ItemsSource="{Binding ActiveTab.UnstagedChanges}"
+                                                 ItemsSource="{Binding ActiveTab.UnstagedRows}"
+                                                 Padding="{DynamicResource WpScrollBarGutter}"
                                                  SelectionMode="Multiple"
                                                  SelectionChanged="OnChangesListSelectionChanged"
                                                  ContextRequested="OnChangeFileContextRequested"
@@ -2150,31 +2148,6 @@
                                                     <VirtualizingStackPanel />
                                                 </ItemsPanelTemplate>
                                             </ListBox.ItemsPanel>
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:FileChangeItem">
-                                                    <Grid ColumnDefinitions="Auto,16,*"
-                                                          Margin="{DynamicResource WpScrollBarGutter}"
-                                                          ToolTip.Tip="{Binding ToolTipText}">
-                                                        <CheckBox Classes="row"
-                                                                  IsChecked="{Binding IsStaged, Mode=OneWay}"
-                                                                  Click="OnChangeToggleStageClick"
-                                                                  VerticalAlignment="Center" />
-                                                        <TextBlock Grid.Column="1"
-                                                                   Text="{Binding StatusText}"
-                                                                   Classes="mono strong"
-                                                                   Classes.statusA="{Binding IsAdded}"
-                                                                   Classes.statusM="{Binding IsModified}"
-                                                                   Classes.statusD="{Binding IsDeleted}"
-                                                                   Classes.statusR="{Binding IsRenamed}"
-                                                                   VerticalAlignment="Center" />
-                                                        <TextBlock Grid.Column="2"
-                                                                   Text="{Binding DisplayPath}"
-                                                                   Classes="caption"
-                                                                   VerticalAlignment="Center"
-                                                                   TextTrimming="PrefixCharacterEllipsis" />
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
                                         </ListBox>
                                         <TextBlock Grid.Row="3"
                                                    Text="No unstaged changes."

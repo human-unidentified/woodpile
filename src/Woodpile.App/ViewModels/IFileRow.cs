@@ -9,6 +9,11 @@ public interface IFileRow : ITreeRow
 
     bool IsInTree { get; }
 
+    /// <summary>The list of Changes of the row. Null for a row without a check box.</summary>
+    bool? IsStaged { get; }
+
+    string CheckName { get; }
+
     string StatusText { get; }
 
     bool IsAdded { get; }

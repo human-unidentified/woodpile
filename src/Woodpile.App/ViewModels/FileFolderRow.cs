@@ -3,7 +3,7 @@ using System.ComponentModel;
 namespace Woodpile.App.ViewModels;
 
 // A class, not a record: a new item in the list would clear the selection and the focus of the row.
-public sealed class FileFolderRow(string folderKey, string label, int depth, int fileCount, bool isExpanded)
+public sealed class FileFolderRow(string folderKey, string label, int depth, int fileCount, bool isExpanded, bool? isStaged = null)
     : INotifyPropertyChanged, ITreeRow
 {
     private bool _isExpanded = isExpanded;
@@ -14,6 +14,11 @@ public sealed class FileFolderRow(string folderKey, string label, int depth, int
 
     // The slash keeps the key apart from a deleted file with the same path.
     public string Key => FolderKey + "/";
+
+    /// <summary>The list of Changes of the row. Null for a row without a check box.</summary>
+    public bool? IsStaged { get; } = isStaged;
+
+    public string CheckName => $"{(IsStaged == true ? "Unstage" : "Stage")} folder {FolderKey}";
 
     public string Label { get; } = label;
 
