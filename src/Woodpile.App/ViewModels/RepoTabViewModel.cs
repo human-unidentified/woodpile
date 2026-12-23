@@ -261,6 +261,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         Closed = null;
         RefsChanged = null;
         _disposed = true;
+        _statusGeneration++;
+        _refsGeneration++;
+        _worktreesGeneration++;
+        _submodulesGeneration++;
         _activityTimer.Stop();
         _autoFetchTimer.Stop();
         CancelAndDispose(ref _historyCancellation);
