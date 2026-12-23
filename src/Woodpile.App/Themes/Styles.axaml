@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:Woodpile.App.Controls">
     <Styles.Resources>
         <ControlTheme x:Key="NumberStepperButton" TargetType="RepeatButton">
             <Setter Property="Background" Value="Transparent" />
@@ -1168,18 +1169,54 @@
         <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentForegroundBrush}" />
     </Style>
 
-    <!-- File status letters. They come after the text roles so the status color wins over strong. -->
-    <Style Selector="TextBlock.statusA">
-        <Setter Property="Foreground" Value="{DynamicResource WpOkBrush}" />
+    <!-- File status icons. Untracked comes after added and conflict after modified, because such a row has both classes. -->
+    <Style Selector="Border.fileStatus">
+        <Setter Property="Width" Value="14" />
+        <Setter Property="Height" Value="14" />
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <Style Selector="TextBlock.statusM">
-        <Setter Property="Foreground" Value="{DynamicResource WpWarnBrush}" />
+    <Style Selector="Border.fileStatus controls|StrokeIcon">
+        <Setter Property="Foreground" Value="{DynamicResource WpBgBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <Style Selector="TextBlock.statusD">
-        <Setter Property="Foreground" Value="{DynamicResource WpDangerBrush}" />
+    <Style Selector="Border.fileStatus.added">
+        <Setter Property="Background" Value="{DynamicResource WpOkBrush}" />
     </Style>
-    <Style Selector="TextBlock.statusR">
-        <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentTextBrush}" />
+    <Style Selector="Border.fileStatus.added controls|StrokeIcon">
+        <Setter Property="Data" Value="{StaticResource IconPlus}" />
+    </Style>
+    <Style Selector="Border.fileStatus.modified">
+        <Setter Property="Background" Value="{DynamicResource WpFileModifiedBrush}" />
+    </Style>
+    <Style Selector="Border.fileStatus.modified controls|StrokeIcon">
+        <Setter Property="Data" Value="{StaticResource IconPencil}" />
+    </Style>
+    <Style Selector="Border.fileStatus.deleted">
+        <Setter Property="Background" Value="{DynamicResource WpDangerBrush}" />
+    </Style>
+    <Style Selector="Border.fileStatus.deleted controls|StrokeIcon">
+        <Setter Property="Data" Value="{StaticResource IconMinus}" />
+    </Style>
+    <Style Selector="Border.fileStatus.renamed">
+        <Setter Property="Background" Value="{DynamicResource WpFileRenamedBrush}" />
+    </Style>
+    <Style Selector="Border.fileStatus.renamed controls|StrokeIcon">
+        <Setter Property="Data" Value="{StaticResource IconArrowRight}" />
+    </Style>
+    <Style Selector="Border.fileStatus.untracked">
+        <Setter Property="Background" Value="{DynamicResource WpFileUntrackedBrush}" />
+    </Style>
+    <Style Selector="Border.fileStatus.untracked controls|StrokeIcon">
+        <Setter Property="Data" Value="{StaticResource IconQuestion}" />
+    </Style>
+    <Style Selector="Border.fileStatus.conflict">
+        <Setter Property="Background" Value="{DynamicResource WpDangerBrush}" />
+    </Style>
+    <Style Selector="Border.fileStatus.conflict controls|StrokeIcon">
+        <Setter Property="Data" Value="{StaticResource IconExclamation}" />
     </Style>
 
     <!-- Dialog action buttons -->
