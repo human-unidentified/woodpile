@@ -386,6 +386,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public ObservableCollection<FailedRepositoryItem> FailedRepositories { get; } = [];
 
+    /// <summary>The start lists the repositories of the last session and does not open them.</summary>
+    public bool OpensWithoutTabs { get; init; }
+
+    public bool IsAutoFetchRunning => _autoFetchCoordinator.IsAnyRunning;
+
+    public Task StopAutoFetchAsync() => _autoFetchCoordinator.StopAllAsync();
+
     public void LogStartup(long elapsedMilliseconds) =>
         _fileLog?.Info("app", $"Startup: {elapsedMilliseconds} ms");
 
@@ -705,7 +712,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     continue;
                 }
 
-                if (await OpenTabInternalAsync(path) is null)
+                if (OpensWithoutTabs || await OpenTabInternalAsync(path) is null)
                 {
                     AddFailedRepository(path);
                 }
@@ -1585,7 +1592,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        FailedRepositories.Add(new FailedRepositoryItem(fullPath));
+        FailedRepositories.Add(new FailedRepositoryItem(fullPath, OpensWithoutTabs));
     }
 
     private void RemoveFailedRepositoryPath(string path)

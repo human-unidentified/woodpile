@@ -6,6 +6,19 @@ public sealed class AutoFetchCoordinator
     private readonly Dictionary<string, CancellationTokenSource> _running = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, AutoFetchState> _states = new(StringComparer.OrdinalIgnoreCase);
 
+    private TaskCompletionSource? _allStopped;
+
+    public bool IsAnyRunning
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _running.Count > 0;
+            }
+        }
+    }
+
     public AutoFetchState StateOf(string commonDir)
     {
         lock (_gate)
@@ -32,6 +45,30 @@ public sealed class AutoFetchCoordinator
         lock (_gate)
         {
             _running.Remove(commonDir);
+            if (_running.Count == 0)
+            {
+                _allStopped?.TrySetResult();
+                _allStopped = null;
+            }
+        }
+    }
+
+    public Task StopAllAsync()
+    {
+        lock (_gate)
+        {
+            if (_running.Count == 0)
+            {
+                return Task.CompletedTask;
+            }
+
+            foreach (var cancellation in _running.Values)
+            {
+                cancellation.Cancel();
+            }
+
+            _allStopped ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            return _allStopped.Task;
         }
     }
 
