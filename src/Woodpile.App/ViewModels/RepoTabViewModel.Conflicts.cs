@@ -34,6 +34,9 @@ public partial class RepoTabViewModel
     private bool _canFinishOperation;
 
     [ObservableProperty]
+    private bool _canAbortOperation;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SkipOperationTooltip))]
     [NotifyPropertyChangedFor(nameof(SkipOperationNoun))]
     [NotifyPropertyChangedFor(nameof(SkipOperationText))]
@@ -118,6 +121,9 @@ public partial class RepoTabViewModel
         AllConflictsResolved = remaining == 0 && total > 0;
         CanContinueOperation = status.State != RepoState.Clean && !HasConflicts;
         CanFinishOperation = OperationBannerFormatter.CanFinish(status.State);
+        // A squash merge has no MERGE_HEAD. MergeOps.AbortAsync recognizes it by this file.
+        CanAbortOperation = CanFinishOperation
+            || (status.State == RepoState.Clean && HasConflicts && File.Exists(Path.Combine(Session.GitDir, "SQUASH_MSG")));
         CanSkipOperation = status.State is RepoState.Reverting or RepoState.CherryPicking or RepoState.Rebasing;
         SkipOperationName = status.State switch
         {
