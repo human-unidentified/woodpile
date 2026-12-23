@@ -28,9 +28,10 @@ public sealed class MergeOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
-        var encoding = await new CommitEncodingChoice(_runner)
-            .ForMergeAsync(repoPath, branchName, mode, cancellationToken)
-            .ConfigureAwait(false);
+        // A squash merge writes no merge commit, so it runs as configured.
+        var encoding = mode == MergeMode.Squash
+            ? []
+            : await new MergeCommitEncoding(_runner).ForMergeAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false);
         var arguments = new List<string>(encoding) { "merge", "--no-edit" };
         if (mode == MergeMode.NoFastForward)
         {
@@ -64,13 +65,10 @@ public sealed class MergeOps
             throw new ArgumentException("Branch name is required.", nameof(branchName));
         }
 
-        var encoding = await new CommitEncodingChoice(_runner)
-            .ForRebaseAsync(repoPath, branchName, cancellationToken)
-            .ConfigureAwait(false);
         await new RewriteOps(_runner)
             .CreateBackupAsync(repoPath, null, cancellationToken)
             .ConfigureAwait(false);
-        var arguments = new List<string>(encoding) { "rebase", branchName };
+        var arguments = new List<string> { "rebase", branchName };
         var result = await _runner.RunAsync(
             repoPath,
             arguments,
@@ -116,12 +114,9 @@ public sealed class MergeOps
             RepoState.Reverting => ["revert", "--skip"],
             _ => throw new InvalidOperationException("Only a rebase, a cherry-pick or a revert can skip a commit."),
         };
-        var encoding = await new CommitEncodingChoice(_runner)
-            .ForContinueAsync(repoPath, skip: true, cancellationToken)
-            .ConfigureAwait(false);
         await _runner.RunAsync(
             repoPath,
-            [.. encoding, .. arguments],
+            arguments,
             new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
@@ -135,26 +130,35 @@ public sealed class MergeOps
         string? message = null,
         CancellationToken cancellationToken = default)
     {
-        var sequencer = state switch
+        if (state == RepoState.Rebasing)
         {
-            RepoState.Rebasing => "rebase",
-            RepoState.CherryPicking => "cherry-pick",
-            RepoState.Reverting => "revert",
-            _ => null,
-        };
-        if (sequencer is not null)
-        {
-            if (state != RepoState.Rebasing)
-            {
-                await ThrowIfNothingStagedAsync(repoPath, sequencer, cancellationToken).ConfigureAwait(false);
-            }
-
-            var encoding = await new CommitEncodingChoice(_runner)
-                .ForContinueAsync(repoPath, skip: false, cancellationToken)
-                .ConfigureAwait(false);
             await _runner.RunAsync(
                 repoPath,
-                [.. encoding, sequencer, "--continue"],
+                ["rebase", "--continue"],
+                new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
+                cancellationToken: cancellationToken,
+                onOutput: onOutput).ConfigureAwait(false);
+            return;
+        }
+
+        if (state == RepoState.CherryPicking)
+        {
+            await ThrowIfNothingStagedAsync(repoPath, "cherry-pick", cancellationToken).ConfigureAwait(false);
+            await _runner.RunAsync(
+                repoPath,
+                ["cherry-pick", "--continue"],
+                new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
+                cancellationToken: cancellationToken,
+                onOutput: onOutput).ConfigureAwait(false);
+            return;
+        }
+
+        if (state == RepoState.Reverting)
+        {
+            await ThrowIfNothingStagedAsync(repoPath, "revert", cancellationToken).ConfigureAwait(false);
+            await _runner.RunAsync(
+                repoPath,
+                ["revert", "--continue"],
                 new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
                 cancellationToken: cancellationToken,
                 onOutput: onOutput).ConfigureAwait(false);
@@ -177,23 +181,14 @@ public sealed class MergeOps
             hasMessage = !keepPrepared;
         }
 
-        string[] arguments;
-        if (hasMessage)
-        {
-            arguments = ["-c", "i18n.commitEncoding=UTF-8", "commit", "-F", "-"];
-        }
-        else
-        {
-            var choice = new CommitEncodingChoice(_runner);
-            var encoding = await choice.ForContinueAsync(repoPath, skip: false, cancellationToken).ConfigureAwait(false);
-            // With i18n.commitEncoding set, "# Conflicts:" lines must go, as with "git merge --continue".
-            var strip = keepPrepared || await choice.StripMatchesGitAsync(repoPath, cancellationToken).ConfigureAwait(false);
-            arguments = [.. encoding, "commit", "--no-edit", .. strip ? new[] { "--cleanup=strip" } : []];
-        }
-
+        var (encoding, strip) = !hasMessage && state == RepoState.Merging
+            ? await new MergeCommitEncoding(_runner).ForContinueAsync(repoPath, cancellationToken).ConfigureAwait(false)
+            : ([], false);
         await _runner.RunAsync(
             repoPath,
-            arguments,
+            hasMessage ? ["-c", "i18n.commitEncoding=UTF-8", "commit", "-F", "-"]
+                : keepPrepared || strip ? [.. encoding, "commit", "--no-edit", "--cleanup=strip"]
+                : [.. encoding, "commit", "--no-edit"],
             new GitOptions
             {
                 AdditionalEnvironment = NoEditorEnvironment,
@@ -382,23 +377,18 @@ public sealed class MergeOps
     }
 
     public Task CherryPickAsync(string repoPath, string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        RunSequencerCommandAsync(repoPath, "cherry-pick", sha, RepoState.CherryPicking, onOutput, cancellationToken);
+        RunSequencerCommandAsync(repoPath, ["cherry-pick", "--no-edit", sha], RepoState.CherryPicking, onOutput, cancellationToken);
 
     public Task RevertAsync(string repoPath, string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        RunSequencerCommandAsync(repoPath, "revert", sha, RepoState.Reverting, onOutput, cancellationToken);
+        RunSequencerCommandAsync(repoPath, ["revert", "--no-edit", sha], RepoState.Reverting, onOutput, cancellationToken);
 
     private async Task RunSequencerCommandAsync(
         string repoPath,
-        string command,
-        string sha,
+        IReadOnlyList<string> arguments,
         RepoState startedState,
         Action<string>? onOutput,
         CancellationToken cancellationToken)
     {
-        var encoding = await new CommitEncodingChoice(_runner)
-            .ForCommitsAsync(repoPath, [["--no-walk", sha]], cancellationToken)
-            .ConfigureAwait(false);
-        string[] arguments = [.. encoding, command, "--no-edit", sha];
         var result = await _runner.RunAsync(
             repoPath,
             arguments,

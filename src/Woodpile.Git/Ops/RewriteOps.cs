@@ -251,7 +251,10 @@ public sealed class RewriteOps
                     arguments.Add($"{sha}^");
                 }
 
-                arguments.InsertRange(0, rewritten.Override);
+                if (action == "reword" && rewritten is { OwnEncoding: not null, LegacyCommit: null })
+                {
+                    arguments.InsertRange(0, ["-c", "i18n.commitEncoding=UTF-8"]);
+                }
 
                 cancellationToken.ThrowIfCancellationRequested();
                 rebaseStarted = true;
@@ -340,25 +343,7 @@ public sealed class RewriteOps
         }
 
         var ownEncoding = await new StoredMessageReader(_runner).ReadOwnEncodingAsync(repoPath, cancellationToken).ConfigureAwait(false);
-        var messages = RewrittenMessages.Read(log.ToArray(), ownEncoding);
-        if (ownEncoding is null || action == "reword")
-        {
-            // A reword writes a new message in UTF-8 when no other message needs its bytes.
-            return messages is { OwnEncoding: not null, LegacyCommit: null } && action == "reword"
-                ? messages with { Override = ["-c", "i18n.commitEncoding=UTF-8"] }
-                : messages;
-        }
-
-        // A fixup and a drop write only stored messages, so the choice is the same as for a plain rebase.
-        try
-        {
-            var choice = await new CommitEncodingChoice(_runner).ForCommitsAsync(repoPath, ranges, cancellationToken).ConfigureAwait(false);
-            return messages with { BlockedReason = null, Override = choice };
-        }
-        catch (InvalidOperationException exception)
-        {
-            return messages with { BlockedReason = exception.Message };
-        }
+        return RewrittenMessages.Read(log.ToArray(), ownEncoding);
     }
 
     private static string? ReadAutostashConflictMessage(GitResult result)

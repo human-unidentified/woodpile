@@ -40,14 +40,5 @@ public static class CommitMessageRules
     public static string AsciiOnly(string commit) =>
         $"This history has mixed encodings ({commit}). Write the new message in ASCII.";
 
-    public static string NoSafeEncoding(string commit) =>
-        $"This history has mixed encodings ({commit}). Git would damage a message. Change i18n.commitEncoding, or finish this in a terminal.";
-
-    public static string AuthorNotUtf8(string commit) =>
-        $"The author name of {commit} is not UTF-8, and git would damage it. Abort the rebase.";
-
-    public static string NameNeedsUtf8(string encoding) =>
-        $"A branch or remote name would be damaged in {encoding} with a list of commits. Pull without the list, or change i18n.commitEncoding.";
-
     private static string Normalize(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n');
 }

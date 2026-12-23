@@ -184,6 +184,8 @@ public sealed class CommitMessageBytesTests
 
     [Theory]
     [InlineData("reword")]
+    [InlineData("fixup")]
+    [InlineData("drop")]
     public async Task HistoryEdit_Utf8DescendantWithOtherCommitEncoding_IsBlocked(string action)
     {
         using var repo = CreateRepo(configured: true);
