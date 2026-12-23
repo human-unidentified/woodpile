@@ -37,7 +37,7 @@ public partial class RepoTabViewModel
 
         if (IsChangesView)
         {
-            return SelectedChange is { } change ? ExternalDiffRequestFor(change) : null;
+            return ToolChange is { } change ? ExternalDiffRequestFor(change) : null;
         }
 
         return !IsCommitFilesStale && SelectedCommitFile is { } file ? ExternalDiffRequestFor(file) : null;

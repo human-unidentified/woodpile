@@ -37,6 +37,24 @@ public sealed class DiscardTargetsTests
     }
 
     [Fact]
+    public async Task Question_CountsANewFolderAsAFolder()
+    {
+        List<FileChangeItem> items =
+        [
+            new("changed.cs", null, 'M', false),
+            new("new.cs", null, '?', false),
+            new("folder/", null, '?', false),
+        ];
+        var selection = await DiscardTargets.ForSelectionAsync(
+            items,
+            folder => Task.FromResult<IReadOnlyList<string>>([folder + "a", folder + "b"]));
+
+        var question = DiscardQuestion.For(items, selection, fromFolder: false, "Recycle Bin")!;
+
+        Assert.EndsWith("1 untracked file and 1 untracked folder are moved to the Recycle Bin.", question.Detail);
+    }
+
+    [Fact]
     public void ForAll_SkipsUntrackedAndAddsBothSidesOfRename()
     {
         var paths = DiscardTargets.ForAll(
