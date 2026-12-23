@@ -20,6 +20,7 @@
 - Woodpile asks for a user name, a password or the passphrase of an SSH key when git or ssh needs it, and it shows the fingerprint of an unknown SSH host. Before, such a fetch, pull or push failed, or waited forever with the OpenSSH of Windows. Git Credential Manager and your own askpass program (`core.askPass`, `GIT_ASKPASS` or `SSH_ASKPASS`) still come first. Woodpile does not save the answers.
 
 ### Fixed
+- The history of a repository with SHA-256 object names says `SHA-256 repositories are not supported.` Before, it asked you to try again.
 - The log file no longer loses lines when two Woodpile windows write to it at the same moment.
 - A branch or tag name that starts with `-` is no longer read as a git option. Before, a rename of a branch to `-f` renamed the current branch over it, and the old commits of that branch had no name left.
 - A change in an ignored folder no longer runs `git status`, for example during a build into `bin` and `obj`. This follows all ignore rules of git: `.gitignore`, `.git/info/exclude` and `core.excludesFile`. It also works for other worktrees and for submodules.

@@ -7,6 +7,7 @@ namespace Woodpile.Git.Search;
 public sealed class CompactCommitStore
 {
     private const int ShaLength = 20;
+    private const int Sha256Length = 32;
     private const int InitialCapacity = 1024;
 
     private byte[] _shas = new byte[ShaLength * InitialCapacity];
@@ -28,7 +29,7 @@ public sealed class CompactCommitStore
     {
         if (shaHex.Length != ShaLength * 2)
         {
-            throw new FormatException("Expected a 40-character hexadecimal SHA.");
+            throw WrongLength(shaHex.Length);
         }
 
         if (_count == _authorIds.Length)
@@ -77,7 +78,7 @@ public sealed class CompactCommitStore
     {
         if (shaHex.Length != ShaLength * 2)
         {
-            throw new FormatException("Expected a 40-character hexadecimal SHA.");
+            throw WrongLength(shaHex.Length);
         }
 
         if (_count == _authorIds.Length)
@@ -225,7 +226,7 @@ public sealed class CompactCommitStore
         {
             if (parent.Length != ShaLength * 2)
             {
-                throw new FormatException("Expected a 40-character hexadecimal SHA.");
+                throw WrongLength(parent.Length);
             }
 
             if ((next + 1) * ShaLength > _parentShas.Length)
@@ -244,6 +245,11 @@ public sealed class CompactCommitStore
 
         _parentOffsets[_count + 1] = next;
     }
+
+    private static Exception WrongLength(int length) =>
+        length == Sha256Length * 2
+            ? new Sha256NotSupportedException()
+            : new FormatException("Expected a 40-character hexadecimal SHA.");
 
     private static string ToHex(ReadOnlySpan<byte> sha)
     {
