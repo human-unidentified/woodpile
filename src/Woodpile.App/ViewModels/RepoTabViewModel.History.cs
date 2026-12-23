@@ -392,7 +392,7 @@ public partial class RepoTabViewModel
                 {
                     _historyTips = null;
                     _loadingSource = null;
-                    HistorySummary = UiErrors.Failed("Could not load the history. Try again.", exception);
+                    HistorySummary = UiErrors.HistoryFailed(exception);
                 }
             });
         }
