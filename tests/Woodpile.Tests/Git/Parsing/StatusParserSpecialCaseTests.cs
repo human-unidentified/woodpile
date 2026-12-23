@@ -50,6 +50,21 @@ public sealed class StatusParserSpecialCaseTests
         Assert.Equal("libs/child with space", change.Path);
         Assert.Equal(staged, change.IsStaged);
         Assert.Equal(expected, change.Status);
+        Assert.True(change.IsSubmodule);
+    }
+
+    [Fact]
+    public void Parse_SubmoduleRenameAndConflict_AreSubmodules()
+    {
+        var output = string.Join('\0',
+            "2 R. S... 160000 160000 160000 aaaa aaaa R100 libs/new",
+            "libs/old",
+            "u UU S... 160000 160000 160000 160000 aaaa bbbb cccc libs/conflict",
+            "1 .M N... 100644 100644 100644 aaaa aaaa file.txt");
+
+        var status = StatusParser.Parse(output);
+
+        Assert.Equal(["libs/new", "libs/conflict"], status.Changes.Where(change => change.IsSubmodule).Select(change => change.Path));
     }
 
     [Theory]

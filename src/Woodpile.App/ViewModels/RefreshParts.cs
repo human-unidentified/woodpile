@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 
@@ -33,6 +34,12 @@ public static class RefreshParts
 
         return (failed, error);
     }
+
+    /// <summary>The parts that a stage, unstage or discard changes, besides the status.</summary>
+    public static RepoChangeKind AfterIndexCommand(RepoStatus? before, RepoStatus? after) =>
+        HasSubmodule(before) || HasSubmodule(after) ? RepoChangeKind.Submodules : RepoChangeKind.None;
+
+    private static bool HasSubmodule(RepoStatus? status) => status?.Changes.Any(change => change.IsSubmodule) == true;
 
     public static bool IsReadError(Exception exception) =>
         exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception;
