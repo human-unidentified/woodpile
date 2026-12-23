@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 
@@ -65,6 +66,88 @@ public sealed partial class MainWindow
         }
     }
 
+    private void OnCommitRowsClearing()
+    {
+        if (_historySelectionTab is { } tab && CommitFilesList.Scroll is { } scroll)
+        {
+            tab.CommitListOffset = scroll.Offset.Y;
+        }
+    }
+
+    private void ShowCommitRows(double? offset, bool reveal)
+    {
+        if (_historySelectionTab is not { CommitFileRows: { } rows }
+            || !ReferenceEquals(CommitFilesList.ItemsSource, rows))
+        {
+            return;
+        }
+
+        // The list keeps the offset of the rows that it showed before.
+        CommitFilesList.UpdateLayout();
+        if (offset is { } y && CommitFilesList.Scroll is { } scroll)
+        {
+            scroll.Offset = new Vector(scroll.Offset.X, y);
+            CommitFilesList.UpdateLayout();
+        }
+
+        if (reveal && FirstSelectedCommitIndex() is var index and >= 0)
+        {
+            CommitFilesList.ScrollIntoView(index);
+        }
+    }
+
+    // The commit header can grow after the list is shown, for example when its buttons appear.
+    private void OnCommitFilesSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        var before = e.PreviousSize.Height;
+        if (e.NewSize.Height >= before && before > 0)
+        {
+            return;
+        }
+
+        var index = FirstSelectedCommitIndex();
+        if (index >= 0 && (before == 0 || IsCommitRowInView(index, before)))
+        {
+            Dispatcher.UIThread.Post(() => CommitFilesList.ScrollIntoView(index));
+        }
+    }
+
+    private int FirstSelectedCommitIndex() =>
+        CommitFilesList.Selection.SelectedIndexes is { Count: > 0 } indexes ? indexes.Min() : -1;
+
+    private bool IsCommitRowInView(int index, double viewHeight) =>
+        CommitFilesList.ContainerFromIndex(index) is { } container
+        && container.TranslatePoint(default, CommitFilesList) is { } top
+        && top.Y >= -0.5
+        && top.Y + container.Bounds.Height <= viewHeight + 0.5;
+
+    // After an expand: a selected file of the folder that is on screen. Else the folder.
+    private ITreeRow CommitFocusTarget(RepoTabViewModel tab, FileFolderRow folder, bool expanded)
+    {
+        if (!expanded || tab.CommitFileRows is not { } rows)
+        {
+            return folder;
+        }
+
+        foreach (var index in CommitFilesList.Selection.SelectedIndexes.Order())
+        {
+            if (rows.RowAt(index) is not CommitFileRow file || !IsCommitRowInView(index, CommitFilesList.Bounds.Height))
+            {
+                continue;
+            }
+
+            for (var parent = tab.CommitRowParent(file); parent is not null; parent = tab.CommitRowParent(parent))
+            {
+                if (ReferenceEquals(parent, folder))
+                {
+                    return file;
+                }
+            }
+        }
+
+        return folder;
+    }
+
     private void ToggleCommitFolder(RepoTabViewModel tab, FileFolderRow folder, bool expanded, bool withSubfolders = false)
     {
         var focused = GetFocusedControl();
@@ -80,7 +163,7 @@ public sealed partial class MainWindow
         // The row with the focus can be one of the rows that the folder hid.
         if (hadFocus && (GetFocusedControl() is not { } current || !IsWithin(current, CommitFilesList)))
         {
-            FocusCommitRow(folder);
+            FocusCommitRow(CommitFocusTarget(tab, folder, expanded));
         }
     }
 
@@ -173,7 +256,12 @@ public sealed partial class MainWindow
         {
             var item = new MenuItem { Header = header, IsEnabled = blockedReason is null };
             SetDisabledHint(item, blockedReason);
-            item.Click += (_, _) => ToggleCommitFolder(tab, folder, expand, withSubfolders: true);
+            item.Click += (_, _) =>
+            {
+                ToggleCommitFolder(tab, folder, expand, withSubfolders: true);
+                // Posted: the menu gives the focus back first.
+                Dispatcher.UIThread.Post(() => FocusCommitRow(CommitFocusTarget(tab, folder, expand)));
+            };
             flyout.Items.Add(item);
         }
 
