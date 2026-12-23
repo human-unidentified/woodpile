@@ -247,33 +247,45 @@ public sealed class WorktreeOps
         return Path.Combine(gitDir, "woodpile.json");
     }
 
+    // A missing file means no labels. A read error throws, so that no caller writes empty labels over the file.
     public async Task<WorktreeMetadata> ReadMetadataAsync(
         string worktreePath,
         CancellationToken cancellationToken = default)
     {
+        var path = await GetMetadataPathAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+        string json;
         try
         {
-            var path = await GetMetadataPathAsync(worktreePath, cancellationToken).ConfigureAwait(false);
-            if (!File.Exists(path))
-            {
-                return new WorktreeMetadata();
-            }
-
-            var json = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
-            var metadata = JsonSerializer.Deserialize(json, WorktreeMetadataJsonContext.Default.WorktreeMetadata)
-                ?? new WorktreeMetadata();
-            metadata.Agent ??= string.Empty;
-            metadata.Task ??= string.Empty;
-            metadata.Note ??= string.Empty;
-            metadata.Status ??= string.Empty;
-            metadata.StatusAt ??= string.Empty;
-            metadata.CreatedAt ??= string.Empty;
-            return metadata;
+            json = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or GitException or ArgumentException or NotSupportedException)
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
             return new WorktreeMetadata();
         }
+
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return new WorktreeMetadata();
+        }
+
+        WorktreeMetadata metadata;
+        try
+        {
+            metadata = JsonSerializer.Deserialize(json, WorktreeMetadataJsonContext.Default.WorktreeMetadata)
+                ?? new WorktreeMetadata();
+        }
+        catch (JsonException exception)
+        {
+            throw new IOException($"Cannot read the worktree labels. The file is not valid JSON: {path}", exception);
+        }
+
+        metadata.Agent ??= string.Empty;
+        metadata.Task ??= string.Empty;
+        metadata.Note ??= string.Empty;
+        metadata.Status ??= string.Empty;
+        metadata.StatusAt ??= string.Empty;
+        metadata.CreatedAt ??= string.Empty;
+        return metadata;
     }
 
     public async Task WriteMetadataAsync(
@@ -290,8 +302,53 @@ public sealed class WorktreeOps
         }
 
         var json = JsonSerializer.Serialize(metadata, WorktreeMetadataJsonContext.Default.WorktreeMetadata);
-        await File.WriteAllTextAsync(path, json + Environment.NewLine, TextEncodings.Utf8NoBom, cancellationToken).ConfigureAwait(false);
+        var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await File.WriteAllTextAsync(temporaryPath, json + Environment.NewLine, TextEncodings.Utf8NoBom, cancellationToken).ConfigureAwait(false);
+            File.Move(temporaryPath, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
     }
+
+    public async Task<WorktreeMetadata> UpdateMetadataAsync(
+        string worktreePath,
+        WorktreeMetadata original,
+        WorktreeMetadata edited,
+        CancellationToken cancellationToken = default)
+    {
+        // The file can change while the dialog is open, so only the fields that the user changed replace it.
+        var current = await ReadMetadataAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+        if (IsEdited(original.Agent, edited.Agent))
+        {
+            current.Agent = edited.Agent;
+        }
+
+        if (IsEdited(original.Task, edited.Task))
+        {
+            current.Task = edited.Task;
+        }
+
+        if (IsEdited(original.Note, edited.Note))
+        {
+            current.Note = edited.Note;
+        }
+
+        if (IsEdited(original.Status, edited.Status))
+        {
+            current.Status = edited.Status;
+            current.StatusAt = edited.StatusAt;
+        }
+
+        await WriteMetadataAsync(worktreePath, current, cancellationToken).ConfigureAwait(false);
+        return current;
+    }
+
+    // The dialog trims its single-line fields, so a trimmed old value is not an edit.
+    private static bool IsEdited(string before, string after) => after != before && after != before.Trim();
 
     public async Task<WorktreeMetadata> UpdateStatusAsync(
         string worktreePath,

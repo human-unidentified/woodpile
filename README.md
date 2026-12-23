@@ -90,7 +90,7 @@ An agent can report what it does. The text appears in the Woodpile window at onc
 Woodpile.exe status "running tests"
 ```
 
-The command does not open a window. It finds the worktree from the current folder, writes the text to `woodpile.json` in the Git folder of the worktree, and exits with code `0` (code `1` outside a repository).
+The command does not open a window. It finds the worktree from the current folder, writes the text to `woodpile.json` in the Git folder of the worktree, and exits with code `0` (code `1` outside a repository, or when `woodpile.json` cannot be read).
 
 Add this paragraph to the `AGENTS.md` or `CLAUDE.md` of your project:
 
