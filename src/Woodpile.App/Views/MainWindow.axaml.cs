@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -8,6 +9,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
@@ -68,6 +70,8 @@ public sealed partial class MainWindow : Window
     private bool _syncingChangeSelection;
     private bool _historyGraphDragMoved;
     private int _quietStatusVersion;
+    private readonly ReusedRowTemplate _historyRowTemplate;
+    private readonly ReusedRowTemplate _historyCompactRowTemplate;
     private double _commandLogHeight = CommandLogMinHeight;
     private double _baseMinHeight;
     private Control? _focusBeforeProgress;
@@ -79,6 +83,8 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _historyRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowSingleTemplate"]!);
+        _historyCompactRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowCompactTemplate"]!);
         _baseMinHeight = MinHeight;
         _branchClickTimer.OnTick(OnBranchClickTimerTick);
         ProgressOverlay.PropertyChanged += OnProgressOverlayPropertyChanged;

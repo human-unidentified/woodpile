@@ -39,6 +39,7 @@
 - A commit, pull or other command that succeeded no longer shows as failed when only the refresh after it fails. Pull and merge refresh the tab once, not twice.
 - A click on a commit in a large repository shows its files and diff without a freeze. Before, each click read every row of the history: about a quarter of a second for 300,000 commits.
 - With fsmonitor on, Woodpile no longer runs `git status` all the time in an idle repository.
+- Fast scrolling of the history no longer stutters, for example when you hold `Page Down`. The list uses the rows that leave the screen again. Before, it built each new row from zero.
 - Holding an arrow key in the history no longer blocks the window. Commits that you only pass start no git process.
 - A commit from another program always appears in the history. Before, it could stay missing until F5 when Woodpile ran its own command at the same moment.
 - Reword, Fixup and Drop are off when Woodpile cannot check whether the commit is already on a remote.
