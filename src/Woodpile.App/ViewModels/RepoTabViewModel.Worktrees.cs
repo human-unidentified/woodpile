@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Model;
@@ -133,6 +134,7 @@ public partial class RepoTabViewModel
 
         var desiredItems = new List<WorktreeItem>(linkedWorktrees.Count);
         var operations = new WorktreeOps(Session.Runner);
+        // Not the slots of all tabs: a command of the user must not wait for their background statuses.
         using var semaphore = new SemaphoreSlim(4, 4);
         var tasks = new List<Task<WorktreeReadResult>>(linkedWorktrees.Count);
         foreach (var worktree in linkedWorktrees)
@@ -439,57 +441,69 @@ public partial class RepoTabViewModel
 
     private void QueueWorktreeStatusRefresh(string path)
     {
-        if (!_worktreeMonitors.TryGetValue(path, out var monitor) || monitor.StatusScheduled)
+        // The status of the tab covers its own folder.
+        if (PathsEqual(path, RepoPath) || !_worktreeMonitors.TryGetValue(path, out var monitor))
         {
             return;
         }
 
-        var elapsed = DateTime.UtcNow - monitor.LastStatusUtc;
-        var delay = elapsed >= TimeSpan.FromSeconds(5) ? TimeSpan.Zero : TimeSpan.FromSeconds(5) - elapsed;
-        monitor.StatusScheduled = true;
+        StartWorktreeStatusWait(monitor, monitor.StatusPace.Request(DateTime.UtcNow - monitor.LastStatusUtc, _isInBackground));
+    }
+
+    private void ResumeWorktreeStatus()
+    {
+        foreach (var monitor in _worktreeMonitors.Values)
+        {
+            StartWorktreeStatusWait(monitor, monitor.StatusPace.Resume());
+        }
+    }
+
+    private void StartWorktreeStatusWait(WorktreeMonitor monitor, TimeSpan? delay)
+    {
+        if (delay is not { } wait)
+        {
+            return;
+        }
+
         var cancellation = new CancellationTokenSource();
         var delayToken = cancellation.Token;
         monitor.SetDelayCancellation(cancellation);
         App.FireAndForget(
             Task.Run(async () =>
             {
+                if (wait > TimeSpan.Zero)
+                {
+                    await Task.Delay(wait, delayToken).ConfigureAwait(false);
+                }
+
+                await _worktreeStatusSlots.WaitAsync(delayToken).ConfigureAwait(false);
                 try
                 {
-                    if (delay > TimeSpan.Zero)
+                    await Dispatcher.UIThread.InvokeAsync(async () =>
                     {
-                        await Task.Delay(delay, delayToken).ConfigureAwait(false);
-                    }
+                        if (!delayToken.IsCancellationRequested && monitor.StatusPace.Start(_isInBackground))
+                        {
+                            await RefreshWorktreeStatusAsync(monitor);
+                        }
+                    });
                 }
-                catch (OperationCanceledException)
+                finally
                 {
-                    return;
+                    _worktreeStatusSlots.Release();
                 }
-
-                await Dispatcher.UIThread.InvokeAsync(async () =>
-                {
-                    monitor.StatusScheduled = false;
-                    if (!_worktreeMonitors.TryGetValue(path, out var current) || !ReferenceEquals(current, monitor))
-                    {
-                        return;
-                    }
-
-                    await RefreshWorktreeStatusAsync(path);
-                });
             }),
             "Worktree status refresh");
     }
 
-    private async Task RefreshWorktreeStatusAsync(string path)
+    private async Task RefreshWorktreeStatusAsync(WorktreeMonitor monitor)
     {
-        if (!_worktreeMonitors.TryGetValue(path, out var monitor))
-        {
-            return;
-        }
-
+        var path = monitor.Path;
+        var watch = Stopwatch.StartNew();
         try
         {
             var operations = new WorktreeOps(Session.Runner);
             var status = await operations.ReadStatusAsync(path);
+            watch.Stop();
             var changedFileCount = CountChangedFiles(status.Changes);
             monitor.LastChangesCount = changedFileCount;
             monitor.LastStatusUtc = DateTime.UtcNow;
@@ -507,6 +521,14 @@ public partial class RepoTabViewModel
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
+        }
+        finally
+        {
+            var next = monitor.StatusPace.Finish(watch.Elapsed, _isInBackground);
+            if (_worktreeMonitors.TryGetValue(path, out var current) && ReferenceEquals(current, monitor))
+            {
+                StartWorktreeStatusWait(monitor, next);
+            }
         }
     }
 

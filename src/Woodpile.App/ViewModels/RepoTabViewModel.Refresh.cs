@@ -84,10 +84,7 @@ public partial class RepoTabViewModel
             }
         });
         var (again, report) = _refreshRetry.After(kind, failed);
-        lock (_changeGate)
-        {
-            _pendingChange |= again;
-        }
+        OnRepositoryChanged(this, again);
 
         if (report && error is not null)
         {
@@ -184,7 +181,16 @@ public partial class RepoTabViewModel
     private void ReportFailedRefresh(Exception exception) =>
         RefreshFailed?.Invoke(UiErrors.Failed("The command finished, but the view could not refresh. Press F5.", exception));
 
-    public async Task RefreshStatusAsync(CancellationToken cancellationToken = default)
+    public Task RefreshStatusAsync(CancellationToken cancellationToken = default) =>
+        RefreshStatusAsync(evenIfNewerRuns: false, cancellationToken);
+
+    /// <summary>
+    /// After this call the tab shows a status that is not older than the call. Use it before a dialog that names the
+    /// current branch: in the background the tab does not refresh, so another program can have changed it.
+    /// </summary>
+    public Task ShowCurrentStatusAsync() => RefreshStatusAsync(evenIfNewerRuns: true, CancellationToken.None);
+
+    private async Task RefreshStatusAsync(bool evenIfNewerRuns, CancellationToken cancellationToken)
     {
         if (_disposed)
         {
@@ -195,7 +201,7 @@ public partial class RepoTabViewModel
         var statusWatch = Stopwatch.StartNew();
         var status = await Session.ReadStatusAsync(IgnoreDirtySubmodules, cancellationToken);
         statusWatch.Stop();
-        if (generation != _statusGeneration)
+        if (IsOutdated())
         {
             return;
         }
@@ -204,12 +210,13 @@ public partial class RepoTabViewModel
         if (status.Branch is null)
         {
             headSha = (await Session.ReadHeadAsync(cancellationToken)).Sha ?? string.Empty;
-            if (generation != _statusGeneration)
+            if (IsOutdated())
             {
                 return;
             }
         }
 
+        _shownStatusGeneration = generation;
         _lastStatus = status;
         HeadSha = headSha;
         ApplyStatus(status);
@@ -221,6 +228,9 @@ public partial class RepoTabViewModel
             _healthChecked = true;
             App.FireAndForget(CheckRepositoryHealthAsync(statusWatch.ElapsedMilliseconds), "Repository health check");
         }
+
+        bool IsOutdated() =>
+            _disposed || generation < _shownStatusGeneration || (!evenIfNewerRuns && generation != _statusGeneration);
     }
 
     private void ApplyStatus(RepoStatus status)

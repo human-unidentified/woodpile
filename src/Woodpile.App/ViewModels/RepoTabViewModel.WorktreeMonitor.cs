@@ -22,7 +22,7 @@ public partial class RepoTabViewModel
 
         public DateTimeOffset? LastActivity { get; set; }
 
-        public bool StatusScheduled { get; set; }
+        public StatusPace StatusPace { get; } = new();
 
         private CancellationTokenSource? _delayCancellation;
 

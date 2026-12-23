@@ -422,7 +422,7 @@ public sealed partial class MainWindow
             isEnabled: !branch.IsCurrent);
         AddAction(
             $"Rebase {currentBranch} onto this branch...",
-            () => ConfirmAndRebaseBranchAsync(tab, currentBranch, branch.Name, branch.Name),
+            () => ConfirmAndRebaseBranchAsync(tab, branch.Name, branch.Name),
             isEnabled: !branch.IsCurrent);
         flyout.Items.Add(new Separator());
 
@@ -706,6 +706,7 @@ public sealed partial class MainWindow
             ResetMode.Mixed => "Reset mixed",
             _ => "Reset hard",
         };
+        await tab.ShowCurrentStatusAsync();
         var branchPushed = await new CommitOps(tab.Session.Runner).TryIsHeadOnRemoteAsync(tab.RepoPath);
         List<string>? lostFiles = null;
         string question;
