@@ -1260,6 +1260,10 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             _activeProgressTab.Progress.PropertyChanged += OnActiveProgressChanged;
             _activeProgressTab.PropertyChanged += OnActiveTabPropertyChanged;
+            if (_activeProgressTab.TakeRefreshError() is { } refreshError)
+            {
+                StatusMessage = refreshError;
+            }
         }
 
         OnPropertyChanged(nameof(CanRunCommands));
@@ -1397,6 +1401,10 @@ public partial class MainWindowViewModel : ViewModelBase
                 if (ReferenceEquals(ActiveTab, tab))
                 {
                     StatusMessage = text;
+                }
+                else
+                {
+                    tab.KeepRefreshError(text);
                 }
             };
             tab.HistoryColumns.GraphWidth = new GridLength(graphWidth);
