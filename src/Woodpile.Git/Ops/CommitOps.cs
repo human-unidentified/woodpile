@@ -95,16 +95,22 @@ public sealed class CommitOps
         return result.StandardOutput.TrimEnd('\r', '\n');
     }
 
-    public async Task<bool> IsHeadOnRemoteAsync(
+    public Task<bool> IsHeadOnRemoteAsync(
         string repoPath,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        new PublishedCheck(_runner).IsPublishedAsync(repoPath, "HEAD", cancellationToken);
+
+    /// <returns>Null when git cannot answer, for example because of one broken remote branch.</returns>
+    public async Task<bool?> TryIsHeadOnRemoteAsync(string repoPath, CancellationToken cancellationToken = default)
     {
-        var result = await _runner.RunAsync(
-            repoPath,
-            ["branch", "-r", "--contains", "HEAD"],
-            new GitOptions { BackgroundRead = true },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-        return !string.IsNullOrWhiteSpace(result.StandardOutput);
+        try
+        {
+            return await IsHeadOnRemoteAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        }
+        catch (GitException)
+        {
+            return null;
+        }
     }
 
     private async Task<string> ReadConfigAsync(string repoPath, string key, CancellationToken cancellationToken)

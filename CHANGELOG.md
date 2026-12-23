@@ -43,6 +43,7 @@
 - Holding an arrow key in the history no longer blocks the window. Commits that you only pass start no git process.
 - A commit from another program always appears in the history. Before, it could stay missing until F5 when Woodpile ran its own command at the same moment.
 - Reword, Fixup and Drop are off when Woodpile cannot check whether the commit is already on a remote.
+- In a repository with many remote branches and no commit-graph, Amend, Reset and the menu of a commit no longer wait for seconds for the check if the commit is already on a remote. An unreadable remote branch no longer makes a commit look unpublished.
 - The history of the current branch loads when its remote branch was deleted. Before, it showed an error after a merged branch was pruned.
 - A failed auto-fetch shows `Auto-fetch failed` in the status bar, and its tooltip says why. A click opens `Fetch`. After a sign-in error, auto-fetch waits until you fetch all remotes without an error, so a wrong password is not sent again and again. In a repository with one remote, a pull also ends the wait. Before, the failure was not visible.
 - Pull and Push find the remote in a partial clone. Before, they said that no remote is configured.

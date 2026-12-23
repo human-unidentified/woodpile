@@ -706,7 +706,7 @@ public sealed partial class MainWindow
             ResetMode.Mixed => "Reset mixed",
             _ => "Reset hard",
         };
-        var branchPushed = await new CommitOps(tab.Session.Runner).IsHeadOnRemoteAsync(tab.RepoPath);
+        var branchPushed = await new CommitOps(tab.Session.Runner).TryIsHeadOnRemoteAsync(tab.RepoPath);
         List<string>? lostFiles = null;
         string question;
         string detailText;
@@ -729,10 +729,12 @@ public sealed partial class MainWindow
             detailText = $"{detail} A backup ref is created first.";
         }
 
-        if (branchPushed)
+        detailText += branchPushed switch
         {
-            detailText += " The branch is already pushed. You will need a force push.";
-        }
+            true => " The branch is already pushed. You will need a force push.",
+            null => " Woodpile could not check if the branch is on a remote. If it is, you will need a force push.",
+            _ => string.Empty,
+        };
 
         var ok = await new ConfirmDialog(
             label,
