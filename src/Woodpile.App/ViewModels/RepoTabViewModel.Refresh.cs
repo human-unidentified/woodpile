@@ -101,7 +101,8 @@ public partial class RepoTabViewModel
     private void ApplyStatus(RepoStatus status)
     {
         var previousSelection = SelectedChanges;
-        BranchName = status.Branch ?? "detached HEAD";        Upstream = status.Upstream ?? string.Empty;
+        BranchName = status.Branch ?? "detached HEAD";
+        Upstream = status.Upstream ?? string.Empty;
         Ahead = status.Ahead;
         Behind = status.Behind;
         _repoState = status.State;
