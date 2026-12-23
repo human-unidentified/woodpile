@@ -31,7 +31,6 @@ public partial class RepoTabViewModel
 
         if (!_disposed && _historyVersion != (_lastRefsOutput, HeadSha))
         {
-            CancelHistoryLoad();
             App.FireAndForget(LoadHistoryAsync(), "Load history");
         }
     }

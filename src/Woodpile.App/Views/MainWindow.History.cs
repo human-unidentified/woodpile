@@ -1,4 +1,5 @@
 using System.Collections;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -11,6 +12,119 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow
 {
+    private (string Sha, double Y)? _historyAnchor;
+    private bool _historyHadFocus;
+
+    /// <summary>Null at the top of the list: there a new commit must show.</summary>
+    private (string Sha, double Y)? FirstVisibleHistoryRow()
+    {
+        if (HistoryList.Scroll is not { Offset.Y: > 0 })
+        {
+            return null;
+        }
+
+        (string Sha, double Y)? first = null;
+        foreach (var container in HistoryList.GetRealizedContainers())
+        {
+            if (container is { IsVisible: true, DataContext: HistoryRow row }
+                && container.TranslatePoint(default, HistoryList) is { } point
+                && point.Y > -container.Bounds.Height
+                && (first is null || point.Y < first.Value.Y))
+            {
+                first = (row.Sha, point.Y);
+            }
+        }
+
+        return first;
+    }
+
+    private void OnHistoryRowsReplacing()
+    {
+        _historyAnchor = FirstVisibleHistoryRow();
+        _historyHadFocus = IsFocusInside(HistoryList);
+        _syncingHistorySelection = true;
+    }
+
+    private void OnHistoryRowsReplaced(bool revealSelected)
+    {
+        try
+        {
+            if (_historySelectionTab is not { } tab || HistoryList.ItemsSource is not HistoryItemsSource rows)
+            {
+                return;
+            }
+
+            var selected = tab.SelectedCommit is { } commit ? rows.IndexOfSha(commit.Sha) : -1;
+            HistoryList.SelectedIndex = selected;
+            HistoryList.UpdateLayout();
+            if (!revealSelected
+                && _historyAnchor is { } anchor
+                && HistoryList.Scroll is { } scroll
+                && rows.IndexOfSha(anchor.Sha) is var index and >= 0)
+            {
+                HistoryList.ScrollIntoView(index);
+                // The scroll viewer can still follow a row of the old list and move the offset in the next pass.
+                for (var pass = 0; pass < 3; pass++)
+                {
+                    HistoryList.ItemsPanelRoot?.InvalidateMeasure();
+                    HistoryList.UpdateLayout();
+                    if (HistoryList.ContainerFromIndex(index)?.TranslatePoint(default, HistoryList) is not { } point)
+                    {
+                        HistoryList.ScrollIntoView(index);
+                    }
+                    else if (Math.Abs(point.Y - anchor.Y) > 0.5)
+                    {
+                        scroll.Offset = new Vector(scroll.Offset.X, scroll.Offset.Y + point.Y - anchor.Y);
+                    }
+                }
+
+                HistoryList.UpdateLayout();
+            }
+
+            if (!revealSelected && _historyAnchor is null && HistoryList.Scroll is { } topScroll)
+            {
+                topScroll.Offset = new Vector(topScroll.Offset.X, 0);
+                HistoryList.UpdateLayout();
+            }
+
+            var isAnchorLost = _historyAnchor is { } old && rows.IndexOfSha(old.Sha) < 0;
+            if ((revealSelected || isAnchorLost) && selected >= 0)
+            {
+                HistoryList.ScrollIntoView(selected);
+                HistoryList.UpdateLayout();
+            }
+
+            if (_historyHadFocus && selected >= 0)
+            {
+                (HistoryList.ContainerFromIndex(selected) ?? HistoryList).Focus(NavigationMethod.Pointer);
+            }
+        }
+        finally
+        {
+            _syncingHistorySelection = false;
+        }
+    }
+
+    private void OnHistorySelectionRestored()
+    {
+        if (_historySelectionTab?.SelectedCommit is not { } commit
+            || HistoryList.ItemsSource is not HistoryItemsSource rows
+            || HistoryList.Selection.SelectedIndexes.Count > 0)
+        {
+            return;
+        }
+
+        _syncingHistorySelection = true;
+        try
+        {
+            HistoryList.SelectedIndex = rows.IndexOfSha(commit.Sha);
+        }
+        finally
+        {
+            _syncingHistorySelection = false;
+        }
+    }
+
     private void SyncHistorySelectionFromViewModel()
     {
         if (_syncingHistorySelection
@@ -52,7 +166,10 @@ public sealed partial class MainWindow
             if (HistoryList.ItemsSource is IList rows && rows.Contains(row))
             {
                 selectedItems.Add(row);
-                HistoryList.ScrollIntoView(row);
+                if (!tab.IsRestoringSelection)
+                {
+                    HistoryList.ScrollIntoView(row);
+                }
             }
         }
         finally

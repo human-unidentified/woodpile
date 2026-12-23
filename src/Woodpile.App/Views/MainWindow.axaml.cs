@@ -228,6 +228,10 @@ public sealed partial class MainWindow : Window
         {
             _historySelectionTab.PropertyChanged -= OnActiveTabPropertyChanged;
             _historySelectionTab.StatusApplied -= OnActiveTabStatusApplied;
+            _historySelectionTab.HistoryRowsReplacing -= OnHistoryRowsReplacing;
+            _historySelectionTab.HistoryRowsReplaced -= OnHistoryRowsReplaced;
+            _historySelectionTab.HistorySelectionRestored -= OnHistorySelectionRestored;
+            _historySelectionTab.FirstVisibleCommit = null;
             _historySelectionTab.SidebarFilterApplied -= OnActiveTabSidebarFilterApplied;
             _historySelectionTab.SidebarRowsChanging -= OnActiveTabSidebarRowsChanging;
             _historySelectionTab.SidebarRowsChanged -= OnActiveTabSidebarRowsChanged;
@@ -244,6 +248,10 @@ public sealed partial class MainWindow : Window
         {
             tab.PropertyChanged += OnActiveTabPropertyChanged;
             tab.StatusApplied += OnActiveTabStatusApplied;
+            tab.HistoryRowsReplacing += OnHistoryRowsReplacing;
+            tab.HistoryRowsReplaced += OnHistoryRowsReplaced;
+            tab.HistorySelectionRestored += OnHistorySelectionRestored;
+            tab.FirstVisibleCommit = () => FirstVisibleHistoryRow()?.Sha;
             tab.SidebarFilterApplied += OnActiveTabSidebarFilterApplied;
             tab.SidebarRowsChanging += OnActiveTabSidebarRowsChanging;
             tab.SidebarRowsChanged += OnActiveTabSidebarRowsChanged;
