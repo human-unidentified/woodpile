@@ -36,6 +36,7 @@ public sealed class ModelsTests
         {
             new("feat/sync-engine", RefKind.LocalBranch, "aaaa", Upstream: "origin/feat/sync-engine", IsCurrent: true),
             new("main", RefKind.LocalBranch, "bbbb"),
+            new("origin/feat/sync-engine", RefKind.RemoteBranch, "cccc"),
         };
         var head = new HeadInfo(false, "feat/sync-engine", "aaaa");
 
@@ -45,9 +46,23 @@ public sealed class ModelsTests
         Assert.Equal(["HEAD", "refs/remotes/origin/feat/sync-engine"], scope.Revisions);
 
         var localUpstream = HistoryScope.ForCurrentBranch(
-            [new("topic", RefKind.LocalBranch, "aaaa", Upstream: "main", IsCurrent: true, UpstreamRef: "refs/heads/main")],
+            [
+                new("topic", RefKind.LocalBranch, "aaaa", Upstream: "main", IsCurrent: true, UpstreamRef: "refs/heads/main"),
+                new("main", RefKind.LocalBranch, "bbbb"),
+            ],
             new HeadInfo(false, "topic", "aaaa"));
         Assert.Equal(["HEAD", "refs/heads/main"], localUpstream.Revisions);
+
+        if (OperatingSystem.IsWindows())
+        {
+            var otherCase = HistoryScope.ForCurrentBranch(
+                [
+                    new("topic", RefKind.LocalBranch, "aaaa", IsCurrent: true, UpstreamRef: "refs/remotes/origin/Feature/b"),
+                    new("origin/feature/b", RefKind.RemoteBranch, "bbbb"),
+                ],
+                new HeadInfo(false, "topic", "aaaa"));
+            Assert.Equal(["HEAD", "refs/remotes/origin/feature/b"], otherCase.Revisions);
+        }
 
         var detached = HistoryScope.ForCurrentBranch([new("main", RefKind.LocalBranch, "bbbb")], new HeadInfo(true, null, "cccc"));
         Assert.Equal(["HEAD"], detached.Revisions);

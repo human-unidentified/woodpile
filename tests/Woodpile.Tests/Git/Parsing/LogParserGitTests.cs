@@ -57,6 +57,30 @@ public sealed class LogParserGitTests
     }
 
     [Fact]
+    public async Task ReadHistoryAsync_UpstreamIsDeleted_ReadsTheCurrentBranch()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        repo.Run("remote", "add", "origin", "https://example.invalid/repo.git");
+        repo.Run("update-ref", "refs/remotes/origin/main", "HEAD");
+        repo.Run("branch", "--quiet", "--set-upstream-to=origin/main");
+        repo.Run("update-ref", "-d", "refs/remotes/origin/main");
+        var refParser = new RefParser(repo.Runner);
+        var refs = await refParser.ReadRefsAsync(repo.RepoPath);
+        var head = await refParser.ReadHeadAsync(repo.RepoPath);
+        Assert.Equal("refs/remotes/origin/main", Assert.Single(refs).UpstreamRef);
+
+        var commits = new List<Commit>();
+        await foreach (var commit in new LogParser(repo.Runner).ReadHistoryAsync(repo.RepoPath, HistoryScope.ForCurrentBranch(refs, head)))
+        {
+            commits.Add(commit);
+        }
+
+        Assert.Equal("Base commit", Assert.Single(commits).Subject);
+    }
+
+    [Fact]
     public async Task ReadBodyAsync_ReturnsMultilineBody()
     {
         using var repo = new TempRepo();
