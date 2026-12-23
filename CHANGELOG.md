@@ -38,6 +38,7 @@
 - A commit from another program always appears in the history. Before, it could stay missing until F5 when Woodpile ran its own command at the same moment.
 - Reword, Fixup and Drop are off when Woodpile cannot check whether the commit is already on a remote.
 - The history of the current branch loads when its remote branch was deleted. Before, it showed an error after a merged branch was pruned.
+- A failed auto-fetch shows `Auto-fetch failed` in the status bar, and its tooltip says why. A click opens `Fetch`. After a sign-in error, auto-fetch waits until you fetch all remotes without an error, so a wrong password is not sent again and again. In a repository with one remote, a pull also ends the wait. Before, the failure was not visible.
 - Pull and Push find the remote in a partial clone. Before, they said that no remote is configured.
 - The Pull dialog starts with the upstream of the current branch. When the remote has no such branch and no branch with the same name, you choose one. Before, the dialog took the first branch of the list, and one click could merge an unrelated branch.
 - The search index of file names no longer downloads old file contents in a partial clone. In newly indexed commits, a search for the old name of a renamed file also finds the commit that renamed it.
