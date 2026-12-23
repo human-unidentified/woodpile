@@ -140,6 +140,9 @@ public partial class RepoTabViewModel
     private bool _canCommit;
 
     [ObservableProperty]
+    private string? _commitDisabledReason;
+
+    [ObservableProperty]
     private string _commitButtonText = "Commit (0)";
 
     [ObservableProperty]
@@ -293,9 +296,9 @@ public partial class RepoTabViewModel
             : $"Commit ({StagedChanges.Count})";
         var stored = Amend ? _headMessage : _pendingMessage ?? CopiedHeadMessage();
         CommitBlockedReason = CommitMessageRules.BlockedReason(stored, CommitMessage);
-        CanCommit = (StagedChanges.Count > 0 || Amend)
-            && !string.IsNullOrWhiteSpace(CommitMessage)
-            && CommitBlockedReason is null;
+        var disabledReason = DisabledActionRules.CommitBlockedReason(StagedChanges.Count > 0, Amend, CommitMessage, CommitBlockedReason);
+        CanCommit = disabledReason is null;
+        CommitDisabledReason = disabledReason;
     }
 
     // The box can still hold the message that Amend filled in. Git cannot reuse it for a new commit.
