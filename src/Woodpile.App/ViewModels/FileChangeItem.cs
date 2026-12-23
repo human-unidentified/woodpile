@@ -19,4 +19,9 @@ public sealed record FileChangeItem(string Path, string? OldPath, char Status, b
     public bool IsDeleted => Status == 'D';
 
     public bool IsRenamed => Status is 'R' or 'C';
+
+    /// <summary>
+    /// Git has no content of the file: it is untracked, or only its name is in the index ("git add -N").
+    /// </summary>
+    public bool IsNewOnDisk => Status == '?' || (!IsStaged && Status is 'A' or 'R' or 'C');
 }

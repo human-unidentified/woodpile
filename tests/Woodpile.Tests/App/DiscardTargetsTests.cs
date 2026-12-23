@@ -15,13 +15,25 @@ public sealed class DiscardTargetsTests
             new("src/folder/", null, '?', false),
         ];
 
-        var (tracked, files, folders) = await DiscardTargets.ForSelectionAsync(
+        var selection = await DiscardTargets.ForSelectionAsync(
             items,
             folder => Task.FromResult<IReadOnlyList<string>>([folder + "a", folder + "b"]));
 
-        Assert.Equal(["src/changed.cs", "src/gone.cs"], tracked);
-        Assert.Equal(["src/new.cs", "src/folder/a", "src/folder/b"], files);
-        Assert.Equal(["src/folder/"], folders);
+        Assert.Equal(["src/changed.cs", "src/gone.cs"], selection.Tracked);
+        Assert.Equal(["src/new.cs", "src/folder/a", "src/folder/b"], selection.UntrackedFiles);
+        Assert.Equal(["src/folder/"], selection.UntrackedFolders);
+    }
+
+    [Fact]
+    public void ForUnstage_AddsTheOldPathOfARenameButNotOfACopy()
+    {
+        var paths = DiscardTargets.ForUnstage(
+        [
+            new FileChangeItem("core/a.cs", "lib/a.cs", 'R', IsStaged: true),
+            new FileChangeItem("core/b.cs", "lib/b.cs", 'C', IsStaged: true),
+        ]);
+
+        Assert.Equal(["core/a.cs", "lib/a.cs", "core/b.cs"], paths);
     }
 
     [Fact]

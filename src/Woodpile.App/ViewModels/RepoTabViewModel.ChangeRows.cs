@@ -114,7 +114,7 @@ public partial class RepoTabViewModel
     private void UpdateSelectionSummary()
     {
         SelectedChangeCount = _selectedChanges.Count;
-        SelectedChangesAllUntracked = _selectedChanges.Count > 0 && _selectedChanges.All(item => item.Status == '?');
+        SelectedChangesAllUntracked = _selectedChanges.Count > 0 && _selectedChanges.All(item => item.IsNewOnDisk);
     }
 
     private void ChangeRows(Action change)

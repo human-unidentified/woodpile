@@ -392,14 +392,13 @@ public partial class RepoTabViewModel
         ExecuteIndexOperationAsync(token => new IndexOps(Session.Runner).UnstageAsync(RepoPath, paths, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> DiscardChangesAsync(
-        IReadOnlyList<string> trackedPaths,
-        IReadOnlyList<string> untrackedFiles,
-        IReadOnlyList<string> untrackedFolders,
+        DiscardSelection selection,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default) =>
         ExecuteIndexOperationAsync(
             token => Task.Run(
-                () => new DiscardOps(Session, _platformShell).DiscardAsync(trackedPaths, untrackedFiles, untrackedFolders, onOutput, token),
+                () => new DiscardOps(Session, _platformShell).DiscardAsync(
+                    selection.Tracked, selection.UntrackedFiles, selection.UntrackedFolders, selection.IntentToAdd, onOutput, token),
                 token),
             cancellationToken);
 

@@ -321,12 +321,9 @@ public sealed partial class MainWindow
 
                 if (hasConflictMarkers)
                 {
-                    var confirm = await new ConfirmDialog(
-                        "Resolve conflict",
+                    var confirm = await ConfirmConflictMarkersAsync(
                         $"\"{item.Path}\" still contains conflict markers. Mark it resolved anyway?",
-                        null,
-                        "Resolve anyway",
-                        dangerous: true).ShowDialog<bool>(this);
+                        "Resolve anyway");
                     if (!confirm)
                     {
                         return;
