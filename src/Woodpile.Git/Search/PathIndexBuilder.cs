@@ -131,11 +131,12 @@ public sealed class PathIndexBuilder
             arguments.Add("-z");
             arguments.Add("--format=%x01%H");
             arguments.Add("--name-only");
+            // Rename detection reads file contents, and a partial clone downloads them.
+            arguments.Add("--no-renames");
             if (incremental)
             {
                 arguments.Add("--stdin");
             }
-
 
             var options = new GitOptions
             {
