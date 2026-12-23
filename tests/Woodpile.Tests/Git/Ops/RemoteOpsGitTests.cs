@@ -9,6 +9,22 @@ namespace Woodpile.Tests.Git.Ops;
 public sealed class RemoteOpsGitTests
 {
     [Fact]
+    public async Task ListAsync_PartialClone_ReturnsTheRemote()
+    {
+        using var repo = new TempRepo();
+        repo.Run("remote", "add", "origin", "https://example.invalid/repo.git");
+        repo.Run("config", "remote.origin.promisor", "true");
+        repo.Run("config", "remote.origin.partialclonefilter", "blob:none");
+        repo.Run("remote", "add", "fork", "https://example.invalid/fork.git");
+
+        var remotes = await new RemoteOps(repo.Runner).ListAsync(repo.RepoPath);
+
+        Assert.Equal(
+            [("fork", "https://example.invalid/fork.git"), ("origin", "https://example.invalid/repo.git")],
+            remotes);
+    }
+
+    [Fact]
     public async Task FetchAsync_CancelWhileRunning_KillsGit()
     {
         using var repo = new TempRepo();
