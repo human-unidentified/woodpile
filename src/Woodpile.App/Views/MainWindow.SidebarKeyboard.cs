@@ -224,7 +224,7 @@ public sealed partial class MainWindow
                 currentButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, currentButton));
                 if (!wasChangesView && tab.IsChangesView)
                 {
-                    DispatcherTimer.RunOnce(FocusChangesList, TimeSpan.FromMilliseconds(100));
+                    UiTimer.RunOnce(FocusChangesList, TimeSpan.FromMilliseconds(100));
                 }
 
                 return;
