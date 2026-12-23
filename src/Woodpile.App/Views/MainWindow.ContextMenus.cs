@@ -324,16 +324,7 @@ public sealed partial class MainWindow
         RepoTabViewModel tab,
         bool showAtPointer)
     {
-        IReadOnlyList<RefInfo> refs;
-        try
-        {
-            refs = await tab.Session.ReadRefsAsync();
-        }
-        catch (GitException)
-        {
-            refs = [];
-        }
-
+        var refs = await tab.Session.ReadRefsAsync();
         var remotes = await tab.GetRemotesAsync();
         var currentBranch = tab.BranchName;
         var hasUpstream = !string.IsNullOrWhiteSpace(branch.Upstream);
@@ -712,34 +703,19 @@ public sealed partial class MainWindow
             ResetMode.Mixed => "Reset mixed",
             _ => "Reset hard",
         };
-        var branchPushed = false;
-        try
-        {
-            branchPushed = await new CommitOps(tab.Session.Runner).IsHeadOnRemoteAsync(tab.RepoPath);
-        }
-        catch (GitException)
-        {
-        }
-
+        var branchPushed = await new CommitOps(tab.Session.Runner).IsHeadOnRemoteAsync(tab.RepoPath);
         List<string>? lostFiles = null;
         string question;
         string detailText;
         if (mode == ResetMode.Hard)
         {
             question = $"Reset current branch and discard changes to {shortName}?";
-            try
-            {
-                var status = await tab.Session.ReadStatusAsync();
-                lostFiles = status.Changes
-                    .Where(change => change.Status != FileChangeStatus.Untracked)
-                    .Select(change => change.Path)
-                    .Distinct(StringComparer.Ordinal)
-                    .ToList();
-            }
-            catch (GitException)
-            {
-            }
-
+            var status = await tab.Session.ReadStatusAsync();
+            lostFiles = status.Changes
+                .Where(change => change.Status != FileChangeStatus.Untracked)
+                .Select(change => change.Path)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
             detailText = lostFiles is { Count: > 0 }
                 ? "Files that will be lost are listed below. A backup ref is created first."
                 : "A backup ref is created first.";

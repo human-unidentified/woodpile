@@ -29,6 +29,7 @@
     <Compile Include="..\..\src\Woodpile.App\ViewModels\PullMode.cs" Link="App\PullMode.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\RefreshParts.cs" Link="App\RefreshParts.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\RefreshRetry.cs" Link="App\RefreshRetry.cs" />
+    <Compile Include="..\..\src\Woodpile.App\ViewModels\CommitSearch.cs" Link="App\CommitSearch.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\LatestRequest.cs" Link="App\LatestRequest.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\HistorySelection.cs" Link="App\HistorySelection.cs" />
     <Compile Include="..\..\src\Woodpile.App\ViewModels\HistoryReveal.cs" Link="App\HistoryReveal.cs" />    <Compile Include="..\..\src\Woodpile.App\ViewModels\WorkingDiffSelectionState.cs" Link="App\WorkingDiffSelectionState.cs" />

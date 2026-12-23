@@ -379,7 +379,7 @@ public partial class RepoTabViewModel
         }
 
         var generation = ++_worktreesGeneration;
-        var worktrees = await TryReadWorktreesAsync(cancellationToken);
+        var worktrees = await Session.ReadWorktreesAsync(cancellationToken);
         if (generation != _worktreesGeneration)
         {
             return;
@@ -476,29 +476,15 @@ public partial class RepoTabViewModel
 
     private async Task RefreshStashesAsync(int generation, CancellationToken cancellationToken)
     {
-        try
+        var stashes = await new StashOps(Session.Runner).ListAsync(RepoPath, cancellationToken);
+        if (generation != _refsGeneration)
         {
-            var stashes = await new StashOps(Session.Runner).ListAsync(RepoPath, cancellationToken);
-            if (generation != _refsGeneration)
-            {
-                return;
-            }
-
-            Stashes = new ObservableCollection<StashEntry>(stashes);
-            StashHeader = $"STASH ({Stashes.Count})";
-            StashCount = Stashes.Count;
+            return;
         }
-        catch (GitException)
-        {
-            if (generation != _refsGeneration)
-            {
-                return;
-            }
 
-            Stashes = [];
-            StashHeader = "STASH";
-            StashCount = 0;
-        }
+        Stashes = new ObservableCollection<StashEntry>(stashes);
+        StashHeader = $"STASH ({Stashes.Count})";
+        StashCount = Stashes.Count;
     }
 
     private async Task RefreshSubmodulesAsync(CancellationToken cancellationToken = default)

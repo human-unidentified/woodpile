@@ -286,9 +286,16 @@ public partial class RepoTabViewModel
 
             UpdateCommitState();
 
-            AmendWarning = await operations.IsHeadOnRemoteAsync(RepoPath)
-                ? "Warning: the last commit is already on a remote."
-                : string.Empty;
+            try
+            {
+                AmendWarning = await operations.IsHeadOnRemoteAsync(RepoPath)
+                    ? "Warning: the last commit is already on a remote."
+                    : string.Empty;
+            }
+            catch (GitException)
+            {
+                AmendWarning = "Could not check if the last commit is on a remote.";
+            }
         }
         catch (GitException)
         {
