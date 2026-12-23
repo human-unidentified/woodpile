@@ -1392,6 +1392,13 @@ public partial class MainWindowViewModel : ViewModelBase
                     StatusMessage = transientStatus.Apply(StatusMessage, text);
                 }
             };
+            tab.RefreshFailed += text =>
+            {
+                if (ReferenceEquals(ActiveTab, tab))
+                {
+                    StatusMessage = text;
+                }
+            };
             tab.HistoryColumns.GraphWidth = new GridLength(graphWidth);
             tab.HistoryColumns.AuthorWidth = new GridLength(HistoryAuthorColumnWidth);
             tab.HistoryColumns.DateWidth = new GridLength(HistoryDateColumnWidth);
@@ -1474,8 +1481,6 @@ public partial class MainWindowViewModel : ViewModelBase
         return _gitRunner;
     }
 
-    private static Task RefreshTabInfoAsync(RepoTabViewModel tab) => tab.RefreshInfoAsync();
-
     private static async Task RefreshTabInfoSafeAsync(RepoTabViewModel tab)
     {
         try
@@ -1524,11 +1529,11 @@ public partial class MainWindowViewModel : ViewModelBase
                     await operations.CreateAsync(tab.RepoPath, branchName, startPoint, token);
                 }
 
-                await RefreshTabInfoAsync(tab);
+                StatusMessage = DefaultStatusMessage;
+                await tab.RefreshAfterCommandAsync();
             }, cancellationToken);
             tab.CancelHistoryLoad();
             App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
-            StatusMessage = DefaultStatusMessage;
             return null;
         }
         catch (GitException exception)
@@ -1549,11 +1554,11 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 var operations = new BranchOps(tab.Session.Runner);
                 await operations.CheckoutAsync(tab.RepoPath, branchName, token);
-                await RefreshTabInfoAsync(tab);
+                StatusMessage = DefaultStatusMessage;
+                await tab.RefreshAfterCommandAsync();
             }, cancellationToken);
             tab.CancelHistoryLoad();
             App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
-            StatusMessage = DefaultStatusMessage;
             return null;
         }
         catch (GitException exception)

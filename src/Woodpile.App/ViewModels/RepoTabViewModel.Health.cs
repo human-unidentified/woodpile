@@ -108,7 +108,7 @@ public partial class RepoTabViewModel
                     HealthStatusDurationMs,
                     onOutput,
                     cancellationToken: token);
-                await RefreshInfoAsync(CancellationToken.None);
+                await RefreshAfterCommandAsync();
             }, cancellationToken);
 
             if (result is not null)

@@ -64,6 +64,21 @@ public partial class RepoTabViewModel
         }
     }
 
+    public event Action<string>? RefreshFailed;
+
+    /// <summary>The command before it succeeded, so a failed refresh is not reported as an error of the command.</summary>
+    public async Task RefreshAfterCommandAsync()
+    {
+        try
+        {
+            await RefreshInfoAsync(CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            RefreshFailed?.Invoke(UiErrors.Failed("The command finished, but the view could not refresh. Press F5.", exception));
+        }
+    }
+
     public async Task RefreshStatusAsync(CancellationToken cancellationToken = default)
     {
         if (_disposed)

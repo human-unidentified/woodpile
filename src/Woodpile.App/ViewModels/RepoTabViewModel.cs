@@ -260,6 +260,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         Closed?.Invoke();
         Closed = null;
         RefsChanged = null;
+        RefreshFailed = null;
         _disposed = true;
         _statusGeneration++;
         _refsGeneration++;
@@ -405,15 +406,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
             await RunMutatingAsync(async token =>
             {
                 await action(token);
-                try
-                {
-                    await RefreshInfoAsync(CancellationToken.None);
-                }
-                catch (GitException exception)
-                {
-                    // The action itself succeeded, so a failed refresh must not be shown as its error.
-                    (Avalonia.Application.Current as App)?.LogCritical("Refresh after an operation", exception);
-                }
+                await RefreshAfterCommandAsync();
             }, cancellationToken);
             if (_disposed)
             {
