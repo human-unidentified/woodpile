@@ -28,6 +28,9 @@ public partial class RepoTabViewModel
 
     partial void OnHistoryItemsChanged(System.Collections.IList? value) => OnPropertyChanged(nameof(IsHistoryEmpty));
 
+    // Survives a reload that is cancelled before it could select the commit again.
+    private string? _shaToReselect;
+
     public async Task LoadHistoryAsync()
     {
         if (_disposed)
@@ -61,7 +64,8 @@ public partial class RepoTabViewModel
             {
                 if (!token.IsCancellationRequested)
                 {
-                    selectedSha = SelectedCommit?.Sha;
+                    selectedSha = SelectedCommit?.Sha ?? _shaToReselect;
+                    _shaToReselect = selectedSha;
                     _historySource = source;
                     _activeSearchSource = null;
                     IsSearchActive = false;
@@ -150,6 +154,12 @@ public partial class RepoTabViewModel
             {
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    _shaToReselect = null;
                     HistorySummary = source.Count == 1 ? "1 commit" : $"{source.Count:N0} commits";
                     if (selectedSha is not null && SelectedCommit is null)
                     {
