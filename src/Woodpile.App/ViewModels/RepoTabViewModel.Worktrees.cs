@@ -90,6 +90,11 @@ public partial class RepoTabViewModel
         {
             return await task.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
+        // Broken labels must not break the worktree list. "Edit labels..." shows the error.
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or GitException or ArgumentException or NotSupportedException)
+        {
+            return new WorktreeMetadata();
+        }
         finally
         {
             lock (_worktreeMetadataGate)
