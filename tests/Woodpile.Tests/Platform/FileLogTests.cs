@@ -1,6 +1,8 @@
 using Woodpile.Git.Running;
 using Woodpile.Platform.Logging;
 
+using Woodpile.Tests.Fixtures;
+
 namespace Woodpile.Tests.Platform;
 
 public sealed class FileLogTests : IDisposable
@@ -135,11 +137,5 @@ public sealed class FileLogTests : IDisposable
         Assert.Same(entry, received);
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_tempDirectory))
-        {
-            Directory.Delete(_tempDirectory, recursive: true);
-        }
-    }
+    public void Dispose() => TestDirectory.Delete(_tempDirectory);
 }

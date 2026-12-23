@@ -1,6 +1,8 @@
 using Woodpile.App.ViewModels;
 using Woodpile.Platform.Storage;
 
+using Woodpile.Tests.Fixtures;
+
 namespace Woodpile.Tests.App;
 
 public sealed class DiffFontPreferenceTests : IDisposable
@@ -49,11 +51,5 @@ public sealed class DiffFontPreferenceTests : IDisposable
         Assert.Equal(expected, DiffFontSettings.ReadSize(stored, 13));
     }
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder))
-        {
-            Directory.Delete(_folder, recursive: true);
-        }
-    }
+    public void Dispose() => TestDirectory.Delete(_folder);
 }

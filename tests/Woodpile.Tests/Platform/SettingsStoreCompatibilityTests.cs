@@ -1,12 +1,14 @@
 using Woodpile.Platform.Storage;
 
+using Woodpile.Tests.Fixtures;
+
 namespace Woodpile.Tests.Platform;
 
 public sealed class SettingsStoreCompatibilityTests : IDisposable
 {
     private readonly string _tempDirectory = Directory.CreateTempSubdirectory("woodpile-settings-compat-").FullName;
 
-    public void Dispose() => Directory.Delete(_tempDirectory, recursive: true);
+    public void Dispose() => TestDirectory.Delete(_tempDirectory);
 
     // The files in TestData are settings.json files written by the released versions.
     [Theory]
