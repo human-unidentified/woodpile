@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
+using Woodpile.Git.Ops;
 
 namespace Woodpile.App.Views;
 
@@ -22,8 +23,8 @@ public sealed class PullDialog : DialogBase
         bool commitMerged,
         bool includeMessages,
         bool noFastForward,
-        bool rebase,
-        bool fastForwardOnly,
+        PullStrategy initialStrategy,
+        Func<string, Task<IReadOnlyList<string>>> readKnownBranches,
         Func<string, Task<IReadOnlyList<string>>> loadRemoteBranches,
         int? behind = null)
         : base("Pull", DialogSizing.Fixed(600))
@@ -43,10 +44,8 @@ public sealed class PullDialog : DialogBase
         urlText.TextWrapping = TextWrapping.NoWrap;
         urlText.TextTrimming = TextTrimming.CharacterEllipsis;
 
-        var branches = remoteBranches.ToList();
         var branchCombo = new ComboBox
         {
-            ItemsSource = branches,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         var refreshButton = new Button
@@ -78,20 +77,29 @@ public sealed class PullDialog : DialogBase
         remoteCombo.SelectedItem = remoteNames.Contains(selectedRemote, StringComparer.Ordinal)
             ? selectedRemote
             : remoteNames.FirstOrDefault();
-        remoteCombo.SelectionChanged += (_, _) =>
+
+        void ShowBranches(IReadOnlyList<string> branches, string? preferred)
+        {
+            branchCombo.ItemsSource = branches;
+            branchCombo.SelectedItem = branches.FirstOrDefault(branch => branch == preferred)
+                ?? branches.FirstOrDefault(branch => branch == localBranch)
+                ?? branches.FirstOrDefault();
+        }
+
+        var branchRequests = new LatestRequest();
+        remoteCombo.SelectionChanged += async (_, _) => await UiErrorBoundary.RunUiAsync(this, async () =>
         {
             UpdateUrl();
-            var local = remoteBranches.ToList();
-            branchCombo.ItemsSource = local;
-            if (!local.Contains(selectedRemoteBranch, StringComparer.Ordinal) && local.Count > 0)
+            // The branches of the old remote must not stay: Pull would use them with the new remote.
+            branchCombo.ItemsSource = null;
+            if (remoteCombo.SelectedItem is string remote
+                && await branchRequests.RunAsync(() => readKnownBranches(remote)) is { } known)
             {
-                branchCombo.SelectedItem = local[0];
+                ShowBranches(known, remote == selectedRemote ? selectedRemoteBranch : null);
             }
-        };
+        }, "Read branches");
         UpdateUrl();
-        branchCombo.SelectedItem = branches.Contains(selectedRemoteBranch, StringComparer.Ordinal)
-            ? selectedRemoteBranch
-            : branches.FirstOrDefault();
+        ShowBranches(remoteBranches, selectedRemoteBranch);
         refreshButton.Click += async (_, _) => await UiErrorBoundary.RunUiAsync(this, async () =>
         {
             var remote = remoteCombo.SelectedItem as string;
@@ -103,13 +111,20 @@ public sealed class PullDialog : DialogBase
             refreshButton.IsEnabled = false;
             try
             {
-                var loaded = await loadRemoteBranches(remote);
-                branches = loaded.ToList();
-                branchCombo.ItemsSource = branches;
-                if (!branches.Contains(selectedRemoteBranch, StringComparer.Ordinal) && branches.Count > 0)
+                if (await branchRequests.RunAsync(() => loadRemoteBranches(remote)) is { } loaded)
                 {
-                    branchCombo.SelectedItem = branches[0];
+                    ShowBranches(loaded, branchCombo.SelectedItem as string);
                 }
+            }
+            catch (Exception) when (branchCombo.ItemsSource is null)
+            {
+                // The refresh replaced the read of the known branches after a change of the remote.
+                if (await branchRequests.RunAsync(() => readKnownBranches(remote)) is { } known)
+                {
+                    ShowBranches(known, null);
+                }
+
+                throw;
             }
             finally
             {
@@ -117,11 +132,12 @@ public sealed class PullDialog : DialogBase
             }
         }, "Refresh branches");
 
-        var initialMode = rebase
-            ? RebaseMode
-            : fastForwardOnly
-                ? FastForwardOnlyMode
-                : MergeMode;
+        var initialMode = initialStrategy switch
+        {
+            PullStrategy.Rebase => RebaseMode,
+            PullStrategy.Merge => MergeMode,
+            _ => FastForwardOnlyMode,
+        };
         var mode = initialMode;
         Control? mergeOptionsBox = null;
         var modeHints = new Dictionary<string, string>(StringComparer.Ordinal)
