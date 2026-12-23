@@ -59,6 +59,7 @@ public sealed partial class MainWindow
             return;
         }
 
+        await tab.ShowCurrentStatusAsync();
         var selected = selectedRemoteBranch is null
             ? null
             : RemoteBranchName.Split(remotes.Select(remote => remote.Name), selectedRemoteBranch);
@@ -127,7 +128,11 @@ public sealed partial class MainWindow
     {
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
-            await ShowPushDialogAsync(viewModel, tab, tab.BranchName);
+            await RunUiAsync(async () =>
+            {
+                await tab.ShowCurrentStatusAsync();
+                await ShowPushDialogAsync(viewModel, tab, tab.BranchName);
+            }, "Push");
         }
     }
 

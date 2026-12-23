@@ -257,7 +257,7 @@ public sealed partial class MainWindow
             () => ConfirmAndMergeBranchAsync(tab, remoteBranchName));
         AddAction(
             $"Rebase {currentBranch} onto this branch...",
-            () => ConfirmAndRebaseBranchAsync(tab, currentBranch, remoteBranchName, $"refs/remotes/{remoteBranchName}"),
+            () => ConfirmAndRebaseBranchAsync(tab, remoteBranchName, $"refs/remotes/{remoteBranchName}"),
             isEnabled: tab.BranchName != "detached HEAD");
         var onBranch = tab.BranchName != "detached HEAD";
         var resetRev = string.IsNullOrEmpty(item.Sha) ? $"refs/remotes/{remoteBranchName}" : item.Sha;
@@ -319,13 +319,13 @@ public sealed partial class MainWindow
 
     private async Task ConfirmAndRebaseBranchAsync(
         RepoTabViewModel tab,
-        string currentBranch,
         string targetBranch,
         string targetRef)
     {
+        await tab.ShowCurrentStatusAsync();
         var confirm = await new ConfirmDialog(
             "Rebase",
-            $"Rebase {currentBranch} onto {targetBranch}?",
+            $"Rebase {tab.BranchName} onto {targetBranch}?",
             "Local commits will be rewritten. Updating a published branch may require a force push.",
             "Rebase",
             dangerous: true).ShowDialog<bool>(this);

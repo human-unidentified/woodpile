@@ -28,6 +28,8 @@ public partial class MainWindowViewModel : ViewModelBase
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     private readonly PathIndexBuildCoordinator _pathIndexCoordinator = new();
     private readonly AutoFetchCoordinator _autoFetchCoordinator = new();
+    // Shared by all tabs: when the user comes back, each tab can have many changed worktrees.
+    private readonly SemaphoreSlim _worktreeStatusSlots = new(4, 4);
     private readonly List<CommandLogItem> _allCommands = [];
     private readonly object _commandLogGate = new();
     private readonly List<CommandLogEntry> _pendingCommands = [];
@@ -296,6 +298,17 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _filesAsTree = true;
 
     public string FilesAsTreeToggleTip => FileTreeToggle.Tooltip(FilesAsTree);
+
+    [ObservableProperty]
+    private bool _isInBackground;
+
+    partial void OnIsInBackgroundChanged(bool value)
+    {
+        foreach (var tab in Tabs.OrderByDescending(tab => ReferenceEquals(tab, ActiveTab)))
+        {
+            tab.SetInBackground(value);
+        }
+    }
 
     partial void OnBranchesAsTreeChanged(bool value)
     {
@@ -1375,7 +1388,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var graphWidth = repository.HistoryGraphWidth > 0
                 ? Math.Max(60, repository.HistoryGraphWidth)
                 : HistoryGraphColumnWidth;
-            var tab = new RepoTabViewModel(session, _platformShell, _pathIndexCoordinator, _autoFetchCoordinator)
+            var tab = new RepoTabViewModel(session, _platformShell, _pathIndexCoordinator, _autoFetchCoordinator, _worktreeStatusSlots)
             {
                 SubjectLimit = CommitGuideColumn,
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
@@ -1399,6 +1412,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 SaveSettings();
             };
             tab.SidebarFoldersChanged += folders => StoreSidebarFolders(tab, folders);
+            tab.SetInBackground(IsInBackground);
             tab.SetDisplayName(repository.DisplayName);
             if (string.IsNullOrEmpty(tab.CommitMessage) && GetCommitDraft(tab) is { } draft)
             {

@@ -216,6 +216,7 @@ public partial class RepoTabViewModel
     partial void OnAmendChanged(bool value)
     {
         CancelAndDispose(ref _amendCancellation);
+        _amendCheck = null;
         if (value)
         {
             _headMessage = null;
@@ -230,6 +231,7 @@ public partial class RepoTabViewModel
         UpdateCommitState();
     }
 
+    private AmendCheck? _amendCheck;
     private string? _autoFilledMessage;
     private string? _offeredPendingMessage;
 
@@ -279,7 +281,6 @@ public partial class RepoTabViewModel
     {
         try
         {
-            var operations = new CommitOps(Session.Runner);
             _headMessage = await new StoredMessageReader(Session.Runner).ReadAsync(RepoPath, "HEAD", cancellationToken);
             if (!string.IsNullOrWhiteSpace(_headMessage.Text) && string.IsNullOrWhiteSpace(CommitMessage))
             {
@@ -287,21 +288,34 @@ public partial class RepoTabViewModel
             }
 
             UpdateCommitState();
-
-            try
-            {
-                AmendWarning = await operations.IsHeadOnRemoteAsync(RepoPath, cancellationToken)
-                    ? "Warning: the last commit is already on a remote."
-                    : string.Empty;
-            }
-            catch (GitException)
-            {
-                AmendWarning = "Could not check if the last commit is on a remote.";
-            }
+            var check = await ReadAmendCheckAsync(cancellationToken);
+            _amendCheck = check;
+            AmendWarning = check.Warning;
         }
         catch (GitException)
         {
         }
+    }
+
+    private async Task<AmendCheck> ReadAmendCheckAsync(CancellationToken cancellationToken) => new(
+        (await Session.ReadHeadAsync(cancellationToken)).Sha,
+        await new CommitOps(Session.Runner).TryIsHeadOnRemoteAsync(RepoPath, cancellationToken));
+
+    // The user can push or commit in another program after the box showed its warning.
+    private async Task ThrowIfAmendChangedAsync(CancellationToken cancellationToken)
+    {
+        if (AmendCheck.StopReason(_amendCheck, await ReadAmendCheckAsync(cancellationToken)) is not { } reason)
+        {
+            return;
+        }
+
+        if (_headMessage is { } old && CommitMessageRules.IsUnchanged(old, CommitMessage))
+        {
+            CommitMessage = string.Empty;
+        }
+
+        await LoadAmendInfoAsync(cancellationToken);
+        throw new InvalidOperationException(reason);
     }
 
     private void UpdateCommitState()
@@ -331,6 +345,11 @@ public partial class RepoTabViewModel
             var amend = Amend;
             var noVerify = BypassHooks;
             var signOff = SignOff;
+            if (amend)
+            {
+                await ThrowIfAmendChangedAsync(token);
+            }
+
             await new CommitOps(Session.Runner).CommitAsync(RepoPath, message, amend, onOutput, noVerify, signOff, cancellationToken: token);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -526,7 +545,7 @@ public partial class RepoTabViewModel
         // The submodules refresh outside the queue, so the next command does not wait for "git submodule status".
         if (RefreshParts.AfterIndexCommand(before, _lastStatus) is var parts and not RepoChangeKind.None)
         {
-            OnRepositoryChanged(this, parts);
+            App.FireAndForget(RefreshForChangeAsync(parts), "Refresh submodules");
         }
 
         return null;
