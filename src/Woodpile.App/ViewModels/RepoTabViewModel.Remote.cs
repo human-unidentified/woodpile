@@ -60,17 +60,19 @@ public partial class RepoTabViewModel
             .ToList();
     }
 
+    private async Task<int> CountRemotesAsync() => (await GetRemotesAsync()).Count;
+
     public Task<string?> FetchAsync(FetchOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).FetchWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken);
+        AutoFetchState.ClearAfterAsync(ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).FetchWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken), options.AllRemotes, CountRemotesAsync);
 
     public Task<string?> PullAsync(PullOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken);
+        AutoFetchState.ClearAfterAsync(ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken), false, CountRemotesAsync);
 
     public Task<string?> PushAsync(PushOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PushWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<string?> PullAsync(PullStrategy strategy, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullAsync(RepoPath, strategy, onOutput, cancellationToken: token), cancellationToken);
+        AutoFetchState.ClearAfterAsync(ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullAsync(RepoPath, strategy, onOutput, cancellationToken: token), cancellationToken), false, CountRemotesAsync);
 
     public Task<string?> MergeBranchAsync(string branchName, MergeMode mode = MergeMode.Default, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).MergeAsync(RepoPath, branchName, mode, onOutput, cancellationToken: token), cancellationToken);

@@ -4,6 +4,20 @@ public sealed class AutoFetchCoordinator
 {
     private readonly object _gate = new();
     private readonly Dictionary<string, CancellationTokenSource> _running = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, AutoFetchState> _states = new(StringComparer.OrdinalIgnoreCase);
+
+    public AutoFetchState StateOf(string commonDir)
+    {
+        lock (_gate)
+        {
+            if (!_states.TryGetValue(commonDir, out var state))
+            {
+                _states[commonDir] = state = new AutoFetchState();
+            }
+
+            return state;
+        }
+    }
 
     public bool TryBegin(string commonDir, CancellationTokenSource cancellation)
     {
