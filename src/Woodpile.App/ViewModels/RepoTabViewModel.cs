@@ -12,6 +12,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
 {
     private const int BatchSize = 500;
     private const int EligibilityDebounceMs = 300;
+    private const int QuietCommandWaitMs = 1000;
     private const long HealthSuggestionThresholdMs = 500;
     private const int MultiFileMaxFiles = 50;
     private const int MultiFileMaxLines = 20000;
@@ -61,6 +62,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private readonly Dictionary<string, string> _branchWorktrees = new(StringComparer.Ordinal);
     private readonly IPlatformShell _platformShell;
     private readonly AutoFetchCoordinator _autoFetchCoordinator;
+    private readonly PendingCommands _pendingCommands = new();
     private readonly object _changeGate = new();
     private RepoChangeKind _pendingChange;
     private bool _refreshQueued;
@@ -367,8 +369,36 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         return LoadHistoryAsync();
     }
 
-    public async Task RunMutatingAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default)
+    /// <summary>A write command waits or runs. Auto-fetch and reads do not count.</summary>
+    public bool IsBusy => Progress.IsRunning || _pendingCommands.IsBusy;
+
+    public async Task WhenIdleAsync()
     {
+        while (IsBusy)
+        {
+            await Task.WhenAll(Progress.WhenIdleAsync(), _pendingCommands.WhenIdleAsync());
+        }
+    }
+
+    /// <summary>Gives a command without a progress sheet a moment to end, so a close does not ask for nothing.</summary>
+    /// <returns>False when the tab is still busy.</returns>
+    public async Task<bool> WaitForQuietCommandAsync()
+    {
+        if (!Progress.IsRunning)
+        {
+            await Task.WhenAny(WhenIdleAsync(), Task.Delay(QuietCommandWaitMs));
+        }
+
+        return !IsBusy;
+    }
+
+    public Task RunMutatingAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default) =>
+        RunMutatingAsync(action, refresh: null, cancellationToken);
+
+    /// <param name="refresh">Runs in the same queue slot, but a close does not wait for it.</param>
+    private async Task RunMutatingAsync(Func<CancellationToken, Task> action, Func<Task>? refresh, CancellationToken cancellationToken)
+    {
+        using var pending = _pendingCommands.Begin();
         _autoFetchCoordinator.CancelRunning(Session.CommonDir);
         var tracked = Progress.IsRunning && cancellationToken == Progress.Cancellation.Token;
         if (tracked)
@@ -390,6 +420,11 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
                     }
 
                     await action(token);
+                    if (refresh is not null)
+                    {
+                        pending.Dispose();
+                        await refresh();
+                    }
                 }),
                 cancellationToken);
         }
