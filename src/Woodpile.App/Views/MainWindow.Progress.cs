@@ -93,7 +93,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (tab.HasOperationBanner)
+        if (tab.CanAbortOperation)
         {
             await ConfirmAndAbortOperationAsync(tab);
         }
