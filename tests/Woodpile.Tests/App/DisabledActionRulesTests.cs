@@ -6,6 +6,13 @@ namespace Woodpile.Tests.App;
 
 public sealed class DisabledActionRulesTests
 {
+    [Fact]
+    public void OpenFiles_IsOffAboveTheLimit()
+    {
+        Assert.Null(DisabledActionRules.OpenFilesBlockedReason(10));
+        Assert.NotNull(DisabledActionRules.OpenFilesBlockedReason(11));
+    }
+
     [Theory]
     [InlineData(BackupKind.Branch, "feature/a", true)]
     [InlineData(BackupKind.Branch, "gone", false)]

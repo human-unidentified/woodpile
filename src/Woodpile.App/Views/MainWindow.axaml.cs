@@ -228,6 +228,7 @@ public sealed partial class MainWindow : Window
             _historySelectionTab.SidebarFilterApplied -= OnActiveTabSidebarFilterApplied;
             _historySelectionTab.SidebarRowsChanging -= OnActiveTabSidebarRowsChanging;
             _historySelectionTab.SidebarRowsChanged -= OnActiveTabSidebarRowsChanged;
+            _historySelectionTab.CommitSelectionChanged -= OnCommitSelectionChanged;
         }
 
         _historySelectionTab = tab;
@@ -238,6 +239,7 @@ public sealed partial class MainWindow : Window
             tab.SidebarFilterApplied += OnActiveTabSidebarFilterApplied;
             tab.SidebarRowsChanging += OnActiveTabSidebarRowsChanging;
             tab.SidebarRowsChanged += OnActiveTabSidebarRowsChanged;
+            tab.CommitSelectionChanged += OnCommitSelectionChanged;
             ApplyGraphColumnWidth(tab);
         }
 
@@ -245,8 +247,9 @@ public sealed partial class MainWindow : Window
         Dispatcher.UIThread.Post(SyncHistorySelectionFromViewModel);
         if (tab is not null)
         {
-            // Posted: the Changes lists must have the items of the new tab first.
+            // Posted: the file lists must have the items of the new tab first.
             Dispatcher.UIThread.Post(() => RestoreChangeSelection(tab));
+            Dispatcher.UIThread.Post(ApplyCommitSelection);
         }
     }
 

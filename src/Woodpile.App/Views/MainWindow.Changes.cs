@@ -123,29 +123,6 @@ public sealed partial class MainWindow
         }
     }
 
-    private void OnCommitFilesSelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        if (sender is not ListBox list || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
-        {
-            return;
-        }
-
-        var selected = new List<CommitFileItem>();
-        if (list.SelectedItems is { } selectedItems)
-        {
-            var set = selectedItems.OfType<CommitFileItem>().ToHashSet();
-            foreach (var item in tab.CommitFiles)
-            {
-                if (set.Contains(item))
-                {
-                    selected.Add(item);
-                }
-            }
-        }
-
-        tab.SetSelectedCommitFiles(selected);
-    }
-
     private void OnChangesListSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_syncingChangeSelection
@@ -200,6 +177,12 @@ public sealed partial class MainWindow
         {
             if (sender is not ListBox list || DataContext is not MainWindowViewModel { ActiveTab: { } tab })
             {
+                return;
+            }
+
+            if (e.KeyModifiers == KeyModifiers.None)
+            {
+                e.Handled = HandleCommitTreeKey(tab, e.Source, e.Key);
                 return;
             }
 
