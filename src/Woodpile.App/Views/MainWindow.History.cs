@@ -12,18 +12,18 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow
 {
-    private (string Sha, double Y)? _historyAnchor;
+    private HistoryPlace? _historyAnchor;
     private bool _historyHadFocus;
 
     /// <summary>Null at the top of the list: there a new commit must show.</summary>
-    private (string Sha, double Y)? FirstVisibleHistoryRow()
+    private HistoryPlace? FirstVisibleHistoryRow()
     {
         if (HistoryList.Scroll is not { Offset.Y: > 0 })
         {
             return null;
         }
 
-        (string Sha, double Y)? first = null;
+        HistoryPlace? first = null;
         foreach (var container in HistoryList.GetRealizedContainers())
         {
             if (container is { IsVisible: true, DataContext: HistoryRow row }
@@ -31,11 +31,56 @@ public sealed partial class MainWindow
                 && point.Y > -container.Bounds.Height
                 && (first is null || point.Y < first.Value.Y))
             {
-                first = (row.Sha, point.Y);
+                first = new HistoryPlace(row.Sha, point.Y);
             }
         }
 
         return first;
+    }
+
+    private int IndexOfShownCommit(string sha) => HistoryList.ItemsSource switch
+    {
+        HistoryItemsSource rows => rows.IndexOfSha(sha),
+        SearchResultsSource results => results.IndexOfSha(sha),
+        _ => -1,
+    };
+
+    private void RestoreHistoryPlace(HistoryPlace? place)
+    {
+        if (HistoryList.Scroll is not { } scroll)
+        {
+            return;
+        }
+
+        if (place is not { } anchor)
+        {
+            scroll.Offset = new Vector(scroll.Offset.X, 0);
+            HistoryList.UpdateLayout();
+            return;
+        }
+
+        if (IndexOfShownCommit(anchor.Sha) is not (var index and >= 0))
+        {
+            return;
+        }
+
+        HistoryList.ScrollIntoView(index);
+        // The scroll viewer can still follow a row of the old list and move the offset in the next pass.
+        for (var pass = 0; pass < 3; pass++)
+        {
+            HistoryList.ItemsPanelRoot?.InvalidateMeasure();
+            HistoryList.UpdateLayout();
+            if (HistoryList.ContainerFromIndex(index)?.TranslatePoint(default, HistoryList) is not { } point)
+            {
+                HistoryList.ScrollIntoView(index);
+            }
+            else if (Math.Abs(point.Y - anchor.Y) > 0.5)
+            {
+                scroll.Offset = new Vector(scroll.Offset.X, scroll.Offset.Y + point.Y - anchor.Y);
+            }
+        }
+
+        HistoryList.UpdateLayout();
     }
 
     private void OnHistoryRowsReplacing()
@@ -57,34 +102,9 @@ public sealed partial class MainWindow
             var selected = tab.SelectedCommit is { } commit ? rows.IndexOfSha(commit.Sha) : -1;
             HistoryList.SelectedIndex = selected;
             HistoryList.UpdateLayout();
-            if (!revealSelected
-                && _historyAnchor is { } anchor
-                && HistoryList.Scroll is { } scroll
-                && rows.IndexOfSha(anchor.Sha) is var index and >= 0)
+            if (!revealSelected)
             {
-                HistoryList.ScrollIntoView(index);
-                // The scroll viewer can still follow a row of the old list and move the offset in the next pass.
-                for (var pass = 0; pass < 3; pass++)
-                {
-                    HistoryList.ItemsPanelRoot?.InvalidateMeasure();
-                    HistoryList.UpdateLayout();
-                    if (HistoryList.ContainerFromIndex(index)?.TranslatePoint(default, HistoryList) is not { } point)
-                    {
-                        HistoryList.ScrollIntoView(index);
-                    }
-                    else if (Math.Abs(point.Y - anchor.Y) > 0.5)
-                    {
-                        scroll.Offset = new Vector(scroll.Offset.X, scroll.Offset.Y + point.Y - anchor.Y);
-                    }
-                }
-
-                HistoryList.UpdateLayout();
-            }
-
-            if (!revealSelected && _historyAnchor is null && HistoryList.Scroll is { } topScroll)
-            {
-                topScroll.Offset = new Vector(topScroll.Offset.X, 0);
-                HistoryList.UpdateLayout();
+                RestoreHistoryPlace(_historyAnchor);
             }
 
             var isAnchorLost = _historyAnchor is { } old && rows.IndexOfSha(old.Sha) < 0;
