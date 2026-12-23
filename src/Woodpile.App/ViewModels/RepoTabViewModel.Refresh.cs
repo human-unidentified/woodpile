@@ -66,6 +66,11 @@ public partial class RepoTabViewModel
 
     public async Task RefreshStatusAsync(CancellationToken cancellationToken = default)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         var generation = ++_statusGeneration;
         var statusWatch = Stopwatch.StartNew();
         var status = await Session.ReadStatusAsync(IgnoreDirtySubmodules, cancellationToken);
@@ -300,6 +305,11 @@ public partial class RepoTabViewModel
 
     public async Task RefreshWorktreesAsync(CancellationToken cancellationToken = default)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         var generation = ++_worktreesGeneration;
         var worktrees = await TryReadWorktreesAsync(cancellationToken);
         if (generation != _worktreesGeneration)
@@ -331,6 +341,11 @@ public partial class RepoTabViewModel
 
     public async Task<bool> RefreshRefsAsync(CancellationToken cancellationToken = default)
     {
+        if (_disposed)
+        {
+            return false;
+        }
+
         var generation = ++_refsGeneration;
         var snapshot = await Session.ReadRefsSnapshotAsync(cancellationToken);
         if (generation != _refsGeneration)
@@ -420,6 +435,11 @@ public partial class RepoTabViewModel
 
     private async Task RefreshSubmodulesAsync(CancellationToken cancellationToken = default)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         var generation = ++_submodulesGeneration;
         try
         {
