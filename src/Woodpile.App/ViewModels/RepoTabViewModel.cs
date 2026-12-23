@@ -24,6 +24,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private CancellationTokenSource? _historyCancellation;
     private CancellationTokenSource? _detailsCancellation;
     private CancellationTokenSource? _eligibilityCancellation;
+    private CancellationTokenSource? _amendCancellation;
     private CancellationTokenSource? _fileDiffCancellation;
     private CancellationTokenSource? _fileHistoryCancellation;
     private CancellationTokenSource? _fileHistoryDiffCancellation;
@@ -258,6 +259,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         CancelAndDispose(ref _searchCancellation);
         CancelAndDispose(ref _pathIndexCancellation);
         CancelAndDispose(ref _eligibilityCancellation);
+        CancelAndDispose(ref _amendCancellation);
         _sidebarFilterTimer.Stop();
         _draftTimer.Stop();
         _searchGeneration++;

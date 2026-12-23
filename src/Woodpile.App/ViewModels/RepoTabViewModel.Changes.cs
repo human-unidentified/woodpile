@@ -215,10 +215,12 @@ public partial class RepoTabViewModel
 
     partial void OnAmendChanged(bool value)
     {
+        CancelAndDispose(ref _amendCancellation);
         if (value)
         {
             _headMessage = null;
-            App.FireAndForget(LoadAmendInfoAsync(), "Load amend info");
+            _amendCancellation = new CancellationTokenSource();
+            App.FireAndForget(LoadAmendInfoAsync(_amendCancellation.Token), "Load amend info");
         }
         else
         {
@@ -273,12 +275,12 @@ public partial class RepoTabViewModel
         });
     }
 
-    private async Task LoadAmendInfoAsync()
+    private async Task LoadAmendInfoAsync(CancellationToken cancellationToken)
     {
         try
         {
             var operations = new CommitOps(Session.Runner);
-            _headMessage = await new StoredMessageReader(Session.Runner).ReadAsync(RepoPath, "HEAD");
+            _headMessage = await new StoredMessageReader(Session.Runner).ReadAsync(RepoPath, "HEAD", cancellationToken);
             if (!string.IsNullOrWhiteSpace(_headMessage.Text) && string.IsNullOrWhiteSpace(CommitMessage))
             {
                 CommitMessage = _headMessage.Text;
@@ -288,7 +290,7 @@ public partial class RepoTabViewModel
 
             try
             {
-                AmendWarning = await operations.IsHeadOnRemoteAsync(RepoPath)
+                AmendWarning = await operations.IsHeadOnRemoteAsync(RepoPath, cancellationToken)
                     ? "Warning: the last commit is already on a remote."
                     : string.Empty;
             }
