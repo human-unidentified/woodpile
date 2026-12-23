@@ -16,6 +16,7 @@
 - A force delete of a branch and `Drop stash` now keep a backup. `Actions > Backups…` lists it as `Branch deleted` or `Stash dropped`, and `Restore` brings it back.
 
 ### Fixed
+- With `i18n.commitEncoding` set, the commit of a new merge, a merging pull or `Continue` of a merge stays readable when a branch name, the remote URL or the prepared message is not ASCII. The message can still be damaged when it has a list of commits, and by squash, rebase, cherry-pick and revert. With the default `commit.cleanup`, `Continue` of a merge also removes the `# Conflicts:` lines, as `git merge --continue` does.
 - `Restore` of a history backup is off while a merge, rebase, cherry-pick, revert or `git am` is not finished, with a tooltip that says why. Before, the reset left the repository in the middle of the operation.
 - Restoring a backup no longer overwrites an ignored file that the backup tracks, for example `.env`. The dialog lists these files, and Woodpile puts them into a stash first, also when `Stash local changes first` is off. Other ignored files stay where they are. When a stash cannot keep what is in the way, for example a folder with ignored files where the backup has a file, a junction or a nested repository, `Restore` is off and the dialog says what to move.
 - In a low window, the file lists in Changes stay visible and the Commit button stays inside the window, also during a merge. The message box gets shorter first. The left column scrolls only when this is not enough.

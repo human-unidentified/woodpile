@@ -230,6 +230,14 @@ public sealed class RemoteOps
         arguments.Add(options.Remote);
         arguments.Add(options.RemoteBranch);
 
+        if (!options.Rebase && !options.FastForwardOnly && !options.IncludeMessages)
+        {
+            var encoding = await new MergeCommitEncoding(_runner)
+                .ForPullAsync(repoPath, options.Remote, options.RemoteBranch, cancellationToken)
+                .ConfigureAwait(false);
+            arguments.InsertRange(0, encoding);
+        }
+
         var backup = options.Rebase
             ? await CreateRebaseBackupAsync(repoPath, cancellationToken).ConfigureAwait(false)
             : null;
@@ -401,6 +409,14 @@ public sealed class RemoteOps
             PullStrategy.Rebase => new[] { "pull", "--rebase", "--progress" },
             _ => new[] { "pull", "--ff-only", "--progress" },
         };
+        if (strategy == PullStrategy.Merge)
+        {
+            var encoding = await new MergeCommitEncoding(_runner)
+                .ForPullAsync(repoPath, remote: null, remoteBranch: null, cancellationToken)
+                .ConfigureAwait(false);
+            arguments = [.. encoding, .. arguments];
+        }
+
         var backup = strategy == PullStrategy.Rebase
             ? await CreateRebaseBackupAsync(repoPath, cancellationToken).ConfigureAwait(false)
             : null;

@@ -28,7 +28,11 @@ public sealed class MergeOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
-        var arguments = new List<string> { "merge", "--no-edit" };
+        // A squash merge writes no merge commit, so it runs as configured.
+        var encoding = mode == MergeMode.Squash
+            ? []
+            : await new MergeCommitEncoding(_runner).ForMergeAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false);
+        var arguments = new List<string>(encoding) { "merge", "--no-edit" };
         if (mode == MergeMode.NoFastForward)
         {
             arguments.Add("--no-ff");
@@ -177,11 +181,14 @@ public sealed class MergeOps
             hasMessage = !keepPrepared;
         }
 
+        var (encoding, strip) = !hasMessage && state == RepoState.Merging
+            ? await new MergeCommitEncoding(_runner).ForContinueAsync(repoPath, cancellationToken).ConfigureAwait(false)
+            : ([], false);
         await _runner.RunAsync(
             repoPath,
             hasMessage ? ["-c", "i18n.commitEncoding=UTF-8", "commit", "-F", "-"]
-                : keepPrepared ? ["commit", "--no-edit", "--cleanup=strip"]
-                : ["commit", "--no-edit"],
+                : keepPrepared || strip ? [.. encoding, "commit", "--no-edit", "--cleanup=strip"]
+                : [.. encoding, "commit", "--no-edit"],
             new GitOptions
             {
                 AdditionalEnvironment = NoEditorEnvironment,
