@@ -246,6 +246,12 @@ public sealed class RepoWatcher : IDisposable
             return true;
         }
 
+        // With fsmonitor on, each "git status" writes a file here. An event for it starts the next status, with no end.
+        if (normalized.Contains(Path.DirectorySeparatorChar + "fsmonitor--daemon", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
         var objects = Path.DirectorySeparatorChar + "objects" + Path.DirectorySeparatorChar;
         return normalized.Contains(objects, StringComparison.OrdinalIgnoreCase);
     }
