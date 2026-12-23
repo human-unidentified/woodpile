@@ -35,6 +35,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private int _commandLogFlushQueued;
     private GitRunner? _gitRunner;
     private bool _suppressSave;
+    private bool _isRestoringTabs;
     private readonly SettingsSaveGate _saveGate = new();
     private Settings? _loadedSettings;
     private Dictionary<string, Settings.RepositorySettings> _repositorySettings = new();
@@ -678,6 +679,7 @@ public partial class MainWindowViewModel : ViewModelBase
         LoadPreferences();
         var settings = _loadedSettings!;
         _suppressSave = true;
+        _isRestoringTabs = true;
         try
         {
             foreach (var path in settings.RecentRepositories)
@@ -716,6 +718,7 @@ public partial class MainWindowViewModel : ViewModelBase
         finally
         {
             _suppressSave = false;
+            _isRestoringTabs = false;
             UpdateState();
             SaveSettings();
         }
@@ -1613,17 +1616,22 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             var settings = _loadedSettings ??= new Settings();
-            var openRepositories = Tabs.Select(tab => tab.RepoPath).ToList();
-            foreach (var failed in FailedRepositories)
+            // While the tabs of the last session still open, a save must not replace the full list with a partial one.
+            if (!_isRestoringTabs)
             {
-                if (!openRepositories.Any(existing => PathsEqual(existing, failed.Path)))
+                var openRepositories = Tabs.Select(tab => tab.RepoPath).ToList();
+                foreach (var failed in FailedRepositories)
                 {
-                    openRepositories.Add(failed.Path);
+                    if (!openRepositories.Any(existing => PathsEqual(existing, failed.Path)))
+                    {
+                        openRepositories.Add(failed.Path);
+                    }
                 }
+
+                settings.OpenRepositories = openRepositories;
+                settings.ActiveRepository = ActiveTab?.RepoPath;
             }
 
-            settings.OpenRepositories = openRepositories;
-            settings.ActiveRepository = ActiveTab?.RepoPath;
             settings.RecentRepositories = RecentRepositories.Select(item => item.Path).ToList();
             settings.General ??= new();
             settings.General.GitPath = GitPath;
