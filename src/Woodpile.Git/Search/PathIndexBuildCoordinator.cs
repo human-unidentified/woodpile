@@ -2,18 +2,25 @@ using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Search;
 
-public sealed class PathIndexBuildCoordinator
+/// <param name="load">Reads an index from the cache file. Null means PathIndexCache.Load.</param>
+public sealed class PathIndexBuildCoordinator(Func<string, PathIndex?>? load = null)
 {
+    private readonly Func<string, PathIndex?> _load = load ?? PathIndexCache.Load;
     private readonly object _gate = new();
     private readonly Dictionary<string, Slot> _slots = new(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
-    public PathIndex GetOrLoad(string commonDir, string cachePath)
+    /// <param name="cancellationToken">The token of the tab. Cancel it before Release, so a late call cannot bring the index back.</param>
+    public PathIndex GetOrLoad(string commonDir, string cachePath, CancellationToken cancellationToken = default) =>
+        GetOrAddSlot(commonDir, cancellationToken).GetIndex(_load, cachePath);
+
+    /// <summary>Drops the index from memory. The file in the cache stays. Call it when the last tab of the repository closes.</summary>
+    public void Release(string commonDir)
     {
         var key = NormalizeKey(commonDir);
         lock (_gate)
         {
-            return GetOrAddSlot(key, cachePath).Index;
+            _slots.Remove(key);
         }
     }
 
@@ -25,18 +32,12 @@ public sealed class PathIndexBuildCoordinator
         Action<int, int>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        var key = NormalizeKey(commonDir);
-        Slot slot;
-        lock (_gate)
-        {
-            slot = GetOrAddSlot(key, cachePath);
-        }
-
+        var slot = GetOrAddSlot(commonDir, cancellationToken);
         await slot.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             slot.Builder ??= new PathIndexBuilder(runner);
-            await slot.Builder.BuildAsync(repoPath, slot.Index, cachePath, progress, cancellationToken).ConfigureAwait(false);
+            await slot.Builder.BuildAsync(repoPath, slot.GetIndex(_load, cachePath), cachePath, progress, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -44,16 +45,20 @@ public sealed class PathIndexBuildCoordinator
         }
     }
 
-    private Slot GetOrAddSlot(string key, string cachePath)
+    private Slot GetOrAddSlot(string commonDir, CancellationToken cancellationToken)
     {
-        if (!_slots.TryGetValue(key, out var slot))
+        var key = NormalizeKey(commonDir);
+        lock (_gate)
         {
-            var cached = PathIndexCache.Load(cachePath);
-            slot = new Slot(cached ?? new PathIndex());
-            _slots[key] = slot;
-        }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!_slots.TryGetValue(key, out var slot))
+            {
+                slot = new Slot();
+                _slots[key] = slot;
+            }
 
-        return slot;
+            return slot;
+        }
     }
 
     private static string NormalizeKey(string commonDir) =>
@@ -61,15 +66,20 @@ public sealed class PathIndexBuildCoordinator
 
     private sealed class Slot
     {
-        public Slot(PathIndex index)
-        {
-            Index = index;
-        }
-
-        public PathIndex Index { get; }
+        private readonly object _loadGate = new();
+        private PathIndex? _index;
 
         public SemaphoreSlim Gate { get; } = new(1, 1);
 
         public PathIndexBuilder? Builder { get; set; }
+
+        // Not under the gate of the coordinator: the UI thread takes that one in Release, and a load can take 300 ms.
+        public PathIndex GetIndex(Func<string, PathIndex?> load, string cachePath)
+        {
+            lock (_loadGate)
+            {
+                return _index ??= load(cachePath) ?? new PathIndex();
+            }
+        }
     }
 }

@@ -1,0 +1,96 @@
+using Woodpile.Git.Search;
+
+namespace Woodpile.Tests.Git.Search;
+
+public sealed class PathIndexBuildCoordinatorTests
+{
+    private static readonly string CommonDir = Path.Combine(Path.GetTempPath(), "woodpile-no-repo", ".git");
+    private static readonly string CachePath = Path.Combine(Path.GetTempPath(), "woodpile-no-repo", "paths.bin");
+
+    [Fact]
+    public void Release_DropsTheIndex()
+    {
+        var coordinator = new PathIndexBuildCoordinator();
+        var index = coordinator.GetOrLoad(CommonDir, CachePath);
+
+        coordinator.Release(CommonDir + Path.DirectorySeparatorChar);
+
+        Assert.NotSame(index, coordinator.GetOrLoad(CommonDir, CachePath));
+    }
+
+    [Fact]
+    public void Release_KeepsTheIndexOfAnotherRepository()
+    {
+        var coordinator = new PathIndexBuildCoordinator();
+        var other = Path.Combine(Path.GetTempPath(), "woodpile-other", ".git");
+        var index = coordinator.GetOrLoad(other, CachePath);
+
+        coordinator.Release(CommonDir);
+
+        Assert.Same(index, coordinator.GetOrLoad(other, CachePath));
+    }
+
+    [Fact]
+    public async Task Release_DoesNotWaitForALoad()
+    {
+        using var isLoading = new ManualResetEventSlim();
+        using var canFinish = new ManualResetEventSlim();
+        var coordinator = new PathIndexBuildCoordinator(_ =>
+        {
+            isLoading.Set();
+            canFinish.Wait(TimeSpan.FromSeconds(30));
+            return new PathIndex();
+        });
+        var load = Task.Run(() => coordinator.GetOrLoad(CommonDir, CachePath));
+        Assert.True(isLoading.Wait(TimeSpan.FromSeconds(10)));
+
+        var release = Task.Run(() => coordinator.Release(CommonDir));
+        var isReleased = await Task.WhenAny(release, Task.Delay(TimeSpan.FromSeconds(5))) == release;
+        canFinish.Set();
+        var late = await load;
+
+        Assert.True(isReleased);
+        Assert.NotSame(late, coordinator.GetOrLoad(CommonDir, CachePath));
+    }
+
+    [Fact]
+    public async Task GetOrLoad_TwoCallers_LoadOnce()
+    {
+        var loads = 0;
+        var coordinator = new PathIndexBuildCoordinator(_ =>
+        {
+            Interlocked.Increment(ref loads);
+            Thread.Sleep(100);
+            return new PathIndex();
+        });
+
+        var indexes = await Task.WhenAll(
+            Task.Run(() => coordinator.GetOrLoad(CommonDir, CachePath)),
+            Task.Run(() => coordinator.GetOrLoad(CommonDir, CachePath)));
+
+        Assert.Same(indexes[0], indexes[1]);
+        Assert.Equal(1, loads);
+    }
+
+    [Fact]
+    public void GetOrLoad_AfterAFailedLoad_LoadsAgain()
+    {
+        var index = new PathIndex();
+        var loads = 0;
+        var coordinator = new PathIndexBuildCoordinator(_ => ++loads == 1 ? throw new InvalidOperationException() : index);
+
+        Assert.Throws<InvalidOperationException>(() => coordinator.GetOrLoad(CommonDir, CachePath));
+
+        Assert.Same(index, coordinator.GetOrLoad(CommonDir, CachePath));
+    }
+
+    [Fact]
+    public void GetOrLoad_OfAClosedTab_DoesNotBringTheIndexBack()
+    {
+        var coordinator = new PathIndexBuildCoordinator();
+        using var closed = new CancellationTokenSource();
+        closed.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => coordinator.GetOrLoad(CommonDir, CachePath, closed.Token));
+    }
+}

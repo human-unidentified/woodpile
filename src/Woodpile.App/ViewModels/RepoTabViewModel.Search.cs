@@ -310,7 +310,7 @@ public partial class RepoTabViewModel
                 }
             });
 
-            var index = _pathIndexCoordinator.GetOrLoad(Session.CommonDir, cachePath);
+            var index = _pathIndexCoordinator.GetOrLoad(Session.CommonDir, cachePath, token);
             _pathIndex = index;
             await Dispatcher.UIThread.InvokeAsync(() =>
             {

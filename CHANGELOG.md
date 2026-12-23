@@ -21,6 +21,7 @@
 
 ### Fixed
 - The history of a repository with SHA-256 object names says `SHA-256 repositories are not supported.` Before, it asked you to try again.
+- A closed repository no longer keeps its search index of file names in memory.
 - The log file no longer loses lines when two Woodpile windows write to it at the same moment.
 - A branch or tag name that starts with `-` is no longer read as a git option. Before, a rename of a branch to `-f` renamed the current branch over it, and the old commits of that branch had no name left.
 - A change in an ignored folder no longer runs `git status`, for example during a build into `bin` and `obj`. This follows all ignore rules of git: `.gitignore`, `.git/info/exclude` and `core.excludesFile`. It also works for other worktrees and for submodules.
