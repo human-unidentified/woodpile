@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -111,8 +110,7 @@ public sealed partial class MainWindow
 
         _currentLayout = layout;
         ApplyHistoryHeaderMode(layout);
-        HistoryList.ItemTemplate = (IDataTemplate?)Resources[
-            layout == "Right" ? "HistoryRowCompactTemplate" : "HistoryRowSingleTemplate"];
+        HistoryList.ItemTemplate = layout == "Right" ? _historyCompactRowTemplate : _historyRowTemplate;
 
         var sizes = DataContext as MainWindowViewModel;
 
