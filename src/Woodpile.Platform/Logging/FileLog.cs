@@ -52,7 +52,7 @@ public sealed class FileLog : ICommandLog
 
     public void Log(CommandLogEntry entry)
     {
-        var level = entry.ExitCode == 0 ? "INFO" : "ERROR";
+        var level = entry.ExitCode == 0 || entry.IsNormalExit ? "INFO" : "ERROR";
         var arguments = string.Join(' ', entry.Arguments);
         var exit = entry.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "cancelled";
         var message = $"git {arguments} | cwd={entry.WorkingDirectory} | duration={entry.Duration.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture)}ms | exit={exit}";

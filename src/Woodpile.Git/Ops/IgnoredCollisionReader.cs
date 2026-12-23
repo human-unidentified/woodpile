@@ -149,7 +149,7 @@ public sealed class IgnoredCollisionReader
 
         var ignored = files.Count + parentFiles.Count == 0
             ? []
-            : await ReadIgnoredAsync(repoPath, files.Concat(parentFiles), cancellationToken).ConfigureAwait(false);
+            : await ReadIgnoredAsync(_runner, repoPath, files.Concat(parentFiles), cancellationToken).ConfigureAwait(false);
         if (ignored.FirstOrDefault(parentFiles.Contains) is { } parent)
         {
             return Refuse($"The restore needs a folder where the ignored file {parent} is.");
@@ -289,7 +289,8 @@ public sealed class IgnoredCollisionReader
         return entries;
     }
 
-    private async Task<IReadOnlyList<string>> ReadIgnoredAsync(
+    internal static async Task<IReadOnlyList<string>> ReadIgnoredAsync(
+        GitRunner runner,
         string repoPath,
         IEnumerable<string> paths,
         CancellationToken cancellationToken)
@@ -299,13 +300,14 @@ public sealed class IgnoredCollisionReader
         // check-ignore refuses literal pathspec mode. "./" keeps a leading ":" from being pathspec magic.
         var input = string.Concat(paths.Select(path => (path.StartsWith(':') ? "./" + path : path) + "\0"));
         var arguments = new[] { "check-ignore", "--no-index", "-z", "--stdin" };
-        var result = await _runner.RunAsync(
+        var result = await runner.RunAsync(
             repoPath,
             arguments,
             new GitOptions
             {
                 BackgroundRead = true,
                 ThrowOnError = false,
+                NormalExitCode = 1,
                 StandardInput = input,
                 AdditionalEnvironment = new Dictionary<string, string> { ["GIT_LITERAL_PATHSPECS"] = "0" },
             },
@@ -314,7 +316,7 @@ public sealed class IgnoredCollisionReader
         // Exit code 1 means that no path is ignored.
         if (result.ExitCode > 1)
         {
-            throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
+            throw new GitException(runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
         }
 
         return result.StandardOutput

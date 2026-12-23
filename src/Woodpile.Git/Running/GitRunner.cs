@@ -55,7 +55,10 @@ public sealed class GitRunner
             repoPath,
             result.Duration,
             result.ExitCode,
-            result.ExitCode == 0 ? null : result.StandardError));
+            result.ExitCode == 0 ? null : result.StandardError)
+        {
+            IsNormalExit = result.ExitCode == options.NormalExitCode,
+        });
 
         if (result.ExitCode != 0)
         {
