@@ -210,7 +210,9 @@ public sealed partial class MainWindow
             if (_syncingHistorySelection
                 || sender is not ListBox list
                 || DataContext is not MainWindowViewModel viewModel
-                || viewModel.ActiveTab is not { } tab)
+                || viewModel.ActiveTab is not { } tab
+                // A tab switch clears the selection of the list before the window moves to the new tab.
+                || !ReferenceEquals(tab, _historySelectionTab))
             {
                 return;
             }
