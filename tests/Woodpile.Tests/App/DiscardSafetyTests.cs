@@ -454,7 +454,8 @@ public sealed class DiscardSafetyTests
         await new IndexOps(repo.Runner).UnstageAsync(repo.RepoPath, DiscardTargets.ForUnstage(items));
 
         Assert.Equal("edited", Read(repo, "A.txt"));
-        Assert.Equal(" M a.txt", Status(repo));
+        // On Linux the two names are two files.
+        Assert.Equal(OperatingSystem.IsLinux() ? " D a.txt\n?? A.txt" : " M a.txt", Status(repo));
     }
 
     [Theory]
