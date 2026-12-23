@@ -35,6 +35,11 @@ public partial class RepoTabViewModel
 
     private CancellationTokenSource? _runningHistoryLoad;
 
+    // The rows of a running load that the list does not show yet.
+    private HistoryItemsSource? _loadingSource;
+
+    private CancellationTokenSource? _historyLabelsCancellation;
+
     public event Action? HistoryRowsReplacing;
 
     /// <summary>True: the list scrolls to the selected commit. False: it keeps the rows that the user sees.</summary>
@@ -42,6 +47,9 @@ public partial class RepoTabViewModel
 
     /// <summary>The selected commit is loaded now. The list marks it and does not scroll.</summary>
     public event Action? HistorySelectionRestored;
+
+    /// <summary>The rows are the same commits with new labels.</summary>
+    public event Action? HistoryLabelsUpdated;
 
     /// <summary>Gives the first commit in a scrolled list, else null.</summary>
     public Func<string?>? FirstVisibleCommit { get; set; }
@@ -57,9 +65,12 @@ public partial class RepoTabViewModel
         }
 
         CancelAndDispose(ref _historyCancellation);
+        CancelAndDispose(ref _historyLabelsCancellation);
         var cancellation = new CancellationTokenSource();
         _historyCancellation = cancellation;
         _historyVersion = (_lastRefsOutput, HeadSha);
+        _historyTips = null;
+        _loadingSource = null;
         var token = cancellation.Token;
         CancelAndDispose(ref _searchCancellation);
         _searchGeneration++;
@@ -84,6 +95,7 @@ public partial class RepoTabViewModel
             var source = new HistoryItemsSource(historyIndex, head?.Sha, labelsBySha, HistoryColumns, unpushed);
             string? selectedSha = null;
             var showAllBranches = ShowAllBranches;
+            var tips = HistoryTips.Create(showAllBranches, refs, head?.Sha, ReadShallowStamp());
             var isShown = true;
             var isSelectionPending = false;
             var maxLane = -1;
@@ -92,6 +104,7 @@ public partial class RepoTabViewModel
             {
                 isShown = true;
                 _historySource = source;
+                _loadingSource = null;
                 MaxGraphLane = _isAllBranchesShown == showAllBranches ? Math.Max(MaxGraphLane, maxLane) : maxLane;
                 _isAllBranchesShown = showAllBranches;
                 // The search runs again at the end of the load. Until then its old results stay.
@@ -184,12 +197,14 @@ public partial class RepoTabViewModel
                     selectedSha = revealSha ?? SelectedCommit?.Sha ?? _shaToReselect;
                     _shaToReselect = selectedSha;
                     _historyVersion = (refsSnapshot.RawOutput, head is { IsDetached: true } ? head.Sha ?? string.Empty : string.Empty);
+                    _historyTips = tips;
                     if (!IsSearchActive
                         && !IsComparingCommits
                         && _historySource is { Count: > 0 }
                         && ReferenceEquals(HistoryItems, _historySource))
                     {
                         isShown = false;
+                        _loadingSource = source;
                         if (revealSha is not null)
                         {
                             HistorySummary = "Loading history...";
@@ -363,6 +378,8 @@ public partial class RepoTabViewModel
             {
                 if (!token.IsCancellationRequested)
                 {
+                    _historyTips = null;
+                    _loadingSource = null;
                     HistorySummary = UiErrors.Failed("Could not load the history. Try again.", exception);
                 }
             });
@@ -373,6 +390,8 @@ public partial class RepoTabViewModel
             {
                 if (!token.IsCancellationRequested)
                 {
+                    _historyTips = null;
+                    _loadingSource = null;
                     HistorySummary = UiErrors.Failed("Could not load the history. Try again.", exception);
                 }
             });
@@ -383,6 +402,49 @@ public partial class RepoTabViewModel
         }
 
         return isRevealed;
+    }
+
+    /// <summary>Updates what the rows show about refs, HEAD and pushed commits, without "git log".</summary>
+    private async Task UpdateHistoryLabelsAsync()
+    {
+        CancelAndDispose(ref _historyLabelsCancellation);
+        var cancellation = new CancellationTokenSource();
+        _historyLabelsCancellation = cancellation;
+        var token = cancellation.Token;
+        var version = (_lastRefsOutput, HeadSha);
+        var refs = _lastRefs;
+        var headSha = CurrentHeadSha();
+        try
+        {
+            var unpushedTask = TryReadUnpushedAsync(token);
+            var worktrees = await TryReadWorktreesAsync(token).ConfigureAwait(false);
+            var worktreeAgents = await ReadWorktreeAgentMapAsync(worktrees, token).ConfigureAwait(false);
+            var unpushed = await unpushedTask.ConfigureAwait(false);
+            var labelsBySha = BuildRefLabels(refs, head: null, worktrees, RepoPath, worktreeAgents);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                _historyVersion = version;
+                _historySource?.UpdateLabels(headSha, labelsBySha, unpushed);
+                _loadingSource?.UpdateLabels(headSha, labelsBySha, unpushed);
+                HistoryLabelsUpdated?.Invoke();
+                if (!IsComparingCommits
+                    && SelectedCommit is { } selected
+                    && _historySource is { } source
+                    && source.IndexOfSha(selected.Sha) is var index and >= 0
+                    && source[index] is HistoryRow row)
+                {
+                    SelectReloadedCommit(row);
+                }
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     public async Task SelectCommitByShaAsync(string sha)

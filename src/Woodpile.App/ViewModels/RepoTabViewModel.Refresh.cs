@@ -18,6 +18,9 @@ public partial class RepoTabViewModel
     // What the shown history was built from. An own refresh can read a change of another program first.
     private (string? Refs, string DetachedSha) _historyVersion;
 
+    // The tips of the shown or running load. Null when they are not known or the load failed.
+    private HistoryTips? _historyTips;
+
     private int _runningCommands;
     private bool _historyCheckDeferred;
     private readonly RefreshRetry _refreshRetry = new();
@@ -31,10 +34,31 @@ public partial class RepoTabViewModel
             return;
         }
 
-        if (!_disposed && _historyVersion != (_lastRefsOutput, HeadSha))
+        if (_disposed || _historyVersion == (_lastRefsOutput, HeadSha))
+        {
+            return;
+        }
+
+        if (HistoryTips.NeedsReload(_historyTips, ReadCurrentTips()))
         {
             App.FireAndForget(LoadHistoryAsync(), "Load history");
         }
+        else
+        {
+            App.FireAndForget(UpdateHistoryLabelsAsync(), "Update history labels");
+        }
+    }
+
+    private HistoryTips? ReadCurrentTips() =>
+        HistoryTips.Create(ShowAllBranches, _lastRefs, CurrentHeadSha(), ReadShallowStamp());
+
+    private string? CurrentHeadSha() =>
+        _lastRefs.FirstOrDefault(reference => reference.IsCurrent)?.TargetSha ?? (HeadSha.Length > 0 ? HeadSha : null);
+
+    private string ReadShallowStamp()
+    {
+        var shallow = new FileInfo(Path.Combine(Session.CommonDir, "shallow"));
+        return shallow.Exists ? $"{shallow.Length} {shallow.LastWriteTimeUtc.Ticks}" : string.Empty;
     }
 
     private async Task RefreshForChangeAsync(RepoChangeKind kind)
@@ -425,6 +449,7 @@ public partial class RepoTabViewModel
         if (changed)
         {
             _lastRefsOutput = snapshot.RawOutput;
+            _lastRefs = snapshot.Refs;
             _refsLoaded = true;
             BuildRefLists(snapshot.Refs);
             ExpandCurrentBranchFolders();
