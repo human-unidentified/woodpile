@@ -903,6 +903,29 @@
     <Style Selector="ListBox ListBoxItem:selected Border.treeRow.folder TextBlock.group">
         <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
     </Style>
+    <!-- The solid highlight of a branch row follows the list selection only. -->
+    <Style Selector="ListBox.plain ListBoxItem:selected Button.it.treeRow">
+        <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
+    </Style>
+    <Style Selector="ListBox.plain ListBoxItem:selected Button.it.treeRow /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
+    </Style>
+    <!-- Marks a branch at the selected commit. It must not look like a selection. -->
+    <Style Selector="Panel.commitMark">
+        <Setter Property="Width" Value="12" />
+        <Setter Property="Height" Value="12" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ListBox.plain ListBoxItem:selected Panel.commitMark">
+        <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Ellipse.commitMark">
+        <Setter Property="Width" Value="6" />
+        <Setter Property="Height" Value="6" />
+        <Setter Property="Fill" Value="{DynamicResource WpMutedBrush}" />
+    </Style>
     <Style Selector="TextBlock.statusBranch">
         <Setter Property="MaxWidth" Value="220" />
     </Style>
