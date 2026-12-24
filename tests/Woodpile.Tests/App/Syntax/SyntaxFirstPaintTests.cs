@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
@@ -24,7 +23,7 @@ public sealed class SyntaxFirstPaintTests : IDisposable
     }
 
     [Fact]
-    public async Task ChangesDiff_ThatReplacesAnother_ShowsWithItsColors()
+    public Task ChangesDiff_ThatReplacesAnother_ShowsWithItsColors() => UiThread.Run(async () =>
     {
         await ShowFirstAndCloseTheGateAsync();
         var shown = Track();
@@ -36,10 +35,10 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         await _ui.WaitForObservedAsync();
 
         Assert.Equal([("b.cs", true)], shown);
-    }
+    });
 
     [Fact]
-    public async Task FirstChangesDiffInAnEmptyPane_OpensWithItsColors()
+    public Task FirstChangesDiffInAnEmptyPane_OpensWithItsColors() => UiThread.Run(async () =>
     {
         await OpenChangesAsync();
         var shown = Track();
@@ -51,10 +50,10 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         await _ui.WaitForObservedAsync();
 
         Assert.Equal([("a.cs", true)], shown);
-    }
+    });
 
     [Fact]
-    public async Task FirstCommitDiffInAnEmptyPane_OpensWithItsColors()
+    public Task FirstCommitDiffInAnEmptyPane_OpensWithItsColors() => UiThread.Run(async () =>
     {
         await OpenHistoryAsync();
         _loader.Close();
@@ -71,10 +70,10 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         await _ui.WaitForObservedAsync();
 
         Assert.Equal([true], shown);
-    }
+    });
 
     [Fact]
-    public async Task FirstFileHistoryDiffInAnEmptyPane_OpensWithItsColors()
+    public Task FirstFileHistoryDiffInAnEmptyPane_OpensWithItsColors() => UiThread.Run(async () =>
     {
         await OpenHistoryAsync();
         _loader.Close();
@@ -88,10 +87,10 @@ public sealed class SyntaxFirstPaintTests : IDisposable
 
         var diff = Assert.IsType<SyntaxDiffLines>(_tab.FileHistoryDiffLines);
         Assert.NotNull(diff.Syntax.ColorsOf(0));
-    }
+    });
 
     [Fact]
-    public async Task CommitLimitEndedBeforeGitAnswered_ShowsPlainTextAtOnce_AndAFileClickHasItsOwnLimit()
+    public Task CommitLimitEndedBeforeGitAnswered_ShowsPlainTextAtOnce_AndAFileClickHasItsOwnLimit() => UiThread.Run(async () =>
     {
         await OpenHistoryAsync();
         _loader.Close();
@@ -113,10 +112,10 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         await _ui.WaitForObservedAsync();
 
         Assert.Equal([false, true], shown);
-    }
+    });
 
     [Fact]
-    public async Task LoadedText_ShowsAtTheDeadline_WithNoEmptyPaneBeforeIt()
+    public Task LoadedText_ShowsAtTheDeadline_WithNoEmptyPaneBeforeIt() => UiThread.Run(async () =>
     {
         await ShowFirstAndCloseTheGateAsync();
         var shown = Track();
@@ -132,10 +131,10 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         View(_tab.ChangesDiffLines);
         await SettleAsync();
         Assert.NotNull(Assert.IsType<SyntaxDiffLines>(_tab.ChangesDiffLines).Syntax.ColorsOf(0));
-    }
+    });
 
     [Fact]
-    public async Task TextThatComesAfterTheDeadline_ShowsAtOnce()
+    public Task TextThatComesAfterTheDeadline_ShowsAtOnce() => UiThread.Run(async () =>
     {
         await ShowFirstAndCloseTheGateAsync();
 
@@ -147,11 +146,11 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         Assert.Null(_tab.ChangesDiffLines);
         Assert.False(_tab.IsChangesDiffOutdated);
         await ShownAsync("b.cs");
-    }
+    });
 
     // No timer fires between two steps: a step is shorter than the pause and than the deadline.
     [Fact]
-    public async Task StepsInQuickSuccession_ShowEachPlainDiffWhenGitAnswers()
+    public Task StepsInQuickSuccession_ShowEachPlainDiffWhenGitAnswers() => UiThread.Run(async () =>
     {
         await ShowFirstAndCloseTheGateAsync();
         Select("b.cs");
@@ -170,10 +169,10 @@ public sealed class SyntaxFirstPaintTests : IDisposable
             await ShownAsync(next);
             View(_tab.ChangesDiffLines);
         }
-    }
+    });
 
     [Fact]
-    public async Task RefreshAfterAnEdit_ShowsTheNewTextByTheDeadline()
+    public Task RefreshAfterAnEdit_ShowsTheNewTextByTheDeadline() => UiThread.Run(async () =>
     {
         await ShowFirstAndCloseTheGateAsync();
         var old = _tab!.ChangesDiffLines;
@@ -189,10 +188,10 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         }
 
         Assert.Contains(_tab.ChangesDiffLines, line => line.Text == "int edited = 3;");
-    }
+    });
 
     [Fact]
-    public async Task OtherFileDuringTheWait_ShowsOnlyTheNewestDiff()
+    public Task OtherFileDuringTheWait_ShowsOnlyTheNewestDiff() => UiThread.Run(async () =>
     {
         await ShowFirstAndCloseTheGateAsync();
         var shown = Track();
@@ -205,12 +204,12 @@ public sealed class SyntaxFirstPaintTests : IDisposable
 
         Assert.Equal("c.cs", _tab!.ChangesDiffHeader);
         Assert.Equal(["c.cs"], shown.Select(diff => diff.Header));
-    }
+    });
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task CommitDiff_KeepsTheOldOneUntilTheColorsOrTheDeadline(bool colorsInTime)
+    public Task CommitDiff_KeepsTheOldOneUntilTheColorsOrTheDeadline(bool colorsInTime) => UiThread.Run(async () =>
     {
         await OpenHistoryAsync();
         await _tab!.SelectCommitByShaAsync(Sha("HEAD~1"));
@@ -242,12 +241,12 @@ public sealed class SyntaxFirstPaintTests : IDisposable
 
         Assert.Equal([colorsInTime], shown);
         Assert.False(_tab.IsShownDiffOutdated);
-    }
+    });
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task FileHistoryDiff_KeepsTheOldOneUntilTheColorsOrTheDeadline(bool colorsInTime)
+    public Task FileHistoryDiff_KeepsTheOldOneUntilTheColorsOrTheDeadline(bool colorsInTime) => UiThread.Run(async () =>
     {
         await OpenHistoryAsync();
         await _tab!.OpenFileHistoryAsync("a.cs");
@@ -276,10 +275,10 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         Assert.NotSame(old, diff);
         Assert.Equal(colorsInTime, diff.Syntax.ColorsOf(0) is not null);
         Assert.False(_tab.IsShownDiffOutdated);
-    }
+    });
 
     [Fact]
-    public async Task OldDiffOnScreenDuringTheWait_TakesNoAction()
+    public Task OldDiffOnScreenDuringTheWait_TakesNoAction() => UiThread.Run(async () =>
     {
         await OpenChangesAsync();
         _loader.Release();
@@ -313,10 +312,10 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         Assert.Equal("b.cs", _tab.ChangesDiffHeader);
         Assert.Equal("b.cs", _tab.CaptureShownDiff()!.Change.Path);
         Assert.False(_tab.IsShownDiffOutdated);
-    }
+    });
 
     [Fact]
-    public async Task SecondMoveBeforeTheDiffShowed_ClearsTheOldDiffAtOnce()
+    public Task SecondMoveBeforeTheDiffShowed_ClearsTheOldDiffAtOnce() => UiThread.Run(async () =>
     {
         await ShowFirstAndCloseTheGateAsync();
 
@@ -334,7 +333,7 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         await SettleAsync();
         Assert.Equal("c.cs", _tab.ChangesDiffHeader);
         Assert.NotNull(_tab.ChangesDiffLines);
-    }
+    });
 
     private async Task ShowFirstAndCloseTheGateAsync()
     {
@@ -347,7 +346,7 @@ public sealed class SyntaxFirstPaintTests : IDisposable
     }
 
     [Fact]
-    public async Task Refresh_WithTheSameContent_KeepsTheShownLines()
+    public Task Refresh_WithTheSameContent_KeepsTheShownLines() => UiThread.Run(async () =>
     {
         await OpenChangesAsync();
         _loader.Release();
@@ -359,7 +358,7 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         await _ui.WaitForObservedAsync();
 
         Assert.Empty(shown);
-    }
+    });
 
     // The one limit of the old content.
     private InlineUiTimer Deadline => _ui.Timers.Single(timer => timer.Interval == SyntaxService.MaxWait && timer.IsEnabled);
@@ -375,9 +374,14 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         _repo.WriteFile("a.cs", "int second = 3;\n");
         _repo.WriteFile("b.cs", "int other = 4;\n");
         _repo.Commit("Change it again");
-        _tab = await TestTab.OpenAsync(_repo, _ui, _service = new SyntaxService(_ui, _loader, _ => { }));
+        _tab = await OpenTabAsync();
         _loader.Release();
         await _tab.LoadHistoryAsync();
+
+        // The history selects the newest commit by itself. A test starts with that done and the pane empty.
+        await _ui.WaitForObservedAsync();
+        _tab.SelectedCommit = null;
+        EndThePause();
     }
 
     private Task ShownAsync(string header) =>
@@ -419,9 +423,18 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         _repo.WriteFile("a.cs", "int a = 2;\n");
         _repo.WriteFile("b.cs", "int b = 2;\n");
         _repo.WriteFile("c.cs", "int c = 2;\n");
-        _tab = await TestTab.OpenAsync(_repo, _ui, _service = new SyntaxService(_ui, _loader, _ => { }));
+        _tab = await OpenTabAsync();
         _tab.ShowWorkspace(changes: true);
         await _tab.RefreshStatusAsync();
+    }
+
+    private async Task<RepoTabViewModel> OpenTabAsync()
+    {
+        var tab = await TestTab.OpenAsync(_repo, _ui, _service = new SyntaxService(_ui, _loader, _ => { }));
+
+        // The file watcher would refresh on its own thread, at any time, and select the commit again.
+        tab.SetRefreshMode(RefreshMode.Paused);
+        return tab;
     }
 
     private void Select(string path)
