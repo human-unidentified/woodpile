@@ -147,7 +147,7 @@ internal sealed class MergeCommitEncoding
     private async Task<string> ReadCommentStringAsync(string repoPath, CancellationToken cancellationToken)
     {
         // The last of the two keys wins in git.
-        var result = await ReadAsync(repoPath, ["config", "--get-regexp", "^core\\.comment(char|string)$"], cancellationToken).ConfigureAwait(false);
+        var result = await ReadSettingAsync(repoPath, ["config", "--get-regexp", "^core\\.comment(char|string)$"], cancellationToken).ConfigureAwait(false);
         var last = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?.TrimEnd('\r');
         var value = last?[(last.IndexOf(' ') + 1)..];
         return value is null or "" ? "#" : value;
@@ -155,9 +155,17 @@ internal sealed class MergeCommitEncoding
 
     private async Task<string?> ReadConfigAsync(string repoPath, string key, CancellationToken cancellationToken)
     {
-        var result = await ReadAsync(repoPath, ["config", "--get", key], cancellationToken).ConfigureAwait(false);
+        var result = await ReadSettingAsync(repoPath, ["config", "--get", key], cancellationToken).ConfigureAwait(false);
         return result.ExitCode == 0 ? result.StandardOutput.Trim() : null;
     }
+
+    // "git config" answers a key that is not set with exit code 1.
+    private Task<GitResult> ReadSettingAsync(string repoPath, IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
+        _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
+            cancellationToken: cancellationToken);
 
     private Task<GitResult> ReadAsync(string repoPath, IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
         _runner.RunAsync(

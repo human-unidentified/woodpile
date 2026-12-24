@@ -334,7 +334,7 @@ public sealed class IgnoredCollisionReader
         var sparse = await _runner.RunAsync(
             repoPath,
             ["config", "--bool", "core.sparseCheckout"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (sparse.StandardOutput.Trim() != "true")
         {
