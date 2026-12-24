@@ -5,7 +5,7 @@ public sealed class IntegrationTraitTests
     private const string TraitText = "[Trait(\"Category\", \"Integration\")]";
 
     private static readonly string[] ProcessMarkers =
-        ["new TempRepo", "GitRunner", "ProcessRunner", "GitLocator", "AppExecutableLocator"];
+        ["new TempRepo", "GitRunner", "ProcessRunner", "GitLocator", "AppExecutableLocator", "HeadlessApp"];
 
     // These files name a marker type but never start a process.
     private static readonly string[] NoProcessFiles =
@@ -14,7 +14,16 @@ public sealed class IntegrationTraitTests
     [Fact]
     public void FilesThatStartProcesses_HaveTheIntegrationTrait()
     {
-        var testsRoot = Path.Combine(RepositoryRoot.Locate(), "tests", "Woodpile.Tests");
+        var missing = FindMissing("Woodpile.Tests").Concat(FindMissing("Woodpile.WindowTests")).ToList();
+
+        Assert.True(
+            missing.Count == 0,
+            "Add [Trait(\"Category\", \"Integration\")] to the class in: " + string.Join(", ", missing));
+    }
+
+    private static List<string> FindMissing(string project)
+    {
+        var testsRoot = Path.Combine(RepositoryRoot.Locate(), "tests", project);
         var missing = new List<string>();
         foreach (var file in Directory.EnumerateFiles(testsRoot, "*.cs", SearchOption.AllDirectories))
         {
@@ -40,8 +49,6 @@ public sealed class IntegrationTraitTests
             }
         }
 
-        Assert.True(
-            missing.Count == 0,
-            "Add [Trait(\"Category\", \"Integration\")] to the class in: " + string.Join(", ", missing));
+        return missing;
     }
 }

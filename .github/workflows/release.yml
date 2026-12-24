@@ -54,6 +54,10 @@ jobs:
         if: matrix.rid == 'win-x64'
         run: dotnet test tests/Woodpile.Tests/Woodpile.Tests.csproj -c Release --nologo
 
+      - name: Window tests
+        if: matrix.rid == 'win-x64'
+        run: dotnet test tests/Woodpile.WindowTests/Woodpile.WindowTests.csproj -c Release --nologo
+
       - name: Publish Native AOT (${{ matrix.rid }})
         run: dotnet publish src/Woodpile.App/Woodpile.App.csproj -c Release -r ${{ matrix.rid }} -o publish -p:Version=${{ env.VERSION }}
 

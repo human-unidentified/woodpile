@@ -18,6 +18,7 @@ Test commands:
 |---|---|---|
 | Fast tests, no `git` started | `dotnet test tests/Woodpile.Tests --filter "Category!=Integration"` | about 2-5 s |
 | Tests of one area | `dotnet test tests/Woodpile.Tests --filter "FullyQualifiedName~Woodpile.Tests.Git.Ops.Rewrite"` | 10-20 s |
+| Window tests, no screen needed | `dotnet test tests/Woodpile.WindowTests` | about 10 s |
 | All tests, before you push | `dotnet test Woodpile.sln` | about 65 s |
 
 When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
@@ -59,6 +60,7 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
   - `Blame/` — blame cache, navigation and targets. Tests: `Woodpile.Tests.Git.Blame`.
 - `src/Woodpile.App/` — Avalonia app (exe: `Woodpile.exe`): Views, ViewModels, Controls, Themes. It references `Git` and `Platform`. Tests: `Woodpile.Tests.App`.
 - `tests/Woodpile.Tests/` — xUnit tests. Folders: `Platform/`, `Git/<same folder as in Woodpile.Git>`, `App/`, `Fixtures/`.
+- `tests/Woodpile.WindowTests/` — xUnit tests that open the real `MainWindow` with `Avalonia.Headless`. A separate project, because the app needs one UI thread and its own process: tests in `Woodpile.Tests` create controls on many threads.
 - `docs/` — project documentation.
 - Dependency rule: `App` → `Git` → `Platform`. `Platform` never references `Git`.
 
@@ -123,7 +125,8 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 - Parsers: a test for every format with a sample git output, including empty output, paths with spaces and Cyrillic, renames.
 - Integration: `TempRepo` fixture creates a repository in a temp folder, makes commits through `GitRunner`, removes the folder on `Dispose`.
 - UI design: prefer explicit and predictable behavior, with no extra complexity. Follow Windows 11 and macOS conventions. See `docs/ui-guidelines.md`, "Principle: explicit and predictable".
-- UI is not covered by automated tests. Pull requests do not attach screenshots. After a view change, check the view yourself with `tools/ui-shot.ps1` on the demo repository (light theme). Keep the images local, outside the repository. If your tool has subagents, a cheaper subagent may review them. Do not commit screenshots, except the README image. Check the dark theme only when the user explicitly requests it. See `docs/contributing.md`.
+- Window tests (`tests/Woodpile.WindowTests`) check keys, clicks, focus, scroll position and dialogs. They do not check the look. Add a test there when you fix such a bug. Each test class has `[Collection(HeadlessAppCollection.Name)]` and starts the app with `HeadlessApp.RunAsync`. Wait with `WindowDriver.WaitForAsync`, never with a fixed delay. `portable.flag` in the project keeps the app away from the profile of the user. Do not remove it.
+- Pull requests do not attach screenshots. After a view change, check the view yourself with `tools/ui-shot.ps1` on the demo repository (light theme). Keep the images local, outside the repository. If your tool has subagents, a cheaper subagent may review them. Do not commit screenshots, except the README image. Check the dark theme only when the user explicitly requests it. See `docs/contributing.md`.
 - Check every UI change at the normal size and at the minimum size, with short and long text. See `docs/ui-guidelines.md`, "Check a change".
 
 ## Data and paths
