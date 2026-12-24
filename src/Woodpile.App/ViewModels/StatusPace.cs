@@ -10,29 +10,30 @@ public sealed class StatusPace
     private static readonly TimeSpan Shortest = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan Longest = TimeSpan.FromSeconds(60);
 
-    private TimeSpan _delay = Shortest;
+    private TimeSpan _lastDuration;
     private bool _isNeeded;
     private bool _isWaiting;
     private bool _isRunning;
     private bool _runAgainAtOnce;
 
-    public static TimeSpan NextDelay(TimeSpan lastDuration) =>
-        TimeSpan.FromTicks(Math.Clamp(lastDuration.Ticks * 10, Shortest.Ticks, Longest.Ticks));
+    public static TimeSpan NextDelay(TimeSpan lastDuration, RefreshMode mode) =>
+        TimeSpan.FromTicks(Math.Clamp(lastDuration.Ticks * (mode == RefreshMode.AtOnce ? 10 : 20), Shortest.Ticks, Longest.Ticks));
 
     /// <summary>A file changed.</summary>
-    public TimeSpan? Request(TimeSpan sinceLastStatus, bool paused)
+    public TimeSpan? Request(TimeSpan sinceLastStatus, RefreshMode mode)
     {
         _isNeeded = true;
-        if (paused || _isWaiting || _isRunning)
+        if (mode == RefreshMode.Paused || _isWaiting || _isRunning)
         {
             return null;
         }
 
         _isWaiting = true;
-        return sinceLastStatus >= _delay ? TimeSpan.Zero : _delay - sinceLastStatus;
+        var delay = NextDelay(_lastDuration, mode);
+        return sinceLastStatus >= delay ? TimeSpan.Zero : delay - sinceLastStatus;
     }
 
-    /// <summary>The user is back. A new wait replaces the current one.</summary>
+    /// <summary>The user sees the view again. A new wait replaces the current one.</summary>
     public TimeSpan? Resume()
     {
         if (!_isNeeded)
@@ -52,10 +53,10 @@ public sealed class StatusPace
 
     /// <summary>The wait is over.</summary>
     /// <returns>False when no status must run now.</returns>
-    public bool Start(bool paused)
+    public bool Start(RefreshMode mode)
     {
         _isWaiting = false;
-        if (paused || !_isNeeded)
+        if (mode == RefreshMode.Paused || !_isNeeded)
         {
             return false;
         }
@@ -65,18 +66,18 @@ public sealed class StatusPace
         return true;
     }
 
-    public TimeSpan? Finish(TimeSpan duration, bool paused)
+    public TimeSpan? Finish(TimeSpan duration, RefreshMode mode)
     {
         _isRunning = false;
-        _delay = NextDelay(duration);
+        _lastDuration = duration;
         var atOnce = _runAgainAtOnce;
         _runAgainAtOnce = false;
-        if (paused || !_isNeeded)
+        if (mode == RefreshMode.Paused || !_isNeeded)
         {
             return null;
         }
 
         _isWaiting = true;
-        return atOnce ? TimeSpan.Zero : _delay;
+        return atOnce ? TimeSpan.Zero : NextDelay(duration, mode);
     }
 }
