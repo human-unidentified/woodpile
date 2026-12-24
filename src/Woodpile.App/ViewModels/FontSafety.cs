@@ -1,10 +1,11 @@
 using Avalonia.Media;
+using Woodpile.Platform.Storage;
 
 namespace Woodpile.App.ViewModels;
 
 internal static class FontSafety
 {
-    public const string DefaultDiffFontFamily = "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono";
+    public const string DefaultDiffFontFamily = Settings.UiSettings.DefaultDiffFontFamily;
 
     public static readonly FontFamily DefaultDiffFamily = new(DefaultDiffFontFamily);
 

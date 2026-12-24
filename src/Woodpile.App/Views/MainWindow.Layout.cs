@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
+using Woodpile.Platform.Storage;
 
 namespace Woodpile.App.Views;
 
@@ -127,7 +128,7 @@ public sealed partial class MainWindow
                 new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition
                 {
-                    Height = new GridLength(Math.Max(LayoutLimits.DetailsMinHeight, sizes?.HistoryHeight ?? 220)),
+                    Height = new GridLength(Math.Max(LayoutLimits.DetailsMinHeight, sizes?.HistoryHeight ?? Settings.LayoutSettings.DefaultHistoryHeight)),
                     MinHeight = LayoutLimits.DetailsMinHeight,
                 },
             };
@@ -169,7 +170,7 @@ public sealed partial class MainWindow
                 new ColumnDefinition { Width = GridLength.Auto },
                 new ColumnDefinition
                 {
-                    Width = new GridLength(Math.Max(LayoutLimits.RightDetailsMinWidth, sizes?.RightDetailsWidth ?? 380)),
+                    Width = new GridLength(Math.Max(LayoutLimits.RightDetailsMinWidth, sizes?.RightDetailsWidth ?? Settings.LayoutSettings.DefaultRightDetailsWidth)),
                     MinWidth = LayoutLimits.RightDetailsMinWidth,
                 },
             };
@@ -257,7 +258,7 @@ public sealed partial class MainWindow
             {
                 new RowDefinition
                 {
-                    Height = new GridLength(Math.Max(LayoutLimits.RightFilesMinHeight, sizes?.RightFilesHeight ?? 170)),
+                    Height = new GridLength(Math.Max(LayoutLimits.RightFilesMinHeight, sizes?.RightFilesHeight ?? Settings.LayoutSettings.DefaultRightFilesHeight)),
                     MinHeight = LayoutLimits.RightFilesMinHeight,
                 },
                 new RowDefinition { Height = GridLength.Auto },
@@ -287,7 +288,7 @@ public sealed partial class MainWindow
         {
             var filesWidth = Math.Max(
                 LayoutLimits.FilesMinWidth,
-                (_currentLayout == "Off" ? sizes?.OffFilesWidth : sizes?.FilesWidth) ?? 320);
+                (_currentLayout == "Off" ? sizes?.OffFilesWidth : sizes?.FilesWidth) ?? Settings.LayoutSettings.DefaultFilesWidth);
             DetailsInnerGrid.RowDefinitions = new RowDefinitions
             {
                 new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },

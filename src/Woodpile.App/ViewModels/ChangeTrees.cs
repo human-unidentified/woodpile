@@ -1,3 +1,5 @@
+using Woodpile.Platform.Storage;
+
 namespace Woodpile.App.ViewModels;
 
 /// <summary>
@@ -9,7 +11,7 @@ public sealed class ChangeTrees
     private readonly HashSet<string> _collapsedStaged = new(StringComparer.Ordinal);
     private readonly HashSet<string> _collapsedUnstaged = new(StringComparer.Ordinal);
 
-    public ChangeTrees(bool asTree = true)
+    public ChangeTrees(bool asTree = Settings.UiSettings.DefaultFilesAsTree)
     {
         AsTree = asTree;
         Staged = Build([], isStaged: true);

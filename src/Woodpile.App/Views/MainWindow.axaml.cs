@@ -44,7 +44,7 @@ public sealed partial class MainWindow : Window
     private static readonly (int BodyLines, int FileRows)[] FixedDetailsForms = [(3, 3), (2, 2), (1, 2)];
     private const double MinClickTargetHeight = 24;
 
-    private string _currentLayout = "Bottom";
+    private string _currentLayout = Settings.LayoutSettings.DefaultMode;
     private bool _offDetailsOpen;
     private bool _sidebarOverlayOpen;
     private bool _layoutApplied;

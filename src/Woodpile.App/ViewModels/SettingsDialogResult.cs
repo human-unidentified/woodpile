@@ -24,17 +24,17 @@ public sealed record SettingsDialogResult(
 {
     public string Page { get; init; } = "General";
 
-    public bool ShowCommitGuide { get; init; } = true;
+    public required bool ShowCommitGuide { get; init; }
 
-    public int CommitGuideColumn { get; init; } = 72;
+    public required int CommitGuideColumn { get; init; }
 
     public ExternalToolChoice DiffTool { get; init; } = ExternalToolChoice.None;
 
     public ExternalToolChoice MergeTool { get; init; } = ExternalToolChoice.None;
 
-    public bool BranchesAsTree { get; init; } = true;
+    public required bool BranchesAsTree { get; init; }
 
-    public bool FilesAsTree { get; init; } = true;
+    public required bool FilesAsTree { get; init; }
 
     public required bool HighlightRows { get; init; }
 }

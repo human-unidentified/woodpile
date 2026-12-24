@@ -27,7 +27,7 @@ public sealed partial class App : Application
     private bool _showingCrashDialog;
     private Exception? _errorBehindDialog;
     private CrashDialogRule _crashDialogRule = new(StartMode.Normal);
-    private string _accentOverride = "System";
+    private string _accentOverride = Settings.UiSettings.DefaultAccent;
     private Color? _accentColor;
 
     public event Action? FontSettingsChanged;

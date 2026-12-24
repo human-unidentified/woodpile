@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using Woodpile.Platform.Storage;
 
 namespace Woodpile.Platform.Shell;
 
@@ -65,7 +66,7 @@ public sealed class PlatformShell : IPlatformShell
     public void OpenInEditor(string? command, string path)
     {
         var fullPath = NormalizePath(path);
-        var parsed = ParseCommand(command, "code");
+        var parsed = ParseCommand(command, Settings.GeneralSettings.DefaultEditorCommand);
         var workingDirectory = Directory.Exists(fullPath)
             ? fullPath
             : Path.GetDirectoryName(fullPath) ?? Environment.CurrentDirectory;
