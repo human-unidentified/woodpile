@@ -59,25 +59,31 @@ public partial class RepoTabViewModel
         PartialActionsBlockedReason
         ?? (_workingChange is { IsStaged: false, IsNewOnDisk: true } ? PartialChangeOps.NewFileDiscardReason : null);
 
+    public string? LineActionsBlockedReason =>
+        PartialActionsBlockedReason
+        ?? DisabledActionRules.LinkLinesBlockedReason(_workingDiffFile?.IsSymbolicLink == true);
+
+    public string? LineDiscardBlockedReason => LineActionsBlockedReason ?? PartialDiscardBlockedReason;
+
     public bool HasSelectedLines => SelectedWorkingDiffLinesCount > 0;
 
-    public bool CanApplySelectedLines => HasSelectedLines && PartialActionsBlockedReason is null;
+    public bool CanApplySelectedLines => HasSelectedLines && LineActionsBlockedReason is null;
 
     public bool ShowDiscardSelectedLines => HasSelectedLines && _workingChange is { IsStaged: false };
 
-    public bool CanDiscardSelectedLines => ShowDiscardSelectedLines && PartialDiscardBlockedReason is null;
+    public bool CanDiscardSelectedLines => ShowDiscardSelectedLines && LineDiscardBlockedReason is null;
 
     public string PartialStagingActionLabel => $"{PartialStagingVerb} lines ({SelectedWorkingDiffLinesCount})";
 
     public string PartialStagingToolTip =>
-        PartialActionsBlockedReason ?? $"{PartialStagingVerb} selected lines ({SelectedWorkingDiffLinesCount})";
+        LineActionsBlockedReason ?? $"{PartialStagingVerb} selected lines ({SelectedWorkingDiffLinesCount})";
 
     private string PartialStagingVerb => _workingChange?.IsStaged == true ? "Unstage" : "Stage";
 
     public string DiscardSelectedLinesLabel => $"Discard lines ({SelectedWorkingDiffLinesCount})";
 
     public string DiscardSelectedLinesToolTip =>
-        PartialDiscardBlockedReason ?? $"Discard selected lines ({SelectedWorkingDiffLinesCount})";
+        LineDiscardBlockedReason ?? $"Discard selected lines ({SelectedWorkingDiffLinesCount})";
 
     private Task LoadWorkingDiffAsync(FileChangeItem? change) =>
         LoadWorkingDiffSelectionAsync(change is null ? [] : [change]);
@@ -602,6 +608,8 @@ public partial class RepoTabViewModel
         OnPropertyChanged(nameof(DiscardSelectedLinesToolTip));
         OnPropertyChanged(nameof(PartialActionsBlockedReason));
         OnPropertyChanged(nameof(PartialDiscardBlockedReason));
+        OnPropertyChanged(nameof(LineActionsBlockedReason));
+        OnPropertyChanged(nameof(LineDiscardBlockedReason));
         OnPropertyChanged(nameof(CanApplySelectedLines));
         OnPropertyChanged(nameof(ShowDiscardSelectedLines));
         OnPropertyChanged(nameof(CanDiscardSelectedLines));

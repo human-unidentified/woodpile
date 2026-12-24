@@ -12,8 +12,12 @@ public sealed record DiffFile(
     string? OldBlobId = null,
     string? NewBlobId = null,
     bool IgnoresWhitespace = false,
-    bool ChangesMode = false)
+    bool ChangesMode = false,
+    string? OldMode = null,
+    string? NewMode = null)
 {
+    public bool IsSymbolicLink => OldMode == "120000" || NewMode == "120000";
+
     public bool HasSameContent(DiffFile other) =>
         OldPath == other.OldPath
         && NewPath == other.NewPath
@@ -21,6 +25,8 @@ public sealed record DiffFile(
         && IsNewFile == other.IsNewFile
         && IsDeletedFile == other.IsDeletedFile
         && IsRenamed == other.IsRenamed
+        && OldMode == other.OldMode
+        && NewMode == other.NewMode
         && Hunks.Count == other.Hunks.Count
         && Hunks.Zip(other.Hunks).All(pair =>
             pair.First.Header == pair.Second.Header && pair.First.Lines.SequenceEqual(pair.Second.Lines));

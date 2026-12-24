@@ -17,6 +17,10 @@
 - Rows are no longer highlighted under the pointer by default. You can turn the highlight on in `Settings > Appearance`. A choice that you saved before stays.
 
 ### Fixed
+- To unstage a deleted executable file or symbolic link keeps its type. Before, it came back as a normal file.
+- To stage a new executable file that git only marked to add (`git add -N`) keeps the executable bit.
+- To unstage a new symbolic link works. Before, git refused with `wrong type`.
+- For a symbolic link, `Stage`, `Unstage` and `Discard` of selected lines are off, because they could write a wrong link target.
 - An open dialog takes all colors of the new theme. Before, a part of `Settings` kept the old colors after a theme change, and its text was hard to read.
 - The diff shows the right name for a binary, empty or mode-only file in a folder whose name ends with ` b`.
 - A git setting that is not set no longer shows as an error in the command log and in the log file.

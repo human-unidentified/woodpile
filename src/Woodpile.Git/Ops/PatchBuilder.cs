@@ -46,6 +46,12 @@ public static class PatchBuilder
         }
 
         var isPartial = hunks.Any(h => h.IsPartial);
+        // A link target is one line. A part of its lines joins the old and the new target.
+        if (isPartial && file.IsSymbolicLink)
+        {
+            throw new InvalidOperationException(PartialChangeOps.LinkLinesReason);
+        }
+
         var newPath = file.NewPath.Length > 0 ? file.NewPath : file.OldPath;
         // A rename header would undo the rename itself. Both sides use the new path, so only the lines change.
         var oldPath = file.IsRenamed || file.OldPath.Length == 0 ? newPath : file.OldPath;
@@ -56,12 +62,12 @@ public static class PatchBuilder
         patch.Append("diff --git a/").Append(oldPath).Append(" b/").Append(newPath).Append('\n');
         if (emitNewFile)
         {
-            patch.Append("new file mode 100644\n");
+            patch.Append("new file mode ").Append(file.NewMode ?? "100644").Append('\n');
         }
 
         if (emitDeletedFile)
         {
-            patch.Append("deleted file mode 100644\n");
+            patch.Append("deleted file mode ").Append(file.OldMode ?? "100644").Append('\n');
         }
 
         patch.Append(emitNewFile ? "--- /dev/null" : "--- a/" + oldPath).Append('\n');
