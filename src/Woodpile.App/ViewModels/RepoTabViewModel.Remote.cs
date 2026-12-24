@@ -225,6 +225,14 @@ public partial class RepoTabViewModel
     public Task<string?> ResetAsync(string sha, ResetMode mode, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RewriteOps(Session.Runner).ResetWithBackupAsync(RepoPath, sha, mode, token), cancellationToken);
 
+    public Task<ResetScan> ScanHardResetAsync(string sha) => new HardResetOps(Session, _platformShell).ScanAsync(sha);
+
+    /// <param name="untracked">The untracked files that the question showed.</param>
+    public Task<string?> ResetHardAsync(string sha, IReadOnlyList<string> untracked, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            token => Task.Run(() => new HardResetOps(Session, _platformShell).ResetAsync(sha, untracked, token), token),
+            cancellationToken);
+
     public Task<string?> CheckoutRemoteAsLocalAsync(
         string localBranchName,
         string remoteBranchName,

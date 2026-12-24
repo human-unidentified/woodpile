@@ -10,6 +10,7 @@ using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
+using Woodpile.Platform.Shell;
 
 namespace Woodpile.App.Views;
 
@@ -705,44 +706,26 @@ public sealed partial class MainWindow
             ResetMode.Mixed => "Reset mixed",
             _ => "Reset hard",
         };
+        var hard = mode == ResetMode.Hard;
         await tab.ShowCurrentStatusAsync();
         var branchPushed = await new CommitOps(tab.Session.Runner).TryIsHeadOnRemoteAsync(tab.RepoPath);
-        List<string>? lostFiles = null;
-        string question;
-        string detailText;
-        if (mode == ResetMode.Hard)
-        {
-            question = $"Reset current branch and discard changes to {shortName}?";
-            var status = await tab.Session.ReadStatusAsync();
-            lostFiles = status.Changes
-                .Where(change => change.Status != FileChangeStatus.Untracked)
-                .Select(change => change.Path)
-                .Distinct(StringComparer.Ordinal)
-                .ToList();
-            detailText = lostFiles is { Count: > 0 }
-                ? "Files that will be lost are listed below. A backup ref is created first."
-                : "A backup ref is created first.";
-        }
-        else
-        {
-            question = $"Move {tab.BranchName} to {displayName}?";
-            detailText = $"{detail} A backup ref is created first.";
-        }
-
-        detailText += branchPushed switch
-        {
-            true => " The branch is already pushed. You will need a force push.",
-            null => " Woodpile could not check if the branch is on a remote. If it is, you will need a force push.",
-            _ => string.Empty,
-        };
-
+        var scan = hard ? await tab.ScanHardResetAsync(targetRev) : null;
+        var question = scan is null
+            ? ResetQuestion.Move(tab.BranchName, displayName, detail, branchPushed)
+            : ResetQuestion.Hard(
+                shortName,
+                (await tab.Session.ReadStatusAsync()).Changes,
+                scan,
+                PlatformShell.TrashName,
+                branchPushed);
         var ok = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
             label,
-            question,
-            detailText,
+            question.Question,
+            question.Detail,
             "Reset",
-            mode == ResetMode.Hard,
-            lostFiles is { Count: > 0 } ? lostFiles : null));
+            hard,
+            question.Items,
+            blockedReason: scan?.Refusal));
         if (!ok)
         {
             return;
@@ -751,6 +734,8 @@ public sealed partial class MainWindow
         await RunProgressCommandAsync(
             tab,
             label,
-            (output, token) => tab.ResetAsync(targetRev, mode, output, token));
+            (output, token) => scan is null
+                ? tab.ResetAsync(targetRev, mode, output, token)
+                : tab.ResetHardAsync(targetRev, scan.Files, token));
     }
 }

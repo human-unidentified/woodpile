@@ -18,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Woodpile.Tests\Fixtures\FakeBin.cs" Link="Fixtures\FakeBin.cs" />
     <Compile Include="..\Woodpile.Tests\Fixtures\GitTestEnvironment.cs" Link="Fixtures\GitTestEnvironment.cs" />
     <Compile Include="..\Woodpile.Tests\Fixtures\TempRepo.cs" Link="Fixtures\TempRepo.cs" />
     <Compile Include="..\Woodpile.Tests\Fixtures\TestDirectory.cs" Link="Fixtures\TestDirectory.cs" />

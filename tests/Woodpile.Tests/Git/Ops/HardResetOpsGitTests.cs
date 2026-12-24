@@ -1,0 +1,430 @@
+using System.Diagnostics;
+using Woodpile.Git.Ops;
+using Woodpile.Platform.Shell;
+using Woodpile.Tests.Fixtures;
+
+namespace Woodpile.Tests.Git.Ops;
+
+[Trait("Category", "Integration")]
+public sealed class HardResetOpsGitTests : IAsyncLifetime
+{
+    private const string Mine = "mine\n";
+
+    private readonly TempRepo _repo = new();
+    private readonly FakeBin _bin = new();
+    private HardResetOps _operations = null!;
+
+    public async Task InitializeAsync()
+    {
+        _repo.WriteFile(".gitignore", "*.local\nbuild/\n");
+        _repo.WriteFile("kept.txt", "one\n");
+        _repo.WriteFile("dir/tracked.txt", "one\n");
+        _repo.Commit("Base");
+        _operations = new HardResetOps(await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath), _bin);
+    }
+
+    public Task DisposeAsync()
+    {
+        _repo.Dispose();
+        return Task.CompletedTask;
+    }
+
+    // Each case: the target commit has "target". The user has the file "disk", and git has no copy of it.
+    [Theory]
+    [InlineData("new.txt", "new.txt", "new.txt", "new.txt")]
+    [InlineData("папка/a [1].txt", "папка/a [1].txt", "папка/a [1].txt", "a [1].txt")]
+    [InlineData("app.local", "app.local", "app.local", "app.local")]
+    [InlineData("build/out.txt", "build/out.txt", "build/out.txt", "out.txt")]
+    [InlineData("sub/new.txt", "sub", "sub", "sub")]
+    [InlineData("sub/deep/new.txt", "sub", "sub", "sub")]
+    [InlineData("thing", "thing/a/b.txt", "thing/", "thing/a/b.txt")]
+    [InlineData("build", "build/a/b.txt", "build/", "build/a/b.txt")]
+    [InlineData("thing", "thing/.git/config", "thing/", "thing/.git/config")]
+    [InlineData("nested/new.txt", "nested/new.txt", "nested/new.txt", "new.txt")]
+    public async Task FileThatTheCommitOverwrites_IsNamedAndGoesToTheBin(string target, string disk, string named, string inBin)
+    {
+        var commit = CommitAndGoBack(target);
+        if (target == "nested/new.txt")
+        {
+            _repo.Run("init", "--quiet", "nested");
+        }
+
+        _repo.WriteFile(disk, Mine);
+
+        var scan = await _operations.ScanAsync(commit);
+        Assert.Equal([named], scan.Files);
+        Assert.Null(scan.Refusal);
+        Assert.Equal(Mine, Read(disk));
+
+        await _operations.ResetAsync(commit, scan.Files);
+
+        Assert.Equal(Mine, _bin.Files[inBin]);
+        Assert.Equal("target\n", Read(target));
+        Assert.Equal(commit, Sha("HEAD"));
+        Assert.Single(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath));
+    }
+
+    [Fact]
+    public async Task NewFileThatTheConfigHides_IsNamed()
+    {
+        var commit = CommitAndGoBack("new.txt", "late.txt");
+        _repo.Run("config", "status.showUntrackedFiles", "no");
+        _repo.WriteFile("new.txt", Mine);
+
+        var scan = await _operations.ScanAsync(commit);
+        Assert.Equal(["new.txt"], scan.Files);
+
+        _repo.WriteFile("late.txt", Mine);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, scan.Files));
+        Assert.Equal(Mine, Read("late.txt"));
+    }
+
+    [Fact]
+    public async Task FolderWithTrackedFiles_NamesOnlyTheNewFilesInIt()
+    {
+        var commit = CommitAndGoBack("dir", remove: "dir/tracked.txt");
+        _repo.WriteFile("dir/new.txt", Mine);
+        _repo.WriteFile("dir/env.local", Mine);
+        _repo.WriteFile("dir/folder/x.txt", Mine);
+
+        var scan = await _operations.ScanAsync(commit);
+        await _operations.ResetAsync(commit, scan.Files);
+
+        Assert.Equal(["dir/env.local", "dir/folder/", "dir/new.txt"], scan.Files);
+        Assert.Equal(["env.local", "folder/x.txt", "new.txt"], _bin.Files.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("target\n", Read("dir"));
+    }
+
+    [Theory]
+    [InlineData("kept.txt", "kept.txt/mine.txt", "kept.txt/")]
+    [InlineData("dir/tracked.txt", "dir", "dir")]
+    public async Task TrackedPathThatIsAnotherTypeOnDisk_IsNamed(string tracked, string disk, string named)
+    {
+        File.Delete(FullPath(tracked));
+        if (disk == "dir")
+        {
+            Directory.Delete(FullPath("dir"));
+        }
+
+        _repo.WriteFile(disk, Mine);
+
+        var scan = await _operations.ScanAsync("HEAD");
+        await _operations.ResetAsync("HEAD", scan.Files);
+
+        Assert.Equal([named], scan.Files);
+        Assert.Equal(Mine, Assert.Single(_bin.Files).Value);
+        Assert.Equal("one\n", Read(tracked));
+    }
+
+    [Theory]
+    [InlineData("rm")]
+    [InlineData("add -N")]
+    [InlineData("add -N, not in the commit")]
+    public async Task FileThatTheIndexDoesNotHold_IsNamed(string how)
+    {
+        var commit = Sha("HEAD");
+        if (how == "rm")
+        {
+            _repo.Run("rm", "--quiet", "--cached", "kept.txt");
+        }
+        else
+        {
+            commit = how == "add -N" ? CommitAndGoBack("new.txt") : commit;
+            _repo.WriteFile("new.txt", Mine);
+            _repo.Run("add", "-N", "new.txt");
+        }
+
+        var file = how == "rm" ? "kept.txt" : "new.txt";
+        _repo.WriteFile(file, Mine);
+
+        var scan = await _operations.ScanAsync(commit);
+        await _operations.ResetAsync(commit, scan.Files);
+
+        Assert.Equal([file], scan.Files);
+        Assert.Equal(Mine, _bin.Files[file]);
+    }
+
+    [Fact]
+    public async Task FilesThatTheResetLeavesAlone_AreNotNamedAndStay()
+    {
+        var commit = CommitAndGoBack("build/target.txt");
+        _repo.WriteFile("new.txt", Mine);
+        _repo.WriteFile("app.local", Mine);
+        _repo.WriteFile("build/other.txt", Mine);
+        _repo.WriteFile("kept.txt", "edited\n");
+
+        var scan = await _operations.ScanAsync(commit);
+        await _operations.ResetAsync(commit, scan.Files);
+
+        Assert.Empty(scan.Files);
+        Assert.Empty(_bin.Files);
+        Assert.All(["new.txt", "app.local", "build/other.txt"], path => Assert.Equal(Mine, Read(path)));
+        Assert.Equal("one\n", Read("kept.txt"));
+    }
+
+    [Theory]
+    [InlineData("--cone")]
+    [InlineData("--no-cone")]
+    public async Task FilesOutsideTheSparseCheckout_AreNotNamedAndStay(string mode)
+    {
+        var commit = CommitAndGoBack("dir/new.txt", "outside/new.txt");
+        _repo.Run("sparse-checkout", "set", mode, "dir");
+        _repo.WriteFile("dir/new.txt", Mine);
+        _repo.WriteFile("outside/new.txt", Mine);
+
+        var scan = await _operations.ScanAsync(commit);
+        await _operations.ResetAsync(commit, scan.Files);
+
+        Assert.Equal(["dir/new.txt"], scan.Files);
+        Assert.False(scan.MayKeepSome);
+        Assert.Equal("target\n", Read("dir/new.txt"));
+        Assert.Equal(Mine, Read("outside/new.txt"));
+    }
+
+    [Fact]
+    public async Task IntentToAddOutsideTheSparseCheckout_IsNamed()
+    {
+        var commit = CommitAndGoBack("outside/new.txt");
+        _repo.Run("sparse-checkout", "set", "--cone", "dir");
+        _repo.WriteFile("outside/new.txt", Mine);
+        _repo.Run("add", "-N", "--sparse", "outside/new.txt");
+
+        var scan = await _operations.ScanAsync(commit);
+        await _operations.ResetAsync(commit, scan.Files);
+
+        Assert.Equal(["outside/new.txt"], scan.Files);
+        Assert.Equal(Mine, _bin.Files["new.txt"]);
+    }
+
+    [Fact]
+    public async Task SparseRulesThatGitCannotRead_NameTheFileAndSayThatGitMayKeepIt()
+    {
+        var commit = CommitAndGoBack("outside/new.txt");
+        _repo.Run("sparse-checkout", "set", "--cone", "dir");
+        File.Delete(FullPath(".git/info/sparse-checkout"));
+        _repo.WriteFile("outside/new.txt", Mine);
+
+        var scan = await _operations.ScanAsync(commit);
+
+        Assert.Equal(["outside/new.txt"], scan.Files);
+        Assert.True(scan.MayKeepSome);
+    }
+
+    [Fact]
+    public async Task FolderInThePlaceOfATrackedFileThatTheCommitDoesNotHave_IsNotNamedAndStays()
+    {
+        _repo.WriteFile("later.txt", "one\n");
+        _repo.Commit("Later");
+        File.Delete(FullPath("later.txt"));
+        _repo.WriteFile("later.txt/mine.txt", Mine);
+
+        var scan = await _operations.ScanAsync("HEAD^");
+        await _operations.ResetAsync("HEAD^", scan.Files);
+
+        Assert.Empty(scan.Files);
+        Assert.Equal(Mine, Read("later.txt/mine.txt"));
+    }
+
+    [Fact]
+    public async Task SubmoduleInTheCommit_NamesAFileInItsPlaceButNotAFolder()
+    {
+        var head = Sha("HEAD");
+        _repo.Run("update-index", "--add", "--cacheinfo", $"160000,{head},one");
+        _repo.Run("update-index", "--add", "--cacheinfo", $"160000,{head},two");
+        _repo.Run("commit", "--quiet", "-m", "Submodules");
+        var commit = Sha("HEAD");
+        _repo.Run("reset", "--quiet", "--hard", "HEAD^");
+        TestDirectory.Delete(FullPath("one"));
+        TestDirectory.Delete(FullPath("two"));
+        _repo.WriteFile("one", Mine);
+        _repo.WriteFile("two/new.txt", Mine);
+
+        var scan = await _operations.ScanAsync(commit);
+        await _operations.ResetAsync(commit, scan.Files);
+
+        Assert.Equal(["one"], scan.Files);
+        Assert.Equal(Mine, Read("two/new.txt"));
+    }
+
+    [Fact]
+    public async Task FileInThePlaceOfASubmodule_NamesTheFolderOfTheSubmodule()
+    {
+        var commit = CommitAndGoBack("lib");
+        _repo.Run("init", "--quiet", "lib");
+        _repo.Run("-C", "lib", "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "Lib");
+        _repo.Run("add", "lib");
+        _repo.Run("commit", "--quiet", "-m", "Add lib");
+        _repo.WriteFile("lib/new.txt", Mine);
+
+        var scan = await _operations.ScanAsync(commit);
+        await _operations.ResetAsync(commit, scan.Files);
+
+        Assert.Equal(["lib/"], scan.Files);
+        Assert.Equal(Mine, _bin.Files["lib/new.txt"]);
+        Assert.Contains("lib/.git/HEAD", _bin.Files.Keys);
+    }
+
+    [Fact]
+    public async Task NameThatDiffersOnlyInTheCase_IsNamedOnADiskThatIgnoresTheCase()
+    {
+        var commit = CommitAndGoBack("Notes.txt");
+        _repo.WriteFile("NOTES.txt", Mine);
+        var isSameFile = File.Exists(FullPath("notes.TXT"));
+
+        var scan = await _operations.ScanAsync(commit);
+
+        Assert.Equal(isSameFile ? ["NOTES.txt"] : [], scan.Files);
+    }
+
+    [Fact]
+    public async Task TrackedFileThatTheCommitRenamesOnlyInTheCase_IsNotNamed()
+    {
+        _repo.Run("mv", "kept.txt", "KEPT.txt");
+        _repo.Run("commit", "--quiet", "-m", "Rename");
+
+        Assert.Empty((await _operations.ScanAsync("HEAD^")).Files);
+    }
+
+    [Theory]
+    [InlineData("appeared")]
+    [InlineData("gone")]
+    [InlineData("became a folder")]
+    public async Task OtherFilesThanTheQuestionShowed_ChangeNothing(string change)
+    {
+        var commit = CommitAndGoBack("new.txt", "other.txt");
+        _repo.WriteFile("new.txt", Mine);
+        var shown = (await _operations.ScanAsync(commit)).Files;
+        if (change == "appeared")
+        {
+            _repo.WriteFile("other.txt", Mine);
+        }
+        else
+        {
+            File.Delete(FullPath("new.txt"));
+            if (change == "became a folder")
+            {
+                _repo.WriteFile("new.txt/a.txt", Mine);
+            }
+        }
+
+        var head = Sha("HEAD");
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, shown));
+
+        Assert.StartsWith("Nothing was reset. The untracked files that the reset would overwrite changed", error.Message);
+        Assert.Equal(head, Sha("HEAD"));
+        Assert.Empty(_bin.Files);
+        Assert.Empty(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath));
+    }
+
+    [Fact]
+    public async Task LockedIndex_ChangesNothing()
+    {
+        var commit = CommitAndGoBack("new.txt");
+        _repo.WriteFile("new.txt", Mine);
+        _repo.WriteFile(".git/index.lock", string.Empty);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, ["new.txt"]));
+
+        Assert.StartsWith("Nothing was reset. Another git process is running", error.Message);
+        Assert.Empty(_bin.Files);
+    }
+
+    [Fact]
+    public async Task BinThatFails_StopsBeforeTheResetAndSaysWhatIsInTheBin()
+    {
+        var commit = CommitAndGoBack("a.txt", "b.txt");
+        _repo.WriteFile("a.txt", Mine);
+        _repo.WriteFile("b.txt", Mine);
+        var head = Sha("HEAD");
+        _bin.BeforeDelete = path =>
+        {
+            if (path.EndsWith("b.txt", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("The bin is full.");
+            }
+        };
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, ["a.txt", "b.txt"]));
+
+        Assert.Equal(
+            $"The reset did not finish. 1 of 2 untracked files are in the {PlatformShell.TrashName}. The bin is full.",
+            error.Message);
+        Assert.Equal(head, Sha("HEAD"));
+        Assert.Equal(Mine, Read("b.txt"));
+    }
+
+    [Fact]
+    public async Task FileThatIsStillOnDiskAfterTheBin_StopsTheReset()
+    {
+        var commit = CommitAndGoBack("a.txt", "b.txt");
+        _repo.WriteFile("a.txt", Mine);
+        // Another program saves a new file while the bin works.
+        _bin.BeforeDelete = _ => _repo.WriteFile("b.txt", Mine);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, ["a.txt"]));
+
+        Assert.EndsWith("b.txt is still on disk.", error.Message);
+        Assert.Equal(Mine, Read("b.txt"));
+    }
+
+    [Fact]
+    public async Task JunctionAboveAFileOfTheCommit_RefusesAndKeepsTheOutsideFile()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var outside = new TempRepo();
+        outside.WriteFile("x.txt", Mine);
+        var commit = CommitAndGoBack("link/x.txt");
+        using (var process = Process.Start(new ProcessStartInfo("cmd", ["/c", "mklink", "/J", FullPath("link"), outside.RepoPath])
+        {
+            RedirectStandardOutput = true,
+        })!)
+        {
+            await process.WaitForExitAsync();
+        }
+
+        try
+        {
+            var scan = await _operations.ScanAsync(commit);
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, scan.Files));
+
+            Assert.Equal("link is a junction to another folder. Move it, then reset again.", scan.Refusal);
+            Assert.Equal($"Nothing was reset. {scan.Refusal}", error.Message);
+            Assert.Equal(Mine, File.ReadAllText(Path.Combine(outside.RepoPath, "x.txt")));
+        }
+        finally
+        {
+            Directory.Delete(FullPath("link"));
+        }
+    }
+
+    /// <summary>Adds the files in a new commit, then goes back to the commit before it.</summary>
+    private string CommitAndGoBack(string path, string? second = null, string? remove = null)
+    {
+        if (remove is not null)
+        {
+            _repo.Run("rm", "--quiet", "-r", remove);
+        }
+
+        _repo.WriteFile(path, "target\n");
+        if (second is not null)
+        {
+            _repo.WriteFile(second, "target\n");
+        }
+
+        _repo.Run("add", "--force", "--all", ".");
+        _repo.Run("commit", "--quiet", "-m", "Target");
+        var commit = Sha("HEAD");
+        _repo.Run("reset", "--quiet", "--hard", "HEAD^");
+        return commit;
+    }
+
+    private string Sha(string revision) => _repo.Run("rev-parse", revision).StandardOutput.Trim();
+
+    private string FullPath(string path) => Path.Combine(_repo.RepoPath, path);
+
+    private string Read(string path) => File.ReadAllText(FullPath(path));
+}
