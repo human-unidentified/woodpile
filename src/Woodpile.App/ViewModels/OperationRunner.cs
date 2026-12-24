@@ -45,6 +45,11 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
         {
             error = await action(progress.Append, progress.Cancellation.Token);
         }
+        catch (OperationStoppedException exception)
+        {
+            cancelled = true;
+            error = exception.Message;
+        }
         catch (OperationCanceledException)
         {
             cancelled = true;
