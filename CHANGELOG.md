@@ -10,8 +10,10 @@
 - `THIRD-PARTY-NOTICES.txt` with the licenses of the included libraries, grammars and themes is next to the app.
 - The diff marks the words that changed inside a changed line with a stronger background.
 - A diff options button in Changes, History and file history can hide line ending changes or all whitespace changes. Staging and discarding lines and hunks is off while an option is on.
+- Arrow buttons in the diff header go to the next and the previous change, also with `F7` and `Shift+F7`. In a diff of several files they go across files.
 
 ### Changed
+- The buttons for selected lines in Changes have shorter names, for example `Stage lines (2)`. The diff header keeps its height while you click and select lines.
 - Rows are no longer highlighted under the pointer by default. You can turn the highlight on in `Settings > Appearance`. A choice that you saved before stays.
 
 ### Fixed

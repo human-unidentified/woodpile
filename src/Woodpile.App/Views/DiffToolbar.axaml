@@ -2,11 +2,30 @@
             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
             xmlns:vm="using:Woodpile.App.ViewModels"
             xmlns:controls="using:Woodpile.App.Controls"
+            xmlns:views="using:Woodpile.App.Views"
             x:Class="Woodpile.App.Views.DiffToolbar"
             x:DataType="vm:MainWindowViewModel"
             Orientation="Horizontal"
             Spacing="{StaticResource Space2}"
             VerticalAlignment="Center">
+    <Button x:Name="PreviousChangeButton"
+            Classes="mini icon diffTool"
+            IsEnabled="{Binding $parent[views:DiffToolbar].Target.CanGoToPreviousChange, FallbackValue=False}"
+            Click="OnPreviousChangeClick"
+            ToolTip.Tip="Previous change (Shift+F7)"
+            ToolTip.ShowOnDisabled="True"
+            AutomationProperties.Name="Previous change">
+        <controls:StrokeIcon Data="{StaticResource IconChangeUp}" Size="14" />
+    </Button>
+    <Button x:Name="NextChangeButton"
+            Classes="mini icon diffTool"
+            IsEnabled="{Binding $parent[views:DiffToolbar].Target.CanGoToNextChange, FallbackValue=False}"
+            Click="OnNextChangeClick"
+            ToolTip.Tip="Next change (F7)"
+            ToolTip.ShowOnDisabled="True"
+            AutomationProperties.Name="Next change">
+        <controls:StrokeIcon Data="{StaticResource IconChangeDown}" Size="14" />
+    </Button>
     <Button x:Name="OptionsButton"
             Classes="mini icon diffTool"
             Classes.on="{Binding HidesDiffChanges}"

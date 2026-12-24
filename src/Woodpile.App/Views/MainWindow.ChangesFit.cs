@@ -74,6 +74,7 @@ public sealed partial class MainWindow
     }
 
     // A narrow diff pane: the buttons go under the file name, so the name stays readable.
+    // The room for all buttons counts also when they are hidden. A click in the diff must never move its lines.
     private void FitChangesDiffHeader()
     {
         var available = ChangesDiffHeader.Bounds.Width;
@@ -82,10 +83,25 @@ public sealed partial class MainWindow
             return;
         }
 
-        // Only the width and the font decide, so the header does not change its height while the user selects.
-        // The diff buttons stay on the first line, so only the rest of the header counts.
-        var forTitleAndActions = available - ChangesDiffToolbar.DesiredSize.Width - UiTokens.Space(8);
-        var wrapped = DiffHeaderFit.Wraps(forTitleAndActions, UiTokens.Size("UiFont12"), UiTokens.Space(12));
+        var hasFileActions = DataContext is MainWindowViewModel { ActiveTab.CanShowWorkingDiffActions: true };
+        var counted = hasFileActions
+            ? ChangesDiffRuler.Buttons.Append(ChangesSubmodulesButton)
+            : ChangesDiffActions.Children;
+        var widths = counted.Where(button => button.IsVisible).Select(button => button.DesiredSize.Width).ToList();
+        var buttons = widths.Sum() + (widths.Count * UiTokens.Space(8))
+            + ChangesDiffToolbar.DesiredSize.Width + UiTokens.Space(8);
+        var wrapped = DiffHeaderFit.Wraps(available, UiTokens.Size("UiFont12"), UiTokens.Space(12), buttons);
+
+        // A very narrow pane needs two lines for all buttons. It keeps both, also while fewer buttons show.
+        var lines = wrapped ? DiffHeaderFit.Lines(widths, UiTokens.Space(4), available - (2 * UiTokens.Space(8))) : 1;
+        var height = lines > 1
+            ? (lines * ChangesDiffRuler.Buttons.First().DesiredSize.Height) + ((lines - 1) * UiTokens.Space(4))
+            : 0;
+        if (ChangesDiffActions.MinHeight != height)
+        {
+            ChangesDiffActions.MinHeight = height;
+        }
+
         if (wrapped == (Grid.GetRow(ChangesDiffActions) == 1))
         {
             return;

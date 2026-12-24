@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Woodpile.App.Views.ChangesActionsRuler"
+             Opacity="0"
+             IsEnabled="False"
+             IsHitTestVisible="False">
+    <!-- Never on screen. It gives the width of the widest labels of the line and file buttons of Changes. -->
+    <StackPanel x:Name="Widest" Orientation="Horizontal">
+        <Button Classes="outline" Focusable="False" AutomationProperties.AccessibilityView="Raw" Content="Unstage lines (999)" />
+        <Button Classes="outline" Focusable="False" AutomationProperties.AccessibilityView="Raw" Content="Discard lines (999)" />
+        <Button Classes="outline" Focusable="False" AutomationProperties.AccessibilityView="Raw" Content="Unstage file" />
+        <Button Classes="outline" Focusable="False" AutomationProperties.AccessibilityView="Raw" Content="Discard" />
+    </StackPanel>
+</UserControl>

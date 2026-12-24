@@ -58,8 +58,20 @@ public sealed class DiffViewControl : Decorator
             nameof(SelectedLineIndexes),
             control => control.SelectedLineIndexes);
 
+    public static readonly DirectProperty<DiffViewControl, bool> CanGoToPreviousChangeProperty =
+        AvaloniaProperty.RegisterDirect<DiffViewControl, bool>(
+            nameof(CanGoToPreviousChange),
+            control => control.CanGoToPreviousChange);
+
+    public static readonly DirectProperty<DiffViewControl, bool> CanGoToNextChangeProperty =
+        AvaloniaProperty.RegisterDirect<DiffViewControl, bool>(
+            nameof(CanGoToNextChange),
+            control => control.CanGoToNextChange);
+
     private readonly DiffCanvas _canvas;
     private IReadOnlyList<int> _selectedLineIndexes = [];
+    private bool _canGoToPreviousChange;
+    private bool _canGoToNextChange;
 
     public DiffViewControl()
     {
@@ -73,6 +85,11 @@ public sealed class DiffViewControl : Decorator
             _selectedLineIndexes = _canvas.SelectedLineIndexes;
             RaisePropertyChanged(SelectedLineIndexesProperty, previous, _selectedLineIndexes);
             SelectionChanged?.Invoke(this, EventArgs.Empty);
+        };
+        _canvas.ChangeNavigationChanged += (_, _) =>
+        {
+            SetAndRaise(CanGoToPreviousChangeProperty, ref _canGoToPreviousChange, _canvas.CanGoToChange(-1));
+            SetAndRaise(CanGoToNextChangeProperty, ref _canGoToNextChange, _canvas.CanGoToChange(1));
         };
         var scrollViewer = new ScrollViewer
         {
@@ -148,6 +165,14 @@ public sealed class DiffViewControl : Decorator
     }
 
     public IReadOnlyList<int> SelectedLineIndexes => _selectedLineIndexes;
+
+    public bool CanGoToPreviousChange => _canGoToPreviousChange;
+
+    public bool CanGoToNextChange => _canGoToNextChange;
+
+    public void GoToPreviousChange() => _canvas.GoToChange(-1);
+
+    public void GoToNextChange() => _canvas.GoToChange(1);
 
     public event EventHandler<HunkItem>? StageHunkRequested;
 
@@ -228,6 +253,8 @@ public sealed class DiffViewControl : Decorator
         private readonly List<HunkHitTarget> _hunkHitTargets = [];
         private readonly DiffSelection _selection = new();
         private readonly DiffTextSelection _textSelection = new();
+        private readonly DiffChangeNavigator _changes = new();
+        private IBrush _currentChangeMarker = Brushes.Transparent;
         private readonly Dictionary<(SyntaxColor Color, bool OnMark), (SyntaxColor Drawn, TextRunProperties Style)> _syntaxStyles = [];
         private IReadOnlyList<Rgb> _syntaxBackgrounds = [];
         private IReadOnlyList<Rgb> _wordBackgrounds = [];
@@ -312,6 +339,8 @@ public sealed class DiffViewControl : Decorator
         public event EventHandler? SelectionChanged;
 
         public event EventHandler? StageSelectedLinesRequested;
+
+        public event EventHandler? ChangeNavigationChanged;
 
         public IReadOnlyList<int> SelectedLineIndexes => _selectedIndexes;
 
@@ -424,6 +453,7 @@ public sealed class DiffViewControl : Decorator
                 _textSelection.Clear();
                 NotifySelectionChanged();
                 ClearTextCaches();
+                FindChangeGroups();
                 InvalidateMeasure();
                 InvalidateVisual();
             }
@@ -470,6 +500,7 @@ public sealed class DiffViewControl : Decorator
                 }
 
                 ClearTextCaches();
+                FindChangeGroups();
                 InvalidateMeasure();
                 InvalidateVisual();
             }
@@ -501,8 +532,10 @@ public sealed class DiffViewControl : Decorator
             _charWidth = null;
             UpdateColumns();
             ClearTextCaches();
+            _changes.Forget();
             InvalidateMeasure();
             InvalidateVisual();
+            ChangeNavigationChanged?.Invoke(this, EventArgs.Empty);
         }
 
         // The number columns fit the largest number of the whole diff, so they do not move on scroll.
@@ -531,6 +564,8 @@ public sealed class DiffViewControl : Decorator
             _scrollViewer = scrollViewer;
             scrollViewer.ScrollChanged += (_, _) =>
             {
+                _changes.Scrolled(scrollViewer.Offset.Y);
+                ChangeNavigationChanged?.Invoke(this, EventArgs.Empty);
                 CloseBlockedToolTip();
                 InvalidateVisual();
             };
@@ -604,11 +639,52 @@ public sealed class DiffViewControl : Decorator
             if (_mode == DiffViewMode.SideBySide)
             {
                 RenderSideBySide(context);
+            }
+            else
+            {
+                RenderInline(context);
+            }
+
+            // With the whole diff on screen nothing scrolls, so the arrows need a mark to show where they are.
+            if (_changes.Current is { } current)
+            {
+                context.DrawRectangle(
+                    _currentChangeMarker,
+                    null,
+                    new Rect(0, current.Start * _rowHeight, 3, current.Count * _rowHeight));
+            }
+        }
+
+        public bool CanGoToChange(int direction) => _changes.CanMove(direction, ScrollOffset, MaxScrollOffset, _rowHeight);
+
+        public void GoToChange(int direction)
+        {
+            if (_scrollViewer is null || _changes.Move(direction, ScrollOffset, MaxScrollOffset, _rowHeight) is not { } offset)
+            {
                 return;
             }
 
-            RenderInline(context);
+            _scrollViewer.Offset = new Vector(_scrollViewer.Offset.X, offset);
+            InvalidateVisual();
+            ChangeNavigationChanged?.Invoke(this, EventArgs.Empty);
         }
+
+        private double ScrollOffset => _scrollViewer?.Offset.Y ?? 0;
+
+        // From the row count, because the scroll viewer learns a new height only with the next layout.
+        private double MaxScrollOffset => Math.Max(0, (RowCount() * _rowHeight) - ViewportHeight());
+
+        private void FindChangeGroups()
+        {
+            _changes.Reset(RowCount(), IsChangedRow);
+            ChangeNavigationChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private bool IsChangedRow(int row) => _mode == DiffViewMode.SideBySide
+            ? IsChanged(_rows[row].Left) || IsChanged(_rows[row].Right)
+            : IsChanged(_lines[row]);
+
+        private static bool IsChanged(DiffLine? line) => line?.Kind is DiffLineKind.Added or DiffLineKind.Removed;
 
         private void RenderInline(DrawingContext context)
         {
@@ -1567,6 +1643,7 @@ public sealed class DiffViewControl : Decorator
             _buttonBackground = FindBrush("WpCardBrush", Brushes.White);
             _addedMarker = FindBrush("WpOkBrush", Brushes.Green);
             _removedMarker = FindBrush("WpDangerBrush", Brushes.Red);
+            _currentChangeMarker = FindBrush("WoodpileAccentBrush", Brushes.Gray);
             _wordBackgrounds = SyntaxContrast.WordBackgroundKeys.Select(key =>
             {
                 var color = (FindBrush(key, Brushes.White) as ISolidColorBrush)?.Color ?? Colors.White;
