@@ -1843,38 +1843,10 @@
                                               ResizeDirection="Columns"
                                               Background="Transparent" />
 
-                                <Grid x:Name="DiffGrid" Grid.Column="2" RowDefinitions="Auto,*">
-                                    <Border Grid.Row="0"
-                                            Classes="paneHeader">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
-                                            <TextBlock Text="{Binding ActiveTab.DiffHeader}"
-                                                       Classes="mono muted"
-                                                       VerticalAlignment="Center"
-                                                       TextTrimming="CharacterEllipsis" />
-                                            <Border Grid.Column="1"
-                                                    Classes="seg"
-                                                    VerticalAlignment="Center">
-                                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
-                                                    <ToggleButton Classes="seg"
-                                                                  Content="Inline"
-                                                                  IsChecked="{Binding IsDiffInline, Mode=OneWay}"
-                                                                  Click="OnDiffModeInlineClick"
-                                                                  ToolTip.Tip="Show changes in a single pane" />
-                                                    <ToggleButton Classes="seg"
-                                                                  Content="Side by side"
-                                                                  IsChecked="{Binding IsDiffSideBySide, Mode=OneWay}"
-                                                                  Click="OnDiffModeSideBySideClick"
-                                                                  ToolTip.Tip="Show old and new versions side by side" />
-                                                </StackPanel>
-                                            </Border>
-                                        </Grid>
-                                    </Border>
-                                    <controls:DiffViewControl Grid.Row="1"
-                                                               Lines="{Binding ActiveTab.DiffLines}"
-                                                               Mode="{Binding DiffMode}"
-                                                               DiffTypeface="{Binding DiffTypefaceValue}"
-                                                               DiffFontSize="{Binding DiffFontSelection.Size}" />
-                                </Grid>
+                                <views:DiffPane x:Name="DiffGrid"
+                                                Grid.Column="2"
+                                                Title="{Binding ActiveTab.DiffHeader}"
+                                                Lines="{Binding ActiveTab.DiffLines}" />
                             </Grid>
                             </Grid>
                         </Border>
@@ -2307,38 +2279,9 @@
                                           Width="6"
                                           ResizeDirection="Columns"
                                           Background="Transparent" />
-                            <Grid Grid.Column="2" RowDefinitions="Auto,*">
-                                <Border Grid.Row="0"
-                                        Classes="paneHeader">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
-                                        <TextBlock Text="{Binding ActiveTab.FileHistoryDiffHeader}"
-                                                   Classes="mono muted"
-                                                   VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <Border Grid.Column="1"
-                                                Classes="seg"
-                                                VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
-                                                <ToggleButton Classes="seg"
-                                                              Content="Inline"
-                                                              IsChecked="{Binding IsDiffInline, Mode=OneWay}"
-                                                              Click="OnDiffModeInlineClick"
-                                                              ToolTip.Tip="Show changes in a single pane" />
-                                                <ToggleButton Classes="seg"
-                                                              Content="Side by side"
-                                                              IsChecked="{Binding IsDiffSideBySide, Mode=OneWay}"
-                                                              Click="OnDiffModeSideBySideClick"
-                                                              ToolTip.Tip="Show old and new versions side by side" />
-                                            </StackPanel>
-                                        </Border>
-                                    </Grid>
-                                </Border>
-                                <controls:DiffViewControl Grid.Row="1"
-                                                           Lines="{Binding ActiveTab.FileHistoryDiffLines}"
-                                                           Mode="{Binding DiffMode}"
-                                                           DiffTypeface="{Binding DiffTypefaceValue}"
-                                                           DiffFontSize="{Binding DiffFontSelection.Size}" />
-                            </Grid>
+                            <views:DiffPane Grid.Column="2"
+                                            Title="{Binding ActiveTab.FileHistoryDiffHeader}"
+                                            Lines="{Binding ActiveTab.FileHistoryDiffLines}" />
                         </Grid>
                     </Grid>
 
