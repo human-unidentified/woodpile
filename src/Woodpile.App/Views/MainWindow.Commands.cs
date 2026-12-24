@@ -11,7 +11,7 @@ public sealed partial class MainWindow
 {
     private async void OnFetchClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await RunDialogCommandAsync(async () =>
         {
             if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
             {
@@ -43,7 +43,7 @@ public sealed partial class MainWindow
     {
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
-            await RunUiAsync(() => ShowPullDialogAsync(viewModel, tab), "Pull");
+            await RunDialogCommandAsync(() => ShowPullDialogAsync(viewModel, tab), "Pull");
         }
     }
 
@@ -55,7 +55,7 @@ public sealed partial class MainWindow
         var remotes = await tab.GetRemotesAsync();
         if (remotes.Count == 0)
         {
-            await new ErrorDialog("Pull", "No remote repository configured.").ShowDialog(this);
+            await ShowTabDialogAsync(tab, new ErrorDialog("Pull", "No remote repository configured."));
             return;
         }
 
@@ -65,7 +65,7 @@ public sealed partial class MainWindow
             : RemoteBranchName.Split(remotes.Select(remote => remote.Name), selectedRemoteBranch);
         if (selectedRemoteBranch is not null && selected is null)
         {
-            await new ErrorDialog("Pull", "The selected branch has no configured remote.").ShowDialog(this);
+            await ShowTabDialogAsync(tab, new ErrorDialog("Pull", "The selected branch has no configured remote."));
             return;
         }
 
@@ -89,7 +89,7 @@ public sealed partial class MainWindow
             ReadBranchesAsync,
             remote => tab.ListRemoteHeadsAsync(remote),
             behind: selectedRemoteBranch is null && tab.HasBehind ? tab.Behind : null);
-        var result = await dialog.ShowDialog<PullDialogResult?>(this);
+        var result = await ShowTabDialogAsync<PullDialogResult?>(tab, dialog);
         if (result is null)
         {
             return;
@@ -128,7 +128,7 @@ public sealed partial class MainWindow
     {
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
-            await RunUiAsync(() => viewModel.Push.RunForCurrentBranchAsync(tab), "Push");
+            await RunDialogCommandAsync(() => viewModel.Push.RunForCurrentBranchAsync(tab), "Push");
         }
     }
 
@@ -196,13 +196,14 @@ public sealed partial class MainWindow
                 }
                 catch (Exception exception)
                 {
-                    await new ErrorDialog("Resolve conflict", exception.Message).ShowDialog(this);
+                    await ShowTabDialogAsync(tab, new ErrorDialog("Resolve conflict", exception.Message));
                     return;
                 }
 
                 if (hasConflictMarkers)
                 {
                     var confirm = await ConfirmConflictMarkersAsync(
+                        tab,
                         $"\"{item.Path}\" still contains conflict markers. Mark it resolved anyway?",
                         "Resolve anyway");
                     if (!confirm)
@@ -235,7 +236,7 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            await new ErrorDialog("Resolve conflict", UiErrors.Failed("Could not read the conflict.", exception)).ShowDialog(this);
+            await ShowTabDialogAsync(tab, new ErrorDialog("Resolve conflict", UiErrors.Failed("Could not read the conflict.", exception)));
             return false;
         }
 
@@ -244,12 +245,12 @@ public sealed partial class MainWindow
         var (question, confirmText) = sideExists
             ? ($"Replace the file with {side} version?", action == "ours" ? "Use ours" : "Use theirs")
             : ($"Delete the file? {(action == "ours" ? "Our" : "Their")} side deleted it.", "Delete file");
-        return await new ConfirmDialog(
+        return await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
             "Resolve conflict",
             question,
             $"Your edits in \"{item.Path}\" are lost.",
             confirmText,
-            dangerous: true).ShowDialog<bool>(this);
+            dangerous: true));
     }
 
     private async void OnConflictOursClick(object? sender, RoutedEventArgs e)

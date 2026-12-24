@@ -350,6 +350,64 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         Assert.Equal([("Discard", (Exception)thrown)], _logged);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunningCommand_ReleasesTheGateOfItsTab(bool quiet)
+    {
+        var git = new TaskCompletionSource();
+        var first = _tab.DialogCommands.RunAsync(() => quiet
+            ? _runner.RunQuietAsync(_tab, "Discard", _ => git.Task)
+            : _runner.RunAsync(_tab, "Pushing", async (_, _) =>
+            {
+                await git.Task;
+                return null;
+            }));
+        var opened = false;
+
+        await _tab.DialogCommands.RunAsync(() =>
+        {
+            opened = true;
+            return Task.CompletedTask;
+        });
+
+        Assert.True(opened);
+        git.SetResult();
+        await first;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CommandWithoutTheGate_KeepsTheGateOfTheCommandThatReads(bool quiet)
+    {
+        var read = new TaskCompletionSource();
+        var reading = _tab.DialogCommands.RunAsync(() => read.Task);
+        if (quiet)
+        {
+            await _runner.RunQuietAsync(_tab, "Stage all", _ => Task.CompletedTask);
+        }
+        else
+        {
+            await _runner.RunAsync(_tab, "Committing", Succeed);
+        }
+
+        var opened = 0;
+        Task OpenAsync()
+        {
+            opened++;
+            return Task.CompletedTask;
+        }
+
+        await _tab.DialogCommands.RunAsync(OpenAsync);
+        Assert.Equal(0, opened);
+
+        read.SetResult();
+        await reading;
+        await _tab.DialogCommands.RunAsync(OpenAsync);
+        Assert.Equal(1, opened);
+    }
+
     private static Task<string?> Succeed(Action<string> output, CancellationToken token) => Task.FromResult<string?>(null);
 
     private Task<string?> StopThenFinish(Action<string> output, CancellationToken token)

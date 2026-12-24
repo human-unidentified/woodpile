@@ -736,13 +736,13 @@ public sealed partial class MainWindow
             _ => string.Empty,
         };
 
-        var ok = await new ConfirmDialog(
+        var ok = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
             label,
             question,
             detailText,
             "Reset",
             mode == ResetMode.Hard,
-            lostFiles is { Count: > 0 } ? lostFiles : null).ShowDialog<bool>(this);
+            lostFiles is { Count: > 0 } ? lostFiles : null));
         if (!ok)
         {
             return;

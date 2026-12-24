@@ -186,13 +186,13 @@ public sealed partial class MainWindow
     }
 
     // A refresh while the dialog is open builds new rows. The control that had the focus then shows another row.
-    private async Task<bool> AskKeepingRowFocusAsync(ConfirmDialog dialog)
+    private async Task<bool> AskKeepingRowFocusAsync(RepoTabViewModel tab, ConfirmDialog dialog)
     {
         var list = new[] { StagedChangesList, UnstagedChangesList }
             .FirstOrDefault(candidate => GetFocusedControl() is { } focused && IsWithin(focused, candidate));
         var key = list is null ? null : FocusedChangeRow()?.Key;
         var rows = list?.ItemsSource;
-        var confirm = await dialog.ShowDialog<bool>(this);
+        var confirm = await ShowTabDialogAsync<bool>(tab, dialog);
         if (!confirm && list is not null && !ReferenceEquals(rows, list.ItemsSource))
         {
             // Posted: the closed dialog gives the focus back first.

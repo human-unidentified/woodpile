@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
 using Woodpile.Tests.Fixtures;
@@ -95,6 +96,17 @@ public sealed class WindowDriver(MainWindow window)
 
         // A row under the pointer has a hover state, and that changes how the list reuses it.
         target.MouseMove(default);
+    }
+
+    /// <summary>
+    /// Clicks with no run of the UI queue, so no read can end and no dialog can open before the next line of the test.
+    /// A mouse click runs the queue. When a dialog opens in it, the next click goes to the main window and takes the
+    /// focus from the dialog. The real platforms disable the main window then, but the headless one does not.
+    /// </summary>
+    public static void ClickAtOnce(Button button)
+    {
+        Assert.True(button.IsEffectivelyEnabled);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
     public async Task<T> WaitForDialogAsync<T>() where T : Window

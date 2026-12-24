@@ -117,6 +117,7 @@ public sealed partial class MainWindow
         var files = await tab.ReadFilesWithConflictMarkersAsync(conflicted);
         return files.Count == 0
             || await ConfirmConflictMarkersAsync(
+                tab,
                 files.Count == 1
                     ? $"\"{files[0]}\" still contains conflict markers. Stage it anyway?"
                     : $"{files.Count} files still contain conflict markers. Stage them anyway?",
@@ -124,8 +125,8 @@ public sealed partial class MainWindow
                 files.Count == 1 ? null : files);
     }
 
-    private Task<bool> ConfirmConflictMarkersAsync(string question, string confirmText, IReadOnlyList<string>? files = null) =>
-        AskKeepingRowFocusAsync(new ConfirmDialog("Resolve conflict", question, null, confirmText, dangerous: true, files));
+    private Task<bool> ConfirmConflictMarkersAsync(RepoTabViewModel tab, string question, string confirmText, IReadOnlyList<string>? files = null) =>
+        AskKeepingRowFocusAsync(tab, new ConfirmDialog("Resolve conflict", question, null, confirmText, dangerous: true, files));
 
     private async void OnCommitFilesKeyDown(object? sender, KeyEventArgs e)
     {
@@ -215,7 +216,7 @@ public sealed partial class MainWindow
                 }
 
                 e.Handled = true;
-                await DiscardSelectedChangeAsync(tab, selected, fromFolder);
+                await tab.DialogCommands.RunAsync(() => DiscardSelectedChangeAsync(tab, selected, fromFolder));
                 return;
             }
 
@@ -433,7 +434,7 @@ public sealed partial class MainWindow
 
     private async void OnDiscardChangeClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await RunDialogCommandAsync(async () =>
         {
             if (DataContext is not MainWindowViewModel { ActiveTab: { IsChangesDiffOutdated: false } tab })
             {
@@ -458,27 +459,28 @@ public sealed partial class MainWindow
 
         if (items.Any(item => item.IsStaged))
         {
-            await new ErrorDialog("Discard", "Unstage staged files before discarding them.").ShowDialog(this);
+            await ShowTabDialogAsync(tab, new ErrorDialog("Discard", "Unstage staged files before discarding them."));
             return;
         }
 
         if (DisabledActionRules.DiscardBlockedReason(false, anyFileInConflict: items.Any(item => item.Status == 'U')) is { } blocked)
         {
-            await new ErrorDialog("Discard", blocked).ShowDialog(this);
+            await ShowTabDialogAsync(tab, new ErrorDialog("Discard", blocked));
             return;
         }
 
         var selection = await DiscardTargets.ForSelectionAsync(items, folder => tab.Session.ReadUntrackedFilesAsync(folder), fromFolder);
         if (DiscardQuestion.For(items, selection, fromFolder, PlatformShell.TrashName) is not { } question)
         {
-            await new ErrorDialog("Discard", $"Nothing to discard. Not touched: {string.Join(", ", selection.Repositories)} (a git repository).")
-                .ShowDialog(this);
+            await ShowTabDialogAsync(
+                tab,
+                new ErrorDialog("Discard", $"Nothing to discard. Not touched: {string.Join(", ", selection.Repositories)} (a git repository)."));
             return;
         }
 
         var shown = await tab.ReadStampsAsync(selection, items);
         var notice = await tab.ReadDiscardNoticeAsync(items);
-        var confirm = await AskKeepingRowFocusAsync(new ConfirmDialog(
+        var confirm = await AskKeepingRowFocusAsync(tab, new ConfirmDialog(
             question.Title,
             question.Question,
             question.Detail,
@@ -494,7 +496,7 @@ public sealed partial class MainWindow
 
     private async void OnDiscardToolbarClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await RunDialogCommandAsync(async () =>
         {
             if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
             {
@@ -519,7 +521,7 @@ public sealed partial class MainWindow
             var paths = DiscardTargets.ForAll(tab.StagedChanges.Concat(tab.UnstagedChanges));
             var newFiles = await tab.ReadNewFilesAsync(paths);
             var shown = await tab.ReadStampsAsync(paths, tab.StagedChanges.Concat(tab.UnstagedChanges));
-            var confirm = await new ConfirmDialog(
+            var confirm = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
                 "Discard all changes",
                 "Discard ALL changes in the working copy?",
                 DiscardQuestion.AllDetail(
@@ -527,7 +529,7 @@ public sealed partial class MainWindow
                     newFiles.Count,
                     PlatformShell.TrashName),
                 "Discard all",
-                dangerous: true).ShowDialog<bool>(this);
+                dangerous: true));
             if (confirm)
             {
                 await RunProgressCommandAsync(tab, "Discard all", (output, token) => tab.DiscardAllChangesAsync(paths, newFiles, shown, output, token));

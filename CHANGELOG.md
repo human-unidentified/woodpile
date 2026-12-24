@@ -31,6 +31,7 @@
 - The empty Changes view shows `Amend last commit…` as a button, not as a text line. `Terminal` is now next to `Open in Explorer`. The Amend button is off in a repository without commits, and after it the focus is in the message box.
 - At start, Woodpile drops a repository folder that it finds deleted, so the status bar shows no error for it. A folder that it cannot read, or on a drive or share that is not connected, usually stays. An empty mount folder on Linux, or another disk under the same drive letter, still looks deleted.
 - `Abort`, `Skip` and `Continue` run only on the operation that the window showed when you chose them. Before, `Abort` could end another merge or rebase that you started in a terminal while the question was open.
+- Two quick clicks on `Push`, `Pull`, `Merge`, `Branch`, `Worktree`, `Discard` or `Tag` open one dialog, not two. A dialog that is still loading does not open after you go to another tab or close its tab.
 
 ## [0.2.1] - 2026-12-24
 

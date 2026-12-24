@@ -14,7 +14,7 @@ public sealed partial class MainWindow
 {
     private async void OnCreateTagClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await RunDialogCommandAsync(async () =>
         {
             if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
             {
@@ -33,7 +33,7 @@ public sealed partial class MainWindow
                 var head = await tab.Session.ReadHeadAsync();
                 if (string.IsNullOrEmpty(head.Sha))
                 {
-                    await new ErrorDialog("New tag", "Repository has no commits.").ShowDialog(this);
+                    await ShowTabDialogAsync(tab, new ErrorDialog("New tag", "Repository has no commits."));
                     return;
                 }
 
@@ -44,7 +44,7 @@ public sealed partial class MainWindow
             }
             catch (GitException exception)
             {
-                await new ErrorDialog("New tag", FormatError(exception)).ShowDialog(this);
+                await ShowTabDialogAsync(tab, new ErrorDialog("New tag", FormatError(exception)));
             }
         }, "New tag");
     }
@@ -65,7 +65,7 @@ public sealed partial class MainWindow
             remote,
             existingTags,
             (name, token) => tagOps.IsValidNameAsync(tab.RepoPath, name, token));
-        var result = await dialog.ShowDialog<NewTagDialogResult?>(this);
+        var result = await ShowTabDialogAsync<NewTagDialogResult?>(tab, dialog);
         if (result is null)
         {
             return;
@@ -73,7 +73,7 @@ public sealed partial class MainWindow
 
         if (string.IsNullOrWhiteSpace(result.Name))
         {
-            await new ErrorDialog("New tag", "Tag name is required.").ShowDialog(this);
+            await ShowTabDialogAsync(tab, new ErrorDialog("New tag", "Tag name is required."));
             return;
         }
 
@@ -189,7 +189,7 @@ public sealed partial class MainWindow
 
     private async Task DeleteTagWithDialogAsync(RepoTabViewModel tab, string tagName, string? remote)
     {
-        var result = await new DeleteTagDialog(tagName, remote).ShowDialog<DeleteTagDialogResult?>(this);
+        var result = await ShowTabDialogAsync<DeleteTagDialogResult?>(tab, new DeleteTagDialog(tagName, remote));
         if (result is null)
         {
             return;
@@ -323,12 +323,12 @@ public sealed partial class MainWindow
         string targetRef)
     {
         await tab.ShowCurrentStatusAsync();
-        var confirm = await new ConfirmDialog(
+        var confirm = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
             "Rebase",
             $"Rebase {tab.BranchName} onto {targetBranch}?",
             "Local commits will be rewritten. Updating a published branch may require a force push.",
             "Rebase",
-            dangerous: true).ShowDialog<bool>(this);
+            dangerous: true));
         if (!confirm)
         {
             return;
@@ -362,13 +362,12 @@ public sealed partial class MainWindow
     {
         var localBranches = await tab.GetLocalBranchNamesAsync();
         var branchOps = new BranchOps(tab.Session.Runner);
-        var result = await new CheckoutRemoteDialog(
+        var result = await ShowTabDialogAsync<CheckoutRemoteDialogResult?>(tab, new CheckoutRemoteDialog(
             remoteBranchName,
             // The remote can be removed from the config while its branches are still here.
             RemoteBranchName.LocalName((await tab.GetRemotesAsync()).Select(remote => remote.Name), remoteBranchName),
             localBranches,
-            (name, token) => branchOps.IsValidNameAsync(tab.RepoPath, name, token))
-            .ShowDialog<CheckoutRemoteDialogResult?>(this);
+            (name, token) => branchOps.IsValidNameAsync(tab.RepoPath, name, token)));
         if (result is null || string.IsNullOrWhiteSpace(result.LocalBranchName))
         {
             return;
@@ -401,12 +400,12 @@ public sealed partial class MainWindow
             return;
         }
 
-        var confirm = await new ConfirmDialog(
+        var confirm = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
             "Delete remote branch",
             $"Delete remote branch \"{remoteBranchName}\" from remote \"{remote}\"?",
             null,
             "Delete remote branch",
-            dangerous: true).ShowDialog<bool>(this);
+            dangerous: true));
         if (!confirm)
         {
             return;
@@ -424,7 +423,7 @@ public sealed partial class MainWindow
         var parts = await tab.SplitRemoteBranchAsync(name);
         if (parts is null)
         {
-            await new ErrorDialog(title, "The selected branch has no configured remote.").ShowDialog(this);
+            await ShowTabDialogAsync(tab, new ErrorDialog(title, "The selected branch has no configured remote."));
         }
 
         return parts;
@@ -432,7 +431,7 @@ public sealed partial class MainWindow
 
     private async void OnStashClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await RunDialogCommandAsync(async () =>
         {
             if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
             {
@@ -466,11 +465,11 @@ public sealed partial class MainWindow
             var files = await new StashOps(tab.Session.Runner).ReadDiffAsync(tab.RepoPath, entry.RefName);
             var lines = tab.PreviewDiff(files, "No changes.");
 
-            await new DiffPreviewDialog("Stash diff", entry.Display, lines).ShowDialog(this);
+            await ShowTabDialogAsync(tab, new DiffPreviewDialog("Stash diff", entry.Display, lines));
         }
         catch (GitException exception)
         {
-            await new ErrorDialog("Stash diff", FormatError(exception)).ShowDialog(this);
+            await ShowTabDialogAsync(tab, new ErrorDialog("Stash diff", FormatError(exception)));
         }
     }
 

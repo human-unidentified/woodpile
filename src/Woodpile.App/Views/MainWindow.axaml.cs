@@ -776,6 +776,37 @@ public sealed partial class MainWindow : Window
     private Task RunUiAsync(Func<Task> action, string what) =>
         UiErrorBoundary.RunUiAsync(this, action, what);
 
+    private async Task RunDialogCommandAsync(Func<Task> action, string what)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
+        {
+            await RunUiAsync(async () =>
+            {
+                try
+                {
+                    await tab.DialogCommands.RunAsync(action);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException && !ReferenceEquals(viewModel.ActiveTab, tab))
+                {
+                    // A dialog here would look like an error of the tab that the user sees now.
+                    if (viewModel.Tabs.Contains(tab))
+                    {
+                        viewModel.StatusMessage = UiErrors.Failed($"{what} did not finish in {tab.Title}. Try again.", exception);
+                    }
+                }
+            }, what);
+        }
+    }
+
+    /// <summary>Opens a dialog after a read. It opens nothing when the user left the tab during the read.</summary>
+    private Task<T> ShowTabDialogAsync<T>(RepoTabViewModel tab, Window dialog)
+    {
+        ((MainWindowViewModel)DataContext!).BeginDialog(tab);
+        return dialog.ShowDialog<T>(this);
+    }
+
+    private Task ShowTabDialogAsync(RepoTabViewModel tab, Window dialog) => ShowTabDialogAsync<object?>(tab, dialog);
+
     private async void OnRecentRepositorySelected(object? sender, SelectionChangedEventArgs e)
     {
         await RunUiAsync(async () =>

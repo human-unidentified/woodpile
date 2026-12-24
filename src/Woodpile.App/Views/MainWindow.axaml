@@ -402,7 +402,7 @@
                                             HorizontalAlignment="Center"
                                             VerticalAlignment="Center"
                                             Classes="tabSpinner"
-                                            Classes.running="{Binding Progress.IsRunning}"
+                                            Classes.running="{Binding Progress.ShowsBusySign}"
                                             RenderTransformOrigin="50%,50%">
                                         <Border.RenderTransform>
                                             <RotateTransform />

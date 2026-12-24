@@ -25,6 +25,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
         bool closeOnSuccess = false,
         ProgressKind kind = ProgressKind.Local)
     {
+        tab.DialogCommands.ReleaseOwn();
         if (CloseAfterOperations)
         {
             return "Woodpile is closing.";
@@ -94,6 +95,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
     /// <summary>Runs a command without the progress sheet. A failure opens an error dialog.</summary>
     public async Task RunQuietAsync(RepoTabViewModel tab, string title, Func<CancellationToken, Task> action)
     {
+        tab.DialogCommands.ReleaseOwn();
         if (CloseAfterOperations)
         {
             return;

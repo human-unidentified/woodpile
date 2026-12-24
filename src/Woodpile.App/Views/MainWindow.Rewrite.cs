@@ -22,11 +22,11 @@ public sealed partial class MainWindow
         await RunUiAsync(async () =>
         {
             var backups = await tab.GetRewriteBackupsAsync();
-            var action = await new RewriteBackupsDialog(
+            var action = await ShowTabDialogAsync<RewriteBackupAction?>(tab, new RewriteBackupsDialog(
                 backups,
                 tab.LocalBranchNames.ToList(),
                 await tab.ReadRestoreBlockedReasonAsync(),
-                tab.ReadRestoreBlockedReasonAsync).ShowDialog<RewriteBackupAction?>(this);
+                tab.ReadRestoreBlockedReasonAsync));
             if (action is null)
             {
                 return;
@@ -37,7 +37,7 @@ public sealed partial class MainWindow
                 var items = action.Backups
                     .Select(backup => $"{(backup.Kind == BackupKind.Head ? backup.Branch : $"{RewriteBackupsDialog.KindText(backup)}: {backup.Branch}")}  {backup.ShortSha}  {backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm}")
                     .ToList();
-                var confirmDeleteOld = await new ConfirmDialog(
+                var confirmDeleteOld = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
                     "Delete old backups",
                     action.Backups.Count == 1
                         ? "Delete 1 backup older than 30 days?"
@@ -45,7 +45,7 @@ public sealed partial class MainWindow
                     "Commits that only these backups keep can be lost when git cleans up the repository.",
                     "Delete",
                     dangerous: true,
-                    items).ShowDialog<bool>(this);
+                    items));
                 if (confirmDeleteOld)
                 {
                     var refNames = action.Backups.Select(backup => backup.RefName).ToList();
@@ -82,7 +82,7 @@ public sealed partial class MainWindow
                     option: await tab.HasLocalChangesAsync() ? StashBeforeResetOption : null,
                     blockedReason: scan.Refusal,
                     readBlockedReason: stash => tab.ReadRestoreRefusalAsync(selected.RefName, stash));
-                if (!await dialog.ShowDialog<bool>(this))
+                if (!await ShowTabDialogAsync<bool>(tab, dialog))
                 {
                     return;
                 }
@@ -93,12 +93,12 @@ public sealed partial class MainWindow
             }
             else
             {
-                var confirm = await new ConfirmDialog(
+                var confirm = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
                     "Delete backup",
                     $"Delete backup {selected.ShortSha} ({selected.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
                     null,
                     "Delete",
-                    dangerous: true).ShowDialog<bool>(this);
+                    dangerous: true));
                 if (confirm)
                 {
                     await RunProgressCommandAsync(tab, "Delete backup", (output, token) => tab.DeleteRewriteBackupAsync(selected.RefName, output, token));
@@ -127,20 +127,20 @@ public sealed partial class MainWindow
                 return;
             }
 
-            await new ErrorDialog(
+            await ShowTabDialogAsync(tab, new ErrorDialog(
                 "History rewrite conflict",
-                "The rebase stopped with conflicts. Resolve them and press Continue or Abort in the banner.").ShowDialog(this);
+                "The rebase stopped with conflicts. Resolve them and press Continue or Abort in the banner."));
             return;
         }
 
-        var undo = await new ConfirmDialog(
+        var undo = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
             operation,
             $"{operation} completed. Undo the rewrite and return to {result.Backup.ShortSha}?",
             null,
             "Undo",
             dangerous: false,
             blockedReason: await tab.ReadRestoreBlockedReasonAsync(),
-            readBlockedReason: _ => tab.ReadRestoreBlockedReasonAsync()).ShowDialog<bool>(this);
+            readBlockedReason: _ => tab.ReadRestoreBlockedReasonAsync()));
         if (!undo)
         {
             viewModel.StatusMessage = $"{operation} completed. Backup: {result.Backup.RefName}";
@@ -168,7 +168,7 @@ public sealed partial class MainWindow
                     option: dirty ? StashBeforeResetOption : null,
                     blockedReason: scan.Refusal,
                     readBlockedReason: stash => tab.ReadRestoreRefusalAsync(result.Backup.RefName, stash));
-                if (!await dialog.ShowDialog<bool>(this))
+                if (!await ShowTabDialogAsync<bool>(tab, dialog))
                 {
                     return;
                 }
@@ -178,13 +178,13 @@ public sealed partial class MainWindow
         }
         catch (GitException exception)
         {
-            await new ErrorDialog("Undo history edit", FormatError(exception)).ShowDialog(this);
+            await ShowTabDialogAsync(tab, new ErrorDialog("Undo history edit", FormatError(exception)));
             return;
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             (Application.Current as App)?.LogCritical("Undo history edit", exception);
-            await new ErrorDialog("Undo history edit", FormatError(exception)).ShowDialog(this);
+            await ShowTabDialogAsync(tab, new ErrorDialog("Undo history edit", FormatError(exception)));
             return;
         }
 
@@ -236,18 +236,18 @@ public sealed partial class MainWindow
         await tab.ShowCurrentStatusAsync();
         if (tab.HasOperationBanner)
         {
-            await new ErrorDialog(
+            await ShowTabDialogAsync(tab, new ErrorDialog(
                 "Rewrite history",
-                DisabledActionRules.RewriteBlockedReason(true)!).ShowDialog(this);
+                DisabledActionRules.RewriteBlockedReason(true)!));
             return null;
         }
 
         var eligibility = await tab.CheckRewriteEligibilityAsync(commit);
         if (!eligibility.CanRewrite)
         {
-            await new ErrorDialog(
+            await ShowTabDialogAsync(tab, new ErrorDialog(
                 "Rewrite history",
-                eligibility.Reason ?? "This commit cannot be rewritten.").ShowDialog(this);
+                eligibility.Reason ?? "This commit cannot be rewritten."));
             return null;
         }
 
@@ -280,18 +280,18 @@ public sealed partial class MainWindow
             }
             catch (GitException exception)
             {
-                await new ErrorDialog("Reword commit", FormatError(exception)).ShowDialog(this);
+                await ShowTabDialogAsync(tab, new ErrorDialog("Reword commit", FormatError(exception)));
                 return;
             }
 
-            var result = await new CommitMessageDialog(
+            var result = await ShowTabDialogAsync<string?>(tab, new CommitMessageDialog(
                 "Reword commit",
                 check.Message.Text,
                 viewModel.CommitGuideColumn,
                 viewModel.ShowCommitGuide,
                 viewModel.DiffTypefaceValue.FontFamily,
                 viewModel.DiffFontSelection.Size,
-                check.BlockedReason).ShowDialog<string?>(this);
+                check.BlockedReason));
             if (result is null || CommitMessageRules.IsUnchanged(check.Message, result))
             {
                 return;
@@ -299,7 +299,7 @@ public sealed partial class MainWindow
 
             if (string.IsNullOrWhiteSpace(result))
             {
-                await new ErrorDialog("Reword commit", "Commit message is required.").ShowDialog(this);
+                await ShowTabDialogAsync(tab, new ErrorDialog("Reword commit", "Commit message is required."));
                 return;
             }
 
@@ -337,7 +337,7 @@ public sealed partial class MainWindow
 
             if (eligibility.IsRoot)
             {
-                await new ErrorDialog("Fixup with previous", DisabledActionRules.FixupRootCommitHint).ShowDialog(this);
+                await ShowTabDialogAsync(tab, new ErrorDialog("Fixup with previous", DisabledActionRules.FixupRootCommitHint));
                 return;
             }
 
@@ -347,12 +347,12 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var confirm = await new ConfirmDialog(
+            var confirm = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
                 "Fixup with previous",
                 $"Squash commit {commit.ShortSha} '{commit.Subject}' into its previous commit?",
                 "The previous commit message is kept.",
                 "Fixup",
-                dangerous: false).ShowDialog<bool>(this);
+                dangerous: false));
             if (!confirm)
             {
                 return;
@@ -400,13 +400,13 @@ public sealed partial class MainWindow
                     && string.Equals(tab.SelectedCommit?.Sha, commit.Sha, StringComparison.OrdinalIgnoreCase)
                 ? tab.CommitFiles.Select(file => file.Path).ToList()
                 : (await tab.Session.ReadCommitFileChangesAsync(commit.Sha)).Select(change => change.Path).ToList();
-            var confirm = await new ConfirmDialog(
+            var confirm = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
                 "Drop commit",
                 $"Drop commit {commit.ShortSha} '{commit.Subject}'?",
                 files.Count == 0 ? "This commit has no file changes." : "Files changed by this commit:",
                 "Drop commit",
                 dangerous: true,
-                files.Count == 0 ? null : files).ShowDialog<bool>(this);
+                files.Count == 0 ? null : files));
             if (!confirm)
             {
                 return;
