@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
@@ -32,7 +33,7 @@ public sealed class RewriteBackupsDialog : DialogBase
             IsVisible = backups.Count == 0,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = ResourceBrush("WpMutedBrush"),
+            [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("WpMutedBrush"),
         };
 
         var listArea = new Grid();

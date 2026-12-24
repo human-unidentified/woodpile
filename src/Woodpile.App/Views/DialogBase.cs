@@ -4,6 +4,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Woodpile.App.Themes;
 
@@ -39,8 +40,7 @@ public abstract class DialogBase : Window
         ShowInTaskbar = false;
         CanMinimize = false;
         CanMaximize = false;
-        Background = ResourceBrush("WpCardBrush");
-        ActualThemeVariantChanged += (_, _) => Background = ResourceBrush("WpCardBrush");
+        this[!BackgroundProperty] = new DynamicResourceExtension("WpCardBrush");
         WindowFonts.Attach(this);
         this.Bind(FontSizeProperty, this.GetResourceObservable("UiFont14"));
 
@@ -105,7 +105,7 @@ public abstract class DialogBase : Window
         footerGrid.Children.Add(_buttonRow);
         var footer = new Border
         {
-            Background = ResourceBrush("WpPaneBrush"),
+            [!Border.BackgroundProperty] = new DynamicResourceExtension("WpPaneBrush"),
             Padding = UiTokens.Thickness("WpDialogFooterPadding"),
             Child = footerGrid,
             Classes = { "lineTop" },
@@ -283,7 +283,7 @@ public abstract class DialogBase : Window
         grid.Children.Add(new TextBlock
         {
             Text = label,
-            Foreground = ResourceBrush("WpTextBrush"),
+            [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("WpTextBrush"),
         });
         Grid.SetRow(control, 1);
         grid.Children.Add(control);
@@ -306,7 +306,7 @@ public abstract class DialogBase : Window
             row.Children.Add(new TextBlock
             {
                 Text = label,
-                Foreground = ResourceBrush("WpTextBrush"),
+                [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("WpTextBrush"),
             });
         }
 
@@ -512,18 +512,6 @@ public abstract class DialogBase : Window
     {
         control.Width = width;
         return control;
-    }
-
-    protected static IBrush ResourceBrush(string key)
-    {
-        if (Application.Current is { } app
-            && app.TryFindResource(key, app.ActualThemeVariant, out var value)
-            && value is IBrush brush)
-        {
-            return brush;
-        }
-
-        return Brushes.Transparent;
     }
 
     protected static Thickness ScrollGutter => UiTokens.Thickness("WpScrollBarGutter");

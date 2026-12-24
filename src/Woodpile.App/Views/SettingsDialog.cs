@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Woodpile.App.Themes;
@@ -585,7 +586,7 @@ public sealed class SettingsDialog : DialogBase
 
         var navPane = new Border
         {
-            Background = ResourceBrush("WpPaneBrush"),
+            [!Border.BackgroundProperty] = new DynamicResourceExtension("WpPaneBrush"),
             Child = navGrid,
             Classes = { "lineRight" },
         };
