@@ -18,7 +18,7 @@ public sealed class ChangesWindowTests(HeadlessApp app)
         await app.RunAsync(async driver =>
         {
             await OpenChangesAsync(driver, repo);
-            driver.Click(UnstagedRow(driver, "b.txt"));
+            WindowDriver.Click(UnstagedRow(driver, "b.txt"));
 
             driver.Press(PhysicalKey.Space);
 
@@ -36,7 +36,7 @@ public sealed class ChangesWindowTests(HeadlessApp app)
         await app.RunAsync(async driver =>
         {
             await OpenChangesAsync(driver, repo);
-            driver.Click(UnstagedRow(driver, "a.txt"));
+            WindowDriver.Click(UnstagedRow(driver, "a.txt"));
             driver.Press(PhysicalKey.Delete);
             var dialog = await driver.WaitForDialogAsync<ConfirmDialog>();
             Assert.Equal("Discard changes", dialog.Title);
@@ -46,7 +46,7 @@ public sealed class ChangesWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => !dialog.IsVisible && driver.Window.OwnedWindows.Count == 0);
 
             // The commands of a repository run one after another. When this one is done, a discard is done too.
-            driver.Click(UnstagedRow(driver, "b.txt"));
+            WindowDriver.Click(UnstagedRow(driver, "b.txt"));
             driver.Press(PhysicalKey.Space);
             await driver.WaitForAsync(() => driver.Tab.StagedChanges.Any(file => file.Path == "b.txt"));
             Assert.Equal("changed", File.ReadAllText(Path.Combine(repo.RepoPath, "a.txt")));
