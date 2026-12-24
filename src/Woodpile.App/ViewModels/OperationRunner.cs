@@ -135,6 +135,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
     /// <summary>Asks, then aborts the merge, rebase, cherry-pick or revert of the tab.</summary>
     public async Task ConfirmAndAbortAsync(RepoTabViewModel tab)
     {
+        var shown = tab.ShownOperation;
         var operation = tab.AbortOperationName;
         // "git rebase --abort" and "--skip" also reset files that the rebase did not touch.
         var loss = operation == "rebase"
@@ -151,7 +152,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
             return;
         }
 
-        await RunAsync(tab, "Abort", (output, token) => tab.AbortOperationAsync(output, token));
+        await RunAsync(tab, "Abort", (output, token) => tab.AbortOperationAsync(shown, output, token));
     }
 
     private async Task OfferRecoveryAfterStopAsync(RepoTabViewModel tab, ProgressKind kind, bool stoppedBeforeStart)

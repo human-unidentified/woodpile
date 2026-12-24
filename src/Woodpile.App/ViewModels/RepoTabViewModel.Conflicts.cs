@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Model;
+using Woodpile.Git.Parsing;
 
 namespace Woodpile.App.ViewModels;
 
@@ -85,6 +86,17 @@ public partial class RepoTabViewModel
     public string ContinueOperationText => $"Continue {AbortOperationName}";
 
     public string SkipOperationText => $"Skip {SkipOperationNoun}";
+
+    /// <summary>The operation in the banner now. Take it before a question to the user, and pass it to the action.</summary>
+    public OperationIdentity ShownOperation => _lastStatus?.OperationIdentity ?? new OperationIdentity(RepoState.Clean, string.Empty);
+
+    /// <summary>Runs the action only when the repository still has the operation that the user saw.</summary>
+    private Task<string?> RunOnOperationAsync(OperationIdentity shown, Func<CancellationToken, Task> action, CancellationToken cancellationToken) =>
+        ExecuteAndRefreshAsync(async token =>
+        {
+            await new OperationIdentityReader(Session.Runner).ThrowIfChangedAsync(RepoPath, Session.GitDir, shown, token);
+            await action(token);
+        }, cancellationToken);
 
     private string _conflictSessionKey = string.Empty;
     private readonly List<string> _sessionConflictPaths = [];

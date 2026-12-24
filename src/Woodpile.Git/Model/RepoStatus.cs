@@ -10,4 +10,6 @@ public sealed record RepoStatus(
     OperationInfo? Operation = null)
 {
     public bool HasNoCommits { get; init; }
+
+    public OperationIdentity OperationIdentity { get; init; } = new(State, string.Empty);
 }

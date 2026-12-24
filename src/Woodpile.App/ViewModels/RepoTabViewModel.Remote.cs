@@ -170,14 +170,14 @@ public partial class RepoTabViewModel
     public Task<string?> RenameBranchAsync(string oldName, string newName, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new BranchOps(Session.Runner).RenameAsync(RepoPath, oldName, newName, onOutput, cancellationToken: token), cancellationToken);
 
-    public Task<string?> AbortOperationAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).AbortAsync(RepoPath, _repoState, onOutput, cancellationToken: token), cancellationToken);
+    public Task<string?> AbortOperationAsync(OperationIdentity shown, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        RunOnOperationAsync(shown, token => new MergeOps(Session.Runner).AbortAsync(RepoPath, shown.State, onOutput, cancellationToken: token), cancellationToken);
 
-    public Task<string?> ContinueOperationAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(async token =>
+    public Task<string?> ContinueOperationAsync(OperationIdentity shown, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        RunOnOperationAsync(shown, async token =>
         {
-            var message = _repoState == RepoState.Merging ? CommitMessage : null;
-            await new MergeOps(Session.Runner).ContinueAsync(RepoPath, _repoState, onOutput, message, token);
+            var message = shown.State == RepoState.Merging ? CommitMessage : null;
+            await new MergeOps(Session.Runner).ContinueAsync(RepoPath, shown.State, onOutput, message, token);
             if (!string.IsNullOrWhiteSpace(message))
             {
                 await _ui.InvokeAsync(() =>
@@ -188,8 +188,8 @@ public partial class RepoTabViewModel
             }
         }, cancellationToken);
 
-    public Task<string?> SkipOperationAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).SkipAsync(RepoPath, _repoState, onOutput, cancellationToken: token), cancellationToken);
+    public Task<string?> SkipOperationAsync(OperationIdentity shown, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
+        RunOnOperationAsync(shown, token => new MergeOps(Session.Runner).SkipAsync(RepoPath, shown.State, onOutput, cancellationToken: token), cancellationToken);
 
     public Task<IReadOnlyList<string>> ReadFilesWithConflictMarkersAsync(IReadOnlyList<string> paths, CancellationToken cancellationToken = default) =>
         new MergeOps(Session.Runner).ReadFilesWithConflictMarkersAsync(RepoPath, paths, cancellationToken);
