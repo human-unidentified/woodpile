@@ -396,35 +396,14 @@ public sealed partial class MainWindow
             return;
         }
 
-        var current = rows.RowAt(index);
-        var folder = current as SidebarFolderRow;
-        if (key == Key.Right)
+        var (action, target) = TreeKeys.ActionFor(rows, rows.RowAt(index), key);
+        if (action == TreeKeyAction.Select)
         {
-            if (folder is { IsExpanded: false })
-            {
-                ToggleSidebarFolder(tab, list, folder);
-            }
-            else if (folder is not null && rows.CountBelow(index) > 0)
-            {
-                _ = FocusRefListRow(list, index + 1);
-            }
-
-            return;
+            _ = FocusRefListRow(list, rows.IndexOf(target));
         }
-
-        if (folder is { IsExpanded: true })
+        else if (action != TreeKeyAction.None)
         {
-            ToggleSidebarFolder(tab, list, folder);
-            return;
-        }
-
-        for (var parent = index - 1; parent >= 0; parent--)
-        {
-            if (rows.RowAt(parent).Depth < current.Depth)
-            {
-                _ = FocusRefListRow(list, parent);
-                return;
-            }
+            ToggleSidebarFolder(tab, list, (SidebarFolderRow)target);
         }
     }
 

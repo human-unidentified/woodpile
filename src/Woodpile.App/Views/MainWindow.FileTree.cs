@@ -110,56 +110,18 @@ public sealed partial class MainWindow
             return false;
         }
 
-        var folder = row as FileFolderRow;
-        if (key == Key.Enter)
+        var (action, target) = TreeKeys.ActionFor(tree.Rows, row, key);
+        if (action == TreeKeyAction.Select)
         {
-            if (folder is null)
-            {
-                return false;
-            }
-
-            ToggleFolder(tree, folder, !folder.IsExpanded);
-            return true;
+            tree.SelectOnly(target);
+            FocusRow(tree.List, target);
+        }
+        else if (action != TreeKeyAction.None)
+        {
+            ToggleFolder(tree, (FileFolderRow)target, action == TreeKeyAction.Expand);
         }
 
-        if (key == Key.Right && folder is not null)
-        {
-            if (!folder.IsExpanded)
-            {
-                ToggleFolder(tree, folder, true);
-            }
-            else if (tree.Rows.IndexOf(folder) is var index && index + 1 < tree.Rows.Count)
-            {
-                SelectAndFocusRow(tree, tree.Rows.RowAt(index + 1));
-            }
-
-            return true;
-        }
-
-        if (key != Key.Left)
-        {
-            return false;
-        }
-
-        if (folder is { IsExpanded: true })
-        {
-            ToggleFolder(tree, folder, false);
-            return true;
-        }
-
-        if (tree.Rows.ParentOf(row) is not { } parent)
-        {
-            return false;
-        }
-
-        SelectAndFocusRow(tree, parent);
-        return true;
-    }
-
-    private static void SelectAndFocusRow(TreeList tree, ITreeRow row)
-    {
-        tree.SelectOnly(row);
-        FocusRow(tree.List, row);
+        return action != TreeKeyAction.None;
     }
 
     private void AddFolderItems(MenuFlyout flyout, TreeList tree, FileFolderRow folder)
