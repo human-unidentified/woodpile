@@ -2027,7 +2027,9 @@
                                                 <CheckBox Classes="compact"
                                                           Content="Amend"
                                                           IsChecked="{Binding ActiveTab.Amend, Mode=TwoWay}"
-                                                          ToolTip.Tip="Replaces the last commit with a new one that also contains the staged changes. A backup ref is created first. Clear the box to leave without changes." />
+                                                          IsEnabled="{Binding ActiveTab.CanAmendLastCommit, FallbackValue=False}"
+                                                          ToolTip.ShowOnDisabled="True"
+                                                          ToolTip.Tip="{Binding ActiveTab.AmendBlockedReason, TargetNullValue='Replaces the last commit with a new one that also contains the staged changes. A backup ref is created first. Clear the box to leave without changes.'}" />
                                                 <CheckBox Classes="compact"
                                                           Content="{Binding ActiveTab.PushAfterCommitText}"
                                                           IsChecked="{Binding PushAfterCommit, Mode=TwoWay}"
