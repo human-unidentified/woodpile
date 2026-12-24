@@ -226,7 +226,7 @@ public sealed class IgnoredCollisionReader
         return null;
     }
 
-    private async Task<bool> IsFileForGitAsync(string repoPath, string path, CancellationToken cancellationToken)
+    internal async Task<bool> IsFileForGitAsync(string repoPath, string path, CancellationToken cancellationToken)
     {
         var listed = await ListFilesAsync(repoPath, ["--cached", "--others"], path, cancellationToken).ConfigureAwait(false);
         return listed.Count > 0 && listed.All(item => item == path);
@@ -252,7 +252,7 @@ public sealed class IgnoredCollisionReader
             : null;
     }
 
-    private async Task<IReadOnlyList<string>> ListFilesAsync(
+    internal async Task<IReadOnlyList<string>> ListFilesAsync(
         string repoPath,
         IReadOnlyList<string> options,
         string path,
@@ -266,7 +266,7 @@ public sealed class IgnoredCollisionReader
         return result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries);
     }
 
-    private async Task<List<(string OldMode, string NewMode, char Status, string Path)>> ReadRawDiffAsync(
+    internal async Task<List<(string OldMode, string NewMode, char Status, string Path)>> ReadRawDiffAsync(
         string repoPath,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken)
@@ -325,18 +325,23 @@ public sealed class IgnoredCollisionReader
             .ToList();
     }
 
-    /// <summary>"git add" and "git stash" do not work on a path outside a sparse checkout.</summary>
-    private async Task<string?> ReadSparseProblemAsync(
-        string repoPath,
-        IReadOnlyList<string> paths,
-        CancellationToken cancellationToken)
+    internal async Task<bool> IsSparseAsync(string repoPath, CancellationToken cancellationToken)
     {
         var sparse = await _runner.RunAsync(
             repoPath,
             ["config", "--bool", "core.sparseCheckout"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (sparse.StandardOutput.Trim() != "true")
+        return sparse.StandardOutput.Trim() == "true";
+    }
+
+    /// <summary>"git add" and "git stash" do not work on a path outside a sparse checkout.</summary>
+    private async Task<string?> ReadSparseProblemAsync(
+        string repoPath,
+        IReadOnlyList<string> paths,
+        CancellationToken cancellationToken)
+    {
+        if (!await IsSparseAsync(repoPath, cancellationToken).ConfigureAwait(false))
         {
             return null;
         }

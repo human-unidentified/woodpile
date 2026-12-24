@@ -4,7 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
+using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
 using Woodpile.Tests.Fixtures;
 
@@ -14,6 +16,9 @@ namespace Woodpile.WindowTests.Fixtures;
 public sealed class HeadlessApp : IDisposable
 {
     private readonly HeadlessUnitTestSession _session = HeadlessUnitTestSession.StartNew(typeof(HeadlessApp));
+
+    /// <summary>What the app of this test moved to the bin. The app never gets the bin of the system here.</summary>
+    public FakeBin Bin { get; private set; } = new();
 
     // The session finds this method by its name.
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App.App>()
@@ -38,7 +43,8 @@ public sealed class HeadlessApp : IDisposable
     public async Task RunAsync(Func<WindowDriver, Task> test, string? expectedUiError = null)
     {
         TestDirectory.Delete(ProfileFolder);
-        await _session.Dispatch(() => RunApp(test), CancellationToken.None);
+        Bin = new FakeBin();
+        await _session.Dispatch(() => RunApp(test, Bin), CancellationToken.None);
         var errors = WindowDriver.ReadUiErrors();
         if (expectedUiError is null)
         {
@@ -61,7 +67,13 @@ public sealed class HeadlessApp : IDisposable
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_lifetime")]
     private static extern ref IApplicationLifetime? LifetimeOf(AppBuilder builder);
 
-    private static void RunApp(Func<WindowDriver, Task> test)
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_platformShell")]
+    private static extern ref IPlatformShell ShellOf(MainWindowViewModel viewModel);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_platformShell")]
+    private static extern ref IPlatformShell ShellOf(MainWindow window);
+
+    private static void RunApp(Func<WindowDriver, Task> test, FakeBin bin)
     {
         if (Application.Current?.ApplicationLifetime is not ClassicDesktopStyleApplicationLifetime desktop)
         {
@@ -69,7 +81,7 @@ public sealed class HeadlessApp : IDisposable
         }
 
         Task? run = null;
-        Dispatcher.UIThread.Post(() => run = RunTestAsync(desktop, test));
+        Dispatcher.UIThread.Post(() => run = RunTestAsync(desktop, test, bin));
         using (desktop)
         {
             desktop.Start();
@@ -78,11 +90,14 @@ public sealed class HeadlessApp : IDisposable
         run!.GetAwaiter().GetResult();
     }
 
-    private static async Task RunTestAsync(ClassicDesktopStyleApplicationLifetime desktop, Func<WindowDriver, Task> test)
+    private static async Task RunTestAsync(ClassicDesktopStyleApplicationLifetime desktop, Func<WindowDriver, Task> test, FakeBin bin)
     {
         try
         {
             var driver = new WindowDriver((MainWindow)desktop.MainWindow!);
+            // Each tab takes the shell of the view model when it opens, and no tab is open yet.
+            ShellOf(driver.ViewModel) = bin;
+            ShellOf(driver.Window) = bin;
             try
             {
                 await driver.WaitForStartAsync();

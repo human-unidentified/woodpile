@@ -36,6 +36,7 @@
 - A command that still waits for another git command, for example `Stage`, does not run after you close its tab or the window. The question before the close says so. A command that already runs goes on to its end.
 - The question that moves only new files, or a nested repository, to the Recycle Bin has `Cancel` as the default button. `Enter` no longer deletes the files.
 - The question before a recent commit message replaces your text has `Cancel` as the default button. `Enter` no longer replaces the text.
+- `Reset hard` names the untracked and ignored files that it would overwrite, and moves them to the Recycle Bin first. Before, it overwrote them without a word, and no backup had them.
 - `Use ours` and `Use theirs` change a file only when it is still in conflict in the operation that the window showed. Before, they could delete a file when you aborted the merge in a terminal while the question was open.
 - `Discard all` no longer stops halfway when you stop it or close its tab or the window. It stops only before its first change, and then nothing is discarded. Before, the new files could be in the Recycle Bin while the edits in the other files stayed.
 - A `Discard` that fails or stops says what is done and what is not. `Discard all` says it also when its tab or the window closes.
