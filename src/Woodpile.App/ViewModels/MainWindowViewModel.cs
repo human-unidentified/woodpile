@@ -413,6 +413,8 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>The start lists the repositories of the last session and does not open them.</summary>
     public bool OpensWithoutTabs { get; init; }
 
+    internal Func<string, FileAttributes> ReadAttributes { get; init; } = File.GetAttributes;
+
     public bool IsAutoFetchRunning => _autoFetchCoordinator.IsAnyRunning;
 
     public Task StopAutoFetchAsync() => _autoFetchCoordinator.StopAllAsync();
@@ -737,6 +739,14 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 if (string.IsNullOrWhiteSpace(path))
                 {
+                    continue;
+                }
+
+                // The next save writes only the tabs and the failed list, so this path leaves the settings.
+                // A dead share can block the check for many seconds.
+                if (!OpensWithoutTabs && await Task.Run(() => RestorePathRule.IsDeleted(path, ReadAttributes, OperatingSystem.IsWindows())))
+                {
+                    _fileLog?.Info("app", $"Did not restore a folder that no longer exists: {path}");
                     continue;
                 }
 
@@ -1395,7 +1405,8 @@ public partial class MainWindowViewModel : ViewModelBase
             var tabRunner = _fileLog is null
                 ? runner
                 : new GitRunner(runner.ExecutablePath, new TabCommandLog(_fileLog, string.IsNullOrEmpty(tabFolder) ? fullPath : tabFolder), _askPass);
-            var session = await RepoSession.OpenAsync(tabRunner, fullPath, mutatingGateFactory: GetOrCreateMutatingGate);
+            // OpenAsync looks for the folder before its first await, and a dead share blocks there.
+            var session = await Task.Run(() => RepoSession.OpenAsync(tabRunner, fullPath, mutatingGateFactory: GetOrCreateMutatingGate));
             var openTab = Tabs.FirstOrDefault(tab => PathsEqual(tab.RepoPath, session.RepoPath));
             if (openTab is not null)
             {

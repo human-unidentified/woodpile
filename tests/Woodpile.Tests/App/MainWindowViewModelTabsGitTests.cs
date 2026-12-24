@@ -70,7 +70,148 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
         await _ui.WaitForObservedAsync();
     }
 
-    private MainWindowViewModel CreateViewModel(bool opensWithoutTabs = false) =>
+    [Fact]
+    public async Task Restore_DropsADeletedFolderWithoutAnError()
+    {
+        var gone = Path.Combine(_folder, "removed-worktree");
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+        store.Save(new Settings
+        {
+            OpenRepositories = [gone, _repos[0].RepoPath],
+            ActiveRepository = gone,
+        });
+
+        var viewModel = CreateViewModel();
+        await viewModel.InitializeAsync();
+        await _ui.WaitForObservedAsync();
+
+        var tab = Assert.Single(viewModel.Tabs);
+        Assert.Same(tab, viewModel.ActiveTab);
+        Assert.Empty(viewModel.FailedRepositories);
+        Assert.Equal(string.Empty, viewModel.StatusMessage);
+        var saved = store.Load();
+        Assert.Equal([tab.RepoPath], saved.OpenRepositories);
+        Assert.Equal(tab.RepoPath, saved.ActiveRepository);
+        viewModel.CloseTab(tab);
+        await _ui.WaitForObservedAsync();
+    }
+
+    [Fact]
+    public async Task Restore_KeepsAFolderOnADriveThatIsNotConnected()
+    {
+        // Elsewhere the root is always there, so a missing parent folder stands for the volume.
+        var offline = Path.Combine(_folder, "not-mounted", "repo");
+        if (OperatingSystem.IsWindows())
+        {
+            var used = DriveInfo.GetDrives().Select(drive => char.ToUpperInvariant(drive.Name[0])).ToHashSet();
+            var letter = "ZYXWVUTSRQ".First(candidate => !used.Contains(candidate));
+            offline = $@"{letter}:\repos\offline";
+        }
+
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+        store.Save(new Settings { OpenRepositories = [offline], ActiveRepository = offline });
+
+        var viewModel = CreateViewModel();
+        await viewModel.InitializeAsync();
+
+        Assert.Equal(offline, Assert.Single(viewModel.FailedRepositories).Path);
+        var saved = store.Load();
+        Assert.Equal([offline], saved.OpenRepositories);
+        Assert.Equal(offline, saved.ActiveRepository);
+    }
+
+    [Fact]
+    public async Task Restore_WaitsForASlowDiskOffTheCaller_AndLosesNoTab()
+    {
+        var slow = Path.Combine(_folder, "slow");
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+        store.Save(new Settings { OpenRepositories = [_repos[0].RepoPath, slow, _repos[1].RepoPath] });
+        using var release = new ManualResetEventSlim();
+        var isReleasedByTheTest = false;
+        var viewModel = CreateViewModel(readAttributes: path =>
+        {
+            if (path == slow)
+            {
+                isReleasedByTheTest = release.Wait(TimeSpan.FromSeconds(10));
+                throw new IOException("The network path was not found.");
+            }
+
+            return File.GetAttributes(path);
+        });
+
+        var restore = viewModel.InitializeAsync();
+        Assert.False(restore.IsCompleted);
+        while (viewModel.Tabs.Count == 0)
+        {
+            await Task.Delay(10);
+        }
+
+        viewModel.CloseTab(viewModel.Tabs[0]);
+        viewModel.PersistPreferences();
+        Assert.Equal([_repos[0].RepoPath, slow, _repos[1].RepoPath], store.Load().OpenRepositories);
+        release.Set();
+        await restore;
+        await _ui.WaitForObservedAsync();
+
+        Assert.True(isReleasedByTheTest);
+        var tab = Assert.Single(viewModel.Tabs);
+        Assert.Equal([tab.RepoPath, slow], store.Load().OpenRepositories);
+        viewModel.CloseTab(tab);
+        await _ui.WaitForObservedAsync();
+    }
+
+    [Fact]
+    public async Task Restore_DoesNotBlockTheCallerWhileItLooksAtTheDisk()
+    {
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+        store.Save(new Settings { OpenRepositories = [Path.Combine(_folder, "slow")] });
+        using var release = new ManualResetEventSlim();
+        var isReleasedByTheTest = false;
+        var viewModel = CreateViewModel(readAttributes: _ =>
+        {
+            isReleasedByTheTest = release.Wait(TimeSpan.FromSeconds(10));
+            throw new IOException("The network path was not found.");
+        });
+
+        var restore = viewModel.InitializeAsync();
+        release.Set();
+        await restore;
+
+        Assert.True(isReleasedByTheTest);
+    }
+
+    [Fact]
+    public async Task OpenWithoutTabs_DoesNotLookAtTheDisk()
+    {
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+        var missing = Path.Combine(_folder, "missing");
+        store.Save(new Settings { OpenRepositories = [missing] });
+        var reads = 0;
+
+        var viewModel = CreateViewModel(opensWithoutTabs: true, readAttributes: path =>
+        {
+            reads++;
+            return File.GetAttributes(path);
+        });
+        await viewModel.InitializeAsync();
+
+        Assert.Equal(0, reads);
+        Assert.Equal(missing, Assert.Single(viewModel.FailedRepositories).Path);
+    }
+
+    [Fact]
+    public async Task OpenRepository_OfAMissingFolder_ShowsAnError()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.LoadPreferences();
+
+        await viewModel.OpenRepositoryAsync(Path.Combine(_folder, "missing"));
+
+        Assert.Empty(viewModel.Tabs);
+        Assert.NotEqual(string.Empty, viewModel.StatusMessage);
+    }
+
+    private MainWindowViewModel CreateViewModel(bool opensWithoutTabs = false, Func<string, FileAttributes>? readAttributes = null) =>
         new(
             new SettingsStore(Path.Combine(_folder, "settings.json")),
             null,
@@ -80,5 +221,6 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
             Path.Combine(_folder, "cache"))
         {
             OpensWithoutTabs = opensWithoutTabs,
+            ReadAttributes = readAttributes ?? File.GetAttributes,
         };
 }
