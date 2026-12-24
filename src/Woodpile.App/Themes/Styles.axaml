@@ -263,6 +263,10 @@
     <Style Selector="Button.tbig TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
     </Style>
+    <!-- The count sits on the corner of the icon. -->
+    <Style Selector="Button.tbig Border.badge">
+        <Setter Property="Margin" Value="0,-4,-10,0" />
+    </Style>
 
     <!-- Sidebar and list row button -->
     <Style Selector="Button.it">
