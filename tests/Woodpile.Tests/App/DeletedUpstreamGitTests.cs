@@ -13,7 +13,7 @@ public sealed class DeletedUpstreamGitTests
     {
         using var repo = new TempRepo();
         using var other = new TempRepo();
-        var remote = RemoteTestHelpers.CreateBareRemote(repo);
+        var remote = RemoteTestHelpers.CreateBareRemote();
         try
         {
             RemoteTestHelpers.SeedRemote(repo, other, remote);
@@ -38,7 +38,7 @@ public sealed class DeletedUpstreamGitTests
     public async Task FirstCommitInACloneOfAnEmptyRemote_IsNotDeleted()
     {
         using var repo = new TempRepo();
-        var remote = RemoteTestHelpers.CreateBareRemote(repo);
+        var remote = RemoteTestHelpers.CreateBareRemote();
         var clone = Path.Combine(repo.RepoPath, "clone");
         try
         {

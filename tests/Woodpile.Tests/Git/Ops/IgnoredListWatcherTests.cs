@@ -187,11 +187,5 @@ public sealed class IgnoredListWatcherTests
         await probe.AssertQuietAsync();
     }
 
-    private static TempRepo CreateRepo(string rules)
-    {
-        var repo = WatcherProbe.CreateRepo();
-        repo.WriteFile(".gitignore", rules);
-        repo.Commit("Add the ignore rules");
-        return repo;
-    }
+    private static TempRepo CreateRepo(string rules) => WatcherProbe.CreateRepo(rules);
 }

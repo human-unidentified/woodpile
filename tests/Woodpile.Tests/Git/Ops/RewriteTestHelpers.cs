@@ -7,17 +7,18 @@ internal static class RewriteTestHelpers
     // Reword of HEAD uses "commit --amend" and never starts the editor.
     public const string UnusedEditor = "unused-editor";
 
-    public static void CreateFourCommits(TempRepo repo)
-    {
-        repo.WriteFile("file.txt", "one\n");
-        repo.Commit("First");
-        repo.WriteFile("file.txt", "two\n");
-        repo.Commit("Second");
-        repo.WriteFile("file.txt", "three\n");
-        repo.Commit("Third");
-        repo.WriteFile("file.txt", "four\n");
-        repo.Commit("Fourth");
-    }
+    public static void CreateFourCommits(TempRepo repo) =>
+        SharedStart.CopyTo(repo, nameof(CreateFourCommits), start =>
+        {
+            start.WriteFile("file.txt", "one\n");
+            start.Commit("First");
+            start.WriteFile("file.txt", "two\n");
+            start.Commit("Second");
+            start.WriteFile("file.txt", "three\n");
+            start.Commit("Third");
+            start.WriteFile("file.txt", "four\n");
+            start.Commit("Fourth");
+        });
 
     public static string[] Subjects(TempRepo repo) =>
         repo.Run("log", "--reverse", "--format=%s")

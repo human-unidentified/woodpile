@@ -279,18 +279,16 @@ public sealed class CommitMessageBytesTests
 
     private static string ShortHead(TempRepo repo) => repo.Run("rev-parse", "HEAD").StandardOutput[..7];
 
-    private static TempRepo CreateRepo(bool configured)
-    {
-        var repo = new TempRepo();
-        repo.WriteFile("root.txt", "root");
-        repo.Commit("root");
-        if (configured)
+    private static TempRepo CreateRepo(bool configured) =>
+        SharedStart.Create($"{nameof(CommitMessageBytesTests)} {configured}", repo =>
         {
-            repo.Run("config", "i18n.commitEncoding", "windows-1251");
-        }
-
-        return repo;
-    }
+            repo.WriteFile("root.txt", "root");
+            repo.Commit("root");
+            if (configured)
+            {
+                repo.Run("config", "i18n.commitEncoding", "windows-1251");
+            }
+        });
 
     // Git converts a message that is not UTF-8 when it writes a commit, so write the object by hand.
     internal static Task CommitRawAsync(TempRepo repo, byte[] message, string? encoding = null)

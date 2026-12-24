@@ -198,7 +198,7 @@ public sealed class MergeCommitEncodingTests
     {
         using var repo = new TempRepo();
         using var other = new TempRepo();
-        var bare = CreateBareRemote(repo);
+        var bare = CreateBareRemote();
         try
         {
             SeedRemote(repo, other, bare);
@@ -219,9 +219,11 @@ public sealed class MergeCommitEncodingTests
     }
 
     // "main" is checked out. main and Branch change the same file when conflict is true.
-    private static TempRepo Diverged(bool conflict, bool legacy = false)
+    private static TempRepo Diverged(bool conflict, bool legacy = false) =>
+        SharedStart.Create($"{nameof(MergeCommitEncodingTests)} {conflict} {legacy}", repo => CreateDiverged(repo, conflict, legacy));
+
+    private static void CreateDiverged(TempRepo repo, bool conflict, bool legacy)
     {
-        var repo = new TempRepo();
         repo.WriteFile("file.txt", "base");
         repo.Commit("Base");
         repo.Run("checkout", "--quiet", "-b", Branch);
@@ -241,7 +243,6 @@ public sealed class MergeCommitEncodingTests
         repo.WriteFile(conflict ? "file.txt" : "main.txt", "main");
         repo.Commit("Main");
         repo.Run("config", "i18n.commitEncoding", "windows-1251");
-        return repo;
     }
 
     private static void Configure(TempRepo repo, string comment, string? cleanup)

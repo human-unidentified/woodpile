@@ -126,32 +126,31 @@ public sealed class ChangeFolderActionsGitTests
         Assert.Equal("changed", Read(repo, "other.txt"));
     }
 
-    private static TempRepo MixedRepo()
-    {
-        var repo = new TempRepo();
-        repo.WriteFile(".gitignore", "*.log\n");
-        repo.WriteFile("work dir/изменён.txt", "original");
-        repo.WriteFile("work dir/deleted.txt", "original");
-        repo.WriteFile("work dir/old name.txt", "a line that makes git see a rename\nsecond line\n");
-        repo.WriteFile("work dir/staged.txt", "original");
-        repo.WriteFile("outside.txt", "original");
-        repo.WriteFile("outside2.txt", "original");
-        repo.Commit("initial");
-        repo.WriteFile("work dir/staged.txt", "staged");
-        repo.WriteFile("outside.txt", "changed");
-        repo.Run("mv", "work dir/old name.txt", "work dir/новое имя.txt");
-        repo.Run("add", "--", "work dir/staged.txt", "outside.txt");
-        repo.WriteFile("work dir/изменён.txt", "changed");
-        System.IO.File.Delete(Full(repo, "work dir/deleted.txt"));
-        repo.WriteFile("work dir/новый файл.txt", "new");
-        repo.WriteFile("work dir/new folder/a b.txt", "new");
-        repo.WriteFile("work dir/new folder2/kept out.txt", "new");
-        repo.WriteFile("work dir/new folder2/skip.log", "ignored");
-        repo.WriteFile("work dir/skip.log", "ignored");
-        repo.WriteFile("outside2.txt", "changed");
-        repo.WriteFile("outside-new.txt", "new");
-        return repo;
-    }
+    private static TempRepo MixedRepo() =>
+        SharedStart.Create(nameof(ChangeFolderActionsGitTests), repo =>
+        {
+            repo.WriteFile(".gitignore", "*.log\n");
+            repo.WriteFile("work dir/изменён.txt", "original");
+            repo.WriteFile("work dir/deleted.txt", "original");
+            repo.WriteFile("work dir/old name.txt", "a line that makes git see a rename\nsecond line\n");
+            repo.WriteFile("work dir/staged.txt", "original");
+            repo.WriteFile("outside.txt", "original");
+            repo.WriteFile("outside2.txt", "original");
+            repo.Commit("initial");
+            repo.WriteFile("work dir/staged.txt", "staged");
+            repo.WriteFile("outside.txt", "changed");
+            repo.Run("mv", "work dir/old name.txt", "work dir/новое имя.txt");
+            repo.Run("add", "--", "work dir/staged.txt", "outside.txt");
+            repo.WriteFile("work dir/изменён.txt", "changed");
+            System.IO.File.Delete(Full(repo, "work dir/deleted.txt"));
+            repo.WriteFile("work dir/новый файл.txt", "new");
+            repo.WriteFile("work dir/new folder/a b.txt", "new");
+            repo.WriteFile("work dir/new folder2/kept out.txt", "new");
+            repo.WriteFile("work dir/new folder2/skip.log", "ignored");
+            repo.WriteFile("work dir/skip.log", "ignored");
+            repo.WriteFile("outside2.txt", "changed");
+            repo.WriteFile("outside-new.txt", "new");
+        });
 
     private static async Task<(RepoSession Session, ChangeTrees Trees)> OpenAsync(TempRepo repo)
     {

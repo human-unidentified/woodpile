@@ -22,7 +22,7 @@ public sealed class RemotePullBackupTests
     {
         using var repo = new TempRepo();
         using var other = new TempRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             SeedRemote(repo, other, barePath);
@@ -53,7 +53,7 @@ public sealed class RemotePullBackupTests
     {
         using var repo = new TempRepo();
         using var other = new TempRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             SeedRemote(repo, other, barePath);
@@ -75,7 +75,7 @@ public sealed class RemotePullBackupTests
     {
         using var repo = new TempRepo();
         using var other = new TempRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             SeedRemote(repo, other, barePath);
@@ -102,7 +102,7 @@ public sealed class RemotePullBackupTests
     {
         using var repo = new TempRepo();
         using var other = new TempRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             SeedRemote(repo, other, barePath);
@@ -130,7 +130,7 @@ public sealed class RemotePullBackupTests
     {
         using var repo = new TempRepo();
         using var other = new TempRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             SeedRemote(repo, other, barePath);

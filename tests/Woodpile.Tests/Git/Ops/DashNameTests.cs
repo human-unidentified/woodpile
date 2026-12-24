@@ -9,13 +9,12 @@ namespace Woodpile.Tests.Git.Ops;
 [Trait("Category", "Integration")]
 public sealed class DashNameTests
 {
-    private static TempRepo CreateRepo()
-    {
-        var repo = new TempRepo();
-        repo.WriteFile("file.txt", "content");
-        repo.Commit("Base commit");
-        return repo;
-    }
+    private static TempRepo CreateRepo() =>
+        SharedStart.Create(nameof(DashNameTests), repo =>
+        {
+            repo.WriteFile("file.txt", "content");
+            repo.Commit("Base commit");
+        });
 
     private static string Refs(TempRepo repo, string prefix) =>
         repo.Run("for-each-ref", "--format=%(refname)", prefix).StandardOutput.ReplaceLineEndings("\n").Trim();
@@ -156,7 +155,7 @@ public sealed class DashNameTests
     public async Task PushAndDeleteRemoteTag_RemoteNamedWithDash_Succeed()
     {
         using var repo = CreateRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             repo.Run("config", "remote.-x.url", barePath);
