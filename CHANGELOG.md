@@ -13,12 +13,15 @@
 - A click on `commit-graph: …` or `fsmonitor: …` in the status bar opens a small panel, not Settings. It shows the git commands that `Optimize` runs, and has `Optimize` and `Learn more`.
 - After an unexpected error, Woodpile offers `Restart Woodpile`. The restart waits for running git commands and keeps the open tabs and the message of a new commit. From the second error on, `Continue` is not there. When the error comes again right after the restart, `Open without tabs` starts Woodpile with a list of your repositories.
 - While no Woodpile window has the focus, a changed file starts no `git status`. Woodpile refreshes at once when you come back. In the background of a focused window, a slow `git status` of another worktree runs less often, at most once a minute.
+- `Discard` on a selection of tracked and untracked files now also moves the untracked files to the Recycle Bin or Trash, and the question lists them. Before, it kept them.
+
 ### Added
 - Changes shows staged and unstaged files as a tree. The check box of a folder, `Space`, `Delete` and the folder menu stage, unstage or discard all files of the folder in that list. The button above the staged files switches between the tree and the flat list.
 - Commit details and commit comparison show files as a tree. A folder shows the diff of all its files, and its menu has `Copy folder path`, `Expand all` and `Collapse all`. The button above the files and `Settings > Appearance > Show changed files as tree` turn this off. The flat list now cuts a long path on the left, so the file name stays visible.
 - A button beside the sidebar filter switches local branches between folders and a flat list. It changes the same setting as `Settings > Appearance > Show branches as tree`. A right click or the menu key on a sidebar folder offers `Expand all` and `Collapse all`.
 - A force delete of a branch and `Drop stash` now keep a backup. `Actions > Backups…` lists it as `Branch deleted` or `Stash dropped`, and `Restore` brings it back.
 - Woodpile asks for a user name, a password or the passphrase of an SSH key when git or ssh needs it, and it shows the fingerprint of an unknown SSH host. Before, such a fetch, pull or push failed, or waited forever with the OpenSSH of Windows. Git Credential Manager and your own askpass program (`core.askPass`, `GIT_ASKPASS` or `SSH_ASKPASS`) still come first. Woodpile does not save the answers.
+- The `Backups…` window has a `Delete old backups…` button. It lists the backups older than 30 days and deletes them only after you confirm. The button is off when there are none.
 
 ### Fixed
 - The history of a repository with SHA-256 object names says `SHA-256 repositories are not supported.` Before, it asked you to try again.
@@ -33,7 +36,6 @@
 - The selected commit stays selected when the history reloads twice in a row.
 - A tab that is closed during a refresh no longer keeps running `git status` in the background.
 - `Optimize` compares `git status` fairly before it decides about fsmonitor. Before, it timed the first run, which also starts the monitor, and could turn a useful fsmonitor off again.
-- `Optimize` stops a running auto-fetch and does not wait for it.
 - During a `git bisect` the banner says `Bisecting` and how to finish it. `Abort merge` and `Continue merge` no longer show when git has no merge to abort, also for the conflicts of a stash.
 - Changes shows a message when another program locks the selected file. In a selection of several files, the other files still show.
 - The folder template of new worktrees replaces `{repo}` with the repository folder, as its tooltip says.
@@ -65,10 +67,7 @@
 - `Discard` and `Discard all` no longer delete the files behind a junction that is where a tracked file was. They keep the work inside a submodule, also with `submodule.recurse`. They stop when a file changed while the question was open, or when a deleted file is on disk again.
 - `Discard hunk` and `Discard selected lines` are off for a file added with `git add -N`. Before, they could delete the file for good.
 - A stage of a file that still has conflict markers asks first.
-- A Space in the list of changes does not move the focus back when you already clicked another row or the message box.
-- External diff and Blame do not use a file that is not highlighted when you select a folder.
 - When you cancel a dialog of the changes list, the focus returns to the selected row.
-- The discard dialog calls a new folder a folder, not a file.
 - Discard is disabled with a reason when the selection has a conflicted file.
 - With `i18n.commitEncoding` set, the commit of a new merge, a merging pull or `Continue` of a merge stays readable when a branch name, the remote URL or the prepared message is not ASCII. The message can still be damaged when it has a list of commits, and by squash, rebase, cherry-pick and revert. With the default `commit.cleanup`, `Continue` of a merge also removes the `# Conflicts:` lines, as `git merge --continue` does.
 - `Restore` of a history backup is off while a merge, rebase, cherry-pick, revert or `git am` is not finished, with a tooltip that says why. Before, the reset left the repository in the middle of the operation.
@@ -92,13 +91,9 @@
 - Reword of an older commit no longer damages the new message when `i18n.commitEncoding` is set.
 - Discard of a hunk or of selected lines no longer removes a change that you did not confirm. If the file changed while the question was open, nothing changes and the status bar says so. Stage and unstage of hunks and lines check the file in the same way.
 - `Discard all` restores only the files that changed when it asked. Delete of an untracked folder deletes only the files that the question counted.
-- The Discard question for tracked and untracked files no longer says that the untracked files are kept. It lists them and says that they move to the Recycle Bin or Trash.
 - `Abort rebase` and `Skip commit` now say that all uncommitted changes in tracked files are lost.
 - A refresh no longer moves the selection of a partly staged file from the unstaged list to the staged list.
-- Discard on a selection of tracked and untracked files now deletes the untracked files too. Before, it restored only the tracked files, although the dialog named both.
-- The close prompt no longer says "The creating worktree operation" for an operation it does not know. It says "An operation". The status text after a history edit now points to `Actions > Backups…`.
-- The `Backups…` window has a `Delete old backups…` button. It lists the backups older than 30 days and deletes them only after you confirm. The button is off when there are none.
-- Closing the window or a tab during `Discard`, stage or unstage waits until git finishes, also when the command still waits in the queue. Before, `Discard` could move new files to the Recycle Bin and then not restore the other files.
+- The status text after a history edit now points to `Actions > Backups…`.
 - The Pull dialog shows the branches of the selected remote. Before, it kept the branches of the first remote. The merge or rebase mode of the repository in Settings now wins over the last choice in the dialog.
 - When one part of a refresh fails, for example `git status`, the branches, worktrees and submodules still refresh. The status bar says that a part could not refresh. A command that fails also refreshes the tab, so a change that it made before the error shows.
 - When git cannot read the repository, Pull, Push, Backups, Reset and the branch and tag actions show the error. Before, a failed read looked like "no remotes", "no backups" or "not pushed". A search that git stops says "Found N, search stopped".
