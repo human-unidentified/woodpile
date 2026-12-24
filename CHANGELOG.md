@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- After `Open without tabs`, the next start selects the tab that was active before, not the first tab.
+
 ## [0.2.0] - 2026-12-24
 
 Woodpile 0.2.0 is much faster in large repositories and protects your work better.
