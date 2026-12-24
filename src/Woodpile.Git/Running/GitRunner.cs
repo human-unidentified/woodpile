@@ -26,6 +26,9 @@ public sealed class GitRunner
 
     public string ExecutablePath => _executablePath;
 
+    // For the window tests: git starts only after this task, so a test can change the window during a read.
+    internal Task StartGate { get; set; } = Task.CompletedTask;
+
     /// <summary>"cat-file --batch-command" failed: this git is older than 2.36.</summary>
     internal bool LacksBatchCommand { get; set; }
 
@@ -36,6 +39,7 @@ public sealed class GitRunner
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
+        await StartGate.ConfigureAwait(false);
         options ??= GitOptions.Default;
         var fullArguments = BuildArguments(arguments);
         var request = CreateRequest(repoPath, fullArguments, options);
@@ -164,6 +168,7 @@ public sealed class GitRunner
         GitOptions? options = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
+        await StartGate.ConfigureAwait(false);
         options ??= GitOptions.Default;
         var fullArguments = BuildArguments(arguments);
         var request = CreateRequest(repoPath, fullArguments, options);
