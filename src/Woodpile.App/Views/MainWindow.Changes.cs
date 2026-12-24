@@ -374,7 +374,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            if (tab.PartialActionsBlockedReason is { } reason)
+            if (tab.LineActionsBlockedReason is { } reason)
             {
                 viewModel.StatusMessage = reason;
             }

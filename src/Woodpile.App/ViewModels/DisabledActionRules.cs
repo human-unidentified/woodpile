@@ -32,6 +32,9 @@ public static class DisabledActionRules
         hidesChanges ? Woodpile.Git.Ops.PartialChangeOps.HiddenChangesReason :
         hasDecodingErrors ? "This file is not UTF-8. Stage or discard the whole file." : null;
 
+    public static string? LinkLinesBlockedReason(bool isSymbolicLink) =>
+        isSymbolicLink ? Woodpile.Git.Ops.PartialChangeOps.LinkLinesReason : null;
+
     public const int MaxFilesToOpen = 10;
 
     public static string? OpenFilesBlockedReason(int fileCount) =>

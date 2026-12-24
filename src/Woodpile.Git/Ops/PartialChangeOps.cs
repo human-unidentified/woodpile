@@ -15,6 +15,8 @@ public sealed class PartialChangeOps
     public const string HiddenChangesReason =
         "Some changes are hidden. Turn off the ignore options of the diff to stage or discard lines.";
 
+    public const string LinkLinesReason = "This file is a symbolic link. Stage or discard the whole file.";
+
     private readonly GitRunner _runner;
 
     public PartialChangeOps(GitRunner runner)
