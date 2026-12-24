@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- At start, Woodpile drops a repository folder that it finds deleted, so the status bar shows no error for it. A folder that it cannot read, or on a drive or share that is not connected, usually stays. An empty mount folder on Linux, or another disk under the same drive letter, still looks deleted.
+
 ## [0.2.1] - 2026-12-24
 
 Woodpile 0.2.1 is a small update.
