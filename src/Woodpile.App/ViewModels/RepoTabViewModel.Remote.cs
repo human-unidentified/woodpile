@@ -200,17 +200,18 @@ public partial class RepoTabViewModel
     public Task<ConflictSides> ReadConflictSidesAsync(string path, CancellationToken cancellationToken = default) =>
         new MergeOps(Session.Runner).ReadConflictSidesAsync(RepoPath, path, cancellationToken);
 
-    public Task<string?> ResolveConflictAsync(string path, string action, bool allowConflictMarkers = false, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token =>
-        {
-            var operations = new MergeOps(Session.Runner);
-            return action switch
-            {
-                "ours" => operations.TakeOursAsync(RepoPath, path, token),
-                "theirs" => operations.TakeTheirsAsync(RepoPath, path, token),
-                _ => operations.MarkResolvedAsync(RepoPath, path, allowConflictMarkers, token),
-            };
-        }, cancellationToken);
+    public Task<string?> TakeConflictSideAsync(string path, bool ours, OperationIdentity shown, CancellationToken cancellationToken = default) =>
+        RunOnOperationAsync(
+            shown,
+            token => ours
+                ? new MergeOps(Session.Runner).TakeOursAsync(RepoPath, path, token)
+                : new MergeOps(Session.Runner).TakeTheirsAsync(RepoPath, path, token),
+            cancellationToken);
+
+    public Task<string?> MarkConflictResolvedAsync(string path, bool allowConflictMarkers = false, CancellationToken cancellationToken = default) =>
+        ExecuteAndRefreshAsync(
+            token => new MergeOps(Session.Runner).MarkResolvedAsync(RepoPath, path, allowConflictMarkers, token),
+            cancellationToken);
 
     public Task<string?> UnresolveConflictAsync(string path, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).MarkUnresolvedAsync(RepoPath, path, token), cancellationToken);

@@ -186,6 +186,7 @@ public sealed partial class MainWindow
     {
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
+            var shown = tab.ShownOperation;
             var allowConflictMarkers = false;
             if (action == "resolved")
             {
@@ -223,7 +224,9 @@ public sealed partial class MainWindow
             await RunProgressCommandAsync(
                 tab,
                 "Resolve conflict",
-                (output, token) => tab.ResolveConflictAsync(item.Path, action, allowConflictMarkers, output, token));
+                (_, token) => action == "resolved"
+                    ? tab.MarkConflictResolvedAsync(item.Path, allowConflictMarkers, token)
+                    : tab.TakeConflictSideAsync(item.Path, action == "ours", shown, token));
         }
     }
 

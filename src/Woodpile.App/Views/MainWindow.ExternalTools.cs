@@ -87,7 +87,7 @@ public sealed partial class MainWindow
             await RunProgressCommandAsync(
                 tab,
                 "Resolve conflict",
-                (output, token) => tab.ResolveConflictAsync(item.Path, "resolved", false, output, token));
+                (_, token) => tab.MarkConflictResolvedAsync(item.Path, cancellationToken: token));
             return;
         }
 
