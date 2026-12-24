@@ -108,7 +108,8 @@ public sealed class UiStyleGuardTests
             foreach (var button in document.Descendants().Where(e => e.Name.LocalName is "Button" or "ToggleButton"))
             {
                 var hasText = button.Attribute("Content") is not null
-                    || button.Descendants().Any(e => e.Name.LocalName is "TextBlock" or "Run" or "FadingTextBlock");
+                    || button.Descendants().Any(e => e.Name.LocalName is "TextBlock" or "Run" or "FadingTextBlock"
+                        && !IsBadgeText(e));
                 if (hasText)
                 {
                     continue;
@@ -125,6 +126,10 @@ public sealed class UiStyleGuardTests
             }
         }
     }
+
+    // The number in a badge does not say what a button does.
+    private static bool IsBadgeText(XElement element) =>
+        ((string?)element.Attribute("Classes"))?.Split(' ').Contains("badge") == true;
 
     private static void AddStyleSizeViolations(List<Violation> violations)
     {
