@@ -13,7 +13,7 @@ public sealed class RemoteDashNameTests
     {
         repo.WriteFile("file.txt", "base");
         repo.Commit("Base commit");
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         repo.Run("config", "remote.-x.url", barePath);
         repo.Run("config", "remote.-x.fetch", "+refs/heads/*:refs/remotes/-x/*");
         repo.Run("push", "--quiet", "--end-of-options", Remote, "main");

@@ -30,4 +30,22 @@ public sealed class TempRepoTests
 
         Assert.False(Directory.Exists(repoPath));
     }
+
+    // "diff-index" does not refresh the index, so it shows every file whose file data the copy changed.
+    [Fact]
+    public void SharedStart_GivesCleanIndependentCopies()
+    {
+        static void Build(TempRepo start)
+        {
+            start.WriteFile("a.txt", "one");
+            start.Commit("First");
+        }
+
+        using var first = SharedStart.Create(nameof(TempRepoTests), Build);
+        first.WriteFile("a.txt", "two");
+        using var second = SharedStart.Create(nameof(TempRepoTests), Build);
+
+        Assert.Equal(string.Empty, second.Run("diff-index", "HEAD").StandardOutput);
+        Assert.Contains("a.txt", first.Run("diff-index", "HEAD").StandardOutput);
+    }
 }

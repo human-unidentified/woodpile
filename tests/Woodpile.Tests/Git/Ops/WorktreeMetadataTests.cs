@@ -11,13 +11,12 @@ public sealed class WorktreeMetadataTests
 {
     private const string Broken = "{ \"agent\": \"claude\", \"note\": ";
 
-    private static TempRepo CreateRepo()
-    {
-        var repo = new TempRepo();
-        repo.WriteFile("file.txt", "content");
-        repo.Commit("Base commit");
-        return repo;
-    }
+    private static TempRepo CreateRepo() =>
+        SharedStart.Create(nameof(WorktreeMetadataTests), repo =>
+        {
+            repo.WriteFile("file.txt", "content");
+            repo.Commit("Base commit");
+        });
 
     private static string MetadataPath(TempRepo repo) => Path.Combine(repo.RepoPath, ".git", "woodpile.json");
 

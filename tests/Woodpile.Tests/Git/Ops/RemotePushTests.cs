@@ -12,7 +12,7 @@ public sealed class RemotePushTests
     public async Task DeleteBranchAsync_DeletesRemoteBranchOnNamedRemote()
     {
         using var repo = new TempRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             repo.WriteFile("file.txt", "base");
@@ -38,7 +38,7 @@ public sealed class RemotePushTests
     public async Task PushWithOptionsAsync_UsesNamedRemote()
     {
         using var repo = new TempRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             repo.WriteFile("file.txt", "base");
@@ -67,7 +67,7 @@ public sealed class RemotePushTests
     {
         using var repo = new TempRepo();
         using var other = new TempRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             repo.WriteFile("file.txt", "base");
@@ -111,7 +111,7 @@ public sealed class RemotePushTests
     public async Task ForcePush_WhenRemoteUnchanged_ForcePushes()
     {
         using var repo = new TempRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             repo.WriteFile("file.txt", "base");

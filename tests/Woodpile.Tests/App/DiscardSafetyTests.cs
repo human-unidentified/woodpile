@@ -742,18 +742,17 @@ public sealed class DiscardSafetyTests
     private static string Status(TempRepo repo) =>
         repo.Run("status", "--porcelain", "--untracked-files=all").StandardOutput.TrimEnd();
 
-    private static TempRepo NewRepo(params string[] files)
-    {
-        var repo = new TempRepo();
-        repo.Run("config", "core.autocrlf", "false");
-        foreach (var file in files)
+    private static TempRepo NewRepo(params string[] files) =>
+        SharedStart.Create($"{nameof(DiscardSafetyTests)} {string.Join('|', files)}", repo =>
         {
-            repo.WriteFile(file, "original");
-        }
+            repo.Run("config", "core.autocrlf", "false");
+            foreach (var file in files)
+            {
+                repo.WriteFile(file, "original");
+            }
 
-        repo.Commit("initial");
-        return repo;
-    }
+            repo.Commit("initial");
+        });
 
     private static void CreateRepository(TempRepo repo, string path)
     {

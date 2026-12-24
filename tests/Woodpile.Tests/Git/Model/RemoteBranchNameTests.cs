@@ -54,7 +54,7 @@ public sealed class RemoteBranchNameTests
     {
         using var repo = new TempRepo();
         using var other = new TempRepo();
-        var bare = RemoteTestHelpers.CreateBareRemote(repo);
+        var bare = RemoteTestHelpers.CreateBareRemote();
         try
         {
             RemoteTestHelpers.SeedRemote(repo, other, bare);

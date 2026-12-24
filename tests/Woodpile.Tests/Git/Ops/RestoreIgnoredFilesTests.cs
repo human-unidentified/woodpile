@@ -16,7 +16,7 @@ public sealed class RestoreIgnoredFilesTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupWithFilesThatAreIgnoredLaterAsync(repo, operations, ".env", OddName);
+        var backup = CreateBackupWithFilesThatAreIgnoredLater(repo, ".env", OddName);
         repo.WriteFile(".env", "my secret\n");
         repo.WriteFile(OddName, "my config\n");
         repo.WriteFile("bin/out.txt", "build output\n");
@@ -41,7 +41,7 @@ public sealed class RestoreIgnoredFilesTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupWithFilesThatAreIgnoredLaterAsync(repo, operations, ".env");
+        var backup = CreateBackupWithFilesThatAreIgnoredLater(repo, ".env");
         repo.WriteFile(".env", "my secret\n");
         repo.WriteFile(".gitignore", ".env\nbin/\n*.tmp\n");
 
@@ -75,7 +75,7 @@ public sealed class RestoreIgnoredFilesTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupWithFilesThatAreIgnoredLaterAsync(repo, operations, ".env");
+        var backup = CreateBackupWithFilesThatAreIgnoredLater(repo, ".env");
         repo.WriteFile("bin/out.txt", "build output\n");
 
         var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges);
@@ -92,7 +92,7 @@ public sealed class RestoreIgnoredFilesTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupWithFilesThatAreIgnoredLaterAsync(repo, operations, ".env");
+        var backup = CreateBackupWithFilesThatAreIgnoredLater(repo, ".env");
         repo.WriteFile(".env", "my secret\n");
         var head = repo.Run("rev-parse", "HEAD").StandardOutput;
         File.WriteAllText(Path.Combine(repo.RepoPath, ".git", "index.lock"), string.Empty);
@@ -109,7 +109,7 @@ public sealed class RestoreIgnoredFilesTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupWithFilesThatAreIgnoredLaterAsync(repo, operations, "data");
+        var backup = CreateBackupWithFilesThatAreIgnoredLater(repo, "data");
         repo.WriteFile("data/nested/file.txt", "mine\n");
         repo.Run("init", "--quiet", "data/nested");
         File.AppendAllText(Path.Combine(repo.RepoPath, ".git", "info", "exclude"), "data/\n");
@@ -189,27 +189,25 @@ public sealed class RestoreIgnoredFilesTests
     }
 
     /// <summary>The backup tracks the files. The next commit removes them and ignores some of them.</summary>
-    private static async Task<string> CreateBackupWithFilesThatAreIgnoredLaterAsync(
-        TempRepo repo,
-        RewriteOps operations,
-        params string[] files)
-    {
-        foreach (var file in files)
+    private static string CreateBackupWithFilesThatAreIgnoredLater(TempRepo repo, params string[] files) =>
+        SharedStart.CopyTo(repo, $"{nameof(RestoreIgnoredFilesTests)} {string.Join('|', files)}", start =>
         {
-            repo.WriteFile(file, $"old {file}\n");
-        }
+            foreach (var file in files)
+            {
+                start.WriteFile(file, $"old {file}\n");
+            }
 
-        repo.Commit("First");
-        var backup = await operations.CreateBackupAsync(repo.RepoPath);
-        foreach (var file in files)
-        {
-            File.Delete(Path.Combine(repo.RepoPath, file));
-        }
+            start.Commit("First");
+            var backup = new RewriteOps(start.Runner).CreateBackupAsync(start.RepoPath).GetAwaiter().GetResult();
+            foreach (var file in files)
+            {
+                File.Delete(Path.Combine(start.RepoPath, file));
+            }
 
-        repo.WriteFile(".gitignore", ".env\n*.cfg\nbin/\n");
-        repo.Commit("Second");
-        return backup.RefName;
-    }
+            start.WriteFile(".gitignore", ".env\n*.cfg\nbin/\n");
+            start.Commit("Second");
+            return backup.RefName;
+        });
 
     private static string Read(TempRepo repo, string path) =>
         File.ReadAllText(Path.Combine(repo.RepoPath, path));

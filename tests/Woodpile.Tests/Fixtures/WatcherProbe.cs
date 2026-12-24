@@ -40,15 +40,20 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
         }
     }
 
-    public static TempRepo CreateRepo()
-    {
-        var repo = new TempRepo();
-        // The user's global config can turn on the monitor, which outlives a temp repository.
-        repo.Run("config", "core.fsmonitor", "false");
-        repo.WriteFile("src/a.txt", "one");
-        repo.Commit("Base");
-        return repo;
-    }
+    /// <summary>A repository with one commit. With rules, a second commit adds them as ".gitignore".</summary>
+    public static TempRepo CreateRepo(string? ignoreRules = null) =>
+        SharedStart.Create($"{nameof(WatcherProbe)} {ignoreRules}", repo =>
+        {
+            // The user's global config can turn on the monitor, which outlives a temp repository.
+            repo.Run("config", "core.fsmonitor", "false");
+            repo.WriteFile("src/a.txt", "one");
+            repo.Commit("Base");
+            if (ignoreRules is not null)
+            {
+                repo.WriteFile(".gitignore", ignoreRules);
+                repo.Commit("Add the ignore rules");
+            }
+        });
 
     public static void Write(string tree, string relativePath, string content)
     {

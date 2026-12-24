@@ -216,18 +216,17 @@ public sealed class RepoBrowserTreeTests
         return new Browser(viewModel, host);
     }
 
-    private static TempRepo CreateRepo()
-    {
-        var repo = new TempRepo();
-        repo.WriteFile("src/a.cs", "a\n");
-        repo.WriteFile("src/lib/b.cs", "b\n");
-        repo.WriteFile("docs/readme.md", "r\n");
-        repo.WriteFile("папка/ф файл.txt", "x\n");
-        repo.WriteFile("alpha.txt", "a\n");
-        repo.WriteFile("Zeta.txt", "z\n");
-        repo.Commit("First");
-        return repo;
-    }
+    private static TempRepo CreateRepo() =>
+        SharedStart.Create(nameof(RepoBrowserTreeTests), repo =>
+        {
+            repo.WriteFile("src/a.cs", "a\n");
+            repo.WriteFile("src/lib/b.cs", "b\n");
+            repo.WriteFile("docs/readme.md", "r\n");
+            repo.WriteFile("папка/ф файл.txt", "x\n");
+            repo.WriteFile("alpha.txt", "a\n");
+            repo.WriteFile("Zeta.txt", "z\n");
+            repo.Commit("First");
+        });
 
     private static List<string> Names(RepoBrowserViewModel viewModel) =>
         viewModel.Rows.Snapshot().Select(row => row.Name).ToList();

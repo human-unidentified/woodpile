@@ -12,7 +12,7 @@ public sealed class RewriteBackupStashTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupBehindHeadAsync(repo, operations);
+        var backup = CreateBackupBehindHead(repo);
         repo.WriteFile("file.txt", "local edit\n");
         repo.WriteFile("new.txt", "untracked text\n");
 
@@ -37,7 +37,7 @@ public sealed class RewriteBackupStashTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupBehindHeadAsync(repo, operations);
+        var backup = CreateBackupBehindHead(repo);
         repo.Run("config", "status.showUntrackedFiles", "no");
         repo.WriteFile("new.txt", "untracked text\n");
 
@@ -52,7 +52,7 @@ public sealed class RewriteBackupStashTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupBehindHeadAsync(repo, operations);
+        var backup = CreateBackupBehindHead(repo);
         Assert.False(await operations.HasLocalChangesAsync(repo.RepoPath));
 
         var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: true);
@@ -66,7 +66,7 @@ public sealed class RewriteBackupStashTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupBehindHeadAsync(repo, operations);
+        var backup = CreateBackupBehindHead(repo);
         repo.WriteFile("file.txt", "local edit\n");
 
         var stash = await operations.UndoBackupAsync(repo.RepoPath, backup, stashLocalChanges: false);
@@ -81,7 +81,7 @@ public sealed class RewriteBackupStashTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        await CreateBackupBehindHeadAsync(repo, operations);
+        CreateBackupBehindHead(repo);
         repo.WriteFile("file.txt", "stashed\n");
         await new StashOps(repo.Runner).CreateAsync(repo.RepoPath, "earlier");
         repo.Run("config", "status.showStash", "true");
@@ -94,7 +94,7 @@ public sealed class RewriteBackupStashTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupBehindHeadAsync(repo, operations);
+        var backup = CreateBackupBehindHead(repo);
         repo.WriteFile("file.txt", "stashed\n");
         await new StashOps(repo.Runner).CreateAsync(repo.RepoPath, "earlier");
 
@@ -109,7 +109,7 @@ public sealed class RewriteBackupStashTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupBehindHeadAsync(repo, operations);
+        var backup = CreateBackupBehindHead(repo);
         repo.WriteFile("file.txt", "local edit\n");
         string? reported = null;
 
@@ -127,13 +127,14 @@ public sealed class RewriteBackupStashTests
         Assert.StartsWith("Woodpile: before restoring ", reported);
     }
 
-    private static async Task<string> CreateBackupBehindHeadAsync(TempRepo repo, RewriteOps operations)
-    {
-        repo.WriteFile("file.txt", "one\n");
-        repo.Commit("First");
-        var backup = await operations.CreateBackupAsync(repo.RepoPath);
-        repo.WriteFile("file.txt", "two\n");
-        repo.Commit("Second");
-        return backup.RefName;
-    }
+    private static string CreateBackupBehindHead(TempRepo repo) =>
+        SharedStart.CopyTo(repo, nameof(RewriteBackupStashTests), start =>
+        {
+            start.WriteFile("file.txt", "one\n");
+            start.Commit("First");
+            var backup = new RewriteOps(start.Runner).CreateBackupAsync(start.RepoPath).GetAwaiter().GetResult();
+            start.WriteFile("file.txt", "two\n");
+            start.Commit("Second");
+            return backup.RefName;
+        });
 }

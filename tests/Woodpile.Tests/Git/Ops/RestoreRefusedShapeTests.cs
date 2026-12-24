@@ -27,7 +27,7 @@ public sealed class RestoreRefusedShapeTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        var (backup, kept, named) = await CreateShapeAsync(repo, operations, shape);
+        var (backup, kept, named) = CreateShape(repo, shape);
         repo.WriteFile("new.txt", "untracked\n");
         var before = Snapshot(repo);
 
@@ -55,7 +55,7 @@ public sealed class RestoreRefusedShapeTests
         using var repo = new TempRepo();
         using var outside = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupWithoutLaterAsync(repo, operations, "a/local/x.txt");
+        var backup = CreateBackupWithoutLater(repo, "a/local/x.txt");
         outside.WriteFile("x.txt", "mine\n");
         repo.WriteFile("a/keep.txt", "keep\n");
         var junction = Path.Combine(repo.RepoPath, "a", "local");
@@ -117,9 +117,12 @@ public sealed class RestoreRefusedShapeTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        repo.WriteFile("in/a.txt", "a\n");
-        repo.WriteFile("out/b.txt", "b\n");
-        var backup = await CreateBackupWithoutLaterAsync(repo, operations, "out/local.cfg");
+        var backup = SharedStart.CopyTo(repo, $"{nameof(RestoreRefusedShapeTests)} sparse", start =>
+        {
+            start.WriteFile("in/a.txt", "a\n");
+            start.WriteFile("out/b.txt", "b\n");
+            return BackUpThenRemove(start, "out/local.cfg");
+        });
         repo.Run("sparse-checkout", "set", "in");
         Exclude(repo, "*.cfg");
         repo.WriteFile("out/local.cfg", "mine\n");
@@ -190,7 +193,7 @@ public sealed class RestoreRefusedShapeTests
     {
         using var repo = new TempRepo();
         var operations = new RewriteOps(repo.Runner);
-        var backup = await CreateBackupWithoutLaterAsync(repo, operations, "local.cfg");
+        var backup = CreateBackupWithoutLater(repo, "local.cfg");
         Exclude(repo, "*.cfg");
         repo.WriteFile("local.cfg", "mine\n");
         repo.WriteFile("staged.txt", "staged\n");
@@ -242,16 +245,13 @@ public sealed class RestoreRefusedShapeTests
         }
     }
 
-    private static async Task<(string Backup, string Kept, string Named)> CreateShapeAsync(
-        TempRepo repo,
-        RewriteOps operations,
-        string shape)
+    private static (string Backup, string Kept, string Named) CreateShape(TempRepo repo, string shape)
     {
         switch (shape)
         {
             case "folder-at-file":
             {
-                var backup = await CreateBackupWithoutLaterAsync(repo, operations, "data");
+                var backup = CreateBackupWithoutLater(repo, "data");
                 Exclude(repo, "*.log");
                 repo.WriteFile("data/x.log", "mine\n");
                 return (backup, "data/x.log", "data");
@@ -259,7 +259,7 @@ public sealed class RestoreRefusedShapeTests
 
             case "file-above":
             {
-                var backup = await CreateBackupWithoutLaterAsync(repo, operations, "local/a");
+                var backup = CreateBackupWithoutLater(repo, "local/a");
                 Directory.Delete(Path.Combine(repo.RepoPath, "local"));
                 Exclude(repo, "local");
                 repo.WriteFile("local", "mine\n");
@@ -270,39 +270,35 @@ public sealed class RestoreRefusedShapeTests
             case "tracked-folder-now-file":
             {
                 var tracked = shape == "tracked-file-now-folder" ? "data" : "local/a";
-                repo.WriteFile(tracked, "old\n");
-                repo.Commit("First");
-                var backup = await operations.CreateBackupAsync(repo.RepoPath);
+                var backup = CreateBackupOfOneFile(repo, tracked, "old\n");
                 if (tracked == "data")
                 {
                     File.Delete(Path.Combine(repo.RepoPath, "data"));
                     Exclude(repo, "*.log");
                     repo.WriteFile("data/x.log", "mine\n");
-                    return (backup.RefName, "data/x.log", "data");
+                    return (backup, "data/x.log", "data");
                 }
 
                 Directory.Delete(Path.Combine(repo.RepoPath, "local"), recursive: true);
                 Exclude(repo, "local");
                 repo.WriteFile("local", "mine\n");
-                return (backup.RefName, "local", "local");
+                return (backup, "local", "local");
             }
 
             case "head-only-file-now-folder":
             {
-                repo.WriteFile("file.txt", "one\n");
-                repo.Commit("First");
-                var backup = await operations.CreateBackupAsync(repo.RepoPath);
+                var backup = CreateBackupOfOneFile(repo, "file.txt", "one\n");
                 repo.WriteFile("data", "new\n");
                 repo.Commit("Second");
                 repo.Run("rm", "--quiet", "data");
                 Exclude(repo, "*.log");
                 repo.WriteFile("data/x.log", "mine\n");
-                return (backup.RefName, "data/x.log", "data");
+                return (backup, "data/x.log", "data");
             }
 
             case "untracked-repository-at-file":
             {
-                var backup = await CreateBackupWithoutLaterAsync(repo, operations, "v");
+                var backup = CreateBackupWithoutLater(repo, "v");
                 repo.Run("init", "--quiet", "v");
                 repo.WriteFile("v/a.txt", "mine\n");
                 return (backup, "v/a.txt", "v is a git repository");
@@ -310,7 +306,7 @@ public sealed class RestoreRefusedShapeTests
 
             case "ignored-repository-above":
             {
-                var backup = await CreateBackupWithoutLaterAsync(repo, operations, "v/a.txt");
+                var backup = CreateBackupWithoutLater(repo, "v/a.txt");
                 repo.Run("init", "--quiet", "v");
                 repo.WriteFile("v/a.txt", "mine\n");
                 Exclude(repo, "v/");
@@ -319,32 +315,50 @@ public sealed class RestoreRefusedShapeTests
 
             default:
             {
-                repo.WriteFile("lib/a.txt", "old\n");
-                repo.Commit("First");
-                var backup = await operations.CreateBackupAsync(repo.RepoPath);
+                var backup = CreateBackupOfOneFile(repo, "lib/a.txt", "old\n");
                 repo.Run("rm", "--quiet", "-r", "lib");
                 var head = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
                 repo.Run("init", "--quiet", "lib");
                 repo.WriteFile("lib/a.txt", "mine\n");
                 repo.Run("update-index", "--add", "--cacheinfo", $"160000,{head},lib");
                 repo.Run("commit", "--quiet", "-m", "lib is a submodule");
-                return (backup.RefName, "lib/a.txt", "lib is a git repository");
+                return (backup, "lib/a.txt", "lib is a git repository");
             }
         }
     }
 
     /// <summary>The backup tracks the file. The next commit removes it.</summary>
-    private static async Task<string> CreateBackupWithoutLaterAsync(TempRepo repo, RewriteOps operations, string file)
+    private static string CreateBackupWithoutLater(TempRepo repo, string file)
     {
-        repo.WriteFile(file, "old\n");
-        repo.Commit("First");
-        var backup = await operations.CreateBackupAsync(repo.RepoPath);
-        repo.Run("rm", "--quiet", "--", file);
-        repo.Run("commit", "--quiet", "-m", "Second");
+        var backup = SharedStart.CopyTo(
+            repo, $"{nameof(RestoreRefusedShapeTests)} without {file}", start => BackUpThenRemove(start, file));
         // git removes the empty folder, and some cases need it again.
         Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(repo.RepoPath, file))!);
-        return backup.RefName;
+        return backup;
     }
+
+    private static string BackUpThenRemove(TempRepo repo, string file)
+    {
+        repo.WriteFile(file, "old\n");
+        var backup = CommitAndBackUp(repo, "First");
+        repo.Run("rm", "--quiet", "--", file);
+        repo.Run("commit", "--quiet", "-m", "Second");
+        return backup;
+    }
+
+    private static string CommitAndBackUp(TempRepo repo, string message)
+    {
+        repo.Commit(message);
+        return new RewriteOps(repo.Runner).CreateBackupAsync(repo.RepoPath).GetAwaiter().GetResult().RefName;
+    }
+
+    /// <summary>One commit that tracks the file, and a backup of it.</summary>
+    private static string CreateBackupOfOneFile(TempRepo repo, string file, string content) =>
+        SharedStart.CopyTo(repo, $"{nameof(RestoreRefusedShapeTests)} one {file} {content}", start =>
+        {
+            start.WriteFile(file, content);
+            return CommitAndBackUp(start, "First");
+        });
 
     private static async Task<(string Backup, string[] Files)> CreateManyIgnoredFilesAsync(TempRepo repo, RewriteOps operations)
     {
