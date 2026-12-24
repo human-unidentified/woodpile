@@ -37,7 +37,7 @@ internal sealed class HistoryView(WindowDriver driver)
     public async Task GoToAPlaceAwayFromTheSelectionAsync()
     {
         await PageDownAsync(pages: 3);
-        driver.Click(Rows[5]);
+        WindowDriver.Click(Rows[5]);
         await PageDownAsync(pages: 2);
         Assert.DoesNotContain(driver.Tab.SelectedCommit!.Subject, Rows.Select(Subject));
     }
@@ -46,7 +46,7 @@ internal sealed class HistoryView(WindowDriver driver)
     {
         if (!_list.IsKeyboardFocusWithin)
         {
-            driver.Click(Rows[0]);
+            WindowDriver.Click(Rows[0]);
         }
 
         for (var page = 0; page < pages; page++)

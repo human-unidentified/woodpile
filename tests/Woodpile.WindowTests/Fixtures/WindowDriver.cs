@@ -64,18 +64,27 @@ public sealed class WindowDriver(MainWindow window)
         }
     }
 
-    public Point CenterOf(Control control) =>
-        control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)
-        ?? throw new InvalidOperationException($"{control} is not in the window.");
+    public static Window WindowOf(Control control) =>
+        TopLevel.GetTopLevel(control) as Window ?? throw new InvalidOperationException($"{control} is not in a window.");
 
-    public void Click(Control control)
+    public static Point CenterOf(Control control) =>
+        control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), WindowOf(control))
+        ?? throw new InvalidOperationException($"{control} is not in its window.");
+
+    /// <summary>Clicks in the window of the control. It can be another window than the main window.</summary>
+    public static void Click(Control control, MouseButton button = MouseButton.Left, int times = 1)
     {
+        var target = WindowOf(control);
         var point = CenterOf(control);
-        Window.MouseMove(point);
-        Window.MouseDown(point, MouseButton.Left);
-        Window.MouseUp(point, MouseButton.Left);
+        target.MouseMove(point);
+        for (var click = 0; click < times; click++)
+        {
+            target.MouseDown(point, button);
+            target.MouseUp(point, button);
+        }
+
         // A row under the pointer has a hover state, and that changes how the list reuses it.
-        Window.MouseMove(default);
+        target.MouseMove(default);
     }
 
     public async Task<T> WaitForDialogAsync<T>() where T : Window

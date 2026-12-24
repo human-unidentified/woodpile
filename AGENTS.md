@@ -18,7 +18,7 @@ Test commands:
 |---|---|---|
 | Fast tests, no `git` started | `dotnet test tests/Woodpile.Tests --filter "Category!=Integration"` | about 2-5 s |
 | Tests of one area | `dotnet test tests/Woodpile.Tests --filter "FullyQualifiedName~Woodpile.Tests.Git.Ops.Rewrite"` | 10-20 s |
-| Window tests, no screen needed | `dotnet test tests/Woodpile.WindowTests` | about 10 s |
+| Window tests, no screen needed | `dotnet test tests/Woodpile.WindowTests` | about 25 s |
 | All tests, before you push | `dotnet test Woodpile.sln` | about 65 s |
 
 When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
