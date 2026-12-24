@@ -1,5 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
@@ -102,6 +103,7 @@ public partial class RepoTabViewModel
         try
         {
             var lines = new List<DiffLine>();
+            var sources = new List<SyntaxFileSource?>();
             var totalLines = 0;
             var notShown = 0;
             for (var i = 0; i < changes.Count; i++)
@@ -114,7 +116,8 @@ public partial class RepoTabViewModel
 
                 token.ThrowIfCancellationRequested();
                 var change = changes[i];
-                var fileLines = await BuildWorkingFileDiffLinesAsync(change, token);
+                sources.Add(null);
+                var fileLines = await BuildWorkingFileDiffLinesAsync(change, sources, token);
                 if (token.IsCancellationRequested)
                 {
                     return;
@@ -141,7 +144,7 @@ public partial class RepoTabViewModel
 
             if (!token.IsCancellationRequested)
             {
-                ChangesDiffLines = lines;
+                ChangesDiffLines = _syntax.Attach(SyntaxRepository, lines, sources);
             }
         }
         catch (OperationCanceledException)
@@ -250,7 +253,8 @@ public partial class RepoTabViewModel
             WorkingDiffHunks = hunkItems;
             _workingDiffSelection.Reset(diffFile, flattened.Map);
             SelectedWorkingDiffLinesCount = 0;
-            ChangesDiffLines = flattened.Lines;
+            var source = SyntaxFileSource.FromChange(diffFile, change.IsStaged, RepoPath);
+            ChangesDiffLines = _syntax.Attach(SyntaxRepository, flattened.Lines, [source]);
         }
         catch (OperationCanceledException)
         {
@@ -266,7 +270,11 @@ public partial class RepoTabViewModel
     private static bool IsDiffReadError(Exception exception) =>
         exception is GitException or IOException or UnauthorizedAccessException;
 
-    private async Task<List<DiffLine>> BuildWorkingFileDiffLinesAsync(FileChangeItem change, CancellationToken token)
+    /// <param name="sources">Its last entry gets the colors source of this file.</param>
+    private async Task<List<DiffLine>> BuildWorkingFileDiffLinesAsync(
+        FileChangeItem change,
+        List<SyntaxFileSource?> sources,
+        CancellationToken token)
     {
         var lines = new List<DiffLine>();
         try
@@ -312,6 +320,7 @@ public partial class RepoTabViewModel
                     lines.Add(new DiffLine(DiffLineKind.Added, null, i + 1, textLines[i]));
                 }
 
+                sources[^1] = SyntaxFileSource.Untracked(RepoPath, change.Path);
                 return lines;
             }
 
@@ -393,6 +402,8 @@ public partial class RepoTabViewModel
             {
                 lines.AddRange(hunk.Lines);
             }
+
+            sources[^1] = SyntaxFileSource.FromChange(diffFile, change.IsStaged, RepoPath);
         }
         catch (Exception exception) when (IsDiffReadError(exception))
         {
@@ -451,7 +462,9 @@ public partial class RepoTabViewModel
                 : new DiffLine(DiffLineKind.Context, null, null, lines[i]));
         }
 
-        ChangesDiffLines = diffLines;
+        ChangesDiffLines = lineKind == DiffLineKind.Added
+            ? _syntax.Attach(SyntaxRepository, diffLines, [SyntaxFileSource.Untracked(RepoPath, path)])
+            : diffLines;
     }
 
     public void SetWorkingDiffSelection(IReadOnlyList<int> flatIndexes)

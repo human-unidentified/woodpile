@@ -1,5 +1,7 @@
 using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
 using Woodpile.Git.Search;
 using Woodpile.Platform.Shell;
 using Woodpile.Tests.Fixtures;
@@ -8,9 +10,13 @@ namespace Woodpile.Tests.App.Fakes;
 
 internal static class TestTab
 {
-    public static async Task<RepoTabViewModel> OpenAsync(TempRepo repo, InlineUiDispatcher ui)
+    public static async Task<RepoTabViewModel> OpenAsync(
+        TempRepo repo,
+        InlineUiDispatcher ui,
+        SyntaxService? syntax = null,
+        GitRunner? runner = null)
     {
-        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var session = await RepoSession.OpenAsync(runner ?? repo.Runner, repo.RepoPath);
         // The tests here build no path index, so the cache folder is never written.
         return new RepoTabViewModel(
             session,
@@ -20,6 +26,7 @@ internal static class TestTab
             cacheDirectory: Path.Combine(repo.RepoPath, ".git", "woodpile-cache"),
             new PathIndexBuildCoordinator(),
             new AutoFetchCoordinator(),
-            new SemaphoreSlim(1, 1));
+            new SemaphoreSlim(1, 1),
+            syntax ?? new SyntaxService(ui, SyntaxLoader.Create(_ => { }), _ => { }));
     }
 }

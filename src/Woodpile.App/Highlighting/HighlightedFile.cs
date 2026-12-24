@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Woodpile.App.Highlighting;
 
 /// <summary>Immutable and without colors, so a theme change needs no new parse.</summary>
@@ -17,6 +19,12 @@ public sealed class HighlightedFile
 
     /// <summary>Lines that were parsed. It is less than the file has when a limit stopped the work.</summary>
     public int LineCount => _lineStarts.Length - 1;
+
+    /// <summary>An estimate of the memory that the file holds, for the cache limit.</summary>
+    internal long EstimatedBytes =>
+        ((long)_spans.Length * Unsafe.SizeOf<SyntaxSpan>())
+        + ((long)_lineStarts.Length * sizeof(int))
+        + Scopes.Sum(stack => 40L + (stack.Count * IntPtr.Size));
 
     /// <summary>The scope stack of each scope id, from the outer scope to the inner scope.</summary>
     public IReadOnlyList<IReadOnlyList<string>> Scopes { get; }

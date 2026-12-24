@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.App.Controls;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.App.ViewModels.Flows;
+using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Git.Search;
@@ -26,6 +27,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly FileLog? _fileLog;
     private readonly IPlatformShell _platformShell;
     private readonly IUiDispatcher _ui;
+    private readonly SyntaxService _syntax;
     private readonly string _cacheDirectory;
     private readonly Dictionary<string, SemaphoreSlim> _mutatingGates = new(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -389,6 +391,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _fileLog = fileLog;
         _platformShell = platformShell;
         _ui = ui;
+        _syntax = new SyntaxService(ui, SyntaxLoader.Create(WarnSyntax), WarnSyntax);
         _cacheDirectory = cacheDirectory;
         _commandLogTimer = ui.CreateTimer(TimeSpan.FromMilliseconds(100), FlushPendingCommands);
         if (_fileLog is not null)
@@ -1417,7 +1420,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var graphWidth = repository.HistoryGraphWidth > 0
                 ? Math.Max(60, repository.HistoryGraphWidth)
                 : HistoryGraphColumnWidth;
-            var tab = new RepoTabViewModel(session, _platformShell, _ui, _fileLog, _cacheDirectory, _pathIndexCoordinator, _autoFetchCoordinator, _worktreeStatusSlots)
+            var tab = new RepoTabViewModel(session, _platformShell, _ui, _fileLog, _cacheDirectory, _pathIndexCoordinator, _autoFetchCoordinator, _worktreeStatusSlots, _syntax)
             {
                 SubjectLimit = CommitGuideColumn,
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
@@ -1535,6 +1538,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
         return fallbackPath;
     }
+
+    private void WarnSyntax(string message) => _fileLog?.Warn("syntax", message);
 
     internal GitLocator CreateGitLocator() => new(warn: message => _fileLog?.Warn("app", message));
 
