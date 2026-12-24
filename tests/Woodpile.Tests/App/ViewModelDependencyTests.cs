@@ -22,7 +22,6 @@ public sealed class ViewModelDependencyTests
         "RepoTabViewModel.Search.cs",
         "RepoTabViewModel.Worktrees.cs",
         "RepoTabViewModel.cs",
-        "TabProgress.cs",
         "UiErrors.cs",
     ];
 

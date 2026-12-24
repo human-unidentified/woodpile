@@ -16,10 +16,6 @@
         Title="Woodpile"
         KeyDown="OnWindowKeyDown">
 
-    <Design.DataContext>
-        <vm:MainWindowViewModel />
-    </Design.DataContext>
-
     <Window.Resources>
         <conv:HalfWidthConverter x:Key="HalfWidthConverter" />
         <DataTemplate x:Key="RefBadgeTemplate" x:DataType="vm:RefBadge">
