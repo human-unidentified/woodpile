@@ -35,6 +35,15 @@ public partial class RepoTabViewModel
 
     public bool ShowChangesLists => !ShowChangesPlaceholder;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AmendBlockedReason))]
+    [NotifyPropertyChangedFor(nameof(CanAmendLastCommit))]
+    private bool _hasNoCommits;
+
+    public string? AmendBlockedReason => DisabledActionRules.AmendBlockedReason(HasNoCommits);
+
+    public bool CanAmendLastCommit => AmendBlockedReason is null;
+
     public string CleanPlaceholderSubtitle => HasAhead
         ? Ahead == 1 ? "1 commit to push." : $"{Ahead} commits to push."
         : "The working copy is clean.";
