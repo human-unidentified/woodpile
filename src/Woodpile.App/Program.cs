@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Diagnostics;
 using Avalonia;
+using Woodpile.Git.Running;
 
 namespace Woodpile.App;
 
@@ -15,6 +16,7 @@ sealed class Program
     public static int Main(string[] args)
     {
         StartupWatch = Stopwatch.StartNew();
+        GitRepositoryVariables.RemoveFromThisProcess();
         if (CliMode.TryRun(args, out var cliExitCode))
         {
             return cliExitCode;
