@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.App.Controls;
 using Woodpile.Git.Ops;
@@ -25,6 +24,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly FileLog? _fileLog;
     private readonly IPlatformShell _platformShell;
     private readonly IUiDispatcher _ui;
+    private readonly string _cacheDirectory;
     private readonly Dictionary<string, SemaphoreSlim> _mutatingGates = new(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     private readonly PathIndexBuildCoordinator _pathIndexCoordinator = new();
@@ -34,7 +34,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly List<CommandLogItem> _allCommands = [];
     private readonly object _commandLogGate = new();
     private readonly List<CommandLogEntry> _pendingCommands = [];
-    private readonly DispatcherTimer _commandLogTimer;
+    private readonly IUiTimer _commandLogTimer;
     private int _commandLogFlushQueued;
     private readonly AskPass? _askPass;
     private GitRunner? _gitRunner;
@@ -378,6 +378,7 @@ public partial class MainWindowViewModel : ViewModelBase
         FileLog? fileLog,
         IPlatformShell platformShell,
         IUiDispatcher ui,
+        string cacheDirectory,
         AskPass? askPass = null)
     {
         _askPass = askPass;
@@ -385,8 +386,8 @@ public partial class MainWindowViewModel : ViewModelBase
         _fileLog = fileLog;
         _platformShell = platformShell;
         _ui = ui;
-        _commandLogTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-        _commandLogTimer.OnTick(FlushPendingCommands);
+        _cacheDirectory = cacheDirectory;
+        _commandLogTimer = ui.CreateTimer(TimeSpan.FromMilliseconds(100), FlushPendingCommands);
         if (_fileLog is not null)
         {
             _fileLog.CommandLogged += OnGitCommandLogged;
@@ -447,15 +448,15 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (Interlocked.Exchange(ref _commandLogFlushQueued, 1) == 0)
         {
-            Dispatcher.UIThread.Post(StartCommandLogFlush);
+            _ui.Post(StartCommandLogFlush);
         }
     }
 
     private void StartCommandLogFlush()
     {
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!_ui.CheckAccess())
         {
-            Dispatcher.UIThread.Post(StartCommandLogFlush);
+            _ui.Post(StartCommandLogFlush);
             return;
         }
 
@@ -476,9 +477,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void FlushPendingCommands()
     {
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!_ui.CheckAccess())
         {
-            Dispatcher.UIThread.Post(FlushPendingCommands);
+            _ui.Post(FlushPendingCommands);
             return;
         }
 
@@ -556,9 +557,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void RefreshCommandLog()
     {
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!_ui.CheckAccess())
         {
-            Dispatcher.UIThread.Post(RefreshCommandLog);
+            _ui.Post(RefreshCommandLog);
             return;
         }
 
@@ -1392,7 +1393,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var graphWidth = repository.HistoryGraphWidth > 0
                 ? Math.Max(60, repository.HistoryGraphWidth)
                 : HistoryGraphColumnWidth;
-            var tab = new RepoTabViewModel(session, _platformShell, _ui, _pathIndexCoordinator, _autoFetchCoordinator, _worktreeStatusSlots)
+            var tab = new RepoTabViewModel(session, _platformShell, _ui, _fileLog, _cacheDirectory, _pathIndexCoordinator, _autoFetchCoordinator, _worktreeStatusSlots)
             {
                 SubjectLimit = CommitGuideColumn,
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
@@ -1457,8 +1458,8 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             Tabs.Insert(Math.Min(insertIndex, Tabs.Count), tab);
-            App.FireAndForget(tab.LoadHistoryAsync(), "Load history");
-            App.FireAndForget(RefreshTabInfoSafeAsync(tab), "Refresh tab info");
+            _ui.Observe(tab.LoadHistoryAsync(), "Load history");
+            _ui.Observe(RefreshTabInfoSafeAsync(tab), "Refresh tab info");
             if (!_settingsStore.IsReadOnly)
             {
                 StatusMessage = DefaultStatusMessage;
@@ -1525,7 +1526,7 @@ public partial class MainWindowViewModel : ViewModelBase
         return _gitRunner;
     }
 
-    private static async Task RefreshTabInfoSafeAsync(RepoTabViewModel tab)
+    private async Task RefreshTabInfoSafeAsync(RepoTabViewModel tab)
     {
         try
         {
@@ -1536,7 +1537,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception)
         {
-            (Avalonia.Application.Current as App)?.LogCritical("Refresh tab info", exception);
+            _fileLog?.Error("app", $"Refresh tab info: {exception}");
         }
     }
 
