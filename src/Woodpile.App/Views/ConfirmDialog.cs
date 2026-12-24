@@ -8,8 +8,6 @@ namespace Woodpile.App.Views;
 
 public sealed class ConfirmDialog : DialogBase
 {
-    private const int MaxItems = 5;
-
     public ConfirmDialog(
         string title,
         string question,
@@ -71,18 +69,7 @@ public sealed class ConfirmDialog : DialogBase
         body.Children.Add(header);
         if (items is { Count: > 0 })
         {
-            var lines = new StackPanel { Spacing = UiTokens.Space(2) };
-            foreach (var item in items.Take(MaxItems))
-            {
-                lines.Children.Add(CreateItemText(item));
-            }
-
-            if (items.Count > MaxItems)
-            {
-                lines.Children.Add(CreateItemText($"and {items.Count - MaxItems} more"));
-            }
-
-            body.Children.Add(Box(lines));
+            body.Children.Add(ItemsBox(items));
         }
 
         CheckBox? optionCheck = null;
@@ -228,17 +215,5 @@ public sealed class ConfirmDialog : DialogBase
             Spacing = UiTokens.Space(12),
             Children = { Options(check), warning },
         };
-    }
-
-    private static TextBlock CreateItemText(string text)
-    {
-        var block = new TextBlock
-        {
-            Text = text,
-            TextTrimming = TextTrimming.PrefixCharacterEllipsis,
-            Classes = { "mono", "text" },
-        };
-        ToolTip.SetTip(block, text);
-        return block;
     }
 }
