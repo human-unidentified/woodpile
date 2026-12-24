@@ -14,7 +14,9 @@ public sealed class DeleteWorktreeDialog : DialogBase
         string? branchName,
         bool branchMerged,
         string baseBranch,
-        bool isLocked = false)
+        bool isLocked = false,
+        string? detachedBackup = null,
+        bool folderExists = true)
         : base("Delete worktree", DialogSize.Small)
     {
         SetContext("Path", path, mono: true);
@@ -57,9 +59,11 @@ public sealed class DeleteWorktreeDialog : DialogBase
                 },
                 new TextBlock
                 {
-                    Text = dirty
-                        ? $"This worktree has {FormatChanges(changesCount)}."
-                        : "This worktree has no local changes.",
+                    Text = !folderExists
+                        ? "The folder of this worktree is already gone. Only its entry in git is deleted."
+                        : dirty
+                            ? $"This worktree has {FormatChanges(changesCount)}."
+                            : "This worktree has no local changes.",
                     TextWrapping = TextWrapping.Wrap,
                 },
                 new TextBlock
@@ -68,6 +72,12 @@ public sealed class DeleteWorktreeDialog : DialogBase
                     IsVisible = isLocked,
                     TextWrapping = TextWrapping.Wrap,
                     Classes = { "warn" },
+                },
+                new TextBlock
+                {
+                    Text = $"This worktree is on a detached HEAD, and no branch or tag has its last commits. Woodpile keeps them in Actions > Backups as {detachedBackup}.",
+                    IsVisible = detachedBackup is not null,
+                    TextWrapping = TextWrapping.Wrap,
                 },
                 forceBox,
                 branchBox,
