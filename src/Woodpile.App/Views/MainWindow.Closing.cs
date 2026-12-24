@@ -135,6 +135,12 @@ public sealed partial class MainWindow
             return;
         }
 
+        await ShowUnreadDiscardErrorsAsync(busy);
+        if (generation != _closeGeneration)
+        {
+            return;
+        }
+
         _closeConfirmed = true;
         Close();
     }
@@ -147,6 +153,17 @@ public sealed partial class MainWindow
         foreach (var tab in viewModel.Tabs.Where(tab => !tab.Progress.IsClosing))
         {
             tab.Queued.AcceptAgain();
+        }
+    }
+
+    private async Task ShowUnreadDiscardErrorsAsync(IEnumerable<RepoTabViewModel> tabs)
+    {
+        foreach (var tab in tabs)
+        {
+            if (tab.UnreadDiscardError is { } error)
+            {
+                await new ErrorDialog(tab.Progress.Title, error).ShowDialog(this);
+            }
         }
     }
 
@@ -213,6 +230,7 @@ public sealed partial class MainWindow
             tab.Progress.RequestStop();
             tab.Queued.Drop();
             await tab.WhenIdleAsync();
+            await ShowUnreadDiscardErrorsAsync([tab]);
         }
 
         if (viewModel.Tabs.Contains(tab))

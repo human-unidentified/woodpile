@@ -44,20 +44,19 @@ public sealed class DiscardOps
             ThrowIfIndexIsLocked();
         }
 
-        // Before the restore: it writes over a new file that is where a tracked folder was.
-        MoveToBin(untrackedFiles, cancellationToken);
-        await RemoveFromIndexAsync(intentToAdd ?? [], onOutput, cancellationToken).ConfigureAwait(false);
-        foreach (var folder in untrackedFolders)
+        await ChangeAsync(untrackedFiles, trackedPaths, async steps =>
         {
-            DeleteEmptyDirectories(ToFullPath(folder));
-        }
+            await RemoveFromIndexAsync(intentToAdd ?? [], onOutput).ConfigureAwait(false);
+            foreach (var folder in untrackedFolders)
+            {
+                DeleteEmptyDirectories(ToFullPath(folder));
+            }
 
-        if (trackedPaths.Count > 0)
-        {
+            steps.RestoreStarts();
             await new IndexOps(_session.Runner)
-                .RestoreWorktreeAsync(_session.RepoPath, trackedPaths, onOutput, cancellationToken: cancellationToken)
+                .RestoreWorktreeAsync(_session.RepoPath, trackedPaths, onOutput, CancellationToken.None)
                 .ConfigureAwait(false);
-        }
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -110,19 +109,49 @@ public sealed class DiscardOps
         await ThrowIfRestoreCannotWorkAsync(paths, newFiles, head, index, cancellationToken).ConfigureAwait(false);
         ThrowIfIndexIsLocked();
 
-        MoveToBin(newFiles, cancellationToken);
-        // git restore fails for a path that only the index has when HEAD has a file or a folder in its place.
-        await RemoveFromIndexAsync(
-            paths.Where(path => index.ContainsKey(path) && !head.ContainsKey(path)).ToList(),
-            onOutput,
-            cancellationToken).ConfigureAwait(false);
-        foreach (var file in newFiles)
+        var tracked = paths.Where(head.ContainsKey).ToList();
+        await ChangeAsync(newFiles, tracked, async steps =>
         {
-            DeleteEmptyParents(file);
-        }
+            // git restore fails for a path that only the index has when HEAD has a file or a folder in its place.
+            await RemoveFromIndexAsync(
+                paths.Where(path => index.ContainsKey(path) && !head.ContainsKey(path)).ToList(), onOutput).ConfigureAwait(false);
+            foreach (var file in newFiles)
+            {
+                DeleteEmptyParents(file);
+            }
 
-        await restore.RestoreIndexAndWorktreeAsync(
-            _session.RepoPath, paths.Where(head.ContainsKey).ToList(), onOutput, cancellationToken).ConfigureAwait(false);
+            steps.RestoreStarts();
+            await restore.RestoreIndexAndWorktreeAsync(_session.RepoPath, tracked, onOutput, CancellationToken.None).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Moves the new files to the bin, then runs <paramref name="restore"/>. The bin is first: the restore writes over
+    /// a new file that is where a tracked folder was. A cancel works only before the first change. After it, a stop
+    /// would leave the new files in the bin and the edits on disk.
+    /// </summary>
+    private async Task ChangeAsync(
+        IReadOnlyList<string> newFiles,
+        IReadOnlyList<string> tracked,
+        Func<DiscardSteps, Task> restore,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var steps = new DiscardSteps(newFiles, tracked.Count);
+        try
+        {
+            foreach (var file in newFiles)
+            {
+                _shell.DeleteToRecycleBin(ToFullPath(file));
+                steps.FileIsInBin();
+            }
+
+            await restore(steps).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            throw steps.Failed(exception);
+        }
     }
 
     /// <summary>
@@ -185,16 +214,7 @@ public sealed class DiscardOps
         }
     }
 
-    private void MoveToBin(IReadOnlyList<string> files, CancellationToken cancellationToken)
-    {
-        foreach (var file in files)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            _shell.DeleteToRecycleBin(ToFullPath(file));
-        }
-    }
-
-    private async Task RemoveFromIndexAsync(IReadOnlyList<string> paths, Action<string>? onOutput, CancellationToken cancellationToken)
+    private async Task RemoveFromIndexAsync(IReadOnlyList<string> paths, Action<string>? onOutput)
     {
         if (paths.Count == 0)
         {
@@ -206,7 +226,7 @@ public sealed class DiscardOps
             _session.RepoPath,
             ["update-index", "--force-remove", "-z", "--stdin"],
             new GitOptions { StandardInput = string.Concat(paths.Select(path => path + "\0")) },
-            cancellationToken: cancellationToken,
+            cancellationToken: CancellationToken.None,
             onOutput: onOutput).ConfigureAwait(false);
     }
 

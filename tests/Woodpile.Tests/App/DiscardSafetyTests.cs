@@ -127,7 +127,7 @@ public sealed class DiscardSafetyTests
         repo.WriteFile("a.txt", "changed");
         repo.WriteFile("new.txt", "new work");
 
-        await Assert.ThrowsAsync<IOException>(() => DiscardAsync(repo, new Bin { Fails = true }, _ => true));
+        await Assert.ThrowsAsync<DiscardException>(() => DiscardAsync(repo, new Bin { Fails = true }, _ => true));
 
         Assert.Equal("changed", Read(repo, "a.txt"));
     }
@@ -306,7 +306,7 @@ public sealed class DiscardSafetyTests
         repo.Run("add", "added.txt");
         var before = Status(repo);
 
-        await Assert.ThrowsAsync<IOException>(() => DiscardAllAsync(repo, new Bin { Fails = true }));
+        await Assert.ThrowsAsync<DiscardException>(() => DiscardAllAsync(repo, new Bin { Fails = true }));
 
         Assert.Equal("changed", Read(repo, "changed.txt"));
         Assert.Equal(before, Status(repo));

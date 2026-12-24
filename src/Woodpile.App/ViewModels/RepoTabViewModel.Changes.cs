@@ -441,11 +441,9 @@ public partial class RepoTabViewModel
         IReadOnlyDictionary<string, FileStamp?> shown,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default) =>
-        ExecuteIndexOperationAsync(
-            token => Task.Run(
-                () => new DiscardOps(Session, _platformShell).DiscardAsync(
-                    selection.Tracked, selection.UntrackedFiles, selection.UntrackedFolders, selection.IntentToAdd, shown, onOutput, cancellationToken: token),
-                token),
+        ExecuteDiscardAsync(
+            token => new DiscardOps(Session, _platformShell).DiscardAsync(
+                selection.Tracked, selection.UntrackedFiles, selection.UntrackedFolders, selection.IntentToAdd, shown, onOutput, cancellationToken: token),
             cancellationToken);
 
     private string ToFullPath(string relativePath) =>
@@ -474,8 +472,8 @@ public partial class RepoTabViewModel
         IReadOnlyDictionary<string, FileStamp?> shown,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default) =>
-        ExecuteIndexOperationAsync(
-            token => Task.Run(() => new DiscardOps(Session, _platformShell).DiscardAllAsync(paths, newFiles, shown, onOutput, token), token),
+        ExecuteDiscardAsync(
+            token => new DiscardOps(Session, _platformShell).DiscardAllAsync(paths, newFiles, shown, onOutput, token),
             cancellationToken);
 
     /// <summary>The diff on the screen now. Take it before a question to the user, and pass it to the operation.</summary>

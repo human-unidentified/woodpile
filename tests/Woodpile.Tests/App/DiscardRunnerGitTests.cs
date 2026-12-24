@@ -1,0 +1,69 @@
+using Woodpile.App.ViewModels;
+using Woodpile.Git.Ops;
+using Woodpile.Platform.Storage;
+using Woodpile.Tests.App.Fakes;
+using Woodpile.Tests.Fixtures;
+
+namespace Woodpile.Tests.App;
+
+// What the user reads after a discard. No test here moves a new file: the tab has the real shell.
+[Trait("Category", "Integration")]
+public sealed class DiscardRunnerGitTests : IAsyncLifetime
+{
+    private readonly TempRepo _repo = new();
+    private readonly string _folder = Directory.CreateTempSubdirectory("woodpile-discard-runner-").FullName;
+    private readonly InlineUiDispatcher _ui = new();
+    private readonly FakeDialogs _dialogs = new();
+    private RepoTabViewModel _tab = null!;
+    private OperationRunner _runner = null!;
+
+    public async Task InitializeAsync()
+    {
+        _repo.WriteFile("a.txt", "original");
+        _repo.WriteFile("b.txt", "original");
+        _repo.Commit("Add files");
+        _repo.WriteFile("a.txt", "edited");
+        _repo.WriteFile("b.txt", "edited");
+        var main = TestMainViewModel.Create(new SettingsStore(Path.Combine(_folder, "settings.json")), _ui, _dialogs);
+        _runner = new OperationRunner(main, _dialogs, (_, _) => { });
+        _tab = await TestTab.OpenAsync(_repo, _ui);
+        // Only the test refreshes.
+        _tab.SetRefreshMode(RefreshMode.Paused);
+        main.Tabs.Add(_tab);
+    }
+
+    public Task DisposeAsync()
+    {
+        _tab.Dispose();
+        _repo.Dispose();
+        TestDirectory.Delete(_folder);
+        return Task.CompletedTask;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DiscardAll_StoppedBeforeTheFirstChange_SaysThatNothingWasDiscarded(bool inTheQueue)
+    {
+        var gate = new TaskCompletionSource();
+        var other = inTheQueue ? _tab.Session.RunMutatingAsync(_ => gate.Task) : Task.CompletedTask;
+
+        var error = await _runner.RunAsync(_tab, "Discard all", (output, token) =>
+        {
+            var discard = inTheQueue ? DiscardAllAsync(output, token) : null;
+            _tab.Progress.RequestStop();
+            return discard ?? DiscardAllAsync(output, token);
+        });
+        gate.SetResult();
+        await other;
+
+        Assert.Equal("Stopped. Nothing was discarded.", error);
+        Assert.Equal("Discard all cancelled", _tab.Progress.Title);
+        Assert.Equal("edited", Read("a.txt"));
+    }
+
+    private Task<string?> DiscardAllAsync(Action<string> output, CancellationToken token) =>
+        _tab.DiscardAllChangesAsync(["a.txt", "b.txt"], [], new Dictionary<string, FileStamp?>(), output, token);
+
+    private string Read(string path) => File.ReadAllText(Path.Combine(_repo.RepoPath, path));
+}
