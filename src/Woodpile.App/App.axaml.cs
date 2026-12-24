@@ -229,6 +229,8 @@ public sealed partial class App : Application
         RequestedThemeVariant = variant;
     }
 
+    public void SetRowHighlight(bool isOn) => RowHighlight.Apply(Resources, isOn);
+
     public void SetAccentOverride(string? accent)
     {
         var value = accent?.Trim() ?? string.Empty;

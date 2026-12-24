@@ -37,11 +37,12 @@ public sealed partial class MainWindow
         }
     }
 
-    private static void ApplyAccent(string accent)
+    private static void ApplyColors(MainWindowViewModel viewModel)
     {
         if (Application.Current is App app)
         {
-            app.SetAccentOverride(accent);
+            app.SetAccentOverride(viewModel.Accent);
+            app.SetRowHighlight(viewModel.HighlightRows);
         }
     }
 
@@ -166,7 +167,7 @@ public sealed partial class MainWindow
     private void ApplyLiveSettings(MainWindowViewModel viewModel)
     {
         ApplyTheme(viewModel.Theme);
-        ApplyAccent(viewModel.Accent);
+        ApplyColors(viewModel);
         ApplyFontSettings(viewModel);
         if (!string.Equals(_currentLayout, viewModel.Layout, StringComparison.Ordinal))
         {

@@ -240,6 +240,8 @@ public sealed class Settings
         public bool BranchesAsTree { get; set; } = true;
 
         public bool FilesAsTree { get; set; } = true;
+
+        public bool HighlightRows { get; set; } = true;
     }
 
     public sealed class FetchSettings

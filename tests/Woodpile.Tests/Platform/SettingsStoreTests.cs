@@ -72,10 +72,10 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
-    public void SaveAndLoad_RoundTripsTreeViewSettingsAndSidebarFolders()
+    public void SaveAndLoad_RoundTripsListSettingsAndSidebarFolders()
     {
         var store = new SettingsStore(_settingsPath);
-        var settings = new Settings { Ui = new() { BranchesAsTree = false, FilesAsTree = false } };
+        var settings = new Settings { Ui = new() { BranchesAsTree = false, FilesAsTree = false, HighlightRows = false } };
         settings.Repositories["main"] = new Settings.RepositorySettings
         {
             SidebarFolders = new()
@@ -90,6 +90,7 @@ public sealed class SettingsStoreTests : IDisposable
 
         Assert.False(loaded.Ui.BranchesAsTree);
         Assert.False(loaded.Ui.FilesAsTree);
+        Assert.False(loaded.Ui.HighlightRows);
         var folders = loaded.Repositories["main"].SidebarFolders;
         Assert.Equal(["tags/release", "remotes/origin/feature"], folders.Expanded);
         Assert.Equal(["heads/задача"], folders.Collapsed);

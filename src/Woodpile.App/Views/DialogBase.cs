@@ -32,6 +32,7 @@ public abstract class DialogBase : Window
     protected DialogBase(string title, DialogSizing sizing, string? context = null)
     {
         Title = title;
+        Classes.Add("dialog");
         ApplySizing(sizing);
 
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
