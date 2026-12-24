@@ -46,6 +46,20 @@ public sealed class TreeRowsSource<T> : IList, INotifyCollectionChanged
         return end - index - 1;
     }
 
+    /// <summary>The nearest row above with a smaller depth: the folder of the row.</summary>
+    public T? ParentOf(T row)
+    {
+        for (var i = IndexOf(row) - 1; i >= 0; i--)
+        {
+            if (_rows[i].Depth < row.Depth)
+            {
+                return _rows[i];
+            }
+        }
+
+        return null;
+    }
+
     public void InsertRange(int index, IReadOnlyList<T> rows)
     {
         if (rows.Count == 0)
@@ -82,6 +96,13 @@ public sealed class TreeRowsSource<T> : IList, INotifyCollectionChanged
         _rows.Clear();
         _rows.AddRange(rows);
         CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+    }
+
+    /// <summary>Drops the rows without an event. The window is gone and nothing listens.</summary>
+    public void Release()
+    {
+        _rows.Clear();
+        CollectionChanged = null;
     }
 
     public IEnumerator GetEnumerator() => _rows.GetEnumerator();

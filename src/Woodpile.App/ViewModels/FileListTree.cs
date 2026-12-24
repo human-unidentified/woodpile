@@ -143,19 +143,6 @@ public class FileListTree<T>
         return Rows.Cast<ITreeRow>().Where(kept.Contains).ToList();
     }
 
-    public ITreeRow? ParentOf(ITreeRow row)
-    {
-        for (var i = Rows.IndexOf(row) - 1; i >= 0; i--)
-        {
-            if (Rows.RowAt(i).Depth < row.Depth)
-            {
-                return Rows.RowAt(i);
-            }
-        }
-
-        return null;
-    }
-
     private (int Start, int End) Subtree(FileFolderRow folder)
     {
         var start = _all.IndexOf(folder);

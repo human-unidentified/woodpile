@@ -108,6 +108,30 @@ public sealed class TreeRowsSourceTests
     }
 
     [Fact]
+    public void ParentOf_IsTheNearestRowAboveWithASmallerDepth()
+    {
+        ITreeRow[] rows = [Folder("a", 0), Folder("a/b", 1), new Leaf("a/b/c", 2), new Leaf("a/d", 1), new Leaf("e", 0)];
+        var (source, _) = Create(rows);
+
+        Assert.Same(rows[1], source.ParentOf(rows[2]));
+        Assert.Same(rows[0], source.ParentOf(rows[3]));
+        Assert.Null(source.ParentOf(rows[4]));
+        Assert.Null(source.ParentOf(new Leaf("not in the list", 1)));
+    }
+
+    [Fact]
+    public void Release_DropsRowsAndListeners()
+    {
+        var (source, events) = Create(new Leaf("a", 0));
+
+        source.Release();
+        source.InsertRange(0, [new Leaf("b", 0), new Leaf("c", 0)]);
+
+        Assert.Empty(events);
+        Assert.Equal(2, source.Count);
+    }
+
+    [Fact]
     public void IndexOfKey_FindsFoldersAndLeavesByTheirOwnKeys()
     {
         var (source, _) = Create(new Leaf("heads/x", 0), Folder("heads/x", 0));

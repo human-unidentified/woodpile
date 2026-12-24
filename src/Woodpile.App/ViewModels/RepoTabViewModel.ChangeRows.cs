@@ -60,8 +60,6 @@ public partial class RepoTabViewModel
     public (bool AllExpanded, bool AllCollapsed) ChangeFolderExpansion(FileFolderRow folder) =>
         _changeTrees.Tree(folder.IsStaged == true).Expansion(folder);
 
-    public ITreeRow? ChangeRowParent(ITreeRow row, bool isStaged) => _changeTrees.Tree(isStaged).ParentOf(row);
-
     private void UpdateChangeRows(string? primaryPath)
     {
         var staged = StagedChanges;

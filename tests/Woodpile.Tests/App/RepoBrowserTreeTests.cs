@@ -18,7 +18,7 @@ public sealed class RepoBrowserTreeTests
         await using var browser = await OpenAsync(repo);
 
         Assert.Equal(["docs", "src", "папка", "alpha.txt", "Zeta.txt"], Names(browser.ViewModel));
-        Assert.All(browser.ViewModel.Rows.Snapshot(), row => Assert.Equal(0, row.Depth));
+        Assert.All(browser.ViewModel.Rows.Cast<RepoTreeRow>(), row => Assert.Equal(0, row.Depth));
     }
 
     [Fact]
@@ -229,10 +229,10 @@ public sealed class RepoBrowserTreeTests
         });
 
     private static List<string> Names(RepoBrowserViewModel viewModel) =>
-        viewModel.Rows.Snapshot().Select(row => row.Name).ToList();
+        viewModel.Rows.Cast<RepoTreeRow>().Select(row => row.Name).ToList();
 
     private static RepoTreeRow Find(RepoBrowserViewModel viewModel, string name) =>
-        viewModel.Rows.Snapshot().Single(row => row.Name == name);
+        viewModel.Rows.Cast<RepoTreeRow>().Single(row => row.Name == name);
 
     private static List<NotifyCollectionChangedEventArgs> Track(RepoBrowserViewModel viewModel)
     {

@@ -161,10 +161,8 @@ internal sealed class TreeListView
     private static string Line(object? row)
     {
         var sign = IsExpanded(row!) switch { true => "v ", false => "> ", null => "" };
-        return new string(' ', 2 * DepthOf(row!)) + sign + NameOf(row!);
+        return new string(' ', 2 * ((ITreeRow)row!).Depth) + sign + NameOf(row);
     }
-
-    private static int DepthOf(object row) => row is RepoTreeRow file ? file.Depth : ((ITreeRow)row).Depth;
 
     private static string NameOf(object row) => row switch
     {
