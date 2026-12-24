@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Rows are no longer highlighted under the pointer by default. You can turn the highlight on in `Settings > Appearance`. A choice that you saved before stays.
+
 ### Fixed
 - At start, Woodpile drops a repository folder that it finds deleted, so the status bar shows no error for it. A folder that it cannot read, or on a drive or share that is not connected, usually stays. An empty mount folder on Linux, or another disk under the same drive letter, still looks deleted.
 

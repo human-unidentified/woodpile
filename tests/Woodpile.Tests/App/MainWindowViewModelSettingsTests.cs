@@ -57,6 +57,17 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         Assert.True(differences.Count == 0, "A load and a save changed: " + string.Join(", ", differences));
     }
 
+    [Fact]
+    public void RowHighlight_WithoutASettingsFile_IsOffInTheViewModelAndTheDialog()
+    {
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(Path.Combine(_folder, "settings.json")), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"));
+
+        Assert.False(viewModel.HighlightRows);
+        viewModel.LoadPreferences();
+        Assert.False(viewModel.CreateSettingsDialogResult(null).HighlightRows);
+    }
+
     // The view model saves into the object that it loaded, so a value that SaveSettings skips would stay in it.
     // The new object keeps only what the view model does not write here.
     private static void ForgetLoadedValues(MainWindowViewModel viewModel)
