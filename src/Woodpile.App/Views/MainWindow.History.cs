@@ -364,32 +364,6 @@ public sealed partial class MainWindow
         }, "History scope");
     }
 
-    private void OnDiffModeInlineClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is ToggleButton toggle)
-        {
-            toggle.IsChecked = true;
-        }
-
-        if (DataContext is MainWindowViewModel viewModel)
-        {
-            viewModel.SetDiffMode(DiffViewMode.Inline);
-        }
-    }
-
-    private void OnDiffModeSideBySideClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is ToggleButton toggle)
-        {
-            toggle.IsChecked = true;
-        }
-
-        if (DataContext is MainWindowViewModel viewModel)
-        {
-            viewModel.SetDiffMode(DiffViewMode.SideBySide);
-        }
-    }
-
     private void OnCloseFileHistoryClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)

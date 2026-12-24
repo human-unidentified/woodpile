@@ -1,0 +1,59 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
+using Woodpile.App.Controls;
+using Woodpile.App.ViewModels;
+using Woodpile.Git.Model;
+
+namespace Woodpile.App.Views;
+
+/// <summary>A diff with its title and the Inline / Side by side switch.</summary>
+public sealed partial class DiffPane : Grid
+{
+    public static readonly StyledProperty<string?> TitleProperty =
+        AvaloniaProperty.Register<DiffPane, string?>(nameof(Title));
+
+    public static readonly StyledProperty<IReadOnlyList<DiffLine>?> LinesProperty =
+        AvaloniaProperty.Register<DiffPane, IReadOnlyList<DiffLine>?>(nameof(Lines));
+
+    public DiffPane() => InitializeComponent();
+
+    public string? Title
+    {
+        get => GetValue(TitleProperty);
+        set => SetValue(TitleProperty, value);
+    }
+
+    public IReadOnlyList<DiffLine>? Lines
+    {
+        get => GetValue(LinesProperty);
+        set => SetValue(LinesProperty, value);
+    }
+
+    private void OnDiffModeInlineClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton toggle)
+        {
+            toggle.IsChecked = true;
+        }
+
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.SetDiffMode(DiffViewMode.Inline);
+        }
+    }
+
+    private void OnDiffModeSideBySideClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton toggle)
+        {
+            toggle.IsChecked = true;
+        }
+
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.SetDiffMode(DiffViewMode.SideBySide);
+        }
+    }
+}
