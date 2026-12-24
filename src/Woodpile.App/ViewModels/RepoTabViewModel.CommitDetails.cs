@@ -79,7 +79,7 @@ public partial class RepoTabViewModel
             return;
         }
 
-        App.FireAndForget(LoadCommitDetailsAsync(value), "Load commit details");
+        _ui.Observe(LoadCommitDetailsAsync(value), "Load commit details");
     }
 
     /// <summary>True while a history reload selects a commit. The list does not scroll to it.</summary>
@@ -197,7 +197,7 @@ public partial class RepoTabViewModel
         if (_staleDetailsCancellation is null && (IsCommitFilesStale || _isDiffStale))
         {
             _staleDetailsCancellation = new CancellationTokenSource();
-            App.FireAndForget(ClearStaleContentAsync(_staleDetailsCancellation.Token), "Clear old commit details");
+            _ui.Observe(ClearStaleContentAsync(_staleDetailsCancellation.Token), "Clear old commit details");
         }
     }
 

@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Graph;
 using Woodpile.Git.Model;
@@ -192,7 +191,7 @@ public partial class RepoTabViewModel
                 }
             }
 
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (!token.IsCancellationRequested)
                 {
@@ -229,7 +228,7 @@ public partial class RepoTabViewModel
 
             if (!showAllBranches && head?.Sha is null)
             {
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                await _ui.InvokeAsync(() =>
                 {
                     if (token.IsCancellationRequested)
                     {
@@ -276,7 +275,7 @@ public partial class RepoTabViewModel
                     batchCommits = new List<Commit>(BatchSize);
                     batchRows = new List<GraphRow>(BatchSize);
                     batchMaxLane = -1;
-                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    await _ui.InvokeAsync(() =>
                     {
                         if (token.IsCancellationRequested)
                         {
@@ -293,7 +292,7 @@ public partial class RepoTabViewModel
                 var commitsToAdd = batchCommits;
                 var rowsToAdd = batchRows;
                 var maxLaneToAdd = batchMaxLane;
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                await _ui.InvokeAsync(() =>
                 {
                     if (token.IsCancellationRequested)
                     {
@@ -306,7 +305,7 @@ public partial class RepoTabViewModel
 
             if (!token.IsCancellationRequested)
             {
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                await _ui.InvokeAsync(() =>
                 {
                     if (token.IsCancellationRequested)
                     {
@@ -368,7 +367,7 @@ public partial class RepoTabViewModel
 
                 if (!token.IsCancellationRequested)
                 {
-                    Dispatcher.UIThread.Post(StartPathIndexBuild);
+                    _ui.Post(StartPathIndexBuild);
                 }
             }
         }
@@ -377,7 +376,7 @@ public partial class RepoTabViewModel
         }
         catch (GitException exception)
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (!token.IsCancellationRequested)
                 {
@@ -389,7 +388,7 @@ public partial class RepoTabViewModel
         }
         catch (Exception exception)
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (!token.IsCancellationRequested)
                 {
@@ -424,7 +423,7 @@ public partial class RepoTabViewModel
             var worktreeAgents = await ReadWorktreeAgentMapAsync(worktrees, token).ConfigureAwait(false);
             var unpushed = await unpushedTask.ConfigureAwait(false);
             var labelsBySha = BuildRefLabels(refs, head: null, worktrees, RepoPath, worktreeAgents);
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (token.IsCancellationRequested)
                 {

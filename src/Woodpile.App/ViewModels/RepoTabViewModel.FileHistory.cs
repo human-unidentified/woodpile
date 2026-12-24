@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
@@ -73,7 +72,7 @@ public partial class RepoTabViewModel
                     item.OldPath));
             }
 
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (token.IsCancellationRequested || !IsFileHistoryView || !string.Equals(_fileHistoryPath, path, StringComparison.Ordinal))
                 {
@@ -93,7 +92,7 @@ public partial class RepoTabViewModel
         }
         catch (GitException exception)
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (!token.IsCancellationRequested)
                 {
@@ -178,7 +177,7 @@ public partial class RepoTabViewModel
                 }
             }
 
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (token.IsCancellationRequested)
                 {
@@ -203,7 +202,7 @@ public partial class RepoTabViewModel
         }
         catch (GitException exception)
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (!token.IsCancellationRequested)
                 {

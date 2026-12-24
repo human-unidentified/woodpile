@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
@@ -18,9 +17,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private const int MultiFileMaxFiles = 50;
     private const int MultiFileMaxLines = 20000;
 
-    private readonly DispatcherTimer _activityTimer;
-    private readonly DispatcherTimer _autoFetchTimer;
-    private readonly DispatcherTimer _sidebarFilterTimer;
+    private readonly IUiTimer _activityTimer;
+    private readonly IUiTimer _autoFetchTimer;
+    private readonly IUiTimer _sidebarFilterTimer;
     private int _autoFetchMinutes;
     private CancellationTokenSource? _historyCancellation;
     private CancellationTokenSource? _detailsCancellation;
@@ -122,22 +121,18 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
 
         _watcher = new RepoWatcher(session.RepoPath, session.GitDir, session.CommonDir, session.Runner);
         _watcher.Changed += OnRepositoryChanged;
-        _activityTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-        _activityTimer.OnTick(UpdateAllWorktreeActivityDisplay);
+        _activityTimer = ui.CreateTimer(TimeSpan.FromSeconds(30), UpdateAllWorktreeActivityDisplay);
         _activityTimer.Start();
-        _autoFetchTimer = new DispatcherTimer();
-        _autoFetchTimer.OnTick(() => App.FireAndForget(AutoFetchAsync(), "Auto fetch"));
-        _draftTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        _draftTimer.OnTick(() =>
+        _autoFetchTimer = ui.CreateTimer(TimeSpan.Zero, () => _ui.Observe(AutoFetchAsync(), "Auto fetch"));
+        _draftTimer = ui.CreateTimer(TimeSpan.FromSeconds(2), () =>
         {
-            _draftTimer.Stop();
+            _draftTimer!.Stop();
             RaiseCommitDraft();
         });
-        _sidebarFilterTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
-        _sidebarFilterTimer.OnTick(() =>
+        _sidebarFilterTimer = ui.CreateTimer(TimeSpan.FromMilliseconds(150), () =>
         {
-            _sidebarFilterTimer.Stop();
-            App.FireAndForget(RebuildSidebarAsync(), "Filter sidebar");
+            _sidebarFilterTimer!.Stop();
+            _ui.Observe(RebuildSidebarAsync(), "Filter sidebar");
         });
     }
 
@@ -187,7 +182,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         }
     }
 
-    private void StartQueuedRefreshes() => Dispatcher.UIThread.Post(async () => await RunQueuedRefreshesAsync());
+    private void StartQueuedRefreshes() => _ui.Post(async () => await RunQueuedRefreshesAsync());
 
     private async Task RunQueuedRefreshesAsync()
     {
@@ -216,7 +211,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
 
                 if (_refreshQueue.Hold() is { } hold)
                 {
-                    App.FireAndForget(EndHoldAsync(hold, watch), "Refresh pause");
+                    _ui.Observe(EndHoldAsync(hold, watch), "Refresh pause");
                 }
             }
         }
@@ -408,7 +403,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         try
         {
             await Session.RunMutatingAsync(
-                token => Dispatcher.UIThread.InvokeAsync(async () =>
+                token => _ui.InvokeAsync(async () =>
                 {
                     started = true;
                     _runningCommands++;
@@ -437,7 +432,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
             {
                 _historyCheckDeferred = false;
                 // The caller continues first, and it can start the load itself.
-                Dispatcher.UIThread.Post(ReloadHistoryIfOutdated, DispatcherPriority.Background);
+                _ui.PostInBackground(ReloadHistoryIfOutdated);
             }
         }
     }

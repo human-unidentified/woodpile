@@ -258,7 +258,7 @@ public partial class RepoTabViewModel
 
         if (rebuild)
         {
-            App.FireAndForget(RebuildSidebarAsync(), "Filter sidebar");
+            _ui.Observe(RebuildSidebarAsync(), "Filter sidebar");
         }
     }
 
@@ -317,7 +317,7 @@ public partial class RepoTabViewModel
 
         if (rebuild)
         {
-            App.FireAndForget(RebuildSidebarAsync(), "Filter sidebar");
+            _ui.Observe(RebuildSidebarAsync(), "Filter sidebar");
         }
     }
 
@@ -355,7 +355,7 @@ public partial class RepoTabViewModel
     {
         if (_refsLoaded)
         {
-            App.FireAndForget(RebuildSidebarAsync(), "Filter sidebar");
+            _ui.Observe(RebuildSidebarAsync(), "Filter sidebar");
         }
     }
 

@@ -104,11 +104,11 @@ public partial class RepoTabViewModel
             _workingChange = primary;
             if (reloadWorkingDiff)
             {
-                App.FireAndForget(LoadWorkingDiffAsync(primary), "Load working diff");
+                _ui.Observe(LoadWorkingDiffAsync(primary), "Load working diff");
             }
             else if (_workingDiffFile is not null)
             {
-                App.FireAndForget(RefreshWorkingDiffAfterStatusAsync(primary), "Refresh working diff");
+                _ui.Observe(RefreshWorkingDiffAfterStatusAsync(primary), "Refresh working diff");
             }
         }
     }

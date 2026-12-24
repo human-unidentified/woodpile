@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 
@@ -181,7 +180,7 @@ public partial class RepoTabViewModel
             await new MergeOps(Session.Runner).ContinueAsync(RepoPath, _repoState, onOutput, message, token);
             if (!string.IsNullOrWhiteSpace(message))
             {
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                await _ui.InvokeAsync(() =>
                 {
                     CommitMessage = string.Empty;
                     _autoFilledMessage = null;
