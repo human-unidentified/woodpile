@@ -13,8 +13,6 @@ public sealed class FileLog : ICommandLog
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(1));
 
-    private static readonly TimeSpan WriteWait = TimeSpan.FromMilliseconds(100);
-
     // On Unix, .NET locks a file that is open for writing only with FileShare.None. Other programs can still read it.
     private static readonly FileShare WriteShare = OperatingSystem.IsWindows() ? FileShare.Read : FileShare.None;
 
@@ -50,6 +48,8 @@ public sealed class FileLog : ICommandLog
     }
 
     public event Action<CommandLogEntry>? CommandLogged;
+
+    internal TimeSpan WriteWait { get; init; } = TimeSpan.FromMilliseconds(100);
 
     public string LogsDirectory => _logsDirectory;
 

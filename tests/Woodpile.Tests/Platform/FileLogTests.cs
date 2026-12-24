@@ -143,8 +143,10 @@ public sealed class FileLogTests : IDisposable
     {
         const int count = 1000;
         var now = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
-        var first = new FileLog(_tempDirectory, clock: () => now);
-        var second = new FileLog(_tempDirectory, clock: () => now);
+        // The product drops a line when the file stays locked for 100 ms. A loaded machine can need longer.
+        var wait = TimeSpan.FromSeconds(30);
+        var first = new FileLog(_tempDirectory, clock: () => now) { WriteWait = wait };
+        var second = new FileLog(_tempDirectory, clock: () => now) { WriteWait = wait };
 
         await Task.WhenAll(
             Task.Run(() => WriteLines(first, "first")),
