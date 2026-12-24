@@ -36,6 +36,7 @@
 - A command that still waits for another git command, for example `Stage`, does not run after you close its tab or the window. The question before the close says so. A command that already runs goes on to its end.
 - The question that moves only new files, or a nested repository, to the Recycle Bin has `Cancel` as the default button. `Enter` no longer deletes the files.
 - The question before a recent commit message replaces your text has `Cancel` as the default button. `Enter` no longer replaces the text.
+- `Use ours` and `Use theirs` change a file only when it is still in conflict in the operation that the window showed. Before, they could delete a file when you aborted the merge in a terminal while the question was open.
 
 ## [0.2.1] - 2026-12-24
 

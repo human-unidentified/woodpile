@@ -272,6 +272,7 @@ public sealed class MergeOps
         }
     }
 
+    /// <exception cref="InvalidOperationException">The path is not in conflict.</exception>
     public async Task<ConflictSides> ReadConflictSidesAsync(string repoPath, string path, CancellationToken cancellationToken = default)
     {
         var result = await _runner.RunAsync(
@@ -279,6 +280,11 @@ public sealed class MergeOps
             ["ls-files", "--unmerged", "-z", "--", path],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        if (result.StandardOutput.Length == 0)
+        {
+            throw new InvalidOperationException($"\"{path}\" is not in conflict any more, so nothing was done.");
+        }
 
         var hasOurs = false;
         var hasTheirs = false;
