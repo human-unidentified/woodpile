@@ -1,6 +1,7 @@
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
@@ -87,7 +88,7 @@ public sealed partial class MainWindow
                 if (e.Key == Key.A && hasShift && !hasAlt)
                 {
                     e.Handled = true;
-                    if (viewModel.ActiveTab is { } blameTab)
+                    if (viewModel.ActiveTab is { } blameTab && !IsKeyInOutdatedDiff(blameTab))
                     {
                         await OpenBlameForSelectionAsync(blameTab);
                     }
@@ -105,7 +106,7 @@ public sealed partial class MainWindow
                 if (e.Key == Key.D && !hasShift && !hasAlt)
                 {
                     e.Handled = true;
-                    if (viewModel.ActiveTab is { } diffTab)
+                    if (viewModel.ActiveTab is { } diffTab && !IsKeyInOutdatedDiff(diffTab))
                     {
                         await OpenExternalDiffForSelectionAsync(diffTab);
                     }
@@ -236,6 +237,10 @@ public sealed partial class MainWindow
             }
         }, "Keyboard shortcut");
     }
+
+    // A key in a diff pane means the file that it shows. The selection can be another file by now.
+    private bool IsKeyInOutdatedDiff(RepoTabViewModel tab) =>
+        tab.IsShownDiffOutdated && FindVisualAncestor<DiffViewControl>(GetFocusedControl()) is not null;
 
     private void RunTabShortcut(MainWindowViewModel viewModel, KeyEventArgs e)
     {

@@ -11,6 +11,16 @@ public partial class RepoTabViewModel
 {
     private readonly WorkingDiffSelectionState _workingDiffSelection = new();
     private CancellationTokenSource? _changesDiffCancellation;
+    private string _nextChangesDiffHeader = string.Empty;
+    private StaleContentTimer? _staleChangesDiff;
+    // Set by a second quick move, until a diff shows again. Such a run empties the pane and waits for nothing.
+    private bool _isQuickChangesRun;
+    private string _selectedChangesDiffKey = string.Empty;
+    private string _shownChangesDiffKey = string.Empty;
+
+    /// <summary>The Changes pane still shows the diff of another selection, under its name.</summary>
+    public bool IsChangesDiffOutdated =>
+        !string.Equals(_selectedChangesDiffKey, _shownChangesDiffKey, StringComparison.Ordinal);
 
     [ObservableProperty]
     private string _changesDiffHeader = "Select a file";
@@ -71,7 +81,12 @@ public partial class RepoTabViewModel
         }
 
         CancelAndDispose(ref _changesDiffCancellation);
-        ChangesDiffLines = null;
+
+        // The selection moves again before its diff showed. The older diff must not stay any longer.
+        var wasOutdated = IsChangesDiffOutdated;
+        _selectedChangesDiffKey = string.Join('\n', changes.Select(change => $"{change.IsStaged} {change.Path}"));
+
+        // The old diff can stay on screen for a moment. No action may run on it.
         WorkingDiffHunks = [];
         _workingDiffSelection.Reset(null, []);
         SelectedWorkingDiffLinesCount = 0;
@@ -81,7 +96,8 @@ public partial class RepoTabViewModel
         {
             _workingChange = null;
             NotifyWorkingDiffChange();
-            ChangesDiffHeader = "Select a file";
+            _isQuickChangesRun = false;
+            ShowChangesDiff("Select a file", null);
             return;
         }
 
@@ -89,14 +105,15 @@ public partial class RepoTabViewModel
         {
             _workingChange = changes[0];
             NotifyWorkingDiffChange();
-            await LoadSingleWorkingDiffAsync(changes[0]);
+            await LoadSingleWorkingDiffAsync(changes[0], wasOutdated);
             return;
         }
 
         _workingChange = null;
         NotifyWorkingDiffChange();
         IsMultiFileDiff = true;
-        ChangesDiffHeader = $"{changes.Count} files selected";
+        var header = $"{changes.Count} files selected";
+        KeepChangesDiffUntilReplaced(header, wasOutdated);
         var cancellation = new CancellationTokenSource();
         _changesDiffCancellation = cancellation;
         var token = cancellation.Token;
@@ -142,24 +159,56 @@ public partial class RepoTabViewModel
                 lines.Add(new DiffLine(DiffLineKind.Message, null, null, $"\u2026 {notShown} more files not shown"));
             }
 
-            if (!token.IsCancellationRequested)
-            {
-                ChangesDiffLines = _syntax.Attach(SyntaxRepository, lines, sources);
-            }
+            token.ThrowIfCancellationRequested();
+            var deadline = ColorDeadline(_staleChangesDiff, token);
+            ShowChangesDiff(header, await WithColorsAsync(IsChangesDiffOnScreen, deadline, lines, sources, token));
         }
         catch (OperationCanceledException)
         {
         }
         catch (Exception exception) when (IsDiffReadError(exception))
         {
-            ChangesDiffHeader = UiErrors.Failed("Could not load the diff. Try again.", exception);
-            ChangesDiffLines = [];
+            ShowChangesDiff(UiErrors.Failed("Could not load the diff. Try again.", exception), []);
         }
     }
 
-    private async Task LoadSingleWorkingDiffAsync(FileChangeItem change)
+    private void KeepChangesDiffUntilReplaced(string header, bool wasOutdated)
     {
-        ChangesDiffHeader = change.DisplayPath;
+        _nextChangesDiffHeader = header;
+        _isQuickChangesRun |= wasOutdated;
+        if (_isQuickChangesRun || ChangesDiffLines is not { Count: > 0 })
+        {
+            // This also ends a running limit, so a click on an empty pane gets its own.
+            ShowChangesDiff(header, null);
+        }
+
+        if (!_isQuickChangesRun)
+        {
+            _staleChangesDiff ??= new StaleContentTimer(_ui, () => ShowChangesDiff(_nextChangesDiffHeader, null));
+            _staleChangesDiff.Start();
+        }
+    }
+
+    // The header and the lines always change together.
+    private void ShowChangesDiff(string header, IReadOnlyList<DiffLine>? lines)
+    {
+        _staleChangesDiff?.Stop();
+        _shownChangesDiffKey = _selectedChangesDiffKey;
+
+        // Another diff starts at its top, and empty lines move the view there.
+        if (!string.Equals(ChangesDiffHeader, header, StringComparison.Ordinal))
+        {
+            ChangesDiffLines = null;
+        }
+
+        ChangesDiffHeader = header;
+        ChangesDiffLines = lines;
+        _isQuickChangesRun &= lines is null;
+    }
+
+    private async Task LoadSingleWorkingDiffAsync(FileChangeItem change, bool wasOutdated)
+    {
+        KeepChangesDiffUntilReplaced(change.DisplayPath, wasOutdated);
         var cancellation = new CancellationTokenSource();
         _changesDiffCancellation = cancellation;
         var token = cancellation.Token;
@@ -169,8 +218,7 @@ public partial class RepoTabViewModel
             {
                 if (change.Path.EndsWith('/') || change.Path.EndsWith('\\'))
                 {
-                    ChangesDiffHeader = $"{change.Path} (untracked folder)";
-                    ChangesDiffLines = [];
+                    ShowChangesDiff($"{change.Path} (untracked folder)", []);
                     return;
                 }
 
@@ -195,7 +243,6 @@ public partial class RepoTabViewModel
                 token.ThrowIfCancellationRequested();
                 var oldShort = submoduleChange.OldSha.Length >= 7 ? submoduleChange.OldSha[..7] : submoduleChange.OldSha;
                 var newShort = submoduleChange.NewSha.Length >= 7 ? submoduleChange.NewSha[..7] : submoduleChange.NewSha;
-                ChangesDiffHeader = $"{change.Path} (submodule {oldShort} -> {newShort})";
                 var submoduleLines = new List<DiffLine>
                 {
                     new(DiffLineKind.Added, null, null, $"submodule pointer: {submoduleChange.OldSha} -> {submoduleChange.NewSha}"),
@@ -205,7 +252,7 @@ public partial class RepoTabViewModel
                     submoduleLines.Add(new DiffLine(DiffLineKind.Added, null, null, $"  {commit}"));
                 }
 
-                ChangesDiffLines = submoduleLines;
+                ShowChangesDiff($"{change.Path} (submodule {oldShort} -> {newShort})", submoduleLines);
                 return;
             }
 
@@ -214,31 +261,26 @@ public partial class RepoTabViewModel
             var diffFile = files.FirstOrDefault();
             if (diffFile is null)
             {
-                ChangesDiffHeader = $"{change.DisplayPath} (no diff)";
-                ChangesDiffLines = [];
+                ShowChangesDiff($"{change.DisplayPath} (no diff)", []);
                 return;
             }
 
             if (diffFile.IsBinary)
             {
-                ChangesDiffHeader = change.DisplayPath;
-                ChangesDiffLines =
-                [
-                    new DiffLine(DiffLineKind.Message, null, null, await FormatWorkingBinaryMessageAsync(change, diffFile, token)),
-                ];
+                var message = await FormatWorkingBinaryMessageAsync(change, diffFile, token);
+                token.ThrowIfCancellationRequested();
+                ShowChangesDiff(change.DisplayPath, [new DiffLine(DiffLineKind.Message, null, null, message)]);
                 return;
             }
 
-            _workingDiffFile = diffFile;
-            NotifyWorkingDiffChange();
             if (diffFile.IsRenamed && diffFile.Hunks.Count == 0)
             {
                 var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : change.OldPath ?? string.Empty;
-                ChangesDiffHeader = change.DisplayPath;
-                ChangesDiffLines =
-                [
-                    new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {oldPath}. No content changes."),
-                ];
+                _workingDiffFile = diffFile;
+                NotifyWorkingDiffChange();
+                ShowChangesDiff(
+                    change.DisplayPath,
+                    [new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {oldPath}. No content changes.")]);
                 return;
             }
 
@@ -250,19 +292,24 @@ public partial class RepoTabViewModel
             }
 
             var flattened = DiffSelectionMap.Flatten(diffFile);
+            var source = SyntaxFileSource.FromChange(diffFile, change.IsStaged, RepoPath);
+            var deadline = ColorDeadline(_staleChangesDiff, token);
+            var lines = await WithColorsAsync(IsChangesDiffOnScreen, deadline, flattened.Lines, [source], token);
+
+            // Only now, with the lines: the actions must see the diff that is on screen.
+            _workingDiffFile = diffFile;
+            NotifyWorkingDiffChange();
             WorkingDiffHunks = hunkItems;
             _workingDiffSelection.Reset(diffFile, flattened.Map);
             SelectedWorkingDiffLinesCount = 0;
-            var source = SyntaxFileSource.FromChange(diffFile, change.IsStaged, RepoPath);
-            ChangesDiffLines = _syntax.Attach(SyntaxRepository, flattened.Lines, [source]);
+            ShowChangesDiff(change.DisplayPath, lines);
         }
         catch (OperationCanceledException)
         {
         }
         catch (Exception exception) when (IsDiffReadError(exception))
         {
-            ChangesDiffHeader = UiErrors.Failed("Could not load the diff. Try again.", exception);
-            ChangesDiffLines = [];
+            ShowChangesDiff(UiErrors.Failed("Could not load the diff. Try again.", exception), []);
         }
     }
 
@@ -419,31 +466,25 @@ public partial class RepoTabViewModel
         DiffLineKind lineKind,
         CancellationToken token)
     {
-        ChangesDiffHeader = header;
         var fullPath = Path.Combine(RepoPath, path);
         if (!File.Exists(fullPath))
         {
-            ChangesDiffHeader = $"{path} (missing)";
-            ChangesDiffLines = [];
+            ShowChangesDiff($"{path} (missing)", []);
             return;
         }
 
         var info = new FileInfo(fullPath);
         if (info.Length > 1024 * 1024)
         {
-            ChangesDiffHeader = $"{path} (file larger than 1 MB)";
-            ChangesDiffLines = [];
+            ShowChangesDiff($"{path} (file larger than 1 MB)", []);
             return;
         }
 
         var bytes = await File.ReadAllBytesAsync(fullPath, token);
+        token.ThrowIfCancellationRequested();
         if (bytes.AsSpan().IndexOf((byte)0) >= 0)
         {
-            ChangesDiffHeader = path;
-            ChangesDiffLines =
-            [
-                new DiffLine(DiffLineKind.Message, null, null, FormatBinarySize(info.Length)),
-            ];
+            ShowChangesDiff(path, [new DiffLine(DiffLineKind.Message, null, null, FormatBinarySize(info.Length))]);
             return;
         }
 
@@ -462,9 +503,13 @@ public partial class RepoTabViewModel
                 : new DiffLine(DiffLineKind.Context, null, null, lines[i]));
         }
 
-        ChangesDiffLines = lineKind == DiffLineKind.Added
-            ? _syntax.Attach(SyntaxRepository, diffLines, [SyntaxFileSource.Untracked(RepoPath, path)])
-            : diffLines;
+        var deadline = ColorDeadline(_staleChangesDiff, token);
+        IReadOnlyList<SyntaxFileSource?> sources = [SyntaxFileSource.Untracked(RepoPath, path)];
+        ShowChangesDiff(
+            header,
+            lineKind == DiffLineKind.Added
+                ? await WithColorsAsync(IsChangesDiffOnScreen, deadline, diffLines, sources, token)
+                : diffLines);
     }
 
     public void SetWorkingDiffSelection(IReadOnlyList<int> flatIndexes)

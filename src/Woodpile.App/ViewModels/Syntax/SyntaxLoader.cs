@@ -10,6 +10,9 @@ public sealed class SyntaxLoader(ISyntaxHighlighter highlighter, ISyntaxThemes t
 {
     private const int SmallFileBytes = 256 * 1024;
 
+    // The colors of a larger file take longer than a diff can wait for them.
+    private const int LargeFileBytes = 1024 * 1024;
+
     private static readonly TimeSpan LockedFileWait = TimeSpan.FromMilliseconds(200);
 
     public SyntaxColorScheme Scheme { get; } = new(themes);
@@ -29,6 +32,8 @@ public sealed class SyntaxLoader(ISyntaxHighlighter highlighter, ISyntaxThemes t
         }
     }
 
+    public void ClearCache() => cache.Clear();
+
     /// <summary>Runs before the second and last try to read a locked file. A test frees the file here.</summary>
     internal Func<CancellationToken, Task> WaitForLockedFile { get; init; } =
         token => Task.Delay(LockedFileWait, token);
@@ -41,8 +46,17 @@ public sealed class SyntaxLoader(ISyntaxHighlighter highlighter, ISyntaxThemes t
         SyntaxFileSource source,
         int oldLines,
         int newLines,
-        CancellationToken cancellationToken)
+        Action? onLargeFile = null,
+        CancellationToken cancellationToken = default)
     {
+        void SizeKnown(long bytes)
+        {
+            if (bytes > LargeFileBytes)
+            {
+                onLargeFile?.Invoke();
+            }
+        }
+
         // A result of one size limit must not enter the cache after the limit changed.
         var limit = MaxFileBytes;
         (SyntaxSide? Side, int Lines)[] sides = [(source.Old, oldLines), (source.New, newLines)];
@@ -71,15 +85,15 @@ public sealed class SyntaxLoader(ISyntaxHighlighter highlighter, ISyntaxThemes t
             }
             else if (side.DiskPath is { } diskPath)
             {
-                colors[i] = await LoadFromDiskAsync(side.Path, diskPath, language, lines, limit, cancellationToken)
-                    .ConfigureAwait(false);
+                colors[i] = await LoadFromDiskAsync(
+                    side.Path, diskPath, language, lines, limit, SizeKnown, cancellationToken).ConfigureAwait(false);
             }
         }
 
         if (blobs.Count > 0)
         {
             var contents = await new BlobReader(repository.Runner)
-                .ReadAsync(repository.Path, blobs.Select(blob => blob.Id).ToList(), limit, cancellationToken)
+                .ReadAsync(repository.Path, blobs.Select(blob => blob.Id).ToList(), limit, SizeKnown, cancellationToken)
                 .ConfigureAwait(false);
             for (var i = 0; i < blobs.Count; i++)
             {
@@ -105,13 +119,15 @@ public sealed class SyntaxLoader(ISyntaxHighlighter highlighter, ISyntaxThemes t
         string language,
         int lines,
         int limit,
+        Action<long> sizeKnown,
         CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                var file = await ReadFileAsync(diskPath, language, lines, limit, cancellationToken).ConfigureAwait(false);
+                var file = await ReadFileAsync(diskPath, language, lines, limit, sizeKnown, cancellationToken)
+                    .ConfigureAwait(false);
                 return file.Bytes is { } bytes
                     ? Parse(path, language, file.ContentId, bytes, lines, limit, cancellationToken)
                     : file.Cached;
@@ -135,6 +151,7 @@ public sealed class SyntaxLoader(ISyntaxHighlighter highlighter, ISyntaxThemes t
         string language,
         int lines,
         int limit,
+        Action<long> sizeKnown,
         CancellationToken cancellationToken)
     {
         // An editor or a build can have the file open for write.
@@ -155,6 +172,8 @@ public sealed class SyntaxLoader(ISyntaxHighlighter highlighter, ISyntaxThemes t
         {
             return new DiskFile(contentId, Bytes: null, entry.Colors);
         }
+
+        sizeKnown(length);
 
         var bytes = new byte[length];
         await stream.ReadExactlyAsync(bytes, cancellationToken).ConfigureAwait(false);

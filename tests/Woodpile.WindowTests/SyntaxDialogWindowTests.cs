@@ -62,6 +62,10 @@ public sealed class SyntaxDialogWindowTests(HeadlessApp app)
 
         public int MaxFileBytes { get; set; } = 1024;
 
+        public void ClearCache()
+        {
+        }
+
         public SyntaxColorScheme Scheme { get; } = new(new TextMateThemes(_ => { }));
 
         public bool Started => _started;
@@ -73,7 +77,8 @@ public sealed class SyntaxDialogWindowTests(HeadlessApp app)
             SyntaxFileSource source,
             int oldLines,
             int newLines,
-            CancellationToken cancellationToken)
+            Action? onLargeFile = null,
+            CancellationToken cancellationToken = default)
         {
             await using var registration = cancellationToken.Register(() => _cancelled = true);
             _started = true;

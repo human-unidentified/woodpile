@@ -3,9 +3,9 @@ using Woodpile.Git.Model;
 namespace Woodpile.App.ViewModels.Syntax;
 
 /// <summary>
-/// Loads the colors of the diffs on screen, one file at a time on a background thread. The newest diff
-/// goes first: it cancels older work, which starts again while its diff is still on screen. Call it on
-/// the UI thread.
+/// Loads the colors of the diffs on screen and of the diff that comes next, one file at a time on a
+/// background thread. The newest diff goes first: it cancels older work, which starts again while its
+/// diff is still wanted. Call it on the UI thread.
 /// </summary>
 public sealed class SyntaxService(
     IUiDispatcher ui,
@@ -16,16 +16,19 @@ public sealed class SyntaxService(
     public const long DefaultMaxBytesPerDiff = 64 * 1024 * 1024;
 
     /// <summary>
-    /// A diff must stay on screen this long before its work starts. It is longer than the key repeat,
-    /// so a held arrow key starts nothing.
+    /// The work starts at once, but not for a diff that comes this soon after another one. That one waits
+    /// until the changes stop. It is longer than the key repeat, so a held arrow key starts nothing.
     /// </summary>
     public static readonly TimeSpan Delay = TimeSpan.FromMilliseconds(150);
 
+    /// <summary>The longest time from a click that the old diff stays, and that a new one waits for colors.</summary>
+    public static readonly TimeSpan MaxWait = TimeSpan.FromMilliseconds(200);
+
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
 
-    // The diffs on screen that wait for colors, the newest last. The running work is for the newest one.
+    // The diffs that wait for colors, the newest last. The running work is for the newest one.
     private readonly List<DiffSyntax> _wanted = [];
-    private IUiTimer? _timer;
+    private IUiTimer? _pause;
     private CancellationTokenSource? _running;
 
     /// <summary>False: no diff gets colors, and no file is read for them.</summary>
@@ -48,11 +51,19 @@ public sealed class SyntaxService(
         var reload = preferences.Enabled != IsEnabled || preferences.MaxFileBytes != MaxFileBytes;
         if (reload)
         {
-            Stop();
+            _pause?.Stop();
+            CancelRunning();
+
+            // A diff that waits for these colors shows now.
+            _wanted.ForEach(diff => diff.EndWait());
             _wanted.Clear();
             IsEnabled = preferences.Enabled;
             MaxFileBytes = preferences.MaxFileBytes;
             Revision++;
+            if (!IsEnabled)
+            {
+                ui.Observe(ClearCacheAsync(), "Syntax colors");
+            }
         }
 
         if (loader.Scheme.Use(preferences.LightTheme, preferences.DarkTheme) || reload)
@@ -60,6 +71,23 @@ public sealed class SyntaxService(
             SettingsChanged?.Invoke();
         }
     }
+
+    private async Task ClearCacheAsync()
+    {
+        // A cancelled run can still add its result. Clear after it ends.
+        await _oneAtATime.WaitAsync();
+        try
+        {
+            loader.ClearCache();
+        }
+        finally
+        {
+            _oneAtATime.Release();
+        }
+    }
+
+    /// <summary>It runs for <see cref="Delay"/> after a new diff. For tests.</summary>
+    internal IUiTimer? Pause => _pause;
 
     /// <summary>The memory for the colors that one open diff keeps.</summary>
     internal long MaxBytesPerDiff => maxBytesPerDiff;
@@ -84,20 +112,63 @@ public sealed class SyntaxService(
             ? new SyntaxDiffLines(lines, new DiffSyntax(this, repository, lines, files))
             : lines;
 
-    internal void Request(DiffSyntax diff)
+    /// <summary>
+    /// Loads the colors of a diff before a view has it, so that the view can show it with its colors. It
+    /// ends when the colors of the first screen are loaded, or when <paramref name="deadline"/> ends. The
+    /// load then goes on. It ends at once when no colors can come, when a file is too large to be fast, and
+    /// for a diff that comes soon after another one.
+    /// </summary>
+    public async Task WaitForColorsAsync(
+        IReadOnlyList<DiffLine> lines,
+        Task deadline,
+        CancellationToken cancellationToken)
     {
-        _timer ??= ui.CreateTimer(Delay, Start);
-        if (!_wanted.Contains(diff))
-        {
-            Stop();
-            _wanted.Add(diff);
-        }
-        else if (_running is not null || _timer.IsEnabled)
+        // A diff that comes soon gets its colors only after the pause.
+        if (deadline.IsCompleted || _pause is { IsEnabled: true } || lines is not SyntaxDiffLines { Syntax: var diff })
         {
             return;
         }
 
-        _timer.Start();
+        var loaded = diff.LoadFirstScreen();
+        if (loaded.IsCompleted)
+        {
+            return;
+        }
+
+        try
+        {
+            await Task.WhenAny(loaded, deadline).WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // No view gets this diff.
+            diff.Hide();
+            throw;
+        }
+    }
+
+    internal void Request(DiffSyntax diff)
+    {
+        _pause ??= ui.CreateTimer(Delay, PauseEnds);
+        if (_wanted.Contains(diff))
+        {
+            // Each render asks again.
+            if (_running is null && !_pause.IsEnabled)
+            {
+                _pause.Start();
+            }
+
+            return;
+        }
+
+        var soon = _pause.IsEnabled;
+        CancelRunning();
+        _wanted.Add(diff);
+        RestartPause();
+        if (!soon)
+        {
+            Start();
+        }
     }
 
     internal void Cancel(DiffSyntax diff)
@@ -105,26 +176,38 @@ public sealed class SyntaxService(
         var newest = _wanted.Count > 0 && ReferenceEquals(_wanted[^1], diff);
         if (_wanted.Remove(diff) && newest)
         {
-            Stop();
+            CancelRunning();
             if (_wanted.Count > 0)
             {
-                _timer!.Start();
+                RestartPause();
             }
         }
     }
 
-    private void Stop()
+    private void CancelRunning()
     {
-        _timer?.Stop();
-
         // Cancel kills a git process. That must not happen on the UI thread.
         _ = _running?.CancelAsync();
         _running = null;
     }
 
+    private void RestartPause()
+    {
+        _pause!.Stop();
+        _pause.Start();
+    }
+
+    private void PauseEnds()
+    {
+        _pause!.Stop();
+        if (_running is null)
+        {
+            Start();
+        }
+    }
+
     private void Start()
     {
-        _timer!.Stop();
         if (_wanted.Count > 0)
         {
             _running = new CancellationTokenSource();
@@ -143,7 +226,7 @@ public sealed class SyntaxService(
             {
                 while (await ui.InvokeAsync(() => NextFile(diff, running)) is { } next)
                 {
-                    var colors = await Task.Run(() => LoadAsync(diff.Repository, next, token), token);
+                    var colors = await Task.Run(() => LoadAsync(diff, next, token), token);
                     await ui.InvokeAsync(() =>
                     {
                         if (!token.IsCancellationRequested)
@@ -178,22 +261,24 @@ public sealed class SyntaxService(
         {
             _running = null;
             _wanted.Remove(diff);
+            diff.EndWait();
 
-            // Another view waits already longer than the delay.
+            // Not at once: the diff that now has its colors can be about to replace an older one.
             if (_wanted.Count > 0)
             {
-                Start();
+                RestartPause();
             }
         }
 
         return next;
     }
 
-    private async Task<SyntaxFileColors?> LoadAsync(SyntaxRepository repository, DiffSyntax.Work work, CancellationToken token)
+    private async Task<SyntaxFileColors?> LoadAsync(DiffSyntax diff, DiffSyntax.Work work, CancellationToken token)
     {
         try
         {
-            return await loader.LoadAsync(repository, work.Source, work.OldLines, work.NewLines, token);
+            return await loader.LoadAsync(
+                diff.Repository, work.Source, work.OldLines, work.NewLines, diff.EndWait, token);
         }
         catch (Exception exception) when (!token.IsCancellationRequested)
         {

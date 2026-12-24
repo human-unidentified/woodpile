@@ -12,6 +12,10 @@ public sealed class SyntaxDiffGitTests : IDisposable
 {
     private readonly TempRepo _repo = new();
     private readonly InlineUiDispatcher _ui = new();
+    private readonly SyntaxService _service;
+
+    public SyntaxDiffGitTests() =>
+        _service = new SyntaxService(_ui, SyntaxLoader.Create(_ => { }), _ => { });
 
     public void Dispose() => _repo.Dispose();
 
@@ -23,7 +27,7 @@ public sealed class SyntaxDiffGitTests : IDisposable
         _repo.Run("add", "-A");
         _repo.WriteFile("b.cs", "// unstaged\n");
         _repo.WriteFile("c.cs", "// untracked\n");
-        using var tab = await TestTab.OpenAsync(_repo, _ui);
+        using var tab = await TestTab.OpenAsync(_repo, _ui, _service);
         await tab.RefreshStatusAsync();
 
         foreach (var (change, word) in new[]
@@ -46,7 +50,7 @@ public sealed class SyntaxDiffGitTests : IDisposable
         Commit("int before = 1;\n", "a.cs");
         _repo.WriteFile("a.cs", "// tracked\n");
         _repo.WriteFile("c.cs", "// untracked\n");
-        using var tab = await TestTab.OpenAsync(_repo, _ui);
+        using var tab = await TestTab.OpenAsync(_repo, _ui, _service);
         await tab.RefreshStatusAsync();
 
         var changes = tab.UnstagedChanges.OrderBy(file => file.Path, StringComparer.Ordinal).ToArray();
@@ -65,7 +69,7 @@ public sealed class SyntaxDiffGitTests : IDisposable
         _repo.WriteFile("b.cs", "// second\n");
         _repo.Commit("Change both");
         var sha = _repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        using var tab = await TestTab.OpenAsync(_repo, _ui);
+        using var tab = await TestTab.OpenAsync(_repo, _ui, _service);
         await tab.LoadHistoryAsync();
 
         await tab.SelectCommitByShaAsync(sha);
@@ -84,7 +88,7 @@ public sealed class SyntaxDiffGitTests : IDisposable
         Commit("int before = 1;\n", "a.cs");
         _repo.WriteFile("a.cs", "// history\n");
         _repo.Commit("Change");
-        using var tab = await TestTab.OpenAsync(_repo, _ui);
+        using var tab = await TestTab.OpenAsync(_repo, _ui, _service);
         await tab.OpenFileHistoryAsync("a.cs");
 
         await tab.ShowFileHistorySelectionAsync([tab.FileHistoryEntries[0]]);
@@ -107,10 +111,9 @@ public sealed class SyntaxDiffGitTests : IDisposable
     {
         var colored = Assert.IsType<SyntaxDiffLines>(lines);
         colored.Syntax.Show(file, file);
-        var timer = _ui.Timers.Last(timer => timer.Interval == SyntaxService.Delay);
-        if (timer.IsEnabled)
+        if (_service.Pause is InlineUiTimer { IsEnabled: true } pause)
         {
-            timer.Tick();
+            pause.Tick();
         }
 
         await _ui.WaitForObservedAsync();
