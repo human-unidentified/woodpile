@@ -1,7 +1,7 @@
 namespace Woodpile.App.Highlighting;
 
 /// <summary>
-/// Finds the syntax of one side of a file. It gives scopes, not colors.
+/// Finds the syntax of one side of a file. It does not choose colors, see <see cref="ISyntaxTheme"/>.
 /// Call it on a background thread: the first call loads the grammars.
 /// </summary>
 public interface ISyntaxHighlighter

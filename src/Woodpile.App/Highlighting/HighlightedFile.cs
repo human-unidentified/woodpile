@@ -26,4 +26,7 @@ public sealed class HighlightedFile
         (uint)index < (uint)LineCount
             ? _spans.AsSpan(_lineStarts[index], _lineStarts[index + 1] - _lineStarts[index])
             : [];
+
+    /// <summary>One color for each scope id. Null means the normal text color.</summary>
+    public SyntaxColor?[] ColorsFor(ISyntaxTheme theme) => Scopes.Select(theme.ColorOf).ToArray();
 }
