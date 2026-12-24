@@ -146,3 +146,5 @@ Changes go through pull requests; see [docs/contributing.md](docs/contributing.m
 ## License
 
 [MIT](LICENSE)
+
+The licenses of the included libraries, syntax grammars and color themes are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
