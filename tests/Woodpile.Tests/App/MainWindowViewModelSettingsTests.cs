@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Nodes;
 using Woodpile.App.ViewModels;
 using Woodpile.Platform.Shell;
@@ -47,12 +48,27 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         var viewModel = new MainWindowViewModel(
             new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), Path.Combine(_folder, "cache"));
         viewModel.LoadPreferences();
+        ForgetLoadedValues(viewModel);
         File.Delete(path);
         viewModel.PersistPreferences();
 
         var differences = new List<string>();
         Compare(string.Empty, before, JsonNode.Parse(File.ReadAllText(path)), differences);
         Assert.True(differences.Count == 0, "A load and a save changed: " + string.Join(", ", differences));
+    }
+
+    // The view model saves into the object that it loaded, so a value that SaveSettings skips would stay in it.
+    // The new object keeps only what the view model does not write here.
+    private static void ForgetLoadedValues(MainWindowViewModel viewModel)
+    {
+        var field = typeof(MainWindowViewModel).GetField("_loadedSettings", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var loaded = (Settings)field.GetValue(viewModel)!;
+        field.SetValue(viewModel, new Settings
+        {
+            // Not written while the tabs of the last session still open.
+            ActiveRepository = loaded.ActiveRepository,
+            Push = new() { Force = loaded.Push.Force },
+        });
     }
 
     // Reflection is fine here: the tests are not published with Native AOT.
