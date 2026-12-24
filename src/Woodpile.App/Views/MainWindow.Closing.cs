@@ -114,9 +114,10 @@ public sealed partial class MainWindow
         Operations.CloseAfterOperations = true;
         var generation = ++_closeGeneration;
         viewModel.StatusMessage = ProgressStopText.WaitingForClose;
-        foreach (var tab in busy)
+        foreach (var tab in viewModel.Tabs)
         {
             tab.Progress.RequestStop();
+            tab.Queued.Drop();
         }
 
         while (viewModel.Tabs.Any(tab => tab.IsBusy))
@@ -130,14 +131,23 @@ public sealed partial class MainWindow
 
         if (await HasNewQuietFailureAsync(failuresAtStart))
         {
-            Operations.CloseAfterOperations = false;
-            RestartMode = null;
-            viewModel.StatusMessage = string.Empty;
+            KeepWindowOpen(viewModel);
             return;
         }
 
         _closeConfirmed = true;
         Close();
+    }
+
+    private void KeepWindowOpen(MainWindowViewModel viewModel)
+    {
+        Operations.CloseAfterOperations = false;
+        RestartMode = null;
+        viewModel.StatusMessage = string.Empty;
+        foreach (var tab in viewModel.Tabs.Where(tab => !tab.Progress.IsClosing))
+        {
+            tab.Queued.AcceptAgain();
+        }
     }
 
     /// <summary>True when a quiet command failed during the wait. The window stays open to show its error.</summary>
@@ -152,17 +162,19 @@ public sealed partial class MainWindow
     {
         // A command without a progress sheet leaves the title of the last sheet there.
         List<(string Operation, string Tab, ProgressKind Kind)> running = busy
+            .Where(tab => !tab.IsOnlyQueued)
             .Select(tab => tab.Progress.IsRunning
                 ? (tab.Progress.Title, tab.Title, tab.Progress.Kind)
                 : (string.Empty, tab.Title, ProgressKind.Local))
             .ToList();
-        var prompt = ProgressStopText.ForClose(running, wholeWindow);
+        var waiting = busy.Where(tab => tab.Queued.Count > 0).Select(tab => tab.Title).ToList();
+        var prompt = ProgressStopText.ForClose(running, wholeWindow, waiting);
         return new ConfirmDialog(
             prompt.Title,
             prompt.Question,
             prompt.Detail,
             prompt.ConfirmText,
-            dangerous: running.All(item => item.Kind == ProgressKind.Network)).ShowDialog<bool>(this);
+            dangerous: waiting.Count > 0 || running.All(item => item.Kind == ProgressKind.Network)).ShowDialog<bool>(this);
     }
 
     private async Task OfferCancelPendingCloseAsync()
@@ -178,13 +190,8 @@ public sealed partial class MainWindow
                 dangerous: false).ShowDialog<bool>(this);
             if (cancelClose && Operations.CloseAfterOperations)
             {
-                Operations.CloseAfterOperations = false;
                 _closeGeneration++;
-                RestartMode = null;
-                if (DataContext is MainWindowViewModel viewModel)
-                {
-                    viewModel.StatusMessage = string.Empty;
-                }
+                KeepWindowOpen((MainWindowViewModel)DataContext!);
             }
         }
         finally
@@ -204,6 +211,7 @@ public sealed partial class MainWindow
 
             tab.Progress.IsClosing = true;
             tab.Progress.RequestStop();
+            tab.Queued.Drop();
             await tab.WhenIdleAsync();
         }
 

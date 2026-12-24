@@ -8,6 +8,8 @@ public sealed class PendingCommands
 
     public PendingCommands() => _idle.SetResult();
 
+    public int Count => _count;
+
     public bool IsBusy => _count > 0;
 
     public Task WhenIdleAsync() => _idle.Task;

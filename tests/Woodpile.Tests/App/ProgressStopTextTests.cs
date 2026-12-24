@@ -100,6 +100,28 @@ public sealed class ProgressStopTextTests
         Assert.Equal("Wait and close tab", prompt.ConfirmText);
     }
 
+    [Theory]
+    [InlineData(true, "If you close Woodpile, they do not run.", "Close")]
+    [InlineData(false, "If you close the tab, they do not run.", "Close tab")]
+    public void ForClose_OnlyWaitingCommands_SaysTheyDoNotRun(bool wholeWindow, string detail, string confirmText)
+    {
+        var prompt = ProgressStopText.ForClose([], wholeWindow, ["repo"]);
+
+        Assert.Equal("Commands in repo wait until another git command ends.", prompt.Question);
+        Assert.Equal(detail, prompt.Detail);
+        Assert.Equal(confirmText, prompt.ConfirmText);
+    }
+
+    [Fact]
+    public void ForClose_RunningAndWaitingCommands_SaysWhichOnesRun()
+    {
+        var prompt = ProgressStopText.ForClose([("Committing", "repo", ProgressKind.Local)], wholeWindow: false, ["repo"]);
+
+        Assert.Equal("A commit is changing files in repo.", prompt.Question);
+        Assert.Equal("Woodpile will wait until git finishes, then close the tab. Commands that still wait do not run.", prompt.Detail);
+        Assert.Equal("Wait and close tab", prompt.ConfirmText);
+    }
+
     [Fact]
     public void ForStop_Rewrite_MentionsAbortAndBackup()
     {
