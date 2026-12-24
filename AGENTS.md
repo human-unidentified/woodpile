@@ -4,6 +4,14 @@
 
 - Repository documentation, code comments, identifiers, commit messages, and user-facing UI text: English.
 
+## Personal data and AI tools
+
+The repository is public. These rules cover files, commit messages, branch names, pull requests and release notes.
+
+- Do not write personal data: a local path of your computer, a user name, an email, an employer, the name of a private repository. Write `<repo>` or a path relative to the repository. In tests and samples, use `example.com` and invented names.
+- Do not write which AI tool or model helped, and add no line such as `Co-Authored-By` or `Generated with` for it. If it matters, write "AI assisted".
+- The copyright line in `LICENSE` and the author data of git stay as they are. A tool name is fine when it is part of a feature, for example the file name `CLAUDE.md` in the README.
+
 ## Build and verify
 
 - `dotnet build Woodpile.sln` — must be warning-free (`TreatWarningsAsErrors` is on). Do not hide warnings with `#pragma` or `NoWarn`.
