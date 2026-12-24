@@ -157,6 +157,7 @@ public sealed partial class MainWindow
         await RunUiAsync(async () =>
         {
             var operations = new WorktreeOps(tab.Session.Runner);
+            var losses = new WorktreeLossReader(tab.Session.Runner);
             var folderExists = Directory.Exists(item.Path);
             var changesCount = folderExists ? item.ChangesCount : 0;
             string? baseBranch = null;
@@ -187,7 +188,7 @@ public sealed partial class MainWindow
             {
                 if (folderExists)
                 {
-                    changesCount = (await operations.ReadStatusAsync(item.Path)).Changes.Count;
+                    changesCount = await losses.CountChangesAsync(item.Path);
                 }
             }
             catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or DirectoryNotFoundException or System.ComponentModel.Win32Exception)
@@ -196,7 +197,7 @@ public sealed partial class MainWindow
             }
 
             var losesHead = await operations.ReadLostHeadAsync(tab.RepoPath, item.Path) is not null;
-
+            var submodules = await losses.ReadSubmodulesAsync(tab.RepoPath, item.Path);
             var result = await ShowTabDialogAsync<DeleteWorktreeDialogResult?>(
                 tab,
                 new DeleteWorktreeDialog(
@@ -208,7 +209,10 @@ public sealed partial class MainWindow
                     baseBranch,
                     item.IsLocked,
                     losesHead ? WorktreeOps.DetachedBackupName(item.Path) : null,
-                    folderExists));
+                    folderExists,
+                    submodules,
+                    submodules.Count == 0 && await losses.HasSubmoduleFoldersAsync(item.Path),
+                    await losses.ReadIgnoredExampleAsync(item.Path)));
             if (result is null)
             {
                 return;
@@ -226,7 +230,15 @@ public sealed partial class MainWindow
             await RunProgressCommandAsync(
                 commandTab,
                 "Remove worktree",
-                (output, token) => RemoveWorktreeAsync(viewModel, commandTab, item, result, kept => backup = kept, output, token),
+                (output, token) => RemoveWorktreeAsync(
+                    viewModel,
+                    commandTab,
+                    item,
+                    result,
+                    queuedToken => losses.ThrowIfChangedAsync(mainPath, item.Path, submodules, changesConfirmed: changesCount > 0, queuedToken),
+                    kept => backup = kept,
+                    output,
+                    token),
                 closeOnSuccess: true);
             if (backup is not null)
             {
@@ -254,6 +266,7 @@ public sealed partial class MainWindow
         RepoTabViewModel sourceTab,
         WorktreeItem item,
         DeleteWorktreeDialogResult request,
+        Func<CancellationToken, Task> throwIfChanged,
         Action<RewriteBackup?> onBackup,
         Action<string> output,
         CancellationToken token)
@@ -284,23 +297,8 @@ public sealed partial class MainWindow
             {
                 await sourceTab.RunMutatingAsync(async queuedToken =>
                 {
-                    try
-                    {
-                        onBackup(await operations.RemoveAsync(mainPath, item.Path, request.Force, output, cancellationToken: queuedToken));
-                    }
-                    catch (GitException exception) when (!request.Force
-                        && exception.StandardError.Contains("working trees containing submodules cannot be moved or removed", StringComparison.OrdinalIgnoreCase))
-                    {
-                        // Git refuses to remove a worktree that has submodules unless --force is used, even when it is clean.
-                        var status = await operations.ReadStatusAsync(item.Path, queuedToken);
-                        if (status.Changes.Count > 0)
-                        {
-                            throw;
-                        }
-
-                        onBackup(await operations.RemoveAsync(mainPath, item.Path, force: true, output, cancellationToken: queuedToken));
-                    }
-
+                    await throwIfChanged(queuedToken);
+                    onBackup(await operations.RemoveAsync(mainPath, item.Path, request.Force, output, cancellationToken: queuedToken));
                     if (request.DeleteBranch && !string.IsNullOrWhiteSpace(item.BranchName))
                     {
                         await new BranchOps(sourceTab.Session.Runner).DeleteAsync(mainPath, item.BranchName, force: false, output, cancellationToken: queuedToken);

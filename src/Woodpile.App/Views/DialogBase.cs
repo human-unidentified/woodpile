@@ -387,6 +387,32 @@ public abstract class DialogBase : Window
         Classes = { "card" },
     };
 
+    /// <summary>The first items of a list, one in each line, and the number of the others.</summary>
+    protected Border ItemsBox(IReadOnlyList<string> items)
+    {
+        const int maxItems = 5;
+        var lines = new StackPanel { Spacing = UiTokens.Space(2) };
+        lines.Children.AddRange(items.Take(maxItems).Select(CreateItemText));
+        if (items.Count > maxItems)
+        {
+            lines.Children.Add(CreateItemText($"and {items.Count - maxItems} more"));
+        }
+
+        return Box(lines);
+    }
+
+    private static TextBlock CreateItemText(string text)
+    {
+        var block = new TextBlock
+        {
+            Text = text,
+            TextTrimming = TextTrimming.PrefixCharacterEllipsis,
+            Classes = { "mono", "text" },
+        };
+        ToolTip.SetTip(block, text);
+        return block;
+    }
+
     protected Control Segmented(
         IReadOnlyList<string> items,
         string selected,

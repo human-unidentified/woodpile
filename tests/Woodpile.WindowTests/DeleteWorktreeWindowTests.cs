@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
+using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 
@@ -60,6 +61,171 @@ public sealed class DeleteWorktreeWindowTests(HeadlessApp app)
         });
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CleanWorktreeWithASubmodule_NamesItAndNeedsTheForceBox(bool confirm)
+    {
+        using var child = HistoryRepo.Create(1);
+        using var repo = CreateRepoWithSubmodule(child);
+        var path = AddWorktree(repo, "-b", "linked");
+        repo.Run("-C", path, "submodule", "--quiet", "update", "--init");
+        CommitInSubmodule(repo, path);
+        repo.Run("-C", path, "commit", "--quiet", "-am", "Move the submodule");
+        File.WriteAllText(Path.Combine(repo.RepoPath, ".git", "info", "exclude"), ".env\n");
+        File.WriteAllText(Path.Combine(path, ".env"), "secret");
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var dialog = await OpenDialogAsync(driver, tab);
+
+            var texts = VisibleTextsOf(dialog);
+            Assert.DoesNotContain("This worktree has no local changes.", texts);
+            Assert.Contains(
+                "These submodules are deleted too, with their git folders and all files in them. Their commits, branches and stashes that are only in this worktree will be lost.",
+                texts);
+            Assert.Contains("libs/child (1 commit on no remote branch)", texts);
+            Assert.Contains("Ignored files are deleted too, for example .env.", texts);
+            Assert.True(ButtonOf(dialog, "Cancel").IsDefault);
+            Assert.False(ButtonOf(dialog, "Delete").IsEnabled);
+            if (confirm)
+            {
+                Assert.Contains("Delete anyway (discard 1 submodule)", texts);
+                CheckForceBox(dialog);
+            }
+
+            await AnswerAsync(driver, dialog, confirm);
+
+            Assert.Equal(!confirm, File.Exists(Path.Combine(path, ".env")));
+        });
+    }
+
+    [Fact]
+    public async Task CommitInASubmoduleDuringTheQuestion_StopsTheDelete()
+    {
+        using var child = HistoryRepo.Create(1);
+        using var repo = CreateRepoWithSubmodule(child);
+        var path = AddWorktree(repo, "-b", "linked");
+        repo.Run("-C", path, "submodule", "--quiet", "update", "--init");
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var dialog = await OpenDialogAsync(driver, tab);
+            CheckForceBox(dialog);
+            CommitInSubmodule(repo, path);
+
+            WindowDriver.ClickAtOnce(ButtonOf(dialog, "Delete"));
+
+            await driver.WaitForAsync(() => driver.Tab.Progress.Title.StartsWith("Remove worktree", StringComparison.Ordinal) && !driver.Tab.Progress.IsRunning);
+            Assert.Equal("Remove worktree failed", driver.Tab.Progress.Title);
+            Assert.True(File.Exists(Path.Combine(path, "libs", "child", ".git")));
+        });
+    }
+
+    [Fact]
+    public async Task SubmoduleInitThatFailed_CanStillBeDeletedWithTheForceBox()
+    {
+        using var child = HistoryRepo.Create(1);
+        using var repo = CreateRepoWithSubmodule(child);
+        var path = AddWorktree(repo, "-b", "linked");
+        repo.Run("config", "submodule.libs/child.url", Path.Combine(repo.RepoPath, "missing"));
+        Assert.Throws<GitException>(() => repo.Run("-C", path, "submodule", "--quiet", "update", "--init"));
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var dialog = await OpenDialogAsync(driver, tab);
+
+            var texts = VisibleTextsOf(dialog);
+            Assert.Contains("This worktree has no local changes.", texts);
+            Assert.Contains(
+                "git deletes this worktree only with --force, because it finds traces of a submodule here. Woodpile found no submodule repository that would be lost.",
+                texts);
+            Assert.Contains("Delete anyway (--force)", texts);
+            Assert.False(ButtonOf(dialog, "Delete").IsEnabled);
+            CheckForceBox(dialog);
+
+            await AnswerAsync(driver, dialog, confirm: true);
+
+            Assert.False(Directory.Exists(path));
+        });
+    }
+
+    [Fact]
+    public async Task FolderThatIsAlreadyGone_StillNamesTheSubmodule()
+    {
+        using var child = HistoryRepo.Create(1);
+        using var repo = CreateRepoWithSubmodule(child);
+        var path = AddWorktree(repo, "-b", "linked");
+        repo.Run("-C", path, "submodule", "--quiet", "update", "--init");
+        CommitInSubmodule(repo, path);
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var dialog = await OpenDialogAsync(driver, tab, () => TestDirectory.Delete(path));
+
+            var texts = VisibleTextsOf(dialog);
+            Assert.Contains("The folder of this worktree is already gone.", texts);
+            Assert.Contains(
+                "The git folders of these submodules still exist and are deleted too. Their commits, branches and stashes that are only in this worktree will be lost.",
+                texts);
+            Assert.Contains("libs/child (1 commit on no remote branch)", texts);
+            Assert.False(ButtonOf(dialog, "Delete").IsEnabled);
+            CheckForceBox(dialog);
+
+            await AnswerAsync(driver, dialog, confirm: true);
+
+            Assert.False(Directory.Exists(Path.Combine(repo.RepoPath, ".git", "worktrees", "linked")));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NewFileThatTheConfigHides_IsNotDeletedWithoutAQuestion(bool duringTheQuestion)
+    {
+        using var repo = HistoryRepo.Create(1);
+        repo.Run("config", "status.showUntrackedFiles", "no");
+        var path = AddWorktree(repo, "-b", "linked");
+        var file = Path.Combine(path, "new.txt");
+        if (!duringTheQuestion)
+        {
+            File.WriteAllText(file, "new");
+        }
+
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            var dialog = await OpenDialogAsync(driver, tab);
+            if (!duringTheQuestion)
+            {
+                Assert.Contains("This worktree has 1 changed file.", VisibleTextsOf(dialog));
+                Assert.Contains("Delete anyway (discard 1 changed file)", VisibleTextsOf(dialog));
+                Assert.False(ButtonOf(dialog, "Delete").IsEnabled);
+                await AnswerAsync(driver, dialog, confirm: false);
+                return;
+            }
+
+            File.WriteAllText(file, "new");
+            WindowDriver.ClickAtOnce(ButtonOf(dialog, "Delete"));
+            await driver.WaitForAsync(() => driver.Tab.Progress.Title.StartsWith("Remove worktree", StringComparison.Ordinal) && !driver.Tab.Progress.IsRunning);
+            Assert.Equal("Remove worktree failed", driver.Tab.Progress.Title);
+            Assert.True(File.Exists(file));
+        });
+    }
+
+    private static TempRepo CreateRepoWithSubmodule(TempRepo child)
+    {
+        var repo = HistoryRepo.Create(1);
+        repo.Run("submodule", "--quiet", "add", child.RepoPath, "libs/child");
+        repo.Commit("Add the submodule");
+        return repo;
+    }
+
+    private static void CommitInSubmodule(TempRepo repo, string path) =>
+        repo.Run(
+            "-C", Path.Combine(path, "libs", "child"), "-c", "user.name=Test", "-c", "user.email=test@example.com",
+            "commit", "--quiet", "--allow-empty", "-m", "Only here");
+
     // Inside ".git", so the folder goes away with the repository.
     private static string AddWorktree(TempRepo repo, params string[] options)
     {
@@ -107,6 +273,9 @@ public sealed class DeleteWorktreeWindowTests(HeadlessApp app)
 
     private static MenuItem? FindDeleteItem(WindowDriver driver) =>
         driver.Window.GetVisualDescendants().OfType<MenuItem>().SingleOrDefault(item => Equals(item.Header, "Delete worktree..."));
+
+    private static void CheckForceBox(Window dialog) =>
+        dialog.GetVisualDescendants().OfType<CheckBox>().First(box => box.IsEffectivelyVisible).IsChecked = true;
 
     private static Button ButtonOf(Window dialog, string text) =>
         dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, text));
