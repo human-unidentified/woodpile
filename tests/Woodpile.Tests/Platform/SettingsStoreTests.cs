@@ -97,6 +97,17 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void RowHighlight_IsOffByDefault_AndASavedChoiceStays()
+    {
+        Assert.False(new Settings().Ui.HighlightRows);
+        var store = new SettingsStore(_settingsPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
+        File.WriteAllText(_settingsPath, """{ "ui": { "highlightRows": true } }""");
+
+        Assert.True(store.Load().Ui.HighlightRows);
+    }
+
+    [Fact]
     public void SaveAndLoad_RoundTripsExternalTools()
     {
         var store = new SettingsStore(_settingsPath);

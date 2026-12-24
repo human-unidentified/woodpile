@@ -107,7 +107,7 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
 
         Assert.True(settings.Ui.BranchesAsTree);
         Assert.True(settings.Ui.FilesAsTree);
-        Assert.True(settings.Ui.HighlightRows);
+        Assert.False(settings.Ui.HighlightRows);
         var folders = settings.Repositories["/home/user/second"].SidebarFolders;
         Assert.Empty(folders.Expanded);
         Assert.Empty(folders.Collapsed);

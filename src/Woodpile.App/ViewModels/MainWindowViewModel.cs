@@ -302,7 +302,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string FilesAsTreeToggleTip => FileTreeToggle.Tooltip(FilesAsTree);
 
-    public bool HighlightRows { get; private set; } = true;
+    public bool HighlightRows { get; private set; }
 
     [ObservableProperty]
     private bool _isInBackground;
