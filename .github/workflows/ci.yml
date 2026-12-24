@@ -52,6 +52,10 @@ jobs:
       - name: Test
         run: dotnet test tests/Woodpile.Tests/Woodpile.Tests.csproj -c Release --nologo
 
+      # They need no screen: Avalonia.Headless opens the window.
+      - name: Window tests
+        run: dotnet test tests/Woodpile.WindowTests/Woodpile.WindowTests.csproj -c Release --nologo
+
   build-linux:
     runs-on: ubuntu-latest
     steps:
@@ -71,6 +75,10 @@ jobs:
 
       - name: Test
         run: dotnet test tests/Woodpile.Tests/Woodpile.Tests.csproj -c Release --nologo
+
+      # They need no screen: Avalonia.Headless opens the window.
+      - name: Window tests
+        run: dotnet test tests/Woodpile.WindowTests/Woodpile.WindowTests.csproj -c Release --nologo
 
       # The build and upload run even when a test fails, so the artifact stays available.
       - name: Publish Native AOT (linux-x64)

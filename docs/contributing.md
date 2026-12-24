@@ -23,6 +23,12 @@ dotnet build Woodpile.sln
 dotnet test tests/Woodpile.Tests --filter "Category!=Integration"
 ```
 
+After a change of a view, also run the window tests. They open the real main window with no screen and take about 10 s:
+
+```powershell
+dotnet test tests/Woodpile.WindowTests
+```
+
 To test one area, filter by namespace, for example `--filter "FullyQualifiedName~Woodpile.Tests.Git.Ops.Rewrite"`. Before you push, run all tests and commit:
 
 ```powershell
