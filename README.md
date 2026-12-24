@@ -133,6 +133,7 @@ src/Woodpile.Platform/    Processes, settings, logging, OS shell (no git, no UI)
 src/Woodpile.Git/         Git runner, parsers, models, operations, search (no UI)
 src/Woodpile.App/         Avalonia application (Woodpile.exe)
 tests/Woodpile.Tests/     xUnit tests
+tests/Woodpile.WindowTests/ Tests of the main window, no screen needed
 docs/                     Release process and notes
 ```
 
