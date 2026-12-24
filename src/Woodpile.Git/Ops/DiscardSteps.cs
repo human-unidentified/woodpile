@@ -86,6 +86,6 @@ internal sealed class DiscardSteps(IReadOnlyList<string> newFiles, int trackedCo
             : $"{_skipped.Count} files changed on disk during the discard, so they were not discarded: {names}{more}.";
     }
 
-    private static string Reason(Exception exception) =>
+    public static string Reason(Exception exception) =>
         exception is GitException git && git.StandardError.Trim() is { Length: > 0 } error ? error : exception.Message;
 }

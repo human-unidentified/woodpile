@@ -40,6 +40,7 @@
 - `Discard all` no longer stops halfway when you stop it or close its tab or the window. It stops only before its first change, and then nothing is discarded. Before, the new files could be in the Recycle Bin while the edits in the other files stayed.
 - A `Discard` that fails or stops says what is done and what is not. `Discard all` says it also when its tab or the window closes.
 - `Discard` keeps an edit that another program saves while it moves the new files to the Recycle Bin, and it names the file. Before, that edit was lost.
+- `Discard hunk` and `Discard selected lines` no longer lose the other edits in the file when git fails to write it. Woodpile puts the file back, or it names a copy.
 
 ## [0.2.1] - 2026-12-24
 
