@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Text;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Woodpile.App.ViewModels;
@@ -11,7 +10,8 @@ public sealed partial class TabProgress : ObservableObject
     private const int TrimLogLines = 1500;
 
     private readonly StringBuilder _buffer = new();
-    private readonly DispatcherTimer _timer;
+    private readonly IUiDispatcher _ui;
+    private readonly IUiTimer _timer;
     private readonly Stopwatch _stopwatch = new();
     private int _lineCount;
     private bool _logDirty;
@@ -19,11 +19,11 @@ public sealed partial class TabProgress : ObservableObject
     private int _lastElapsedSeconds = -1;
     private TaskCompletionSource _idle = new();
 
-    public TabProgress()
+    public TabProgress(IUiDispatcher ui)
     {
+        _ui = ui;
         _idle.SetResult();
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-        _timer.OnTick(OnTimerTick);
+        _timer = ui.CreateTimer(TimeSpan.FromMilliseconds(100), OnTimerTick);
     }
 
     [ObservableProperty]
@@ -115,9 +115,9 @@ public sealed partial class TabProgress : ObservableObject
 
     public void Begin(string title, string detail, ProgressKind kind = ProgressKind.Local)
     {
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!_ui.CheckAccess())
         {
-            Dispatcher.UIThread.Post(() => Begin(title, detail, kind));
+            _ui.Post(() => Begin(title, detail, kind));
             return;
         }
 
@@ -155,9 +155,9 @@ public sealed partial class TabProgress : ObservableObject
             return;
         }
 
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!_ui.CheckAccess())
         {
-            Dispatcher.UIThread.Post(() => Append(chunk));
+            _ui.Post(() => Append(chunk));
             return;
         }
 
@@ -214,9 +214,9 @@ public sealed partial class TabProgress : ObservableObject
 
     public void Complete(string? error)
     {
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!_ui.CheckAccess())
         {
-            Dispatcher.UIThread.Post(() => Complete(error));
+            _ui.Post(() => Complete(error));
             return;
         }
 
@@ -239,9 +239,9 @@ public sealed partial class TabProgress : ObservableObject
 
     public void Dismiss()
     {
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!_ui.CheckAccess())
         {
-            Dispatcher.UIThread.Post(Dismiss);
+            _ui.Post(Dismiss);
             return;
         }
 

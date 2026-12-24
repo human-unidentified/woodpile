@@ -64,6 +64,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private readonly Dictionary<string, WorktreeMonitor> _worktreeMonitors = new(PathComparer);
     private readonly Dictionary<string, string> _branchWorktrees = new(StringComparer.Ordinal);
     private readonly IPlatformShell _platformShell;
+    private readonly IUiDispatcher _ui;
     private readonly AutoFetchCoordinator _autoFetchCoordinator;
     private readonly SemaphoreSlim _worktreeStatusSlots;
     private readonly PendingCommands _pendingCommands = new();
@@ -87,16 +88,18 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     public RepoTabViewModel(
         RepoSession session,
         IPlatformShell platformShell,
+        IUiDispatcher ui,
         PathIndexBuildCoordinator pathIndexCoordinator,
         AutoFetchCoordinator autoFetchCoordinator,
         SemaphoreSlim worktreeStatusSlots)
     {
         Session = session;
         _platformShell = platformShell;
+        _ui = ui;
         _pathIndexCoordinator = pathIndexCoordinator;
         _autoFetchCoordinator = autoFetchCoordinator;
         _worktreeStatusSlots = worktreeStatusSlots;
-        Progress = new TabProgress();
+        Progress = new TabProgress(ui);
         var trimmed = session.RepoPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var name = Path.GetFileName(trimmed);
         var folderName = string.IsNullOrEmpty(name) ? session.RepoPath : name;
