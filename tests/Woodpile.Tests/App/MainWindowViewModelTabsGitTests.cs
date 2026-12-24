@@ -20,14 +20,33 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
     }
 
     [Fact]
+    public async Task StartAfterAStartWithoutTabs_SelectsTheLastActiveTab()
+    {
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+        store.Save(new Settings
+        {
+            OpenRepositories = [.. _repos.Select(repo => repo.RepoPath)],
+            ActiveRepository = _repos[1].RepoPath,
+        });
+
+        await CreateViewModel(opensWithoutTabs: true).InitializeAsync();
+        var viewModel = CreateViewModel();
+        await viewModel.InitializeAsync();
+        await _ui.WaitForObservedAsync();
+
+        Assert.Same(viewModel.Tabs[1], viewModel.ActiveTab);
+        foreach (var tab in viewModel.Tabs.ToList())
+        {
+            viewModel.CloseTab(tab);
+        }
+
+        await _ui.WaitForObservedAsync();
+    }
+
+    [Fact]
     public async Task CloseTab_OfTheActiveTab_SelectsItsNeighbor()
     {
-        var viewModel = new MainWindowViewModel(
-            new SettingsStore(Path.Combine(_folder, "settings.json")),
-            null,
-            new PlatformShell(),
-            _ui,
-            Path.Combine(_folder, "cache"));
+        var viewModel = CreateViewModel();
         viewModel.LoadPreferences();
         foreach (var repo in _repos)
         {
@@ -50,4 +69,15 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
         Assert.Null(viewModel.ActiveTab);
         await _ui.WaitForObservedAsync();
     }
+
+    private MainWindowViewModel CreateViewModel(bool opensWithoutTabs = false) =>
+        new(
+            new SettingsStore(Path.Combine(_folder, "settings.json")),
+            null,
+            new PlatformShell(),
+            _ui,
+            Path.Combine(_folder, "cache"))
+        {
+            OpensWithoutTabs = opensWithoutTabs,
+        };
 }
