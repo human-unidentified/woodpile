@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- The diff shows syntax colors. They arrive a moment after the diff, so the diff opens as fast as before.
+
 ### Changed
 - Rows are no longer highlighted under the pointer by default. You can turn the highlight on in `Settings > Appearance`. A choice that you saved before stays.
 

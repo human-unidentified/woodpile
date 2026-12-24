@@ -6,8 +6,14 @@ using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using Avalonia.Media.TextFormatting;
+using Avalonia.Utilities;
+using Avalonia.VisualTree;
 using Avalonia.Styling;
+using Woodpile.App.Highlighting;
 using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Platform.Storage;
@@ -21,6 +27,9 @@ public sealed class DiffViewControl : Decorator
 
     public static readonly StyledProperty<DiffViewMode> ModeProperty =
         AvaloniaProperty.Register<DiffViewControl, DiffViewMode>(nameof(Mode), DiffViewMode.Inline);
+
+    public static readonly StyledProperty<bool> IsCoveredProperty =
+        AvaloniaProperty.Register<DiffViewControl, bool>(nameof(IsCovered));
 
     public static readonly StyledProperty<Typeface?> DiffTypefaceProperty =
         AvaloniaProperty.Register<DiffViewControl, Typeface?>(nameof(DiffTypeface));
@@ -88,6 +97,13 @@ public sealed class DiffViewControl : Decorator
         set => SetValue(ModeProperty, value);
     }
 
+    /// <summary>True while another page or an overlay hides the view.</summary>
+    public bool IsCovered
+    {
+        get => GetValue(IsCoveredProperty);
+        set => SetValue(IsCoveredProperty, value);
+    }
+
     public Typeface? DiffTypeface
     {
         get => GetValue(DiffTypefaceProperty);
@@ -142,6 +158,15 @@ public sealed class DiffViewControl : Decorator
 
     public void ClearSelection() => _canvas.ClearSelection();
 
+    /// <summary>The number of drawn row texts with syntax colors, for tests.</summary>
+    internal int ColoredTextCount => _canvas.ColoredTextCount;
+
+    /// <summary>The colors of those texts, for tests.</summary>
+    internal IReadOnlyCollection<SyntaxColor> DrawnSyntaxColors => _canvas.DrawnSyntaxColors;
+
+    /// <summary>The view drew the lines that it has now, for tests.</summary>
+    internal bool HasDrawnItsLines => _canvas.HasDrawnItsLines;
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -170,6 +195,10 @@ public sealed class DiffViewControl : Decorator
         {
             _canvas.Mode = Mode;
         }
+        else if (change.Property == IsCoveredProperty)
+        {
+            _canvas.IsCovered = IsCovered;
+        }
         else if (change.Property == SelectsLinesProperty)
         {
             _canvas.SelectsLines = SelectsLines;
@@ -182,13 +211,20 @@ public sealed class DiffViewControl : Decorator
 
     private sealed class DiffCanvas : Control
     {
-        private const int MaxCachedLineSets = 1024;
+        private const int MaxCachedLineSets = 256;
 
         private readonly Dictionary<int, CachedLineTexts> _textCache = new();
         private readonly Dictionary<int, CachedSideBySideTexts> _sideCache = new();
         private readonly List<HunkHitTarget> _hunkHitTargets = [];
         private readonly DiffSelection _selection = new();
         private readonly DiffTextSelection _textSelection = new();
+        private readonly Dictionary<SyntaxColor, TextRunProperties> _syntaxStyles = [];
+        private readonly List<int> _lineHeaders = [];
+        private readonly List<int> _rowHeaders = [];
+        private readonly List<Visual> _watched = [];
+        private DiffSyntax? _syntax;
+        private IReadOnlyList<DiffLine>? _drawnLines;
+        private bool _covered;
         private bool _selectsLines;
         private double? _charWidth;
         private MenuItem? _copyItem;
@@ -261,6 +297,12 @@ public sealed class DiffViewControl : Decorator
         public event EventHandler? StageSelectedLinesRequested;
 
         public IReadOnlyList<int> SelectedLineIndexes => _selectedIndexes;
+
+        public int ColoredTextCount { get; private set; }
+
+        public IReadOnlyCollection<SyntaxColor> DrawnSyntaxColors => _syntaxStyles.Keys;
+
+        public bool HasDrawnItsLines => ReferenceEquals(_drawnLines, _lines);
 
         public bool SelectsLines
         {
@@ -342,13 +384,36 @@ public sealed class DiffViewControl : Decorator
                 _lines = value;
                 CloseBlockedToolTip();
                 _rows = SideBySideBuilder.Build(value);
+                FindFileHeaders();
+                SetSyntax((value as SyntaxDiffLines)?.Syntax);
                 _selection.Clear();
                 _textSelection.Clear();
                 NotifySelectionChanged();
-                _textCache.Clear();
-                _sideCache.Clear();
+                ClearTextCaches();
                 InvalidateMeasure();
                 InvalidateVisual();
+            }
+        }
+
+        // Something is over the view. It still renders, but nobody sees it, so it asks for no colors.
+        public bool IsCovered
+        {
+            set
+            {
+                if (_covered == value)
+                {
+                    return;
+                }
+
+                _covered = value;
+                if (value)
+                {
+                    _syntax?.Hide();
+                }
+                else
+                {
+                    InvalidateVisual();
+                }
             }
         }
 
@@ -370,8 +435,7 @@ public sealed class DiffViewControl : Decorator
                     NotifySelectionChanged();
                 }
 
-                _textCache.Clear();
-                _sideCache.Clear();
+                ClearTextCaches();
                 InvalidateMeasure();
                 InvalidateVisual();
             }
@@ -403,8 +467,7 @@ public sealed class DiffViewControl : Decorator
                 Brushes.Black).Width);
             _textLeft = (_gutterWidth * 2) + _markerWidth + 8.0;
             _charWidth = null;
-            _textCache.Clear();
-            _sideCache.Clear();
+            ClearTextCaches();
             InvalidateMeasure();
             InvalidateVisual();
         }
@@ -417,6 +480,47 @@ public sealed class DiffViewControl : Decorator
                 CloseBlockedToolTip();
                 InvalidateVisual();
             };
+        }
+
+        // A hidden diff stops its work. The next render asks for what is still missing. Avalonia has no
+        // public event for the effective visibility, so the canvas listens to each parent.
+        protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            _watched.AddRange(this.GetSelfAndVisualAncestors());
+            foreach (var visual in _watched)
+            {
+                visual.PropertyChanged += OnVisibilityChanged;
+            }
+        }
+
+        protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+        {
+            base.OnDetachedFromVisualTree(e);
+            foreach (var visual in _watched)
+            {
+                visual.PropertyChanged -= OnVisibilityChanged;
+            }
+
+            _watched.Clear();
+            _syntax?.Hide();
+        }
+
+        private void OnVisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+        {
+            if (change.Property != IsVisibleProperty)
+            {
+                return;
+            }
+
+            if (change.GetNewValue<bool>())
+            {
+                InvalidateVisual();
+            }
+            else
+            {
+                _syntax?.Hide();
+            }
         }
 
         protected override Size MeasureOverride(Size availableSize)
@@ -447,6 +551,7 @@ public sealed class DiffViewControl : Decorator
                 return;
             }
 
+            _drawnLines = _lines;
             EnsureThemeBrushes();
             var foreground = _foreground;
             var muted = _muted;
@@ -463,6 +568,7 @@ public sealed class DiffViewControl : Decorator
             var first = Math.Max(0, (int)Math.Floor(offsetY / _rowHeight));
             var last = Math.Min(_lines.Count - 1, (int)Math.Ceiling((offsetY + viewportHeight) / _rowHeight));
             var width = Bounds.Width;
+            ShowSyntax(_lineHeaders, first, last);
             var hunkIndex = 0;
             for (var i = 0; i < first; i++)
             {
@@ -499,7 +605,7 @@ public sealed class DiffViewControl : Decorator
                 {
                     if (_textCache.Count >= MaxCachedLineSets)
                     {
-                        _textCache.Clear();
+                        ClearInlineCache();
                     }
 
                     var bodyBrush = line.Kind is DiffLineKind.HunkHeader or DiffLineKind.Message ? muted : foreground;
@@ -508,7 +614,8 @@ public sealed class DiffViewControl : Decorator
                         line.OldNo is { } oldNumber ? CreateText(oldNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
                         line.NewNo is { } newNumber ? CreateText(newNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
                         CreateText(line.Text, bodyBrush, bold),
-                        CreateMarker(line.Kind));
+                        CreateMarker(line.Kind),
+                        CreateColored(line, FileAt(_lineHeaders, i), oldSide: line.Kind == DiffLineKind.Removed));
                     _textCache.Add(i, texts);
                 }
 
@@ -565,7 +672,7 @@ public sealed class DiffViewControl : Decorator
                 using (context.PushClip(new Rect(_textLeft, y, textWidth, _rowHeight)))
                 {
                     DrawTextSelection(context, i, 0, _textLeft, y);
-                    context.DrawText(texts.Body, new Point(_textLeft, textY));
+                    DrawBody(context, texts.Body, texts.Colored, new Point(_textLeft, textY));
                 }
             }
         }
@@ -1166,6 +1273,7 @@ public sealed class DiffViewControl : Decorator
                 return;
             }
 
+            _drawnLines = _lines;
             EnsureThemeBrushes();
             var foreground = _foreground;
             var muted = _muted;
@@ -1184,6 +1292,7 @@ public sealed class DiffViewControl : Decorator
             var rightWidth = Math.Max(0, width - columnWidth);
             var leftTextLeft = _gutterWidth + _markerWidth + 8.0;
             var rightTextLeft = columnWidth + _gutterWidth + _markerWidth + 8.0;
+            ShowSyntax(_rowHeaders, first, last);
 
             for (var i = first; i <= last; i++)
             {
@@ -1197,13 +1306,15 @@ public sealed class DiffViewControl : Decorator
                     {
                         if (_sideCache.Count >= MaxCachedLineSets)
                         {
-                            _sideCache.Clear();
+                            ClearSideCache();
                         }
 
                         var isFileHeader = row.Left.Kind == DiffLineKind.FileHeader;
                         headerTexts = new CachedSideBySideTexts(
                             null,
                             CreateText(row.Left.Text, isFileHeader ? foreground : muted, isFileHeader),
+                            null,
+                            null,
                             null,
                             null,
                             null,
@@ -1261,16 +1372,19 @@ public sealed class DiffViewControl : Decorator
                 {
                     if (_sideCache.Count >= MaxCachedLineSets)
                     {
-                        _sideCache.Clear();
+                        ClearSideCache();
                     }
 
+                    var file = FileAt(_rowHeaders, i);
                     texts = new CachedSideBySideTexts(
                         row.Left?.OldNo is { } oldNumber ? CreateText(oldNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
                         row.Left is { } leftLine ? CreateText(leftLine.Text, foreground) : null,
                         row.Right?.NewNo is { } newNumber ? CreateText(newNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
                         row.Right is { } rightLine ? CreateText(rightLine.Text, foreground) : null,
                         row.Left is { } markedLeft ? CreateMarker(markedLeft.Kind) : null,
-                        row.Right is { } markedRight ? CreateMarker(markedRight.Kind) : null);
+                        row.Right is { } markedRight ? CreateMarker(markedRight.Kind) : null,
+                        row.Left is { } oldLine ? CreateColored(oldLine, file, oldSide: true) : null,
+                        row.Right is { } newLine ? CreateColored(newLine, file, oldSide: false) : null);
                     _sideCache.Add(i, texts);
                 }
 
@@ -1296,7 +1410,7 @@ public sealed class DiffViewControl : Decorator
                     using (context.PushClip(new Rect(leftTextLeft, y, Math.Max(0, columnWidth - leftTextLeft), _rowHeight)))
                     {
                         DrawTextSelection(context, i, 0, leftTextLeft, y);
-                        context.DrawText(texts.LeftBody, new Point(leftTextLeft, textY));
+                        DrawBody(context, texts.LeftBody, texts.LeftColored, new Point(leftTextLeft, textY));
                     }
                 }
 
@@ -1310,7 +1424,7 @@ public sealed class DiffViewControl : Decorator
                     using (context.PushClip(new Rect(rightTextLeft, y, Math.Max(0, width - rightTextLeft), _rowHeight)))
                     {
                         DrawTextSelection(context, i, 1, rightTextLeft, y);
-                        context.DrawText(texts.RightBody, new Point(rightTextLeft, textY));
+                        DrawBody(context, texts.RightBody, texts.RightColored, new Point(rightTextLeft, textY));
                     }
                 }
             }
@@ -1336,8 +1450,7 @@ public sealed class DiffViewControl : Decorator
             }
 
             _cachedDarkTheme = dark;
-            _textCache.Clear();
-            _sideCache.Clear();
+            ClearTextCaches();
             _foreground = FindBrush("WpTextBrush", Brushes.Black);
             _muted = FindBrush("WpMutedBrush", Brushes.Gray);
             _addedBackground = FindBrush("WpAddBgBrush", Brushes.Transparent);
@@ -1351,6 +1464,163 @@ public sealed class DiffViewControl : Decorator
             _removedMarker = FindBrush("WpDangerBrush", Brushes.Red);
         }
 
+        private void SetSyntax(DiffSyntax? syntax)
+        {
+            if (ReferenceEquals(_syntax, syntax))
+            {
+                return;
+            }
+
+            if (_syntax is not null)
+            {
+                _syntax.Changed -= OnSyntaxChanged;
+                _syntax.Hide();
+            }
+
+            _syntax = syntax;
+            if (syntax is not null)
+            {
+                syntax.Changed += OnSyntaxChanged;
+            }
+        }
+
+        // The new texts have the same size, so only the colors change.
+        private void OnSyntaxChanged()
+        {
+            ClearTextCaches();
+            InvalidateVisual();
+        }
+
+        private void ClearTextCaches()
+        {
+            ClearInlineCache();
+            ClearSideCache();
+            _syntaxStyles.Clear();
+            ColoredTextCount = 0;
+        }
+
+        private void ClearInlineCache()
+        {
+            foreach (var texts in _textCache.Values)
+            {
+                texts.Colored?.Dispose();
+            }
+
+            _textCache.Clear();
+        }
+
+        private void ClearSideCache()
+        {
+            foreach (var texts in _sideCache.Values)
+            {
+                texts.LeftColored?.Dispose();
+                texts.RightColored?.Dispose();
+            }
+
+            _sideCache.Clear();
+        }
+
+        // Colors go by file. A diff of several files has a header row before each one.
+        private void FindFileHeaders()
+        {
+            _lineHeaders.Clear();
+            for (var i = 0; i < _lines.Count; i++)
+            {
+                if (_lines[i].Kind == DiffLineKind.FileHeader)
+                {
+                    _lineHeaders.Add(i);
+                }
+            }
+
+            _rowHeaders.Clear();
+            for (var i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i].Left?.Kind == DiffLineKind.FileHeader)
+                {
+                    _rowHeaders.Add(i);
+                }
+            }
+        }
+
+        private void ShowSyntax(List<int> headers, int first, int last)
+        {
+            if (!_covered)
+            {
+                _syntax?.Show(FileAt(headers, first), FileAt(headers, last));
+            }
+        }
+
+        private static int FileAt(List<int> headers, int row)
+        {
+            var found = headers.BinarySearch(row);
+            return Math.Max(0, (found >= 0 ? found + 1 : ~found) - 1);
+        }
+
+        // FormattedText shapes its runs again on each draw. A TextLayout keeps them, and a colored row
+        // has many runs.
+        private TextLayout? CreateColored(DiffLine line, int file, bool oldSide)
+        {
+            if (line.Kind is not (DiffLineKind.Context or DiffLineKind.Added or DiffLineKind.Removed)
+                || _syntax?.ColorsOf(file) is not { } colors
+                || (oldSide ? colors.Old : colors.New) is not { } side
+                || (oldSide ? line.OldNo : line.NewNo) is not { } number)
+            {
+                return null;
+            }
+
+            var palette = side.Palette(_cachedDarkTheme == true);
+            var source = 0;
+            var drawn = 0;
+            List<ValueSpan<TextRunProperties>>? styles = null;
+            foreach (var span in side.SpansFor(number, line.Text))
+            {
+                if (palette[span.ScopeId] is not { } color)
+                {
+                    continue;
+                }
+
+                var start = DiffTextSelection.DrawnLength(line.Text, source, span.Start, drawn);
+                source = span.Start + span.Length;
+                drawn = DiffTextSelection.DrawnLength(line.Text, span.Start, source, start);
+                if (drawn > start)
+                {
+                    (styles ??= []).Add(new ValueSpan<TextRunProperties>(start, drawn - start, SyntaxStyle(color)));
+                }
+            }
+
+            if (styles is null)
+            {
+                return null;
+            }
+
+            ColoredTextCount++;
+            return new TextLayout(DrawnText(line.Text), _typeface, _fontSize, _foreground, textStyleOverrides: styles);
+        }
+
+        private TextRunProperties SyntaxStyle(SyntaxColor color)
+        {
+            if (!_syntaxStyles.TryGetValue(color, out var style))
+            {
+                var brush = new ImmutableSolidColorBrush(Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue));
+                style = new GenericTextRunProperties(_typeface, _fontSize, foregroundBrush: brush);
+                _syntaxStyles.Add(color, style);
+            }
+
+            return style;
+        }
+
+        private static void DrawBody(DrawingContext context, FormattedText plain, TextLayout? colored, Point origin)
+        {
+            if (colored is null)
+            {
+                context.DrawText(plain, origin);
+            }
+            else
+            {
+                colored.Draw(context, origin);
+            }
+        }
+
         private FormattedText? CreateMarker(DiffLineKind kind) => kind switch
         {
             DiffLineKind.Added => CreateText("+", _addedMarker, bold: true),
@@ -1360,21 +1630,17 @@ public sealed class DiffViewControl : Decorator
 
         private FormattedText CreateText(string text, IBrush foreground, bool bold = false)
         {
-            if (text.Contains('\r'))
-            {
-                text = text.Replace("\r", string.Empty);
-            }
-
-            text = DiffTextSelection.ExpandTabs(text);
-
             return new FormattedText(
-                text,
+                DrawnText(text),
                 CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight,
                 bold ? _boldTypeface : _typeface,
                 _fontSize,
                 foreground);
         }
+
+        private static string DrawnText(string text) =>
+            DiffTextSelection.ExpandTabs(text.Contains('\r') ? text.Replace("\r", string.Empty) : text);
 
         private IBrush FindBrush(string key, IBrush fallback) =>
             this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush
@@ -1385,7 +1651,8 @@ public sealed class DiffViewControl : Decorator
             FormattedText? OldLine,
             FormattedText? NewLine,
             FormattedText Body,
-            FormattedText? Marker);
+            FormattedText? Marker,
+            TextLayout? Colored);
 
         private readonly record struct CachedSideBySideTexts(
             FormattedText? LeftNumber,
@@ -1393,7 +1660,9 @@ public sealed class DiffViewControl : Decorator
             FormattedText? RightNumber,
             FormattedText? RightBody,
             FormattedText? LeftMarker,
-            FormattedText? RightMarker);
+            FormattedText? RightMarker,
+            TextLayout? LeftColored,
+            TextLayout? RightColored);
 
         private readonly record struct HunkHitTarget(Rect Rect, HunkItem Hunk, bool IsDiscard);
     }

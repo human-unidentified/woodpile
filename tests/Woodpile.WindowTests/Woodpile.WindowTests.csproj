@@ -21,6 +21,9 @@
     <Compile Include="..\Woodpile.Tests\Fixtures\GitTestEnvironment.cs" Link="Fixtures\GitTestEnvironment.cs" />
     <Compile Include="..\Woodpile.Tests\Fixtures\TempRepo.cs" Link="Fixtures\TempRepo.cs" />
     <Compile Include="..\Woodpile.Tests\Fixtures\TestDirectory.cs" Link="Fixtures\TestDirectory.cs" />
+    <Compile Include="..\Woodpile.Tests\App\Fakes\InlineUiDispatcher.cs" Link="Fixtures\InlineUiDispatcher.cs" />
+    <Compile Include="..\Woodpile.Tests\App\Fakes\InlineUiTimer.cs" Link="Fixtures\InlineUiTimer.cs" />
+    <Compile Include="..\Woodpile.Tests\App\Syntax\SyntaxCounts.cs" Link="Fixtures\SyntaxCounts.cs" />
   </ItemGroup>
 
   <ItemGroup>
