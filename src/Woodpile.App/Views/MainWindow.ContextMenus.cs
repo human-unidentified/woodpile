@@ -182,8 +182,7 @@ public sealed partial class MainWindow
         var row = source.FindAncestorOfType<ListBoxItem>(includeSelf: true);
         if (row?.DataContext is FileFolderRow folder)
         {
-            // Two fast clicks on the chevron are two toggles. They must not add a third one here.
-            if (source.FindAncestorOfType<Button>(includeSelf: true) is null && TreeOf(tab, folder) is { } tree)
+            if (!TreeChevron.IsSourceOf(e) && TreeOf(tab, folder) is { } tree)
             {
                 ToggleFolder(tree, folder, !folder.IsExpanded);
             }
