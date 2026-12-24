@@ -177,10 +177,10 @@ public sealed class IgnoredListWatcherTests
         using var repo = CreateRepo("bin/\n");
         var tree = IgnoreRules.AddLinkedWorktree(repo);
         using var probe = new WatcherProbe(repo, tree, worktreeWatcher: true);
-        await probe.WaitForEventAsync(attempt => Write(tree, "src/a.txt", $"change {attempt}"));
-        // The same content with a new time is what makes "git status" write the index.
-        File.SetLastWriteTimeUtc(Path.Combine(tree, ".gitignore"), DateTime.UtcNow.AddMinutes(-1));
-        await probe.SettleAsync();
+        // The same content with a new time is what makes "git status" write the index. The watcher reports this
+        // change too. That event can come later than the settle time, so the test waits for it first.
+        await probe.ChangeAndSettleAsync(() =>
+            File.SetLastWriteTimeUtc(Path.Combine(tree, ".gitignore"), DateTime.UtcNow.AddMinutes(-1)));
 
         await new WorktreeOps(repo.Runner).ReadStatusAsync(tree);
 

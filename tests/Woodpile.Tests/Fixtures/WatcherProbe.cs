@@ -128,6 +128,21 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
         Interlocked.Exchange(ref _events, 0);
     }
 
+    /// <summary>Makes one change, waits for its event and then for the watcher to become quiet.</summary>
+    public async Task ChangeAndSettleAsync(Action change)
+    {
+        Interlocked.Exchange(ref _events, 0);
+        change();
+        var end = DateTime.UtcNow + Limit;
+        while (Volatile.Read(ref _events) == 0)
+        {
+            Assert.True(DateTime.UtcNow < end, "The watcher did not raise an event.");
+            await Task.Delay(20);
+        }
+
+        await SettleAsync();
+    }
+
     // Repeats the change, so a slow machine or a late watcher does not fail the test.
     public async Task WaitForEventAsync(Action<int> change)
     {
