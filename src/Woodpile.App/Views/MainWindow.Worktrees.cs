@@ -109,7 +109,7 @@ public sealed partial class MainWindow
         {
             var operations = new WorktreeOps(tab.Session.Runner);
             var current = await operations.ReadMetadataAsync(item.Path);
-            var result = await new WorktreeMetadataDialog(current).ShowDialog<WorktreeMetadata?>(this);
+            var result = await ShowTabDialogAsync<WorktreeMetadata?>(tab, new WorktreeMetadataDialog(current));
             if (result is null)
             {
                 return;
@@ -130,7 +130,13 @@ public sealed partial class MainWindow
             }
             catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or ArgumentException)
             {
-                await new ErrorDialog("Worktree labels", FormatError(exception)).ShowDialog(this);
+                if (!ReferenceEquals(viewModel.ActiveTab, tab))
+                {
+                    viewModel.StatusMessage = $"Could not save the labels of {item.Name}. {FormatError(exception)}";
+                    return;
+                }
+
+                await ShowTabDialogAsync(tab, new ErrorDialog("Worktree labels", FormatError(exception)));
             }
         }, "Worktree labels");
     }
@@ -186,8 +192,9 @@ public sealed partial class MainWindow
                 (Application.Current as App)?.LogCritical("Delete worktree: read status", exception);
             }
 
-            var result = await new DeleteWorktreeDialog(item.Name, item.Path, changesCount, branch, branchMerged, baseBranch, item.IsLocked)
-                .ShowDialog<DeleteWorktreeDialogResult?>(this);
+            var result = await ShowTabDialogAsync<DeleteWorktreeDialogResult?>(
+                tab,
+                new DeleteWorktreeDialog(item.Name, item.Path, changesCount, branch, branchMerged, baseBranch, item.IsLocked));
             if (result is null)
             {
                 return;
@@ -321,7 +328,7 @@ public sealed partial class MainWindow
         }
         catch (GitException exception)
         {
-            await new ErrorDialog("Worktree diff", FormatError(exception)).ShowDialog(this);
+            await ShowTabDialogAsync(tab, new ErrorDialog("Worktree diff", FormatError(exception)));
         }
     }
 
@@ -339,11 +346,11 @@ public sealed partial class MainWindow
             var lines = tab.PreviewDiff(files, "No differences against base.");
 
             var header = $"{baseBranch}...{branchName} · {(files.Count == 1 ? "1 file" : $"{files.Count} files")}";
-            await new DiffPreviewDialog(title, header, lines).ShowDialog(this);
+            await ShowTabDialogAsync(tab, new DiffPreviewDialog(title, header, lines));
         }
         catch (GitException exception)
         {
-            await new ErrorDialog(errorTitle, FormatError(exception)).ShowDialog(this);
+            await ShowTabDialogAsync(tab, new ErrorDialog(errorTitle, FormatError(exception)));
         }
     }
 
@@ -366,7 +373,7 @@ public sealed partial class MainWindow
 
     private async void OnCreateWorktreeClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await RunDialogCommandAsync(async () =>
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
@@ -406,7 +413,7 @@ public sealed partial class MainWindow
             viewModel.WorktreeInitSubmodules,
             viewModel.WorktreeOpenInVsCode,
             viewModel.EditorCommand);
-        var result = await dialog.ShowDialog<WorktreeCreateDialogResult?>(this);
+        var result = await ShowTabDialogAsync<WorktreeCreateDialogResult?>(tab, dialog);
         if (result is null)
         {
             return;
@@ -506,6 +513,7 @@ public sealed partial class MainWindow
             async _ => await viewModel.OpenWorktreeTabAsync(worktreePath),
             Optional: true));
 
+        tab.DialogCommands.ReleaseOwn();
         progress.ShowOutput = viewModel.ShowFullOutput;
         progress.Begin("Creating worktree", request.BranchName, ProgressKind.Local);
         var token = progress.Cancellation.Token;

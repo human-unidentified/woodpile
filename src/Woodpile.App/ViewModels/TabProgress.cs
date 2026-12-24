@@ -30,7 +30,15 @@ public sealed partial class TabProgress : ObservableObject
     private bool _isVisible;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsBusySign))]
     private bool _isRunning;
+
+    /// <summary>The user clicked again while the tab still reads the repository for a dialog.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsBusySign))]
+    private bool _isPreparingDialog;
+
+    public bool ShowsBusySign => IsRunning || IsPreparingDialog;
 
     [ObservableProperty]
     private string _title = string.Empty;

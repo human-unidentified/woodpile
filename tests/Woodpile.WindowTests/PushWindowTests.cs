@@ -35,6 +35,41 @@ public sealed class PushWindowTests(HeadlessApp app)
         Assert.Empty(repo.Run("-C", remote, "for-each-ref").StandardOutput.Trim());
     }
 
+    [Fact]
+    public async Task StageBetweenTwoClicks_OpensOneDialog()
+    {
+        using var repo = HistoryRepo.Create(1);
+        AddBareRemote(repo);
+        repo.WriteFile("new.txt", "new");
+
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            var button = driver.Window.GetVisualDescendants().OfType<ToolbarButton>().Single(item => item.Label == "Push");
+            await driver.WaitForAsync(() => button.IsEffectivelyEnabled);
+            var opened = 0;
+            using var openings = Window.WindowOpenedEvent.AddClassHandler<DialogBase>((_, _) => opened++);
+
+            WindowDriver.ClickAtOnce(button);
+            var stage = driver.ViewModel.Operations.RunQuietAsync(tab, "Stage all", token => tab.StageAllAsync(cancellationToken: token));
+            WindowDriver.ClickAtOnce(button);
+
+            await stage;
+            await driver.WaitForAsync(() => opened > 0);
+            // The second click would read the same data as the first one. These reads start later, so they end later.
+            for (var read = 0; read < 3; read++)
+            {
+                await tab.ShowCurrentStatusAsync();
+                await tab.GetRemotesAsync();
+                await tab.ResolveRemoteAsync();
+            }
+
+            Assert.Equal(1, opened);
+            WindowDriver.Press(await driver.WaitForDialogAsync<DialogBase>(), PhysicalKey.Escape);
+            await driver.WaitForAsync(() => driver.Window.OwnedWindows.Count == 0);
+        });
+    }
+
     [Theory]
     [InlineData(PhysicalKey.Enter)]
     [InlineData(PhysicalKey.Escape)]

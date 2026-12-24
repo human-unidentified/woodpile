@@ -38,12 +38,12 @@ public sealed partial class MainWindow
         }
 
         var merged = await new WorktreeOps(tab.Session.Runner).IsBranchMergedAsync(tab.RepoPath, branch.Name, "HEAD");
-        var confirm = await new ConfirmDialog(
+        var confirm = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
             merged ? "Delete branch" : "Force delete branch",
             merged ? $"Delete branch \"{branch.Name}\"?" : $"Branch '{branch.Name}' is not fully merged. Delete it anyway?",
             null,
             merged ? "Delete branch" : "Force delete",
-            dangerous: true).ShowDialog<bool>(this);
+            dangerous: true));
         if (!confirm)
         {
             return;
@@ -138,7 +138,7 @@ public sealed partial class MainWindow
 
     private async void OnCreateBranchClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await RunDialogCommandAsync(async () =>
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
@@ -183,7 +183,7 @@ public sealed partial class MainWindow
 
     private async void OnMergeClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        await RunDialogCommandAsync(async () =>
         {
             if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
             {
@@ -216,15 +216,16 @@ public sealed partial class MainWindow
 
                 if (entries.Count == 0)
                 {
-                    await new ErrorDialog("Merge", "No branches available to merge.").ShowDialog(this);
+                    await ShowTabDialogAsync(tab, new ErrorDialog("Merge", "No branches available to merge."));
                     return;
                 }
 
+                viewModel.BeginDialog(tab);
                 ShowPickerFlyout(anchor, entries, "Search branches...");
             }
             catch (GitException exception)
             {
-                await new ErrorDialog("Merge", FormatError(exception)).ShowDialog(this);
+                await ShowTabDialogAsync(tab, new ErrorDialog("Merge", FormatError(exception)));
             }
         }, "Merge");
     }
@@ -233,7 +234,7 @@ public sealed partial class MainWindow
     {
         await tab.ShowCurrentStatusAsync();
         var dialog = new MergeDialog(sourceLabel ?? sourceRef, tab.BranchName);
-        var result = await dialog.ShowDialog<MergeDialogResult?>(this);
+        var result = await ShowTabDialogAsync<MergeDialogResult?>(tab, dialog);
         if (result is null)
         {
             return;
@@ -301,7 +302,7 @@ public sealed partial class MainWindow
         }
 
         searchBox.TextChanged += (_, _) => Refresh(searchBox.Text);
-        listBox.Tapped += async (_, e) => await RunUiAsync(async () =>
+        listBox.Tapped += async (_, e) => await RunDialogCommandAsync(async () =>
         {
             if (e.Source is not Control { DataContext: string } || listBox.SelectedIndex < 0)
             {
@@ -318,7 +319,7 @@ public sealed partial class MainWindow
             }
 
             e.Handled = true;
-            await RunUiAsync(ActivateSelectedAsync, "Branch picker");
+            await RunDialogCommandAsync(ActivateSelectedAsync, "Branch picker");
         }
 
         searchBox.KeyDown += OnPickerKeyDown;
@@ -350,7 +351,7 @@ public sealed partial class MainWindow
             startLabel,
             existingBranches,
             (name, token) => branchOps.IsValidNameAsync(tab.RepoPath, name, token));
-        var result = await dialog.ShowDialog<BranchDialogResult?>(this);
+        var result = await ShowTabDialogAsync<BranchDialogResult?>(tab, dialog);
         if (result is null || string.IsNullOrWhiteSpace(result.Name))
         {
             return;

@@ -35,6 +35,8 @@ public sealed class PushFlowGitTests : IAsyncLifetime
         _main = TestMainViewModel.Create(_store, _ui, _dialogs);
         _main.PersistPreferences();
         _tab = await TestTab.OpenAsync(_repo, _ui);
+        _main.Tabs.Add(_tab);
+        _main.ActiveTab = _tab;
     }
 
     public Task DisposeAsync()
@@ -62,6 +64,23 @@ public sealed class PushFlowGitTests : IAsyncLifetime
             (request.LocalBranch, request.RemoteBranch, request.SelectedRemote, request.Track, request.PushAllTags, request.Ahead));
         AssertNothingPushed();
         Assert.Equal(settings, ReadSettings());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TabThatIsNotActiveAfterTheRead_OpensNoDialog(bool hasRemote)
+    {
+        if (hasRemote)
+        {
+            await AddRemoteAsync();
+        }
+
+        _main.ActiveTab = null;
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => _main.Push.RunAsync(_tab, "main"));
+
+        Assert.Empty(_dialogs.Shown);
     }
 
     [Fact]

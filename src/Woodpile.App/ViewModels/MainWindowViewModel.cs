@@ -1206,6 +1206,20 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Call it right before a dialog of a tab opens. The reads before it can take long, and the user can close the tab
+    /// or go to another one. Then the command ends with no dialog.
+    /// </summary>
+    public void BeginDialog(RepoTabViewModel tab)
+    {
+        if (!ReferenceEquals(ActiveTab, tab))
+        {
+            throw new OperationCanceledException("The tab of the dialog is not active any more.");
+        }
+
+        tab.DialogCommands.DialogOpens();
+    }
+
     public void CloseTab(RepoTabViewModel tab)
     {
         var index = Tabs.IndexOf(tab);

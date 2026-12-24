@@ -110,6 +110,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         _autoFetchCoordinator = autoFetchCoordinator;
         _worktreeStatusSlots = worktreeStatusSlots;
         Progress = new TabProgress(ui);
+        DialogCommands = new DialogCommandGate(busy => Progress.IsPreparingDialog = busy);
         var trimmed = session.RepoPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var name = Path.GetFileName(trimmed);
         var folderName = string.IsNullOrEmpty(name) ? session.RepoPath : name;
@@ -266,6 +267,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         RefsChanged = null;
         RefreshFailed = null;
         _disposed = true;
+        DialogCommands.Release();
         _statusGeneration++;
         _refsGeneration++;
         _worktreesGeneration++;
@@ -341,6 +343,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     public RepoSession Session { get; }
 
     public TabProgress Progress { get; }
+
+    public DialogCommandGate DialogCommands { get; }
 
     private readonly string _mainFolderName;
 

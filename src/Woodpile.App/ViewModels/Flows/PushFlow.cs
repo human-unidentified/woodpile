@@ -20,6 +20,7 @@ public sealed class PushFlow(MainWindowViewModel main, OperationRunner operation
         var remotes = await tab.GetRemotesAsync();
         if (remotes.Count == 0)
         {
+            main.BeginDialog(tab);
             await dialogs.ShowErrorAsync("Push", "No remote repository configured.");
             return;
         }
@@ -34,6 +35,7 @@ public sealed class PushFlow(MainWindowViewModel main, OperationRunner operation
             localBranch,
             tab.BranchName,
             tab.Upstream);
+        main.BeginDialog(tab);
         var result = await dialogs.ShowPushAsync(new PushDialogRequest(
             remotes,
             localBranch,
