@@ -3,7 +3,7 @@ using System.ComponentModel;
 namespace Woodpile.App.ViewModels;
 
 // A class, not a record: a new item in the list would clear the selection and the focus of the row.
-public sealed class SidebarFolderRow : INotifyPropertyChanged, ITreeRow
+public sealed class SidebarFolderRow : IExpandableRow
 {
     private bool _isExpanded;
     private bool _containsCurrent;
@@ -24,6 +24,8 @@ public sealed class SidebarFolderRow : INotifyPropertyChanged, ITreeRow
     public string Label { get; }
 
     public int Depth { get; }
+
+    public bool IsFolder => true;
 
     public string FullName => Key[(Key.IndexOf('/') + 1)..];
 

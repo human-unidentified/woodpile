@@ -58,18 +58,17 @@ public sealed class RepoTreeModelTests
     }
 
     [Fact]
-    public void Row_Expand_UpdatesChevrons()
+    public void Row_Expand_UpdatesTheChevron()
     {
         var row = Row("src", 0, TreeEntryKind.Tree);
         var changed = new List<string?>();
         row.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-        Assert.True(row.ShowCollapsedChevron);
+        Assert.Equal("Expand src", row.ToggleName);
 
         row.IsExpanded = true;
 
-        Assert.True(row.ShowExpandedChevron);
-        Assert.False(row.ShowCollapsedChevron);
-        Assert.Contains(nameof(RepoTreeRow.ShowExpandedChevron), changed);
+        Assert.Equal("Collapse src", row.ToggleName);
+        Assert.Equal([nameof(row.IsExpanded), nameof(row.ToggleText), nameof(row.ToggleName)], changed);
     }
 
     private static RepoTreeRow Row(string name, int depth, TreeEntryKind kind = TreeEntryKind.Blob) =>

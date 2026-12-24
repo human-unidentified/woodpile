@@ -155,8 +155,7 @@ internal sealed class TreeListView
         return _list.ContainerFromItem(row) ?? throw new InvalidOperationException($"{row} is not in view.");
     }
 
-    private Button ChevronOf(object row) =>
-        ContainerOf(row).GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("chevron"));
+    private TreeChevron ChevronOf(object row) => ContainerOf(row).GetVisualDescendants().OfType<TreeChevron>().Single();
 
     private static string Line(object? row)
     {
@@ -174,11 +173,5 @@ internal sealed class TreeListView
         _ => throw new InvalidOperationException($"Unknown row {row}."),
     };
 
-    private static bool? IsExpanded(object row) => row switch
-    {
-        FileFolderRow folder => folder.IsExpanded,
-        SidebarFolderRow folder => folder.IsExpanded,
-        RepoTreeRow { IsFolder: true } folder => folder.IsExpanded,
-        _ => null,
-    };
+    private static bool? IsExpanded(object row) => row is IExpandableRow { IsFolder: true } folder ? folder.IsExpanded : null;
 }

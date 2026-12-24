@@ -154,11 +154,9 @@ public sealed partial class RepoBrowserWindow : Window
 
     private async void OnTreeDoubleTapped(object? sender, TappedEventArgs e)
     {
-        // Two fast clicks on the chevron are two toggles. They must not add a third one here.
         if (_viewModel is { } viewModel
-            && e.Source is Visual source
-            && source.FindAncestorOfType<Button>(includeSelf: true) is null
-            && source.FindAncestorOfType<ListBoxItem>() is { DataContext: RepoTreeRow row })
+            && !TreeChevron.IsSourceOf(e)
+            && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>() is { DataContext: RepoTreeRow row })
         {
             await viewModel.ToggleAsync(row);
         }

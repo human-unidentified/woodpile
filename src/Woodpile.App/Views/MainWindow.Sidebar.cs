@@ -258,9 +258,8 @@ public sealed partial class MainWindow
 
     private void OnSidebarFolderDoubleTapped(object? sender, TappedEventArgs e)
     {
-        // Two fast clicks on the chevron are two toggles. They must not add a third one here.
         if (sender is not Control { DataContext: SidebarFolderRow folder } control
-            || FindVisualAncestor<Button>(e.Source as Control) is not null
+            || TreeChevron.IsSourceOf(e)
             || DataContext is not MainWindowViewModel { ActiveTab: { } tab }
             || FindVisualAncestor<ListBox>(control) is not { } list)
         {

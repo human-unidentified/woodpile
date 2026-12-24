@@ -5,7 +5,7 @@ using Woodpile.Git.Model;
 namespace Woodpile.App.ViewModels;
 
 /// <summary>One visible line of the file tree.</summary>
-public sealed class RepoTreeRow : INotifyPropertyChanged, ITreeRow
+public sealed class RepoTreeRow : IExpandableRow
 {
     private bool _isExpanded;
     private bool _isLoading;
@@ -46,10 +46,6 @@ public sealed class RepoTreeRow : INotifyPropertyChanged, ITreeRow
 
     public bool ShowFileIcon => !IsFolder;
 
-    public bool ShowCollapsedChevron => IsFolder && !_isExpanded;
-
-    public bool ShowExpandedChevron => IsFolder && _isExpanded;
-
     public string Details => Kind switch
     {
         TreeEntryKind.Tree => "Folder",
@@ -76,8 +72,6 @@ public sealed class RepoTreeRow : INotifyPropertyChanged, ITreeRow
 
             _isExpanded = value;
             OnPropertyChanged(nameof(IsExpanded));
-            OnPropertyChanged(nameof(ShowCollapsedChevron));
-            OnPropertyChanged(nameof(ShowExpandedChevron));
             OnPropertyChanged(nameof(ToggleText));
             OnPropertyChanged(nameof(ToggleName));
         }
