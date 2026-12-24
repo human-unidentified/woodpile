@@ -44,9 +44,9 @@
 - A `Discard` that fails or stops says what is done and what is not. `Discard all` says it also when its tab or the window closes.
 - `Discard` keeps an edit that another program saves while it moves the new files to the Recycle Bin, and it names the file. Before, that edit was lost.
 - `Discard hunk` and `Discard selected lines` no longer lose the other edits in the file when git fails to write it. Woodpile puts the file back, or it names a copy.
-- `Stage`, `Unstage` and `Discard` of hunks and lines change the chosen place also with `diff.context=0` in the git config or `GIT_DIFF_OPTS` in the environment. Before, they could change other lines and report success.
+- `Stage`, `Unstage` and `Discard` of hunks and lines change the chosen place also with `diff.context=0` in the git config or `GIT_DIFF_OPTS` in the environment. Before, they could change other lines and report success. A diff now always shows three lines around a change, also when `diff.context` has another value.
 - While a diff option hides whitespace or line ending changes, the question before `Discard` of files, a folder or all changes says that the hidden changes are discarded too.
-- A Woodpile that a git alias or a hook started works in the repository that you open. Before, variables such as `GIT_DIR` could make it use the index and `HEAD` of the other repository, also in its terminal and external tools.
+- A Woodpile that a git alias or a hook started works in the repository that you open. Before, variables such as `GIT_DIR` could make it use the index and `HEAD` of the other repository, also in its terminal and external tools. `GIT_DIR` and `GIT_WORK_TREE` no longer choose the repository for Woodpile.
 
 ## [0.2.1] - 2026-12-24
 
