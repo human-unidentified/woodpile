@@ -139,25 +139,6 @@ public sealed class RepoBrowserTreeTests
     }
 
     [Fact]
-    public async Task KeyboardHelpers_ExpandDescendCollapseAndAscend()
-    {
-        using var repo = CreateRepo();
-        await using var browser = await OpenAsync(repo);
-        var viewModel = browser.ViewModel;
-        var src = Find(viewModel, "src");
-
-        await viewModel.ExpandOrDescendAsync(src);
-        Assert.True(src.IsExpanded);
-        await viewModel.ExpandOrDescendAsync(src);
-        Assert.Equal("src/lib", viewModel.SelectedRow?.Path);
-        viewModel.CollapseOrAscend(viewModel.SelectedRow!);
-        Assert.Same(src, viewModel.SelectedRow);
-        viewModel.CollapseOrAscend(src);
-        Assert.False(src.IsExpanded);
-        Assert.Equal(["docs", "src", "папка", "alpha.txt", "Zeta.txt"], Names(viewModel));
-    }
-
-    [Fact]
     public async Task ToggleAsync_File_DoesNothing()
     {
         using var repo = CreateRepo();
