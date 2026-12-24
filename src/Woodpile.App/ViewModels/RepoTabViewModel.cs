@@ -4,6 +4,7 @@ using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Git.Search;
+using Woodpile.Platform.Logging;
 using Woodpile.Platform.Shell;
 
 namespace Woodpile.App.ViewModels;
@@ -64,6 +65,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private readonly Dictionary<string, string> _branchWorktrees = new(StringComparer.Ordinal);
     private readonly IPlatformShell _platformShell;
     private readonly IUiDispatcher _ui;
+    private readonly FileLog? _fileLog;
+    private readonly string _cacheDirectory;
     private readonly AutoFetchCoordinator _autoFetchCoordinator;
     private readonly SemaphoreSlim _worktreeStatusSlots;
     private readonly PendingCommands _pendingCommands = new();
@@ -88,6 +91,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         RepoSession session,
         IPlatformShell platformShell,
         IUiDispatcher ui,
+        FileLog? fileLog,
+        string cacheDirectory,
         PathIndexBuildCoordinator pathIndexCoordinator,
         AutoFetchCoordinator autoFetchCoordinator,
         SemaphoreSlim worktreeStatusSlots)
@@ -95,6 +100,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         Session = session;
         _platformShell = platformShell;
         _ui = ui;
+        _fileLog = fileLog;
+        _cacheDirectory = cacheDirectory;
         _pathIndexCoordinator = pathIndexCoordinator;
         _autoFetchCoordinator = autoFetchCoordinator;
         _worktreeStatusSlots = worktreeStatusSlots;
@@ -206,7 +213,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
                 }
                 catch (Exception exception) when (RefreshParts.IsReadError(exception))
                 {
-                    (Avalonia.Application.Current as App)?.LogCritical("Repository watcher refresh", exception);
+                    _fileLog?.Error("app", $"Repository watcher refresh: {exception}");
                 }
 
                 if (_refreshQueue.Hold() is { } hold)

@@ -1,7 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Running;
 using Woodpile.Git.Search;
-using Woodpile.Platform.Storage;
 
 namespace Woodpile.App.ViewModels;
 
@@ -335,7 +334,7 @@ public partial class RepoTabViewModel
 
     private async Task BuildPathIndexAsync(CancellationToken token)
     {
-        var cachePath = PathIndexCache.GetCachePath(AppPaths.ForCurrentProcess().CacheDirectory, Session.CommonDir);
+        var cachePath = PathIndexCache.GetCachePath(_cacheDirectory, Session.CommonDir);
         try
         {
             await _ui.InvokeAsync(() =>
