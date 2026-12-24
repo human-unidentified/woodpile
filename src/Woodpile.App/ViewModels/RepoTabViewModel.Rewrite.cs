@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
@@ -192,7 +191,7 @@ public partial class RepoTabViewModel
             await Task.Delay(EligibilityDebounceMs, token).ConfigureAwait(false);
             var eligibility = await CheckRewriteEligibilityAsync(row, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (token.IsCancellationRequested
                     || !ReferenceEquals(_eligibilityCancellation, cancellation)

@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
@@ -112,7 +111,7 @@ public partial class RepoTabViewModel
     {
         if (value)
         {
-            App.FireAndForget(LoadCommitIdentityAsync(), "Load commit identity");
+            _ui.Observe(LoadCommitIdentityAsync(), "Load commit identity");
         }
     }
 
@@ -178,7 +177,7 @@ public partial class RepoTabViewModel
         _draftTimer.Start();
     }
 
-    private readonly DispatcherTimer _draftTimer;
+    private readonly IUiTimer _draftTimer;
     private bool _amendAtLastEdit;
 
     internal event Action<string>? CommitDraftChanged;
@@ -221,7 +220,7 @@ public partial class RepoTabViewModel
         {
             _headMessage = null;
             _amendCancellation = new CancellationTokenSource();
-            App.FireAndForget(LoadAmendInfoAsync(_amendCancellation.Token), "Load amend info");
+            _ui.Observe(LoadAmendInfoAsync(_amendCancellation.Token), "Load amend info");
         }
         else
         {
@@ -255,7 +254,7 @@ public partial class RepoTabViewModel
         var stored = pending is not null && pending.Contains('\uFFFD')
             ? await new StoredMessageReader(Session.Runner).ReadPendingAsync(RepoPath, Session.GitDir, cancellationToken)
             : null;
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        await _ui.InvokeAsync(() =>
         {
             _pendingMessage = stored;
             UpdateCommitState();
@@ -351,7 +350,7 @@ public partial class RepoTabViewModel
             }
 
             await new CommitOps(Session.Runner).CommitAsync(RepoPath, message, amend, onOutput, noVerify, signOff, cancellationToken: token);
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 CommitMessage = string.Empty;
                 _draftTimer.Stop();
@@ -399,7 +398,7 @@ public partial class RepoTabViewModel
             }
         }
 
-        App.FireAndForget(LoadWorkingDiffSelectionAsync(ordered), "Load working diff");
+        _ui.Observe(LoadWorkingDiffSelectionAsync(ordered), "Load working diff");
     }
 
     partial void OnSelectedChangeChanged(FileChangeItem? value)
@@ -416,7 +415,7 @@ public partial class RepoTabViewModel
         }
 
         UpdateSelectionSummary();
-        App.FireAndForget(LoadWorkingDiffSelectionAsync(_selectedChanges), "Load working diff");
+        _ui.Observe(LoadWorkingDiffSelectionAsync(_selectedChanges), "Load working diff");
     }
 
     public Task<string?> StageFilesAsync(IReadOnlyList<string> paths, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
@@ -545,7 +544,7 @@ public partial class RepoTabViewModel
         // The submodules refresh outside the queue, so the next command does not wait for "git submodule status".
         if (RefreshParts.AfterIndexCommand(before, _lastStatus) is var parts and not RepoChangeKind.None)
         {
-            App.FireAndForget(RefreshForChangeAsync(parts), "Refresh submodules");
+            _ui.Observe(RefreshForChangeAsync(parts), "Refresh submodules");
         }
 
         return null;
