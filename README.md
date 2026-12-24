@@ -26,7 +26,7 @@ To keep settings next to the program (portable mode), create an empty file `port
 | **History** | Commit graph, branch / remote / tag badges, unpushed markers, `Current branch` / `All branches`, compare two commits, file history |
 | **Search** | By message, author, hash and file path (`author:`, `msg:`, `sha:`, `file:`), with a cached path index |
 | **Changes** | Files as a tree or a flat list; stage and unstage by folder, file, hunk or line; discard; commit and amend; stash; submodule changes; select several files for a combined diff |
-| **Diff** | Inline and side-by-side, virtualized for large files; combined diff for several files; syntax colors with a theme for the light and the dark look |
+| **Diff** | Inline and side-by-side, virtualized for large files; combined diff for several files; syntax colors with a theme for the light and the dark look (**Settings → Appearance**); marks on changed words; options to hide line ending or whitespace changes; arrows to the next and previous change |
 | **Branches and remotes** | Create, checkout, rename, delete, merge; rebase onto a branch or remote branch; reset to a remote branch (soft, mixed or hard); fetch, pull, push; tags; `Create pull request` link |
 | **Conflicts** | Banner with `Abort` / `Continue` for merge, rebase, cherry-pick and revert; per-file `Ours` / `Theirs` / open in editor |
 | **Commits** | Cherry-pick and revert from the history menu |
@@ -58,7 +58,7 @@ Not there yet: interactive rebase, clone, init, remote management (add, rename, 
 | `Ctrl+Shift+M` | Go to the commit message box |
 | `Space` | Stage or unstage the selected changes |
 | `Delete` | Discard or delete the selected change |
-| `Ctrl+A` / `Ctrl+C` | Select all files / copy their paths (in Changes and in commit files) |
+| `Ctrl+A` / `Ctrl+C` | In file lists: select all files / copy their paths. In the diff: select all / copy the selection |
 | `F2` / `Delete` | Rename / delete the selected branch in the sidebar |
 | `Left` / `Right` / `Enter` | Close or open a folder in the sidebar, Changes or commit files |
 | `Shift+F10` or `Menu` | Open the context menu (sidebar and history) |
@@ -79,7 +79,7 @@ In the blame view:
 | `[` | Blame the previous revision of the current line |
 | `Alt+Left` / `Alt+Right` | Back / forward |
 
-The full list, in groups, is in **Help → Keyboard shortcuts**. Each key also shows in a menu item or in the tooltip of its button. On macOS use `Cmd` instead of `Ctrl`.
+The full list, in groups, is in **Help → Keyboard shortcuts**. Many keys also show in a menu item or in the tooltip of a button. On macOS use `Cmd` instead of `Ctrl`.
 
 ## Worktrees and AI agents
 
@@ -105,7 +105,12 @@ Add this paragraph to the `AGENTS.md` or `CLAUDE.md` of your project:
 | Logs | `%LOCALAPPDATA%\Woodpile\logs` | `~/.local/state/Woodpile/logs` | `~/Library/Logs/Woodpile` |
 | Cache | `%LOCALAPPDATA%\Woodpile\cache` | `~/.cache/Woodpile` | `~/Library/Caches/Woodpile` |
 
-Woodpile writes nothing into your repositories except: backup refs `refs/woodpile/backup/*` before a history edit, `woodpile.json` in the Git folder of a worktree, and a `/.worktrees/` line in `.git/info/exclude` when you create a worktree in the default location.
+Apart from the Git operations that you start, Woodpile writes only this into your repositories:
+
+- backup refs `refs/woodpile/backup/*` before a history edit;
+- `woodpile.json` in the Git folder of a worktree, and the branch description in the Git config, for worktree labels;
+- a `/.worktrees/` line in `.git/info/exclude` when you create a worktree in the default location;
+- Git settings and a commit-graph when you accept a fix from the repository health checks.
 
 Woodpile runs your installed `git` for every operation. It has no network code of its own and sends no telemetry.
 
