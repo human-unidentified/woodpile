@@ -1,5 +1,9 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Woodpile.App.Controls;
+using Woodpile.App.Highlighting;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.App.Views;
@@ -112,6 +116,44 @@ public sealed class SyntaxWindowTests(HeadlessApp app)
 
             await driver.WaitForAsync(() => view.ColoredTextCount == 3, () => $"{view.ColoredTextCount} colored texts");
         });
+    }
+
+    [Fact]
+    public async Task AThemeFromSettings_ChangesTheDrawnColors_WithNoNewRead()
+    {
+        using var repo = CreateRepo();
+        repo.Commit("Change a line");
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var view = driver.Find<DiffPane>("DiffGrid").GetVisualDescendants().OfType<DiffViewControl>().Single();
+            await tab.SelectCommitByShaAsync(repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
+            var lightPlusKeyword = new SyntaxColor(0x00, 0x00, 0xFF);
+            await driver.WaitForAsync(() => view.DrawnSyntaxColors.Contains(lightPlusKeyword));
+            await driver.WaitForAsync(() => driver.ViewModel.IsSyntaxIdle);
+            var reads = ColorGitCalls();
+
+            WindowDriver.Click(driver.Window.GetVisualDescendants().OfType<ToolbarButton>().Single(button => button.Label == "Settings"));
+            var dialog = await driver.WaitForDialogAsync<SettingsDialog>();
+            dialog.GetLogicalDescendants().OfType<ListBox>().First().SelectedIndex = 2;
+            var box = await FindAsync(driver, dialog, "Syntax theme for the light look");
+            box.SelectedIndex = 3;
+
+            await driver.WaitForAsync(() => !view.DrawnSyntaxColors.Contains(lightPlusKeyword) && view.ColoredTextCount > 0);
+            Assert.Equal(reads, ColorGitCalls());
+
+            // Cancel undoes the preview.
+            dialog.Close();
+            await driver.WaitForAsync(() => view.DrawnSyntaxColors.Contains(lightPlusKeyword));
+        });
+    }
+
+    private static async Task<ComboBox> FindAsync(WindowDriver driver, Window dialog, string name)
+    {
+        ComboBox? box = null;
+        await driver.WaitForAsync(() => (box = dialog.GetVisualDescendants().OfType<ComboBox>()
+            .SingleOrDefault(candidate => AutomationProperties.GetName(candidate) == name)) is not null);
+        return box!;
     }
 
     // The command log of the app. Only the color loader runs these commands here.

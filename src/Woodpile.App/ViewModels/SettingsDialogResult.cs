@@ -1,3 +1,4 @@
+using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Platform.Tools;
 
 namespace Woodpile.App.ViewModels;
@@ -37,4 +38,6 @@ public sealed record SettingsDialogResult(
     public required bool FilesAsTree { get; init; }
 
     public required bool HighlightRows { get; init; }
+
+    public required SyntaxPreferences Syntax { get; init; }
 }

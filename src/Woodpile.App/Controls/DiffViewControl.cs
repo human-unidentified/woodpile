@@ -12,6 +12,7 @@ using Avalonia.Utilities;
 using Avalonia.VisualTree;
 using Avalonia.Styling;
 using Woodpile.App.Highlighting;
+using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
@@ -218,7 +219,9 @@ public sealed class DiffViewControl : Decorator
         private readonly List<HunkHitTarget> _hunkHitTargets = [];
         private readonly DiffSelection _selection = new();
         private readonly DiffTextSelection _textSelection = new();
-        private readonly Dictionary<SyntaxColor, TextRunProperties> _syntaxStyles = [];
+        private readonly Dictionary<SyntaxColor, (SyntaxColor Drawn, TextRunProperties Style)> _syntaxStyles = [];
+        private IReadOnlyList<Rgb> _syntaxBackgrounds = [];
+        private bool _onScreen;
         private readonly List<int> _lineHeaders = [];
         private readonly List<int> _rowHeaders = [];
         private readonly List<Visual> _watched = [];
@@ -299,7 +302,7 @@ public sealed class DiffViewControl : Decorator
 
         public int ColoredTextCount { get; private set; }
 
-        public IReadOnlyCollection<SyntaxColor> DrawnSyntaxColors => _syntaxStyles.Keys;
+        public IReadOnlyCollection<SyntaxColor> DrawnSyntaxColors => _syntaxStyles.Values.Select(style => style.Drawn).ToArray();
 
         public bool HasDrawnItsLines { get; private set; }
 
@@ -487,6 +490,14 @@ public sealed class DiffViewControl : Decorator
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
         {
             base.OnAttachedToVisualTree(e);
+            _onScreen = true;
+            if (_syntax is not null)
+            {
+                // The settings can have changed while the view was not on screen.
+                _syntax.SettingsChanged += OnSyntaxChanged;
+                ClearTextCaches();
+            }
+
             _watched.AddRange(this.GetSelfAndVisualAncestors());
             foreach (var visual in _watched)
             {
@@ -503,7 +514,12 @@ public sealed class DiffViewControl : Decorator
             }
 
             _watched.Clear();
-            _syntax?.Hide();
+            _onScreen = false;
+            if (_syntax is not null)
+            {
+                _syntax.SettingsChanged -= OnSyntaxChanged;
+                _syntax.Hide();
+            }
         }
 
         private void OnVisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
@@ -1462,6 +1478,11 @@ public sealed class DiffViewControl : Decorator
             _buttonBackground = FindBrush("WpCardBrush", Brushes.White);
             _addedMarker = FindBrush("WpOkBrush", Brushes.Green);
             _removedMarker = FindBrush("WpDangerBrush", Brushes.Red);
+            _syntaxBackgrounds = SyntaxContrast.BackgroundKeys.Select(key =>
+            {
+                var color = (FindBrush(key, Brushes.White) as ISolidColorBrush)?.Color ?? Colors.White;
+                return new Rgb(color.R, color.G, color.B);
+            }).ToArray();
         }
 
         private void SetSyntax(DiffSyntax? syntax)
@@ -1474,6 +1495,7 @@ public sealed class DiffViewControl : Decorator
             if (_syntax is not null)
             {
                 _syntax.Changed -= OnSyntaxChanged;
+                _syntax.SettingsChanged -= OnSyntaxChanged;
                 _syntax.Hide();
             }
 
@@ -1481,10 +1503,14 @@ public sealed class DiffViewControl : Decorator
             if (syntax is not null)
             {
                 syntax.Changed += OnSyntaxChanged;
+                if (_onScreen)
+                {
+                    syntax.SettingsChanged += OnSyntaxChanged;
+                }
             }
         }
 
-        // The new texts have the same size, so only the colors change.
+        // New colors or new settings. The new texts have the same size, so only the colors change.
         private void OnSyntaxChanged()
         {
             ClearTextCaches();
@@ -1568,7 +1594,7 @@ public sealed class DiffViewControl : Decorator
                 return null;
             }
 
-            var palette = side.Palette(_cachedDarkTheme == true);
+            var palette = side.Palette(_syntax.Theme(_cachedDarkTheme == true));
             var source = 0;
             var drawn = 0;
             List<ValueSpan<TextRunProperties>>? styles = null;
@@ -1599,14 +1625,17 @@ public sealed class DiffViewControl : Decorator
 
         private TextRunProperties SyntaxStyle(SyntaxColor color)
         {
-            if (!_syntaxStyles.TryGetValue(color, out var style))
+            if (!_syntaxStyles.TryGetValue(color, out var cached))
             {
-                var brush = new ImmutableSolidColorBrush(Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue));
-                style = new GenericTextRunProperties(_typeface, _fontSize, foregroundBrush: brush);
-                _syntaxStyles.Add(color, style);
+                var readable = SyntaxContrast.Readable(color, _cachedDarkTheme == true, _syntaxBackgrounds);
+                var brush = new ImmutableSolidColorBrush(Color.FromRgb(readable.R, readable.G, readable.B));
+                cached = (
+                    new SyntaxColor(readable.R, readable.G, readable.B),
+                    new GenericTextRunProperties(_typeface, _fontSize, foregroundBrush: brush));
+                _syntaxStyles.Add(color, cached);
             }
 
-            return style;
+            return cached.Style;
         }
 
         private static void DrawBody(DrawingContext context, FormattedText plain, TextLayout? colored, Point origin)

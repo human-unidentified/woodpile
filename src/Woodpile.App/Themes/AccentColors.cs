@@ -32,6 +32,10 @@ internal static class AccentColors
     public static Rgb FillColor(Rgb accent, bool dark, IReadOnlyList<Rgb> backgrounds) =>
         Shift(accent, dark ? White : Black, 0, FillContrast, backgrounds);
 
+    /// <summary>The color, or its nearest shade that reaches the text contrast.</summary>
+    public static Rgb Readable(Rgb color, bool dark, IReadOnlyList<Rgb> backgrounds) =>
+        Shift(color, dark ? White : Black, 0, TextContrast, backgrounds);
+
     public static Rgb ForegroundOn(Rgb fill)
     {
         var white = Contrast(fill, White);

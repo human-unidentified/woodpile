@@ -296,6 +296,14 @@ public sealed class Settings
         public bool FilesAsTree { get; set; } = DefaultFilesAsTree;
 
         public bool HighlightRows { get; set; }
+
+        public const string DefaultSyntaxThemeLight = "LightPlus";
+
+        public string SyntaxThemeLight { get; set; } = DefaultSyntaxThemeLight;
+
+        public const string DefaultSyntaxThemeDark = "DarkPlus";
+
+        public string SyntaxThemeDark { get; set; } = DefaultSyntaxThemeDark;
     }
 
     public sealed class FetchSettings

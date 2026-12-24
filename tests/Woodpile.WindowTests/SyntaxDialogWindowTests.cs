@@ -1,5 +1,6 @@
 using Avalonia.VisualTree;
 using Woodpile.App.Controls;
+using Woodpile.App.Highlighting.TextMate;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.App.Views;
 using Woodpile.Git.Model;
@@ -60,6 +61,8 @@ public sealed class SyntaxDialogWindowTests(HeadlessApp app)
         private volatile bool _cancelled;
 
         public int MaxFileBytes { get; set; } = 1024;
+
+        public SyntaxColorScheme Scheme { get; } = new(new TextMateThemes(_ => { }));
 
         public bool Started => _started;
 

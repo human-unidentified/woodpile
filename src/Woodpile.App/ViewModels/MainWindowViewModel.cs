@@ -314,6 +314,14 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool HighlightRows { get; private set; }
 
+    public SyntaxPreferences Syntax { get; private set; } = SyntaxPreferences.Default;
+
+    private void UseSyntax(SyntaxPreferences preferences)
+    {
+        Syntax = preferences.Normalize();
+        _syntax.UseThemes(Syntax.LightTheme, Syntax.DarkTheme);
+    }
+
     [ObservableProperty]
     private bool _isInBackground;
 
@@ -657,6 +665,7 @@ public partial class MainWindowViewModel : ViewModelBase
             BranchesAsTree = settings.Ui.BranchesAsTree;
             FilesAsTree = settings.Ui.FilesAsTree;
             HighlightRows = settings.Ui.HighlightRows;
+            UseSyntax(SyntaxPreferences.From(settings.Ui));
             SidebarWidth = settings.Sidebar.Width > 0
                 ? Math.Max(LayoutLimits.SidebarMinWidth, settings.Sidebar.Width)
                 : Settings.SidebarSettings.DefaultWidth;
@@ -933,6 +942,7 @@ public partial class MainWindowViewModel : ViewModelBase
             BranchesAsTree = BranchesAsTree,
             FilesAsTree = FilesAsTree,
             HighlightRows = HighlightRows,
+            Syntax = Syntax,
         };
     }
 
@@ -965,6 +975,7 @@ public partial class MainWindowViewModel : ViewModelBase
         BranchesAsTree = result.BranchesAsTree;
         FilesAsTree = result.FilesAsTree;
         HighlightRows = result.HighlightRows;
+        UseSyntax(result.Syntax);
         CommitGuideColumn = Settings.CommitSettings.NormalizeGuideColumn(result.CommitGuideColumn);
         DiffTool = result.DiffTool;
         MergeTool = result.MergeTool;
@@ -1777,6 +1788,7 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.BranchesAsTree = BranchesAsTree;
             settings.Ui.FilesAsTree = FilesAsTree;
             settings.Ui.HighlightRows = HighlightRows;
+            Syntax.WriteTo(settings.Ui);
             settings.Fetch ??= new();
             settings.Fetch.FromAllRemotes = FetchFromAllRemotes;
             settings.Fetch.Prune = FetchPrune;

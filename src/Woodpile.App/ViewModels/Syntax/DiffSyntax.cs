@@ -1,3 +1,4 @@
+using Woodpile.App.Highlighting;
 using Woodpile.Git.Model;
 
 namespace Woodpile.App.ViewModels.Syntax;
@@ -36,6 +37,16 @@ public sealed class DiffSyntax
 
     /// <summary>A view listens for new colors.</summary>
     internal bool HasViewer => Changed is not null;
+
+    /// <summary>A setting changed what the diff must draw. A view unsubscribes when it leaves the screen.</summary>
+    public event Action? SettingsChanged
+    {
+        add => _service.SettingsChanged += value;
+        remove => _service.SettingsChanged -= value;
+    }
+
+    /// <summary>Null when the theme does not load.</summary>
+    public ISyntaxTheme? Theme(bool isDark) => _service.Scheme.Theme(isDark);
 
     /// <param name="first">The index of the first file on screen.</param>
     /// <param name="last">The index of the last file on screen.</param>

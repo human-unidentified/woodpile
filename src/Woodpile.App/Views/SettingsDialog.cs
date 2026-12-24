@@ -51,6 +51,7 @@ public sealed class SettingsDialog : DialogBase
     private readonly NumericUpDown _autoFetchNumber;
     private readonly ExternalToolEditor _diffToolEditor;
     private readonly ExternalToolEditor _mergeToolEditor;
+    private readonly SyntaxSettingsEditor _syntaxEditor;
     private readonly CheckBox _commitGuideCheck;
     private readonly CheckBox _branchesAsTreeBox;
     private readonly CheckBox _filesAsTreeBox;
@@ -423,9 +424,11 @@ public sealed class SettingsDialog : DialogBase
             _highlightRowsBox,
             EditorWidth.Auto,
             HighlightRowsHint);
+        _syntaxEditor = new SyntaxSettingsEditor(initial.Syntax, NotifyChanged);
         _pageContent["Appearance"] = new FormPage(
             Card(themeRow, accentRow),
             Card(uiFontSettingRow, diffFontSettingRow),
+            Card(_syntaxEditor.Rows),
             Card(commitGuideRow),
             Card(layoutRow, sidebarRow),
             Card(branchesAsTreeRow, filesAsTreeRow, highlightRowsRow));
@@ -1435,6 +1438,7 @@ public sealed class SettingsDialog : DialogBase
             BranchesAsTree = _branchesAsTreeBox.IsChecked == true,
             FilesAsTree = _filesAsTreeBox.IsChecked == true,
             HighlightRows = _highlightRowsBox.IsChecked == true,
+            Syntax = _syntaxEditor.Value,
             CommitGuideColumn = (int)(_commitGuideNumber.Value ?? Settings.CommitSettings.DefaultGuideColumn),
             DiffTool = _diffToolEditor.Choice,
             MergeTool = _mergeToolEditor.Choice,
