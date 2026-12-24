@@ -13,7 +13,10 @@ public sealed class DiffPreviewDialog : DialogBase
         Height = 700;
         MinHeight = 400;
 
-        SetBody(new DiffViewControl { Lines = lines });
+        var view = new DiffViewControl { Lines = lines };
+        SetBody(view);
+        // A closed window stays in its visual tree. Without the lines the view stops the load and frees the colors.
+        Closed += (_, _) => view.Lines = null;
         AddCancelButton("Close", () => Close(), isDefault: true);
     }
 }

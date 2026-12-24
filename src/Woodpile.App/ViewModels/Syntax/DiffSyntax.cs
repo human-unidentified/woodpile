@@ -34,6 +34,9 @@ public sealed class DiffSyntax
     /// <summary>A file got its colors.</summary>
     public event Action? Changed;
 
+    /// <summary>A view listens for new colors.</summary>
+    internal bool HasViewer => Changed is not null;
+
     /// <param name="first">The index of the first file on screen.</param>
     /// <param name="last">The index of the last file on screen.</param>
     public void Show(int first, int last)

@@ -464,25 +464,7 @@ public sealed partial class MainWindow
         try
         {
             var files = await new StashOps(tab.Session.Runner).ReadDiffAsync(tab.RepoPath, entry.RefName);
-            var lines = new List<DiffLine>();
-            foreach (var file in files)
-            {
-                if (file.IsBinary)
-                {
-                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"{file.NewPath} (binary file)"));
-                    continue;
-                }
-
-                foreach (var hunk in file.Hunks)
-                {
-                    lines.AddRange(hunk.Lines);
-                }
-            }
-
-            if (lines.Count == 0)
-            {
-                lines.Add(new DiffLine(DiffLineKind.Context, null, null, "No changes."));
-            }
+            var lines = tab.PreviewDiff(files, "No changes.");
 
             await new DiffPreviewDialog("Stash diff", entry.Display, lines).ShowDialog(this);
         }

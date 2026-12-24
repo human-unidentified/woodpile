@@ -336,25 +336,7 @@ public sealed partial class MainWindow
         {
             var files = await new WorktreeOps(tab.Session.Runner)
                 .ReadBranchDiffAsync(tab.RepoPath, baseBranch, branchName);
-            var lines = new List<DiffLine>();
-            foreach (var file in files)
-            {
-                if (file.IsBinary)
-                {
-                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"{file.NewPath} (binary file)"));
-                    continue;
-                }
-
-                foreach (var hunk in file.Hunks)
-                {
-                    lines.AddRange(hunk.Lines);
-                }
-            }
-
-            if (lines.Count == 0)
-            {
-                lines.Add(new DiffLine(DiffLineKind.Context, null, null, "No differences against base."));
-            }
+            var lines = tab.PreviewDiff(files, "No differences against base.");
 
             var header = $"{baseBranch}...{branchName} · {(files.Count == 1 ? "1 file" : $"{files.Count} files")}";
             await new DiffPreviewDialog(title, header, lines).ShowDialog(this);
