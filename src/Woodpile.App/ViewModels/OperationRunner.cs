@@ -1,0 +1,201 @@
+using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Running;
+
+namespace Woodpile.App.ViewModels;
+
+/// <summary>Runs the git commands that the user starts, with the progress sheet or quietly.</summary>
+// No ConfigureAwait(false) here: the dialogs and the bound properties need the UI thread.
+public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, Action<string, Exception> logCritical)
+{
+    private int _quietStatusVersion;
+
+    /// <summary>True while a close of the window waits for git. No new command starts then.</summary>
+    public bool CloseAfterOperations { get; set; }
+
+    /// <summary>The close of the window compares it to keep the window open for a new error.</summary>
+    public int QuietFailures { get; private set; }
+
+    /// <summary>Runs a command with the progress sheet of the tab.</summary>
+    /// <returns>Null or empty on success, else the reason why the command did not run or failed.</returns>
+    public async Task<string?> RunAsync(
+        RepoTabViewModel tab,
+        string title,
+        Func<Action<string>, CancellationToken, Task<string?>> action,
+        string? detail = null,
+        bool closeOnSuccess = false,
+        ProgressKind kind = ProgressKind.Local)
+    {
+        if (CloseAfterOperations)
+        {
+            return "Woodpile is closing.";
+        }
+
+        var progress = tab.Progress;
+        if (progress.IsRunning)
+        {
+            return "Another operation is already running.";
+        }
+
+        progress.ShowOutput = main.ShowFullOutput;
+        progress.Begin(title, detail ?? string.Empty, kind);
+        string? error = null;
+        var cancelled = false;
+        try
+        {
+            error = await action(progress.Append, progress.Cancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            cancelled = true;
+            error = progress.StopRequested && kind != ProgressKind.Network
+                ? ProgressStopText.StoppedMessage
+                : "Operation cancelled.";
+        }
+        catch (GitException exception)
+        {
+            error = UiErrors.Format(exception);
+        }
+        catch (Exception exception)
+        {
+            logCritical(title, exception);
+            error = exception.Message;
+        }
+        finally
+        {
+            if (progress.StopRequested && error is null)
+            {
+                progress.Append("Stop requested. Git finished the current command.\n");
+            }
+
+            progress.Complete(error);
+            if (!string.IsNullOrEmpty(error))
+            {
+                progress.Title = cancelled ? CancelledProgressTitle(title) : FailedProgressTitle(title);
+            }
+            else if (progress.StopRequested && kind != ProgressKind.Network)
+            {
+                progress.Detail = ProgressStopText.StoppedAfterStep;
+            }
+        }
+
+        if (string.IsNullOrEmpty(error) && !progress.StopRequested && (!progress.ShowOutput || closeOnSuccess))
+        {
+            progress.Dismiss();
+        }
+
+        if (progress.StopRequested && kind != ProgressKind.Network)
+        {
+            await OfferRecoveryAfterStopAsync(tab, kind, cancelled);
+        }
+
+        return error;
+    }
+
+    /// <summary>Runs a command without the progress sheet. A failure opens an error dialog.</summary>
+    public async Task RunQuietAsync(RepoTabViewModel tab, string title, Func<CancellationToken, Task> action)
+    {
+        if (CloseAfterOperations)
+        {
+            return;
+        }
+
+        var status = $"{title}…";
+        var version = ++_quietStatusVersion;
+        if (ReferenceEquals(main.ActiveTab, tab))
+        {
+            main.StatusMessage = status;
+        }
+
+        try
+        {
+            await action(CancellationToken.None);
+        }
+        catch (GitException exception)
+        {
+            QuietFailures++;
+            await RefreshAfterQuietErrorAsync(tab);
+            await dialogs.ShowErrorAsync($"{title} failed", UiErrors.Format(exception));
+        }
+        catch (Exception exception)
+        {
+            QuietFailures++;
+            logCritical(title, exception);
+            await RefreshAfterQuietErrorAsync(tab);
+            await dialogs.ShowErrorAsync($"{title} failed", exception.Message);
+        }
+        finally
+        {
+            if (version == _quietStatusVersion && main.StatusMessage == status)
+            {
+                main.StatusMessage = string.Empty;
+            }
+        }
+    }
+
+    /// <summary>Asks, then aborts the merge, rebase, cherry-pick or revert of the tab.</summary>
+    public async Task ConfirmAndAbortAsync(RepoTabViewModel tab)
+    {
+        var operation = tab.AbortOperationName;
+        // "git rebase --abort" and "--skip" also reset files that the rebase did not touch.
+        var loss = operation == "rebase"
+            ? "Resolved conflicts and all uncommitted changes in tracked files are lost."
+            : "All edits in the conflicted files and all staged changes are lost.";
+        var confirm = await dialogs.ConfirmAsync(new ConfirmRequest(
+            $"Abort {operation}",
+            $"Abort the {operation}?",
+            loss,
+            $"Abort {operation}",
+            Dangerous: true));
+        if (!confirm || tab.Progress.IsClosing || !main.Tabs.Contains(tab))
+        {
+            return;
+        }
+
+        await RunAsync(tab, "Abort", (output, token) => tab.AbortOperationAsync(output, token));
+    }
+
+    private async Task OfferRecoveryAfterStopAsync(RepoTabViewModel tab, ProgressKind kind, bool stoppedBeforeStart)
+    {
+        if (CloseAfterOperations || tab.Progress.IsClosing)
+        {
+            return;
+        }
+
+        if (tab.CanAbortOperation)
+        {
+            await ConfirmAndAbortAsync(tab);
+        }
+        else if (kind == ProgressKind.Rewrite && !stoppedBeforeStart)
+        {
+            main.StatusMessage = "Git finished. To undo, restore the backup in Actions > Backups….";
+        }
+    }
+
+    private static async Task RefreshAfterQuietErrorAsync(RepoTabViewModel tab)
+    {
+        try
+        {
+            await tab.RefreshStatusAsync();
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+        }
+    }
+
+    private static string CancelledProgressTitle(string title)
+    {
+        var failed = FailedProgressTitle(title);
+        return failed.EndsWith(" failed", StringComparison.Ordinal)
+            ? failed[..^" failed".Length] + " cancelled"
+            : failed;
+    }
+
+    private static string FailedProgressTitle(string title) => title switch
+    {
+        "Pushing" => "Push failed",
+        "Pulling" => "Pull failed",
+        "Fetching" => "Fetch failed",
+        "Committing" => "Commit failed",
+        _ => title.EndsWith(" failed", StringComparison.OrdinalIgnoreCase) ? title : $"{title} failed",
+    };
+}

@@ -72,7 +72,6 @@ public sealed partial class MainWindow : Window
     private bool _syncingHistorySelection;
     private bool _syncingChangeSelection;
     private bool _historyGraphDragMoved;
-    private int _quietStatusVersion;
     private readonly ReusedRowTemplate _historyRowTemplate;
     private readonly ReusedRowTemplate _historyCompactRowTemplate;
     private double _commandLogHeight = CommandLogMinHeight;

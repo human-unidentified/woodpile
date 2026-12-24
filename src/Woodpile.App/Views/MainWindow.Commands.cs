@@ -214,33 +214,9 @@ public sealed partial class MainWindow
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
-                await ConfirmAndAbortOperationAsync(tab);
+                await viewModel.Operations.ConfirmAndAbortAsync(tab);
             }
         }, "Abort operation");
-    }
-
-    private async Task ConfirmAndAbortOperationAsync(RepoTabViewModel tab)
-    {
-        var operation = tab.AbortOperationName;
-        // "git rebase --abort" and "--skip" also reset files that the rebase did not touch.
-        var loss = operation == "rebase"
-            ? "Resolved conflicts and all uncommitted changes in tracked files are lost."
-            : "All edits in the conflicted files and all staged changes are lost.";
-        var confirm = await new ConfirmDialog(
-            $"Abort {operation}",
-            $"Abort the {operation}?",
-            loss,
-            $"Abort {operation}",
-            dangerous: true).ShowDialog<bool>(this);
-        if (!confirm
-            || tab.Progress.IsClosing
-            || DataContext is not MainWindowViewModel { } current
-            || !current.Tabs.Contains(tab))
-        {
-            return;
-        }
-
-        await RunProgressCommandAsync(tab, "Abort", (output, token) => tab.AbortOperationAsync(output, token));
     }
 
     private async void OnOperationSkipClick(object? sender, RoutedEventArgs e)

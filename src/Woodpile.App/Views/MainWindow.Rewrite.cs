@@ -109,7 +109,7 @@ public sealed partial class MainWindow
 
     private async Task ShowRewriteUndoAsync(MainWindowViewModel viewModel, RepoTabViewModel tab, string operation)
     {
-        if (_closeAfterOperations || tab.Progress.IsClosing || !ReferenceEquals(viewModel.ActiveTab, tab))
+        if (Operations.CloseAfterOperations || tab.Progress.IsClosing || !ReferenceEquals(viewModel.ActiveTab, tab))
         {
             return;
         }
