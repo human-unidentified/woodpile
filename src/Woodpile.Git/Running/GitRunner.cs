@@ -211,6 +211,8 @@ public sealed class GitRunner
         {
             ["GIT_TERMINAL_PROMPT"] = "0",
             ["GIT_LITERAL_PATHSPECS"] = "1",
+            // It wins over "--unified". An empty value does nothing.
+            ["GIT_DIFF_OPTS"] = string.Empty,
             ["LC_ALL"] = "C",
         };
         if (options.BackgroundRead)

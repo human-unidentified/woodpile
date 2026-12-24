@@ -7,6 +7,8 @@ public static class DiffArgs
     public static readonly IReadOnlyList<string> Patch =
     [
         "--no-color",
+        // "git apply" can put a patch without context lines in another place, so "diff.context" must not decide.
+        "--unified=3",
         "--full-index",
         "--no-ext-diff",
         "--no-textconv",
