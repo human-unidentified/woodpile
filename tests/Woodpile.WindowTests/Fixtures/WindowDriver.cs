@@ -34,7 +34,7 @@ public sealed class WindowDriver(MainWindow window)
     }
 
     // File.ReadLines fails while the app still has the log open for writing.
-    private static IEnumerable<string> ReadLogLines(string path)
+    public static IEnumerable<string> ReadLogLines(string path)
     {
         using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
         while (reader.ReadLine() is { } line)
