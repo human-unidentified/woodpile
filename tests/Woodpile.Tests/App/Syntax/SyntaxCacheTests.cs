@@ -29,8 +29,8 @@ public sealed class SyntaxCacheTests
     [Fact]
     public void Add_OverTheLimit_DropsTheLeastRecentlyUsedFile()
     {
-        // One entry of 10 lines is about 500 bytes.
-        var cache = new SyntaxCache(maxBytes: 1200);
+        // One entry of 10 lines is about 100 bytes.
+        var cache = new SyntaxCache(maxBytes: 200);
         cache.Add("first", "cs", Entry(lines: 10, whole: true));
         cache.Add("second", "cs", Entry(lines: 10, whole: true));
         Assert.NotNull(cache.Find("first", "cs", 1));
@@ -45,7 +45,7 @@ public sealed class SyntaxCacheTests
     [Fact]
     public void Add_AFileOverTheWholeLimit_KeepsNothingOfIt()
     {
-        var cache = new SyntaxCache(maxBytes: 1200);
+        var cache = new SyntaxCache(maxBytes: 200);
         cache.Add("small", "cs", Entry(lines: 10, whole: true));
 
         cache.Add("large", "cs", Entry(lines: 100, whole: true));
@@ -63,6 +63,17 @@ public sealed class SyntaxCacheTests
         Assert.NotNull(cache.Find("id", "cs", 10));
         Assert.Null(cache.Find("id", "cs", 9));
         Assert.Null(cache.Find("id", "cs", 11));
+    }
+
+    [Fact]
+    public void Entry_CostsTheSameForLongLines_BecauseItKeepsNoText()
+    {
+        var cache = new SyntaxCache(maxBytes: 200);
+        var lines = Enumerable.Repeat(new string('x', 10_000), 10).ToArray();
+
+        cache.Add("id", "cs", new SyntaxCache.Entry(new SyntaxSideColors(lines, HighlightedFile.Plain, [], []), 10, WholeFile: true));
+
+        Assert.NotNull(cache.Find("id", "cs", 10));
     }
 
     private static SyntaxCache.Entry Entry(int lines, bool whole) => new(

@@ -14,11 +14,22 @@ public sealed class SyntaxLimitTests(HighlightFixture fixture) : IClassFixture<H
         var limits = new SyntaxLimits();
 
         Assert.Equal(2_000, limits.MaxLineLength);
-        Assert.Equal(50_000, limits.MaxLines);
+        Assert.Equal(10 * 1024 * 1024, limits.MaxFileBytes);
+        Assert.Equal(500_000, limits.MaxLines);
         Assert.Equal(TimeSpan.FromMilliseconds(50), limits.LineTime);
-        Assert.Equal(TimeSpan.FromSeconds(3), limits.FileTime);
+        Assert.Equal(TimeSpan.FromSeconds(10), limits.FileTime);
         Assert.Equal(100, limits.MaxDepth);
         Assert.Equal(1_000_000, limits.MaxScopeData);
+    }
+
+    [Fact]
+    public void LineAndFileTimeLimits_FollowTheFileSize()
+    {
+        var limits = new SyntaxLimits { MaxFileBytes = 2 * 1024 * 1024 };
+
+        Assert.Equal(100_000, limits.MaxLines);
+        Assert.Equal(TimeSpan.FromSeconds(2), limits.FileTime);
+        Assert.Equal(3, (limits with { MaxLines = 3 }).MaxLines);
     }
 
     [Fact]

@@ -170,7 +170,7 @@ public sealed class SyntaxWorkTests : IDisposable
     [Fact]
     public async Task BlobOverTheSizeLimit_IsAskedOnce()
     {
-        _counts = new SyntaxCounts(maxBytes: 8);
+        _counts = new SyntaxCounts(maxFileBytes: 8);
         Commit("int before = 1;\n", "a.cs");
         var first = Commit("int first = 1;\n", "a.cs");
         var second = Commit("int second = 1;\n", "a.cs");

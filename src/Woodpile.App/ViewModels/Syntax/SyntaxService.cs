@@ -34,6 +34,13 @@ public sealed class SyntaxService(
     /// <summary>No diff waits for colors.</summary>
     internal bool IsIdle => _wanted.Count == 0;
 
+    /// <summary>The largest file that gets colors. A diff that loads its colors later uses a new value.</summary>
+    public int MaxFileBytes
+    {
+        get => loader.MaxFileBytes;
+        set => loader.MaxFileBytes = value;
+    }
+
     /// <param name="files">The files of the diff, in the order of their headers. A diff of one file has no header.</param>
     /// <returns>The same lines, with the information that the diff view needs for colors.</returns>
     public IReadOnlyList<DiffLine> Attach(

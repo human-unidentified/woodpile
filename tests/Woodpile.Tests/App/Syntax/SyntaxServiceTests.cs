@@ -230,8 +230,7 @@ public sealed class SyntaxServiceTests
     public async Task ColorsOverTheLimit_DropTheFilesFarFromTheScreen_WhichLoadAgain()
     {
         // Room for the colors of two files.
-        var oneFile = Colors(lines: 100).New!.EstimatedBytes;
-        var diff = AttachFiles(Service(maxBytesPerDiff: oneFile * 5 / 2), "a.cs", "b.cs", "c.cs");
+        var diff = AttachFiles(Service(maxBytesPerDiff: 2_000), "a.cs", "b.cs", "c.cs");
 
         await ShowAndLoadAsync(diff, 0, 0);
         await ShowAndLoadAsync(diff, 1, 1);
@@ -284,11 +283,6 @@ public sealed class SyntaxServiceTests
     private DiffSyntax Attach(string path) =>
         ((SyntaxDiffLines)_service.Attach(Repository, [new DiffLine(DiffLineKind.Added, null, 1, "x")], [Source(path)])).Syntax;
 
-    // More lines give a larger estimate of the memory.
-    private static SyntaxFileColors Colors(int lines) => new(
-        Old: null,
-        new SyntaxSideColors(Enumerable.Repeat("x", lines).ToArray(), HighlightedFile.Plain, [], []));
-
     private SyntaxService Service(long maxBytesPerDiff) => new(_ui, _loader, _warnings.Add, maxBytesPerDiff);
 
     private async Task ShowAndLoadAsync(DiffSyntax diff, int first, int last)
@@ -321,6 +315,8 @@ public sealed class SyntaxServiceTests
         private int _taken;
 
         public SemaphoreSlim Started { get; } = new(0);
+
+        public int MaxFileBytes { get; set; }
 
         public IReadOnlyList<Call> Calls
         {
@@ -362,6 +358,9 @@ public sealed class SyntaxServiceTests
     {
         public TaskCompletionSource<SyntaxFileColors> Result { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public void Complete(int lines = 1) => Result.SetResult(Colors(lines));
+        // Each line adds 8 bytes to the estimate of the result.
+        public void Complete(int lines = 1) => Result.SetResult(new SyntaxFileColors(
+            Old: null,
+            new SyntaxSideColors(Enumerable.Repeat("x", lines).ToArray(), HighlightedFile.Plain, [], [])));
     }
 }
