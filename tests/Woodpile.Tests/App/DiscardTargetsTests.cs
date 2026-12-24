@@ -55,7 +55,7 @@ public sealed class DiscardTargetsTests
             items,
             folder => Task.FromResult<IReadOnlyList<string>>([folder + "a", folder + "b"]));
 
-        var question = DiscardQuestion.For(items, selection, fromFolder: false, "Recycle Bin")!;
+        var question = DiscardQuestion.For(items, selection, "Recycle Bin")!;
 
         Assert.EndsWith("1 untracked file and 1 untracked folder are moved to the Recycle Bin.", question.Detail);
     }

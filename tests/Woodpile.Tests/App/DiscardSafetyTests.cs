@@ -142,7 +142,7 @@ public sealed class DiscardSafetyTests
         var shell = new Bin();
 
         var (items, selection) = await DiscardAsync(repo, shell, path => path.StartsWith("src/", StringComparison.Ordinal), fromFolder: true);
-        var question = DiscardQuestion.For(items, selection, fromFolder: true, "Recycle Bin")!;
+        var question = DiscardQuestion.For(items, selection, "Recycle Bin")!;
 
         Assert.Equal(["src/new.cs=new"], shell.Deleted);
         Assert.Equal("nested work", Read(repo, "src/nested/work.txt"));
@@ -175,7 +175,7 @@ public sealed class DiscardSafetyTests
         var shell = new Bin();
 
         var (items, selection) = await DiscardAsync(repo, shell, _ => true);
-        var question = DiscardQuestion.For(items, selection, fromFolder: false, "Recycle Bin")!;
+        var question = DiscardQuestion.For(items, selection, "Recycle Bin")!;
 
         Assert.False(Directory.Exists(Full(repo, "src/nested")));
         Assert.Equal("Delete the git repository 'src/nested/'?", question.Question);
@@ -194,7 +194,7 @@ public sealed class DiscardSafetyTests
         Assert.Equal(["src/new.cs=new work"], shell.Deleted);
         Assert.False(File.Exists(Full(repo, "src/new.cs")));
         Assert.Empty(repo.Run("status", "--porcelain").StandardOutput);
-        Assert.Equal("Delete file", DiscardQuestion.For(items, selection, fromFolder: false, "Recycle Bin")!.Title);
+        Assert.Equal("Delete file", DiscardQuestion.For(items, selection, "Recycle Bin")!.Title);
     }
 
     [Fact]

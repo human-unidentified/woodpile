@@ -146,7 +146,7 @@ A top-level window is a window with its own entry on the task bar, such as `Brow
 | Buttons | `primary` uses the accent. `danger` uses `WpDangerBrush` with `WpDangerForegroundBrush`. On hover the opacity is 0.9. On press it is 0.8. |
 | Validation | Before the first edit there is no error, and the main button is off. After an edit the field has a red border and the footer shows the message. |
 | Focus on open | The first empty text field. If there is none, the default button. Select the text only when the dialog asks you to replace it, for example a rename. Use `SetInitialFocus`. |
-| Dangerous action | `Cancel` is the default button and has the focus. See `AGENTS.md`, section Safety. |
+| Dangerous action | `Cancel` is the default button and has the focus. This also applies to a move to the Recycle Bin. See `AGENTS.md`, section Safety. |
 
 ## Screens and panels
 
