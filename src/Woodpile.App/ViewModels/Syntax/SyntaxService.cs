@@ -28,6 +28,20 @@ public sealed class SyntaxService(
     private IUiTimer? _timer;
     private CancellationTokenSource? _running;
 
+    /// <summary>A setting changed what the diffs on screen must draw.</summary>
+    public event Action? SettingsChanged;
+
+    internal SyntaxColorScheme Scheme => loader.Scheme;
+
+    /// <summary>The diffs on screen draw with the new themes. Nothing is loaded again.</summary>
+    public void UseThemes(string light, string dark)
+    {
+        if (loader.Scheme.Use(light, dark))
+        {
+            SettingsChanged?.Invoke();
+        }
+    }
+
     /// <summary>The memory for the colors that one open diff keeps.</summary>
     internal long MaxBytesPerDiff => maxBytesPerDiff;
 

@@ -8,14 +8,11 @@ namespace Woodpile.App.ViewModels.Syntax;
 
 public sealed class SyntaxLoader(ISyntaxHighlighter highlighter, ISyntaxThemes themes, SyntaxCache cache) : ISyntaxLoader
 {
-    private const string LightThemeName = "LightPlus";
-    private const string DarkThemeName = "DarkPlus";
     private const int SmallFileBytes = 256 * 1024;
 
     private static readonly TimeSpan LockedFileWait = TimeSpan.FromMilliseconds(200);
 
-    private readonly Lazy<ISyntaxTheme?> _light = new(() => themes.Load(LightThemeName));
-    private readonly Lazy<ISyntaxTheme?> _dark = new(() => themes.Load(DarkThemeName));
+    public SyntaxColorScheme Scheme { get; } = new(themes);
 
     public int MaxFileBytes
     {
@@ -207,14 +204,14 @@ public sealed class SyntaxLoader(ISyntaxHighlighter highlighter, ISyntaxThemes t
         }
     }
 
-    private SyntaxSideColors Colors(IReadOnlyList<string> lines, HighlightedFile file) => new(
-        lines,
-        file,
-        Palette(file, _light.Value),
-        Palette(file, _dark.Value));
-
-    private static SyntaxColor?[] Palette(HighlightedFile file, ISyntaxTheme? theme) =>
-        theme is null ? new SyntaxColor?[file.Scopes.Count] : file.ColorsFor(theme);
+    // The colors of both looks are made here, so the first draw does not wait for them.
+    private SyntaxSideColors Colors(IReadOnlyList<string> lines, HighlightedFile file)
+    {
+        var colors = new SyntaxSideColors(lines, file);
+        colors.Palette(Scheme.Theme(isDark: false));
+        colors.Palette(Scheme.Theme(isDark: true));
+        return colors;
+    }
 
     // No bytes: the colors come from the cache, or the file gets none.
     private readonly record struct DiskFile(string ContentId, byte[]? Bytes, SyntaxSideColors? Cached);

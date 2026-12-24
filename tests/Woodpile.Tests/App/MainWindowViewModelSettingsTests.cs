@@ -20,6 +20,8 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         ["Ui.UiFontWeight"] = "Bold",
         ["Ui.DiffFontWeight"] = "Bold",
         ["Ui.DiffViewMode"] = "SideBySide",
+        ["Ui.SyntaxThemeLight"] = "AtomOneLight",
+        ["Ui.SyntaxThemeDark"] = "Dracula",
         ["Repositories.PullBehavior"] = "rebase",
     };
 
@@ -66,6 +68,20 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         Assert.False(viewModel.HighlightRows);
         viewModel.LoadPreferences();
         Assert.False(viewModel.CreateSettingsDialogResult(null).HighlightRows);
+    }
+
+    [Fact]
+    public void AnUnknownSyntaxTheme_IsTheDefaultInTheDialog()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        File.WriteAllText(path, """{ "ui": { "syntaxThemeLight": "Nope", "syntaxThemeDark": null } }""");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"));
+
+        viewModel.LoadPreferences();
+
+        var syntax = viewModel.CreateSettingsDialogResult(null).Syntax;
+        Assert.Equal(("LightPlus", "DarkPlus"), (syntax.LightTheme, syntax.DarkTheme));
     }
 
     [Fact]

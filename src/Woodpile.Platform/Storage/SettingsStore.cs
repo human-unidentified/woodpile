@@ -122,6 +122,8 @@ public sealed class SettingsStore
         settings.Ui.DiffFontFamily ??= Settings.UiSettings.DefaultDiffFontFamily;
         settings.Ui.DiffFontWeight ??= Settings.UiSettings.DefaultFontWeight;
         settings.Ui.DiffViewMode ??= Settings.UiSettings.DefaultDiffViewMode;
+        settings.Ui.SyntaxThemeLight ??= Settings.UiSettings.DefaultSyntaxThemeLight;
+        settings.Ui.SyntaxThemeDark ??= Settings.UiSettings.DefaultSyntaxThemeDark;
         settings.Fetch ??= new();
         settings.Pull ??= new();
         settings.Push ??= new();

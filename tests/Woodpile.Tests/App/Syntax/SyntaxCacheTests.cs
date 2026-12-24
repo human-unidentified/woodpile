@@ -71,13 +71,13 @@ public sealed class SyntaxCacheTests
         var cache = new SyntaxCache(maxBytes: 200);
         var lines = Enumerable.Repeat(new string('x', 10_000), 10).ToArray();
 
-        cache.Add("id", "cs", new SyntaxCache.Entry(new SyntaxSideColors(lines, HighlightedFile.Plain, [], []), 10, WholeFile: true));
+        cache.Add("id", "cs", new SyntaxCache.Entry(new SyntaxSideColors(lines, HighlightedFile.Plain), 10, WholeFile: true));
 
         Assert.NotNull(cache.Find("id", "cs", 10));
     }
 
     private static SyntaxCache.Entry Entry(int lines, bool whole) => new(
-        new SyntaxSideColors(Enumerable.Repeat("0123456789", lines).ToArray(), HighlightedFile.Plain, [], []),
+        new SyntaxSideColors(Enumerable.Repeat("0123456789", lines).ToArray(), HighlightedFile.Plain),
         lines,
         whole);
 }

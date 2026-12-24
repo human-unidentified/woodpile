@@ -19,4 +19,4 @@ src/Woodpile.App/Views/SettingsDialog.cs | fixed-width-field | _accentBox = With
 src/Woodpile.App/Views/MainWindow.axaml | font-size | FontSize="{Binding DiffFontSelection.Size}" | size comes from the diff font setting
 src/Woodpile.App/Views/MainWindow.axaml | spacing | * | old numeric Margin and Padding. Spacing tokens exist only for 2, 4, 8, 12, 16 and 24. Replace in a later task
 src/Woodpile.App/Views/MainWindow.axaml | shape | * | old numeric CornerRadius and BorderThickness. Add shape tokens in a later task
-src/Woodpile.App/Controls/DiffViewControl.cs | color | var brush = new ImmutableSolidColorBrush(Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue)); | A color of the syntax theme is data, not design
+src/Woodpile.App/Controls/DiffViewControl.cs | color | var brush = new ImmutableSolidColorBrush(Color.FromRgb(readable.R, readable.G, readable.B)); | A color of the syntax theme is data, not design

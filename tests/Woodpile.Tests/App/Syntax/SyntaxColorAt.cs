@@ -1,4 +1,5 @@
 using Woodpile.App.Highlighting;
+using Woodpile.App.Highlighting.TextMate;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 
@@ -11,6 +12,8 @@ internal static class SyntaxColorAt
 
     public static SyntaxColor Keyword { get; } = SyntaxColor.FromHex("#0000FF")!.Value;
 
+    private static ISyntaxTheme LightTheme { get; } = new TextMateThemes(_ => { }).Load("LightPlus")!;
+
     /// <summary>The light color of the first character of <paramref name="part"/> in a diff row, or null.</summary>
     public static SyntaxColor? Light(SyntaxSideColors? side, DiffLine row, int? number, string part)
     {
@@ -21,7 +24,7 @@ internal static class SyntaxColorAt
         {
             if (at >= span.Start && at < span.Start + span.Length)
             {
-                return side.Palette(isDark: false)[span.ScopeId];
+                return side.Palette(LightTheme)[span.ScopeId];
             }
         }
 

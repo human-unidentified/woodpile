@@ -1,0 +1,24 @@
+using Woodpile.App.Highlighting;
+
+namespace Woodpile.App.Themes;
+
+/// <summary>Makes a theme color readable on the rows of the diff. Themes are made for other backgrounds.</summary>
+internal static class SyntaxContrast
+{
+    public static IReadOnlyList<string> BackgroundKeys { get; } =
+        ["WpPaneBrush", "WpBgBrush", "WpCardBrush", "WpAddBgBrush", "WpDelBgBrush"];
+
+    /// <param name="backgrounds">The colors of <see cref="BackgroundKeys"/>, in that order.</param>
+    public static Rgb Readable(SyntaxColor color, bool dark, IReadOnlyList<Rgb> backgrounds)
+    {
+        // The contrast of a transparent color depends on the background. It is drawn solid, over the pane.
+        var solid = new Rgb(
+            Blend(color.Red, backgrounds[0].R, color.Alpha),
+            Blend(color.Green, backgrounds[0].G, color.Alpha),
+            Blend(color.Blue, backgrounds[0].B, color.Alpha));
+        return AccentColors.Readable(solid, dark, backgrounds);
+    }
+
+    private static byte Blend(byte front, byte back, byte alpha) =>
+        (byte)(((front * alpha) + (back * (byte.MaxValue - alpha)) + (byte.MaxValue / 2)) / byte.MaxValue);
+}

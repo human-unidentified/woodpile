@@ -9,7 +9,7 @@ public sealed class SyntaxSideColorsTests(HighlightFixture fixture) : IClassFixt
     public void SpansFor_GivesColorsOnlyForTheSameText()
     {
         string[] lines = ["int a = 1;", "int b = 2;"];
-        var side = new SyntaxSideColors(lines, fixture.Highlight("a.cs", lines), [], []);
+        var side = new SyntaxSideColors(lines, fixture.Highlight("a.cs", lines));
 
         Assert.False(side.SpansFor(1, "int a = 1;").IsEmpty);
         // The diff keeps the carriage return of a file with CRLF in the repository.

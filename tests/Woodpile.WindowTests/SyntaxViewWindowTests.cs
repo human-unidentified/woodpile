@@ -49,9 +49,10 @@ public sealed class SyntaxViewWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => view.Control.ColoredTextCount > 0);
             view.AssertNoNewWork(mappings);
 
-            // The color of "int" in LightPlus and in DarkPlus.
+            // The color of "int" in LightPlus and in DarkPlus. The dark one is made lighter: the theme color
+            // is below 4.5:1 on an added row.
             var lightKeyword = new SyntaxColor(0x00, 0x00, 0xFF);
-            var darkKeyword = new SyntaxColor(0x56, 0x9C, 0xD6);
+            var darkKeyword = new SyntaxColor(0x5E, 0xA1, 0xD8);
             Assert.Contains(lightKeyword, view.Control.DrawnSyntaxColors);
             Assert.DoesNotContain(darkKeyword, view.Control.DrawnSyntaxColors);
 

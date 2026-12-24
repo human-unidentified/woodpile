@@ -1,4 +1,5 @@
 using Woodpile.App.Highlighting;
+using Woodpile.App.Highlighting.TextMate;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 using Woodpile.Tests.App.Fakes;
@@ -318,6 +319,8 @@ public sealed class SyntaxServiceTests
 
         public int MaxFileBytes { get; set; }
 
+        public SyntaxColorScheme Scheme { get; } = new(new TextMateThemes(_ => { }));
+
         public IReadOnlyList<Call> Calls
         {
             get
@@ -361,6 +364,6 @@ public sealed class SyntaxServiceTests
         // Each line adds 8 bytes to the estimate of the result.
         public void Complete(int lines = 1) => Result.SetResult(new SyntaxFileColors(
             Old: null,
-            new SyntaxSideColors(Enumerable.Repeat("x", lines).ToArray(), HighlightedFile.Plain, [], [])));
+            new SyntaxSideColors(Enumerable.Repeat("x", lines).ToArray(), HighlightedFile.Plain)));
     }
 }

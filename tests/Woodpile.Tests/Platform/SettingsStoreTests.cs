@@ -108,6 +108,18 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void SaveAndLoad_RoundTripsSyntaxThemes()
+    {
+        var store = new SettingsStore(_settingsPath);
+
+        store.Save(new Settings { Ui = new() { SyntaxThemeLight = "AtomOneLight", SyntaxThemeDark = "Dracula" } });
+        var loaded = store.Load().Ui;
+
+        Assert.Equal("AtomOneLight", loaded.SyntaxThemeLight);
+        Assert.Equal("Dracula", loaded.SyntaxThemeDark);
+    }
+
+    [Fact]
     public void SaveAndLoad_RoundTripsExternalTools()
     {
         var store = new SettingsStore(_settingsPath);

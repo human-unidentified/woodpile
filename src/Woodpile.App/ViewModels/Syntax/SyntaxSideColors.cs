@@ -1,25 +1,24 @@
+using System.Runtime.CompilerServices;
 using Woodpile.App.Highlighting;
 
 namespace Woodpile.App.ViewModels.Syntax;
 
 /// <summary>
-/// The colors of one side of a file, for both themes of the app. It keeps no text of the file, only a
-/// fingerprint of each line, so a large file costs the cache little more than its spans.
+/// The syntax of one side of a file, with its colors for each theme that drew it. It keeps no text of the
+/// file, only a fingerprint of each line, so a large file costs the cache little more than its spans.
 /// </summary>
-public sealed class SyntaxSideColors(
-    IReadOnlyList<string> lines,
-    HighlightedFile file,
-    SyntaxColor?[] light,
-    SyntaxColor?[] dark)
+public sealed class SyntaxSideColors(IReadOnlyList<string> lines, HighlightedFile file)
 {
+    private readonly ConditionalWeakTable<ISyntaxTheme, SyntaxColor?[]> _palettes = [];
     private readonly ulong[] _fingerprints = lines.Select(line => Fingerprint(line)).ToArray();
 
     /// <summary>An estimate of the memory that the object holds, for the cache limit.</summary>
     internal long EstimatedBytes =>
-        file.EstimatedBytes + (8L * (_fingerprints.Length + light.Length + dark.Length));
+        file.EstimatedBytes + (8L * (_fingerprints.Length + (2L * file.Scopes.Count)));
 
-    /// <summary>One color for each scope id of the spans.</summary>
-    public SyntaxColor?[] Palette(bool isDark) => isDark ? dark : light;
+    /// <summary>One color for each scope id of the spans. All are null without a theme.</summary>
+    public SyntaxColor?[] Palette(ISyntaxTheme? theme) =>
+        theme is null ? new SyntaxColor?[file.Scopes.Count] : _palettes.GetValue(theme, file.ColorsFor);
 
     /// <summary>
     /// The spans of a line of the file (1-based, as git counts). They are empty when the diff row has

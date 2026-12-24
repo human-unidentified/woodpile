@@ -35,6 +35,8 @@ internal sealed class SyntaxCounts : ISyntaxHighlighter, ISyntaxThemes, ISyntaxL
         set => _loader.MaxFileBytes = value;
     }
 
+    public SyntaxColorScheme Scheme => _loader.Scheme;
+
     public int Parses => _parses;
 
     /// <summary>Asks of a theme for the color of one scope.</summary>
