@@ -60,7 +60,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     [ObservableProperty]
     private string _sidebarFilter = string.Empty;
 
-    private RepoState _repoState = RepoState.Clean;
     private readonly RepoWatcher _watcher;
     private readonly Dictionary<string, WorktreeItem> _worktreeItemsByPath = new(PathComparer);
     private readonly Dictionary<string, WorktreeMonitor> _worktreeMonitors = new(PathComparer);

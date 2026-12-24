@@ -237,7 +237,6 @@ public partial class RepoTabViewModel
         IsUpstreamDeleted = DeletedUpstream.Is(_lastRefs, BranchName, Upstream);
         Ahead = status.Ahead;
         Behind = status.Behind;
-        _repoState = status.State;
         var changedFileCount = CountChangedFiles(status.Changes);
         ChangesCount = changedFileCount;
         ChangesSummary = changedFileCount == 1

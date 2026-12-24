@@ -33,7 +33,10 @@ public sealed class StatusParser
 
         var resolvedGitDir = await ResolveGitDirAsync(repoPath, gitDir, cancellationToken).ConfigureAwait(false);
         var state = await ReadStateAsync(repoPath, resolvedGitDir, cancellationToken).ConfigureAwait(false);
-        var status = Parse(result.StandardOutput, state);
+        var status = Parse(result.StandardOutput, state) with
+        {
+            OperationIdentity = await new OperationIdentityReader(_runner).ReadAsync(repoPath, resolvedGitDir, state, cancellationToken).ConfigureAwait(false),
+        };
         if (state == RepoState.Clean)
         {
             return status;

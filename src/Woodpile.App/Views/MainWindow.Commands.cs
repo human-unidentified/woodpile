@@ -149,6 +149,7 @@ public sealed partial class MainWindow
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
+                var shown = tab.ShownOperation;
                 var operation = tab.SkipOperationNoun;
                 var loss = operation == "commit"
                     ? "Resolved conflicts and all uncommitted changes in tracked files are lost."
@@ -164,7 +165,7 @@ public sealed partial class MainWindow
                     return;
                 }
 
-                await RunProgressCommandAsync(tab, "Skip", (output, token) => tab.SkipOperationAsync(output, token));
+                await RunProgressCommandAsync(tab, "Skip", (output, token) => tab.SkipOperationAsync(shown, output, token));
             }
         }, "Skip operation");
     }
@@ -175,7 +176,8 @@ public sealed partial class MainWindow
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
-                await RunProgressCommandAsync(tab, "Continue", (output, token) => tab.ContinueOperationAsync(output, token));
+                var shown = tab.ShownOperation;
+                await RunProgressCommandAsync(tab, "Continue", (output, token) => tab.ContinueOperationAsync(shown, output, token));
             }
         }, "Continue operation");
     }
