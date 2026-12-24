@@ -1,0 +1,27 @@
+<Button xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Woodpile.App.ViewModels"
+        xmlns:controls="using:Woodpile.App.Controls"
+        xmlns:views="using:Woodpile.App.Views"
+        x:Class="Woodpile.App.Views.SidebarSectionHeader"
+        x:DataType="vm:MainWindowViewModel"
+        Classes="flat section">
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
+        <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
+                             Size="10"
+                             IsVisible="{Binding $parent[views:SidebarSectionHeader].IsExpanded}"
+                             VerticalAlignment="Center" />
+        <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
+                             Size="10"
+                             IsVisible="{Binding !$parent[views:SidebarSectionHeader].IsExpanded}"
+                             VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1"
+                   Text="{Binding $parent[views:SidebarSectionHeader].Title}"
+                   Classes="sh"
+                   VerticalAlignment="Center" />
+        <TextBlock Grid.Column="2"
+                   Text="{Binding $parent[views:SidebarSectionHeader].Count}"
+                   Classes="meta muted"
+                   VerticalAlignment="Center" />
+    </Grid>
+</Button>
