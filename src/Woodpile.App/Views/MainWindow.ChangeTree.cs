@@ -36,7 +36,6 @@ public sealed partial class MainWindow
             : new TreeList(
                 ChangesList(isStaged),
                 rows,
-                row => tab.ChangeRowParent(row, isStaged),
                 tab.SetChangeFolderExpanded,
                 tab.ChangeFolderExpansion,
                 row => SelectSingleChangeRow(tab, isStaged, row));

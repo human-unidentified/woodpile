@@ -14,7 +14,6 @@ public sealed partial class MainWindow
     private sealed record TreeList(
         ListBox List,
         TreeRowsSource<ITreeRow> Rows,
-        Func<ITreeRow, ITreeRow?> ParentOf,
         Action<FileFolderRow, bool, bool> SetExpanded,
         Func<FileFolderRow, (bool AllExpanded, bool AllCollapsed)> Expansion,
         Action<ITreeRow> SelectOnly);
@@ -28,7 +27,6 @@ public sealed partial class MainWindow
             : new TreeList(
                 CommitFilesList,
                 rows,
-                tab.CommitRowParent,
                 tab.SetCommitFolderExpanded,
                 tab.CommitFolderExpansion,
                 row => tab.SelectCommitRows([row]));
@@ -55,7 +53,7 @@ public sealed partial class MainWindow
             }
 
             var file = tree.Rows.RowAt(index);
-            for (var parent = tree.ParentOf(file); parent is not null; parent = tree.ParentOf(parent))
+            for (var parent = tree.Rows.ParentOf(file); parent is not null; parent = tree.Rows.ParentOf(parent))
             {
                 if (ReferenceEquals(parent, folder))
                 {
@@ -149,7 +147,7 @@ public sealed partial class MainWindow
             return true;
         }
 
-        if (tree.ParentOf(row) is not { } parent)
+        if (tree.Rows.ParentOf(row) is not { } parent)
         {
             return false;
         }

@@ -5,7 +5,7 @@ using Woodpile.Git.Model;
 namespace Woodpile.App.ViewModels;
 
 /// <summary>One visible line of the file tree.</summary>
-public sealed class RepoTreeRow : INotifyPropertyChanged
+public sealed class RepoTreeRow : INotifyPropertyChanged, ITreeRow
 {
     private bool _isExpanded;
     private bool _isLoading;
@@ -25,6 +25,8 @@ public sealed class RepoTreeRow : INotifyPropertyChanged
     public string Name { get; }
 
     public string Path { get; }
+
+    public string Key => Path;
 
     public int Depth { get; }
 
