@@ -512,7 +512,7 @@ public partial class RepoTabViewModel
                     },
                     token),
                 resultSource,
-                source.Index,
+                resultSource.Index,
                 generation,
                 token).ConfigureAwait(false);
         }
