@@ -12,8 +12,6 @@ public sealed class ViewModelDependencyTests
         "FontSelection.cs",
         "HistoryColumnWidths.cs",
         "MainWindowViewModel.cs",
-        "RepoTabViewModel.Health.cs",
-        "RepoTabViewModel.cs",
         "UiErrors.cs",
     ];
 

@@ -65,7 +65,7 @@ public partial class RepoTabViewModel
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            (Avalonia.Application.Current as App)?.LogCritical("Repository health check", exception);
+            _fileLog?.Error("app", $"Repository health check: {exception}");
         }
     }
 

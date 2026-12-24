@@ -94,6 +94,7 @@ public sealed partial class App : Application
                 _fileLog,
                 _platformShell,
                 new AvaloniaUiDispatcher(),
+                paths.CacheDirectory,
                 askPassServer?.AskPass)
             {
                 OpensWithoutTabs = startMode == StartMode.WithoutTabs,
