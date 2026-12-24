@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
 using Woodpile.WindowTests.Fixtures;
 
@@ -75,16 +74,24 @@ public sealed class DialogOfTabWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => tab.ChangesCount == 1);
             var opened = 0;
             using var openings = Window.WindowOpenedEvent.AddClassHandler<DialogBase>((_, _) => opened++);
+            var button = await WaitForButtonAsync(driver, label);
+            // git can answer before the next line of the test, so the read waits until the tab changed.
+            var read = new TaskCompletionSource();
+            tab.Session.Runner.StartGate = read.Task;
 
-            WindowDriver.ClickAtOnce(await WaitForButtonAsync(driver, label));
+            WindowDriver.ClickAtOnce(button);
+            var command = tab.DialogCommands.LastCommand;
             if (closeTab)
             {
                 driver.ViewModel.CloseTab(tab);
             }
 
             driver.ViewModel.ActiveTab = other;
+            Assert.False(command.IsCompleted);
+            read.SetResult();
 
-            await ReadAsMuchAsACommandAsync(other);
+            // A command with a dialog ends only when the dialog closes.
+            await driver.WaitForAsync(() => command.IsCompleted || opened > 0);
             Assert.Equal(0, opened);
             if (!closeTab)
             {
@@ -95,18 +102,6 @@ public sealed class DialogOfTabWindowTests(HeadlessApp app)
                 WindowDriver.Press(driver.Window.OwnedWindows.Single(), PhysicalKey.Escape);
             }
         });
-    }
-
-    // The reads of the command started earlier, so they end earlier.
-    private static async Task ReadAsMuchAsACommandAsync(RepoTabViewModel tab)
-    {
-        for (var read = 0; read < 4; read++)
-        {
-            await tab.ShowCurrentStatusAsync();
-            await tab.GetRemotesAsync();
-            await tab.GetLocalBranchNamesAsync();
-            await tab.ResolveRemoteAsync();
-        }
     }
 
     private static async Task ClickAsync(WindowDriver driver, string label) =>

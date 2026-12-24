@@ -10,6 +10,9 @@ public sealed class DialogCommandGate(Action<bool> showBusy)
     private readonly AsyncLocal<object?> _own = new();
     private object? _current;
 
+    // For the window tests: the last command that got the gate. It is done when its dialog is closed too.
+    internal Task LastCommand { get; private set; } = Task.CompletedTask;
+
     public async Task RunAsync(Func<Task> command)
     {
         if (_current is not null)
@@ -23,7 +26,7 @@ public sealed class DialogCommandGate(Action<bool> showBusy)
         _own.Value = current;
         try
         {
-            await command();
+            await (LastCommand = command());
         }
         finally
         {
