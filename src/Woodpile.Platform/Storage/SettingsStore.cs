@@ -38,7 +38,7 @@ public sealed class SettingsStore
                 }
 
                 var json = File.ReadAllText(_settingsPath);
-                var settings = JsonSerializer.Deserialize(json, SettingsJsonContext.Default.Settings);
+                var settings = Parse(json);
                 if (settings is null)
                 {
                     MoveCorruptFile();
@@ -48,7 +48,7 @@ public sealed class SettingsStore
                 Normalize(settings);
                 return settings;
             }
-            catch (JsonException)
+            catch (Exception exception) when (exception is JsonException or ArgumentException)
             {
                 MoveCorruptFile();
                 return new Settings();
@@ -63,6 +63,18 @@ public sealed class SettingsStore
 
                 Thread.Sleep(RetryDelayMilliseconds);
             }
+        }
+    }
+
+    private static Settings? Parse(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(json, SettingsJsonContext.Default.Settings);
+        }
+        catch (JsonException)
+        {
+            return SettingsRepair.Read(json);
         }
     }
 

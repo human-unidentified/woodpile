@@ -107,6 +107,83 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.True(store.Load().Ui.HighlightRows);
     }
 
+    [Theory]
+    [InlineData("""{ "autoFetchMinutes": 2.5 }""")]
+    [InlineData("""{ "autoFetchMinutes": 99999999999 }""")]
+    [InlineData("""{ "autoFetchMinutes": "5" }""")]
+    [InlineData("""{ "autoFetchMinutes": null }""")]
+    [InlineData("""{ "autoFetchMinutes": {} }""")]
+    public void Load_WrongValueType_GivesTheDefaultOfThatSettingOnly(string general)
+    {
+        var store = new SettingsStore(_settingsPath);
+        WriteSettings($$"""{ "openRepositories": ["/repos/first"], "general": {{general}} }""");
+
+        var settings = store.Load();
+
+        Assert.Equal(Settings.GeneralSettings.DefaultAutoFetchMinutes, settings.General.AutoFetchMinutes);
+        Assert.Equal(["/repos/first"], settings.OpenRepositories);
+        Assert.False(File.Exists(_settingsPath + ".bak"));
+    }
+
+    [Fact]
+    public void Load_WrongValuesAtAnyDepth_KeepsTheRest()
+    {
+        var store = new SettingsStore(_settingsPath);
+        WriteSettings(
+            """
+            {
+              "openRepositories": ["/repos/first", 5, "/repos/second"],
+              "recentRepositories": "none",
+              "ui": { "highlightSyntax": "yes", "theme": 3, "accent": "Teal", "future": 1 },
+              "fetch": { "prune": 0, "overwriteTags": true },
+              "sidebar": true,
+              "window": { "x": 1.5, "width": 800 },
+              "repositories": {
+                "C:\\repos\\a.b": { "historyGraphWidth": "wide", "baseBranch": "main" },
+                "broken": 7
+              }
+            }
+            """);
+
+        var settings = store.Load();
+
+        Assert.Equal(["/repos/first", "/repos/second"], settings.OpenRepositories);
+        Assert.Empty(settings.RecentRepositories);
+        Assert.True(settings.Ui.HighlightSyntax);
+        Assert.Equal(Settings.UiSettings.DefaultTheme, settings.Ui.Theme);
+        Assert.Equal("Teal", settings.Ui.Accent);
+        Assert.True(settings.Ui.ExtensionData!.ContainsKey("future"));
+        Assert.True(settings.Fetch.Prune);
+        Assert.True(settings.Fetch.OverwriteTags);
+        Assert.Equal(Settings.SidebarSettings.DefaultWidth, settings.Sidebar.Width);
+        Assert.Null(settings.Window.X);
+        Assert.Equal(800, settings.Window.Width);
+        var (path, repository) = Assert.Single(settings.Repositories);
+        Assert.Equal(@"C:\repos\a.b", path);
+        Assert.Equal("main", repository.BaseBranch);
+        Assert.Equal(0, repository.HistoryGraphWidth);
+        Assert.False(File.Exists(_settingsPath + ".bak"));
+    }
+
+    [Theory]
+    [InlineData("{ \"ui\": ")]
+    [InlineData("[1]")]
+    [InlineData("""{ "ui": 1, "ui": 2 }""")]
+    public void Load_UnreadableFile_MovesItToBak(string text)
+    {
+        var store = new SettingsStore(_settingsPath);
+        WriteSettings(text);
+
+        Assert.Empty(store.Load().OpenRepositories);
+        Assert.Equal(text, File.ReadAllText(_settingsPath + ".bak"));
+    }
+
+    private void WriteSettings(string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
+        File.WriteAllText(_settingsPath, text);
+    }
+
     [Fact]
     public void SaveAndLoad_RoundTripsSyntaxThemes()
     {
