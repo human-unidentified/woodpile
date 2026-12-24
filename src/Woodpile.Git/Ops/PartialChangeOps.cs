@@ -68,7 +68,12 @@ public sealed class PartialChangeOps
         }
 
         var patch = PatchBuilder.Build(shown, groups, reverse: true);
-        await new IndexOps(_runner).ApplyPatchToWorktreeAsync(repoPath, patch, reverse: true, onOutput, cancellationToken).ConfigureAwait(false);
+        await WorktreeFileCopy.ProtectAsync(
+            _runner,
+            repoPath,
+            shown.NewPath.Length > 0 ? shown.NewPath : shown.OldPath,
+            () => new IndexOps(_runner).ApplyPatchToWorktreeAsync(repoPath, patch, reverse: true, onOutput, CancellationToken.None),
+            cancellationToken).ConfigureAwait(false);
         return true;
     }
 
