@@ -4,69 +4,19 @@
 
 ## [0.2.0] - 2026-12-24
 
-Woodpile 0.2.0 is much faster in large repositories, and it protects your work better. A click on a commit in a repository with 300,000 commits now takes about 0.07 s instead of up to 1 s. Discard, restore, cancel and close have fewer ways to lose your changes. Woodpile now asks for passwords and SSH key passphrases in its own window.
+Woodpile 0.2.0 is much faster in large repositories and protects your work better.
 
-### Highlights
+- **Fast in large repositories.** A click on a commit shows its changes at once, also with 300,000 commits. The history scrolls smoothly.
+- **Safer Discard.** New files go to the Recycle Bin, so you can get them back.
+- **More backups.** You can restore a deleted branch or a dropped stash from `Actions > Backups…`.
+- **Your commit message stays** after a restart.
+- **Passwords and SSH keys.** Woodpile asks for them in its own window when git needs them.
+- **Files and branches as trees.** Stage or discard a whole folder, or switch back to a flat list.
+- **The view stays still.** The history keeps its place after a commit, a fetch, a search or a tab switch.
+- **Clear file status.** Colored icons show what changed in each file.
+- **Calmer lists.** You can turn off the row highlight under the pointer in `Settings > Appearance`.
 
-#### Faster in large repositories
-
-Measured on a repository with about 300,000 commits and 147,000 files.
-
-- **A click on a commit shows its changes in about 0.07 s.** Before, it took 0.3 to 1 s.
-- **You can hold the Down key in the history.** After 40 rows, the wait was 12 to 20 s and is now 0.2 s.
-- **`Page Down` scrolls three times faster.** In a test repository with 300,000 commits, one key press takes 3 ms of work instead of 9 ms.
-- **An idle repository stays idle.** With fsmonitor on, Woodpile no longer runs `git status` again and again.
-- **A build causes much less work.** Changes in ignored folders, such as `bin` and `obj`, no longer run `git status`.
-- **Commands and fetch often read much less.** If the commits in the view stay the same, only the labels change.
-- **Stage and unstage are quicker one after another.** The next one no longer waits for branches, worktrees and submodules.
-- **In the background, Woodpile works less.** While you use another program, the open tab refreshes with a pause of 5 to 60 seconds. Hidden tabs wait until you come back.
-
-#### Your work is safer
-
-- **`Discard` and `Discard all` protect more files.** `Discard all` now moves new files that you staged to the Recycle Bin. Before, it deleted them for good.
-- **Discard stops if a file changed while the question was open.** It also keeps the files behind a junction and the work inside a submodule.
-- **You get more backups.** A force delete of a branch and `Drop stash` keep one, and `Actions > Backups…` brings it back.
-- **`Restore` keeps your uncommitted changes.** It puts them into a stash first.
-- **`Cancel` and close no longer stop a commit or rebase in the middle.** Woodpile waits until git finishes.
-- **Your commit message stays after a restart.** Each worktree has its own text.
-- **`Pull` no longer picks an unrelated branch.** It starts with the upstream or a branch with the same name, or you choose.
-- **Actions that change commits check git again before they run.** So a commit that you just pushed from a terminal is not edited by mistake.
-- **A deleted remote branch stays deleted.** A commit with the push option on no longer creates it again.
-- **Files and commit messages that are not UTF-8 are safer.** Where an action can damage them, Woodpile usually turns it off and says why.
-
-#### Sign-in and reliability
-
-- **Woodpile asks when git needs a password, a key passphrase or a new SSH host.** Git Credential Manager and your own askpass program still come first, and Woodpile does not save the answers.
-- **You can see a failed auto-fetch in the status bar.** After a sign-in error, auto-fetch waits for you.
-- **Auto-fetch no longer makes your pull, push or rebase fail.** It stops when you start a command.
-- **A failed read now shows an error.** Before, it could look like "no remotes" or "not pushed".
-- **History and remotes work in more cases.** This includes a deleted remote branch and a partial clone.
-- **After an unexpected error, you can restart Woodpile.** Your tabs and the message of a new commit stay.
-- **Woodpile fixes a crash while a repository opens and a loss of tabs on an early close.**
-
-#### A window that stays still
-
-- **The history keeps its place** after a commit, a fetch or a click on a tag.
-- **Each tab remembers its place** in the history and in the sidebar.
-- **`Esc` in the search brings you back** to the commits that you saw before, or shows the commit that you chose.
-- **A commit that you open from the sidebar appears in the middle** of the list.
-- **Commit details no longer blink** when you move from commit to commit.
-- **Changes keeps your selected files** after a refresh and after a tab switch.
-
-#### More comfortable
-
-- **Branches, changed files and commit files show as trees.** You can stage, unstage or discard a whole folder, or switch back to a flat list.
-- **The sidebar scrolls to the last branch and tag.** It also remembers its open folders after a restart.
-- **The status bar shows the current branch.** Colored icons show what happened to each file.
-- **Small windows work better.** The file lists and the `Commit` button stay visible.
-- **You can turn off the row highlight under the pointer** in `Settings > Appearance`.
-
-#### Known limits
-
-- Nobody tested the Linux build by hand. Nobody tested macOS.
-- Nobody tested the new sign-in with a real SSH server or with the real Git Credential Manager.
-- SHA-256 repositories are not supported. Woodpile now says so.
-- If you set `i18n.commitEncoding`, git can still damage a commit message during squash, rebase, cherry-pick or revert.
+The Linux build is not tested by hand.
 
 ### Changed
 - Files in Changes and in commit details show their status as a colored icon, not a letter. The tooltip of the icon names the status. An untracked file and a conflict have their own icons.

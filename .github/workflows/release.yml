@@ -109,7 +109,13 @@ jobs:
           if (-not $match.Success) {
               throw "CHANGELOG.md has no section '## [$version]'. Rename [Unreleased] before tagging (see docs/release.md)."
           }
-          Set-Content release-notes.md $match.Value.Trim() -Encoding utf8
+          # The release page shows only the short text above the first '###'. The full list stays in CHANGELOG.md.
+          $short = ($match.Value -replace '(?m)^## .*$', '' -split '(?m)^### ')[0].Trim()
+          if (-not $short) {
+              throw "The section '## [$version]' in CHANGELOG.md has no short text above the first '###' (see docs/release.md)."
+          }
+          $link = "[Full list of changes](https://github.com/$env:GITHUB_REPOSITORY/blob/v$version/CHANGELOG.md)"
+          Set-Content release-notes.md "$short`n`n$link" -Encoding utf8
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
