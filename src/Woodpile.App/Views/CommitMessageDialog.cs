@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Woodpile.App.Controls;
 
@@ -31,7 +32,7 @@ public sealed class CommitMessageDialog : DialogBase
         {
             Target = messageBox,
             Column = guideColumn,
-            Brush = ResourceBrush("WpGuideBrush"),
+            [!ColumnGuideLine.BrushProperty] = new DynamicResourceExtension("WpGuideBrush"),
             IsVisible = showGuide,
         };
         var reasonText = new TextBlock { Classes = { "caption", "warn" }, TextWrapping = TextWrapping.Wrap };

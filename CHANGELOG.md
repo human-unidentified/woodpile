@@ -13,6 +13,7 @@
 - Rows are no longer highlighted under the pointer by default. You can turn the highlight on in `Settings > Appearance`. A choice that you saved before stays.
 
 ### Fixed
+- An open dialog takes all colors of the new theme. Before, a part of `Settings` kept the old colors after a theme change, and its text was hard to read.
 - The empty Changes view shows `Amend last commit…` as a button, not as a text line. `Terminal` is now next to `Open in Explorer`. The Amend button is off in a repository without commits, and after it the focus is in the message box.
 - At start, Woodpile drops a repository folder that it finds deleted, so the status bar shows no error for it. A folder that it cannot read, or on a drive or share that is not connected, usually stays. An empty mount folder on Linux, or another disk under the same drive letter, still looks deleted.
 
