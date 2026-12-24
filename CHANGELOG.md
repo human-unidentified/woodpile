@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-24
+
+Woodpile 0.2.1 is a small update.
+
+- **The right tab after a safe start.** After `Open without tabs`, the next start selects the tab that you used last.
+
+Everything else works as in 0.2.0.
+
+The Linux build is not tested by hand.
+
 ### Fixed
 - After `Open without tabs`, the next start selects the tab that was active before, not the first tab.
 
