@@ -169,20 +169,15 @@ public sealed partial class RepoBrowserWindow : Window
             return;
         }
 
-        switch (e.Key)
+        e.Handled = e.Key is Key.Left or Key.Right or Key.Enter;
+        var (action, target) = TreeKeys.ActionFor(viewModel.Rows, row, e.Key);
+        if (action == TreeKeyAction.Select)
         {
-            case Key.Right:
-                e.Handled = true;
-                await viewModel.ExpandOrDescendAsync(row);
-                break;
-            case Key.Left:
-                e.Handled = true;
-                viewModel.CollapseOrAscend(row);
-                break;
-            case Key.Enter:
-                e.Handled = true;
-                await viewModel.ToggleAsync(row);
-                break;
+            viewModel.SelectedRow = target;
+        }
+        else if (action != TreeKeyAction.None)
+        {
+            await viewModel.ToggleAsync(target);
         }
     }
 

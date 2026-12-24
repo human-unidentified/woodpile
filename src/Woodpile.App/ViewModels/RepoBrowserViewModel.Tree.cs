@@ -144,42 +144,6 @@ public sealed partial class RepoBrowserViewModel
         Rows.RemoveRange(index + 1, hidden);
     }
 
-    /// <summary>Right arrow: expand a folder, or move to its first child when it is open.</summary>
-    public async Task ExpandOrDescendAsync(RepoTreeRow row)
-    {
-        if (!row.IsFolder)
-        {
-            return;
-        }
-
-        if (!row.IsExpanded)
-        {
-            await ExpandAsync(row);
-            return;
-        }
-
-        var index = Rows.IndexOf(row);
-        if (index >= 0 && index + 1 < Rows.Count && Rows.RowAt(index + 1).Depth == row.Depth + 1)
-        {
-            SelectedRow = Rows.RowAt(index + 1);
-        }
-    }
-
-    /// <summary>Left arrow: collapse an open folder, or move to the parent folder.</summary>
-    public void CollapseOrAscend(RepoTreeRow row)
-    {
-        if (row.IsFolder && row.IsExpanded)
-        {
-            Collapse(row);
-            return;
-        }
-
-        if (Rows.ParentOf(row) is { } parent)
-        {
-            SelectedRow = parent;
-        }
-    }
-
     private async Task AppendChildrenAsync(
         string key,
         string treeish,
