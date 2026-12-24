@@ -205,7 +205,7 @@ public partial class RepoTabViewModel
                     {
                         isShown = false;
                         _loadingSource = source;
-                        if (revealSha is not null || (IsSearchActive && _isAllBranchesShown != showAllBranches))
+                        if (revealSha is not null || (IsSearchActive && (_isAllBranchesShown != showAllBranches || HistoryItems is { Count: 0 })))
                         {
                             HistorySummary = "Loading history...";
                         }
@@ -459,6 +459,13 @@ public partial class RepoTabViewModel
 
         if (!string.IsNullOrEmpty(SearchText))
         {
+            if (IsSearchActive)
+            {
+                // The end of the search then shows this commit, not the place from before the search.
+                SelectedCommit = null;
+                _selectedInSearch = sha;
+            }
+
             SearchText = string.Empty;
         }
 

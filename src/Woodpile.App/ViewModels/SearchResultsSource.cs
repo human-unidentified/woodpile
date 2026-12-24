@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Specialized;
+using Woodpile.Git.Search;
 
 namespace Woodpile.App.ViewModels;
 
@@ -15,6 +16,8 @@ public sealed class SearchResultsSource : IList, INotifyCollectionChanged
     }
 
     public event NotifyCollectionChangedEventHandler? CollectionChanged;
+
+    public HistoryIndex Index => _fullSource.Index;
 
     public int Count => _indices.Count;
 
