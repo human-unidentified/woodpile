@@ -45,6 +45,8 @@ public sealed class HiddenRefreshGitTests : IDisposable
     {
         var git = (await new GitLocator().LocateAsync()).ExecutablePath;
         var tab = await TestTab.OpenAsync(_repo, _ui, runner: new GitRunner(git, _log));
+        // Only the test refreshes. The watcher of the tab would add a run at any time.
+        tab.SetRefreshMode(RefreshMode.Paused);
         tab.DiffWhitespace = DiffWhitespace.IgnoreAll;
         await tab.RefreshStatusAsync();
         tab.SelectChangeRows(false, [.. tab.UnstagedRows!.Cast<ITreeRow>()], added: null);
@@ -58,7 +60,10 @@ public sealed class HiddenRefreshGitTests : IDisposable
     {
         for (var i = 0; i < Files; i++)
         {
-            _repo.WriteFile($"file{i:00}.txt", content);
+            var path = $"file{i:00}.txt";
+            _repo.WriteFile(path, content);
+            // A refresh reads a file again when its last write is only some milliseconds old.
+            File.SetLastWriteTimeUtc(Path.Combine(_repo.RepoPath, path), DateTime.UtcNow.AddHours(-1));
         }
     }
 
