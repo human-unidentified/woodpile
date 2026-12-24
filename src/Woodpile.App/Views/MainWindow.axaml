@@ -1351,23 +1351,24 @@
                                                                  VerticalAlignment="Center"
                                                                  Foreground="{DynamicResource WpOkBgBrush}" />
                                         </Border>
-                                        <TextBlock Grid.Column="1"
-                                                   Classes="title"
-                                                   VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   AutomationProperties.Name="{Binding ActiveTab.OperationTitleText}">
-                                            <Run Text="{Binding ActiveTab.OperationVerb}" />
-                                            <Run Text=" " />
-                                            <Run Classes="mono" Text="{Binding ActiveTab.OperationSubject}" />
-                                            <Run Text=" " />
-                                            <Run Text="{Binding ActiveTab.OperationConnector}" />
-                                            <Run Text=" " />
-                                            <Run Classes="mono" Text="{Binding ActiveTab.OperationTarget}" />
-                                            <Run Text=" &#183; " />
-                                            <Run Classes.warn="{Binding ActiveTab.HasConflicts}"
-                                                 Classes.ok="{Binding ActiveTab.AllConflictsResolved}"
-                                                 Text="{Binding ActiveTab.OperationCountText}" />
-                                        </TextBlock>
+                                        <Grid Grid.Column="1" ColumnDefinitions="*,Auto" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Classes="title"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding ActiveTab.OperationTitleText}"
+                                                       AutomationProperties.Name="{Binding ActiveTab.OperationTitleText}">
+                                                <Run Text="{Binding ActiveTab.OperationVerb}" />
+                                                <Run Text=" " />
+                                                <Run Classes="mono" Text="{Binding ActiveTab.OperationSubject}" />
+                                                <Run Text="{Binding ActiveTab.OperationConnector}" />
+                                                <Run Classes="mono" Text="{Binding ActiveTab.OperationTarget}" />
+                                            </TextBlock>
+                                            <TextBlock Grid.Column="1" Classes="title">
+                                                <Run Text=" &#183; " />
+                                                <Run Classes.warn="{Binding ActiveTab.HasConflicts}"
+                                                     Classes.ok="{Binding ActiveTab.AllConflictsResolved}"
+                                                     Text="{Binding ActiveTab.OperationCountText}" />
+                                            </TextBlock>
+                                        </Grid>
                                         <Button Grid.Column="2" Classes="outline" Content="{Binding ActiveTab.AbortOperationText}" Click="OnOperationAbortClick" IsVisible="{Binding ActiveTab.CanAbortOperation}" VerticalAlignment="Center" ToolTip.Tip="{Binding ActiveTab.AbortOperationTooltip}" />
                                         <Button Grid.Column="3" Classes="outline" Content="{Binding ActiveTab.SkipOperationText}" Click="OnOperationSkipClick" IsVisible="{Binding ActiveTab.CanSkipOperation}" VerticalAlignment="Center" ToolTip.Tip="{Binding ActiveTab.SkipOperationTooltip}" />
                                         <Button Grid.Column="4" Classes="primary" Content="{Binding ActiveTab.ContinueOperationText}" Click="OnOperationContinueClick" IsVisible="{Binding ActiveTab.CanFinishOperation}" IsEnabled="{Binding ActiveTab.IsContinueEnabled}" VerticalAlignment="Center" ToolTip.Tip="{Binding ActiveTab.ContinueToolTip}" ToolTip.ShowOnDisabled="True" />

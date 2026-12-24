@@ -142,7 +142,7 @@ public partial class RepoTabViewModel
         var title = OperationBannerFormatter.Title(status.State, status.Operation, status.Branch);
         OperationVerb = title.Verb;
         OperationSubject = title.Subject;
-        OperationConnector = title.Connector;
+        OperationConnector = title.Connector.Length == 0 ? string.Empty : $" {title.Connector} ";
         OperationTarget = title.Target;
         OperationTitleText = title.Text;
         OperationCountText = OperationBannerFormatter.CountText(status.State, status.Operation, remaining, total);
