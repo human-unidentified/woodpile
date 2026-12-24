@@ -44,6 +44,9 @@ public partial class RepoTabViewModel
 
     public bool CanAmendLastCommit => AmendBlockedReason is null;
 
+    // A switch to a new orphan branch turns the check box off, so the user could not clear it.
+    partial void OnHasNoCommitsChanged(bool value) => Amend &= !value;
+
     public string CleanPlaceholderSubtitle => HasAhead
         ? Ahead == 1 ? "1 commit to push." : $"{Ahead} commits to push."
         : "The working copy is clean.";
