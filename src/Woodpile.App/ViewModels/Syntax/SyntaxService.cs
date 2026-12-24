@@ -28,15 +28,34 @@ public sealed class SyntaxService(
     private IUiTimer? _timer;
     private CancellationTokenSource? _running;
 
+    /// <summary>False: no diff gets colors, and no file is read for them.</summary>
+    public bool IsEnabled { get; private set; } = true;
+
+    /// <summary>It grows when the colors that the diffs hold are out of date.</summary>
+    internal int Revision { get; private set; }
+
     /// <summary>A setting changed what the diffs on screen must draw.</summary>
     public event Action? SettingsChanged;
 
     internal SyntaxColorScheme Scheme => loader.Scheme;
 
-    /// <summary>The diffs on screen draw with the new themes. Nothing is loaded again.</summary>
-    public void UseThemes(string light, string dark)
+    /// <summary>
+    /// Takes over the settings at once. A new theme only draws again. A new size limit or on/off also drops
+    /// the colors of the diffs, and the diffs on screen ask again.
+    /// </summary>
+    public void Use(SyntaxPreferences preferences)
     {
-        if (loader.Scheme.Use(light, dark))
+        var reload = preferences.Enabled != IsEnabled || preferences.MaxFileBytes != MaxFileBytes;
+        if (reload)
+        {
+            Stop();
+            _wanted.Clear();
+            IsEnabled = preferences.Enabled;
+            MaxFileBytes = preferences.MaxFileBytes;
+            Revision++;
+        }
+
+        if (loader.Scheme.Use(preferences.LightTheme, preferences.DarkTheme) || reload)
         {
             SettingsChanged?.Invoke();
         }

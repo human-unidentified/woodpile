@@ -269,6 +269,66 @@ public sealed class SyntaxServiceTests
     }
 
     [Fact]
+    public async Task TurnedOff_LoadsNothing_AndDropsTheColors_UntilItIsOnAgain()
+    {
+        var diff = Attach("a.cs");
+        var changes = 0;
+        diff.SettingsChanged += () => changes++;
+        await ShowAndLoadAsync(diff, 0, 0);
+        var off = SyntaxPreferences.Default with { Enabled = false };
+
+        _service.Use(off);
+        diff.Show(0, 0);
+
+        Assert.Null(diff.ColorsOf(0));
+        Assert.False(_ui.Timers[0].IsEnabled);
+        Assert.Single(_loader.Calls);
+
+        _service.Use(off with { Enabled = true });
+        await ShowAndLoadAsync(diff, 0, 0);
+
+        Assert.NotNull(diff.ColorsOf(0));
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public async Task TurnedOff_DuringALoad_CancelsIt()
+    {
+        var diff = Attach("a.cs");
+        diff.Show(0, 0);
+        _ui.Timers[0].Tick();
+        var call = await _loader.NextCallAsync();
+
+        _service.Use(SyntaxPreferences.Default with { Enabled = false });
+        Assert.True(call.Token.IsCancellationRequested);
+        call.Complete();
+        await _ui.WaitForObservedAsync();
+
+        Assert.Null(diff.ColorsOf(0));
+        Assert.True(_service.IsIdle);
+    }
+
+    [Fact]
+    public async Task ANewSizeLimit_LoadsTheFileAgain_ButANewThemeDoesNot()
+    {
+        _service.Use(SyntaxPreferences.Default);
+        var diff = Attach("a.cs");
+        await ShowAndLoadAsync(diff, 0, 0);
+
+        _service.Use(SyntaxPreferences.Default with { DarkTheme = "Dracula" });
+        diff.Show(0, 0);
+        Assert.False(_ui.Timers[0].IsEnabled);
+        Assert.NotNull(diff.ColorsOf(0));
+
+        _service.Use(SyntaxPreferences.Default with { MaxFileMegabytes = 3 });
+
+        Assert.Equal(3 * 1024 * 1024, _loader.MaxFileBytes);
+        Assert.Null(diff.ColorsOf(0));
+        await ShowAndLoadAsync(diff, 0, 0);
+        Assert.Equal(2, _loader.Calls.Count);
+    }
+
+    [Fact]
     public void Attach_WithNoSource_ReturnsTheSameLines()
     {
         IReadOnlyList<DiffLine> lines = [new DiffLine(DiffLineKind.Message, null, null, "Binary file")];

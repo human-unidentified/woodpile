@@ -13,6 +13,7 @@ public sealed class DiffSyntax
     private readonly bool[] _done;
     private (int Old, int New)[]? _lastLines;
     private long _bytes;
+    private int _revision;
     private int _first;
     private int _last = -1;
 
@@ -28,6 +29,7 @@ public sealed class DiffSyntax
         _files = files;
         _colors = new SyntaxFileColors?[files.Count];
         _done = files.Select(file => file is null).ToArray();
+        _revision = service.Revision;
     }
 
     public SyntaxRepository Repository { get; }
@@ -54,7 +56,8 @@ public sealed class DiffSyntax
     {
         _first = Math.Max(0, first);
         _last = Math.Min(_files.Count - 1, last);
-        if (NextFile() >= 0)
+        DropOldColors();
+        if (_service.IsEnabled && NextFile() >= 0)
         {
             _service.Request(this);
         }
@@ -63,7 +66,11 @@ public sealed class DiffSyntax
     /// <summary>The diff is not on screen any more.</summary>
     public void Hide() => _service.Cancel(this);
 
-    public SyntaxFileColors? ColorsOf(int file) => (uint)file < (uint)_colors.Length ? _colors[file] : null;
+    public SyntaxFileColors? ColorsOf(int file)
+    {
+        DropOldColors();
+        return (uint)file < (uint)_colors.Length ? _colors[file] : null;
+    }
 
     internal Work? NextWork()
     {
@@ -86,6 +93,23 @@ public sealed class DiffSyntax
         if (colors is { Old: not null } or { New: not null })
         {
             Changed?.Invoke();
+        }
+    }
+
+    // Colors of another size limit, or from before the colors were turned off.
+    private void DropOldColors()
+    {
+        if (_revision == _service.Revision)
+        {
+            return;
+        }
+
+        _revision = _service.Revision;
+        _bytes = 0;
+        for (var file = 0; file < _colors.Length; file++)
+        {
+            _colors[file] = null;
+            _done[file] = _files[file] is null;
         }
     }
 
