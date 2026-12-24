@@ -484,130 +484,88 @@
             <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{StaticResource Space16}">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
-                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnShowChangesClick" ToolTip.Tip="Show the changed files and write a commit. Shortcut: Ctrl+Shift+G">
-                            <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
-                                <Panel HorizontalAlignment="Center">
-                                    <controls:StrokeIcon Data="{StaticResource IconCommit}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
-                                    <Border Classes="badge"
-                                            IsVisible="{Binding HasChangesBadge}"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Top"
-                                            Margin="0,-4,-10,0">
-                                        <TextBlock Text="{Binding ActiveTab.ChangesCount}"
-                                                   Classes="badge onAccent"
-                                                   HorizontalAlignment="Center" />
-                                    </Border>
-                                </Panel>
-                                <TextBlock Text="Commit" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnPullClick" ToolTip.Tip="Download new commits and merge them into this branch (git pull). Shortcut: Ctrl+Shift+L">
-                            <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
-                                <Panel HorizontalAlignment="Center">
-                                    <controls:StrokeIcon Data="{StaticResource IconPull}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
-                                    <Border Classes="badge"
-                                            IsVisible="{Binding HasBehindBadge}"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Top"
-                                            Margin="0,-4,-10,0">
-                                        <TextBlock Text="{Binding ActiveTab.Behind}"
-                                                   Classes="badge onAccent"
-                                                   HorizontalAlignment="Center" />
-                                    </Border>
-                                </Panel>
-                                <TextBlock Text="Pull" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnPushClick" ToolTip.Tip="Upload your commits to the remote (git push). Shortcut: Ctrl+Shift+P">
-                            <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
-                                <Panel HorizontalAlignment="Center">
-                                    <controls:StrokeIcon Data="{StaticResource IconPush}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" />
-                                    <Border Classes="badge"
-                                            IsVisible="{Binding HasAheadBadge}"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Top"
-                                            Margin="0,-4,-10,0">
-                                        <TextBlock Text="{Binding ActiveTab.Ahead}"
-                                                   Classes="badge onAccent"
-                                                   HorizontalAlignment="Center" />
-                                    </Border>
-                                </Panel>
-                                <TextBlock Text="Push" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnFetchClick" ToolTip.Tip="Download new commits without changing your files (git fetch). Shortcut: Ctrl+Shift+F">
-                            <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
-                                <controls:StrokeIcon Data="{StaticResource IconFetch}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
-                                <TextBlock Text="Fetch" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
+                        <views:ToolbarButton Icon="{StaticResource IconCommit}"
+                                             Label="Commit"
+                                             HasCount="{Binding HasChangesBadge}"
+                                             Count="{Binding ActiveTab.ChangesCount}"
+                                             IsEnabled="{Binding CanRunCommands}"
+                                             Click="OnShowChangesClick"
+                                             ToolTip.Tip="Show the changed files and write a commit. Shortcut: Ctrl+Shift+G" />
+                        <views:ToolbarButton Icon="{StaticResource IconPull}"
+                                             Label="Pull"
+                                             HasCount="{Binding HasBehindBadge}"
+                                             Count="{Binding ActiveTab.Behind}"
+                                             IsEnabled="{Binding CanRunCommands}"
+                                             Click="OnPullClick"
+                                             ToolTip.Tip="Download new commits and merge them into this branch (git pull). Shortcut: Ctrl+Shift+L" />
+                        <views:ToolbarButton Icon="{StaticResource IconPush}"
+                                             Label="Push"
+                                             HasCount="{Binding HasAheadBadge}"
+                                             Count="{Binding ActiveTab.Ahead}"
+                                             IsEnabled="{Binding CanRunCommands}"
+                                             Click="OnPushClick"
+                                             ToolTip.Tip="Upload your commits to the remote (git push). Shortcut: Ctrl+Shift+P" />
+                        <views:ToolbarButton Icon="{StaticResource IconFetch}"
+                                             Label="Fetch"
+                                             IsEnabled="{Binding CanRunCommands}"
+                                             Click="OnFetchClick"
+                                             ToolTip.Tip="Download new commits without changing your files (git fetch). Shortcut: Ctrl+Shift+F" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
-                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnCreateBranchClick" ToolTip.Tip="Start a branch at the current or selected commit">
-                            <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
-                                <controls:StrokeIcon Data="{StaticResource IconBranch}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
-                                <TextBlock Text="Branch" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnMergeClick" ToolTip.Tip="Bring the commits of another branch into this one (git merge)">
-                            <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
-                                <controls:StrokeIcon Data="{StaticResource IconMerge}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
-                                <TextBlock Text="Merge" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnStashClick" ToolTip.Tip="Put uncommitted changes aside for later (git stash)">
-                            <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
-                                <controls:StrokeIcon Data="{StaticResource IconStash}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
-                                <TextBlock Text="Stash" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnCreateWorktreeClick" ToolTip.Tip="Check out a branch in a separate folder (git worktree add)">
-                            <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
-                                <controls:StrokeIcon Data="{StaticResource IconWorktreeAdd}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
-                                <TextBlock Text="Worktree" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
+                        <views:ToolbarButton Icon="{StaticResource IconBranch}"
+                                             Label="Branch"
+                                             IsEnabled="{Binding CanRunCommands}"
+                                             Click="OnCreateBranchClick"
+                                             ToolTip.Tip="Start a branch at the current or selected commit" />
+                        <views:ToolbarButton Icon="{StaticResource IconMerge}"
+                                             Label="Merge"
+                                             IsEnabled="{Binding CanRunCommands}"
+                                             Click="OnMergeClick"
+                                             ToolTip.Tip="Bring the commits of another branch into this one (git merge)" />
+                        <views:ToolbarButton Icon="{StaticResource IconStash}"
+                                             Label="Stash"
+                                             IsEnabled="{Binding CanRunCommands}"
+                                             Click="OnStashClick"
+                                             ToolTip.Tip="Put uncommitted changes aside for later (git stash)" />
+                        <views:ToolbarButton Icon="{StaticResource IconWorktreeAdd}"
+                                             Label="Worktree"
+                                             IsEnabled="{Binding CanRunCommands}"
+                                             Click="OnCreateWorktreeClick"
+                                             ToolTip.Tip="Check out a branch in a separate folder (git worktree add)" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
-                        <Button Classes="tbig" IsEnabled="{Binding CanDiscard}" Click="OnDiscardToolbarClick" ToolTip.Tip="{Binding DiscardToolTip}">
-                            <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
-                                <controls:StrokeIcon Data="{StaticResource IconDiscard}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
-                                <TextBlock Text="Discard" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnCreateTagClick" ToolTip.Tip="Name a commit, for example a release (git tag)">
-                            <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
-                                <controls:StrokeIcon Data="{StaticResource IconTag}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
-                                <TextBlock Text="Tag" HorizontalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
+                        <views:ToolbarButton Icon="{StaticResource IconDiscard}"
+                                             Label="Discard"
+                                             IsEnabled="{Binding CanDiscard}"
+                                             Click="OnDiscardToolbarClick"
+                                             ToolTip.Tip="{Binding DiscardToolTip}" />
+                        <views:ToolbarButton Icon="{StaticResource IconTag}"
+                                             Label="Tag"
+                                             IsEnabled="{Binding CanRunCommands}"
+                                             Click="OnCreateTagClick"
+                                             ToolTip.Tip="Name a commit, for example a release (git tag)" />
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource Space2}">
-                    <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnRemoteClick" ToolTip.Tip="Open remote repository in browser">
-                        <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
-                            <controls:StrokeIcon Data="{StaticResource IconGlobe}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
-                            <TextBlock Text="Remote" HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnOpenTerminalClick" ToolTip.Tip="Open repository in terminal">
-                        <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
-                            <controls:StrokeIcon Data="{StaticResource IconTerminal}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
-                            <TextBlock Text="Terminal" HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="tbig" IsEnabled="{Binding CanRunCommands}" Click="OnOpenExplorerClick" ToolTip.Tip="Open repository folder">
-                        <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
-                            <controls:StrokeIcon Data="{StaticResource IconFolder}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
-                            <TextBlock Text="{Binding FileManagerLabel}" HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="tbig" Click="OnSettingsClick" ToolTip.Tip="Change the theme, fonts, git path and editor">
-                        <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
-                            <controls:StrokeIcon Data="{StaticResource IconGear}" Size="24" Foreground="{DynamicResource WoodpileAccentTextBrush}" HorizontalAlignment="Center" />
-                            <TextBlock Text="Settings" HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
+                    <views:ToolbarButton Icon="{StaticResource IconGlobe}"
+                                         Label="Remote"
+                                         IsEnabled="{Binding CanRunCommands}"
+                                         Click="OnRemoteClick"
+                                         ToolTip.Tip="Open remote repository in browser" />
+                    <views:ToolbarButton Icon="{StaticResource IconTerminal}"
+                                         Label="Terminal"
+                                         IsEnabled="{Binding CanRunCommands}"
+                                         Click="OnOpenTerminalClick"
+                                         ToolTip.Tip="Open repository in terminal" />
+                    <views:ToolbarButton Icon="{StaticResource IconFolder}"
+                                         Label="{Binding FileManagerLabel}"
+                                         IsEnabled="{Binding CanRunCommands}"
+                                         Click="OnOpenExplorerClick"
+                                         ToolTip.Tip="Open repository folder" />
+                    <views:ToolbarButton Icon="{StaticResource IconGear}"
+                                         Label="Settings"
+                                         Click="OnSettingsClick"
+                                         ToolTip.Tip="Change the theme, fonts, git path and editor" />
                 </StackPanel>
             </Grid>
         </Border>
