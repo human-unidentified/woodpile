@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Model;
@@ -67,7 +68,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private readonly SemaphoreSlim _worktreeStatusSlots;
     private readonly PendingCommands _pendingCommands = new();
     private readonly RefreshQueue _refreshQueue = new();
-    private bool _isInBackground;
+    private RefreshMode _refreshMode;
     private bool _bulkInfoRefresh;
     private readonly object _worktreeMetadataGate = new();
     private readonly Dictionary<string, Task<WorktreeMetadata>> _worktreeMetadataReads = new(PathComparer);
@@ -167,16 +168,17 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         }
     }
 
-    /// <summary>In the background, changes only wait. When the user is back, the tab shows them at once.</summary>
-    public void SetInBackground(bool value)
+    /// <summary>A faster mode shows the waiting changes at once.</summary>
+    public void SetRefreshMode(RefreshMode mode)
     {
-        _isInBackground = value;
-        if (_refreshQueue.SetPaused(value))
+        var isFaster = mode < _refreshMode;
+        _refreshMode = mode;
+        if (_refreshQueue.SetMode(mode))
         {
             StartQueuedRefreshes();
         }
 
-        if (!value)
+        if (isFaster)
         {
             ResumeWorktreeStatus();
         }
@@ -196,6 +198,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
                     return;
                 }
 
+                var watch = Stopwatch.StartNew();
                 try
                 {
                     await RefreshForChangeAsync(kind);
@@ -207,6 +210,11 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
                 {
                     (Avalonia.Application.Current as App)?.LogCritical("Repository watcher refresh", exception);
                 }
+
+                if (_refreshQueue.Hold() is { } hold)
+                {
+                    App.FireAndForget(EndHoldAsync(hold, watch), "Refresh pause");
+                }
             }
         }
         finally
@@ -215,6 +223,17 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
             {
                 StartQueuedRefreshes();
             }
+        }
+    }
+
+    private async Task EndHoldAsync(int hold, Stopwatch watch)
+    {
+        // The history load is a part of the refresh. WhenAny does not throw its error.
+        await Task.WhenAny(_historyUpdate);
+        await Task.Delay(StatusPace.NextDelay(watch.Elapsed, RefreshMode.Slow));
+        if (!_disposed && _refreshQueue.EndHold(hold))
+        {
+            StartQueuedRefreshes();
         }
     }
 

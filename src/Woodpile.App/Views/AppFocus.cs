@@ -6,10 +6,13 @@ using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
-/// <summary>Tells the view model when no window of the app has the focus.</summary>
+/// <summary>Tells the view model when no window of the app has the focus, and when the main window is minimized.</summary>
 internal static class AppFocus
 {
-    public static void Watch(MainWindowViewModel viewModel) =>
+    public static void Watch(MainWindowViewModel viewModel)
+    {
+        Window.WindowStateProperty.Changed.AddClassHandler<MainWindow>((window, _) =>
+            viewModel.IsMinimized = window.WindowState == WindowState.Minimized);
         WindowBase.IsActiveProperty.Changed.AddClassHandler<Window>((_, _) =>
         {
             if (HasActiveWindow())
@@ -21,6 +24,7 @@ internal static class AppFocus
             // Between two windows of the app, for a moment none is active.
             Dispatcher.UIThread.Post(() => viewModel.IsInBackground = !HasActiveWindow(), DispatcherPriority.Background);
         });
+    }
 
     private static bool HasActiveWindow() =>
         Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop

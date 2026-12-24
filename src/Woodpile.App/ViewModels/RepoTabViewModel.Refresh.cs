@@ -21,6 +21,7 @@ public partial class RepoTabViewModel
     // The tips of the shown or running load. Null when they are not known or the load failed.
     private HistoryTips? _historyTips;
 
+    private Task _historyUpdate = Task.CompletedTask;
     private int _runningCommands;
     private bool _historyCheckDeferred;
     private readonly RefreshRetry _refreshRetry = new();
@@ -44,14 +45,8 @@ public partial class RepoTabViewModel
 
     private void UpdateHistory(bool needsLoad)
     {
-        if (needsLoad)
-        {
-            App.FireAndForget(LoadHistoryAsync(), "Load history");
-        }
-        else
-        {
-            App.FireAndForget(UpdateHistoryLabelsAsync(), "Update history labels");
-        }
+        _historyUpdate = needsLoad ? LoadHistoryAsync() : UpdateHistoryLabelsAsync();
+        App.FireAndForget(_historyUpdate, needsLoad ? "Load history" : "Update history labels");
     }
 
     private HistoryTips? ReadCurrentTips() =>
@@ -186,7 +181,7 @@ public partial class RepoTabViewModel
 
     /// <summary>
     /// After this call the tab shows a status that is not older than the call. Use it before a dialog that names the
-    /// current branch: in the background the tab does not refresh, so another program can have changed it.
+    /// current branch: in the background the tab refreshes late, so another program can have changed it.
     /// </summary>
     public Task ShowCurrentStatusAsync() => RefreshStatusAsync(evenIfNewerRuns: true, CancellationToken.None);
 
