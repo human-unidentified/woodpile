@@ -19,13 +19,15 @@ public sealed class DiffParser
         string sha,
         string? path = null,
         string? oldPath = null,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
         CancellationToken cancellationToken = default) =>
-        ReadCommitDiffAsync(repoPath, sha, BuildPathFilter(path, oldPath), cancellationToken);
+        ReadCommitDiffAsync(repoPath, sha, BuildPathFilter(path, oldPath), whitespace, cancellationToken);
 
     public async Task<IReadOnlyList<DiffFile>> ReadCommitDiffAsync(
         string repoPath,
         string sha,
         IReadOnlyList<string> paths,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
         CancellationToken cancellationToken = default)
     {
         List<string> arguments =
@@ -36,6 +38,7 @@ public sealed class DiffParser
             "--format=",
             "--patch",
             ..DiffArgs.Patch,
+            ..DiffArgs.Whitespace(whitespace),
             "--diff-merges=first-parent",
             "-M",
             sha,
@@ -49,20 +52,30 @@ public sealed class DiffParser
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        return Parse(result.StandardOutput);
+        return Parse(result.StandardOutput, whitespace);
     }
 
-    public async Task<IReadOnlyList<DiffFile>> ReadWorkingDiffAsync(
+    public Task<IReadOnlyList<DiffFile>> ReadWorkingDiffAsync(
         string repoPath,
         string? path = null,
         bool staged = false,
         string? oldPath = null,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
+        CancellationToken cancellationToken = default) =>
+        ReadWorkingDiffAsync(repoPath, BuildPathFilter(path, oldPath), staged, whitespace, cancellationToken);
+
+    public async Task<IReadOnlyList<DiffFile>> ReadWorkingDiffAsync(
+        string repoPath,
+        IReadOnlyList<string> paths,
+        bool staged,
+        DiffWhitespace whitespace,
         CancellationToken cancellationToken = default)
     {
         List<string> arguments =
         [
             "diff",
             ..DiffArgs.Patch,
+            ..DiffArgs.Whitespace(whitespace),
             "-M",
         ];
 
@@ -71,7 +84,7 @@ public sealed class DiffParser
             arguments.Add("--cached");
         }
 
-        AddPathFilters(arguments, BuildPathFilter(path, oldPath));
+        AddPathFilters(arguments, paths);
 
         var result = await _runner.RunAsync(
             repoPath,
@@ -79,7 +92,7 @@ public sealed class DiffParser
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        return Parse(result.StandardOutput);
+        return Parse(result.StandardOutput, whitespace);
     }
 
     public async Task<IReadOnlyList<FileChange>> ReadCommitFileChangesAsync(
@@ -117,20 +130,23 @@ public sealed class DiffParser
         string toSha,
         string? path = null,
         string? oldPath = null,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
         CancellationToken cancellationToken = default) =>
-        ReadComparisonDiffAsync(repoPath, fromSha, toSha, BuildPathFilter(path, oldPath), cancellationToken);
+        ReadComparisonDiffAsync(repoPath, fromSha, toSha, BuildPathFilter(path, oldPath), whitespace, cancellationToken);
 
     public async Task<IReadOnlyList<DiffFile>> ReadComparisonDiffAsync(
         string repoPath,
         string fromSha,
         string toSha,
         IReadOnlyList<string> paths,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
         CancellationToken cancellationToken = default)
     {
         List<string> arguments =
         [
             "diff",
             ..DiffArgs.Patch,
+            ..DiffArgs.Whitespace(whitespace),
             "-M",
             fromSha,
             toSha,
@@ -144,7 +160,7 @@ public sealed class DiffParser
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        return Parse(result.StandardOutput);
+        return Parse(result.StandardOutput, whitespace);
     }
 
     private static List<string> BuildPathFilter(string? path, string? oldPath)
@@ -238,6 +254,11 @@ public sealed class DiffParser
 
         return changes;
     }
+
+    private static IReadOnlyList<DiffFile> Parse(string patch, DiffWhitespace whitespace) =>
+        whitespace == DiffWhitespace.Exact
+            ? Parse(patch)
+            : [.. Parse(patch).Select(file => file with { IgnoresWhitespace = true })];
 
     public static IReadOnlyList<DiffFile> Parse(string patch)
     {
@@ -437,6 +458,7 @@ public sealed class DiffParser
         private bool _isRenamed;
         private bool _hasDecodingErrors;
         private bool _isNotFile;
+        private bool _changesMode;
         private string? _oldBlobId;
         private string? _newBlobId;
 
@@ -476,6 +498,7 @@ public sealed class DiffParser
             }
             else if (line.StartsWith("new mode ", StringComparison.Ordinal))
             {
+                _changesMode = true;
                 ReadMode(line);
             }
             else if (line.StartsWith("index ", StringComparison.Ordinal))
@@ -613,7 +636,8 @@ public sealed class DiffParser
             _hunks.ToArray(),
             _hasDecodingErrors,
             _isNotFile ? null : _oldBlobId,
-            _isNotFile ? null : _newBlobId);
+            _isNotFile ? null : _newBlobId,
+            ChangesMode: _changesMode);
 
         private static void ParseHunkStarts(string header, out int oldLine, out int newLine)
         {

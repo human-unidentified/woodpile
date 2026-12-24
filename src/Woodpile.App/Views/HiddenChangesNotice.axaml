@@ -1,0 +1,19 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Woodpile.App.Views.HiddenChangesNotice"
+        x:Name="Root"
+        Classes="hiddenNotice"
+        IsVisible="{Binding #Root.Text, Converter={x:Static ObjectConverters.IsNotNull}}">
+    <WrapPanel HorizontalAlignment="Center">
+        <TextBlock Classes="body muted"
+                   Text="{Binding #Root.Text}"
+                   TextWrapping="Wrap"
+                   VerticalAlignment="Center" />
+        <Button x:Name="ShowButton"
+                Classes="noticeLink"
+                Content="Show them"
+                VerticalAlignment="Center"
+                ToolTip.Tip="Turn the ignore options of the diff off"
+                Click="OnShowClick" />
+    </WrapPanel>
+</Border>

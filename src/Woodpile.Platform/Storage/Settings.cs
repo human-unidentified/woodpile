@@ -283,6 +283,10 @@ public sealed class Settings
 
         public string DiffViewMode { get; set; } = DefaultDiffViewMode;
 
+        public bool DiffIgnoreLineEndings { get; set; }
+
+        public bool DiffIgnoreWhitespace { get; set; }
+
         public bool ShowFullOutput { get; set; }
 
         public double BrowserTreeWidth { get; set; }

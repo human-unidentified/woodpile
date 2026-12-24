@@ -17,6 +17,9 @@ public sealed partial class DiffPane : Grid
     public static readonly StyledProperty<IReadOnlyList<DiffLine>?> LinesProperty =
         AvaloniaProperty.Register<DiffPane, IReadOnlyList<DiffLine>?>(nameof(Lines));
 
+    public static readonly StyledProperty<string?> HiddenNoticeProperty =
+        HiddenChangesNotice.TextProperty.AddOwner<DiffPane>();
+
     public static readonly StyledProperty<bool> IsCoveredProperty =
         DiffViewControl.IsCoveredProperty.AddOwner<DiffPane>();
 
@@ -26,6 +29,12 @@ public sealed partial class DiffPane : Grid
     {
         get => GetValue(IsCoveredProperty);
         set => SetValue(IsCoveredProperty, value);
+    }
+
+    public string? HiddenNotice
+    {
+        get => GetValue(HiddenNoticeProperty);
+        set => SetValue(HiddenNoticeProperty, value);
     }
 
     public string? Title

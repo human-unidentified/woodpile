@@ -503,6 +503,12 @@ public partial class RepoTabViewModel
 
     private async Task<bool> ApplyShownAsync(ShownDiff shown, Func<CancellationToken, Task<bool>> apply, CancellationToken cancellationToken)
     {
+        // The buttons are off then. An option can also change after the caller took the diff.
+        if (_diffWhitespace != DiffWhitespace.Exact || shown.File.IgnoresWhitespace)
+        {
+            throw new InvalidOperationException(PartialChangeOps.HiddenChangesReason);
+        }
+
         var done = false;
         await ExecuteIndexOperationAsync(async token =>
         {

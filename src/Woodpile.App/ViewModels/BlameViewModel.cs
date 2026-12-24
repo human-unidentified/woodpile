@@ -264,7 +264,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         try
         {
             var files = await new FileHistoryOps(_session.Runner)
-                .ReadCommitDiffAsync(_session.RepoPath, commit.Sha, commit.Path, oldPath, cancellationToken);
+                .ReadCommitDiffAsync(_session.RepoPath, commit.Sha, commit.Path, oldPath, cancellationToken: cancellationToken);
             var (lines, sources) = PreviewDiffLines.Build(files, "No changes for this file.", nameOneFile: false);
             return _syntax.Attach(new SyntaxRepository(_session.RepoPath, _session.Runner), lines, sources);
         }

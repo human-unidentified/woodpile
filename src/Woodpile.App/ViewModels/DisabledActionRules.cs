@@ -28,7 +28,8 @@ public static class DisabledActionRules
         : string.IsNullOrWhiteSpace(message) ? "Write a commit message first."
         : messageRuleReason;
 
-    public static string? PartialChangeBlockedReason(bool hasDecodingErrors) =>
+    public static string? PartialChangeBlockedReason(bool hasDecodingErrors, bool hidesChanges = false) =>
+        hidesChanges ? Woodpile.Git.Ops.PartialChangeOps.HiddenChangesReason :
         hasDecodingErrors ? "This file is not UTF-8. Stage or discard the whole file." : null;
 
     public const int MaxFilesToOpen = 10;

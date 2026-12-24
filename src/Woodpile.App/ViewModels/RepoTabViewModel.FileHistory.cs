@@ -113,6 +113,7 @@ public partial class RepoTabViewModel
         }
 
         CancelAndDispose(ref _fileHistoryDiffCancellation);
+        _fileHistorySelection = [.. selected];
         if (!IsFileHistoryView)
         {
             FileHistoryDiffLines = null;
@@ -152,12 +153,12 @@ public partial class RepoTabViewModel
         {
             var operations = new FileHistoryOps(Session.Runner);
             string header;
-            IReadOnlyList<DiffFile> files;
+            Func<DiffWhitespace, Task<IReadOnlyList<DiffFile>>> read;
             if (selected.Count == 1)
             {
                 var entry = selected[0];
                 header = $"{entry.ShortSha}  {entry.Subject}";
-                files = await operations.ReadCommitDiffAsync(RepoPath, entry.Sha, entry.Path, entry.OldPath, token);
+                read = mode => operations.ReadCommitDiffAsync(RepoPath, entry.Sha, entry.Path, entry.OldPath, mode, token);
             }
             else
             {
@@ -168,9 +169,10 @@ public partial class RepoTabViewModel
                 var oldPath = string.Equals(ordered[0].Path, ordered[1].Path, StringComparison.Ordinal)
                     ? null
                     : ordered[0].Path;
-                files = await operations.ReadComparisonDiffAsync(RepoPath, ordered[0].Sha, ordered[1].Sha, ordered[1].Path, oldPath, token);
+                read = mode => operations.ReadComparisonDiffAsync(RepoPath, ordered[0].Sha, ordered[1].Sha, ordered[1].Path, oldPath, mode, token);
             }
 
+            var (files, hidden) = await WhitespaceDiff.ReadAsync(_diffWhitespace, read);
             token.ThrowIfCancellationRequested();
             var lines = new List<DiffLine>();
             var isBinary = false;
@@ -182,15 +184,16 @@ public partial class RepoTabViewModel
                     break;
                 }
 
-                if (file.IsRenamed && file.Hunks.Count == 0)
+                if (file.IsRenamed && (hidden || file.Hunks.Count == 0))
                 {
-                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {file.OldPath}. No content changes."));
-                    continue;
+                    lines.Add(WhitespaceDiff.RenamedLine(file.OldPath, hidden));
                 }
-
-                foreach (var hunk in file.Hunks)
+                else if (!hidden)
                 {
-                    lines.AddRange(hunk.Lines);
+                    foreach (var hunk in file.Hunks)
+                    {
+                        lines.AddRange(hunk.Lines);
+                    }
                 }
             }
 
@@ -204,6 +207,12 @@ public partial class RepoTabViewModel
                 if (isBinary)
                 {
                     ShowFileHistoryDiff($"{header} (binary file)", []);
+                    return;
+                }
+
+                if (hidden)
+                {
+                    ShowFileHistoryDiff(header, lines, WhitespaceDiff.NoticeFor(files.FirstOrDefault(file => file.ChangesMode)));
                     return;
                 }
 
@@ -242,7 +251,7 @@ public partial class RepoTabViewModel
     }
 
     // The header and the lines always change together.
-    private void ShowFileHistoryDiff(string header, IReadOnlyList<DiffLine>? lines)
+    private void ShowFileHistoryDiff(string header, IReadOnlyList<DiffLine>? lines, string? hiddenNotice = null)
     {
         _staleFileHistoryDiff?.Stop();
         _isFileHistoryDiffStale = false;
@@ -254,6 +263,7 @@ public partial class RepoTabViewModel
         }
 
         FileHistoryDiffHeader = header;
+        FileHistoryDiffHiddenNotice = hiddenNotice;
         FileHistoryDiffLines = lines;
     }
 }
