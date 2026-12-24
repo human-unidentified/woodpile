@@ -1,0 +1,383 @@
+using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Running;
+using Woodpile.Platform.Storage;
+using Woodpile.Tests.App.Fakes;
+using Woodpile.Tests.Fixtures;
+
+namespace Woodpile.Tests.App;
+
+[Trait("Category", "Integration")]
+public sealed class OperationRunnerGitTests : IAsyncLifetime
+{
+    private readonly TempRepo _repo = new();
+    private readonly string _folder = Directory.CreateTempSubdirectory("woodpile-runner-").FullName;
+    private readonly InlineUiDispatcher _ui = new();
+    private readonly FakeDialogs _dialogs = new();
+    private readonly List<(string Context, Exception Exception)> _logged = [];
+    private MainWindowViewModel _main = null!;
+    private RepoTabViewModel _tab = null!;
+    private OperationRunner _runner = null!;
+
+    public async Task InitializeAsync()
+    {
+        _repo.WriteFile("a.txt", "first");
+        _repo.Commit("Add a file");
+        _main = TestMainViewModel.Create(new SettingsStore(Path.Combine(_folder, "settings.json")), _ui, _dialogs);
+        _runner = new OperationRunner(_main, _dialogs, (context, exception) => _logged.Add((context, exception)));
+        _tab = await TestTab.OpenAsync(_repo, _ui);
+        _main.Tabs.Add(_tab);
+    }
+
+    public Task DisposeAsync()
+    {
+        _tab.Dispose();
+        _repo.Dispose();
+        TestDirectory.Delete(_folder);
+        return Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task Run_Success_ClosesTheSheet()
+    {
+        var error = await _runner.RunAsync(_tab, "Pushing", Succeed);
+
+        Assert.Null(error);
+        Assert.False(_tab.Progress.IsVisible);
+        Assert.False(_tab.Progress.IsRunning);
+        Assert.Empty(_dialogs.Shown);
+    }
+
+    [Fact]
+    public async Task Run_Success_WithFullOutput_KeepsTheSheet()
+    {
+        _main.ShowFullOutput = true;
+
+        await _runner.RunAsync(_tab, "Pushing", Succeed, detail: "to origin");
+
+        Assert.True(_tab.Progress.IsVisible);
+        Assert.Equal("Pushing", _tab.Progress.Title);
+        Assert.Equal("to origin", _tab.Progress.Detail);
+    }
+
+    [Fact]
+    public async Task Run_Success_WithCloseOnSuccess_ClosesTheSheetWithFullOutput()
+    {
+        _main.ShowFullOutput = true;
+
+        await _runner.RunAsync(_tab, "Pushing", Succeed, closeOnSuccess: true);
+
+        Assert.False(_tab.Progress.IsVisible);
+    }
+
+    [Fact]
+    public async Task Run_GitError_ShowsTheTextOfGit()
+    {
+        var error = await _runner.RunAsync(_tab, "Pushing", (_, _) => throw GitError("  rejected\n"));
+
+        Assert.Equal("rejected", error);
+        Assert.Equal("Push failed", _tab.Progress.Title);
+        Assert.Equal("rejected", _tab.Progress.Error);
+        Assert.True(_tab.Progress.IsVisible);
+        Assert.Empty(_logged);
+    }
+
+    [Fact]
+    public async Task Run_Cancelled_SaysSo()
+    {
+        var error = await _runner.RunAsync(_tab, "Fetching", (_, _) => throw new OperationCanceledException());
+
+        Assert.Equal("Operation cancelled.", error);
+        Assert.Equal("Fetch cancelled", _tab.Progress.Title);
+        Assert.Empty(_logged);
+    }
+
+    [Fact]
+    public async Task Run_UnexpectedException_IsLogged()
+    {
+        var thrown = new InvalidOperationException("broken");
+
+        var error = await _runner.RunAsync(_tab, "Checkout", (_, _) => throw thrown);
+
+        Assert.Equal("broken", error);
+        Assert.Equal("Checkout failed", _tab.Progress.Title);
+        Assert.Equal([("Checkout", (Exception)thrown)], _logged);
+    }
+
+    [Theory]
+    [InlineData("Pushing", "Push failed", "Push cancelled")]
+    [InlineData("Pulling", "Pull failed", "Pull cancelled")]
+    [InlineData("Fetching", "Fetch failed", "Fetch cancelled")]
+    [InlineData("Committing", "Commit failed", "Commit cancelled")]
+    [InlineData("Abort", "Abort failed", "Abort cancelled")]
+    [InlineData("Delete failed", "Delete failed", "Delete cancelled")]
+    public async Task Run_NamesTheResultInTheTitle(string title, string failed, string cancelled)
+    {
+        await _runner.RunAsync(_tab, title, (_, _) => Task.FromResult<string?>("no"));
+        Assert.Equal(failed, _tab.Progress.Title);
+        _tab.Progress.Dismiss();
+
+        await _runner.RunAsync(_tab, title, (_, _) => throw new OperationCanceledException());
+        Assert.Equal(cancelled, _tab.Progress.Title);
+    }
+
+    [Fact]
+    public async Task Run_WhileAnotherOperationRuns_DoesNotStart()
+    {
+        var gate = new TaskCompletionSource<string?>();
+        var first = _runner.RunAsync(_tab, "Pulling", (_, _) => gate.Task);
+        var started = false;
+
+        var error = await _runner.RunAsync(_tab, "Pushing", (_, _) =>
+        {
+            started = true;
+            return Task.FromResult<string?>(null);
+        });
+
+        Assert.Equal("Another operation is already running.", error);
+        Assert.False(started);
+        Assert.Equal("Pulling", _tab.Progress.Title);
+        gate.SetResult(null);
+        await first;
+    }
+
+    [Fact]
+    public async Task Run_WhileTheWindowCloses_DoesNotStart()
+    {
+        var started = false;
+        _runner.CloseAfterOperations = true;
+
+        var error = await _runner.RunAsync(_tab, "Pushing", (_, _) =>
+        {
+            started = true;
+            return Task.FromResult<string?>(null);
+        });
+        await _runner.RunQuietAsync(_tab, "Stage all", _ =>
+        {
+            started = true;
+            return Task.CompletedTask;
+        });
+
+        Assert.Equal("Woodpile is closing.", error);
+        Assert.False(started);
+        Assert.False(_tab.Progress.IsVisible);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Run_StoppedDuringAMerge_AsksToAbortIt(bool abort)
+    {
+        await StartConflictingMergeAsync();
+        _dialogs.Answer(abort);
+
+        await _runner.RunAsync(_tab, "Pulling", StopThenFinish);
+
+        Assert.Equal(
+            new ConfirmRequest(
+                "Abort merge",
+                "Abort the merge?",
+                "All edits in the conflicted files and all staged changes are lost.",
+                "Abort merge",
+                Dangerous: true),
+            Assert.Single(_dialogs.Shown));
+        Assert.Equal(!abort, File.Exists(Path.Combine(_repo.RepoPath, ".git", "MERGE_HEAD")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Abort_OfATabThatClosesDuringTheQuestion_RunsNothing(bool gone)
+    {
+        await StartConflictingMergeAsync();
+        _dialogs.Answer(true, () =>
+        {
+            if (gone)
+            {
+                _main.Tabs.Remove(_tab);
+            }
+            else
+            {
+                _tab.Progress.IsClosing = true;
+            }
+        });
+
+        await _runner.ConfirmAndAbortAsync(_tab);
+
+        Assert.True(File.Exists(Path.Combine(_repo.RepoPath, ".git", "MERGE_HEAD")));
+    }
+
+    [Fact]
+    public async Task Run_StoppedWhileTheTabCloses_AsksNothing()
+    {
+        await StartConflictingMergeAsync();
+
+        await _runner.RunAsync(_tab, "Pulling", (output, token) =>
+        {
+            _tab.Progress.IsClosing = true;
+            return StopThenFinish(output, token);
+        });
+
+        Assert.Empty(_dialogs.Shown);
+    }
+
+    [Fact]
+    public async Task Run_StoppedWhileTheWindowCloses_AsksNothing()
+    {
+        await StartConflictingMergeAsync();
+
+        await _runner.RunAsync(_tab, "Pulling", (output, token) =>
+        {
+            _runner.CloseAfterOperations = true;
+            return StopThenFinish(output, token);
+        });
+
+        Assert.Empty(_dialogs.Shown);
+    }
+
+    [Fact]
+    public async Task Run_StoppedNetworkOperation_AsksNothing()
+    {
+        await StartConflictingMergeAsync();
+
+        await _runner.RunAsync(_tab, "Fetching", StopThenFinish, kind: ProgressKind.Network);
+
+        Assert.Empty(_dialogs.Shown);
+    }
+
+    [Fact]
+    public async Task Run_StoppedRewrite_PointsToTheBackup()
+    {
+        await _runner.RunAsync(_tab, "Drop commit", StopThenFinish, kind: ProgressKind.Rewrite);
+
+        Assert.Equal("Git finished. To undo, restore the backup in Actions > Backups….", _main.StatusMessage);
+        Assert.Empty(_dialogs.Shown);
+    }
+
+    [Fact]
+    public async Task Run_RewriteStoppedBeforeTheStart_HasNoBackupToPointTo()
+    {
+        await _runner.RunAsync(_tab, "Drop commit", StopBeforeStart, kind: ProgressKind.Rewrite);
+
+        Assert.Equal(string.Empty, _main.StatusMessage);
+    }
+
+    [Fact]
+    public async Task Run_StoppedAfterTheStep_SaysSo()
+    {
+        await _runner.RunAsync(_tab, "Pulling", StopThenFinish);
+
+        Assert.True(_tab.Progress.IsVisible);
+        Assert.Equal(ProgressStopText.StoppedAfterStep, _tab.Progress.Detail);
+        Assert.Contains("Stop requested. Git finished the current command.\n", _tab.Progress.Log);
+    }
+
+    [Theory]
+    [InlineData(ProgressKind.Local, ProgressStopText.StoppedMessage)]
+    [InlineData(ProgressKind.Network, "Operation cancelled.")]
+    public async Task Run_StoppedBeforeTheStart_SaysWhy(ProgressKind kind, string expected)
+    {
+        var error = await _runner.RunAsync(_tab, "Pulling", StopBeforeStart, kind: kind);
+
+        Assert.Equal(expected, error);
+    }
+
+    [Fact]
+    public async Task RunQuiet_ShowsTheStatusUntilItEnds()
+    {
+        _main.ActiveTab = _tab;
+        var during = string.Empty;
+
+        await _runner.RunQuietAsync(_tab, "Stage all", _ =>
+        {
+            during = _main.StatusMessage;
+            return Task.CompletedTask;
+        });
+
+        Assert.Equal("Stage all…", during);
+        Assert.Equal(string.Empty, _main.StatusMessage);
+        Assert.Equal(0, _runner.QuietFailures);
+    }
+
+    [Fact]
+    public async Task RunQuiet_OfAnotherTab_LeavesTheStatus()
+    {
+        _main.StatusMessage = "Refreshed";
+        var during = string.Empty;
+
+        await _runner.RunQuietAsync(_tab, "Stage all", _ =>
+        {
+            during = _main.StatusMessage;
+            return Task.CompletedTask;
+        });
+
+        Assert.Equal("Refreshed", during);
+        Assert.Equal("Refreshed", _main.StatusMessage);
+    }
+
+    [Fact]
+    public async Task RunQuiet_EndOfAnOlderCommand_KeepsTheStatusOfTheNewerOne()
+    {
+        _main.ActiveTab = _tab;
+        var older = new TaskCompletionSource();
+        var newer = new TaskCompletionSource();
+        var first = _runner.RunQuietAsync(_tab, "Stage", _ => older.Task);
+        var second = _runner.RunQuietAsync(_tab, "Stage", _ => newer.Task);
+
+        older.SetResult();
+        await first;
+
+        Assert.Equal("Stage…", _main.StatusMessage);
+        newer.SetResult();
+        await second;
+        Assert.Equal(string.Empty, _main.StatusMessage);
+    }
+
+    [Fact]
+    public async Task RunQuiet_CountsEachFailureAndShowsIt()
+    {
+        var thrown = new InvalidOperationException("broken");
+        _dialogs.Answer(FakeDialogs.Close);
+        _dialogs.Answer(FakeDialogs.Close);
+
+        await _runner.RunQuietAsync(_tab, "Stage all", _ => throw GitError("index.lock exists"));
+        await _runner.RunQuietAsync(_tab, "Discard", _ => throw thrown);
+
+        Assert.Equal(2, _runner.QuietFailures);
+        Assert.Equal(
+            [new ShownError("Stage all failed", "index.lock exists"), new ShownError("Discard failed", "broken")],
+            _dialogs.Shown);
+        Assert.Equal([("Discard", (Exception)thrown)], _logged);
+    }
+
+    private static Task<string?> Succeed(Action<string> output, CancellationToken token) => Task.FromResult<string?>(null);
+
+    private Task<string?> StopThenFinish(Action<string> output, CancellationToken token)
+    {
+        _tab.Progress.RequestStop();
+        return Succeed(output, token);
+    }
+
+    private Task<string?> StopBeforeStart(Action<string> output, CancellationToken token)
+    {
+        _tab.Progress.RequestStop();
+        token.ThrowIfCancellationRequested();
+        return Succeed(output, token);
+    }
+
+    private static GitException GitError(string standardError) => new("git", ["push"], "repo", 1, standardError);
+
+    private async Task StartConflictingMergeAsync()
+    {
+        _repo.Branch("other");
+        _repo.WriteFile("a.txt", "ours");
+        _repo.Commit("Ours");
+        _repo.Checkout("other");
+        _repo.WriteFile("a.txt", "theirs");
+        _repo.Commit("Theirs");
+        _repo.Checkout("main");
+        await Assert.ThrowsAsync<GitException>(() => _repo.Runner.RunAsync(_repo.RepoPath, ["merge", "other"]));
+        await _tab.ShowCurrentStatusAsync();
+        Assert.True(_tab.CanAbortOperation);
+    }
+}

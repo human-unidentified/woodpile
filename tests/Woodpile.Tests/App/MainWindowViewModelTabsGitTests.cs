@@ -76,6 +76,7 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
             null,
             new PlatformShell(),
             _ui,
+            new FakeDialogs(),
             Path.Combine(_folder, "cache"))
         {
             OpensWithoutTabs = opensWithoutTabs,

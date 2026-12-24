@@ -441,7 +441,7 @@ public sealed partial class MainWindow
         WorktreeCreateDialogResult request)
     {
         var progress = tab.Progress;
-        if (_closeAfterOperations || progress.IsRunning)
+        if (Operations.CloseAfterOperations || progress.IsRunning)
         {
             return;
         }

@@ -94,6 +94,7 @@ public sealed partial class App : Application
                 _fileLog,
                 _platformShell,
                 new AvaloniaUiDispatcher(),
+                new AvaloniaDialogs(() => desktop.MainWindow),
                 paths.CacheDirectory,
                 askPassServer?.AskPass)
             {

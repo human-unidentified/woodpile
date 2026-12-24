@@ -6,11 +6,9 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow
 {
-    private bool _closeAfterOperations;
     private bool _closeConfirmed;
     private bool _closePromptOpen;
     private int _closeGeneration;
-    private int _quietFailures;
 
     /// <summary>Not null when Woodpile must start again after this window closes.</summary>
     public StartMode? RestartMode { get; private set; }
@@ -32,7 +30,7 @@ public sealed partial class MainWindow
             if (viewModel.Tabs.Any(tab => tab.IsBusy))
             {
                 e.Cancel = true;
-                if (_closeAfterOperations)
+                if (Operations.CloseAfterOperations)
                 {
                     viewModel.StatusMessage = ProgressStopText.WaitingForClose;
                     if (!_closePromptOpen)
@@ -84,7 +82,7 @@ public sealed partial class MainWindow
     private async Task CloseWhenIdleAsync(MainWindowViewModel viewModel)
     {
         List<RepoTabViewModel> busy;
-        var failuresAtStart = _quietFailures;
+        var failuresAtStart = Operations.QuietFailures;
         _closePromptOpen = true;
         try
         {
@@ -113,7 +111,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        _closeAfterOperations = true;
+        Operations.CloseAfterOperations = true;
         var generation = ++_closeGeneration;
         viewModel.StatusMessage = ProgressStopText.WaitingForClose;
         foreach (var tab in busy)
@@ -124,7 +122,7 @@ public sealed partial class MainWindow
         while (viewModel.Tabs.Any(tab => tab.IsBusy))
         {
             await Task.WhenAll(viewModel.Tabs.Select(tab => tab.WhenIdleAsync()));
-            if (!_closeAfterOperations || generation != _closeGeneration)
+            if (!Operations.CloseAfterOperations || generation != _closeGeneration)
             {
                 return;
             }
@@ -132,7 +130,7 @@ public sealed partial class MainWindow
 
         if (await HasNewQuietFailureAsync(failuresAtStart))
         {
-            _closeAfterOperations = false;
+            Operations.CloseAfterOperations = false;
             RestartMode = null;
             viewModel.StatusMessage = string.Empty;
             return;
@@ -147,7 +145,7 @@ public sealed partial class MainWindow
     {
         // The tab is idle before the error reaches RunQuietAsync.
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-        return _quietFailures != failuresAtStart;
+        return Operations.QuietFailures != failuresAtStart;
     }
 
     private Task<bool> ConfirmCloseAsync(IReadOnlyList<RepoTabViewModel> busy, bool wholeWindow)
@@ -178,9 +176,9 @@ public sealed partial class MainWindow
                 "Cancel the close to keep working. The running commands still stop after their current step.",
                 "Don't close",
                 dangerous: false).ShowDialog<bool>(this);
-            if (cancelClose && _closeAfterOperations)
+            if (cancelClose && Operations.CloseAfterOperations)
             {
-                _closeAfterOperations = false;
+                Operations.CloseAfterOperations = false;
                 _closeGeneration++;
                 RestartMode = null;
                 if (DataContext is MainWindowViewModel viewModel)

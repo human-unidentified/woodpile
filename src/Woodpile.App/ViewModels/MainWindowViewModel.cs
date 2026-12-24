@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.App.Controls;
+using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Git.Search;
@@ -378,6 +379,7 @@ public partial class MainWindowViewModel : ViewModelBase
         FileLog? fileLog,
         IPlatformShell platformShell,
         IUiDispatcher ui,
+        IDialogs dialogs,
         string cacheDirectory,
         AskPass? askPass = null)
     {
@@ -392,7 +394,11 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             _fileLog.CommandLogged += OnGitCommandLogged;
         }
+
+        Operations = new OperationRunner(this, dialogs, LogCritical);
     }
+
+    public OperationRunner Operations { get; }
 
     public ObservableCollection<RepoTabViewModel> Tabs { get; } = [];
 
@@ -406,6 +412,9 @@ public partial class MainWindowViewModel : ViewModelBase
     public bool IsAutoFetchRunning => _autoFetchCoordinator.IsAnyRunning;
 
     public Task StopAutoFetchAsync() => _autoFetchCoordinator.StopAllAsync();
+
+    private void LogCritical(string context, Exception exception) =>
+        _fileLog?.Error("app", $"{context}: {exception}");
 
     public void LogStartup(long elapsedMilliseconds) =>
         _fileLog?.Info("app", $"Startup: {elapsedMilliseconds} ms");

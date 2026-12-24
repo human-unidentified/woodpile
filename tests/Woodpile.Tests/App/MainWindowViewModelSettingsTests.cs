@@ -46,7 +46,7 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         var before = JsonNode.Parse(File.ReadAllText(path));
 
         var viewModel = new MainWindowViewModel(
-            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), Path.Combine(_folder, "cache"));
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"));
         viewModel.LoadPreferences();
         ForgetLoadedValues(viewModel);
         File.Delete(path);

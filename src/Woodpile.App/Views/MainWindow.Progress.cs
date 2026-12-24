@@ -5,103 +5,21 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
-using Woodpile.Git.Running;
 
 namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow
 {
-    private async Task<string?> RunProgressCommandAsync(
+    private OperationRunner Operations => ((MainWindowViewModel)DataContext!).Operations;
+
+    private Task<string?> RunProgressCommandAsync(
         RepoTabViewModel tab,
         string title,
         Func<Action<string>, CancellationToken, Task<string?>> action,
         string? detail = null,
         bool closeOnSuccess = false,
-        ProgressKind kind = ProgressKind.Local)
-    {
-        if (_closeAfterOperations)
-        {
-            return "Woodpile is closing.";
-        }
-
-        var progress = tab.Progress;
-        if (progress.IsRunning)
-        {
-            return "Another operation is already running.";
-        }
-
-        var viewModel = DataContext as MainWindowViewModel;
-        progress.ShowOutput = viewModel?.ShowFullOutput ?? false;
-        progress.Begin(title, detail ?? string.Empty, kind);
-        string? error = null;
-        var cancelled = false;
-        try
-        {
-            error = await action(progress.Append, progress.Cancellation.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            cancelled = true;
-            error = progress.StopRequested && kind != ProgressKind.Network
-                ? ProgressStopText.StoppedMessage
-                : "Operation cancelled.";
-        }
-        catch (GitException exception)
-        {
-            error = FormatError(exception);
-        }
-        catch (Exception exception)
-        {
-            (Application.Current as App)?.LogCritical(title, exception);
-            error = exception.Message;
-        }
-        finally
-        {
-            if (progress.StopRequested && error is null)
-            {
-                progress.Append("Stop requested. Git finished the current command.\n");
-            }
-
-            progress.Complete(error);
-            if (!string.IsNullOrEmpty(error))
-            {
-                progress.Title = cancelled ? CancelledProgressTitle(title) : FailedProgressTitle(title);
-            }
-            else if (progress.StopRequested && kind != ProgressKind.Network)
-            {
-                progress.Detail = ProgressStopText.StoppedAfterStep;
-            }
-        }
-
-        if (string.IsNullOrEmpty(error) && !progress.StopRequested && (!progress.ShowOutput || closeOnSuccess))
-        {
-            progress.Dismiss();
-        }
-
-        if (progress.StopRequested && kind != ProgressKind.Network)
-        {
-            await OfferRecoveryAfterStopAsync(tab, kind, cancelled);
-        }
-
-        return error;
-    }
-
-    private async Task OfferRecoveryAfterStopAsync(RepoTabViewModel tab, ProgressKind kind, bool stoppedBeforeStart)
-    {
-        if (_closeAfterOperations || tab.Progress.IsClosing)
-        {
-            return;
-        }
-
-        if (tab.CanAbortOperation)
-        {
-            await ConfirmAndAbortOperationAsync(tab);
-        }
-        else if (kind == ProgressKind.Rewrite && !stoppedBeforeStart && DataContext is MainWindowViewModel statusViewModel)
-        {
-            statusViewModel.StatusMessage = "Git finished. To undo, restore the backup in Actions > Backups….";
-        }
-    }
+        ProgressKind kind = ProgressKind.Local) =>
+        Operations.RunAsync(tab, title, action, detail, closeOnSuccess, kind);
 
     private async Task RequestProgressStopAsync(RepoTabViewModel tab)
     {
@@ -150,23 +68,6 @@ public sealed partial class MainWindow
             progress.RequestStop();
         }
     }
-
-    private static string CancelledProgressTitle(string title)
-    {
-        var failed = FailedProgressTitle(title);
-        return failed.EndsWith(" failed", StringComparison.Ordinal)
-            ? failed[..^" failed".Length] + " cancelled"
-            : failed;
-    }
-
-    private static string FailedProgressTitle(string title) => title switch
-    {
-        "Pushing" => "Push failed",
-        "Pulling" => "Pull failed",
-        "Fetching" => "Fetch failed",
-        "Committing" => "Commit failed",
-        _ => title.EndsWith(" failed", StringComparison.OrdinalIgnoreCase) ? title : $"{title} failed",
-    };
 
     private void OnProgressOverlaySizeChanged(object? sender, SizeChangedEventArgs e)
     {
@@ -305,56 +206,6 @@ public sealed partial class MainWindow
         }
     }
 
-    private async Task RunQuietAsync(RepoTabViewModel tab, string title, Func<CancellationToken, Task> action)
-    {
-        if (_closeAfterOperations)
-        {
-            return;
-        }
-
-        var status = $"{title}…";
-        var version = ++_quietStatusVersion;
-        if (DataContext is MainWindowViewModel viewModel && ReferenceEquals(viewModel.ActiveTab, tab))
-        {
-            viewModel.StatusMessage = status;
-        }
-
-        try
-        {
-            await action(CancellationToken.None);
-        }
-        catch (GitException exception)
-        {
-            _quietFailures++;
-            await RefreshAfterQuietErrorAsync(tab);
-            await new ErrorDialog($"{title} failed", FormatError(exception)).ShowDialog(this);
-        }
-        catch (Exception exception)
-        {
-            _quietFailures++;
-            (Application.Current as App)?.LogCritical(title, exception);
-            await RefreshAfterQuietErrorAsync(tab);
-            await new ErrorDialog($"{title} failed", exception.Message).ShowDialog(this);
-        }
-        finally
-        {
-            if (version == _quietStatusVersion
-                && DataContext is MainWindowViewModel currentViewModel
-                && currentViewModel.StatusMessage == status)
-            {
-                currentViewModel.StatusMessage = string.Empty;
-            }
-        }
-    }
-
-    private static async Task RefreshAfterQuietErrorAsync(RepoTabViewModel tab)
-    {
-        try
-        {
-            await tab.RefreshStatusAsync();
-        }
-        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-        }
-    }
+    private Task RunQuietAsync(RepoTabViewModel tab, string title, Func<CancellationToken, Task> action) =>
+        Operations.RunQuietAsync(tab, title, action);
 }
