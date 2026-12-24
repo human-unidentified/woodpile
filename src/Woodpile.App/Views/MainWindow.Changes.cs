@@ -483,7 +483,7 @@ public sealed partial class MainWindow
         var confirm = await AskKeepingRowFocusAsync(tab, new ConfirmDialog(
             question.Title,
             question.Question,
-            question.Detail,
+            DiscardQuestion.WithHiddenChanges(question.Detail, tab.DiffWhitespace, selection.Tracked.Count),
             question.ConfirmText,
             dangerous: true,
             question.Items,
@@ -521,13 +521,12 @@ public sealed partial class MainWindow
             var paths = DiscardTargets.ForAll(tab.StagedChanges.Concat(tab.UnstagedChanges));
             var newFiles = await tab.ReadNewFilesAsync(paths);
             var shown = await tab.ReadStampsAsync(paths, tab.StagedChanges.Concat(tab.UnstagedChanges));
+            var lost = DiscardTargets.CountWithLostEdits(tab.StagedChanges.Concat(tab.UnstagedChanges), newFiles);
+            var detail = DiscardQuestion.AllDetail(lost, newFiles.Count, PlatformShell.TrashName);
             var confirm = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
                 "Discard all changes",
                 "Discard ALL changes in the working copy?",
-                DiscardQuestion.AllDetail(
-                    DiscardTargets.CountWithLostEdits(tab.StagedChanges.Concat(tab.UnstagedChanges), newFiles),
-                    newFiles.Count,
-                    PlatformShell.TrashName),
+                DiscardQuestion.WithHiddenChanges(detail, tab.DiffWhitespace, lost),
                 "Discard all",
                 dangerous: true));
             if (confirm)

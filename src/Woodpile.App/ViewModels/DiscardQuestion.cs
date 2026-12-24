@@ -1,3 +1,5 @@
+using Woodpile.Git.Model;
+
 namespace Woodpile.App.ViewModels;
 
 /// <summary>The texts of the question before a discard in Changes.</summary>
@@ -8,6 +10,8 @@ public sealed record DiscardQuestion(
     string ConfirmText,
     IReadOnlyList<string>? Items)
 {
+    public const string HiddenChangesLine = "Changes that the diff options hide are discarded too.";
+
     /// <returns>Null when the discard has nothing to do.</returns>
     public static DiscardQuestion? For(
         IReadOnlyList<FileChangeItem> items,
@@ -99,6 +103,12 @@ public sealed record DiscardQuestion(
         };
         return lossNote + trashNote + "Untracked files are kept.";
     }
+
+    /// <param name="lostFileCount">The files that lose edits.</param>
+    public static string WithHiddenChanges(string detail, DiffWhitespace whitespace, int lostFileCount) =>
+        whitespace != DiffWhitespace.Exact && lostFileCount > 0
+            ? $"{detail}\n{HiddenChangesLine}"
+            : detail;
 
     // A new folder counts as one folder, not as its files. A folder with a nested repository stays, so only
     // its files move.

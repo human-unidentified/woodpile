@@ -1,4 +1,5 @@
 using Woodpile.App.ViewModels;
+using Woodpile.Git.Model;
 
 namespace Woodpile.Tests.App;
 
@@ -9,6 +10,13 @@ public sealed class DiscardTargetsTests
     [InlineData(5, "5 files changed after you looked at them: 1.txt, 2.txt, 3.txt and 2 more. The diff now shows the new content.")]
     public void ChangedNotice_GivesTheCountAndTheFirstNames(int count, string expected) =>
         Assert.Equal(expected, DiscardQuestion.ChangedNotice([.. Enumerable.Range(1, count).Select(i => $"{i}.txt")]));
+
+    [Theory]
+    [InlineData(DiffWhitespace.IgnoreAll, 1, "detail\nChanges that the diff options hide are discarded too.")]
+    [InlineData(DiffWhitespace.IgnoreAll, 0, "detail")]
+    [InlineData(DiffWhitespace.Exact, 1, "detail")]
+    public void WithHiddenChanges_AddsTheLineOnlyWhenEditsCanBeHidden(DiffWhitespace whitespace, int lost, string expected) =>
+        Assert.Equal(expected, DiscardQuestion.WithHiddenChanges("detail", whitespace, lost));
 
     [Fact]
     public async Task ForSelection_SplitsTrackedNewFilesAndNewFolders()
