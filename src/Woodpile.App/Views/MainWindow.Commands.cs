@@ -225,7 +225,7 @@ public sealed partial class MainWindow
         // "git rebase --abort" and "--skip" also reset files that the rebase did not touch.
         var loss = operation == "rebase"
             ? "Resolved conflicts and all uncommitted changes in tracked files are lost."
-            : $"Resolved conflicts and staged changes of this {operation} are lost.";
+            : "All edits in the conflicted files and all staged changes are lost.";
         var confirm = await new ConfirmDialog(
             $"Abort {operation}",
             $"Abort the {operation}?",
@@ -252,7 +252,7 @@ public sealed partial class MainWindow
                 var operation = tab.SkipOperationNoun;
                 var loss = operation == "commit"
                     ? "Resolved conflicts and all uncommitted changes in tracked files are lost."
-                    : "Resolved conflicts and staged changes of this operation are lost.";
+                    : "All edits in the conflicted files and all staged changes are lost.";
                 var confirm = await new ConfirmDialog(
                     $"Skip {operation}",
                     $"Skip this {operation}?",
