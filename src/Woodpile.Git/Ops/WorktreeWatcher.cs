@@ -17,10 +17,15 @@ public sealed class WorktreeWatcher : IDisposable
 
     /// <summary>With a runner, a change of an ignored path raises no event.</summary>
     public WorktreeWatcher(string worktreePath, GitRunner? runner = null)
+        : this(worktreePath, runner, WorkingTreeChanges.DefaultCheckLimit)
+    {
+    }
+
+    internal WorktreeWatcher(string worktreePath, GitRunner? runner, TimeSpan checkLimit)
     {
         _worktreePath = Path.GetFullPath(worktreePath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         _timer = new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
-        _workingChanges = new WorkingTreeChanges(_worktreePath, runner, Schedule);
+        _workingChanges = new WorkingTreeChanges(_worktreePath, runner, Schedule, checkLimit);
         _watcher = TryCreateWatcher(_worktreePath);
         if (_watcher is not null)
         {
