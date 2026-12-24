@@ -6,6 +6,7 @@ namespace Woodpile.Tests.App.Fakes;
 internal sealed class InlineUiDispatcher : IUiDispatcher
 {
     private readonly Queue<Action> _queued = new();
+    private readonly Queue<Action> _background = new();
 
     /// <summary>True keeps posted work until the test calls <see cref="RunPosted"/>.</summary>
     public bool HoldPosts { get; init; }
@@ -14,11 +15,14 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
 
     public List<(Task Task, string Context)> Observed { get; } = [];
 
-    public bool CheckAccess() => true;
+    /// <summary>False acts as a thread that is not the UI thread, so posted work waits.</summary>
+    public bool HasAccess { get; set; } = true;
+
+    public bool CheckAccess() => HasAccess;
 
     public void Post(Action action)
     {
-        if (HoldPosts)
+        if (HoldPosts || !HasAccess)
         {
             _queued.Enqueue(action);
         }
@@ -28,13 +32,15 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
         }
     }
 
-    public void PostInBackground(Action action) => Post(action);
+    // Never at once: the caller continues first.
+    public void PostInBackground(Action action) => _background.Enqueue(action);
 
-    public int PostedCount => _queued.Count;
+    public int PostedCount => _queued.Count + _background.Count;
 
+    /// <summary>Runs the background work when no other work waits.</summary>
     public void RunPosted()
     {
-        while (_queued.TryDequeue(out var action))
+        while (_queued.TryDequeue(out var action) || _background.TryDequeue(out action))
         {
             action();
         }

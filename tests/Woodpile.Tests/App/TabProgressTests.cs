@@ -31,4 +31,23 @@ public sealed class TabProgressTests
         Assert.Equal("90%\n\nrejected\n", progress.Log);
         Assert.True(progress.WhenIdleAsync().IsCompletedSuccessfully);
     }
+
+    [Fact]
+    public void Append_OffTheUiThread_OnlyPosts()
+    {
+        var progress = new TabProgress(_ui);
+        var timer = Assert.Single(_ui.Timers);
+        progress.Begin("Pushing", "main to origin");
+
+        _ui.HasAccess = false;
+        progress.Append("output");
+        timer.Tick();
+        Assert.Equal(1, _ui.PostedCount);
+        Assert.Empty(progress.Log);
+
+        _ui.HasAccess = true;
+        _ui.RunPosted();
+        timer.Tick();
+        Assert.Equal("output", progress.Log);
+    }
 }

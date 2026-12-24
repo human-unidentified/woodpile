@@ -34,11 +34,20 @@ public sealed class HeadlessApp : IDisposable
         }
     }
 
-    public async Task RunAsync(Func<WindowDriver, Task> test)
+    /// <param name="expectedUiError">A part of the one UI error that the test causes on purpose.</param>
+    public async Task RunAsync(Func<WindowDriver, Task> test, string? expectedUiError = null)
     {
         TestDirectory.Delete(ProfileFolder);
         await _session.Dispatch(() => RunApp(test), CancellationToken.None);
-        Assert.Empty(WindowDriver.ReadUiErrors());
+        var errors = WindowDriver.ReadUiErrors();
+        if (expectedUiError is null)
+        {
+            Assert.Empty(errors);
+        }
+        else
+        {
+            Assert.Contains(expectedUiError, Assert.Single(errors));
+        }
     }
 
     public void Dispose()
