@@ -302,13 +302,23 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isInBackground;
 
-    partial void OnIsInBackgroundChanged(bool value)
+    [ObservableProperty]
+    private bool _isMinimized;
+
+    partial void OnIsInBackgroundChanged(bool value) => UpdateRefreshModes();
+
+    partial void OnIsMinimizedChanged(bool value) => UpdateRefreshModes();
+
+    private void UpdateRefreshModes()
     {
         foreach (var tab in Tabs.OrderByDescending(tab => ReferenceEquals(tab, ActiveTab)))
         {
-            tab.SetInBackground(value);
+            tab.SetRefreshMode(RefreshModeOf(tab));
         }
     }
+
+    private RefreshMode RefreshModeOf(RepoTabViewModel tab) =>
+        RefreshModeRule.For(ReferenceEquals(tab, ActiveTab), IsInBackground, IsMinimized);
 
     partial void OnBranchesAsTreeChanged(bool value)
     {
@@ -1310,6 +1320,7 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsFileHistoryOverlayVisible));
         HasActiveTab = value is not null;
         IsEmpty = Tabs.Count == 0;
+        UpdateRefreshModes();
         if (!_suppressSave)
         {
             SaveSettings();
@@ -1412,7 +1423,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 SaveSettings();
             };
             tab.SidebarFoldersChanged += folders => StoreSidebarFolders(tab, folders);
-            tab.SetInBackground(IsInBackground);
+            tab.SetRefreshMode(RefreshModeOf(tab));
             tab.SetDisplayName(repository.DisplayName);
             if (string.IsNullOrEmpty(tab.CommitMessage) && GetCommitDraft(tab) is { } draft)
             {

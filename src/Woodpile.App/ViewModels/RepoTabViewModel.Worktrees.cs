@@ -447,7 +447,7 @@ public partial class RepoTabViewModel
             return;
         }
 
-        StartWorktreeStatusWait(monitor, monitor.StatusPace.Request(DateTime.UtcNow - monitor.LastStatusUtc, _isInBackground));
+        StartWorktreeStatusWait(monitor, monitor.StatusPace.Request(DateTime.UtcNow - monitor.LastStatusUtc, _refreshMode));
     }
 
     private void ResumeWorktreeStatus()
@@ -481,7 +481,7 @@ public partial class RepoTabViewModel
                 {
                     await Dispatcher.UIThread.InvokeAsync(async () =>
                     {
-                        if (!delayToken.IsCancellationRequested && monitor.StatusPace.Start(_isInBackground))
+                        if (!delayToken.IsCancellationRequested && monitor.StatusPace.Start(_refreshMode))
                         {
                             await RefreshWorktreeStatusAsync(monitor);
                         }
@@ -524,7 +524,7 @@ public partial class RepoTabViewModel
         }
         finally
         {
-            var next = monitor.StatusPace.Finish(watch.Elapsed, _isInBackground);
+            var next = monitor.StatusPace.Finish(watch.Elapsed, _refreshMode);
             if (_worktreeMonitors.TryGetValue(path, out var current) && ReferenceEquals(current, monitor))
             {
                 StartWorktreeStatusWait(monitor, next);
