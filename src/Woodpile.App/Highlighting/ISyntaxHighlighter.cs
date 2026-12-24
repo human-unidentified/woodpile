@@ -6,6 +6,11 @@ namespace Woodpile.App.Highlighting;
 /// </summary>
 public interface ISyntaxHighlighter
 {
+    /// <summary>
+    /// A larger file gets no color. The caller checks it before it reads a file. It can change at any time.
+    /// </summary>
+    int MaxFileBytes { get; set; }
+
     bool CanHighlight(string path);
 
     /// <summary>The language of the file name, or null. The same value means the same grammar.</summary>

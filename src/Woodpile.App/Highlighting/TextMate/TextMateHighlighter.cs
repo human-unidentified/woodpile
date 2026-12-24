@@ -20,7 +20,7 @@ public sealed class TextMateHighlighter : ISyntaxHighlighter
     private readonly HashSet<string> _failed = new(StringComparer.Ordinal);
     private readonly Lazy<Library?> _library;
     private readonly Action<string> _warn;
-    private readonly SyntaxLimits _limits;
+    private volatile SyntaxLimits _limits;
     private readonly TimeProvider _time;
     private long _cachedScopeData;
 
@@ -40,6 +40,12 @@ public sealed class TextMateHighlighter : ISyntaxHighlighter
 
     /// <summary>How often the grammars were dropped, for tests.</summary>
     internal int GrammarResets { get; private set; }
+
+    public int MaxFileBytes
+    {
+        get => _limits.MaxFileBytes;
+        set => _limits = _limits with { MaxFileBytes = value };
+    }
 
     public bool CanHighlight(string path) => LanguageOf(path) is not null;
 

@@ -8,7 +8,8 @@ namespace Woodpile.Tests.App.Syntax;
 internal sealed class SyntaxCounts : ISyntaxHighlighter, ISyntaxThemes, ISyntaxLoader
 {
     // A slow machine must not cut a parse: a cut result is not cached.
-    private readonly TextMateHighlighter _highlighter = new(_ => { }, new SyntaxLimits { LineTime = TimeSpan.FromHours(1) });
+    private readonly TextMateHighlighter _highlighter = new(
+        _ => { }, new SyntaxLimits { LineTime = TimeSpan.FromHours(1), FileTime = TimeSpan.FromHours(1) });
     private readonly TextMateThemes _themes = new(_ => { });
     private readonly SyntaxLoader _loader;
     private int _parses;
@@ -16,8 +17,23 @@ internal sealed class SyntaxCounts : ISyntaxHighlighter, ISyntaxThemes, ISyntaxL
     private int _mappingsPerParse;
     private int _loads;
 
-    public SyntaxCounts(int maxBytes = SyntaxLoader.DefaultMaxBytes) =>
-        _loader = new SyntaxLoader(this, this, new SyntaxCache(), maxBytes);
+    public SyntaxCounts(int maxFileBytes = SyntaxLimits.DefaultMaxFileBytes)
+    {
+        _highlighter.MaxFileBytes = maxFileBytes;
+        _loader = new SyntaxLoader(this, this, new SyntaxCache());
+    }
+
+    public int MaxFileBytes
+    {
+        get => _highlighter.MaxFileBytes;
+        set => _highlighter.MaxFileBytes = value;
+    }
+
+    int ISyntaxLoader.MaxFileBytes
+    {
+        get => _loader.MaxFileBytes;
+        set => _loader.MaxFileBytes = value;
+    }
 
     public int Parses => _parses;
 

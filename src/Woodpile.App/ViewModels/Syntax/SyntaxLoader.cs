@@ -6,14 +6,8 @@ using Woodpile.Git.Ops;
 
 namespace Woodpile.App.ViewModels.Syntax;
 
-public sealed class SyntaxLoader(
-    ISyntaxHighlighter highlighter,
-    ISyntaxThemes themes,
-    SyntaxCache cache,
-    int maxBytes = SyntaxLoader.DefaultMaxBytes) : ISyntaxLoader
+public sealed class SyntaxLoader(ISyntaxHighlighter highlighter, ISyntaxThemes themes, SyntaxCache cache) : ISyntaxLoader
 {
-    public const int DefaultMaxBytes = 5 * 1024 * 1024;
-
     private const string LightThemeName = "LightPlus";
     private const string DarkThemeName = "DarkPlus";
     private const int SmallFileBytes = 256 * 1024;
@@ -22,6 +16,21 @@ public sealed class SyntaxLoader(
 
     private readonly Lazy<ISyntaxTheme?> _light = new(() => themes.Load(LightThemeName));
     private readonly Lazy<ISyntaxTheme?> _dark = new(() => themes.Load(DarkThemeName));
+
+    public int MaxFileBytes
+    {
+        get => highlighter.MaxFileBytes;
+        set
+        {
+            if (value != highlighter.MaxFileBytes)
+            {
+                highlighter.MaxFileBytes = value;
+
+                // "Too large" and "too many lines" of the old size can be wrong now.
+                cache.Clear();
+            }
+        }
+    }
 
     /// <summary>Runs before the second and last try to read a locked file. A test frees the file here.</summary>
     internal Func<CancellationToken, Task> WaitForLockedFile { get; init; } =
@@ -37,6 +46,8 @@ public sealed class SyntaxLoader(
         int newLines,
         CancellationToken cancellationToken)
     {
+        // A result of one size limit must not enter the cache after the limit changed.
+        var limit = MaxFileBytes;
         (SyntaxSide? Side, int Lines)[] sides = [(source.Old, oldLines), (source.New, newLines)];
         var colors = new SyntaxSideColors?[sides.Length];
         var blobs = new List<(int Index, string Id, string Language)>();
@@ -63,7 +74,7 @@ public sealed class SyntaxLoader(
             }
             else if (side.DiskPath is { } diskPath)
             {
-                colors[i] = await LoadFromDiskAsync(side.Path, diskPath, language, lines, cancellationToken)
+                colors[i] = await LoadFromDiskAsync(side.Path, diskPath, language, lines, limit, cancellationToken)
                     .ConfigureAwait(false);
             }
         }
@@ -71,7 +82,7 @@ public sealed class SyntaxLoader(
         if (blobs.Count > 0)
         {
             var contents = await new BlobReader(repository.Runner)
-                .ReadAsync(repository.Path, blobs.Select(blob => blob.Id).ToList(), maxBytes, cancellationToken)
+                .ReadAsync(repository.Path, blobs.Select(blob => blob.Id).ToList(), limit, cancellationToken)
                 .ConfigureAwait(false);
             for (var i = 0; i < blobs.Count; i++)
             {
@@ -79,11 +90,11 @@ public sealed class SyntaxLoader(
                 var lines = sides[index].Lines;
                 if (contents[i].Content is { } bytes)
                 {
-                    colors[index] = Parse(sides[index].Side!.Path, language, id, bytes, lines, cancellationToken);
+                    colors[index] = Parse(sides[index].Side!.Path, language, id, bytes, lines, limit, cancellationToken);
                 }
                 else if (contents[i].IsTooLarge)
                 {
-                    cache.Add(id, language, new SyntaxCache.Entry(null, lines, WholeFile: true));
+                    Remember(limit, id, language, new SyntaxCache.Entry(null, lines, WholeFile: true));
                 }
             }
         }
@@ -96,15 +107,16 @@ public sealed class SyntaxLoader(
         string diskPath,
         string language,
         int lines,
+        int limit,
         CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                var file = await ReadFileAsync(diskPath, language, lines, cancellationToken).ConfigureAwait(false);
+                var file = await ReadFileAsync(diskPath, language, lines, limit, cancellationToken).ConfigureAwait(false);
                 return file.Bytes is { } bytes
-                    ? Parse(path, language, file.ContentId, bytes, lines, cancellationToken)
+                    ? Parse(path, language, file.ContentId, bytes, lines, limit, cancellationToken)
                     : file.Cached;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -125,6 +137,7 @@ public sealed class SyntaxLoader(
         string diskPath,
         string language,
         int lines,
+        int limit,
         CancellationToken cancellationToken)
     {
         // An editor or a build can have the file open for write.
@@ -133,7 +146,7 @@ public sealed class SyntaxLoader(
 
         // Read the length once: another process can make the file grow.
         var length = stream.Length;
-        if (length > maxBytes)
+        if (length > limit)
         {
             return default;
         }
@@ -157,11 +170,12 @@ public sealed class SyntaxLoader(
         string contentId,
         byte[] bytes,
         int lines,
+        int limit,
         CancellationToken cancellationToken)
     {
         if (bytes.AsSpan().Contains((byte)0))
         {
-            cache.Add(contentId, language, new SyntaxCache.Entry(null, lines, WholeFile: true));
+            Remember(limit, contentId, language, new SyntaxCache.Entry(null, lines, WholeFile: true));
             return null;
         }
 
@@ -179,10 +193,18 @@ public sealed class SyntaxLoader(
         if (plain || file.LineCount >= Math.Min(lines, all.Count))
         {
             var known = plain ? count : file.LineCount;
-            cache.Add(contentId, language, new SyntaxCache.Entry(colors, known, WholeFile: known == all.Count));
+            Remember(limit, contentId, language, new SyntaxCache.Entry(colors, known, WholeFile: known == all.Count));
         }
 
         return colors;
+    }
+
+    private void Remember(int limit, string contentId, string language, SyntaxCache.Entry entry)
+    {
+        if (limit == MaxFileBytes)
+        {
+            cache.Add(contentId, language, entry);
+        }
     }
 
     private SyntaxSideColors Colors(IReadOnlyList<string> lines, HighlightedFile file) => new(

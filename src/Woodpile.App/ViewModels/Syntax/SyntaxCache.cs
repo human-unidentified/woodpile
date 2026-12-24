@@ -15,6 +15,16 @@ public sealed class SyntaxCache(long maxBytes = SyntaxCache.DefaultMaxBytes)
     private readonly LinkedList<Item> _newestFirst = [];
     private long _bytes;
 
+    public void Clear()
+    {
+        lock (_gate)
+        {
+            _items.Clear();
+            _newestFirst.Clear();
+            _bytes = 0;
+        }
+    }
+
     /// <returns>Null when the file is not in the cache, or only with fewer lines than asked for.</returns>
     public Entry? Find(string id, string language, int lines)
     {

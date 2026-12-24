@@ -2,16 +2,21 @@ using Woodpile.App.Highlighting;
 
 namespace Woodpile.App.ViewModels.Syntax;
 
-/// <summary>The colors of one side of a file, for both themes of the app.</summary>
+/// <summary>
+/// The colors of one side of a file, for both themes of the app. It keeps no text of the file, only a
+/// fingerprint of each line, so a large file costs the cache little more than its spans.
+/// </summary>
 public sealed class SyntaxSideColors(
     IReadOnlyList<string> lines,
     HighlightedFile file,
     SyntaxColor?[] light,
     SyntaxColor?[] dark)
 {
+    private readonly ulong[] _fingerprints = lines.Select(line => Fingerprint(line)).ToArray();
+
     /// <summary>An estimate of the memory that the object holds, for the cache limit.</summary>
     internal long EstimatedBytes =>
-        file.EstimatedBytes + lines.Sum(line => 34L + (2L * line.Length)) + (8L * (light.Length + dark.Length));
+        file.EstimatedBytes + (8L * (_fingerprints.Length + light.Length + dark.Length));
 
     /// <summary>One color for each scope id of the spans.</summary>
     public SyntaxColor?[] Palette(bool isDark) => isDark ? dark : light;
@@ -22,7 +27,7 @@ public sealed class SyntaxSideColors(
     /// </summary>
     public ReadOnlySpan<SyntaxSpan> SpansFor(int number, string rowText)
     {
-        if (number < 1 || number > lines.Count)
+        if (number < 1 || number > _fingerprints.Length)
         {
             return [];
         }
@@ -33,6 +38,10 @@ public sealed class SyntaxSideColors(
             row = row[..^1];
         }
 
-        return row.SequenceEqual(lines[number - 1]) ? file.Line(number - 1) : [];
+        return Fingerprint(row) == _fingerprints[number - 1] ? file.Line(number - 1) : [];
     }
+
+    // The length and a hash of the text. The hash changes with each start of the app, so it stays in memory.
+    private static ulong Fingerprint(ReadOnlySpan<char> line) =>
+        ((ulong)(uint)line.Length << 32) | (uint)string.GetHashCode(line, StringComparison.Ordinal);
 }

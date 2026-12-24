@@ -224,11 +224,36 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         _repo.WriteFile("a.cs", "int after = 2;\n");
         var file = await ReadWorkingAsync(staged: false);
 
-        var colors = await Loader(maxBytes: 8).LoadAsync(
+        var loader = Loader();
+        loader.MaxFileBytes = 8;
+
+        var colors = await loader.LoadAsync(
             Repository(), SyntaxFileSource.FromChange(file, staged: false, _repo.RepoPath)!, 1, 1, default);
 
         Assert.Equal(new SyntaxFileColors(null, null), colors);
         Assert.Contains("--batch-check", Assert.Single(_log.Entries).Arguments);
+    }
+
+    [Fact]
+    public async Task MaxFileSize_CanChangeWhileTheAppRuns()
+    {
+        Commit("a.cs", "int before = 1;\n");
+        _repo.WriteFile("a.cs", "int after = 2;\n");
+        var file = await ReadWorkingAsync(staged: false);
+        var source = SyntaxFileSource.FromChange(file, staged: false, _repo.RepoPath)!;
+        var loader = Loader();
+        loader.MaxFileBytes = 8;
+        var small = await loader.LoadAsync(Repository(), source, 1, 1, default);
+
+        loader.MaxFileBytes = 1024 * 1024;
+        var large = await loader.LoadAsync(Repository(), source, 1, 1, default);
+        loader.MaxFileBytes = 8;
+        var smallAgain = await loader.LoadAsync(Repository(), source, 1, 1, default);
+
+        Assert.Equal(new SyntaxFileColors(null, null), small);
+        Assert.NotNull(large.Old);
+        Assert.NotNull(large.New);
+        Assert.Equal(new SyntaxFileColors(null, null), smallAgain);
     }
 
     [Fact]
@@ -301,6 +326,22 @@ public sealed class SyntaxLoaderGitTests : IDisposable
     }
 
     [Fact]
+    public async Task ResultOfAnOldSizeLimit_IsNotCached()
+    {
+        _repo.WriteFile("a.cs", "int a = 1;\n");
+        var highlighter = new ChangingHighlighter(new TextMateHighlighter(_ => { }, HighlightFixture.NoTimeLimit));
+        var loader = new SyntaxLoader(highlighter, new TextMateThemes(_ => { }), new SyntaxCache());
+        highlighter.DuringTheParse = () => loader.MaxFileBytes = 1024;
+        var source = SyntaxFileSource.Untracked(_repo.RepoPath, "a.cs");
+
+        await loader.LoadAsync(Repository(), source, 0, 1, default);
+        await loader.LoadAsync(Repository(), source, 0, 1, default);
+        await loader.LoadAsync(Repository(), source, 0, 1, default);
+
+        Assert.Equal(2, highlighter.Parses);
+    }
+
+    [Fact]
     public async Task ResultThatTheTimeLimitCut_IsNotCached()
     {
         _repo.WriteFile("a.cs", "int a = 1;\nint b = 2;\n");
@@ -315,11 +356,10 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         Assert.Equal(2, highlighter.Parses);
     }
 
-    private static SyntaxLoader Loader(int maxBytes = SyntaxLoader.DefaultMaxBytes) => new(
+    private static SyntaxLoader Loader() => new(
         new TextMateHighlighter(_ => { }, HighlightFixture.NoTimeLimit),
         new TextMateThemes(_ => { }),
-        new SyntaxCache(),
-        maxBytes);
+        new SyntaxCache());
 
     // The log has only the commands of the loader.
     private SyntaxRepository Repository() => new(_repo.RepoPath, new GitRunner(_repo.Runner.ExecutablePath, _log));
@@ -365,6 +405,12 @@ public sealed class SyntaxLoaderGitTests : IDisposable
 
         public Action? DuringTheParse { get; set; }
 
+        public int MaxFileBytes
+        {
+            get => inner.MaxFileBytes;
+            set => inner.MaxFileBytes = value;
+        }
+
         public bool CanHighlight(string path) => inner.CanHighlight(path);
 
         public string? LanguageOf(string path) => inner.LanguageOf(path);
@@ -381,6 +427,12 @@ public sealed class SyntaxLoaderGitTests : IDisposable
     private sealed class CutHighlighter(ISyntaxHighlighter inner) : ISyntaxHighlighter
     {
         public int Parses { get; private set; }
+
+        public int MaxFileBytes
+        {
+            get => inner.MaxFileBytes;
+            set => inner.MaxFileBytes = value;
+        }
 
         public bool CanHighlight(string path) => inner.CanHighlight(path);
 
