@@ -507,7 +507,7 @@ public sealed partial class MainWindow : Window
     private void ApplyLoadedSettings(MainWindowViewModel viewModel)
     {
         ApplyTheme(viewModel.Theme);
-        ApplyAccent(viewModel.Accent);
+        ApplyColors(viewModel);
         ApplyFontSettings(viewModel);
         ApplyCommandLogRow(viewModel.IsCommandLogVisible);
         ApplyLayout(viewModel.Layout);

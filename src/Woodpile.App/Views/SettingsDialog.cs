@@ -24,6 +24,8 @@ public sealed class SettingsDialog : DialogBase
     private const string SystemAccent = "System";
     private const string FilesAsTreeHint =
         "Shows changed files in folders in commit details, commit comparison and Changes.";
+    private const string HighlightRowsHint =
+        "Changes the color of the row under the pointer in the history, the sidebar and the lists. Buttons and menus always react.";
     private static readonly string[] Pages = ["General", "External tools", "Appearance", "Repository", "Worktrees"];
     private static readonly string[] ThemeLabels = ["System", "Light", "Dark"];
     private static readonly string[] LayoutLabels = ["Bottom", "Right", "Off"];
@@ -52,6 +54,7 @@ public sealed class SettingsDialog : DialogBase
     private readonly CheckBox _commitGuideCheck;
     private readonly CheckBox _branchesAsTreeBox;
     private readonly CheckBox _filesAsTreeBox;
+    private readonly CheckBox _highlightRowsBox;
     private readonly NumericUpDown _commitGuideNumber;
     private int _autoFetchMinutes;
     private int _worktreeThresholdMinutes;
@@ -262,6 +265,11 @@ public sealed class SettingsDialog : DialogBase
             Content = string.Empty,
             IsChecked = initial.FilesAsTree,
         }, FilesAsTreeHint);
+        _highlightRowsBox = WithHint(new CheckBox
+        {
+            Content = string.Empty,
+            IsChecked = initial.HighlightRows,
+        }, HighlightRowsHint);
         _commitGuideCheck = WithHint(new CheckBox
         {
             Content = string.Empty,
@@ -409,12 +417,18 @@ public sealed class SettingsDialog : DialogBase
             _filesAsTreeBox,
             EditorWidth.Auto,
             FilesAsTreeHint);
+        var highlightRowsRow = new FormRow(
+            "Highlight rows under the pointer",
+            "In the history, the sidebar and the lists.",
+            _highlightRowsBox,
+            EditorWidth.Auto,
+            HighlightRowsHint);
         _pageContent["Appearance"] = new FormPage(
             Card(themeRow, accentRow),
             Card(uiFontSettingRow, diffFontSettingRow),
             Card(commitGuideRow),
             Card(layoutRow, sidebarRow),
-            Card(branchesAsTreeRow, filesAsTreeRow));
+            Card(branchesAsTreeRow, filesAsTreeRow, highlightRowsRow));
 
         if (hasRepository)
         {
@@ -660,7 +674,7 @@ public sealed class SettingsDialog : DialogBase
         foreach (var check in new[]
                  {
                      _ignoreDirtySubmodulesBox, _worktreeInitSubmodulesBox, _worktreeOpenVsCodeBox, _branchesAsTreeBox,
-                     _filesAsTreeBox,
+                     _filesAsTreeBox, _highlightRowsBox,
                  })
         {
             check.IsCheckedChanged += (_, _) => NotifyChanged();
@@ -1420,6 +1434,7 @@ public sealed class SettingsDialog : DialogBase
             ShowCommitGuide = _commitGuideCheck.IsChecked == true,
             BranchesAsTree = _branchesAsTreeBox.IsChecked == true,
             FilesAsTree = _filesAsTreeBox.IsChecked == true,
+            HighlightRows = _highlightRowsBox.IsChecked == true,
             CommitGuideColumn = (int)(_commitGuideNumber.Value ?? 72),
             DiffTool = _diffToolEditor.Choice,
             MergeTool = _mergeToolEditor.Choice,

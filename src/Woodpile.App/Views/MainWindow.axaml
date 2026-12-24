@@ -2255,6 +2255,7 @@
                                            Classes="meta muted"
                                            Margin="0,0,0,8" />
                                 <ListBox Grid.Row="2"
+                                         Classes="fileHistory"
                                          Padding="{DynamicResource WpScrollBarGutter}"
                                          ItemsSource="{Binding ActiveTab.FileHistoryEntries}"
                                          SelectedItem="{Binding ActiveTab.SelectedFileHistoryEntry, Mode=TwoWay}"

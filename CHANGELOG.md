@@ -16,6 +16,7 @@
 - `Discard` on a selection of tracked and untracked files now also moves the untracked files to the Recycle Bin or Trash, and the question lists them. Before, it kept them.
 
 ### Added
+- `Settings > Appearance > Highlight rows under the pointer` turns off the highlight that follows the pointer in the history, the sidebar and the lists. It is on by default. The selected row, buttons, menus and dialogs do not change.
 - Changes shows staged and unstaged files as a tree. The check box of a folder, `Space`, `Delete` and the folder menu stage, unstage or discard all files of the folder in that list. The button above the staged files switches between the tree and the flat list.
 - Commit details and commit comparison show files as a tree. A folder shows the diff of all its files, and its menu has `Copy folder path`, `Expand all` and `Collapse all`. The button above the files and `Settings > Appearance > Show changed files as tree` turn this off. The flat list now cuts a long path on the left, so the file name stays visible.
 - A button beside the sidebar filter switches local branches between folders and a flat list. It changes the same setting as `Settings > Appearance > Show branches as tree`. A right click or the menu key on a sidebar folder offers `Expand all` and `Collapse all`.

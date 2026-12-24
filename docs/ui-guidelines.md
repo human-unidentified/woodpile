@@ -45,6 +45,7 @@ Color classes: `muted`, `accent`, `ok`, `warn`, `danger`, `onAccent`. Add `stron
 
 All colors are tokens in `Themes/Tokens.axaml`, for the light and the dark theme. Use `{DynamicResource WpTextBrush}` and the other `Wp...Brush` keys.
 The accent comes from the system or from Settings. Use `WoodpileAccentBrush` for fills, `WoodpileAccentTextBrush` for text and `WoodpileAccentForegroundBrush` for text on a fill. `AccentColors` makes them reach the contrast limits.
+A row of a list uses `WpRowHoverBrush` under the pointer, not `WpHoverBrush`. `Settings > Appearance > Highlight rows under the pointer` makes this brush transparent (`RowHighlight`).
 
 ### Spacing and shapes
 
