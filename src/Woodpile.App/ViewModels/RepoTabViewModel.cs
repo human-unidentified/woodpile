@@ -128,7 +128,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         }
 
         SetDisplayName(string.Empty);
-        Blame = new BlameViewModel(session, ui, ShowCommitFromBlame);
+        Blame = new BlameViewModel(session, ui, syntax, ShowCommitFromBlame);
         Blame.CloseRequested += (_, _) => CloseBlame();
 
         _watcher = new RepoWatcher(session.RepoPath, session.GitDir, session.CommonDir, session.Runner);

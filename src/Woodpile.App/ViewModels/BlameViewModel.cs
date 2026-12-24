@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Blame;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
@@ -17,6 +18,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
 
     private readonly RepoSession _session;
     private readonly BlameOps _operations;
+    private readonly SyntaxService _syntax;
     private readonly Action<string> _showCommit;
     private readonly BlameCache _cache = new();
     private readonly BlameNavigation _navigation = new();
@@ -82,8 +84,9 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private bool _canGoForward;
 
-    public BlameViewModel(RepoSession session, IUiDispatcher ui, Action<string> showCommit)
+    public BlameViewModel(RepoSession session, IUiDispatcher ui, SyntaxService syntax, Action<string> showCommit)
     {
+        _syntax = syntax;
         _ui = ui;
         _session = session;
         _operations = new BlameOps(session.Runner);
@@ -262,8 +265,8 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         {
             var files = await new FileHistoryOps(_session.Runner)
                 .ReadCommitDiffAsync(_session.RepoPath, commit.Sha, commit.Path, oldPath, cancellationToken);
-            var lines = files.Where(file => !file.IsBinary).SelectMany(file => file.Hunks).SelectMany(hunk => hunk.Lines).ToList();
-            return lines.Count > 0 ? lines : [new DiffLine(DiffLineKind.Context, null, null, "No changes for this file.")];
+            var (lines, sources) = PreviewDiffLines.Build(files, "No changes for this file.", nameOneFile: false);
+            return _syntax.Attach(new SyntaxRepository(_session.RepoPath, _session.Runner), lines, sources);
         }
         catch (GitException)
         {
