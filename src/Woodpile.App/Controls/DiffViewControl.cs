@@ -223,7 +223,6 @@ public sealed class DiffViewControl : Decorator
         private readonly List<int> _rowHeaders = [];
         private readonly List<Visual> _watched = [];
         private DiffSyntax? _syntax;
-        private IReadOnlyList<DiffLine>? _drawnLines;
         private bool _covered;
         private bool _selectsLines;
         private double? _charWidth;
@@ -302,7 +301,7 @@ public sealed class DiffViewControl : Decorator
 
         public IReadOnlyCollection<SyntaxColor> DrawnSyntaxColors => _syntaxStyles.Keys;
 
-        public bool HasDrawnItsLines => ReferenceEquals(_drawnLines, _lines);
+        public bool HasDrawnItsLines { get; private set; }
 
         public bool SelectsLines
         {
@@ -382,6 +381,7 @@ public sealed class DiffViewControl : Decorator
             set
             {
                 _lines = value;
+                HasDrawnItsLines = false;
                 CloseBlockedToolTip();
                 _rows = SideBySideBuilder.Build(value);
                 FindFileHeaders();
@@ -551,7 +551,7 @@ public sealed class DiffViewControl : Decorator
                 return;
             }
 
-            _drawnLines = _lines;
+            HasDrawnItsLines = true;
             EnsureThemeBrushes();
             var foreground = _foreground;
             var muted = _muted;
@@ -1273,7 +1273,7 @@ public sealed class DiffViewControl : Decorator
                 return;
             }
 
-            _drawnLines = _lines;
+            HasDrawnItsLines = true;
             EnsureThemeBrushes();
             var foreground = _foreground;
             var muted = _muted;

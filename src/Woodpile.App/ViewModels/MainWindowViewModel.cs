@@ -147,10 +147,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool IsBlameOverlayVisible => ActiveTab?.IsBlameView == true;
 
-    // The overlays leave the diff under them on screen for Avalonia, but nobody sees it.
     /// <summary>No diff waits for syntax colors, for tests.</summary>
     internal bool IsSyntaxIdle => _syntax.IsIdle;
 
+    // The overlays leave the diff under them on screen for Avalonia, but nobody sees it.
     public bool IsHistoryDiffCovered => IsChangesOverlayVisible || IsFileHistoryOverlayVisible || IsBlameOverlayVisible;
 
     public bool IsChangesDiffCovered => IsFileHistoryOverlayVisible || IsBlameOverlayVisible;
