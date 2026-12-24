@@ -10,7 +10,7 @@ public sealed partial class RepoBrowserViewModel
     private string _selectedPath = string.Empty;
     private string _treeHint = string.Empty;
 
-    public RepoTreeRowsSource Rows { get; } = new();
+    public TreeRowsSource<RepoTreeRow> Rows { get; } = new();
 
     public RepoTreeRow? SelectedRow
     {
@@ -129,16 +129,11 @@ public sealed partial class RepoBrowserViewModel
             return;
         }
 
-        var end = index + 1;
-        while (end < Rows.Count && Rows.RowAt(end).Depth > row.Depth)
-        {
-            end++;
-        }
-
+        var hidden = Rows.CountBelow(index);
         if (_selectedRow is { } selected)
         {
             var selectedIndex = Rows.IndexOf(selected);
-            if (selectedIndex > index && selectedIndex < end)
+            if (selectedIndex > index && selectedIndex <= index + hidden)
             {
                 SelectedRow = row;
             }
@@ -146,7 +141,7 @@ public sealed partial class RepoBrowserViewModel
 
         row.IsExpanded = false;
         _expanded.Remove(row.Path);
-        Rows.RemoveRange(index + 1, end - index - 1);
+        Rows.RemoveRange(index + 1, hidden);
     }
 
     /// <summary>Right arrow: expand a folder, or move to its first child when it is open.</summary>
@@ -179,14 +174,9 @@ public sealed partial class RepoBrowserViewModel
             return;
         }
 
-        var index = Rows.IndexOf(row);
-        for (var i = index - 1; i >= 0; i--)
+        if (Rows.ParentOf(row) is { } parent)
         {
-            if (Rows.RowAt(i).Depth < row.Depth)
-            {
-                SelectedRow = Rows.RowAt(i);
-                return;
-            }
+            SelectedRow = parent;
         }
     }
 

@@ -1,4 +1,3 @@
-using System.Collections.Specialized;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
 
@@ -32,40 +31,6 @@ public sealed class RepoTreeModelTests
 
         Assert.Equal(0, cache.Count);
         Assert.False(cache.TryGet("a", out _));
-    }
-
-    [Fact]
-    public void RowsSource_InsertAndRemoveRange_RaiseOneEventEach()
-    {
-        var source = new RepoTreeRowsSource();
-        var events = new List<NotifyCollectionChangedEventArgs>();
-        source.CollectionChanged += (_, e) => events.Add(e);
-        source.Replace([Row("a", 0)]);
-
-        source.InsertRange(1, [Row("b", 1), Row("c", 1), Row("d", 1)]);
-        source.RemoveRange(1, 3);
-
-        Assert.Equal(
-            [NotifyCollectionChangedAction.Reset, NotifyCollectionChangedAction.Add, NotifyCollectionChangedAction.Remove],
-            events.Select(e => e.Action));
-        Assert.Equal(3, events[1].NewItems!.Count);
-        Assert.Equal(1, events[1].NewStartingIndex);
-        Assert.Equal(3, events[2].OldItems!.Count);
-        Assert.Single(source);
-    }
-
-    [Fact]
-    public void RowsSource_Release_DropsRowsAndListeners()
-    {
-        var source = new RepoTreeRowsSource();
-        var raised = 0;
-        source.CollectionChanged += (_, _) => raised++;
-        source.Replace([Row("a", 0)]);
-
-        source.Release();
-        source.InsertRange(0, [Row("b", 0)]);
-
-        Assert.Equal(1, raised);
     }
 
     [Theory]

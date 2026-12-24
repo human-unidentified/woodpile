@@ -144,9 +144,9 @@ public sealed class CommitFileTreeTests
         var tree = Tree(Files);
         var rows = tree.Rows.Cast<ITreeRow>().ToList();
 
-        Assert.Same(rows[1], tree.ParentOf(rows[3]));
-        Assert.Same(rows[0], tree.ParentOf(rows[4]));
-        Assert.Null(tree.ParentOf(rows[5]));
+        Assert.Same(rows[1], tree.Rows.ParentOf(rows[3]));
+        Assert.Same(rows[0], tree.Rows.ParentOf(rows[4]));
+        Assert.Null(tree.Rows.ParentOf(rows[5]));
     }
 
     [Theory]

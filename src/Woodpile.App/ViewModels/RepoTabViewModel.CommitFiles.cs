@@ -82,8 +82,6 @@ public partial class RepoTabViewModel
     public (bool AllExpanded, bool AllCollapsed) CommitFolderExpansion(FileFolderRow folder) =>
         _commitTree?.Expansion(folder) ?? (true, true);
 
-    public ITreeRow? CommitRowParent(ITreeRow row) => _commitTree?.ParentOf(row);
-
     partial void OnFilesAsTreeChanged(bool value)
     {
         // Before the first status there are no rows to change.
