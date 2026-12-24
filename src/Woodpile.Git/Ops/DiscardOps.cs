@@ -38,7 +38,8 @@ public sealed class DiscardOps
     {
         ThrowIfFilesChanged(shown);
         var index = await ReadIndexAsync(cancellationToken).ConfigureAwait(false);
-        await ThrowIfRestoreCannotWorkAsync(trackedPaths, untrackedFiles, index, index, cancellationToken).ConfigureAwait(false);
+        var checkedLinks = new HashSet<string>(StringComparer.Ordinal);
+        await ThrowIfRestoreCannotWorkAsync(trackedPaths, untrackedFiles, index, index, checkedLinks, cancellationToken).ConfigureAwait(false);
         if (trackedPaths.Count > 0 || intentToAdd is { Count: > 0 })
         {
             ThrowIfIndexIsLocked();
@@ -46,15 +47,16 @@ public sealed class DiscardOps
 
         await ChangeAsync(untrackedFiles, trackedPaths, async steps =>
         {
-            await RemoveFromIndexAsync(intentToAdd ?? [], onOutput).ConfigureAwait(false);
+            await RemoveFromIndexAsync(intentToAdd ?? [], onOutput, steps).ConfigureAwait(false);
             foreach (var folder in untrackedFolders)
             {
                 DeleteEmptyDirectories(ToFullPath(folder));
             }
 
+            var unchanged = await SkipChangedAsync(trackedPaths, shown, index, index, checkedLinks, steps).ConfigureAwait(false);
             steps.RestoreStarts();
             await new IndexOps(_session.Runner)
-                .RestoreWorktreeAsync(_session.RepoPath, trackedPaths, onOutput, CancellationToken.None)
+                .RestoreWorktreeAsync(_session.RepoPath, unchanged, onOutput, CancellationToken.None)
                 .ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
     }
@@ -106,7 +108,8 @@ public sealed class DiscardOps
         }
 
         ThrowIfFilesChanged(shown);
-        await ThrowIfRestoreCannotWorkAsync(paths, newFiles, head, index, cancellationToken).ConfigureAwait(false);
+        var checkedLinks = new HashSet<string>(StringComparer.Ordinal);
+        await ThrowIfRestoreCannotWorkAsync(paths, newFiles, head, index, checkedLinks, cancellationToken).ConfigureAwait(false);
         ThrowIfIndexIsLocked();
 
         var tracked = paths.Where(head.ContainsKey).ToList();
@@ -114,14 +117,15 @@ public sealed class DiscardOps
         {
             // git restore fails for a path that only the index has when HEAD has a file or a folder in its place.
             await RemoveFromIndexAsync(
-                paths.Where(path => index.ContainsKey(path) && !head.ContainsKey(path)).ToList(), onOutput).ConfigureAwait(false);
+                paths.Where(path => index.ContainsKey(path) && !head.ContainsKey(path)).ToList(), onOutput, steps).ConfigureAwait(false);
             foreach (var file in newFiles)
             {
                 DeleteEmptyParents(file);
             }
 
+            var unchanged = await SkipChangedAsync(tracked, shown, head, index, checkedLinks, steps).ConfigureAwait(false);
             steps.RestoreStarts();
-            await restore.RestoreIndexAndWorktreeAsync(_session.RepoPath, tracked, onOutput, CancellationToken.None).ConfigureAwait(false);
+            await restore.RestoreIndexAndWorktreeAsync(_session.RepoPath, unchanged, onOutput, CancellationToken.None).ConfigureAwait(false);
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -152,7 +156,43 @@ public sealed class DiscardOps
         {
             throw steps.Failed(exception);
         }
+
+        steps.ThrowIfSkipped();
     }
+
+    /// <summary>
+    /// The paths that the restore may still write over. The bin and the index take time, and an editor can save a file
+    /// then. git cannot lock a file, so a save between this check and the write of git is still lost.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> SkipChangedAsync(
+        IReadOnlyList<string> tracked,
+        IReadOnlyDictionary<string, FileStamp?>? shown,
+        Dictionary<string, Entry> source,
+        Dictionary<string, Entry> index,
+        HashSet<string> checkedLinks,
+        DiscardSteps steps)
+    {
+        var unchanged = new List<string>();
+        foreach (var path in tracked)
+        {
+            // Nothing is allowed to be in the way now: the confirmed new files are in the bin.
+            if (await ReadRestoreProblemAsync([path], [], source, index, checkedLinks, CancellationToken.None).ConfigureAwait(false) is not null
+                || HasOtherContent(path, shown))
+            {
+                steps.Skip(path);
+            }
+            else
+            {
+                unchanged.Add(path);
+            }
+        }
+
+        return unchanged;
+    }
+
+    // A file that is gone has nothing to lose.
+    private bool HasOtherContent(string path, IReadOnlyDictionary<string, FileStamp?>? shown) =>
+        shown is not null && shown.TryGetValue(path, out var stamp) && ReadStamp(path) is { } now && now != stamp;
 
     /// <summary>
     /// The files of <paramref name="paths"/> as the question shows them. Read them before the question and pass them
@@ -196,9 +236,10 @@ public sealed class DiscardOps
         IReadOnlyList<string> confirmed,
         Dictionary<string, Entry> source,
         Dictionary<string, Entry> index,
+        HashSet<string> checkedLinks,
         CancellationToken cancellationToken)
     {
-        if (await ReadRestoreProblemAsync(paths, confirmed, source, index, cancellationToken).ConfigureAwait(false) is { } inTheWay)
+        if (await ReadRestoreProblemAsync(paths, confirmed, source, index, checkedLinks, cancellationToken).ConfigureAwait(false) is { } inTheWay)
         {
             throw new InvalidOperationException(
                 $"Nothing was discarded. Git does not have '{inTheWay}', and the discard would destroy it. Move it, then discard again.");
@@ -214,7 +255,7 @@ public sealed class DiscardOps
         }
     }
 
-    private async Task RemoveFromIndexAsync(IReadOnlyList<string> paths, Action<string>? onOutput)
+    private async Task RemoveFromIndexAsync(IReadOnlyList<string> paths, Action<string>? onOutput, DiscardSteps steps)
     {
         if (paths.Count == 0)
         {
@@ -228,6 +269,7 @@ public sealed class DiscardOps
             new GitOptions { StandardInput = string.Concat(paths.Select(path => path + "\0")) },
             cancellationToken: CancellationToken.None,
             onOutput: onOutput).ConfigureAwait(false);
+        steps.RemovedFromIndex(paths.Count);
     }
 
     /// <summary>
@@ -236,11 +278,13 @@ public sealed class DiscardOps
     /// file must be, a file that <paramref name="source"/> or <paramref name="index"/> does not have, or a link to a
     /// folder where a file must be.
     /// </summary>
+    /// <param name="checkedLinks">The links to a folder that git removes itself. A second check starts no process for them.</param>
     private async Task<string?> ReadRestoreProblemAsync(
         IReadOnlyList<string> paths,
         IReadOnlyList<string> confirmed,
         Dictionary<string, Entry> source,
         Dictionary<string, Entry> index,
+        HashSet<string> checkedLinks,
         CancellationToken cancellationToken)
     {
         var allowed = confirmed.ToHashSet(
@@ -289,10 +333,13 @@ public sealed class DiscardOps
                 }
                 else if (isFolder)
                 {
-                    if (!await IsGitSymlinkAsync(path, source, index, cancellationToken).ConfigureAwait(false))
+                    if (!checkedLinks.Contains(path)
+                        && !await IsGitSymlinkAsync(path, source, index, cancellationToken).ConfigureAwait(false))
                     {
                         return part;
                     }
+
+                    checkedLinks.Add(path);
                 }
                 else if ((isLink || File.Exists(full)) && !(source.ContainsKey(path) && index.ContainsKey(path)))
                 {

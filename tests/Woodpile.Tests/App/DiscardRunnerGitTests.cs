@@ -62,6 +62,46 @@ public sealed class DiscardRunnerGitTests : IAsyncLifetime
         Assert.Equal("edited", Read("a.txt"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Discard_ThatOnlySkippedAFile_DoesNotCallItAFailure(bool all)
+    {
+        _repo.WriteFile("ghost.txt", "new");
+        _repo.Run("add", "-N", "ghost.txt");
+        File.Delete(Path.Combine(_repo.RepoPath, "ghost.txt"));
+        var written = File.GetLastWriteTimeUtc(Path.Combine(_repo.RepoPath, "a.txt"));
+        var shown = new Dictionary<string, FileStamp?> { ["a.txt"] = new FileStamp("edited".Length, written) };
+        void SaveDuringTheDiscard(string output)
+        {
+            if (output.StartsWith('$') && output.Contains(" update-index ", StringComparison.Ordinal))
+            {
+                _repo.WriteFile("a.txt", "saved during the discard");
+            }
+        }
+
+        string title;
+        string? message;
+        if (all)
+        {
+            message = await _runner.RunAsync(_tab, "Discard all", (_, token) =>
+                _tab.DiscardAllChangesAsync(["a.txt", "b.txt", "ghost.txt"], [], shown, SaveDuringTheDiscard, token));
+            title = _tab.Progress.Title;
+        }
+        else
+        {
+            _dialogs.Answer(FakeDialogs.Close);
+            await _runner.RunQuietAsync(_tab, "Discard", token => _tab.DiscardChangesAsync(
+                new DiscardSelection(["a.txt", "b.txt"], [], [], ["ghost.txt"], [], false), shown, SaveDuringTheDiscard, token));
+            (title, message) = Assert.IsType<ShownError>(Assert.Single(_dialogs.Shown));
+        }
+
+        Assert.Equal("Some files were not discarded", title);
+        Assert.Equal("'a.txt' changed on disk during the discard, so it was not discarded. Everything else was discarded.", message);
+        Assert.Equal("saved during the discard", Read("a.txt"));
+        Assert.Equal("original", Read("b.txt"));
+    }
+
     private Task<string?> DiscardAllAsync(Action<string> output, CancellationToken token) =>
         _tab.DiscardAllChangesAsync(["a.txt", "b.txt"], [], new Dictionary<string, FileStamp?>(), output, token);
 

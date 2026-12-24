@@ -1,4 +1,5 @@
 using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 
 namespace Woodpile.App.ViewModels;
@@ -40,6 +41,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
         progress.ShowOutput = main.ShowFullOutput;
         progress.Begin(title, detail ?? string.Empty, kind);
         string? error = null;
+        var failedTitle = FailedProgressTitle(title);
         var cancelled = false;
         try
         {
@@ -65,6 +67,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
         {
             logCritical(title, exception);
             error = exception.Message;
+            failedTitle = FailedTitle(failedTitle, exception);
         }
         finally
         {
@@ -76,7 +79,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
             progress.Complete(error);
             if (!string.IsNullOrEmpty(error))
             {
-                progress.Title = cancelled ? CancelledProgressTitle(title) : FailedProgressTitle(title);
+                progress.Title = cancelled ? CancelledProgressTitle(title) : failedTitle;
             }
             else if (progress.StopRequested && kind != ProgressKind.Network)
             {
@@ -132,7 +135,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
             QuietFailures++;
             logCritical(title, exception);
             await RefreshAfterQuietErrorAsync(tab);
-            await dialogs.ShowErrorAsync($"{title} failed", exception.Message);
+            await dialogs.ShowErrorAsync(FailedTitle($"{title} failed", exception), exception.Message);
         }
         finally
         {
@@ -193,6 +196,9 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
         {
         }
     }
+
+    private static string FailedTitle(string title, Exception exception) =>
+        exception is DiscardException { OnlySkippedFiles: true } ? "Some files were not discarded" : title;
 
     private static string CancelledProgressTitle(string title)
     {
