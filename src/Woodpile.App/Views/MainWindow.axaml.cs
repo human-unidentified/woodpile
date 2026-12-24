@@ -266,6 +266,7 @@ public sealed partial class MainWindow : Window
         }
 
         _historySelectionTab = tab;
+        _placedTab = null;
         _changeListViews = null;
         if (tab is not null)
         {
@@ -275,7 +276,10 @@ public sealed partial class MainWindow : Window
             tab.HistoryRowsReplaced += OnHistoryRowsReplaced;
             tab.HistorySelectionRestored += OnHistorySelectionRestored;
             tab.HistoryLabelsUpdated += OnHistoryLabelsUpdated;
-            tab.FirstVisibleRow = FirstVisibleHistoryRow;
+            // Until ShowTabPlace runs, the list does not show the place of this tab yet.
+            tab.FirstVisibleRow = () => ReferenceEquals(_placedTab, tab)
+                ? FirstVisibleHistoryRow()
+                : _tabPlaces.TryGetValue(tab, out var saved) ? saved.History : null;
             tab.SidebarFilterApplied += OnActiveTabSidebarFilterApplied;
             tab.SidebarRowsChanging += OnActiveTabSidebarRowsChanging;
             tab.SidebarRowsChanged += OnActiveTabSidebarRowsChanged;
