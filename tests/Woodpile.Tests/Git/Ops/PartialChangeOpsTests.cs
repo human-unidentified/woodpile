@@ -115,14 +115,13 @@ public sealed class PartialChangeOpsTests
 
     private static string Wrap(string content) => Gap + content + Gap;
 
-    private static TempRepo CreateRepo(string content)
-    {
-        var repo = new TempRepo();
-        repo.Run("config", "core.autocrlf", "false");
-        repo.WriteFile("file.txt", content);
-        repo.Commit("Base");
-        return repo;
-    }
+    private static TempRepo CreateRepo(string content) =>
+        SharedStart.Create($"{nameof(PartialChangeOpsTests)} {content}", repo =>
+        {
+            repo.Run("config", "core.autocrlf", "false");
+            repo.WriteFile("file.txt", content);
+            repo.Commit("Base");
+        });
 
     private static byte[] ReadBytes(TempRepo repo) => File.ReadAllBytes(Path.Combine(repo.RepoPath, "file.txt"));
 

@@ -28,7 +28,7 @@ public sealed class RemoteOpsGitTests
     public async Task FetchAsync_CancelWhileRunning_KillsGit()
     {
         using var repo = new TempRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             repo.WriteFile("file.txt", "base");
@@ -53,7 +53,7 @@ public sealed class RemoteOpsGitTests
     public async Task FastForwardAsync_UpdatesNonCurrentBranchWithoutCheckout()
     {
         using var repo = new TempRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             repo.WriteFile("file.txt", "base");
@@ -84,7 +84,7 @@ public sealed class RemoteOpsGitTests
     public async Task FastForwardAsync_WhenNotFastForward_ThrowsGitException()
     {
         using var repo = new TempRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             repo.WriteFile("file.txt", "base");
@@ -137,7 +137,7 @@ public sealed class RemoteOpsGitTests
     public async Task MergeAsync_MergesRemoteTrackingBranch()
     {
         using var repo = new TempRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             repo.WriteFile("file.txt", "base");
@@ -173,7 +173,7 @@ public sealed class RemoteOpsGitTests
     {
         using var repo = new TempRepo();
         using var other = new TempRepo();
-        var barePath = CreateBareRemote(repo);
+        var barePath = CreateBareRemote();
         try
         {
             SeedRemote(repo, other, barePath);

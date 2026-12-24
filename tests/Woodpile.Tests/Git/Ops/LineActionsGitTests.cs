@@ -450,17 +450,15 @@ public sealed class LineActionsGitTests
         public void Log(CommandLogEntry entry) => Entries.Add(entry);
     }
 
-    private static TempRepo RenameRepo()
-    {
-        var repo = new TempRepo();
-        repo.WriteFile("old.txt", BaseText);
-        repo.Commit("Base");
-        repo.Run("mv", "old.txt", "new.txt");
-        repo.WriteFile("new.txt", RenamedIndexText(withOne: true, withTwo: true));
-        repo.Run("add", "-A");
-
-        return repo;
-    }
+    private static TempRepo RenameRepo() =>
+        SharedStart.Create(nameof(RenameRepo), repo =>
+        {
+            repo.WriteFile("old.txt", BaseText);
+            repo.Commit("Base");
+            repo.Run("mv", "old.txt", "new.txt");
+            repo.WriteFile("new.txt", RenamedIndexText(withOne: true, withTwo: true));
+            repo.Run("add", "-A");
+        });
 
     private static string RenamedIndexText(bool withOne, bool withTwo)
     {

@@ -91,18 +91,19 @@ public sealed class RestoreDuringOperationTests
             await new RewriteOps(repo.Runner).ReadRestoreBlockedReasonAsync(path));
     }
 
-    private static void CreateConflictingBranches(TempRepo repo)
-    {
-        repo.WriteFile("file.txt", "base\n");
-        repo.Commit("Base");
-        repo.Branch("other");
-        repo.WriteFile("file.txt", "main\n");
-        repo.Commit("Main");
-        repo.Checkout("other");
-        repo.WriteFile("file.txt", "other\n");
-        repo.Commit("Other");
-        repo.Checkout("main");
-    }
+    private static void CreateConflictingBranches(TempRepo repo) =>
+        SharedStart.CopyTo(repo, nameof(RestoreDuringOperationTests), start =>
+        {
+            start.WriteFile("file.txt", "base\n");
+            start.Commit("Base");
+            start.Branch("other");
+            start.WriteFile("file.txt", "main\n");
+            start.Commit("Main");
+            start.Checkout("other");
+            start.WriteFile("file.txt", "other\n");
+            start.Commit("Other");
+            start.Checkout("main");
+        });
 
     private static string Snapshot(TempRepo repo) => string.Join(
         "\n---\n",

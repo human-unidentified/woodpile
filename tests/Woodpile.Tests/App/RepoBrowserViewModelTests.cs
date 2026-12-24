@@ -176,14 +176,13 @@ public sealed class RepoBrowserViewModelTests
         return [new WeakReference(viewModel), new WeakReference(rows), new WeakReference(row)];
     }
 
-    private static TempRepo CreateRepo()
-    {
-        var repo = new TempRepo();
-        repo.WriteFile("a.txt", "a\n");
-        repo.WriteFile("lib/b.txt", "b\n");
-        repo.Commit("First");
-        return repo;
-    }
+    private static TempRepo CreateRepo() =>
+        SharedStart.Create(nameof(RepoBrowserViewModelTests), repo =>
+        {
+            repo.WriteFile("a.txt", "a\n");
+            repo.WriteFile("lib/b.txt", "b\n");
+            repo.Commit("First");
+        });
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {

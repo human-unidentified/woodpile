@@ -29,17 +29,43 @@ public sealed class TempRepo : IDisposable
         return gitDirectory;
     }
 
-    private static void CopyDirectory(string source, string target)
+    internal static void CopyDirectory(string source, string target)
     {
         Directory.CreateDirectory(target);
         foreach (var file in Directory.EnumerateFiles(source))
         {
-            File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+            var copy = Path.Combine(target, Path.GetFileName(file));
+            File.Copy(file, copy, overwrite: true);
+            // Git for Windows keeps the creation time in the index. With the same value the copy is clean.
+            // Git objects are read-only and are not in the index.
+            if (OperatingSystem.IsWindows() && !File.GetAttributes(copy).HasFlag(FileAttributes.ReadOnly))
+            {
+                File.SetCreationTimeUtc(copy, File.GetCreationTimeUtc(file));
+            }
         }
 
         foreach (var directory in Directory.EnumerateDirectories(source))
         {
             CopyDirectory(directory, Path.Combine(target, Path.GetFileName(directory)));
+        }
+    }
+
+    /// <summary>Replaces this new repository with a copy of another one. See <see cref="SharedStart"/>.</summary>
+    internal void CopyFrom(string sourcePath)
+    {
+        var gitDirectory = Path.Combine(RepoPath, ".git");
+        if (Directory.EnumerateFileSystemEntries(RepoPath).Count() != 1
+            || File.Exists(Path.Combine(gitDirectory, "index"))
+            || File.ReadAllText(Path.Combine(gitDirectory, "config")) != File.ReadAllText(Path.Combine(Template.Value, "config")))
+        {
+            throw new InvalidOperationException("Only a new repository can get a start state: the copy replaces its files.");
+        }
+
+        CopyDirectory(sourcePath, RepoPath);
+        // Other systems also compare the inode, which a copy cannot keep.
+        if (!OperatingSystem.IsWindows() && File.Exists(Path.Combine(gitDirectory, "index")))
+        {
+            Run("update-index", "-q", "--refresh");
         }
     }
 

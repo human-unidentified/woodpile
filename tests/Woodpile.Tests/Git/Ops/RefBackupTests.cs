@@ -171,16 +171,17 @@ public sealed class RefBackupTests
         Assert.Equal("On main: work in progress", restored.Message);
     }
 
-    private static string CreateUnmergedBranch(TempRepo repo, string name)
-    {
-        repo.WriteFile("file.txt", "base\n");
-        repo.Commit("Base");
-        repo.Run("switch", "--quiet", "-c", name);
-        repo.WriteFile("file.txt", "branch\n");
-        repo.Commit("On the branch");
-        repo.Checkout("main");
-        return Sha(repo, name);
-    }
+    private static string CreateUnmergedBranch(TempRepo repo, string name) =>
+        SharedStart.CopyTo(repo, $"{nameof(RefBackupTests)} {name}", start =>
+        {
+            start.WriteFile("file.txt", "base\n");
+            start.Commit("Base");
+            start.Run("switch", "--quiet", "-c", name);
+            start.WriteFile("file.txt", "branch\n");
+            start.Commit("On the branch");
+            start.Checkout("main");
+            return Sha(start, name);
+        });
 
     private static async Task CreateStashAsync(TempRepo repo, StashOps stashes, string message)
     {
