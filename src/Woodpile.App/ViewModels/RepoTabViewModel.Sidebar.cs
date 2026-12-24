@@ -13,10 +13,10 @@ public partial class RepoTabViewModel
     internal event Action<Settings.SidebarFolderSettings>? SidebarFoldersChanged;
 
     [ObservableProperty]
-    private bool _branchesAsTree = true;
+    private bool _branchesAsTree = Settings.UiSettings.DefaultBranchesAsTree;
 
     [ObservableProperty]
-    private bool _filesAsTree = true;
+    private bool _filesAsTree = Settings.UiSettings.DefaultFilesAsTree;
 
     public Settings.SidebarFolderSettings SidebarFolders { get; set; } = new();
 

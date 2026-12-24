@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Media;
+using Woodpile.Platform.Storage;
 
 namespace Woodpile.App.ViewModels;
 
@@ -11,7 +12,7 @@ public sealed record FontSelection(
     public FontSelection Normalize()
     {
         var family = (Family ?? string.Empty).Trim();
-        var size = double.IsFinite(Size) ? Math.Clamp(Size, 8, 32) : 12;
+        var size = double.IsFinite(Size) ? Math.Clamp(Size, 8, 32) : Settings.UiSettings.DefaultUiFontSize;
         return new FontSelection(family, size, Weight);
     }
 

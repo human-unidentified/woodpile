@@ -6,6 +6,7 @@ using Woodpile.Git.Running;
 using Woodpile.Git.Search;
 using Woodpile.Platform.Logging;
 using Woodpile.Platform.Shell;
+using Woodpile.Platform.Storage;
 
 namespace Woodpile.App.ViewModels;
 
@@ -317,7 +318,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         }
     }
 
-    public int WorktreeActiveThresholdMinutes { get; set; } = 10;
+    public int WorktreeActiveThresholdMinutes { get; set; } = Settings.WorktreeSettings.DefaultActiveThresholdMinutes;
 
     public string BaseBranch { get; set; } = string.Empty;
 

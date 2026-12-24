@@ -33,12 +33,12 @@ public sealed class WorktreeCreateDialog : DialogBase
         string mainPath,
         string? currentBranch,
         IReadOnlyList<string> localBranches,
-        string? selectedCommitSha = null,
-        string? preselectedExistingBranch = null,
-        string? pathTemplate = null,
-        bool defaultInitSubmodules = true,
-        bool defaultOpenInVsCode = false,
-        string? editorCommand = null)
+        string? selectedCommitSha,
+        string? preselectedExistingBranch,
+        string? pathTemplate,
+        bool defaultInitSubmodules,
+        bool defaultOpenInVsCode,
+        string? editorCommand)
         : base("New worktree", DialogSizing.Fixed(600))
     {
         _mainPath = mainPath;

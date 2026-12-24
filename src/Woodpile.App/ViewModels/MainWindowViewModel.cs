@@ -73,22 +73,22 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsLayoutBottom))]
     [NotifyPropertyChangedFor(nameof(IsLayoutRight))]
     [NotifyPropertyChangedFor(nameof(IsLayoutOff))]
-    private string _layout = "Bottom";
+    private string _layout = Settings.LayoutSettings.DefaultMode;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSidebarPinned))]
     [NotifyPropertyChangedFor(nameof(IsSidebarCollapsed))]
     [NotifyPropertyChangedFor(nameof(IsSidebarAutoHide))]
-    private string _sidebarMode = "Pinned";
+    private string _sidebarMode = Settings.SidebarSettings.DefaultMode;
 
     [ObservableProperty]
-    private bool _sidebarWorkingCopyExpanded = true;
+    private bool _sidebarWorkingCopyExpanded = Settings.SidebarSettings.SidebarSectionSettings.DefaultWorkingCopy;
 
     [ObservableProperty]
-    private bool _sidebarBranchesExpanded = true;
+    private bool _sidebarBranchesExpanded = Settings.SidebarSettings.SidebarSectionSettings.DefaultBranches;
 
     [ObservableProperty]
-    private bool _sidebarWorktreesExpanded = true;
+    private bool _sidebarWorktreesExpanded = Settings.SidebarSettings.SidebarSectionSettings.DefaultWorktrees;
 
     [ObservableProperty]
     private bool _sidebarRemotesExpanded;
@@ -109,7 +109,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsThemeSystem))]
     [NotifyPropertyChangedFor(nameof(IsThemeLight))]
     [NotifyPropertyChangedFor(nameof(IsThemeDark))]
-    private string _theme = "System";
+    private string _theme = Settings.UiSettings.DefaultTheme;
 
     public bool IsLayoutBottom => Layout == "Bottom";
 
@@ -152,33 +152,33 @@ public partial class MainWindowViewModel : ViewModelBase
     public bool IsThemeDark => Theme == "Dark";
 
     [ObservableProperty]
-    private double _sidebarWidth = 260;
+    private double _sidebarWidth = Settings.SidebarSettings.DefaultWidth;
 
     [ObservableProperty]
-    private double _historyHeight = 220;
+    private double _historyHeight = Settings.LayoutSettings.DefaultHistoryHeight;
 
     [ObservableProperty]
-    private double _filesWidth = 320;
+    private double _filesWidth = Settings.LayoutSettings.DefaultFilesWidth;
 
     [ObservableProperty]
-    private double _rightDetailsWidth = 380;
+    private double _rightDetailsWidth = Settings.LayoutSettings.DefaultRightDetailsWidth;
 
     [ObservableProperty]
-    private double _rightFilesHeight = 170;
+    private double _rightFilesHeight = Settings.LayoutSettings.DefaultRightFilesHeight;
 
     [ObservableProperty]
-    private double _offFilesWidth = 320;
+    private double _offFilesWidth = Settings.LayoutSettings.DefaultOffFilesWidth;
 
     [ObservableProperty]
-    private double _changesListWidth = 380;
+    private double _changesListWidth = Settings.LayoutSettings.DefaultChangesListWidth;
 
-    public double HistoryGraphColumnWidth { get; private set; } = 120;
+    public double HistoryGraphColumnWidth { get; private set; } = Settings.LayoutSettings.HistoryColumnSettings.DefaultGraph;
 
-    public double HistoryAuthorColumnWidth { get; private set; } = 180;
+    public double HistoryAuthorColumnWidth { get; private set; } = Settings.LayoutSettings.HistoryColumnSettings.DefaultAuthor;
 
-    public double HistoryDateColumnWidth { get; private set; } = 140;
+    public double HistoryDateColumnWidth { get; private set; } = Settings.LayoutSettings.HistoryColumnSettings.DefaultDate;
 
-    public double HistoryCommitColumnWidth { get; private set; } = 80;
+    public double HistoryCommitColumnWidth { get; private set; } = Settings.LayoutSettings.HistoryColumnSettings.DefaultCommit;
 
     public int? WindowX { get; private set; }
 
@@ -192,17 +192,17 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public BrowserWindowState BrowserWindow { get; private set; } = BrowserWindowState.Default;
 
-    public bool FetchFromAllRemotes { get; set; } = true;
+    public bool FetchFromAllRemotes { get; set; } = Settings.FetchSettings.DefaultFromAllRemotes;
 
-    public bool FetchPrune { get; set; } = true;
+    public bool FetchPrune { get; set; } = Settings.FetchSettings.DefaultPrune;
 
-    public bool FetchAllTags { get; set; } = true;
+    public bool FetchAllTags { get; set; } = Settings.FetchSettings.DefaultAllTags;
 
     public bool FetchOverwriteTags { get; set; }
 
-    public string PullRemote { get; set; } = "origin";
+    public string PullRemote { get; set; } = Settings.PullSettings.DefaultRemote;
 
-    public bool PullCommitMerged { get; set; } = true;
+    public bool PullCommitMerged { get; set; } = Settings.PullSettings.DefaultCommitMerged;
 
     public bool PullIncludeMessages { get; set; }
 
@@ -210,16 +210,16 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool PullRebase { get; set; }
 
-    public string PushRemote { get; set; } = "origin";
+    public string PushRemote { get; set; } = Settings.PushSettings.DefaultRemote;
 
-    public bool PushTrack { get; set; } = true;
+    public bool PushTrack { get; set; } = Settings.PushSettings.DefaultTrack;
 
     public bool PushAllTags { get; set; }
 
     public bool ShowFullOutput { get; set; }
 
     [ObservableProperty]
-    private bool _showCommitGuide = true;
+    private bool _showCommitGuide = Settings.CommitSettings.DefaultShowColumnGuide;
 
     [ObservableProperty]
     private int _commitGuideColumn = Settings.CommitSettings.DefaultGuideColumn;
@@ -227,13 +227,13 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _pushAfterCommit;
 
-    public int WorktreeActiveThresholdMinutes { get; private set; } = 10;
+    public int WorktreeActiveThresholdMinutes { get; private set; } = Settings.WorktreeSettings.DefaultActiveThresholdMinutes;
 
     public string GitPath { get; private set; } = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OpenInEditorLabel))]
-    private string _editorCommand = "code";
+    private string _editorCommand = Settings.GeneralSettings.DefaultEditorCommand;
 
     public string FileManagerLabel => PlatformText.FileManager;
 
@@ -245,20 +245,20 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string TerminalCommand { get; set; } = string.Empty;
 
-    public int AutoFetchMinutes { get; set; } = 10;
+    public int AutoFetchMinutes { get; set; } = Settings.GeneralSettings.DefaultAutoFetchMinutes;
 
-    public string Accent { get; private set; } = "System";
+    public string Accent { get; private set; } = Settings.UiSettings.DefaultAccent;
 
     public FontSelection UiFontSelection { get; private set; } = new(
         string.Empty,
-        12,
-        FontWeight.Normal);
+        Settings.UiSettings.DefaultUiFontSize,
+        FontSelection.ParseWeight(Settings.UiSettings.DefaultFontWeight));
 
     [ObservableProperty]
     private FontSelection _diffFontSelection = new(
         FontSafety.DefaultDiffFontFamily,
-        13,
-        FontWeight.Normal);
+        Settings.UiSettings.DefaultDiffFontSize,
+        FontSelection.ParseWeight(Settings.UiSettings.DefaultFontWeight));
 
     [ObservableProperty]
     private Typeface _diffTypefaceValue = new(
@@ -270,7 +270,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsDiffInline))]
     [NotifyPropertyChangedFor(nameof(IsDiffSideBySide))]
-    private DiffViewMode _diffMode = DiffViewMode.Inline;
+    private DiffViewMode _diffMode = ParseDiffMode(Settings.UiSettings.DefaultDiffViewMode);
 
     public bool IsDiffInline => DiffMode == DiffViewMode.Inline;
 
@@ -292,13 +292,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BranchesAsTreeToggleTip))]
-    private bool _branchesAsTree = true;
+    private bool _branchesAsTree = Settings.UiSettings.DefaultBranchesAsTree;
 
     public string BranchesAsTreeToggleTip => BranchTreeToggle.Tooltip(BranchesAsTree);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FilesAsTreeToggleTip))]
-    private bool _filesAsTree = true;
+    private bool _filesAsTree = Settings.UiSettings.DefaultFilesAsTree;
 
     public string FilesAsTreeToggleTip => FileTreeToggle.Tooltip(FilesAsTree);
 
@@ -351,9 +351,9 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public string WorktreePathTemplate { get; private set; } = ".worktrees/{branch}";
+    public string WorktreePathTemplate { get; private set; } = Settings.WorktreeSettings.DefaultPathTemplate;
 
-    public bool WorktreeInitSubmodules { get; private set; } = true;
+    public bool WorktreeInitSubmodules { get; private set; } = Settings.WorktreeSettings.DefaultInitSubmodules;
 
     public bool WorktreeOpenInVsCode { get; private set; }
 
@@ -618,7 +618,7 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             GitPath = settings.General.GitPath.Trim();
-            EditorCommand = string.IsNullOrWhiteSpace(settings.General.EditorCommand) ? "code" : settings.General.EditorCommand.Trim();
+            EditorCommand = string.IsNullOrWhiteSpace(settings.General.EditorCommand) ? Settings.GeneralSettings.DefaultEditorCommand : settings.General.EditorCommand.Trim();
             TerminalCommand = settings.General.TerminalCommand.Trim();
             AutoFetchMinutes = Math.Clamp(settings.General.AutoFetchMinutes, 0, 1440);
             Layout = NormalizeLayout(settings.Layout.Mode);
@@ -635,11 +635,11 @@ public partial class MainWindowViewModel : ViewModelBase
             Accent = NormalizeAccent(settings.Ui.Accent);
             UiFontSelection = new FontSelection(
                 settings.Ui.UiFontFamily.Trim(),
-                settings.Ui.UiFontSize is >= 8 and <= 32 ? settings.Ui.UiFontSize : 12,
+                settings.Ui.UiFontSize is >= 8 and <= 32 ? settings.Ui.UiFontSize : Settings.UiSettings.DefaultUiFontSize,
                 FontSelection.ParseWeight(settings.Ui.UiFontWeight)).Normalize();
             DiffFontSelection = new FontSelection(
                 DiffFontSettings.ReadFamily(settings.Ui.DiffFontFamily, FontSafety.DefaultDiffFontFamily),
-                DiffFontSettings.ReadSize(settings.Ui.DiffFontSize, 13),
+                DiffFontSettings.ReadSize(settings.Ui.DiffFontSize, Settings.UiSettings.DefaultDiffFontSize),
                 FontSelection.ParseWeight(settings.Ui.DiffFontWeight)).Normalize();
             DiffTypefaceValue = DiffFontSelection.ToTypeface();
             DiffMode = ParseDiffMode(settings.Ui.DiffViewMode);
@@ -648,29 +648,29 @@ public partial class MainWindowViewModel : ViewModelBase
             HighlightRows = settings.Ui.HighlightRows;
             SidebarWidth = settings.Sidebar.Width > 0
                 ? Math.Max(LayoutLimits.SidebarMinWidth, settings.Sidebar.Width)
-                : 260;
+                : Settings.SidebarSettings.DefaultWidth;
             HistoryHeight = settings.Layout.HistoryHeight > 0
                 ? Math.Max(LayoutLimits.HistoryMinHeight, settings.Layout.HistoryHeight)
-                : 220;
+                : Settings.LayoutSettings.DefaultHistoryHeight;
             FilesWidth = settings.Layout.FilesWidth > 0
                 ? Math.Max(LayoutLimits.FilesMinWidth, settings.Layout.FilesWidth)
-                : 320;
+                : Settings.LayoutSettings.DefaultFilesWidth;
             RightDetailsWidth = settings.Layout.RightDetailsWidth > 0
                 ? Math.Max(LayoutLimits.RightDetailsMinWidth, settings.Layout.RightDetailsWidth)
-                : 380;
+                : Settings.LayoutSettings.DefaultRightDetailsWidth;
             RightFilesHeight = settings.Layout.RightFilesHeight > 0
                 ? Math.Max(LayoutLimits.RightFilesMinHeight, settings.Layout.RightFilesHeight)
-                : 170;
+                : Settings.LayoutSettings.DefaultRightFilesHeight;
             OffFilesWidth = settings.Layout.OffFilesWidth > 0
                 ? Math.Max(LayoutLimits.FilesMinWidth, settings.Layout.OffFilesWidth)
-                : 320;
+                : Settings.LayoutSettings.DefaultOffFilesWidth;
             ChangesListWidth = settings.Layout.ChangesListWidth > 0
                 ? Math.Max(LayoutLimits.ChangesListMinWidth, settings.Layout.ChangesListWidth)
-                : 380;
-            HistoryGraphColumnWidth = settings.Layout.HistoryColumns.Graph > 40 ? settings.Layout.HistoryColumns.Graph : 120;
-            HistoryAuthorColumnWidth = settings.Layout.HistoryColumns.Author > 40 ? settings.Layout.HistoryColumns.Author : 180;
-            HistoryDateColumnWidth = settings.Layout.HistoryColumns.Date > 40 ? settings.Layout.HistoryColumns.Date : 140;
-            HistoryCommitColumnWidth = settings.Layout.HistoryColumns.Commit > 40 ? settings.Layout.HistoryColumns.Commit : 80;
+                : Settings.LayoutSettings.DefaultChangesListWidth;
+            HistoryGraphColumnWidth = settings.Layout.HistoryColumns.Graph > 40 ? settings.Layout.HistoryColumns.Graph : Settings.LayoutSettings.HistoryColumnSettings.DefaultGraph;
+            HistoryAuthorColumnWidth = settings.Layout.HistoryColumns.Author > 40 ? settings.Layout.HistoryColumns.Author : Settings.LayoutSettings.HistoryColumnSettings.DefaultAuthor;
+            HistoryDateColumnWidth = settings.Layout.HistoryColumns.Date > 40 ? settings.Layout.HistoryColumns.Date : Settings.LayoutSettings.HistoryColumnSettings.DefaultDate;
+            HistoryCommitColumnWidth = settings.Layout.HistoryColumns.Commit > 40 ? settings.Layout.HistoryColumns.Commit : Settings.LayoutSettings.HistoryColumnSettings.DefaultCommit;
             WindowX = settings.Window.X;
             WindowY = settings.Window.Y;
             WindowWidth = settings.Window.Width is > 200 and < 100000 ? settings.Window.Width : null;
@@ -702,9 +702,9 @@ public partial class MainWindowViewModel : ViewModelBase
             PushAfterCommit = settings.Commit.PushAfterCommit;
             WorktreeActiveThresholdMinutes = settings.Worktree.ActiveThresholdMinutes is > 0 and <= 1440
                 ? settings.Worktree.ActiveThresholdMinutes
-                : 10;
+                : Settings.WorktreeSettings.DefaultActiveThresholdMinutes;
             WorktreePathTemplate = string.IsNullOrWhiteSpace(settings.Worktree.PathTemplate)
-                ? ".worktrees/{branch}"
+                ? Settings.WorktreeSettings.DefaultPathTemplate
                 : settings.Worktree.PathTemplate.Trim();
             WorktreeInitSubmodules = settings.Worktree.InitSubmodules;
             WorktreeOpenInVsCode = settings.Worktree.OpenInVsCode;
@@ -934,7 +934,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _gitRunner = null;
         }
 
-        EditorCommand = string.IsNullOrWhiteSpace(result.EditorCommand) ? "code" : result.EditorCommand.Trim();
+        EditorCommand = string.IsNullOrWhiteSpace(result.EditorCommand) ? Settings.GeneralSettings.DefaultEditorCommand : result.EditorCommand.Trim();
         TerminalCommand = result.TerminalCommand?.Trim() ?? string.Empty;
         AutoFetchMinutes = Math.Clamp(result.AutoFetchMinutes, 0, 1440);
         Theme = NormalizeTheme(result.Theme);
@@ -945,7 +945,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Layout = NormalizeLayout(result.LayoutMode);
         SidebarMode = NormalizeSidebarMode(result.SidebarMode);
         WorktreePathTemplate = string.IsNullOrWhiteSpace(result.WorktreePathTemplate)
-            ? ".worktrees/{branch}"
+            ? Settings.WorktreeSettings.DefaultPathTemplate
             : result.WorktreePathTemplate.Trim();
         WorktreeActiveThresholdMinutes = Math.Clamp(result.WorktreeActiveThresholdMinutes, 1, 1440);
         WorktreeInitSubmodules = result.WorktreeInitSubmodules;
@@ -1810,7 +1810,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         "Light" => "Light",
         "Dark" => "Dark",
-        _ => "System",
+        _ => Settings.UiSettings.DefaultTheme,
     };
 
     private static DiffViewMode ParseDiffMode(string? mode) =>
@@ -1822,14 +1822,14 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         "Collapsed" => "Collapsed",
         "AutoHide" => "AutoHide",
-        _ => "Pinned",
+        _ => Settings.SidebarSettings.DefaultMode,
     };
 
     private static string NormalizeLayout(string? layout) => layout switch
     {
         "Right" => "Right",
         "Off" => "Off",
-        _ => "Bottom",
+        _ => Settings.LayoutSettings.DefaultMode,
     };
 
     private static string NormalizeAccent(string? accent)
@@ -1837,19 +1837,19 @@ public partial class MainWindowViewModel : ViewModelBase
         var value = accent?.Trim() ?? string.Empty;
         if (value.Length == 0 || string.Equals(value, "System", StringComparison.OrdinalIgnoreCase))
         {
-            return "System";
+            return Settings.UiSettings.DefaultAccent;
         }
 
         return Color.TryParse(value, out var color)
             ? $"#{color.R:X2}{color.G:X2}{color.B:X2}"
-            : "System";
+            : Settings.UiSettings.DefaultAccent;
     }
 
     private static string NormalizePullBehavior(string? behavior) => behavior switch
     {
         "merge" => "merge",
         "rebase" => "rebase",
-        _ => "ff-only",
+        _ => Settings.RepositorySettings.DefaultPullBehavior,
     };
 
     private static bool PathsEqual(string first, string second) => string.Equals(
