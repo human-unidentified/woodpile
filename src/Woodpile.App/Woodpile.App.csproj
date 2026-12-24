@@ -27,6 +27,8 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="TextMateSharp" Version="3.0.2" />
+    <PackageReference Include="TextMateSharp.Grammars" Version="3.0.2" />
   </ItemGroup>
 
   <ItemGroup>
