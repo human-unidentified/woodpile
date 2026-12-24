@@ -1,3 +1,6 @@
+using Woodpile.App.ViewModels;
+using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;
 
@@ -12,6 +15,54 @@ public sealed class RepoTabViewModelGitTests : IDisposable
     public void Dispose() => _repo.Dispose();
 
     [Fact]
+    public async Task TwoRepositoryChanges_StartOneRefresh()
+    {
+        using var tab = await TestTab.OpenAsync(_repo, _ui);
+
+        tab.OnRepositoryChanged(null, RepoChangeKind.Status);
+        tab.OnRepositoryChanged(null, RepoChangeKind.Refs);
+
+        Assert.Equal(1, _ui.PostedCount);
+    }
+
+    [Fact]
+    public async Task RefreshStatus_DuringARebase_OffersToSkipACommit()
+    {
+        CommitFile("base");
+        _repo.Branch("topic");
+        CommitFile("main");
+        _repo.Checkout("topic");
+        CommitFile("topic");
+        var rebase = await _repo.Runner.RunAsync(_repo.RepoPath, ["rebase", "main"], new GitOptions { ThrowOnError = false });
+        Assert.NotEqual(0, rebase.ExitCode);
+        using var tab = await TestTab.OpenAsync(_repo, _ui);
+
+        await tab.RefreshStatusAsync();
+
+        Assert.Equal("rebase", tab.SkipOperationName);
+        Assert.True(tab.CanSkipOperation);
+        await _ui.WaitForObservedAsync();
+    }
+
+    [Fact]
+    public async Task Refresh_WithABrokenStatus_StillShowsTheBranchesAndReportsIt()
+    {
+        CommitFile("base");
+        using var tab = await TestTab.OpenAsync(_repo, _ui);
+        var message = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        tab.RefreshFailed += text => message.TrySetResult(text);
+        _repo.Branch("added");
+        File.WriteAllText(Path.Combine(_repo.RepoPath, ".git", "index"), "broken");
+
+        tab.OnRepositoryChanged(null, RefreshParts.All);
+        _ui.RunPosted();
+
+        Assert.StartsWith("Could not refresh all parts of the view.", await message.Task.WaitAsync(TimeSpan.FromSeconds(30)));
+        Assert.Contains("added", tab.LocalBranchNames);
+        await _ui.WaitForObservedAsync();
+    }
+
+    [Fact]
     public async Task SetAutoFetchMinutes_StartsAndStopsTheTimer()
     {
         using var tab = await TestTab.OpenAsync(_repo, _ui);
@@ -23,5 +74,11 @@ public sealed class RepoTabViewModelGitTests : IDisposable
 
         tab.SetAutoFetchMinutes(0);
         Assert.False(timer.IsEnabled);
+    }
+
+    private void CommitFile(string content)
+    {
+        _repo.WriteFile("file.txt", content);
+        _repo.Commit(content);
     }
 }

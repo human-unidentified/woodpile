@@ -1,0 +1,53 @@
+using Woodpile.App.ViewModels;
+using Woodpile.Platform.Shell;
+using Woodpile.Platform.Storage;
+using Woodpile.Tests.App.Fakes;
+using Woodpile.Tests.Fixtures;
+
+namespace Woodpile.Tests.App;
+
+[Trait("Category", "Integration")]
+public sealed class MainWindowViewModelTabsGitTests : IDisposable
+{
+    private readonly List<TempRepo> _repos = [new(), new(), new()];
+    private readonly string _folder = Directory.CreateTempSubdirectory("woodpile-tabs-").FullName;
+    private readonly InlineUiDispatcher _ui = new();
+
+    public void Dispose()
+    {
+        _repos.ForEach(repo => repo.Dispose());
+        TestDirectory.Delete(_folder);
+    }
+
+    [Fact]
+    public async Task CloseTab_OfTheActiveTab_SelectsItsNeighbor()
+    {
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(Path.Combine(_folder, "settings.json")),
+            null,
+            new PlatformShell(),
+            _ui,
+            Path.Combine(_folder, "cache"));
+        viewModel.LoadPreferences();
+        foreach (var repo in _repos)
+        {
+            await viewModel.OpenRepositoryAsync(repo.RepoPath);
+            await _ui.WaitForObservedAsync();
+        }
+
+        var tabs = viewModel.Tabs.ToList();
+        Assert.Equal(3, tabs.Count);
+
+        viewModel.ActiveTab = tabs[1];
+        viewModel.CloseTab(tabs[1]);
+        Assert.Equal([tabs[0], tabs[2]], viewModel.Tabs);
+        Assert.Same(tabs[0], viewModel.ActiveTab);
+
+        viewModel.CloseTab(tabs[0]);
+        Assert.Same(tabs[2], viewModel.ActiveTab);
+
+        viewModel.CloseTab(tabs[2]);
+        Assert.Null(viewModel.ActiveTab);
+        await _ui.WaitForObservedAsync();
+    }
+}

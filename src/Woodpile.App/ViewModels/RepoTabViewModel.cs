@@ -165,7 +165,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
             ? Task.CompletedTask
             : AutoFetch.RunAsync(Session, _autoFetchCoordinator);
 
-    private void OnRepositoryChanged(object? sender, RepoChangeKind kind)
+    internal void OnRepositoryChanged(object? sender, RepoChangeKind kind)
     {
         if (_refreshQueue.Add(kind))
         {
