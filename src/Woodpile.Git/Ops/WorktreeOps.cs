@@ -121,7 +121,8 @@ public sealed class WorktreeOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
-    public async Task RemoveAsync(
+    /// <returns>The backup of a detached HEAD that no ref contains, or null.</returns>
+    public async Task<RewriteBackup?> RemoveAsync(
         string repoPath,
         string worktreePath,
         bool force,
@@ -135,11 +136,118 @@ public sealed class WorktreeOps
         }
 
         arguments.Add(worktreePath);
-        await _runner.RunAsync(
+        var folderExists = Directory.Exists(worktreePath);
+        var backup = await ReadLostHeadAsync(repoPath, worktreePath, cancellationToken).ConfigureAwait(false) is { } head
+            ? await new RewriteOps(_runner)
+                .CreateRefBackupAsync(repoPath, BackupKind.Branch, head, DetachedBackupName(worktreePath), cancellationToken)
+                .ConfigureAwait(false)
+            : null;
+        try
+        {
+            await _runner.RunAsync(
+                repoPath,
+                arguments,
+                cancellationToken: backup is null ? cancellationToken : CancellationToken.None,
+                onOutput: onOutput).ConfigureAwait(false);
+        }
+        catch (GitException) when (backup is not null)
+        {
+            // git can fail halfway, with the HEAD of the worktree already gone. Then only the backup has the commits.
+            if (Directory.Exists(worktreePath) == folderExists
+                && await TryReadDetachedHeadAsync(repoPath, worktreePath).ConfigureAwait(false) == backup.Sha)
+            {
+                await new RewriteOps(_runner)
+                    .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+
+            throw;
+        }
+
+        return backup;
+    }
+
+    /// <summary>The branch name of the backup. A restore creates this branch.</summary>
+    public static string DetachedBackupName(string worktreePath)
+    {
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(worktreePath));
+        // Only characters that git allows at every place of a branch name.
+        return "detached-" + string.Concat(name.Select(letter => char.IsLetterOrDigit(letter) || letter is '-' or '_' ? letter : '-'));
+    }
+
+    /// <summary>The commit of a detached HEAD that no branch, tag or other ref contains, or null.</summary>
+    public async Task<string?> ReadLostHeadAsync(
+        string repoPath,
+        string worktreePath,
+        CancellationToken cancellationToken = default)
+    {
+        if (await ReadDetachedHeadAsync(repoPath, worktreePath, cancellationToken).ConfigureAwait(false) is not { } head)
+        {
+            return null;
+        }
+
+        var refs = await _runner.RunAsync(
             repoPath,
+            ["for-each-ref", "--contains", head, "--format=%(refname)"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        // These refs belong to one worktree and go away with an operation in it.
+        string[] temporary = ["refs/bisect/", "refs/rewritten/", "refs/worktree/"];
+        return refs.StandardOutput
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Any(name => !temporary.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
+            ? null
+            : head;
+    }
+
+    private async Task<string?> TryReadDetachedHeadAsync(string repoPath, string worktreePath)
+    {
+        try
+        {
+            return await ReadDetachedHeadAsync(repoPath, worktreePath, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is GitException or IOException or System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
+    }
+
+    private async Task<string?> ReadDetachedHeadAsync(string repoPath, string worktreePath, CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(worktreePath))
+        {
+            // git still knows the HEAD of a worktree whose folder is gone.
+            var path = Path.GetFullPath(worktreePath);
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            return (await ListAsync(repoPath, cancellationToken).ConfigureAwait(false))
+                .FirstOrDefault(worktree => string.Equals(worktree.Path, path, comparison)) is { Branch: null, HeadSha.Length: > 0 } gone
+                ? gone.HeadSha
+                : null;
+        }
+
+        string[] arguments = ["symbolic-ref", "--quiet", "HEAD"];
+        var branch = await _runner.RunAsync(
+            worktreePath,
             arguments,
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (branch.ExitCode == 0)
+        {
+            return null;
+        }
+
+        // Exit code 1 means a detached HEAD.
+        if (branch.ExitCode != 1)
+        {
+            throw new GitException(_runner.ExecutablePath, arguments, worktreePath, branch.ExitCode, branch.StandardError);
+        }
+
+        var head = await _runner.RunAsync(
+            worktreePath,
+            ["rev-parse", "--verify", "HEAD^{commit}"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return head.StandardOutput.Trim();
     }
 
     public async Task LockAsync(
