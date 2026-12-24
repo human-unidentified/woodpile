@@ -8,7 +8,11 @@ internal static class SyntaxContrast
     public static IReadOnlyList<string> BackgroundKeys { get; } =
         ["WpPaneBrush", "WpBgBrush", "WpCardBrush", "WpAddBgBrush", "WpDelBgBrush"];
 
-    /// <param name="backgrounds">The colors of <see cref="BackgroundKeys"/>, in that order.</param>
+    /// <summary>The backgrounds for text on a changed word. They are stronger, so other text does not use them.</summary>
+    public static IReadOnlyList<string> WordBackgroundKeys { get; } =
+        [.. BackgroundKeys, "WpAddWordBgBrush", "WpDelWordBgBrush"];
+
+    /// <param name="backgrounds">The colors of one of the key lists, in its order.</param>
     public static Rgb Readable(SyntaxColor color, bool dark, IReadOnlyList<Rgb> backgrounds)
     {
         // The contrast of a transparent color depends on the background. It is drawn solid, over the pane.

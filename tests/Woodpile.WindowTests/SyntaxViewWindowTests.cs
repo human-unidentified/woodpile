@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Woodpile.App.Controls;
 using Woodpile.App.Highlighting;
+using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
@@ -76,6 +78,51 @@ public sealed class SyntaxViewWindowTests(HeadlessApp app)
             view.Control.Lines = lines;
             await driver.WaitForAsync(() => view.Control.ColoredTextCount > 0);
             view.AssertNoNewWork(mappings);
+        });
+    }
+
+    [Fact]
+    public async Task KeywordOnAChangedWord_GetsItsOwnReadableColor_InTheDarkTheme()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.cs", Text(2));
+        await app.RunAsync(async driver =>
+        {
+            var view = new ViewUnderTest(driver, repo);
+            var application = Application.Current!;
+            var theme = application.RequestedThemeVariant;
+            try
+            {
+                application.RequestedThemeVariant = ThemeVariant.Dark;
+                var normal = new SyntaxColor(0x5E, 0xA1, 0xD8);
+                var onMark = new SyntaxColor(0x84, 0xB7, 0xE1);
+
+                // The first "int" is new in its line, so it is on a mark. The second one is not.
+                view.Control.Lines = view.Attach(
+                    "a.cs",
+                    [
+                        new DiffLine(DiffLineKind.Removed, 1, null, "value1 = 1;"),
+                        new DiffLine(DiffLineKind.Added, null, 1, "int value1 = 1;"),
+                        new DiffLine(DiffLineKind.Context, 2, 2, "int value2 = 2;"),
+                    ]);
+                await view.DelayEndsAsync();
+                await driver.WaitForAsync(() => view.Control.DrawnSyntaxColors.Contains(onMark));
+                Assert.Contains(normal, view.Control.DrawnSyntaxColors);
+                Assert.True(view.Control.TryFindResource("WpAddWordBgBrush", ThemeVariant.Dark, out var resource));
+                var mark = Assert.IsAssignableFrom<ISolidColorBrush>(resource).Color;
+                var contrast = AccentColors.Contrast(new Rgb(onMark.Red, onMark.Green, onMark.Blue), new Rgb(mark.R, mark.G, mark.B));
+                Assert.True(contrast >= 4.5, $"{contrast:0.00}:1 on a mark");
+
+                // Without the changed line there is no mark, and only the normal color.
+                view.Control.Lines = view.Attach("a.cs", [new DiffLine(DiffLineKind.Context, 2, 2, "int value2 = 2;")]);
+                await view.DelayEndsAsync();
+                await driver.WaitForAsync(() => view.Control.DrawnSyntaxColors.Contains(normal));
+                Assert.DoesNotContain(onMark, view.Control.DrawnSyntaxColors);
+            }
+            finally
+            {
+                application.RequestedThemeVariant = theme;
+            }
         });
     }
 
@@ -163,11 +210,15 @@ public sealed class SyntaxViewWindowTests(HeadlessApp app)
         public int Timers => _ui.Timers.Count;
 
         // A diff of a new file. It reads the disk only, so it needs no git.
-        public IReadOnlyList<DiffLine> Attach(string path, int lines) => _service.Attach(
-            new SyntaxRepository(_repo.RepoPath, Runner: null!),
+        public IReadOnlyList<DiffLine> Attach(string path, int lines) => Attach(
+            path,
             Enumerable.Range(1, lines)
                 .Select(i => new DiffLine(DiffLineKind.Added, null, i, $"int value{i} = {i};"))
-                .ToArray(),
+                .ToArray());
+
+        public IReadOnlyList<DiffLine> Attach(string path, IReadOnlyList<DiffLine> lines) => _service.Attach(
+            new SyntaxRepository(_repo.RepoPath, Runner: null!),
+            lines,
             [SyntaxFileSource.Untracked(_repo.RepoPath, path)]);
 
         public Task RequestedAsync() => _driver.WaitForAsync(() => _ui.Timers.Count == 1 && _ui.Timers[0].IsEnabled);
