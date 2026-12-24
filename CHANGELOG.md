@@ -43,6 +43,7 @@
 - `Discard hunk` and `Discard selected lines` no longer lose the other edits in the file when git fails to write it. Woodpile puts the file back, or it names a copy.
 - `Stage`, `Unstage` and `Discard` of hunks and lines change the chosen place also with `diff.context=0` in the git config or `GIT_DIFF_OPTS` in the environment. Before, they could change other lines and report success.
 - While a diff option hides whitespace or line ending changes, the question before `Discard` of files, a folder or all changes says that the hidden changes are discarded too.
+- A Woodpile that a git alias or a hook started works in the repository that you open. Before, variables such as `GIT_DIR` could make it use the index and `HEAD` of the other repository, also in its terminal and external tools.
 
 ## [0.2.1] - 2026-12-24
 
