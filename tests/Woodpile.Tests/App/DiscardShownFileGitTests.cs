@@ -1,4 +1,6 @@
 using Woodpile.App.ViewModels;
+using Woodpile.Git.Model;
+using Woodpile.Platform.Shell;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;
 
@@ -38,5 +40,114 @@ public sealed class DiscardShownFileGitTests : IDisposable
         Assert.Equal($"{path} changed after you looked at it. The diff now shows the new content.", notice);
         Assert.Contains(tab.ChangesDiffLines!, line => line.Text == "important work");
         Assert.Null(await tab.ReadDiscardNoticeAsync(tab.SelectedChanges));
+    }
+
+    // The filler keeps the hidden change outside the shown hunk.
+    [Theory]
+    [InlineData("ONE\n", 1)]
+    [InlineData("ONE\n", 2)]
+    [InlineData("one  \n", 1)]
+    [InlineData("one  \n", 2)]
+    public async Task HiddenWhitespaceEdit_GivesTheNotice_AlsoAfterARefresh_AndKeepsTheLines(string firstLine, int files)
+    {
+        const string filler = "2\n3\n4\n5\n6\n7\n8\n9\n";
+        _repo.Run("config", "core.autocrlf", "false");
+        _repo.WriteFile("a.txt", $"one\n{filler}last\n");
+        _repo.WriteFile("b.txt", "one\n");
+        _repo.Commit("Add files");
+        _repo.WriteFile("a.txt", $"{firstLine}{filler}last\n");
+        _repo.WriteFile("b.txt", "two\n");
+        using var tab = await TestTab.OpenAsync(_repo, _ui);
+        tab.SetRefreshMode(RefreshMode.Paused);
+        tab.DiffWhitespace = DiffWhitespace.IgnoreAll;
+        await tab.RefreshStatusAsync();
+        tab.SelectChangeRows(isStaged: false, [.. tab.UnstagedRows!.Cast<ITreeRow>().Take(files)], added: null);
+        await _ui.WaitForObservedAsync();
+        var lines = tab.ChangesDiffLines;
+        var replaced = 0;
+        tab.PropertyChanged += (_, args) => replaced += args.PropertyName == nameof(RepoTabViewModel.ChangesDiffLines) ? 1 : 0;
+
+        // Only the time changes, so there is nothing to tell.
+        File.SetLastWriteTimeUtc(Path.Combine(_repo.RepoPath, "a.txt"), DateTime.UtcNow.AddMinutes(-5));
+        await RefreshAsync();
+        Assert.Null(await tab.ReadDiscardNoticeAsync(tab.SelectedChanges));
+
+        _repo.WriteFile("a.txt", $"{firstLine}{filler}last  \n");
+        await RefreshAsync();
+        await RefreshAsync();
+        if (files == 2)
+        {
+            // The other file loads again, and this one gives its lines from before.
+            File.SetLastWriteTimeUtc(Path.Combine(_repo.RepoPath, "b.txt"), DateTime.UtcNow.AddMinutes(-5));
+            await RefreshAsync();
+        }
+
+        Assert.Equal(
+            "a.txt changed after you looked at it. The diff now shows the new content, but not the whitespace changes.",
+            await tab.ReadDiscardNoticeAsync(tab.SelectedChanges));
+        await _ui.WaitForObservedAsync();
+        Assert.Same(lines, tab.ChangesDiffLines);
+        Assert.Equal(0, replaced);
+
+        _repo.WriteFile("a.txt", $"{firstLine}{filler}last\n");
+        await RefreshAsync();
+        Assert.Null(await tab.ReadDiscardNoticeAsync(tab.SelectedChanges));
+
+        async Task RefreshAsync()
+        {
+            await tab.RefreshStatusAsync();
+            await _ui.WaitForObservedAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData("new.txt", false)]
+    [InlineData("folder/", false)]
+    [InlineData("new.txt", true)]
+    public async Task NewFileSavedWhileTheQuestionIsOpen_IsNotDiscarded(string row, bool intentToAdd)
+    {
+        var path = row == "folder/" ? "folder/new.txt" : row;
+        _repo.WriteFile("a.txt", "one\n");
+        _repo.Commit("Add a file");
+        _repo.WriteFile(path, "v2\n");
+        if (intentToAdd)
+        {
+            _repo.Run("add", "-N", path);
+        }
+
+        var bin = new Bin();
+        using var tab = await TestTab.OpenAsync(_repo, _ui, shell: bin);
+        tab.SetRefreshMode(RefreshMode.Paused);
+        await tab.RefreshStatusAsync();
+        var items = tab.UnstagedChanges.Where(change => change.Path == row).ToList();
+        var selection = await DiscardTargets.ForSelectionAsync(items, folder => tab.Session.ReadUntrackedFilesAsync(folder));
+        var shown = await tab.ReadStampsAsync(selection, items);
+
+        _repo.WriteFile(path, "version 3\n");
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => tab.DiscardChangesAsync(selection, shown));
+
+        Assert.Equal($"Nothing was discarded. '{path}' changed while the question was open.", error.Message);
+        Assert.Empty(bin.Deleted);
+
+        await tab.DiscardChangesAsync(selection, await tab.ReadStampsAsync(selection, items));
+        Assert.Equal([Path.GetFileName(path)], bin.Deleted);
+    }
+
+    // It only takes notes. A test never uses the bin of the system.
+    private sealed class Bin : IPlatformShell
+    {
+        public List<string> Deleted { get; } = [];
+
+        public void OpenFolder(string path) { }
+
+        public void OpenFile(string path) { }
+
+        public void OpenUrl(string url) { }
+
+        public void OpenInEditor(string? command, string path) { }
+
+        public void OpenTerminal(string path, string? command = null) { }
+
+        public void DeleteToRecycleBin(string path) => Deleted.Add(Path.GetFileName(path));
     }
 }

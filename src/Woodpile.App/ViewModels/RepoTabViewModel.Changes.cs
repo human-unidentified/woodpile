@@ -454,6 +454,10 @@ public partial class RepoTabViewModel
     public Task<IReadOnlyList<string>> ReadNewFilesAsync(IReadOnlyList<string> paths) =>
         Task.Run(() => new DiscardOps(Session, _platformShell).ReadNewFilesAsync(paths));
 
+    /// <summary>What the discard question shows, with the new files that go to the bin. Read it before the question.</summary>
+    public Task<IReadOnlyDictionary<string, FileStamp?>> ReadStampsAsync(DiscardSelection selection, IEnumerable<FileChangeItem> items) =>
+        ReadStampsAsync([.. selection.Tracked, .. selection.UntrackedFiles], items);
+
     /// <summary>What the discard question shows. Read it before the question.</summary>
     public Task<IReadOnlyDictionary<string, FileStamp?>> ReadStampsAsync(IReadOnlyList<string> paths, IEnumerable<FileChangeItem> items)
     {

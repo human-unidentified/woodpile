@@ -476,7 +476,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        var shown = await tab.ReadStampsAsync(selection.Tracked, items);
+        var shown = await tab.ReadStampsAsync(selection, items);
         var notice = await tab.ReadDiscardNoticeAsync(items);
         var confirm = await AskKeepingRowFocusAsync(new ConfirmDialog(
             question.Title,

@@ -14,13 +14,14 @@ internal static class TestTab
         TempRepo repo,
         InlineUiDispatcher ui,
         SyntaxService? syntax = null,
-        GitRunner? runner = null)
+        GitRunner? runner = null,
+        IPlatformShell? shell = null)
     {
         var session = await RepoSession.OpenAsync(runner ?? repo.Runner, repo.RepoPath);
         // The tests here build no path index, so the cache folder is never written.
         return new RepoTabViewModel(
             session,
-            new PlatformShell(),
+            shell ?? new PlatformShell(),
             ui,
             fileLog: null,
             cacheDirectory: Path.Combine(repo.RepoPath, ".git", "woodpile-cache"),

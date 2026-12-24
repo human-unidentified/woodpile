@@ -79,14 +79,14 @@ public sealed record DiscardQuestion(
     }
 
     /// <param name="changed">Files that are different on disk from what the pane showed.</param>
-    public static string ChangedNotice(IReadOnlyList<string> changed)
+    public static string ChangedNotice(IReadOnlyList<string> changed, bool hidesWhitespace = false)
     {
         const int maxNames = 3;
         var more = changed.Count > maxNames ? $" and {changed.Count - maxNames} more" : string.Empty;
         var what = changed.Count == 1
             ? $"{changed[0]} changed after you looked at it."
             : $"{changed.Count} files changed after you looked at them: {string.Join(", ", changed.Take(maxNames))}{more}.";
-        return $"{what} The diff now shows the new content.";
+        return $"{what} The diff now shows the new content{(hidesWhitespace ? ", but not the whitespace changes" : string.Empty)}.";
     }
 
     public static string AllDetail(int changedCount, int newFileCount, string trashName)

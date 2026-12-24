@@ -60,6 +60,24 @@ internal sealed class ShownChanges
         }
     }
 
+    /// <summary>Git gives the id of the content on disk too, so it also tells about a change that the diff hides.</summary>
+    public void SetBlob(FileChangeItem change, string? blobId)
+    {
+        if (_entries.TryGetValue(change, out var entry))
+        {
+            entry.BlobId = blobId;
+        }
+    }
+
+    /// <summary>The pane shows the same lines for the change as before this read.</summary>
+    public void KeepShown(FileChangeItem change)
+    {
+        if (_entries.TryGetValue(change, out var entry) && _older.TryGetValue(change, out var older))
+        {
+            entry.KeepShown(older);
+        }
+    }
+
     /// <param name="sources">Its last entry gets the colors source of this file.</param>
     public async Task<List<DiffLine>> ReadLinesAsync(
         FileChangeItem change,
@@ -73,10 +91,15 @@ internal sealed class ShownChanges
         {
             sources[^1] = older.Source;
             entry.Lines = lines;
+            entry.KeepShown(older);
         }
         else
         {
             entry.Lines = await read();
+            if (older?.Lines?.SequenceEqual(entry.Lines) == true)
+            {
+                entry.KeepShown(older);
+            }
         }
 
         entry.Source = sources[^1];
@@ -95,21 +118,20 @@ internal sealed class ShownChanges
         return shown.Length > 0 && shown.All(change => _entries[change].Stamp.IsSameAs(stamps[change])) ? null : stamps;
     }
 
-    /// <summary>The content is the same, only the state is new.</summary>
-    public void Accept(IReadOnlyDictionary<FileChangeItem, ChangeStamp> stamps)
+    /// <summary>The pane shows the same lines for the change in its new state.</summary>
+    public void Accept(FileChangeItem change, ChangeStamp stamp, string? blobId)
     {
-        foreach (var (change, stamp) in stamps)
-        {
-            _entries[change].Stamp = stamp;
-        }
+        var entry = new Entry(stamp) { BlobId = blobId };
+        entry.KeepShown(_entries[change]);
+        _entries[change] = entry;
     }
 
-    /// <summary>The files that are different on disk from what the pane read.</summary>
+    /// <summary>The files that are different on disk from what the pane showed, also when the diff hides the change.</summary>
     public Task<List<string>> FindChangedFilesAsync(IEnumerable<FileChangeItem> changes)
     {
         var shown = changes
             .Where(change => !change.IsStaged && _entries.ContainsKey(change))
-            .Select(change => (Change: change, _entries[change].Stamp.File))
+            .Select(change => (Change: change, File: _entries[change].ShownFile))
             .ToList();
         return Task.Run(() => shown
             .Where(item => ReadStamp(item.Change, _versions).File != item.File)
@@ -147,6 +169,19 @@ internal sealed class ShownChanges
     private sealed class Entry(ChangeStamp stamp)
     {
         public ChangeStamp Stamp { get; set; } = stamp;
+
+        // Older than the stamp when the file has a new change that the diff hides.
+        public FileStamp? ShownFile { get; private set; } = stamp.File;
+
+        public string? BlobId { get; set; }
+
+        public void KeepShown(Entry older)
+        {
+            if (BlobId != older.BlobId)
+            {
+                (ShownFile, BlobId) = (older.ShownFile, older.BlobId);
+            }
+        }
 
         public List<DiffLine>? Lines { get; set; }
 
