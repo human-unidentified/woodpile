@@ -297,6 +297,19 @@ public sealed class Settings
 
         public bool HighlightRows { get; set; }
 
+        public const bool DefaultHighlightSyntax = true;
+
+        public bool HighlightSyntax { get; set; } = DefaultHighlightSyntax;
+
+        public const int DefaultSyntaxMaxFileMegabytes = 10;
+        public const int MinSyntaxMaxFileMegabytes = 1;
+        public const int MaxSyntaxMaxFileMegabytes = 50;
+
+        public int SyntaxMaxFileMegabytes { get; set; } = DefaultSyntaxMaxFileMegabytes;
+
+        public static int ClampSyntaxMaxFileMegabytes(int value) =>
+            Math.Clamp(value, MinSyntaxMaxFileMegabytes, MaxSyntaxMaxFileMegabytes);
+
         public const string DefaultSyntaxThemeLight = "LightPlus";
 
         public string SyntaxThemeLight { get; set; } = DefaultSyntaxThemeLight;

@@ -26,7 +26,7 @@ To keep settings next to the program (portable mode), create an empty file `port
 | **History** | Commit graph, branch / remote / tag badges, unpushed markers, `Current branch` / `All branches`, compare two commits, file history |
 | **Search** | By message, author, hash and file path (`author:`, `msg:`, `sha:`, `file:`), with a cached path index |
 | **Changes** | Files as a tree or a flat list; stage and unstage by folder, file, hunk or line; discard; commit and amend; stash; submodule changes; select several files for a combined diff |
-| **Diff** | Inline and side-by-side, virtualized for large files; combined diff for several files |
+| **Diff** | Inline and side-by-side, virtualized for large files; combined diff for several files; syntax colors with a theme for the light and the dark look |
 | **Branches and remotes** | Create, checkout, rename, delete, merge; rebase onto a branch or remote branch; reset to a remote branch (soft, mixed or hard); fetch, pull, push; tags; `Create pull request` link |
 | **Conflicts** | Banner with `Abort` / `Continue` for merge, rebase, cherry-pick and revert; per-file `Ours` / `Theirs` / open in editor |
 | **Commits** | Cherry-pick and revert from the history menu |
@@ -38,7 +38,7 @@ To keep settings next to the program (portable mode), create an empty file `port
 | **Interface** | Repository tabs with custom names, three layouts, light and dark theme, accent color, font settings, keyboard shortcuts |
 | **Diagnostics** | Command log table with copy, log files with masked credentials, repository health checks, Git version check, About |
 
-Not there yet: interactive rebase, clone, init, remote management (add, rename, remove), syntax highlighting in diff, Git LFS UI.
+Not there yet: interactive rebase, clone, init, remote management (add, rename, remove), Git LFS UI.
 
 ## Keyboard
 

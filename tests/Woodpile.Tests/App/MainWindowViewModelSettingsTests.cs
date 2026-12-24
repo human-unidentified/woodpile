@@ -84,6 +84,23 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         Assert.Equal(("LightPlus", "DarkPlus"), (syntax.LightTheme, syntax.DarkTheme));
     }
 
+    [Theory]
+    [InlineData(-3, 1)]
+    [InlineData(0, 1)]
+    [InlineData(25, 25)]
+    [InlineData(500, 50)]
+    public void ASyntaxFileSizeOutOfRange_IsClamped(int saved, int expected)
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        File.WriteAllText(path, $$"""{ "ui": { "syntaxMaxFileMegabytes": {{saved}} } }""");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"));
+
+        viewModel.LoadPreferences();
+
+        Assert.Equal(expected, viewModel.CreateSettingsDialogResult(null).Syntax.MaxFileMegabytes);
+    }
+
     [Fact]
     public void NewViewModel_StartsWithTheDefaultsOfTheSettings()
     {

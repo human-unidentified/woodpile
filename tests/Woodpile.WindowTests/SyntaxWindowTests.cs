@@ -148,6 +148,36 @@ public sealed class SyntaxWindowTests(HeadlessApp app)
         });
     }
 
+    [Fact]
+    public async Task HighlightingTurnedOffInSettings_RemovesTheColors_AndReadsNothing()
+    {
+        using var repo = CreateRepo();
+        repo.Commit("Change a line");
+        using var other = CreateRepo();
+        other.Commit("Change another line");
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var view = driver.Find<DiffPane>("DiffGrid").GetVisualDescendants().OfType<DiffViewControl>().Single();
+            await tab.SelectCommitByShaAsync(repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
+            await driver.WaitForAsync(() => view.ColoredTextCount == 3);
+            var session = driver.ViewModel.BeginSettingsPreview(null, _ => { });
+            var shown = driver.ViewModel.CreateSettingsDialogResult(null);
+
+            session.Change(shown with { Syntax = shown.Syntax with { Enabled = false } });
+            await driver.WaitForAsync(() => view.ColoredTextCount == 0 && view.HasDrawnItsLines);
+            var reads = ColorGitCalls();
+            var otherTab = await driver.OpenAsync(other, commits: 2);
+            await otherTab.SelectCommitByShaAsync(other.Run("rev-parse", "HEAD").StandardOutput.Trim());
+            await driver.WaitForAsync(() => view.HasDrawnItsLines && driver.ViewModel.IsSyntaxIdle);
+            Assert.Equal(reads, ColorGitCalls());
+            Assert.Equal(0, view.ColoredTextCount);
+
+            session.Cancel();
+            await driver.WaitForAsync(() => view.ColoredTextCount == 3, () => $"{view.ColoredTextCount} colored texts");
+        });
+    }
+
     private static async Task<ComboBox> FindAsync(WindowDriver driver, Window dialog, string name)
     {
         ComboBox? box = null;

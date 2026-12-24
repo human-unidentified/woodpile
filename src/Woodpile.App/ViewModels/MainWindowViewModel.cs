@@ -319,7 +319,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private void UseSyntax(SyntaxPreferences preferences)
     {
         Syntax = preferences.Normalize();
-        _syntax.UseThemes(Syntax.LightTheme, Syntax.DarkTheme);
+        _syntax.Use(Syntax);
     }
 
     [ObservableProperty]

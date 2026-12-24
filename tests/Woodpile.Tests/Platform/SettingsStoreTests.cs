@@ -120,6 +120,20 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void SyntaxColors_AreOnByDefault_AndASavedChoiceStays()
+    {
+        Assert.True(new Settings().Ui.HighlightSyntax);
+        Assert.Equal(10, new Settings().Ui.SyntaxMaxFileMegabytes);
+        var store = new SettingsStore(_settingsPath);
+
+        store.Save(new Settings { Ui = new() { HighlightSyntax = false, SyntaxMaxFileMegabytes = 3 } });
+        var loaded = store.Load().Ui;
+
+        Assert.False(loaded.HighlightSyntax);
+        Assert.Equal(3, loaded.SyntaxMaxFileMegabytes);
+    }
+
+    [Fact]
     public void SaveAndLoad_RoundTripsExternalTools()
     {
         var store = new SettingsStore(_settingsPath);
