@@ -5,6 +5,7 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.App.Controls;
 using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.App.ViewModels.Flows;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Git.Search;
@@ -396,9 +397,12 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         Operations = new OperationRunner(this, dialogs, LogCritical);
+        Push = new PushFlow(this, Operations, dialogs);
     }
 
     public OperationRunner Operations { get; }
+
+    public PushFlow Push { get; }
 
     public ObservableCollection<RepoTabViewModel> Tabs { get; } = [];
 
