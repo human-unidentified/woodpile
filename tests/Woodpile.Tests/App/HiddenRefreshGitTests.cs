@@ -29,7 +29,7 @@ public sealed class HiddenRefreshGitTests : IDisposable
     public void Dispose() => _repo.Dispose();
 
     [Fact]
-    public async Task OneRefresh_ReadsAllFilesWithOneDiffPerMode()
+    public async Task RefreshWithoutAChange_StartsNoDiff_AndKeepsTheNotice()
     {
         using var tab = await SelectAllAsync();
         _log.Diffs = 0;
@@ -37,22 +37,8 @@ public sealed class HiddenRefreshGitTests : IDisposable
         await tab.RefreshStatusAsync();
         await _ui.WaitForObservedAsync();
 
-        Assert.Equal(2, _log.Diffs);
+        Assert.Equal(0, _log.Diffs);
         Assert.NotNull(tab.ChangesDiffHiddenNotice);
-    }
-
-    [Fact]
-    public void ManyLongPaths_AreSplitIntoCommandLinesThatWindowsTakes()
-    {
-        var changes = Enumerable.Range(0, 500)
-            .Select(i => new FileChangeItem($"{new string('a', 200)}{i}", null, 'M', false))
-            .ToList();
-
-        var batches = HiddenChangesCheck.Batches(changes).ToList();
-
-        Assert.Equal(changes, batches.SelectMany(batch => batch));
-        Assert.All(batches, batch => Assert.True(batch.Sum(change => change.Path.Length + 3) <= HiddenChangesCheck.MaxPathsLength));
-        Assert.True(batches.Count > 1);
     }
 
     private async Task<RepoTabViewModel> SelectAllAsync()

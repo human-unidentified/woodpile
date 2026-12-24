@@ -180,13 +180,6 @@ public sealed class RepoSession
         CancellationToken cancellationToken = default) =>
         _diffParser.ReadWorkingDiffAsync(RepoPath, path, staged, oldPath, whitespace, cancellationToken);
 
-    public Task<IReadOnlyList<DiffFile>> ReadWorkingDiffAsync(
-        IReadOnlyList<string> paths,
-        bool staged,
-        DiffWhitespace whitespace,
-        CancellationToken cancellationToken = default) =>
-        _diffParser.ReadWorkingDiffAsync(RepoPath, paths, staged, whitespace, cancellationToken);
-
     public Task<IReadOnlyList<FileChange>> ReadCommitFileChangesAsync(string sha, CancellationToken cancellationToken = default) =>
         _diffParser.ReadCommitFileChangesAsync(RepoPath, sha, cancellationToken);
 

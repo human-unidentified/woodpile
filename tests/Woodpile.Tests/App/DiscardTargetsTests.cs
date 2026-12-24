@@ -4,6 +4,12 @@ namespace Woodpile.Tests.App;
 
 public sealed class DiscardTargetsTests
 {
+    [Theory]
+    [InlineData(2, "2 files changed after you looked at them: 1.txt, 2.txt. The diff now shows the new content.")]
+    [InlineData(5, "5 files changed after you looked at them: 1.txt, 2.txt, 3.txt and 2 more. The diff now shows the new content.")]
+    public void ChangedNotice_GivesTheCountAndTheFirstNames(int count, string expected) =>
+        Assert.Equal(expected, DiscardQuestion.ChangedNotice([.. Enumerable.Range(1, count).Select(i => $"{i}.txt")]));
+
     [Fact]
     public async Task ForSelection_SplitsTrackedNewFilesAndNewFolders()
     {

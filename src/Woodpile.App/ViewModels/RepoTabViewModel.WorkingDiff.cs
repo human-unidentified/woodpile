@@ -90,7 +90,7 @@ public partial class RepoTabViewModel
     private Task LoadWorkingDiffAsync(FileChangeItem? change) =>
         LoadWorkingDiffSelectionAsync(change is null ? [] : [change]);
 
-    private async Task LoadWorkingDiffSelectionAsync(IReadOnlyList<FileChangeItem> changes)
+    private async Task ReadWorkingDiffSelectionAsync(IReadOnlyList<FileChangeItem> changes)
     {
         if (_disposed)
         {
@@ -98,7 +98,6 @@ public partial class RepoTabViewModel
         }
 
         CancelAndDispose(ref _changesDiffCancellation);
-        _noticeCheck.Cancel();
 
         // The selection moves again before its diff showed. The older diff must not stay any longer.
         var wasOutdated = IsChangesDiffOutdated;
@@ -109,7 +108,7 @@ public partial class RepoTabViewModel
         _workingDiffSelection.Reset(null, []);
         SelectedWorkingDiffLinesCount = 0;
         _workingDiffFile = null;
-        IsMultiFileDiff = false;
+        IsMultiFileDiff = changes.Count > 1;
         if (changes.Count == 0)
         {
             _workingChange = null;
@@ -129,16 +128,15 @@ public partial class RepoTabViewModel
 
         _workingChange = null;
         NotifyWorkingDiffChange();
-        IsMultiFileDiff = true;
         var header = $"{changes.Count} files selected";
         KeepChangesDiffUntilReplaced(header, wasOutdated);
         var cancellation = new CancellationTokenSource();
         _changesDiffCancellation = cancellation;
         var token = cancellation.Token;
+        var loading = _loadingChanges;
         try
         {
             var lines = new List<DiffLine>();
-            var hiddenChanges = new List<FileChangeItem>();
             var sources = new List<SyntaxFileSource?>();
             var totalLines = 0;
             var notShown = 0;
@@ -153,15 +151,11 @@ public partial class RepoTabViewModel
                 token.ThrowIfCancellationRequested();
                 var change = changes[i];
                 sources.Add(null);
-                var fileLines = await BuildWorkingFileDiffLinesAsync(change, sources, token);
+                var fileLines = await loading.ReadLinesAsync(
+                    change, sources, () => BuildWorkingFileDiffLinesAsync(change, sources, token), token);
                 if (token.IsCancellationRequested)
                 {
                     return;
-                }
-
-                if (fileLines.Any(WhitespaceDiff.IsHiddenLine))
-                {
-                    hiddenChanges.Add(change);
                 }
 
                 lines.Add(new DiffLine(DiffLineKind.FileHeader, null, null, change.DisplayPath));
@@ -184,16 +178,21 @@ public partial class RepoTabViewModel
             }
 
             token.ThrowIfCancellationRequested();
-            var deadline = ColorDeadline(_staleChangesDiff, token);
-            var colored = await WithColorsAsync(IsChangesDiffOnScreen, deadline, lines, sources, token);
+            var colored = await ColorChangesDiffAsync(header, lines, sources, token);
+            token.ThrowIfCancellationRequested();
             var anyHidden = lines.Any(WhitespaceDiff.IsHiddenLine);
-            ShowChangesDiff(header, colored, anyHidden ? WhitespaceDiff.SomeHiddenNotice : null, hiddenChanges);
+            ShowChangesDiff(header, colored, anyHidden ? WhitespaceDiff.SomeHiddenNotice : null);
         }
         catch (OperationCanceledException)
         {
         }
         catch (Exception exception) when (IsDiffReadError(exception))
         {
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
             ShowChangesDiff(UiErrors.Failed("Could not load the diff. Try again.", exception), []);
         }
     }
@@ -201,6 +200,11 @@ public partial class RepoTabViewModel
     private void KeepChangesDiffUntilReplaced(string header, bool wasOutdated)
     {
         _nextChangesDiffHeader = header;
+        if (_isChangesRefresh)
+        {
+            return;
+        }
+
         _isQuickChangesRun |= wasOutdated;
         if (_isQuickChangesRun || ChangesDiffLines is not { Count: > 0 })
         {
@@ -210,19 +214,14 @@ public partial class RepoTabViewModel
 
         if (!_isQuickChangesRun)
         {
-            _staleChangesDiff ??= new StaleContentTimer(_ui, () => ShowChangesDiff(_nextChangesDiffHeader, null));
-            _staleChangesDiff.Start();
+            StaleChangesDiff.Start();
         }
     }
 
     // The header and the lines always change together.
-    private void ShowChangesDiff(
-        string header,
-        IReadOnlyList<DiffLine>? lines,
-        string? hiddenNotice = null,
-        IReadOnlyList<FileChangeItem>? hiddenChanges = null)
+    private void ShowChangesDiff(string header, IReadOnlyList<DiffLine>? lines, string? hiddenNotice = null)
     {
-        _noticeChanges = hiddenChanges ?? [];
+        lines = TakeChangesDiff(header, lines);
         _staleChangesDiff?.Stop();
         _shownChangesDiffKey = _selectedChangesDiffKey;
 
@@ -246,6 +245,8 @@ public partial class RepoTabViewModel
         var token = cancellation.Token;
         try
         {
+            await _loadingChanges.StampAsync(change, token);
+            token.ThrowIfCancellationRequested();
             if (!change.IsStaged && change.Status == '?')
             {
                 if (change.Path.EndsWith('/') || change.Path.EndsWith('\\'))
@@ -310,8 +311,7 @@ public partial class RepoTabViewModel
                 ShowChangesDiff(
                     change.DisplayPath,
                     diffFile.IsRenamed ? [WhitespaceDiff.RenamedLine(diffFile.OldPath, hidden)] : [],
-                    WhitespaceDiff.NoticeFor(diffFile),
-                    [change]);
+                    WhitespaceDiff.NoticeFor(diffFile));
                 return;
             }
 
@@ -333,8 +333,8 @@ public partial class RepoTabViewModel
 
             var flattened = DiffSelectionMap.Flatten(diffFile);
             var source = SyntaxFileSource.FromChange(diffFile, change.IsStaged, RepoPath);
-            var deadline = ColorDeadline(_staleChangesDiff, token);
-            var lines = await WithColorsAsync(IsChangesDiffOnScreen, deadline, flattened.Lines, [source], token);
+            var lines = await ColorChangesDiffAsync(change.DisplayPath, flattened.Lines, [source], token);
+            token.ThrowIfCancellationRequested();
 
             // Only now, with the lines: the actions must see the diff that is on screen.
             _workingDiffFile = diffFile;
@@ -349,6 +349,12 @@ public partial class RepoTabViewModel
         }
         catch (Exception exception) when (IsDiffReadError(exception))
         {
+            if (token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            _loadingChanges.MarkFailed(change);
             ShowChangesDiff(UiErrors.Failed("Could not load the diff. Try again.", exception), []);
         }
     }
@@ -504,6 +510,8 @@ public partial class RepoTabViewModel
         }
         catch (Exception exception) when (IsDiffReadError(exception))
         {
+            token.ThrowIfCancellationRequested();
+            _loadingChanges.MarkFailed(change);
             lines.Add(new DiffLine(DiffLineKind.Context, null, null, UiErrors.Failed("Could not load the diff. Try again.", exception)));
         }
 
@@ -557,13 +565,12 @@ public partial class RepoTabViewModel
                 : new DiffLine(DiffLineKind.Context, null, null, lines[i]));
         }
 
-        var deadline = ColorDeadline(_staleChangesDiff, token);
         IReadOnlyList<SyntaxFileSource?> sources = [SyntaxFileSource.Untracked(RepoPath, path)];
-        ShowChangesDiff(
-            header,
-            lineKind == DiffLineKind.Added
-                ? await WithColorsAsync(IsChangesDiffOnScreen, deadline, diffLines, sources, token)
-                : diffLines);
+        var shown = lineKind == DiffLineKind.Added
+            ? await ColorChangesDiffAsync(header, diffLines, sources, token)
+            : diffLines;
+        token.ThrowIfCancellationRequested();
+        ShowChangesDiff(header, shown);
     }
 
     public void SetWorkingDiffSelection(IReadOnlyList<int> flatIndexes)
@@ -571,27 +578,17 @@ public partial class RepoTabViewModel
         SelectedWorkingDiffLinesCount = _workingDiffSelection.Select(flatIndexes, _workingDiffFile);
     }
 
-    private async Task RefreshWorkingDiffAfterStatusAsync(FileChangeItem change)
+    private async Task<bool> IsSameWorkingDiffAsync(FileChangeItem change, DiffFile shown, CancellationToken token)
     {
-        var shown = _workingDiffFile;
         try
         {
-            var files = await Session.ReadWorkingDiffAsync(change.Path, change.IsStaged, change.OldPath, _diffWhitespace);
-            if (_disposed || !ReferenceEquals(_workingDiffFile, shown) || !Equals(_workingChange, change))
-            {
-                return;
-            }
-
-            if (shown is not null && DiffChoice.ForPath(files, change.Path) is { } fresh && shown.HasSameContent(fresh))
-            {
-                return;
-            }
+            var files = await Session.ReadWorkingDiffAsync(change.Path, change.IsStaged, change.OldPath, _diffWhitespace, token);
+            return DiffChoice.ForPath(files, change.Path) is { } fresh && shown.HasSameContent(fresh);
         }
         catch (GitException)
         {
+            return false;
         }
-
-        await LoadWorkingDiffAsync(change);
     }
 
     public void ClearWorkingDiffSelection()

@@ -27,6 +27,7 @@ For colors, sizes, roles and dialog rules, see [ui-guidelines.md](ui-guidelines.
 | The panel blinks: it becomes empty, then fills. | Keep the old content until the new content is ready, for at most 200 ms. During that time the old content accepts no action. 200 ms lets a diff show once, with its syntax colors, also in an empty panel. After the limit, plain text shows at once. In Changes, a second move of the selection clears the old diff at once. |
 | A button blinks while the user types. | Do not turn it off and on for each check. Change it when the result is known. |
 | A late result replaces newer data. | Give each load a generation number or a token. Check it after every `await`, also after `Task.Delay`. |
+| A refresh finds the same rows, so the pane keeps old content after an edit on disk. | Compare the state of each shown file (size, time, index entry), also for a new file, a binary file and several files. Replace the content only when it is different. |
 | A refresh loses the selection, the focus or the scroll position. | Store the row key before the reset and restore it after. Never restore over a newer choice of the user. |
 
 ## Selection, focus and keyboard

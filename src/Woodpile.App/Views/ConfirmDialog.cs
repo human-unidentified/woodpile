@@ -19,7 +19,8 @@ public sealed class ConfirmDialog : DialogBase
         IReadOnlyList<string>? items = null,
         ConfirmOption? option = null,
         string? blockedReason = null,
-        Func<bool, Task<string?>>? readBlockedReason = null)
+        Func<bool, Task<string?>>? readBlockedReason = null,
+        string? notice = null)
         : base(title, DialogSizing.WidthOnly(420))
     {
         var mark = new TextBlock
@@ -60,6 +61,13 @@ public sealed class ConfirmDialog : DialogBase
         header.Children.Add(textStack);
 
         var body = new StackPanel { Spacing = UiTokens.Space(12) };
+        if (notice is not null)
+        {
+            var warning = CreateWarning(new TextBlock { Text = notice, TextWrapping = TextWrapping.Wrap, Classes = { "text" } });
+            warning.IsVisible = true;
+            body.Children.Add(warning);
+        }
+
         body.Children.Add(header);
         if (items is { Count: > 0 })
         {
