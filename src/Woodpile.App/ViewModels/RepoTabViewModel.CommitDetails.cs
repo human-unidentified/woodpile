@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 
@@ -447,6 +448,7 @@ public partial class RepoTabViewModel
                 : await Session.ReadCommitDiffAsync(sha!, paths, token);
             token.ThrowIfCancellationRequested();
             var lines = new List<DiffLine>();
+            var sources = new List<SyntaxFileSource?>();
             var totalLines = 0;
             var notShown = 0;
             for (var i = 0; i < files.Count; i++)
@@ -466,6 +468,7 @@ public partial class RepoTabViewModel
                     || (!string.IsNullOrEmpty(file.OldPath)
                         && (string.Equals(candidate.NewPath, file.OldPath, StringComparison.Ordinal)
                             || string.Equals(candidate.OldPath, file.OldPath, StringComparison.Ordinal))));
+                sources.Add(SyntaxFileSource.FromBlobs(diffFile));
                 var fileLines = new List<DiffLine>();
                 if (diffFile is null)
                 {
@@ -506,7 +509,7 @@ public partial class RepoTabViewModel
                 lines.Add(new DiffLine(DiffLineKind.Message, null, null, $"\u2026 {notShown} more files not shown"));
             }
 
-            DiffLines = lines;
+            DiffLines = _syntax.Attach(SyntaxRepository, lines, sources);
         }
         catch (OperationCanceledException)
         {
@@ -575,7 +578,7 @@ public partial class RepoTabViewModel
                 lines.AddRange(hunk.Lines);
             }
 
-            ShowDiff(file.DisplayPath, lines);
+            ShowDiff(file.DisplayPath, _syntax.Attach(SyntaxRepository, lines, [SyntaxFileSource.FromBlobs(diffFile)]));
         }
         catch (OperationCanceledException)
         {

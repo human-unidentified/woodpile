@@ -8,7 +8,9 @@ public sealed record DiffFile(
     bool IsDeletedFile,
     bool IsRenamed,
     IReadOnlyList<DiffHunk> Hunks,
-    bool HasDecodingErrors = false)
+    bool HasDecodingErrors = false,
+    string? OldBlobId = null,
+    string? NewBlobId = null)
 {
     public bool HasSameContent(DiffFile other) =>
         OldPath == other.OldPath

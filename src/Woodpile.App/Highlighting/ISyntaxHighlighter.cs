@@ -8,6 +8,9 @@ public interface ISyntaxHighlighter
 {
     bool CanHighlight(string path);
 
+    /// <summary>The language of the file name, or null. The same value means the same grammar.</summary>
+    string? LanguageOf(string path);
+
     /// <param name="path">A file name or a path. Only it decides the language.</param>
     /// <param name="lines">All lines of the old or the new file, numbered as git numbers them.</param>
     /// <returns><see cref="HighlightedFile.Plain"/> for an unknown language, a too long file or a failure.</returns>

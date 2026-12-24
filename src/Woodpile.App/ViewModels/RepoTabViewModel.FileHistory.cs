@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
@@ -193,7 +194,7 @@ public partial class RepoTabViewModel
 
                 FileHistoryDiffHeader = header;
                 FileHistoryDiffLines = lines.Count > 0
-                    ? lines
+                    ? _syntax.Attach(SyntaxRepository, lines, [SyntaxFileSource.FromBlobs(files.Count == 1 ? files[0] : null)])
                     : [new DiffLine(DiffLineKind.Context, null, null, "No changes for this file.")];
             });
         }

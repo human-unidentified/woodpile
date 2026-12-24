@@ -425,6 +425,9 @@ public sealed class DiffParser
         private bool _isDeletedFile;
         private bool _isRenamed;
         private bool _hasDecodingErrors;
+        private bool _isNotFile;
+        private string? _oldBlobId;
+        private string? _newBlobId;
 
         public FileBuilder(string diffLine)
         {
@@ -453,10 +456,20 @@ public sealed class DiffParser
             if (line.StartsWith("new file mode ", StringComparison.Ordinal))
             {
                 _isNewFile = true;
+                ReadMode(line);
             }
             else if (line.StartsWith("deleted file mode ", StringComparison.Ordinal))
             {
                 _isDeletedFile = true;
+                ReadMode(line);
+            }
+            else if (line.StartsWith("new mode ", StringComparison.Ordinal))
+            {
+                ReadMode(line);
+            }
+            else if (line.StartsWith("index ", StringComparison.Ordinal))
+            {
+                ReadIndex(line["index ".Length..]);
             }
             else if (line.StartsWith("rename from ", StringComparison.Ordinal))
             {
@@ -500,6 +513,32 @@ public sealed class DiffParser
                 _isBinary = true;
             }
         }
+
+        // "index <old>..<new> <mode>". The mode is missing when it changed.
+        private void ReadIndex(string value)
+        {
+            var space = value.IndexOf(' ');
+            if (space >= 0)
+            {
+                ReadMode(value);
+                value = value[..space];
+            }
+
+            var dots = value.IndexOf("..", StringComparison.Ordinal);
+            if (dots >= 0)
+            {
+                _oldBlobId = BlobId(value[..dots]);
+                _newBlobId = BlobId(value[(dots + 2)..]);
+            }
+        }
+
+        // A symbolic link and a submodule have no text of their own.
+        private void ReadMode(string line) =>
+            _isNotFile |= line.EndsWith(" 120000", StringComparison.Ordinal)
+                || line.EndsWith(" 160000", StringComparison.Ordinal);
+
+        // All zeros means that this side has no file.
+        private static string? BlobId(string id) => id.AsSpan().ContainsAnyExcept('0') ? id : null;
 
         public void StartHunk(string header)
         {
@@ -561,7 +600,9 @@ public sealed class DiffParser
             _isDeletedFile,
             _isRenamed,
             _hunks.ToArray(),
-            _hasDecodingErrors);
+            _hasDecodingErrors,
+            _isNotFile ? null : _oldBlobId,
+            _isNotFile ? null : _newBlobId);
 
         private static void ParseHunkStarts(string header, out int oldLine, out int newLine)
         {

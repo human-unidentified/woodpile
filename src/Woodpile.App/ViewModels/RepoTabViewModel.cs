@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
@@ -66,6 +67,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private readonly Dictionary<string, string> _branchWorktrees = new(StringComparer.Ordinal);
     private readonly IPlatformShell _platformShell;
     private readonly IUiDispatcher _ui;
+    private readonly SyntaxService _syntax;
     private readonly FileLog? _fileLog;
     private readonly string _cacheDirectory;
     private readonly AutoFetchCoordinator _autoFetchCoordinator;
@@ -96,9 +98,11 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         string cacheDirectory,
         PathIndexBuildCoordinator pathIndexCoordinator,
         AutoFetchCoordinator autoFetchCoordinator,
-        SemaphoreSlim worktreeStatusSlots)
+        SemaphoreSlim worktreeStatusSlots,
+        SyntaxService syntax)
     {
         Session = session;
+        _syntax = syntax;
         _platformShell = platformShell;
         _ui = ui;
         _fileLog = fileLog;
@@ -354,6 +358,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     public string WorktreeName { get; } = string.Empty;
 
     public string RepoPath => Session.RepoPath;
+
+    private SyntaxRepository SyntaxRepository => new(RepoPath, Session.Runner);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAllBranches))]

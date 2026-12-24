@@ -41,7 +41,9 @@ public sealed class TextMateHighlighter : ISyntaxHighlighter
     /// <summary>How often the grammars were dropped, for tests.</summary>
     internal int GrammarResets { get; private set; }
 
-    public bool CanHighlight(string path) => _library.Value?.Languages.ScopeFor(path) is not null;
+    public bool CanHighlight(string path) => LanguageOf(path) is not null;
+
+    public string? LanguageOf(string path) => _library.Value?.Languages.ScopeFor(path);
 
     public HighlightedFile Highlight(string path, IReadOnlyList<string> lines, CancellationToken cancellationToken)
     {
