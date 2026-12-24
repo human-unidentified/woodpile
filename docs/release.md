@@ -5,7 +5,7 @@ Releases are cut by hand: push a tag, the `Build and Release` workflow does the 
 ## Steps
 
 1. Create a branch `release/X.Y.Z` from a fresh `main`.
-2. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` and add a new empty `## [Unreleased]` above it.
+2. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` and add a new empty `## [Unreleased]` above it. Under the new title, write a short text for users, 10 to 15 lines, before the first `###`. Name only what a user notices, with no internal details. The release page shows this text and a link to the full list.
 3. In `src/Woodpile.App/Woodpile.App.csproj` and in the `Determine version` step of `release.yml`, set the next development version (`X.Y+1.0-dev`).
 4. Open a pull request. Wait until all checks are green, then merge it with Rebase and merge.
 5. Tag the merge commit on `main`: `git switch main && git pull --ff-only && git tag vX.Y.Z && git push origin vX.Y.Z`.
