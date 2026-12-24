@@ -14,7 +14,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     private const string MissingIgnoreRevsMarker = "could not open object name list";
     private static readonly TimeSpan SlowBlameDelay = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan BatchInterval = TimeSpan.FromMilliseconds(50);
-    private static readonly GitOptions ConfigOptions = new() { BackgroundRead = true, ThrowOnError = false };
+    private static readonly GitOptions ConfigOptions = new() { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 };
 
     private readonly RepoSession _session;
     private readonly BlameOps _operations;

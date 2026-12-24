@@ -1,4 +1,6 @@
 using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
+using Woodpile.Platform.Logging;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Ops;
@@ -32,6 +34,30 @@ public sealed class RepositoryHealthOpsGitTests
         Assert.True(present.UntrackedCacheEnabled);
         Assert.True(present.HasCommitGraph);
         Assert.False(present.HasChangedPathFilters);
+    }
+
+    [Fact]
+    public async Task ReadAsync_WithKeysThatAreNotSet_LogsNoError()
+    {
+        using var repo = new TempRepo();
+        var log = new ErrorLog();
+
+        await new RepositoryHealthOps(new GitRunner(repo.Runner.ExecutablePath, log)).ReadAsync(repo.RepoPath);
+
+        Assert.Empty(log.Errors);
+    }
+
+    private sealed class ErrorLog : ICommandLog
+    {
+        public List<string> Errors { get; } = [];
+
+        public void Log(CommandLogEntry entry)
+        {
+            if (entry.ExitCode != 0 && !entry.IsNormalExit)
+            {
+                Errors.Add(string.Join(' ', entry.Arguments));
+            }
+        }
     }
 
     [Fact]
