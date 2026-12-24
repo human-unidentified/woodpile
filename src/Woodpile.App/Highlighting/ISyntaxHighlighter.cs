@@ -1,0 +1,15 @@
+namespace Woodpile.App.Highlighting;
+
+/// <summary>
+/// Finds the syntax of one side of a file. It gives scopes, not colors.
+/// Call it on a background thread: the first call loads the grammars.
+/// </summary>
+public interface ISyntaxHighlighter
+{
+    bool CanHighlight(string path);
+
+    /// <param name="path">A file name or a path. Only it decides the language.</param>
+    /// <param name="lines">All lines of the old or the new file, numbered as git numbers them.</param>
+    /// <returns><see cref="HighlightedFile.Plain"/> for an unknown language, a too long file or a failure.</returns>
+    HighlightedFile Highlight(string path, IReadOnlyList<string> lines, CancellationToken cancellationToken);
+}
