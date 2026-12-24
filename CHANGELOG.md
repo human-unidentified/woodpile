@@ -5,6 +5,7 @@
 ### Added
 - The diff shows syntax colors for files up to 10 MB. They arrive a moment after the diff, so the diff opens as fast as before.
 - The stash diff, `Compare with …`, the worktree diff against base and the blame `Show change` window show syntax colors. A diff of several files there now names each file.
+- `THIRD-PARTY-NOTICES.txt` with the licenses of the included libraries, grammars and themes is next to the app.
 
 ### Changed
 - Rows are no longer highlighted under the pointer by default. You can turn the highlight on in `Settings > Appearance`. A choice that you saved before stays.
