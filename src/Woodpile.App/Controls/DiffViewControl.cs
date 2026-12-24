@@ -165,6 +165,9 @@ public sealed class DiffViewControl : Decorator
     /// <summary>The word marks of the drawn rows, from the start of each text, for tests.</summary>
     internal IReadOnlyList<Rect> DrawnWordMarks => _canvas.DrawnWordMarks.ToList();
 
+    /// <summary>The width of one line number column, for tests.</summary>
+    internal double NumberColumnWidth => _canvas.NumberColumnWidth;
+
     /// <summary>The colors of those texts, for tests.</summary>
     internal IReadOnlyCollection<SyntaxColor> DrawnSyntaxColors => _canvas.DrawnSyntaxColors;
 
@@ -216,6 +219,9 @@ public sealed class DiffViewControl : Decorator
     private sealed class DiffCanvas : Control
     {
         private const int MaxCachedLineSets = 256;
+        private const double NumberPadding = 6.0;
+        private const double MarkerPadding = 4.0;
+        private const double TextGap = 8.0;
 
         private readonly Dictionary<int, CachedLineTexts> _textCache = new();
         private readonly Dictionary<int, CachedSideBySideTexts> _sideCache = new();
@@ -242,6 +248,7 @@ public sealed class DiffViewControl : Decorator
         private DiffWordMarks _wordMarks = new([], []);
         private IBrush _addedWordBackground = Brushes.Transparent;
         private IBrush _removedWordBackground = Brushes.Transparent;
+        private int _numberDigits;
         private IReadOnlyList<HunkItem> _hunks = [];
         private bool _showHunkButtons;
         private string? _hunkActionsBlockedReason;
@@ -269,6 +276,7 @@ public sealed class DiffViewControl : Decorator
         private double _gutterWidth = 48.0;
         private double _markerWidth = 8.0;
         private double _textLeft = 104.0;
+        private double _sideTextLeft = 64.0;
 
         public DiffCanvas()
         {
@@ -311,6 +319,8 @@ public sealed class DiffViewControl : Decorator
 
         public IEnumerable<Rect> DrawnWordMarks => _textCache.Values.SelectMany(texts => texts.Marks ?? [])
             .Concat(_sideCache.Values.SelectMany(texts => (texts.LeftMarks ?? []).Concat(texts.RightMarks ?? [])));
+
+        public double NumberColumnWidth => _gutterWidth;
 
         public IReadOnlyCollection<SyntaxColor> DrawnSyntaxColors => _syntaxStyles.Values.Select(style => style.Drawn).ToArray();
 
@@ -398,6 +408,8 @@ public sealed class DiffViewControl : Decorator
                 CloseBlockedToolTip();
                 _rows = SideBySideBuilder.Build(value);
                 _wordMarks = new DiffWordMarks(value, _rows);
+                _numberDigits = NumberDigits(value);
+                UpdateColumns();
                 FindFileHeaders();
                 SetSyntax((value as SyntaxDiffLines)?.Syntax);
                 _selection.Clear();
@@ -471,7 +483,6 @@ public sealed class DiffViewControl : Decorator
                 _typeface,
                 _fontSize,
                 Brushes.Black).Height;
-            _gutterWidth = Math.Max(30.0, Math.Round(size * (40.0 / 12.0)));
             _markerWidth = Math.Ceiling(new FormattedText(
                 "+",
                 CultureInfo.InvariantCulture,
@@ -479,11 +490,32 @@ public sealed class DiffViewControl : Decorator
                 _boldTypeface,
                 _fontSize,
                 Brushes.Black).Width);
-            _textLeft = (_gutterWidth * 2) + _markerWidth + 8.0;
             _charWidth = null;
+            UpdateColumns();
             ClearTextCaches();
             InvalidateMeasure();
             InvalidateVisual();
+        }
+
+        // The number columns fit the largest number of the whole diff, so they do not move on scroll.
+        private void UpdateColumns()
+        {
+            var numbers = _numberDigits == 0 ? 0 : Math.Ceiling(_numberDigits * CharWidth) + (NumberPadding * 2);
+            _gutterWidth = Math.Max(MonoTextMetrics.GutterWidth(_fontSize), numbers);
+            var markerArea = MarkerPadding + _markerWidth + TextGap;
+            _textLeft = (_gutterWidth * 2) + markerArea;
+            _sideTextLeft = _gutterWidth + markerArea;
+        }
+
+        private static int NumberDigits(IReadOnlyList<DiffLine> lines)
+        {
+            var largest = 0;
+            foreach (var line in lines)
+            {
+                largest = Math.Max(largest, Math.Max(line.OldNo ?? 0, line.NewNo ?? 0));
+            }
+
+            return largest == 0 ? 0 : largest.ToString(CultureInfo.InvariantCulture).Length;
         }
 
         public void Attach(ScrollViewer scrollViewer)
@@ -694,17 +726,17 @@ public sealed class DiffViewControl : Decorator
 
                 if (texts.OldLine is not null)
                 {
-                    context.DrawText(texts.OldLine, new Point(_gutterWidth - 6 - texts.OldLine.Width, textY));
+                    context.DrawText(texts.OldLine, new Point(_gutterWidth - NumberPadding - texts.OldLine.Width, textY));
                 }
 
                 if (texts.NewLine is not null)
                 {
-                    context.DrawText(texts.NewLine, new Point((_gutterWidth * 2) - 6 - texts.NewLine.Width, textY));
+                    context.DrawText(texts.NewLine, new Point((_gutterWidth * 2) - NumberPadding - texts.NewLine.Width, textY));
                 }
 
                 if (texts.Marker is not null)
                 {
-                    context.DrawText(texts.Marker, new Point((_gutterWidth * 2) + 4, textY));
+                    context.DrawText(texts.Marker, new Point((_gutterWidth * 2) + MarkerPadding, textY));
                 }
 
                 var textWidth = Math.Max(0, headerTextRight - _textLeft);
@@ -1169,8 +1201,7 @@ public sealed class DiffViewControl : Decorator
                 return _textLeft;
             }
 
-            var left = _gutterWidth + _markerWidth + 8.0;
-            return side == 1 && !IsFullWidthRow(row) ? Math.Floor(Bounds.Width / 2.0) + left : left;
+            return side == 1 && !IsFullWidthRow(row) ? Math.Floor(Bounds.Width / 2.0) + _sideTextLeft : _sideTextLeft;
         }
 
         private string? TextAt(int row, int side, bool forCopy = false)
@@ -1329,8 +1360,8 @@ public sealed class DiffViewControl : Decorator
             var width = Bounds.Width;
             var columnWidth = Math.Floor(width / 2.0);
             var rightWidth = Math.Max(0, width - columnWidth);
-            var leftTextLeft = _gutterWidth + _markerWidth + 8.0;
-            var rightTextLeft = columnWidth + _gutterWidth + _markerWidth + 8.0;
+            var leftTextLeft = _sideTextLeft;
+            var rightTextLeft = columnWidth + _sideTextLeft;
             ShowSyntax(_rowHeaders, first, last);
 
             for (var i = first; i <= last; i++)
@@ -1440,17 +1471,17 @@ public sealed class DiffViewControl : Decorator
 
                 if (texts.LeftNumber is not null)
                 {
-                    context.DrawText(texts.LeftNumber, new Point(_gutterWidth - 6 - texts.LeftNumber.Width, textY));
+                    context.DrawText(texts.LeftNumber, new Point(_gutterWidth - NumberPadding - texts.LeftNumber.Width, textY));
                 }
 
                 if (texts.LeftMarker is not null)
                 {
-                    context.DrawText(texts.LeftMarker, new Point(_gutterWidth + 4, textY));
+                    context.DrawText(texts.LeftMarker, new Point(_gutterWidth + MarkerPadding, textY));
                 }
 
                 if (texts.RightMarker is not null)
                 {
-                    context.DrawText(texts.RightMarker, new Point(columnWidth + _gutterWidth + 4, textY));
+                    context.DrawText(texts.RightMarker, new Point(columnWidth + _gutterWidth + MarkerPadding, textY));
                 }
 
                 if (texts.LeftBody is not null)
@@ -1465,7 +1496,7 @@ public sealed class DiffViewControl : Decorator
 
                 if (texts.RightNumber is not null)
                 {
-                    context.DrawText(texts.RightNumber, new Point(columnWidth + _gutterWidth - 6 - texts.RightNumber.Width, textY));
+                    context.DrawText(texts.RightNumber, new Point(columnWidth + _gutterWidth - NumberPadding - texts.RightNumber.Width, textY));
                 }
 
                 if (texts.RightBody is not null)
