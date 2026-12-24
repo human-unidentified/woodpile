@@ -46,7 +46,7 @@ public partial class RepoTabViewModel
     private void UpdateHistory(bool needsLoad)
     {
         _historyUpdate = needsLoad ? LoadHistoryAsync() : UpdateHistoryLabelsAsync();
-        App.FireAndForget(_historyUpdate, needsLoad ? "Load history" : "Update history labels");
+        _ui.Observe(_historyUpdate, needsLoad ? "Load history" : "Update history labels");
     }
 
     private HistoryTips? ReadCurrentTips() =>
@@ -221,7 +221,7 @@ public partial class RepoTabViewModel
         if (!_healthChecked)
         {
             _healthChecked = true;
-            App.FireAndForget(CheckRepositoryHealthAsync(statusWatch.ElapsedMilliseconds), "Repository health check");
+            _ui.Observe(CheckRepositoryHealthAsync(statusWatch.ElapsedMilliseconds), "Repository health check");
         }
 
         bool IsOutdated() =>
@@ -352,7 +352,7 @@ public partial class RepoTabViewModel
         var opened = ExpandCurrentBranchFolders();
         if (!_bulkInfoRefresh && (opened || (changed && _sidebarBuildPending)))
         {
-            App.FireAndForget(RebuildSidebarAsync(), "Filter sidebar");
+            _ui.Observe(RebuildSidebarAsync(), "Filter sidebar");
         }
     }
 

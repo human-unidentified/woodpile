@@ -53,7 +53,7 @@ public partial class RepoTabViewModel
         }
 
         _selectedCommitFiles = files;
-        App.FireAndForget(LoadCommitFilesDiffAsync(files), "Load file diff");
+        _ui.Observe(LoadCommitFilesDiffAsync(files), "Load file diff");
     }
 
     public void SelectCommitRows(IReadOnlyList<ITreeRow> rows)

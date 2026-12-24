@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Running;
 using Woodpile.Git.Search;
@@ -40,7 +39,7 @@ public partial class RepoTabViewModel
         var cancellation = new CancellationTokenSource();
         _searchCancellation = cancellation;
         var token = cancellation.Token;
-        App.FireAndForget(
+        _ui.Observe(
             Task.Run(async () =>
             {
                 try
@@ -52,17 +51,17 @@ public partial class RepoTabViewModel
                     return;
                 }
 
-                await Dispatcher.UIThread.InvokeAsync(
-                    () => App.FireAndForget(RunSearchAsync(query, generation, token), "Search"));
+                await _ui.InvokeAsync(
+                    () => _ui.Observe(RunSearchAsync(query, generation, token), "Search"));
             }),
             "Search delay");
     }
 
     private void ClearSearch()
     {
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!_ui.CheckAccess())
         {
-            Dispatcher.UIThread.Post(ClearSearch);
+            _ui.Post(ClearSearch);
             return;
         }
 
@@ -169,7 +168,7 @@ public partial class RepoTabViewModel
                 return;
             }
 
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (token.IsCancellationRequested || generation != _searchGeneration || !ReferenceEquals(_activeSearchSource, resultSource))
                 {
@@ -196,7 +195,7 @@ public partial class RepoTabViewModel
         {
             if (generation == _searchGeneration)
             {
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                await _ui.InvokeAsync(() =>
                 {
                     if (generation == _searchGeneration)
                     {
@@ -216,7 +215,7 @@ public partial class RepoTabViewModel
     {
         try
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (generation == _searchGeneration)
                 {
@@ -262,7 +261,7 @@ public partial class RepoTabViewModel
         }
 
         async Task ShowAsync(IReadOnlyList<int> positions, bool stopped) =>
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (token.IsCancellationRequested || generation != _searchGeneration || !ReferenceEquals(_activeSearchSource, resultSource))
                 {
@@ -302,7 +301,7 @@ public partial class RepoTabViewModel
         {
             while (!token.IsCancellationRequested)
             {
-                await Dispatcher.UIThread.InvokeAsync(() => _pathIndexBuildRequested = false);
+                await _ui.InvokeAsync(() => _pathIndexBuildRequested = false);
                 if (token.IsCancellationRequested)
                 {
                     return;
@@ -314,7 +313,7 @@ public partial class RepoTabViewModel
                     return;
                 }
 
-                var repeat = await Dispatcher.UIThread.InvokeAsync(() => _pathIndexBuildRequested);
+                var repeat = await _ui.InvokeAsync(() => _pathIndexBuildRequested);
                 if (!repeat)
                 {
                     return;
@@ -323,7 +322,7 @@ public partial class RepoTabViewModel
         }
         finally
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 _pathIndexTask = null;
                 if (!_pathIndexDisposed && !token.IsCancellationRequested && _pathIndexBuildRequested)
@@ -339,7 +338,7 @@ public partial class RepoTabViewModel
         var cachePath = PathIndexCache.GetCachePath(AppPaths.ForCurrentProcess().CacheDirectory, Session.CommonDir);
         try
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (!token.IsCancellationRequested)
                 {
@@ -349,7 +348,7 @@ public partial class RepoTabViewModel
 
             var index = _pathIndexCoordinator.GetOrLoad(Session.CommonDir, cachePath, token);
             _pathIndex = index;
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 _pathIndexReady.TrySetResult(index);
                 if (!token.IsCancellationRequested
@@ -373,7 +372,7 @@ public partial class RepoTabViewModel
                 (processed, total) =>
                 {
                     var percent = total > 0 ? Math.Min(100, (int)(processed * 100L / total)) : 100;
-                    Dispatcher.UIThread.Post(() =>
+                    _ui.Post(() =>
                     {
                         if (!token.IsCancellationRequested)
                         {
@@ -388,7 +387,7 @@ public partial class RepoTabViewModel
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 _pathIndexReady.TrySetResult(_pathIndex);
                 SearchStatusChanged?.Invoke(null);
@@ -396,7 +395,7 @@ public partial class RepoTabViewModel
         }
         finally
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (token.IsCancellationRequested)
                 {
@@ -425,7 +424,7 @@ public partial class RepoTabViewModel
             var index = _pathIndex ?? await _pathIndexReady.Task.WaitAsync(token).ConfigureAwait(false);
             if (index is null)
             {
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                await _ui.InvokeAsync(() =>
                 {
                     if (generation == _searchGeneration && ReferenceEquals(_activeSearchSource, resultSource))
                     {
@@ -447,7 +446,7 @@ public partial class RepoTabViewModel
             }
 
             var complete = index.IsComplete;
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (token.IsCancellationRequested || generation != _searchGeneration || !ReferenceEquals(_activeSearchSource, resultSource))
                 {
@@ -471,9 +470,9 @@ public partial class RepoTabViewModel
 
     public async Task SearchFilesViaGitAsync()
     {
-        if (!Dispatcher.UIThread.CheckAccess())
+        if (!_ui.CheckAccess())
         {
-            await Dispatcher.UIThread.InvokeAsync(SearchFilesViaGitAsync);
+            await _ui.InvokeAsync(SearchFilesViaGitAsync);
             return;
         }
 
@@ -521,7 +520,7 @@ public partial class RepoTabViewModel
         }
         finally
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            await _ui.InvokeAsync(() =>
             {
                 if (generation == _searchGeneration)
                 {

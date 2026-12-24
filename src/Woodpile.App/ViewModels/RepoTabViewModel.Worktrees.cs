@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
@@ -422,7 +421,7 @@ public partial class RepoTabViewModel
 
     private void OnWorktreeActivity(string path)
     {
-        Dispatcher.UIThread.Post(() =>
+        _ui.Post(() =>
         {
             if (!_worktreeMonitors.TryGetValue(path, out var monitor))
             {
@@ -468,7 +467,7 @@ public partial class RepoTabViewModel
         var cancellation = new CancellationTokenSource();
         var delayToken = cancellation.Token;
         monitor.SetDelayCancellation(cancellation);
-        App.FireAndForget(
+        _ui.Observe(
             Task.Run(async () =>
             {
                 if (wait > TimeSpan.Zero)
@@ -479,7 +478,7 @@ public partial class RepoTabViewModel
                 await _worktreeStatusSlots.WaitAsync(delayToken).ConfigureAwait(false);
                 try
                 {
-                    await Dispatcher.UIThread.InvokeAsync(async () =>
+                    await _ui.InvokeAsync(async () =>
                     {
                         if (!delayToken.IsCancellationRequested && monitor.StatusPace.Start(_refreshMode))
                         {
