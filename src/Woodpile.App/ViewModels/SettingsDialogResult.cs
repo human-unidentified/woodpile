@@ -35,4 +35,6 @@ public sealed record SettingsDialogResult(
     public bool BranchesAsTree { get; init; } = true;
 
     public bool FilesAsTree { get; init; } = true;
+
+    public bool HighlightRows { get; init; } = true;
 }

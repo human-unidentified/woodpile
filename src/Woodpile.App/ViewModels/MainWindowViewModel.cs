@@ -299,6 +299,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public string FilesAsTreeToggleTip => FileTreeToggle.Tooltip(FilesAsTree);
 
+    public bool HighlightRows { get; private set; } = true;
+
     [ObservableProperty]
     private bool _isInBackground;
 
@@ -639,6 +641,7 @@ public partial class MainWindowViewModel : ViewModelBase
             DiffMode = ParseDiffMode(settings.Ui.DiffViewMode);
             BranchesAsTree = settings.Ui.BranchesAsTree;
             FilesAsTree = settings.Ui.FilesAsTree;
+            HighlightRows = settings.Ui.HighlightRows;
             SidebarWidth = settings.Sidebar.Width > 0
                 ? Math.Max(LayoutLimits.SidebarMinWidth, settings.Sidebar.Width)
                 : 260;
@@ -906,6 +909,7 @@ public partial class MainWindowViewModel : ViewModelBase
             MergeTool = MergeTool,
             BranchesAsTree = BranchesAsTree,
             FilesAsTree = FilesAsTree,
+            HighlightRows = HighlightRows,
         };
     }
 
@@ -937,6 +941,7 @@ public partial class MainWindowViewModel : ViewModelBase
         ShowCommitGuide = result.ShowCommitGuide;
         BranchesAsTree = result.BranchesAsTree;
         FilesAsTree = result.FilesAsTree;
+        HighlightRows = result.HighlightRows;
         CommitGuideColumn = Settings.CommitSettings.NormalizeGuideColumn(result.CommitGuideColumn);
         DiffTool = result.DiffTool;
         MergeTool = result.MergeTool;
@@ -1733,6 +1738,7 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.BrowserTreeWidth = BrowserWindow.TreeWidth;
             settings.Ui.BranchesAsTree = BranchesAsTree;
             settings.Ui.FilesAsTree = FilesAsTree;
+            settings.Ui.HighlightRows = HighlightRows;
             settings.Fetch ??= new();
             settings.Fetch.FromAllRemotes = FetchFromAllRemotes;
             settings.Fetch.Prune = FetchPrune;

@@ -187,6 +187,9 @@
         <Setter Property="Background" Value="{DynamicResource WpHoverBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
+    <Style Selector="Button.flat.section:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpRowHoverBrush}" />
+    </Style>
     <Style Selector="Button.flat:pressed /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WpPressedBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
@@ -281,7 +284,7 @@
         <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
     </Style>
     <Style Selector="Button.it:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource WpHoverBrush}" />
+        <Setter Property="Background" Value="{DynamicResource WpRowHoverBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="Button.it:pressed /template/ ContentPresenter#PART_ContentPresenter">
@@ -616,8 +619,21 @@
         <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
     </Style>
     <Style Selector="ListBox.flat ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource WpHoverBrush}" />
+        <Setter Property="Background" Value="{DynamicResource WpRowHoverBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Window.dialog ListBox.flat ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpHoverBrush}" />
+    </Style>
+    <Style Selector="ListBox.fileHistory ListBoxItem:pointerover:not(:selected):not(:pressed) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpFileHistoryHoverBrush}" />
+    </Style>
+    <Style Selector="ListBox.fileHistory ListBoxItem:selected:pointerover:not(:pressed) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}" />
+    </Style>
+    <!-- Fluent makes the text of a row darker under the pointer. Only the background may show the highlight. -->
+    <Style Selector="Button.it:pointerover:not(.selected):not(:pressed) /template/ ContentPresenter#PART_ContentPresenter, Window:not(.dialog) ListBox.flat ListBoxItem:pointerover:not(:selected):not(:pressed) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
     </Style>
     <Style Selector="ListBox.flat ListBoxItem:selected">
         <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
@@ -919,7 +935,7 @@
         <Setter Property="MinHeight" Value="28" />
     </Style>
     <Style Selector="ListBox.plain ListBoxItem:pointerover Border.treeRow.folder">
-        <Setter Property="Background" Value="{DynamicResource WpHoverBrush}" />
+        <Setter Property="Background" Value="{DynamicResource WpRowHoverBrush}" />
     </Style>
     <Style Selector="ListBox.plain ListBoxItem:selected Border.treeRow.folder">
         <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
