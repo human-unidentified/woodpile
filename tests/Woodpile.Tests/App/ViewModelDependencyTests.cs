@@ -8,7 +8,6 @@ public sealed class ViewModelDependencyTests
     // This list only gets shorter. Do not add a new file.
     private static readonly string[] FilesThatUseAvalonia =
     [
-        "BlameViewModel.cs",
         "FontSafety.cs",
         "FontSelection.cs",
         "HistoryColumnWidths.cs",
