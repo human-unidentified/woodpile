@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Woodpile.App.ViewModels;
+using Woodpile.Platform.Storage;
 
 namespace Woodpile.App.Views;
 
@@ -172,7 +173,7 @@ public sealed partial class MainWindow
             _sidebarOverlayOpen = false;
             var sidebarWidth = Math.Max(
                 LayoutLimits.SidebarMinWidth,
-                (DataContext as MainWindowViewModel)?.SidebarWidth ?? 260);
+                (DataContext as MainWindowViewModel)?.SidebarWidth ?? Settings.SidebarSettings.DefaultWidth);
             columns[0].MinWidth = LayoutLimits.SidebarMinWidth;
             columns[0].Width = new GridLength(sidebarWidth);
             SidebarBorder.IsVisible = true;
@@ -212,7 +213,7 @@ public sealed partial class MainWindow
         {
             var sidebarWidth = Math.Max(
                 LayoutLimits.SidebarMinWidth,
-                (DataContext as MainWindowViewModel)?.SidebarWidth ?? 260);
+                (DataContext as MainWindowViewModel)?.SidebarWidth ?? Settings.SidebarSettings.DefaultWidth);
             SidebarBorder.IsVisible = true;
             SidebarBorder.Width = sidebarWidth;
             SidebarBorder.HorizontalAlignment = HorizontalAlignment.Left;

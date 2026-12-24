@@ -2,7 +2,6 @@
 # Format: path | rule | exact trimmed source line (or * for every line of the file) | reason
 # Remove a line when the code no longer needs it. The test fails on a stale line.
 src/Woodpile.App/App.axaml.cs | color | private static Color ToColor(Rgb rgb, byte alpha) => Color.FromArgb(alpha, rgb.R, rgb.G, rgb.B); | converts a computed accent, not a literal color
-src/Woodpile.App/ViewModels/FontSafety.cs | font-family | public const string DefaultDiffFontFamily = "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono"; | default value of the diff font and its fallback chain
 src/Woodpile.App/ViewModels/MainWindowViewModel.cs | raw-exception | StatusMessage = exception.Message; | GitNotFoundException text is written by the app
 src/Woodpile.App/Controls/BlameViewControl.cs | spacing | BorderThickness = new Thickness(1), | hit-test button drawn by the control
 src/Woodpile.App/Controls/BlameViewControl.cs | shape | CornerRadius = new CornerRadius(4), | hit-test button drawn by the control

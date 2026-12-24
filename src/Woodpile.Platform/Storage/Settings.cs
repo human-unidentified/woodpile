@@ -47,11 +47,15 @@ public sealed class Settings
 
         public string GitPath { get; set; } = string.Empty;
 
-        public string EditorCommand { get; set; } = "code";
+        public const string DefaultEditorCommand = "code";
+
+        public string EditorCommand { get; set; } = DefaultEditorCommand;
 
         public string TerminalCommand { get; set; } = string.Empty;
 
-        public int AutoFetchMinutes { get; set; } = 10;
+        public const int DefaultAutoFetchMinutes = 10;
+
+        public int AutoFetchMinutes { get; set; } = DefaultAutoFetchMinutes;
     }
 
     public sealed class RepositorySettings
@@ -145,19 +149,33 @@ public sealed class Settings
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 
-        public string Mode { get; set; } = "Bottom";
+        public const string DefaultMode = "Bottom";
 
-        public double HistoryHeight { get; set; } = 220;
+        public string Mode { get; set; } = DefaultMode;
 
-        public double FilesWidth { get; set; } = 320;
+        public const double DefaultHistoryHeight = 220;
 
-        public double RightDetailsWidth { get; set; } = 380;
+        public double HistoryHeight { get; set; } = DefaultHistoryHeight;
 
-        public double RightFilesHeight { get; set; } = 170;
+        public const double DefaultFilesWidth = 320;
 
-        public double OffFilesWidth { get; set; } = 320;
+        public double FilesWidth { get; set; } = DefaultFilesWidth;
 
-        public double ChangesListWidth { get; set; } = 380;
+        public const double DefaultRightDetailsWidth = 380;
+
+        public double RightDetailsWidth { get; set; } = DefaultRightDetailsWidth;
+
+        public const double DefaultRightFilesHeight = 170;
+
+        public double RightFilesHeight { get; set; } = DefaultRightFilesHeight;
+
+        public const double DefaultOffFilesWidth = 320;
+
+        public double OffFilesWidth { get; set; } = DefaultOffFilesWidth;
+
+        public const double DefaultChangesListWidth = 380;
+
+        public double ChangesListWidth { get; set; } = DefaultChangesListWidth;
 
         public HistoryColumnSettings HistoryColumns { get; set; } = new();
 
@@ -166,13 +184,21 @@ public sealed class Settings
             [JsonExtensionData]
             public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 
-            public double Graph { get; set; } = 120;
+            public const double DefaultGraph = 120;
 
-            public double Author { get; set; } = 180;
+            public double Graph { get; set; } = DefaultGraph;
 
-            public double Date { get; set; } = 140;
+            public const double DefaultAuthor = 180;
 
-            public double Commit { get; set; } = 80;
+            public double Author { get; set; } = DefaultAuthor;
+
+            public const double DefaultDate = 140;
+
+            public double Date { get; set; } = DefaultDate;
+
+            public const double DefaultCommit = 80;
+
+            public double Commit { get; set; } = DefaultCommit;
         }
     }
 
@@ -181,9 +207,13 @@ public sealed class Settings
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 
-        public string Mode { get; set; } = "Pinned";
+        public const string DefaultMode = "Pinned";
 
-        public double Width { get; set; } = 260;
+        public string Mode { get; set; } = DefaultMode;
+
+        public const double DefaultWidth = 260;
+
+        public double Width { get; set; } = DefaultWidth;
 
         public double ScrollOffset { get; set; }
 
@@ -194,11 +224,17 @@ public sealed class Settings
             [JsonExtensionData]
             public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 
-            public bool WorkingCopy { get; set; } = true;
+            public const bool DefaultWorkingCopy = true;
 
-            public bool Branches { get; set; } = true;
+            public bool WorkingCopy { get; set; } = DefaultWorkingCopy;
 
-            public bool Worktrees { get; set; } = true;
+            public const bool DefaultBranches = true;
+
+            public bool Branches { get; set; } = DefaultBranches;
+
+            public const bool DefaultWorktrees = true;
+
+            public bool Worktrees { get; set; } = DefaultWorktrees;
 
             public bool Remotes { get; set; }
 
@@ -215,31 +251,49 @@ public sealed class Settings
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 
-        public string Theme { get; set; } = "System";
+        public const string DefaultTheme = "System";
 
-        public string Accent { get; set; } = "System";
+        public string Theme { get; set; } = DefaultTheme;
+
+        public const string DefaultAccent = "System";
+
+        public string Accent { get; set; } = DefaultAccent;
 
         public string UiFontFamily { get; set; } = string.Empty;
 
-        public double UiFontSize { get; set; } = 12;
+        public const double DefaultUiFontSize = 12;
 
-        public string UiFontWeight { get; set; } = "Normal";
+        public double UiFontSize { get; set; } = DefaultUiFontSize;
 
-        public string DiffFontFamily { get; set; } = "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono";
+        public const string DefaultFontWeight = "Normal";
 
-        public double DiffFontSize { get; set; } = 13;
+        public string UiFontWeight { get; set; } = DefaultFontWeight;
 
-        public string DiffFontWeight { get; set; } = "Normal";
+        public const string DefaultDiffFontFamily = "Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono";
 
-        public string DiffViewMode { get; set; } = "Inline";
+        public string DiffFontFamily { get; set; } = DefaultDiffFontFamily;
+
+        public const double DefaultDiffFontSize = 13;
+
+        public double DiffFontSize { get; set; } = DefaultDiffFontSize;
+
+        public string DiffFontWeight { get; set; } = DefaultFontWeight;
+
+        public const string DefaultDiffViewMode = "Inline";
+
+        public string DiffViewMode { get; set; } = DefaultDiffViewMode;
 
         public bool ShowFullOutput { get; set; }
 
         public double BrowserTreeWidth { get; set; }
 
-        public bool BranchesAsTree { get; set; } = true;
+        public const bool DefaultBranchesAsTree = true;
 
-        public bool FilesAsTree { get; set; } = true;
+        public bool BranchesAsTree { get; set; } = DefaultBranchesAsTree;
+
+        public const bool DefaultFilesAsTree = true;
+
+        public bool FilesAsTree { get; set; } = DefaultFilesAsTree;
 
         public bool HighlightRows { get; set; }
     }
@@ -249,11 +303,17 @@ public sealed class Settings
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 
-        public bool FromAllRemotes { get; set; } = true;
+        public const bool DefaultFromAllRemotes = true;
 
-        public bool Prune { get; set; } = true;
+        public bool FromAllRemotes { get; set; } = DefaultFromAllRemotes;
 
-        public bool AllTags { get; set; } = true;
+        public const bool DefaultPrune = true;
+
+        public bool Prune { get; set; } = DefaultPrune;
+
+        public const bool DefaultAllTags = true;
+
+        public bool AllTags { get; set; } = DefaultAllTags;
 
         public bool OverwriteTags { get; set; }
     }
@@ -263,9 +323,13 @@ public sealed class Settings
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 
-        public string Remote { get; set; } = "origin";
+        public const string DefaultRemote = "origin";
 
-        public bool CommitMerged { get; set; } = true;
+        public string Remote { get; set; } = DefaultRemote;
+
+        public const bool DefaultCommitMerged = true;
+
+        public bool CommitMerged { get; set; } = DefaultCommitMerged;
 
         public bool IncludeMessages { get; set; }
 
@@ -279,9 +343,13 @@ public sealed class Settings
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 
-        public string Remote { get; set; } = "origin";
+        public const string DefaultRemote = "origin";
 
-        public bool Track { get; set; } = true;
+        public string Remote { get; set; } = DefaultRemote;
+
+        public const bool DefaultTrack = true;
+
+        public bool Track { get; set; } = DefaultTrack;
 
         public bool AllTags { get; set; }
 
@@ -297,7 +365,9 @@ public sealed class Settings
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 
-        public bool ShowColumnGuide { get; set; } = true;
+        public const bool DefaultShowColumnGuide = true;
+
+        public bool ShowColumnGuide { get; set; } = DefaultShowColumnGuide;
 
         public int GuideColumn { get; set; } = DefaultGuideColumn;
 
@@ -330,11 +400,17 @@ public sealed class Settings
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? ExtensionData { get; set; }
 
-        public int ActiveThresholdMinutes { get; set; } = 10;
+        public const int DefaultActiveThresholdMinutes = 10;
 
-        public string PathTemplate { get; set; } = ".worktrees/{branch}";
+        public int ActiveThresholdMinutes { get; set; } = DefaultActiveThresholdMinutes;
 
-        public bool InitSubmodules { get; set; } = true;
+        public const string DefaultPathTemplate = ".worktrees/{branch}";
+
+        public string PathTemplate { get; set; } = DefaultPathTemplate;
+
+        public const bool DefaultInitSubmodules = true;
+
+        public bool InitSubmodules { get; set; } = DefaultInitSubmodules;
 
         public bool OpenInVsCode { get; set; }
     }

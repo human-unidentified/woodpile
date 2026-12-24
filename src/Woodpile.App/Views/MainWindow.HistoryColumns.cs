@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Woodpile.App.Controls;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
+using Woodpile.Platform.Storage;
 
 namespace Woodpile.App.Views;
 
@@ -88,15 +89,15 @@ public sealed partial class MainWindow
         columns[3].MinWidth = 0;
         columns[3].Width = new GridLength(LayoutLimits.SplitterSize);
         columns[4].MinWidth = HistoryAuthorMinWidth;
-        columns[4].Width = new GridLength(viewModel?.HistoryAuthorColumnWidth ?? 180);
+        columns[4].Width = new GridLength(viewModel?.HistoryAuthorColumnWidth ?? Settings.LayoutSettings.HistoryColumnSettings.DefaultAuthor);
         columns[5].MinWidth = 0;
         columns[5].Width = new GridLength(LayoutLimits.SplitterSize);
         columns[6].MinWidth = HistoryDateMinWidth;
-        columns[6].Width = new GridLength(viewModel?.HistoryDateColumnWidth ?? 140);
+        columns[6].Width = new GridLength(viewModel?.HistoryDateColumnWidth ?? Settings.LayoutSettings.HistoryColumnSettings.DefaultDate);
         columns[7].MinWidth = 0;
         columns[7].Width = new GridLength(LayoutLimits.SplitterSize);
         columns[8].MinWidth = HistoryCommitMinWidth;
-        columns[8].Width = new GridLength(viewModel?.HistoryCommitColumnWidth ?? 80);
+        columns[8].Width = new GridLength(viewModel?.HistoryCommitColumnWidth ?? Settings.LayoutSettings.HistoryColumnSettings.DefaultCommit);
     }
 
     private void OnHistoryGraphSplitterDragDelta(object? sender, VectorEventArgs e)

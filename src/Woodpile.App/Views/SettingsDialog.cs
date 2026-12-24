@@ -129,12 +129,12 @@ public sealed class SettingsDialog : DialogBase
         _editorBox = new TextBox
         {
             Text = initial.EditorCommand,
-            PlaceholderText = "code",
+            PlaceholderText = Settings.GeneralSettings.DefaultEditorCommand,
             Classes = { "mono" },
         };
         _terminalBox = new TextBox { Text = initial.TerminalCommand, PlaceholderText = "Auto" };
 
-        _theme = NormalizeOption(initial.Theme, ThemeLabels, "System");
+        _theme = NormalizeOption(initial.Theme, ThemeLabels, Settings.UiSettings.DefaultTheme);
         _currentAccent = NormalizeAccentValue(initial.Accent);
         _accentBox = WithWidth(new TextBox
         {
@@ -204,7 +204,7 @@ public sealed class SettingsDialog : DialogBase
         var uiFontButtons = ButtonPair(changeUiFontButton, resetUiFontButton);
         var diffFontButtons = ButtonPair(changeDiffFontButton, resetDiffFontButton);
 
-        _layoutMode = NormalizeOption(initial.LayoutMode, LayoutLabels, "Bottom");
+        _layoutMode = NormalizeOption(initial.LayoutMode, LayoutLabels, Settings.LayoutSettings.DefaultMode);
         _sidebarMode = NormalizeSidebarValue(initial.SidebarMode);
         _pullBehavior = NormalizePullValue(initial.RepositoryPullBehavior);
 
@@ -230,7 +230,7 @@ public sealed class SettingsDialog : DialogBase
         _worktreeTemplateBox = new TextBox
         {
             Text = initial.WorktreePathTemplate,
-            PlaceholderText = ".worktrees/{branch}",
+            PlaceholderText = Settings.WorktreeSettings.DefaultPathTemplate,
             Classes = { "mono" },
         };
         _worktreeThresholdMinutes = initial.WorktreeActiveThresholdMinutes;
@@ -1143,7 +1143,7 @@ public sealed class SettingsDialog : DialogBase
             return "AutoHide";
         }
 
-        return "Pinned";
+        return Settings.SidebarSettings.DefaultMode;
     }
 
     private static string SidebarLabel(string value) => value == "AutoHide" ? "Auto-hide" : value;
@@ -1160,7 +1160,7 @@ public sealed class SettingsDialog : DialogBase
             return "rebase";
         }
 
-        return "ff-only";
+        return Settings.RepositorySettings.DefaultPullBehavior;
     }
 
     private static string PullLabel(string value) => value switch
@@ -1174,7 +1174,7 @@ public sealed class SettingsDialog : DialogBase
     {
         "Merge" => "merge",
         "Rebase" => "rebase",
-        _ => "ff-only",
+        _ => Settings.RepositorySettings.DefaultPullBehavior,
     };
 
     private static string NormalizeAccentValue(string? accent)
@@ -1425,7 +1425,7 @@ public sealed class SettingsDialog : DialogBase
             _baseBranchBox.Text?.Trim() ?? string.Empty,
             _pullBehavior,
             _ignoreDirtySubmodulesBox.IsChecked == true,
-            _worktreeTemplateBox.Text?.Trim() ?? ".worktrees/{branch}",
+            _worktreeTemplateBox.Text?.Trim() ?? Settings.WorktreeSettings.DefaultPathTemplate,
             _worktreeThresholdMinutes,
             _worktreeInitSubmodulesBox.IsChecked == true,
             _worktreeOpenVsCodeBox.IsChecked == true)
@@ -1435,7 +1435,7 @@ public sealed class SettingsDialog : DialogBase
             BranchesAsTree = _branchesAsTreeBox.IsChecked == true,
             FilesAsTree = _filesAsTreeBox.IsChecked == true,
             HighlightRows = _highlightRowsBox.IsChecked == true,
-            CommitGuideColumn = (int)(_commitGuideNumber.Value ?? 72),
+            CommitGuideColumn = (int)(_commitGuideNumber.Value ?? Settings.CommitSettings.DefaultGuideColumn),
             DiffTool = _diffToolEditor.Choice,
             MergeTool = _mergeToolEditor.Choice,
         };

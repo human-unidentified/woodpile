@@ -10,6 +10,7 @@ using Avalonia.Styling;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Platform.Storage;
 
 namespace Woodpile.App.Controls;
 
@@ -25,7 +26,7 @@ public sealed class DiffViewControl : Decorator
         AvaloniaProperty.Register<DiffViewControl, Typeface?>(nameof(DiffTypeface));
 
     public static readonly StyledProperty<double> DiffFontSizeProperty =
-        AvaloniaProperty.Register<DiffViewControl, double>(nameof(DiffFontSize), 13.0);
+        AvaloniaProperty.Register<DiffViewControl, double>(nameof(DiffFontSize), Settings.UiSettings.DefaultDiffFontSize);
 
     public static readonly StyledProperty<IReadOnlyList<HunkItem>?> HunksProperty =
         AvaloniaProperty.Register<DiffViewControl, IReadOnlyList<HunkItem>?>(nameof(Hunks));
@@ -378,7 +379,7 @@ public sealed class DiffViewControl : Decorator
 
         public void SetFont(Typeface? typeface, double fontSize)
         {
-            var size = Math.Clamp(fontSize is > 0 and < 100 ? fontSize : 13.0, 6.0, 48.0);
+            var size = Math.Clamp(fontSize is > 0 and < 100 ? fontSize : Settings.UiSettings.DefaultDiffFontSize, 6.0, 48.0);
             _typeface = FontSafety.EnsureTypeface(typeface, FontSafety.DefaultDiffFamily);
             _boldTypeface = FontSafety.EnsureTypeface(
                 new Typeface(_typeface.FontFamily, FontStyle.Normal, FontWeight.SemiBold),

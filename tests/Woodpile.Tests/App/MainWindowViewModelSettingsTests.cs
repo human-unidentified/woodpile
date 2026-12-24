@@ -68,6 +68,22 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         Assert.False(viewModel.CreateSettingsDialogResult(null).HighlightRows);
     }
 
+    [Fact]
+    public void NewViewModel_StartsWithTheDefaultsOfTheSettings()
+    {
+        var defaultsPath = Path.Combine(_folder, "defaults.json");
+        new SettingsStore(defaultsPath).Save(new Settings());
+        var path = Path.Combine(_folder, "settings.json");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"));
+
+        viewModel.PersistPreferences();
+
+        var differences = new List<string>();
+        Compare(string.Empty, JsonNode.Parse(File.ReadAllText(defaultsPath)), JsonNode.Parse(File.ReadAllText(path)), differences);
+        Assert.True(differences.Count == 0, "A new view model differs from the defaults: " + string.Join(", ", differences));
+    }
+
     // The view model saves into the object that it loaded, so a value that SaveSettings skips would stay in it.
     // The new object keeps only what the view model does not write here.
     private static void ForgetLoadedValues(MainWindowViewModel viewModel)

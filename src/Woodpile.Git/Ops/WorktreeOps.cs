@@ -5,6 +5,7 @@ using Woodpile.Git.Model;
 using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Processes;
+using Woodpile.Platform.Storage;
 
 namespace Woodpile.Git.Ops;
 
@@ -28,7 +29,7 @@ public sealed class WorktreeOps
     public static string BuildWorktreePath(string mainPath, string branchName, string? template = null)
     {
         var folder = branchName.Trim().Replace('/', '-').Replace('\\', '-');
-        var pattern = string.IsNullOrWhiteSpace(template) ? ".worktrees/{branch}" : template.Trim();
+        var pattern = string.IsNullOrWhiteSpace(template) ? Settings.WorktreeSettings.DefaultPathTemplate : template.Trim();
         var relative = pattern
             .Replace("{repo}", Path.GetFileName(Path.TrimEndingDirectorySeparator(mainPath)))
             .Replace("{branch}", folder)
