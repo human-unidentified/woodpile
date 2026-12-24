@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Woodpile.App.ViewModels"
         xmlns:controls="using:Woodpile.App.Controls"
+        xmlns:views="using:Woodpile.App.Views"
         xmlns:conv="using:Woodpile.App.Converters"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -73,23 +74,9 @@
                               Background="Transparent"
                               Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}"
                               ToolTip.Tip="{Binding ToolTipText}">
-                            <Button Classes="flat chevron"
-                                    Focusable="False"
-                                    Click="OnChevronClick"
-                                    IsVisible="{Binding IsFolder}"
-                                    ToolTip.Tip="{Binding ToggleText}"
-                                    AutomationProperties.Name="{Binding ToggleName}">
-                                <Panel>
-                                    <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
-                                                         Size="12"
-                                                         Foreground="{DynamicResource WpMutedBrush}"
-                                                         IsVisible="{Binding ShowCollapsedChevron}" />
-                                    <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
-                                                         Size="12"
-                                                         Foreground="{DynamicResource WpMutedBrush}"
-                                                         IsVisible="{Binding ShowExpandedChevron}" />
-                                </Panel>
-                            </Button>
+                            <views:TreeChevron IconSize="12"
+                                               Click="OnChevronClick"
+                                               IsVisible="{Binding IsFolder}" />
                             <controls:StrokeIcon Grid.Column="1"
                                                  Data="{StaticResource IconFolder}"
                                                  Size="14"

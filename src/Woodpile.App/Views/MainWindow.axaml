@@ -180,22 +180,7 @@
             <Grid Classes="fileTreeRow"
                   ColumnDefinitions="16,Auto,20,*,Auto"
                   Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}">
-                <Button Classes="flat chevron"
-                        Focusable="False"
-                        Click="OnFolderChevronClick"
-                        ToolTip.Tip="{Binding ToggleText}"
-                        AutomationProperties.Name="{Binding ToggleName}">
-                    <Panel>
-                        <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
-                                             Size="10"
-                                             Foreground="{DynamicResource WpMutedBrush}"
-                                             IsVisible="{Binding IsExpanded}" />
-                        <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
-                                             Size="10"
-                                             Foreground="{DynamicResource WpMutedBrush}"
-                                             IsVisible="{Binding !IsExpanded}" />
-                    </Panel>
-                </Button>
+                <views:TreeChevron Click="OnFolderChevronClick" />
                 <CheckBox Grid.Column="1"
                           Classes="row"
                           IsChecked="{Binding IsStaged, Mode=OneWay}"
@@ -1027,22 +1012,7 @@
                                                 ContextRequested="OnSidebarFolderContextRequested">
                                             <Grid ColumnDefinitions="16,*,Auto"
                                                   Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}">
-                                                <Button Classes="flat chevron"
-                                                        Focusable="False"
-                                                        Click="OnSidebarChevronClick"
-                                                        ToolTip.Tip="{Binding ToggleText}"
-                                                        AutomationProperties.Name="{Binding ToggleName}">
-                                                    <Panel>
-                                                        <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
-                                                                             Size="10"
-                                                                             Foreground="{DynamicResource WpMutedBrush}"
-                                                                             IsVisible="{Binding IsExpanded}" />
-                                                        <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
-                                                                             Size="10"
-                                                                             Foreground="{DynamicResource WpMutedBrush}"
-                                                                             IsVisible="{Binding !IsExpanded}" />
-                                                    </Panel>
-                                                </Button>
+                                                <views:TreeChevron Click="OnSidebarChevronClick" />
                                                 <TextBlock Grid.Column="1"
                                                            Classes="group"
                                                            Text="{Binding Label}"

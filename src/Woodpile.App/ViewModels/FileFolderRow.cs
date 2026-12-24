@@ -4,7 +4,7 @@ namespace Woodpile.App.ViewModels;
 
 // A class, not a record: a new item in the list would clear the selection and the focus of the row.
 public sealed class FileFolderRow(string folderKey, string label, int depth, int fileCount, bool isExpanded, bool? isStaged = null)
-    : INotifyPropertyChanged, ITreeRow
+    : IExpandableRow
 {
     private bool _isExpanded = isExpanded;
 
@@ -23,6 +23,8 @@ public sealed class FileFolderRow(string folderKey, string label, int depth, int
     public string Label { get; } = label;
 
     public int Depth { get; } = depth;
+
+    public bool IsFolder => true;
 
     public int FileCount { get; } = fileCount;
 
