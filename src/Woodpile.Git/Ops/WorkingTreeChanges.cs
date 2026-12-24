@@ -11,12 +11,13 @@ internal sealed class WorkingTreeChanges : IDisposable
     // Git needs about 0.1 s for this many paths. A larger burst counts as a change without a check.
     private const int MaxPending = 20_000;
 
-    private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(1);
+    public static readonly TimeSpan DefaultCheckLimit = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan ReuseTime = TimeSpan.FromSeconds(5);
 
     private readonly string _root;
     private readonly GitRunner? _runner;
     private readonly Action _schedule;
+    private readonly TimeSpan _checkLimit;
     private readonly object _gate = new();
     private readonly CancellationTokenSource _cancellation = new();
     private readonly Timer _reuseTimer;
@@ -27,8 +28,9 @@ internal sealed class WorkingTreeChanges : IDisposable
     private bool _disposed;
 
     /// <param name="schedule">Asks the watcher to call <see cref="TakeVisibleAsync"/> soon.</param>
-    public WorkingTreeChanges(string root, GitRunner? runner, Action schedule)
+    public WorkingTreeChanges(string root, GitRunner? runner, Action schedule, TimeSpan checkLimit)
     {
+        _checkLimit = checkLimit;
         _root = root;
         _runner = runner;
         _schedule = schedule;
@@ -109,7 +111,7 @@ internal sealed class WorkingTreeChanges : IDisposable
 
         using (limit)
         {
-            limit.CancelAfter(CheckLimit);
+            limit.CancelAfter(_checkLimit);
             try
             {
                 return await AnyVisibleAsync(_runner, string.Empty, paths, known, limit.Token).ConfigureAwait(false);

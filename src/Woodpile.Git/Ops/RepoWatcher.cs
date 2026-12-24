@@ -21,13 +21,18 @@ public sealed class RepoWatcher : IDisposable
 
     /// <summary>With a runner, a change of an ignored path raises no event.</summary>
     public RepoWatcher(string repoPath, string gitDir, string? commonDir = null, GitRunner? runner = null)
+        : this(repoPath, gitDir, commonDir, runner, WorkingTreeChanges.DefaultCheckLimit)
+    {
+    }
+
+    internal RepoWatcher(string repoPath, string gitDir, string? commonDir, GitRunner? runner, TimeSpan checkLimit)
     {
         _repoPath = Path.GetFullPath(repoPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         _gitDir = Path.GetFullPath(gitDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
         // Events can arrive as soon as a watcher is enabled, so the timer exists first.
         _timer = new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
-        _workingChanges = new WorkingTreeChanges(_repoPath, runner, () => Schedule(RepoChangeKind.None));
+        _workingChanges = new WorkingTreeChanges(_repoPath, runner, () => Schedule(RepoChangeKind.None), checkLimit);
         _workingWatcher = TryCreateWatcher(_repoPath);
         _gitWatcher = TryCreateWatcher(_gitDir);
         var resolvedCommonDir = _gitDir;

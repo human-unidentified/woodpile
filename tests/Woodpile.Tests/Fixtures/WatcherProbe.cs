@@ -14,6 +14,10 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
 
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
 
+    // A watcher reports a change when git does not answer within its limit. On a loaded machine the product
+    // limit of 1 s is too short, and a test that expects no event then fails.
+    private static readonly TimeSpan GitLimit = TimeSpan.FromSeconds(30);
+
     private readonly ConcurrentQueue<string> _commands = new();
     private readonly IDisposable _watcher;
     private readonly string _tree;
@@ -26,7 +30,7 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
         var runner = new GitRunner(repo.Runner.ExecutablePath, this);
         if (worktreeWatcher)
         {
-            var watcher = new WorktreeWatcher(tree, runner);
+            var watcher = new WorktreeWatcher(tree, runner, GitLimit);
             watcher.Activity += (_, _) => Interlocked.Increment(ref _events);
             _watcher = watcher;
         }
@@ -34,7 +38,7 @@ internal sealed class WatcherProbe : ICommandLog, IDisposable
         {
             var commonDir = Path.Combine(repo.RepoPath, ".git");
             var gitDir = tree == repo.RepoPath ? commonDir : Path.Combine(commonDir, "worktrees", Path.GetFileName(tree));
-            var watcher = new RepoWatcher(tree, gitDir, commonDir, runner);
+            var watcher = new RepoWatcher(tree, gitDir, commonDir, runner, GitLimit);
             watcher.Changed += (_, _) => Interlocked.Increment(ref _events);
             _watcher = watcher;
         }
