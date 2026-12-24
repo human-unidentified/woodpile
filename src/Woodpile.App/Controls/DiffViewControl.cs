@@ -162,6 +162,9 @@ public sealed class DiffViewControl : Decorator
     /// <summary>The number of drawn row texts with syntax colors, for tests.</summary>
     internal int ColoredTextCount => _canvas.ColoredTextCount;
 
+    /// <summary>The word marks of the drawn rows, from the start of each text, for tests.</summary>
+    internal IReadOnlyList<Rect> DrawnWordMarks => _canvas.DrawnWordMarks.ToList();
+
     /// <summary>The colors of those texts, for tests.</summary>
     internal IReadOnlyCollection<SyntaxColor> DrawnSyntaxColors => _canvas.DrawnSyntaxColors;
 
@@ -219,8 +222,9 @@ public sealed class DiffViewControl : Decorator
         private readonly List<HunkHitTarget> _hunkHitTargets = [];
         private readonly DiffSelection _selection = new();
         private readonly DiffTextSelection _textSelection = new();
-        private readonly Dictionary<SyntaxColor, (SyntaxColor Drawn, TextRunProperties Style)> _syntaxStyles = [];
+        private readonly Dictionary<(SyntaxColor Color, bool OnMark), (SyntaxColor Drawn, TextRunProperties Style)> _syntaxStyles = [];
         private IReadOnlyList<Rgb> _syntaxBackgrounds = [];
+        private IReadOnlyList<Rgb> _wordBackgrounds = [];
         private bool _onScreen;
         private readonly List<int> _lineHeaders = [];
         private readonly List<int> _rowHeaders = [];
@@ -235,6 +239,9 @@ public sealed class DiffViewControl : Decorator
         private bool _dragging;
         private IReadOnlyList<DiffLine> _lines = [];
         private IReadOnlyList<SideBySideRow> _rows = [];
+        private DiffWordMarks _wordMarks = new([], []);
+        private IBrush _addedWordBackground = Brushes.Transparent;
+        private IBrush _removedWordBackground = Brushes.Transparent;
         private IReadOnlyList<HunkItem> _hunks = [];
         private bool _showHunkButtons;
         private string? _hunkActionsBlockedReason;
@@ -301,6 +308,9 @@ public sealed class DiffViewControl : Decorator
         public IReadOnlyList<int> SelectedLineIndexes => _selectedIndexes;
 
         public int ColoredTextCount { get; private set; }
+
+        public IEnumerable<Rect> DrawnWordMarks => _textCache.Values.SelectMany(texts => texts.Marks ?? [])
+            .Concat(_sideCache.Values.SelectMany(texts => (texts.LeftMarks ?? []).Concat(texts.RightMarks ?? [])));
 
         public IReadOnlyCollection<SyntaxColor> DrawnSyntaxColors => _syntaxStyles.Values.Select(style => style.Drawn).ToArray();
 
@@ -387,6 +397,7 @@ public sealed class DiffViewControl : Decorator
                 HasDrawnItsLines = false;
                 CloseBlockedToolTip();
                 _rows = SideBySideBuilder.Build(value);
+                _wordMarks = new DiffWordMarks(value, _rows);
                 FindFileHeaders();
                 SetSyntax((value as SyntaxDiffLines)?.Syntax);
                 _selection.Clear();
@@ -612,11 +623,6 @@ public sealed class DiffViewControl : Decorator
                     context.DrawRectangle(hunkBackground, null, new Rect(0, y, width, _rowHeight));
                 }
 
-                if (_selection.Contains(i))
-                {
-                    context.DrawRectangle(selectionBackground, null, new Rect(0, y, width, _rowHeight));
-                }
-
                 if (!_textCache.TryGetValue(i, out var texts))
                 {
                     if (_textCache.Count >= MaxCachedLineSets)
@@ -626,17 +632,34 @@ public sealed class DiffViewControl : Decorator
 
                     var bodyBrush = line.Kind is DiffLineKind.HunkHeader or DiffLineKind.Message ? muted : foreground;
                     var bold = line.Kind == DiffLineKind.FileHeader;
+                    var file = FileAt(_lineHeaders, i);
+                    var oldSide = line.Kind == DiffLineKind.Removed;
+                    var colored = CreateColored(line, file, oldSide, _wordMarks.ForLine(i), out var marks);
                     texts = new CachedLineTexts(
                         line.OldNo is { } oldNumber ? CreateText(oldNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
                         line.NewNo is { } newNumber ? CreateText(newNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
                         CreateText(line.Text, bodyBrush, bold),
                         CreateMarker(line.Kind),
-                        CreateColored(line, FileAt(_lineHeaders, i), oldSide: line.Kind == DiffLineKind.Removed));
+                        colored,
+                        marks);
                     _textCache.Add(i, texts);
                 }
 
                 var textY = y + ((_rowHeight - _textHeight) / 2);
                 var headerTextRight = width;
+
+                if (texts.Marks is not null)
+                {
+                    using (context.PushClip(new Rect(_textLeft, y, Math.Max(0, width - _textLeft), _rowHeight)))
+                    {
+                        DrawMarks(context, texts.Marks, line.Kind, _textLeft, y);
+                    }
+                }
+
+                if (_selection.Contains(i))
+                {
+                    context.DrawRectangle(selectionBackground, null, new Rect(0, y, width, _rowHeight));
+                }
 
                 if (line.Kind == DiffLineKind.Message)
                 {
@@ -1334,6 +1357,8 @@ public sealed class DiffViewControl : Decorator
                             null,
                             null,
                             null,
+                            null,
+                            null,
                             null);
                         _sideCache.Add(i, headerTexts);
                     }
@@ -1392,6 +1417,11 @@ public sealed class DiffViewControl : Decorator
                     }
 
                     var file = FileAt(_rowHeaders, i);
+                    var (leftParts, rightParts) = _wordMarks.ForRow(i);
+                    Rect[]? leftMarks = null;
+                    Rect[]? rightMarks = null;
+                    var leftColored = row.Left is { } oldLine ? CreateColored(oldLine, file, oldSide: true, leftParts, out leftMarks) : null;
+                    var rightColored = row.Right is { } newLine ? CreateColored(newLine, file, oldSide: false, rightParts, out rightMarks) : null;
                     texts = new CachedSideBySideTexts(
                         row.Left?.OldNo is { } oldNumber ? CreateText(oldNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
                         row.Left is { } leftLine ? CreateText(leftLine.Text, foreground) : null,
@@ -1399,8 +1429,10 @@ public sealed class DiffViewControl : Decorator
                         row.Right is { } rightLine ? CreateText(rightLine.Text, foreground) : null,
                         row.Left is { } markedLeft ? CreateMarker(markedLeft.Kind) : null,
                         row.Right is { } markedRight ? CreateMarker(markedRight.Kind) : null,
-                        row.Left is { } oldLine ? CreateColored(oldLine, file, oldSide: true) : null,
-                        row.Right is { } newLine ? CreateColored(newLine, file, oldSide: false) : null);
+                        leftColored,
+                        rightColored,
+                        leftMarks,
+                        rightMarks);
                     _sideCache.Add(i, texts);
                 }
 
@@ -1425,6 +1457,7 @@ public sealed class DiffViewControl : Decorator
                 {
                     using (context.PushClip(new Rect(leftTextLeft, y, Math.Max(0, columnWidth - leftTextLeft), _rowHeight)))
                     {
+                        DrawMarks(context, texts.LeftMarks, row.Left!.Kind, leftTextLeft, y);
                         DrawTextSelection(context, i, 0, leftTextLeft, y);
                         DrawBody(context, texts.LeftBody, texts.LeftColored, new Point(leftTextLeft, textY));
                     }
@@ -1439,6 +1472,7 @@ public sealed class DiffViewControl : Decorator
                 {
                     using (context.PushClip(new Rect(rightTextLeft, y, Math.Max(0, width - rightTextLeft), _rowHeight)))
                     {
+                        DrawMarks(context, texts.RightMarks, row.Right!.Kind, rightTextLeft, y);
                         DrawTextSelection(context, i, 1, rightTextLeft, y);
                         DrawBody(context, texts.RightBody, texts.RightColored, new Point(rightTextLeft, textY));
                     }
@@ -1448,6 +1482,20 @@ public sealed class DiffViewControl : Decorator
             if (columnWidth > 0 && columnWidth < width)
             {
                 context.DrawRectangle(borderBrush, null, new Rect(columnWidth, 0, 1, Bounds.Height));
+            }
+        }
+
+        private void DrawMarks(DrawingContext context, Rect[]? marks, DiffLineKind kind, double textLeft, double y)
+        {
+            if (marks is null)
+            {
+                return;
+            }
+
+            var brush = kind == DiffLineKind.Removed ? _removedWordBackground : _addedWordBackground;
+            foreach (var mark in marks)
+            {
+                context.DrawRectangle(brush, null, new Rect(textLeft + mark.X, y, mark.Width, _rowHeight));
             }
         }
 
@@ -1471,6 +1519,8 @@ public sealed class DiffViewControl : Decorator
             _muted = FindBrush("WpMutedBrush", Brushes.Gray);
             _addedBackground = FindBrush("WpAddBgBrush", Brushes.Transparent);
             _removedBackground = FindBrush("WpDelBgBrush", Brushes.Transparent);
+            _addedWordBackground = FindBrush("WpAddWordBgBrush", Brushes.Transparent);
+            _removedWordBackground = FindBrush("WpDelWordBgBrush", Brushes.Transparent);
             _hunkBackground = FindBrush("WpHunkBrush", Brushes.Transparent);
             _selectionBackground = FindBrush("WpSelectionBrush", Brushes.Transparent);
             _paneBackground = FindBrush("WpPaneBrush", Brushes.Transparent);
@@ -1478,11 +1528,12 @@ public sealed class DiffViewControl : Decorator
             _buttonBackground = FindBrush("WpCardBrush", Brushes.White);
             _addedMarker = FindBrush("WpOkBrush", Brushes.Green);
             _removedMarker = FindBrush("WpDangerBrush", Brushes.Red);
-            _syntaxBackgrounds = SyntaxContrast.BackgroundKeys.Select(key =>
+            _wordBackgrounds = SyntaxContrast.WordBackgroundKeys.Select(key =>
             {
                 var color = (FindBrush(key, Brushes.White) as ISolidColorBrush)?.Color ?? Colors.White;
                 return new Rgb(color.R, color.G, color.B);
             }).ToArray();
+            _syntaxBackgrounds = _wordBackgrounds.Take(SyntaxContrast.BackgroundKeys.Count).ToArray();
         }
 
         private void SetSyntax(DiffSyntax? syntax)
@@ -1584,10 +1635,68 @@ public sealed class DiffViewControl : Decorator
 
         // FormattedText shapes its runs again on each draw. A TextLayout keeps them, and a colored row
         // has many runs.
-        private TextLayout? CreateColored(DiffLine line, int file, bool oldSide)
+        // A row with marks has a layout too: the marks come from the positions of its glyphs.
+        private TextLayout? CreateColored(
+            DiffLine line,
+            int file,
+            bool oldSide,
+            IReadOnlyList<TextRange>? parts,
+            out Rect[]? marks)
         {
-            if (line.Kind is not (DiffLineKind.Context or DiffLineKind.Added or DiffLineKind.Removed)
-                || _syntax?.ColorsOf(file) is not { } colors
+            marks = null;
+            if (line.Kind is not (DiffLineKind.Context or DiffLineKind.Added or DiffLineKind.Removed))
+            {
+                return null;
+            }
+
+            var marked = parts is { Count: > 0 } ? DrawnRanges(line.Text, parts) : [];
+            var styles = SyntaxStyles(line, file, oldSide, marked);
+            if (styles is null && marked.Count == 0)
+            {
+                return null;
+            }
+
+            var layout = new TextLayout(DrawnText(line.Text), _typeface, _fontSize, _foreground, textStyleOverrides: styles);
+            if (styles is not null)
+            {
+                ColoredTextCount++;
+            }
+
+            if (marked.Count > 0)
+            {
+                marks = MarkGeometry.Of(layout.TextLines[0], marked);
+            }
+
+            return layout;
+        }
+
+        // The parts of the line as ranges of the drawn text.
+        private static List<TextRange> DrawnRanges(string text, IReadOnlyList<TextRange> parts)
+        {
+            var ranges = new List<TextRange>(parts.Count);
+            var source = 0;
+            var drawn = 0;
+            foreach (var part in parts)
+            {
+                var start = DiffTextSelection.DrawnLength(text, source, part.Start, drawn);
+                source = part.Start + part.Length;
+                drawn = DiffTextSelection.DrawnLength(text, part.Start, source, start);
+                if (drawn > start)
+                {
+                    ranges.Add(new TextRange(start, drawn - start));
+                }
+            }
+
+            return ranges;
+        }
+
+        private List<ValueSpan<TextRunProperties>>? SyntaxStyles(
+            DiffLine line,
+            int file,
+            bool oldSide,
+            IReadOnlyList<TextRange> marked)
+        {
+            if (_syntax?.ColorsOf(file) is not { } colors
                 || (oldSide ? colors.Old : colors.New) is not { } side
                 || (oldSide ? line.OldNo : line.NewNo) is not { } number)
             {
@@ -1610,29 +1719,28 @@ public sealed class DiffViewControl : Decorator
                 drawn = DiffTextSelection.DrawnLength(line.Text, span.Start, source, start);
                 if (drawn > start)
                 {
-                    (styles ??= []).Add(new ValueSpan<TextRunProperties>(start, drawn - start, SyntaxStyle(color)));
+                    foreach (var (piece, onMark) in DiffWordMarks.Split(new TextRange(start, drawn - start), marked))
+                    {
+                        var style = SyntaxStyle(color, onMark);
+                        (styles ??= []).Add(new ValueSpan<TextRunProperties>(piece.Start, piece.Length, style));
+                    }
                 }
             }
 
-            if (styles is null)
-            {
-                return null;
-            }
-
-            ColoredTextCount++;
-            return new TextLayout(DrawnText(line.Text), _typeface, _fontSize, _foreground, textStyleOverrides: styles);
+            return styles;
         }
 
-        private TextRunProperties SyntaxStyle(SyntaxColor color)
+        private TextRunProperties SyntaxStyle(SyntaxColor color, bool onMark)
         {
-            if (!_syntaxStyles.TryGetValue(color, out var cached))
+            if (!_syntaxStyles.TryGetValue((color, onMark), out var cached))
             {
-                var readable = SyntaxContrast.Readable(color, _cachedDarkTheme == true, _syntaxBackgrounds);
+                var backgrounds = onMark ? _wordBackgrounds : _syntaxBackgrounds;
+                var readable = SyntaxContrast.Readable(color, _cachedDarkTheme == true, backgrounds);
                 var brush = new ImmutableSolidColorBrush(Color.FromRgb(readable.R, readable.G, readable.B));
                 cached = (
                     new SyntaxColor(readable.R, readable.G, readable.B),
                     new GenericTextRunProperties(_typeface, _fontSize, foregroundBrush: brush));
-                _syntaxStyles.Add(color, cached);
+                _syntaxStyles.Add((color, onMark), cached);
             }
 
             return cached.Style;
@@ -1681,7 +1789,8 @@ public sealed class DiffViewControl : Decorator
             FormattedText? NewLine,
             FormattedText Body,
             FormattedText? Marker,
-            TextLayout? Colored);
+            TextLayout? Colored,
+            Rect[]? Marks);
 
         private readonly record struct CachedSideBySideTexts(
             FormattedText? LeftNumber,
@@ -1691,7 +1800,9 @@ public sealed class DiffViewControl : Decorator
             FormattedText? LeftMarker,
             FormattedText? RightMarker,
             TextLayout? LeftColored,
-            TextLayout? RightColored);
+            TextLayout? RightColored,
+            Rect[]? LeftMarks,
+            Rect[]? RightMarks);
 
         private readonly record struct HunkHitTarget(Rect Rect, HunkItem Hunk, bool IsDiscard);
     }

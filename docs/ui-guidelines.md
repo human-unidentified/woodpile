@@ -90,6 +90,7 @@ Do not add a line to hide a new violation. Fix the view.
 
 - Do not pass meaning by color alone. Add a letter, a sign, an icon or a word.
 - The diff marks lines with `+` and `-` in every mode.
+- Changed words inside a changed line have a stronger background (`WpAddWordBgBrush`, `WpDelWordBgBrush`). A line pair with little in common gets none.
 - Text has at least 4.5:1 contrast in both themes on the background, pane, card and selection. Accent fills and control borders have at least 3:1. Check all accent presets and the system accent. `AccentContrastTests` does this.
 - Text is at least 11 px. 10 px is only for digits in a badge.
 - A click target is at least 24 px high.

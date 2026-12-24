@@ -28,17 +28,20 @@ public sealed class SyntaxThemeOptionTests
     public void EveryColorOfAnOfferedTheme_IsReadableOnTheDiffRows(bool isDark, string name)
     {
         var palette = TokenPalette.Load(isDark ? "Dark" : "Light");
-        var backgrounds = palette.Get(SyntaxContrast.BackgroundKeys);
         var options = new RegistryOptions(ThemeName.LightPlus);
         var theme = Theme.CreateFromRawTheme(options.LoadTheme(Enum.Parse<ThemeName>(name)), options);
         var colors = theme.GetColorMap().Select(SyntaxColor.FromHex).OfType<SyntaxColor>().ToList();
 
         Assert.NotEmpty(colors);
-        foreach (var color in colors)
+        foreach (var keys in new[] { SyntaxContrast.BackgroundKeys, SyntaxContrast.WordBackgroundKeys })
         {
-            var readable = SyntaxContrast.Readable(color, isDark, backgrounds);
-            var contrast = AccentColors.MinContrast(readable, backgrounds);
-            Assert.True(contrast >= AccentColors.TextContrast, $"{name} {color} is drawn with {contrast:0.00}:1");
+            var backgrounds = palette.Get(keys);
+            foreach (var color in colors)
+            {
+                var readable = SyntaxContrast.Readable(color, isDark, backgrounds);
+                var contrast = AccentColors.MinContrast(readable, backgrounds);
+                Assert.True(contrast >= AccentColors.TextContrast, $"{name} {color} is drawn with {contrast:0.00}:1");
+            }
         }
     }
 

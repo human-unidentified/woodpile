@@ -8,6 +8,7 @@
 - `Settings > Appearance` has a syntax theme for the light look and one for the dark look. Pale colors are adjusted so that the text stays readable.
 - `Settings > Appearance` can turn syntax colors off, and sets the largest file that gets colors: from 1 to 50 MB, 10 MB by default.
 - `THIRD-PARTY-NOTICES.txt` with the licenses of the included libraries, grammars and themes is next to the app.
+- The diff marks the words that changed inside a changed line with a stronger background.
 
 ### Changed
 - Rows are no longer highlighted under the pointer by default. You can turn the highlight on in `Settings > Appearance`. A choice that you saved before stays.
