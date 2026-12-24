@@ -189,7 +189,7 @@ public sealed class SyntaxWindowTests(HeadlessApp app)
     // The command log of the app. Only the color loader runs these commands here.
     private static int ColorGitCalls() => Directory
         .EnumerateFiles(Path.Combine(HeadlessApp.ProfileFolder, "logs"))
-        .SelectMany(File.ReadLines)
+        .SelectMany(WindowDriver.ReadLogLines)
         .Count(line => line.Contains("cat-file", StringComparison.Ordinal));
 
     // The second line of the file has a change that is not committed.
