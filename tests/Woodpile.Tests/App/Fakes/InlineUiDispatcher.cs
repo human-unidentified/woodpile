@@ -57,6 +57,28 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
         return timer;
     }
 
+    /// <summary>Waits for the work that the view model started and did not await, also for work that this work starts.</summary>
+    public async Task WaitForObservedAsync()
+    {
+        var done = 0;
+        while (true)
+        {
+            Task[] pending;
+            lock (Observed)
+            {
+                pending = [.. Observed.Skip(done).Select(observed => observed.Task)];
+                done = Observed.Count;
+            }
+
+            if (pending.Length == 0)
+            {
+                return;
+            }
+
+            await Task.WhenAll(pending).WaitAsync(TimeSpan.FromSeconds(30));
+        }
+    }
+
     public void Observe(Task task, string context)
     {
         lock (Observed)
