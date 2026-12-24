@@ -43,6 +43,8 @@ public partial class RepoTabViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PartialStagingActionLabel))]
     [NotifyPropertyChangedFor(nameof(DiscardSelectedLinesLabel))]
+    [NotifyPropertyChangedFor(nameof(PartialStagingToolTip))]
+    [NotifyPropertyChangedFor(nameof(DiscardSelectedLinesToolTip))]
     [NotifyPropertyChangedFor(nameof(HasSelectedLines))]
     [NotifyPropertyChangedFor(nameof(CanApplySelectedLines))]
     [NotifyPropertyChangedFor(nameof(ShowDiscardSelectedLines))]
@@ -65,10 +67,17 @@ public partial class RepoTabViewModel
 
     public bool CanDiscardSelectedLines => ShowDiscardSelectedLines && PartialDiscardBlockedReason is null;
 
-    public string PartialStagingActionLabel =>
-        $"{(_workingChange?.IsStaged == true ? "Unstage" : "Stage")} selected lines ({SelectedWorkingDiffLinesCount})";
+    public string PartialStagingActionLabel => $"{PartialStagingVerb} lines ({SelectedWorkingDiffLinesCount})";
 
-    public string DiscardSelectedLinesLabel => $"Discard selected lines ({SelectedWorkingDiffLinesCount})";
+    public string PartialStagingToolTip =>
+        PartialActionsBlockedReason ?? $"{PartialStagingVerb} selected lines ({SelectedWorkingDiffLinesCount})";
+
+    private string PartialStagingVerb => _workingChange?.IsStaged == true ? "Unstage" : "Stage";
+
+    public string DiscardSelectedLinesLabel => $"Discard lines ({SelectedWorkingDiffLinesCount})";
+
+    public string DiscardSelectedLinesToolTip =>
+        PartialDiscardBlockedReason ?? $"Discard selected lines ({SelectedWorkingDiffLinesCount})";
 
     private Task LoadWorkingDiffAsync(FileChangeItem? change) =>
         LoadWorkingDiffSelectionAsync(change is null ? [] : [change]);
@@ -589,6 +598,8 @@ public partial class RepoTabViewModel
     private void NotifyWorkingDiffChange()
     {
         OnPropertyChanged(nameof(PartialStagingActionLabel));
+        OnPropertyChanged(nameof(PartialStagingToolTip));
+        OnPropertyChanged(nameof(DiscardSelectedLinesToolTip));
         OnPropertyChanged(nameof(PartialActionsBlockedReason));
         OnPropertyChanged(nameof(PartialDiscardBlockedReason));
         OnPropertyChanged(nameof(CanApplySelectedLines));

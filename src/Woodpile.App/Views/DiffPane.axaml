@@ -12,7 +12,8 @@
                        Classes="mono muted"
                        VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" />
-            <views:DiffToolbar Grid.Column="1" />
+            <views:DiffToolbar Grid.Column="1"
+                               Target="{Binding #DiffView}" />
             <Border Grid.Column="2"
                     Classes="seg"
                     VerticalAlignment="Center">

@@ -2091,14 +2091,14 @@
                                                         Click="OnApplySelectedLinesClick"
                                                         IsEnabled="{Binding ActiveTab.CanApplySelectedLines}"
                                                         IsVisible="{Binding ActiveTab.HasSelectedLines}"
-                                                        ToolTip.Tip="{Binding ActiveTab.PartialActionsBlockedReason}"
+                                                        ToolTip.Tip="{Binding ActiveTab.PartialStagingToolTip}"
                                                         ToolTip.ShowOnDisabled="True" />
                                                 <Button Classes="outline"
                                                         Content="{Binding ActiveTab.DiscardSelectedLinesLabel}"
                                                         Click="OnDiscardSelectedLinesClick"
                                                         IsEnabled="{Binding ActiveTab.CanDiscardSelectedLines}"
                                                         IsVisible="{Binding ActiveTab.ShowDiscardSelectedLines}"
-                                                        ToolTip.Tip="{Binding ActiveTab.PartialDiscardBlockedReason}"
+                                                        ToolTip.Tip="{Binding ActiveTab.DiscardSelectedLinesToolTip}"
                                                         ToolTip.ShowOnDisabled="True" />
                                                 <Button Classes="outline"
                                                         Content="{Binding ActiveTab.SelectedChangeActionLabel}"
@@ -2112,13 +2112,18 @@
                                                         ToolTip.Tip="{Binding ActiveTab.SelectedDiscardBlockedReason}"
                                                         ToolTip.ShowOnDisabled="True"
                                                         IsVisible="{Binding ActiveTab.CanShowWorkingDiffActions}" />
-                                                <Button Classes="outline"
+                                                <Button x:Name="ChangesSubmodulesButton"
+                                                        Classes="outline"
                                                         Content="Update submodules"
                                                         Click="OnUpdateSubmodulesClick"
                                                         IsVisible="{Binding ActiveTab.HasSubmoduleChanges}" />
                                             </WrapPanel>
                                             <views:DiffToolbar x:Name="ChangesDiffToolbar"
-                                                               Grid.Column="2" />
+                                                               Grid.Column="2"
+                                                               Target="{Binding #ChangesDiffView}" />
+                                            <Canvas>
+                                                <views:ChangesActionsRuler x:Name="ChangesDiffRuler" />
+                                            </Canvas>
                                         </Grid>
                                     </Border>
                                     <views:HiddenChangesNotice Grid.Row="1"

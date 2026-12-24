@@ -2,6 +2,8 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StreamGeometry x:Key="IconLogo">M2,11.5 A2.5,2.5 0 1 0 7,11.5 A2.5,2.5 0 1 0 2,11.5 Z M9,11.5 A2.5,2.5 0 1 0 14,11.5 A2.5,2.5 0 1 0 9,11.5 Z M5.5,5.5 A2.5,2.5 0 1 0 10.5,5.5 A2.5,2.5 0 1 0 5.5,5.5 Z M3.9,11.5 A0.6,0.6 0 1 0 5.1,11.5 A0.6,0.6 0 1 0 3.9,11.5 Z M10.9,11.5 A0.6,0.6 0 1 0 12.1,11.5 A0.6,0.6 0 1 0 10.9,11.5 Z M7.4,5.5 A0.6,0.6 0 1 0 8.6,5.5 A0.6,0.6 0 1 0 7.4,5.5 Z</StreamGeometry>
     <StreamGeometry x:Key="IconDiffOptions">M2 4 h7 M13 4 h1 M9,4 A2,2 0 1 0 13,4 A2,2 0 1 0 9,4 Z M2 12 h1 M7 12 h7 M3,12 A2,2 0 1 0 7,12 A2,2 0 1 0 3,12 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconChangeUp">M8 13.5 v-11 M3.5 7 L8 2.5 L12.5 7</StreamGeometry>
+    <StreamGeometry x:Key="IconChangeDown">M8 2.5 v11 M3.5 9 L8 13.5 L12.5 9</StreamGeometry>
     <StreamGeometry x:Key="IconFolder">M2 4.5 h4 l1.5 1.5 H14 v6.5 H2 z</StreamGeometry>
     <StreamGeometry x:Key="IconTreeView">M2 3 h6 M4 3 v10 h3 M4 8 h3 M9 8 h5 M9 13 h5</StreamGeometry>
     <StreamGeometry x:Key="IconFetch">M4.5 12.5 h7 a3 3 0 0 0 0.3 -6 a4 4 0 0 0 -7.6 1 A2.5 2.5 0 0 0 4.5 12.5 z</StreamGeometry>
