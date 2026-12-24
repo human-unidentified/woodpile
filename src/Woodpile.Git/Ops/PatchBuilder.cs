@@ -24,6 +24,11 @@ public static class PatchBuilder
             throw new InvalidOperationException(PartialChangeOps.HiddenChangesReason);
         }
 
+        if (file.IsTypeChange)
+        {
+            throw new InvalidOperationException(PartialChangeOps.TypeChangeReason);
+        }
+
         if (groups.Count == 0)
         {
             throw new ArgumentException("Select at least one hunk.", nameof(groups));

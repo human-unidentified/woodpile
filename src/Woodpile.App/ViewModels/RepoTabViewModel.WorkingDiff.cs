@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
 
 namespace Woodpile.App.ViewModels;
@@ -52,7 +53,8 @@ public partial class RepoTabViewModel
     private int _selectedWorkingDiffLinesCount;
 
     public string? PartialActionsBlockedReason =>
-        DisabledActionRules.PartialChangeBlockedReason(_workingDiffFile?.HasDecodingErrors == true, HidesPartOfShownDiff);
+        DisabledActionRules.PartialChangeBlockedReason(_workingDiffFile?.HasDecodingErrors == true, HidesPartOfShownDiff)
+        ?? DisabledActionRules.TypeChangeBlockedReason(_workingDiffFile?.IsTypeChange == true);
 
     /// <summary>Why "Discard hunk" and "Discard lines" are off. Staging a part of the file stays on.</summary>
     public string? PartialDiscardBlockedReason =>
@@ -288,7 +290,7 @@ public partial class RepoTabViewModel
 
             var (files, hidden) = await ReadWorkingFileAsync(change, token);
             token.ThrowIfCancellationRequested();
-            var diffFile = files.FirstOrDefault();
+            var diffFile = DiffChoice.ForPath(files, change.Path);
             if (diffFile is null)
             {
                 ShowChangesDiff($"{change.DisplayPath} (no diff)", []);
@@ -463,7 +465,7 @@ public partial class RepoTabViewModel
 
             var (files, hidden) = await ReadWorkingFileAsync(change, token);
             token.ThrowIfCancellationRequested();
-            var diffFile = files.FirstOrDefault();
+            var diffFile = DiffChoice.ForPath(files, change.Path);
             if (diffFile is null)
             {
                 lines.Add(new DiffLine(DiffLineKind.Context, null, null, "No diff"));
@@ -580,7 +582,7 @@ public partial class RepoTabViewModel
                 return;
             }
 
-            if (shown is not null && files.FirstOrDefault() is { } fresh && shown.HasSameContent(fresh))
+            if (shown is not null && DiffChoice.ForPath(files, change.Path) is { } fresh && shown.HasSameContent(fresh))
             {
                 return;
             }

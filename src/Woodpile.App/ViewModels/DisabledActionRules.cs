@@ -35,6 +35,9 @@ public static class DisabledActionRules
     public static string? LinkLinesBlockedReason(bool isSymbolicLink) =>
         isSymbolicLink ? Woodpile.Git.Ops.PartialChangeOps.LinkLinesReason : null;
 
+    public static string? TypeChangeBlockedReason(bool isTypeChange) =>
+        isTypeChange ? Woodpile.Git.Ops.PartialChangeOps.TypeChangeReason : null;
+
     public const int MaxFilesToOpen = 10;
 
     public static string? OpenFilesBlockedReason(int fileCount) =>

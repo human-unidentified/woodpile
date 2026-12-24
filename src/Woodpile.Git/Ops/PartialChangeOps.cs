@@ -17,6 +17,8 @@ public sealed class PartialChangeOps
 
     public const string LinkLinesReason = "This file is a symbolic link. Stage or discard the whole file.";
 
+    public const string TypeChangeReason = "The file type changed. Stage or discard the whole file.";
+
     private readonly GitRunner _runner;
 
     public PartialChangeOps(GitRunner runner)
@@ -82,8 +84,8 @@ public sealed class PartialChangeOps
     {
         var path = shown.NewPath.Length > 0 ? shown.NewPath : shown.OldPath;
         var files = await new DiffParser(_runner)
-            .ReadWorkingDiffAsync(repoPath, path, staged, shown.IsRenamed ? shown.OldPath : null, DiffWhitespace.Exact, cancellationToken)
+            .ReadWorkingDiffAsync(repoPath, path, staged, shown.OldPath, DiffWhitespace.Exact, cancellationToken)
             .ConfigureAwait(false);
-        return files.Count > 0 && files[0].HasSameContent(shown);
+        return DiffChoice.ForPath(files, path)?.HasSameContent(shown) == true;
     }
 }

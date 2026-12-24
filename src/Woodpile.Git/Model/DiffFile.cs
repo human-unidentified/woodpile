@@ -14,7 +14,8 @@ public sealed record DiffFile(
     bool IgnoresWhitespace = false,
     bool ChangesMode = false,
     string? OldMode = null,
-    string? NewMode = null)
+    string? NewMode = null,
+    bool IsTypeChange = false)
 {
     public bool IsSymbolicLink => OldMode == "120000" || NewMode == "120000";
 
@@ -27,6 +28,7 @@ public sealed record DiffFile(
         && IsRenamed == other.IsRenamed
         && OldMode == other.OldMode
         && NewMode == other.NewMode
+        && IsTypeChange == other.IsTypeChange
         && Hunks.Count == other.Hunks.Count
         && Hunks.Zip(other.Hunks).All(pair =>
             pair.First.Header == pair.Second.Header && pair.First.Lines.SequenceEqual(pair.Second.Lines));

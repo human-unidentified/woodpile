@@ -17,6 +17,7 @@
 - Rows are no longer highlighted under the pointer by default. You can turn the highlight on in `Settings > Appearance`. A choice that you saved before stays.
 
 ### Fixed
+- The diff in `Changes` is always the diff of the selected file, also for a staged copy and for a change between a file and a symbolic link. Before, `Stage hunk` or `Unstage hunk` could change another file or only remove the selected one.
 - To unstage a deleted executable file or symbolic link keeps its type. Before, it came back as a normal file.
 - To stage a new executable file that git only marked to add (`git add -N`) keeps the executable bit.
 - To unstage a new symbolic link works. Before, git refused with `wrong type`.
