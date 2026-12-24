@@ -456,7 +456,7 @@ public sealed partial class MainWindow
             AddChildAction(
                 pushToItem,
                 selectedRemote,
-                () => ShowPushDialogAsync(viewModel, tab, branch.Name, selectedRemote));
+                () => RunUiAsync(() => viewModel.Push.RunAsync(tab, branch.Name, selectedRemote), "Push"));
         }
 
         if (remotes.Count == 0)

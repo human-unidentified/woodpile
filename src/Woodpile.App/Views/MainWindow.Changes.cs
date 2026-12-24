@@ -8,7 +8,6 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
-using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
 
@@ -609,32 +608,10 @@ public sealed partial class MainWindow
                 var error = await RunProgressCommandAsync(tab, "Committing", (output, token) => tab.CommitAsync(output, token));
                 if (push && string.IsNullOrEmpty(error) && !tab.Progress.StopRequested)
                 {
-                    await RunUiAsync(() => PushAfterCommitAsync(viewModel, tab), "Push");
+                    await RunUiAsync(() => viewModel.Push.RunAfterCommitAsync(tab), "Push");
                 }
             }
         }, "Commit");
-    }
-
-    private async Task PushAfterCommitAsync(MainWindowViewModel viewModel, RepoTabViewModel tab)
-    {
-        if (tab.IsUpstreamDeleted)
-        {
-            await new ErrorDialog("Push", $"The commit is done, but it was not pushed. {tab.PushAfterCommitTip}").ShowDialog(this);
-            return;
-        }
-
-        if (await tab.SplitRemoteBranchAsync(tab.Upstream) is not var (remote, remoteBranch))
-        {
-            return;
-        }
-
-        var options = new PushOptions(
-            remote,
-            tab.BranchName,
-            remoteBranch,
-            viewModel.PushTrack,
-            viewModel.PushAllTags);
-        await RunProgressCommandAsync(tab, "Pushing", (output, token) => tab.PushAsync(options, output, token), kind: ProgressKind.Network);
     }
 
     private void OnCommitMessageKeyDown(object? sender, KeyEventArgs e)
