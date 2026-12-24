@@ -221,4 +221,17 @@ public sealed class DiffTextSelectionTests
         Assert.True(selection.ContinuesAfter(0));
         Assert.False(selection.ContinuesAfter(1));
     }
+
+    [Theory]
+    [InlineData("abc", 2, 2)]
+    [InlineData("\tb", 1, 4)]
+    [InlineData("a\tb", 2, 4)]
+    [InlineData("a\rb\t", 3, 2)]
+    [InlineData("ab", 9, 2)]
+    public void DrawnLength_CountsTabsAsSpaces_AndNoCarriageReturn(string text, int index, int drawn)
+    {
+        Assert.Equal(drawn, DiffTextSelection.DrawnLength(text, 0, index, 0));
+        Assert.Equal(DiffTextSelection.ExpandTabs(text.Replace("\r", "", StringComparison.Ordinal)).Length,
+            DiffTextSelection.DrawnLength(text, 0, text.Length, 0));
+    }
 }

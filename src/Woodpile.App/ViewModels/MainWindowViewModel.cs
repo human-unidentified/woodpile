@@ -147,6 +147,14 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool IsBlameOverlayVisible => ActiveTab?.IsBlameView == true;
 
+    // The overlays leave the diff under them on screen for Avalonia, but nobody sees it.
+    /// <summary>No diff waits for syntax colors, for tests.</summary>
+    internal bool IsSyntaxIdle => _syntax.IsIdle;
+
+    public bool IsHistoryDiffCovered => IsChangesOverlayVisible || IsFileHistoryOverlayVisible || IsBlameOverlayVisible;
+
+    public bool IsChangesDiffCovered => IsFileHistoryOverlayVisible || IsBlameOverlayVisible;
+
     public bool IsThemeSystem => Theme == "System";
 
     public bool IsThemeLight => Theme == "Light";
@@ -1338,6 +1346,7 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsChangesOverlayVisible));
         OnPropertyChanged(nameof(IsBlameOverlayVisible));
         OnPropertyChanged(nameof(IsFileHistoryOverlayVisible));
+        NotifyCoveredDiffs();
         HasActiveTab = value is not null;
         IsEmpty = Tabs.Count == 0;
         UpdateRefreshModes();
@@ -1345,6 +1354,12 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             SaveSettings();
         }
+    }
+
+    private void NotifyCoveredDiffs()
+    {
+        OnPropertyChanged(nameof(IsHistoryDiffCovered));
+        OnPropertyChanged(nameof(IsChangesDiffCovered));
     }
 
     private void OnActiveProgressChanged(object? sender, PropertyChangedEventArgs e)
@@ -1367,14 +1382,17 @@ public partial class MainWindowViewModel : ViewModelBase
         else if (e.PropertyName == nameof(RepoTabViewModel.IsChangesView))
         {
             OnPropertyChanged(nameof(IsChangesOverlayVisible));
+            NotifyCoveredDiffs();
         }
         else if (e.PropertyName == nameof(RepoTabViewModel.IsFileHistoryView))
         {
             OnPropertyChanged(nameof(IsFileHistoryOverlayVisible));
+            NotifyCoveredDiffs();
         }
         else if (e.PropertyName == nameof(RepoTabViewModel.IsBlameView))
         {
             OnPropertyChanged(nameof(IsBlameOverlayVisible));
+            NotifyCoveredDiffs();
         }
         else if (e.PropertyName == nameof(RepoTabViewModel.HasChanges))
         {

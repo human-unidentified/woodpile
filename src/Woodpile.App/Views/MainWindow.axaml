@@ -1813,7 +1813,8 @@
                                 <views:DiffPane x:Name="DiffGrid"
                                                 Grid.Column="2"
                                                 Title="{Binding ActiveTab.DiffHeader}"
-                                                Lines="{Binding ActiveTab.DiffLines}" />
+                                                Lines="{Binding ActiveTab.DiffLines}"
+                                                IsCovered="{Binding IsHistoryDiffCovered}" />
                             </Grid>
                             </Grid>
                         </Border>
@@ -2120,6 +2121,7 @@
                                     <controls:DiffViewControl x:Name="ChangesDiffView"
                                                                Grid.Row="1"
                                                                Lines="{Binding ActiveTab.ChangesDiffLines}"
+                                                               IsCovered="{Binding IsChangesDiffCovered}"
                                                                Hunks="{Binding ActiveTab.WorkingDiffHunks}"
                                                                ShowHunkButtons="True"
                                                                HunkActionsBlockedReason="{Binding ActiveTab.PartialActionsBlockedReason}"
@@ -2265,7 +2267,8 @@
                                           Background="Transparent" />
                             <views:DiffPane Grid.Column="2"
                                             Title="{Binding ActiveTab.FileHistoryDiffHeader}"
-                                            Lines="{Binding ActiveTab.FileHistoryDiffLines}" />
+                                            Lines="{Binding ActiveTab.FileHistoryDiffLines}"
+                                            IsCovered="{Binding IsBlameOverlayVisible}" />
                         </Grid>
                     </Grid>
 

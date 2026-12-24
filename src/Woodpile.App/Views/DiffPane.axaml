@@ -32,6 +32,7 @@
     </Border>
     <controls:DiffViewControl Grid.Row="1"
                               Lines="{Binding $parent[views:DiffPane].Lines}"
+                              IsCovered="{Binding $parent[views:DiffPane].IsCovered}"
                               Mode="{Binding DiffMode}"
                               DiffTypeface="{Binding DiffTypefaceValue}"
                               DiffFontSize="{Binding DiffFontSelection.Size}" />

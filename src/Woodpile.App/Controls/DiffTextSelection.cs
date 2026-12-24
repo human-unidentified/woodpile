@@ -147,6 +147,25 @@ internal sealed class DiffTextSelection
         return result.ToString();
     }
 
+    /// <summary>
+    /// The length of the drawn text before a source index, when <paramref name="length"/> characters stand
+    /// before <paramref name="from"/>. Drawn text has spaces for tabs and no carriage return.
+    /// </summary>
+    public static int DrawnLength(string text, int from, int index, int length)
+    {
+        for (var i = from; i < index && i < text.Length; i++)
+        {
+            length += text[i] switch
+            {
+                '\r' => 0,
+                '\t' => TabSize - (length % TabSize),
+                _ => 1,
+            };
+        }
+
+        return length;
+    }
+
     public static int DisplayColumn(string text, int index)
     {
         var column = 0;
