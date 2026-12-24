@@ -76,6 +76,22 @@ public sealed class RepoTabViewModelGitTests : IDisposable
         Assert.False(timer.IsEnabled);
     }
 
+    [Fact]
+    public async Task Dispose_StopsTheTimers()
+    {
+        var tab = await TestTab.OpenAsync(_repo, _ui);
+        tab.Progress.Begin("Fetching", "origin");
+        _ui.Timers.ForEach(timer => timer.Start());
+
+        tab.Dispose();
+
+        // The timer of the progress sheet stops when its command ends, not with the tab.
+        var progressTimer = Assert.Single(_ui.Timers, timer => timer.IsEnabled);
+        Assert.Equal(TimeSpan.FromMilliseconds(100), progressTimer.Interval);
+        tab.Progress.Complete(null);
+        Assert.DoesNotContain(_ui.Timers, timer => timer.IsEnabled);
+    }
+
     private void CommitFile(string content)
     {
         _repo.WriteFile("file.txt", content);

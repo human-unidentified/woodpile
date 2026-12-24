@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Woodpile.Tests" />
+    <InternalsVisibleTo Include="Woodpile.WindowTests" />
   </ItemGroup>
 
   <ItemGroup>
