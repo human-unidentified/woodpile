@@ -935,25 +935,11 @@
                                             <controls:StrokeIcon Data="{StaticResource IconTreeView}" Size="16" />
                                         </ToggleButton>
                                     </Grid>
-                                    <Button Grid.Row="2"
-                                            Classes="flat section"
-                                            Click="OnSidebarSectionClick"
-                                            Tag="WorkingCopy">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
-                                            <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
-                                                                 Size="10"
-                                                                 IsVisible="{Binding SidebarWorkingCopyExpanded}"
-                                                                 VerticalAlignment="Center" />
-                                            <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
-                                                                 Size="10"
-                                                                 IsVisible="{Binding !SidebarWorkingCopyExpanded}"
-                                                                 VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1"
-                                                       Text="WORKING COPY"
-                                                       Classes="sh"
-                                                       VerticalAlignment="Center" />
-                                        </Grid>
-                                    </Button>
+                                    <views:SidebarSectionHeader Grid.Row="2"
+                                                                Title="WORKING COPY"
+                                                                IsExpanded="{Binding SidebarWorkingCopyExpanded}"
+                                                                Click="OnSidebarSectionClick"
+                                                                Tag="WorkingCopy" />
                                     <StackPanel Grid.Row="3"
                                                 IsVisible="{Binding SidebarWorkingCopyExpanded}"
                                                 Margin="{StaticResource WpListBlock}">
@@ -1125,29 +1111,12 @@
                                       Margin="0,0,0,8"
                                       RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                                       RowSpacing="{StaticResource Space2}">
-                                    <Button Grid.Row="0"
-                                            Classes="flat section"
-                                            Click="OnSidebarSectionClick"
-                                            Tag="Branches">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
-                                            <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
-                                                                 Size="10"
-                                                                 IsVisible="{Binding SidebarBranchesExpanded}"
-                                                                 VerticalAlignment="Center" />
-                                            <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
-                                                                 Size="10"
-                                                                 IsVisible="{Binding !SidebarBranchesExpanded}"
-                                                                 VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1"
-                                                       Text="LOCAL BRANCHES"
-                                                       Classes="sh"
-                                                       VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="2"
-                                                       Text="{Binding ActiveTab.BranchesCount}"
-                                                       Classes="meta muted"
-                                                       VerticalAlignment="Center" />
-                                        </Grid>
-                                    </Button>
+                                    <views:SidebarSectionHeader Grid.Row="0"
+                                                                Title="LOCAL BRANCHES"
+                                                                Count="{Binding ActiveTab.BranchesCount}"
+                                                                IsExpanded="{Binding SidebarBranchesExpanded}"
+                                                                Click="OnSidebarSectionClick"
+                                                                Tag="Branches" />
                                     <ListBox x:Name="LocalBranchesList"
                                              AutoScrollToSelectedItem="False"
                                              SelectionChanged="OnSidebarListSelectionChanged"
@@ -1167,29 +1136,12 @@
                                         </ListBox.ItemsPanel>
                                     </ListBox>
 
-                                    <Button Grid.Row="2"
-                                            Classes="flat section"
-                                            Click="OnSidebarSectionClick"
-                                            Tag="Worktrees">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
-                                            <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
-                                                                 Size="10"
-                                                                 IsVisible="{Binding SidebarWorktreesExpanded}"
-                                                                 VerticalAlignment="Center" />
-                                            <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
-                                                                 Size="10"
-                                                                 IsVisible="{Binding !SidebarWorktreesExpanded}"
-                                                                 VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1"
-                                                       Text="WORKTREES"
-                                                       Classes="sh"
-                                                       VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="2"
-                                                       Text="{Binding ActiveTab.WorktreesCount}"
-                                                       Classes="meta muted"
-                                                       VerticalAlignment="Center" />
-                                        </Grid>
-                                    </Button>
+                                    <views:SidebarSectionHeader Grid.Row="2"
+                                                                Title="WORKTREES"
+                                                                Count="{Binding ActiveTab.WorktreesCount}"
+                                                                IsExpanded="{Binding SidebarWorktreesExpanded}"
+                                                                Click="OnSidebarSectionClick"
+                                                                Tag="Worktrees" />
                                     <StackPanel Grid.Row="3"
                                                 IsVisible="{Binding SidebarWorktreesExpanded}"
                                                 Margin="{StaticResource WpListBlock}"
@@ -1292,29 +1244,12 @@
                                             ToolTip.Tip="Remove worktree records whose folders are gone (git worktree prune)" />
                                     </StackPanel>
 
-                                    <Button Grid.Row="4"
-                                            Classes="flat section"
-                                            Click="OnSidebarSectionClick"
-                                            Tag="Remotes">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
-                                            <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
-                                                                 Size="10"
-                                                                 IsVisible="{Binding SidebarRemotesExpanded}"
-                                                                 VerticalAlignment="Center" />
-                                            <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
-                                                                 Size="10"
-                                                                 IsVisible="{Binding !SidebarRemotesExpanded}"
-                                                                 VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1"
-                                                       Text="REMOTES"
-                                                       Classes="sh"
-                                                       VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="2"
-                                                       Text="{Binding ActiveTab.RemotesCount}"
-                                                       Classes="meta muted"
-                                                       VerticalAlignment="Center" />
-                                        </Grid>
-                                    </Button>
+                                    <views:SidebarSectionHeader Grid.Row="4"
+                                                                Title="REMOTES"
+                                                                Count="{Binding ActiveTab.RemotesCount}"
+                                                                IsExpanded="{Binding SidebarRemotesExpanded}"
+                                                                Click="OnSidebarSectionClick"
+                                                                Tag="Remotes" />
                                     <ListBox x:Name="RemoteBranchesList"
                                              AutoScrollToSelectedItem="False"
                                              SelectionChanged="OnSidebarListSelectionChanged"
@@ -1333,29 +1268,12 @@
                                         </ListBox.ItemsPanel>
                                     </ListBox>
 
-                                    <Button Grid.Row="6"
-                                            Classes="flat section"
-                                            Click="OnSidebarSectionClick"
-                                            Tag="Tags">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
-                                            <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
-                                                                 Size="10"
-                                                                 IsVisible="{Binding SidebarTagsExpanded}"
-                                                                 VerticalAlignment="Center" />
-                                            <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
-                                                                 Size="10"
-                                                                 IsVisible="{Binding !SidebarTagsExpanded}"
-                                                                 VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1"
-                                                       Text="TAGS"
-                                                       Classes="sh"
-                                                       VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="2"
-                                                       Text="{Binding ActiveTab.TagsCount}"
-                                                       Classes="meta muted"
-                                                       VerticalAlignment="Center" />
-                                        </Grid>
-                                    </Button>
+                                    <views:SidebarSectionHeader Grid.Row="6"
+                                                                Title="TAGS"
+                                                                Count="{Binding ActiveTab.TagsCount}"
+                                                                IsExpanded="{Binding SidebarTagsExpanded}"
+                                                                Click="OnSidebarSectionClick"
+                                                                Tag="Tags" />
                                     <ListBox x:Name="TagsList"
                                              AutoScrollToSelectedItem="False"
                                              SelectionChanged="OnSidebarListSelectionChanged"
@@ -1374,29 +1292,12 @@
                                         </ListBox.ItemsPanel>
                                     </ListBox>
 
-                                    <Button Grid.Row="8"
-                                            Classes="flat section"
-                                            Click="OnSidebarSectionClick"
-                                            Tag="Stash">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
-                                            <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
-                                                                 Size="10"
-                                                                 IsVisible="{Binding SidebarStashExpanded}"
-                                                                 VerticalAlignment="Center" />
-                                            <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
-                                                                 Size="10"
-                                                                 IsVisible="{Binding !SidebarStashExpanded}"
-                                                                 VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1"
-                                                       Text="STASH"
-                                                       Classes="sh"
-                                                       VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="2"
-                                                       Text="{Binding ActiveTab.StashCount}"
-                                                       Classes="meta muted"
-                                                       VerticalAlignment="Center" />
-                                        </Grid>
-                                    </Button>
+                                    <views:SidebarSectionHeader Grid.Row="8"
+                                                                Title="STASH"
+                                                                Count="{Binding ActiveTab.StashCount}"
+                                                                IsExpanded="{Binding SidebarStashExpanded}"
+                                                                Click="OnSidebarSectionClick"
+                                                                Tag="Stash" />
                                     <ItemsControl Grid.Row="9"
                                                   IsVisible="{Binding SidebarStashExpanded}"
                                                   ItemsSource="{Binding ActiveTab.Stashes}">
@@ -1421,29 +1322,12 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <Button Grid.Row="10"
-                                            Classes="flat section"
-                                            Click="OnSidebarSectionClick"
-                                            Tag="Submodules">
-                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space8}">
-                                            <controls:StrokeIcon Data="{StaticResource IconChevronDown}"
-                                                                 Size="10"
-                                                                 IsVisible="{Binding SidebarSubmodulesExpanded}"
-                                                                 VerticalAlignment="Center" />
-                                            <controls:StrokeIcon Data="{StaticResource IconChevronRight}"
-                                                                 Size="10"
-                                                                 IsVisible="{Binding !SidebarSubmodulesExpanded}"
-                                                                 VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="1"
-                                                       Text="SUBMODULES"
-                                                       Classes="sh"
-                                                       VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="2"
-                                                       Text="{Binding ActiveTab.SubmodulesCount}"
-                                                       Classes="meta muted"
-                                                       VerticalAlignment="Center" />
-                                        </Grid>
-                                    </Button>
+                                    <views:SidebarSectionHeader Grid.Row="10"
+                                                                Title="SUBMODULES"
+                                                                Count="{Binding ActiveTab.SubmodulesCount}"
+                                                                IsExpanded="{Binding SidebarSubmodulesExpanded}"
+                                                                Click="OnSidebarSectionClick"
+                                                                Tag="Submodules" />
                                     <ItemsControl Grid.Row="11"
                                                   IsVisible="{Binding SidebarSubmodulesExpanded}"
                                                   ItemsSource="{Binding ActiveTab.Submodules}">
