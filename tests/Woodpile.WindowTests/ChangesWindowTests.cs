@@ -55,6 +55,37 @@ public sealed class ChangesWindowTests(HeadlessApp app)
         });
     }
 
+    [Theory]
+    [InlineData("a.txt")]
+    [InlineData("new.txt")]
+    public async Task DiscardDialog_SaysThatTheFileChangedAfterItWasShown_AndHasTheFocusOnCancel(string path)
+    {
+        using var repo = CreateRepoWithChanges();
+        repo.WriteFile("new.txt", "changed");
+        await app.RunAsync(async driver =>
+        {
+            await OpenChangesAsync(driver, repo, files: 4);
+            WindowDriver.Click(UnstagedRow(driver, path));
+            await driver.WaitForAsync(() => driver.Tab.ChangesDiffHeader == path && Shows("changed"));
+            // No refresh comes before the key.
+            driver.Tab.SetRefreshMode(RefreshMode.Paused);
+            repo.WriteFile(path, "important work");
+
+            driver.Press(PhysicalKey.Delete);
+            var dialog = await driver.WaitForDialogAsync<ConfirmDialog>();
+
+            Assert.Contains(
+                dialog.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible),
+                text => text.Text == $"{path} changed after you looked at it. The diff now shows the new content.");
+            Assert.Equal("Cancel", (dialog.FocusManager!.GetFocusedElement() as Button)?.Content);
+            await driver.WaitForAsync(() => Shows("important work"));
+            WindowDriver.Press(dialog, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => driver.Window.OwnedWindows.Count == 0);
+
+            bool Shows(string text) => driver.Tab.ChangesDiffLines?.Any(line => line.Text == text) == true;
+        });
+    }
+
     [Fact]
     public async Task EmptyState_OffersFourActions_AndAmendCanBeCancelled()
     {
@@ -122,12 +153,12 @@ public sealed class ChangesWindowTests(HeadlessApp app)
         return repo;
     }
 
-    private static async Task OpenChangesAsync(WindowDriver driver, TempRepo repo)
+    private static async Task OpenChangesAsync(WindowDriver driver, TempRepo repo, int files = 3)
     {
         var tab = await driver.OpenAsync(repo, commits: 1);
         driver.Press(PhysicalKey.G, WindowDriver.PlatformModifier | RawInputModifiers.Shift);
         await driver.WaitForAsync(
-            () => tab.IsChangesView && UnstagedList(driver).GetRealizedContainers().Count() == 3,
+            () => tab.IsChangesView && UnstagedList(driver).GetRealizedContainers().Count() == files,
             () => $"{tab.UnstagedChanges.Count} unstaged files");
     }
 

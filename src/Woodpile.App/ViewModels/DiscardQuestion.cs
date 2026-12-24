@@ -78,6 +78,17 @@ public sealed record DiscardQuestion(
             listedItems);
     }
 
+    /// <param name="changed">Files that are different on disk from what the pane showed.</param>
+    public static string ChangedNotice(IReadOnlyList<string> changed)
+    {
+        const int maxNames = 3;
+        var more = changed.Count > maxNames ? $" and {changed.Count - maxNames} more" : string.Empty;
+        var what = changed.Count == 1
+            ? $"{changed[0]} changed after you looked at it."
+            : $"{changed.Count} files changed after you looked at them: {string.Join(", ", changed.Take(maxNames))}{more}.";
+        return $"{what} The diff now shows the new content.";
+    }
+
     public static string AllDetail(int changedCount, int newFileCount, string trashName)
     {
         var lossNote = changedCount switch

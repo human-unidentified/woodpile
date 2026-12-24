@@ -477,13 +477,15 @@ public sealed partial class MainWindow
         }
 
         var shown = await tab.ReadStampsAsync(selection.Tracked, items);
+        var notice = await tab.ReadDiscardNoticeAsync(items);
         var confirm = await AskKeepingRowFocusAsync(new ConfirmDialog(
             question.Title,
             question.Question,
             question.Detail,
             question.ConfirmText,
-            question.Dangerous,
-            question.Items));
+            question.Dangerous || notice is not null,
+            question.Items,
+            notice: notice));
         if (confirm)
         {
             await RunQuietAsync(tab, "Discard", token => tab.DiscardChangesAsync(selection, shown, cancellationToken: token));

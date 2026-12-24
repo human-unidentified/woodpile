@@ -18,6 +18,6 @@ public sealed class StatusParserSpecialCaseGitTests
 
         Assert.Equal("main", status.Branch);
         var change = Assert.Single(status.Changes);
-        Assert.Equal(new FileChange("first.txt", null, FileChangeStatus.Added, IsStaged: true), change);
+        Assert.Equal(new FileChange("first.txt", null, FileChangeStatus.Added, IsStaged: true), change with { Version = null });
     }
 }

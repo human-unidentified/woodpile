@@ -22,6 +22,7 @@
 - To stage a new executable file that git only marked to add (`git add -N`) keeps the executable bit.
 - To unstage a new symbolic link works. Before, git refused with `wrong type`.
 - For a symbolic link, `Stage`, `Unstage` and `Discard` of selected lines are off, because they could write a wrong link target.
+- In `Changes`, the diff always follows an edit in another program, also for a new file, a binary file, a submodule, a conflict and several selected files. Before, it could show old content, and `Discard` could lose edits that you never saw. The `Discard` question now says when a file changed after its diff was shown. `F5` always reads the shown files again.
 - An open dialog takes all colors of the new theme. Before, a part of `Settings` kept the old colors after a theme change, and its text was hard to read.
 - The diff shows the right name for a binary, empty or mode-only file in a folder whose name ends with ` b`.
 - A git setting that is not set no longer shows as an error in the command log and in the log file.

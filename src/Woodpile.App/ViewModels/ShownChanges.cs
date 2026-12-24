@@ -1,0 +1,155 @@
+using Woodpile.App.ViewModels.Syntax;
+using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
+
+namespace Woodpile.App.ViewModels;
+
+/// <summary>
+/// The changes that the Changes pane shows, each with its state from before the read. A refresh compares the
+/// states, so it reads only what changed.
+/// </summary>
+internal sealed class ShownChanges
+{
+    public static readonly ShownChanges None = new(string.Empty, [], null, ChangeStamp.Read);
+
+    private readonly string _repoPath;
+    private readonly StampReader _readStamp;
+    private readonly IReadOnlyList<FileChangeItem> _changes;
+    private readonly Dictionary<FileChangeItem, string?> _versions;
+    private readonly Dictionary<FileChangeItem, Entry> _entries = [];
+    private readonly Dictionary<FileChangeItem, Entry> _older;
+
+    /// <param name="readStamp"><see cref="ChangeStamp.Read"/>, or a test that holds it back.</param>
+    /// <param name="older">What the pane shows now. A file that is still the same gives its lines again.</param>
+    public ShownChanges(string repoPath, IReadOnlyList<FileChangeItem> changes, RepoStatus? status, StampReader readStamp, ShownChanges? older = null)
+    {
+        _repoPath = repoPath;
+        _readStamp = readStamp;
+        _changes = changes;
+        _versions = ReadVersions(changes, status);
+        _older = older?._entries ?? [];
+    }
+
+    public delegate ChangeStamp StampReader(string fullPath, string? version, bool isStaged, bool followsLink);
+
+    public bool IsFor(IReadOnlyList<FileChangeItem> changes) => _changes.SequenceEqual(changes);
+
+    /// <summary>Call it before the read of the change.</summary>
+    public async Task StampAsync(FileChangeItem change, CancellationToken cancellationToken)
+    {
+        var stamp = await Task.Run(() => ReadStamp(change, _versions), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        _entries[change] = new Entry(stamp);
+    }
+
+    /// <summary>The next check reads every file again.</summary>
+    public void ForgetStamps()
+    {
+        foreach (var change in _entries.Keys)
+        {
+            MarkFailed(change);
+        }
+    }
+
+    /// <summary>The read failed, so the next refresh tries again.</summary>
+    public void MarkFailed(FileChangeItem change)
+    {
+        if (_entries.TryGetValue(change, out var entry))
+        {
+            entry.Stamp = entry.Stamp with { IsSettled = false };
+        }
+    }
+
+    /// <param name="sources">Its last entry gets the colors source of this file.</param>
+    public async Task<List<DiffLine>> ReadLinesAsync(
+        FileChangeItem change,
+        List<SyntaxFileSource?> sources,
+        Func<Task<List<DiffLine>>> read,
+        CancellationToken cancellationToken)
+    {
+        await StampAsync(change, cancellationToken);
+        var entry = _entries[change];
+        if (_older.TryGetValue(change, out var older) && older.Lines is { } lines && older.Stamp.IsSameAs(entry.Stamp))
+        {
+            sources[^1] = older.Source;
+            entry.Lines = lines;
+        }
+        else
+        {
+            entry.Lines = await read();
+        }
+
+        entry.Source = sources[^1];
+        return entry.Lines;
+    }
+
+    /// <returns>The new states, or null when all files are the same as on screen.</returns>
+    public async Task<IReadOnlyDictionary<FileChangeItem, ChangeStamp>?> ReadChangedAsync(
+        RepoStatus? status,
+        CancellationToken cancellationToken)
+    {
+        // Files after the limit of the pane have no entry.
+        FileChangeItem[] shown = [.. _entries.Keys];
+        var versions = ReadVersions(shown, status);
+        var stamps = await Task.Run(() => shown.ToDictionary(change => change, change => ReadStamp(change, versions)), cancellationToken);
+        return shown.Length > 0 && shown.All(change => _entries[change].Stamp.IsSameAs(stamps[change])) ? null : stamps;
+    }
+
+    /// <summary>The content is the same, only the state is new.</summary>
+    public void Accept(IReadOnlyDictionary<FileChangeItem, ChangeStamp> stamps)
+    {
+        foreach (var (change, stamp) in stamps)
+        {
+            _entries[change].Stamp = stamp;
+        }
+    }
+
+    /// <summary>The files that are different on disk from what the pane read.</summary>
+    public Task<List<string>> FindChangedFilesAsync(IEnumerable<FileChangeItem> changes)
+    {
+        var shown = changes
+            .Where(change => !change.IsStaged && _entries.ContainsKey(change))
+            .Select(change => (Change: change, _entries[change].Stamp.File))
+            .ToList();
+        return Task.Run(() => shown
+            .Where(item => ReadStamp(item.Change, _versions).File != item.File)
+            .Select(item => item.Change.Path)
+            .ToList());
+    }
+
+    private ChangeStamp ReadStamp(FileChangeItem change, Dictionary<FileChangeItem, string?> versions) =>
+        _readStamp(
+            Path.Combine(_repoPath, change.Path),
+            versions.GetValueOrDefault(change),
+            change.IsStaged,
+            followsLink: change.Status is '?' or 'U');
+
+    private static Dictionary<FileChangeItem, string?> ReadVersions(IReadOnlyList<FileChangeItem> changes, RepoStatus? status)
+    {
+        var versions = new Dictionary<FileChangeItem, string?>();
+        if (changes.Count == 0)
+        {
+            return versions;
+        }
+
+        var wanted = changes.ToLookup(change => (change.Path, change.IsStaged));
+        foreach (var change in status?.Changes ?? [])
+        {
+            foreach (var item in wanted[(change.Path, change.IsStaged)])
+            {
+                versions[item] = change.Version;
+            }
+        }
+
+        return versions;
+    }
+
+    private sealed class Entry(ChangeStamp stamp)
+    {
+        public ChangeStamp Stamp { get; set; } = stamp;
+
+        public List<DiffLine>? Lines { get; set; }
+
+        public SyntaxFileSource? Source { get; set; }
+    }
+}

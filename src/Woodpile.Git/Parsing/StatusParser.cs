@@ -166,7 +166,7 @@ public sealed class StatusParser
                     continue;
                 }
 
-                AddXYChanges(changes, fields, path, null);
+                AddXYChanges(changes, fields, path, null, token[..^path.Length]);
             }
             else if (token.StartsWith("2 ", StringComparison.Ordinal))
             {
@@ -177,7 +177,7 @@ public sealed class StatusParser
                     continue;
                 }
 
-                AddXYChanges(changes, fields, path, oldPath);
+                AddXYChanges(changes, fields, path, oldPath, token[..^path.Length]);
             }
             else if (token.StartsWith("u ", StringComparison.Ordinal))
             {
@@ -187,7 +187,11 @@ public sealed class StatusParser
                     continue;
                 }
 
-                changes.Add(new FileChange(path, null, FileChangeStatus.Unmerged, IsStaged: false) { IsSubmodule = IsSubmodule(fields) });
+                changes.Add(new FileChange(path, null, FileChangeStatus.Unmerged, IsStaged: false)
+                {
+                    IsSubmodule = IsSubmodule(fields),
+                    Version = token[..^path.Length],
+                });
             }
             else if (token.StartsWith("? ", StringComparison.Ordinal))
             {
@@ -205,7 +209,8 @@ public sealed class StatusParser
         List<FileChange> changes,
         string[] fields,
         string path,
-        string? oldPath)
+        string? oldPath,
+        string version)
     {
         var xy = fields[1];
         if (xy.Length < 2)
@@ -223,6 +228,7 @@ public sealed class StatusParser
                 IsStaged: true)
             {
                 IsSubmodule = IsSubmodule(fields),
+                Version = version,
             });
         }
 
@@ -237,6 +243,7 @@ public sealed class StatusParser
             {
                 MovedFrom = unstaged == FileChangeStatus.Renamed ? oldPath : null,
                 IsSubmodule = IsSubmodule(fields),
+                Version = version,
             });
         }
     }
