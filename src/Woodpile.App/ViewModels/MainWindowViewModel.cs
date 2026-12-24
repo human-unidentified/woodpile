@@ -1667,7 +1667,9 @@ public partial class MainWindowViewModel : ViewModelBase
                 }
 
                 settings.OpenRepositories = openRepositories;
-                settings.ActiveRepository = ActiveTab?.RepoPath;
+                // A start without tabs opens nothing. The last active repository is then in the failed list.
+                settings.ActiveRepository = ActiveTab?.RepoPath
+                    ?? FailedRepositories.FirstOrDefault(failed => settings.ActiveRepository is { } last && PathsEqual(failed.Path, last))?.Path;
             }
 
             settings.RecentRepositories = RecentRepositories.Select(item => item.Path).ToList();
