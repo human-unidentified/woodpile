@@ -12,6 +12,9 @@ public sealed class PartialChangeOps
 {
     public const string NewFileDiscardReason = "This file is new. Use Delete, which moves it to the Recycle Bin.";
 
+    public const string HiddenChangesReason =
+        "Some changes are hidden. Turn off the ignore options of the diff to stage or discard lines.";
+
     private readonly GitRunner _runner;
 
     public PartialChangeOps(GitRunner runner)
@@ -27,6 +30,7 @@ public sealed class PartialChangeOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
+        ThrowIfChangesAreHidden(shown);
         if (!await IsCurrentAsync(repoPath, shown, staged: unstage, cancellationToken).ConfigureAwait(false))
         {
             return false;
@@ -44,6 +48,8 @@ public sealed class PartialChangeOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
+        ThrowIfChangesAreHidden(shown);
+
         // Only "git add -N" gives a new file in the worktree diff. git has no content of it, so a discard is final.
         if (shown.IsNewFile)
         {
@@ -62,11 +68,19 @@ public sealed class PartialChangeOps
         return true;
     }
 
+    private static void ThrowIfChangesAreHidden(DiffFile shown)
+    {
+        if (shown.IgnoresWhitespace)
+        {
+            throw new InvalidOperationException(HiddenChangesReason);
+        }
+    }
+
     private async Task<bool> IsCurrentAsync(string repoPath, DiffFile shown, bool staged, CancellationToken cancellationToken)
     {
         var path = shown.NewPath.Length > 0 ? shown.NewPath : shown.OldPath;
         var files = await new DiffParser(_runner)
-            .ReadWorkingDiffAsync(repoPath, path, staged, shown.IsRenamed ? shown.OldPath : null, cancellationToken)
+            .ReadWorkingDiffAsync(repoPath, path, staged, shown.IsRenamed ? shown.OldPath : null, DiffWhitespace.Exact, cancellationToken)
             .ConfigureAwait(false);
         return files.Count > 0 && files[0].HasSameContent(shown);
     }

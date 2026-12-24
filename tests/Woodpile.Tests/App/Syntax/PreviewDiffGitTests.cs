@@ -79,7 +79,7 @@ public sealed class PreviewDiffGitTests : IDisposable
 
         // Two dots, as the compare of two commits does: the old side is the tip of main.
         var twoDot = tab.PreviewDiff(
-            await tab.Session.ReadComparisonDiffAsync("main", "feature", "a.cs", oldPath: null, CancellationToken.None),
+            await tab.Session.ReadComparisonDiffAsync("main", "feature", "a.cs", oldPath: null, cancellationToken: CancellationToken.None),
             "No differences.");
         await LoadAsync(twoDot, last: 0);
 

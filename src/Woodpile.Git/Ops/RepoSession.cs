@@ -161,21 +161,31 @@ public sealed class RepoSession
         string sha,
         string? path = null,
         string? oldPath = null,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
         CancellationToken cancellationToken = default) =>
-        _diffParser.ReadCommitDiffAsync(RepoPath, sha, path, oldPath, cancellationToken);
+        _diffParser.ReadCommitDiffAsync(RepoPath, sha, path, oldPath, whitespace, cancellationToken);
 
     public Task<IReadOnlyList<DiffFile>> ReadCommitDiffAsync(
         string sha,
         IReadOnlyList<string> paths,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
         CancellationToken cancellationToken = default) =>
-        _diffParser.ReadCommitDiffAsync(RepoPath, sha, paths, cancellationToken);
+        _diffParser.ReadCommitDiffAsync(RepoPath, sha, paths, whitespace, cancellationToken);
 
     public Task<IReadOnlyList<DiffFile>> ReadWorkingDiffAsync(
         string? path = null,
         bool staged = false,
         string? oldPath = null,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
         CancellationToken cancellationToken = default) =>
-        _diffParser.ReadWorkingDiffAsync(RepoPath, path, staged, oldPath, cancellationToken);
+        _diffParser.ReadWorkingDiffAsync(RepoPath, path, staged, oldPath, whitespace, cancellationToken);
+
+    public Task<IReadOnlyList<DiffFile>> ReadWorkingDiffAsync(
+        IReadOnlyList<string> paths,
+        bool staged,
+        DiffWhitespace whitespace,
+        CancellationToken cancellationToken = default) =>
+        _diffParser.ReadWorkingDiffAsync(RepoPath, paths, staged, whitespace, cancellationToken);
 
     public Task<IReadOnlyList<FileChange>> ReadCommitFileChangesAsync(string sha, CancellationToken cancellationToken = default) =>
         _diffParser.ReadCommitFileChangesAsync(RepoPath, sha, cancellationToken);
@@ -191,15 +201,17 @@ public sealed class RepoSession
         string toSha,
         string? path = null,
         string? oldPath = null,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
         CancellationToken cancellationToken = default) =>
-        _diffParser.ReadComparisonDiffAsync(RepoPath, fromSha, toSha, path, oldPath, cancellationToken);
+        _diffParser.ReadComparisonDiffAsync(RepoPath, fromSha, toSha, path, oldPath, whitespace, cancellationToken);
 
     public Task<IReadOnlyList<DiffFile>> ReadComparisonDiffAsync(
         string fromSha,
         string toSha,
         IReadOnlyList<string> paths,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
         CancellationToken cancellationToken = default) =>
-        _diffParser.ReadComparisonDiffAsync(RepoPath, fromSha, toSha, paths, cancellationToken);
+        _diffParser.ReadComparisonDiffAsync(RepoPath, fromSha, toSha, paths, whitespace, cancellationToken);
 
     public Task<IReadOnlyList<WorktreeInfo>> ReadWorktreesAsync(CancellationToken cancellationToken = default) =>
         _worktreeParser.ReadAsync(RepoPath, cancellationToken);

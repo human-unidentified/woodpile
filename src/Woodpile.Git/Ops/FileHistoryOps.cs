@@ -32,8 +32,9 @@ public sealed class FileHistoryOps
         string sha,
         string path,
         string? oldPath = null,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
         CancellationToken cancellationToken = default) =>
-        _diffParser.ReadCommitDiffAsync(repoPath, sha, path, oldPath, cancellationToken);
+        _diffParser.ReadCommitDiffAsync(repoPath, sha, path, oldPath, whitespace, cancellationToken);
 
     public Task<IReadOnlyList<DiffFile>> ReadComparisonDiffAsync(
         string repoPath,
@@ -41,6 +42,7 @@ public sealed class FileHistoryOps
         string toSha,
         string path,
         string? oldPath = null,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
         CancellationToken cancellationToken = default) =>
-        _diffParser.ReadComparisonDiffAsync(repoPath, fromSha, toSha, path, oldPath, cancellationToken);
+        _diffParser.ReadComparisonDiffAsync(repoPath, fromSha, toSha, path, oldPath, whitespace, cancellationToken);
 }

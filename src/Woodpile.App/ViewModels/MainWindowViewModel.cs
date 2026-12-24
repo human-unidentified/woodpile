@@ -662,6 +662,8 @@ public partial class MainWindowViewModel : ViewModelBase
                 FontSelection.ParseWeight(settings.Ui.DiffFontWeight)).Normalize();
             DiffTypefaceValue = DiffFontSelection.ToTypeface();
             DiffMode = ParseDiffMode(settings.Ui.DiffViewMode);
+            IgnoreLineEndingChanges = settings.Ui.DiffIgnoreLineEndings;
+            IgnoreWhitespaceChanges = settings.Ui.DiffIgnoreWhitespace;
             BranchesAsTree = settings.Ui.BranchesAsTree;
             FilesAsTree = settings.Ui.FilesAsTree;
             HighlightRows = settings.Ui.HighlightRows;
@@ -1459,6 +1461,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 HasCustomGraphWidth = repository.HistoryGraphWidth > 0,
                 BranchesAsTree = BranchesAsTree,
                 FilesAsTree = FilesAsTree,
+                DiffWhitespace = DiffWhitespace,
                 SidebarFolders = new() { Expanded = [.. repository.SidebarFolders.Expanded], Collapsed = [.. repository.SidebarFolders.Collapsed] },
             };
             tab.CommitSucceeded += message =>
@@ -1783,6 +1786,8 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.DiffFontSize = DiffFontSelection.Size;
             settings.Ui.DiffFontWeight = DiffFontSelection.Weight.ToString();
             settings.Ui.DiffViewMode = DiffMode == DiffViewMode.SideBySide ? "SideBySide" : "Inline";
+            settings.Ui.DiffIgnoreLineEndings = IgnoreLineEndingChanges;
+            settings.Ui.DiffIgnoreWhitespace = IgnoreWhitespaceChanges;
             settings.Ui.ShowFullOutput = ShowFullOutput;
             settings.Ui.BrowserTreeWidth = BrowserWindow.TreeWidth;
             settings.Ui.BranchesAsTree = BranchesAsTree;

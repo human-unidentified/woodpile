@@ -108,6 +108,14 @@ public partial class RepoTabViewModel
             {
                 _ui.Observe(RefreshWorkingDiffAfterStatusAsync(primary), "Refresh working diff");
             }
+            else if (_noticeChanges.Count > 0)
+            {
+                RefreshHiddenDiff();
+            }
+        }
+        else if (_noticeChanges.Count > 0)
+        {
+            RefreshHiddenDiff();
         }
     }
 

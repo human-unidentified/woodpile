@@ -5,14 +5,15 @@
       xmlns:views="using:Woodpile.App.Views"
       x:Class="Woodpile.App.Views.DiffPane"
       x:DataType="vm:MainWindowViewModel"
-      RowDefinitions="Auto,*">
+      RowDefinitions="Auto,Auto,*">
     <Border Grid.Row="0" Classes="paneHeader">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
             <TextBlock Text="{Binding $parent[views:DiffPane].Title}"
                        Classes="mono muted"
                        VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis" />
-            <Border Grid.Column="1"
+            <views:DiffToolbar Grid.Column="1" />
+            <Border Grid.Column="2"
                     Classes="seg"
                     VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
@@ -30,7 +31,10 @@
             </Border>
         </Grid>
     </Border>
-    <controls:DiffViewControl Grid.Row="1"
+    <views:HiddenChangesNotice Grid.Row="1"
+                               Text="{Binding $parent[views:DiffPane].HiddenNotice}" />
+    <controls:DiffViewControl x:Name="DiffView"
+                              Grid.Row="2"
                               Lines="{Binding $parent[views:DiffPane].Lines}"
                               IsCovered="{Binding $parent[views:DiffPane].IsCovered}"
                               Mode="{Binding DiffMode}"

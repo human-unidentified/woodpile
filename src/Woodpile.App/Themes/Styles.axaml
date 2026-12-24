@@ -811,6 +811,47 @@
     <Style Selector="Button.icon">
         <Setter Property="Padding" Value="0" />
     </Style>
+    <!-- A button of the diff header. The frame and the fill of "on" mean that the diff leaves changes out. -->
+    <Style Selector="Button.diffTool">
+        <Setter Property="MinWidth" Value="28" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.diffTool:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Button.diffTool:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.diffTool.on">
+        <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
+    </Style>
+    <Style Selector="Button.diffTool.on /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpSelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource WoodpileAccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WpSelTextBrush}" />
+    </Style>
+    <Style Selector="Border.hiddenNotice">
+        <Setter Property="Padding" Value="12,8" />
+    </Style>
+    <Style Selector="Button.noticeLink">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentTextBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.noticeLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WpHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource WoodpileAccentTextBrush}" />
+    </Style>
     <Style Selector="Button.compact">
         <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
     </Style>

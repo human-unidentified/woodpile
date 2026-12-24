@@ -9,6 +9,7 @@
 - `Settings > Appearance` can turn syntax colors off, and sets the largest file that gets colors: from 1 to 50 MB, 10 MB by default.
 - `THIRD-PARTY-NOTICES.txt` with the licenses of the included libraries, grammars and themes is next to the app.
 - The diff marks the words that changed inside a changed line with a stronger background.
+- A diff options button in Changes, History and file history can hide line ending changes or all whitespace changes. Staging and discarding lines and hunks is off while an option is on.
 
 ### Changed
 - Rows are no longer highlighted under the pointer by default. You can turn the highlight on in `Settings > Appearance`. A choice that you saved before stays.

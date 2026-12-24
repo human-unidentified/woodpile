@@ -83,7 +83,9 @@ public sealed partial class MainWindow
         }
 
         // Only the width and the font decide, so the header does not change its height while the user selects.
-        var wrapped = DiffHeaderFit.Wraps(available, UiTokens.Size("UiFont12"), UiTokens.Space(12));
+        // The diff buttons stay on the first line, so only the rest of the header counts.
+        var forTitleAndActions = available - ChangesDiffToolbar.DesiredSize.Width - UiTokens.Space(8);
+        var wrapped = DiffHeaderFit.Wraps(forTitleAndActions, UiTokens.Size("UiFont12"), UiTokens.Space(12));
         if (wrapped == (Grid.GetRow(ChangesDiffActions) == 1))
         {
             return;
@@ -91,7 +93,7 @@ public sealed partial class MainWindow
 
         Grid.SetRow(ChangesDiffActions, wrapped ? 1 : 0);
         Grid.SetColumn(ChangesDiffActions, wrapped ? 0 : 1);
-        Grid.SetColumnSpan(ChangesDiffActions, wrapped ? 2 : 1);
+        Grid.SetColumnSpan(ChangesDiffActions, wrapped ? 3 : 1);
         Grid.SetColumnSpan(ChangesDiffTitle, wrapped ? 2 : 1);
         ChangesDiffHeader.Classes.Set("wrapped", wrapped);
     }

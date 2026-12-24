@@ -50,7 +50,7 @@ public partial class RepoTabViewModel
     private int _selectedWorkingDiffLinesCount;
 
     public string? PartialActionsBlockedReason =>
-        DisabledActionRules.PartialChangeBlockedReason(_workingDiffFile?.HasDecodingErrors == true);
+        DisabledActionRules.PartialChangeBlockedReason(_workingDiffFile?.HasDecodingErrors == true, HidesPartOfShownDiff);
 
     /// <summary>Why "Discard hunk" and "Discard lines" are off. Staging a part of the file stays on.</summary>
     public string? PartialDiscardBlockedReason =>
@@ -81,6 +81,7 @@ public partial class RepoTabViewModel
         }
 
         CancelAndDispose(ref _changesDiffCancellation);
+        _noticeCheck.Cancel();
 
         // The selection moves again before its diff showed. The older diff must not stay any longer.
         var wasOutdated = IsChangesDiffOutdated;
@@ -120,6 +121,7 @@ public partial class RepoTabViewModel
         try
         {
             var lines = new List<DiffLine>();
+            var hiddenChanges = new List<FileChangeItem>();
             var sources = new List<SyntaxFileSource?>();
             var totalLines = 0;
             var notShown = 0;
@@ -138,6 +140,11 @@ public partial class RepoTabViewModel
                 if (token.IsCancellationRequested)
                 {
                     return;
+                }
+
+                if (fileLines.Any(WhitespaceDiff.IsHiddenLine))
+                {
+                    hiddenChanges.Add(change);
                 }
 
                 lines.Add(new DiffLine(DiffLineKind.FileHeader, null, null, change.DisplayPath));
@@ -161,7 +168,9 @@ public partial class RepoTabViewModel
 
             token.ThrowIfCancellationRequested();
             var deadline = ColorDeadline(_staleChangesDiff, token);
-            ShowChangesDiff(header, await WithColorsAsync(IsChangesDiffOnScreen, deadline, lines, sources, token));
+            var colored = await WithColorsAsync(IsChangesDiffOnScreen, deadline, lines, sources, token);
+            var anyHidden = lines.Any(WhitespaceDiff.IsHiddenLine);
+            ShowChangesDiff(header, colored, anyHidden ? WhitespaceDiff.SomeHiddenNotice : null, hiddenChanges);
         }
         catch (OperationCanceledException)
         {
@@ -190,8 +199,13 @@ public partial class RepoTabViewModel
     }
 
     // The header and the lines always change together.
-    private void ShowChangesDiff(string header, IReadOnlyList<DiffLine>? lines)
+    private void ShowChangesDiff(
+        string header,
+        IReadOnlyList<DiffLine>? lines,
+        string? hiddenNotice = null,
+        IReadOnlyList<FileChangeItem>? hiddenChanges = null)
     {
+        _noticeChanges = hiddenChanges ?? [];
         _staleChangesDiff?.Stop();
         _shownChangesDiffKey = _selectedChangesDiffKey;
 
@@ -202,6 +216,7 @@ public partial class RepoTabViewModel
         }
 
         ChangesDiffHeader = header;
+        ChangesDiffHiddenNotice = hiddenNotice;
         ChangesDiffLines = lines;
         _isQuickChangesRun &= lines is null;
     }
@@ -256,7 +271,7 @@ public partial class RepoTabViewModel
                 return;
             }
 
-            var files = await Session.ReadWorkingDiffAsync(change.Path, staged: change.IsStaged, oldPath: change.OldPath, cancellationToken: token);
+            var (files, hidden) = await ReadWorkingFileAsync(change, token);
             token.ThrowIfCancellationRequested();
             var diffFile = files.FirstOrDefault();
             if (diffFile is null)
@@ -273,14 +288,22 @@ public partial class RepoTabViewModel
                 return;
             }
 
+            if (hidden)
+            {
+                ShowChangesDiff(
+                    change.DisplayPath,
+                    diffFile.IsRenamed ? [WhitespaceDiff.RenamedLine(diffFile.OldPath, hidden)] : [],
+                    WhitespaceDiff.NoticeFor(diffFile),
+                    [change]);
+                return;
+            }
+
             if (diffFile.IsRenamed && diffFile.Hunks.Count == 0)
             {
                 var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : change.OldPath ?? string.Empty;
                 _workingDiffFile = diffFile;
                 NotifyWorkingDiffChange();
-                ShowChangesDiff(
-                    change.DisplayPath,
-                    [new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {oldPath}. No content changes.")]);
+                ShowChangesDiff(change.DisplayPath, [WhitespaceDiff.RenamedLine(oldPath, hidden)]);
                 return;
             }
 
@@ -423,7 +446,7 @@ public partial class RepoTabViewModel
                 return lines;
             }
 
-            var files = await Session.ReadWorkingDiffAsync(change.Path, staged: change.IsStaged, oldPath: change.OldPath, cancellationToken: token);
+            var (files, hidden) = await ReadWorkingFileAsync(change, token);
             token.ThrowIfCancellationRequested();
             var diffFile = files.FirstOrDefault();
             if (diffFile is null)
@@ -438,10 +461,20 @@ public partial class RepoTabViewModel
                 return lines;
             }
 
-            if (diffFile.IsRenamed && diffFile.Hunks.Count == 0)
+            if (diffFile.IsRenamed && (hidden || diffFile.Hunks.Count == 0))
             {
                 var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : change.OldPath ?? string.Empty;
-                lines.Add(new DiffLine(DiffLineKind.Context, null, null, $"Renamed from {oldPath}. No content changes."));
+                lines.Add(WhitespaceDiff.RenamedLine(oldPath, hidden));
+            }
+
+            if (hidden)
+            {
+                lines.Add(WhitespaceDiff.HiddenLine(diffFile));
+                return lines;
+            }
+
+            if (diffFile.IsRenamed && diffFile.Hunks.Count == 0)
+            {
                 return lines;
             }
 
@@ -459,6 +492,10 @@ public partial class RepoTabViewModel
 
         return lines;
     }
+
+    private Task<(IReadOnlyList<DiffFile> Files, bool Hidden)> ReadWorkingFileAsync(FileChangeItem change, CancellationToken token) =>
+        WhitespaceDiff.ReadAsync(_diffWhitespace, whitespace => Session.ReadWorkingDiffAsync(
+            change.Path, change.IsStaged, change.OldPath, whitespace, token));
 
     private async Task LoadPlainTextFileAsync(
         string path,
@@ -522,7 +559,7 @@ public partial class RepoTabViewModel
         var shown = _workingDiffFile;
         try
         {
-            var files = await Session.ReadWorkingDiffAsync(change.Path, staged: change.IsStaged, oldPath: change.OldPath);
+            var files = await Session.ReadWorkingDiffAsync(change.Path, change.IsStaged, change.OldPath, _diffWhitespace);
             if (_disposed || !ReferenceEquals(_workingDiffFile, shown) || !Equals(_workingChange, change))
             {
                 return;

@@ -18,6 +18,12 @@ public static class PatchBuilder
         IReadOnlyList<(int HunkIndex, IReadOnlySet<int> LineIndexes)> groups,
         bool reverse = false)
     {
+        // The lines of such a diff are not the lines of the file, so the patch would change other text.
+        if (file.IgnoresWhitespace)
+        {
+            throw new InvalidOperationException(PartialChangeOps.HiddenChangesReason);
+        }
+
         if (groups.Count == 0)
         {
             throw new ArgumentException("Select at least one hunk.", nameof(groups));

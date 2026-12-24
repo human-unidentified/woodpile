@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json.Nodes;
 using Woodpile.App.ViewModels;
+using Woodpile.Git.Model;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
 using Woodpile.Tests.App.Fakes;
@@ -68,6 +69,21 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         Assert.False(viewModel.HighlightRows);
         viewModel.LoadPreferences();
         Assert.False(viewModel.CreateSettingsDialogResult(null).HighlightRows);
+    }
+
+    [Fact]
+    public void SavedDiffOption_LoadsAtStart()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        File.WriteAllText(path, """{ "ui": { "diffIgnoreWhitespace": true } }""");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"));
+
+        viewModel.LoadPreferences();
+
+        Assert.True(viewModel.IgnoreWhitespaceChanges);
+        Assert.False(viewModel.IgnoreLineEndingChanges);
+        Assert.Equal(DiffWhitespace.IgnoreAll, viewModel.DiffWhitespace);
     }
 
     [Fact]

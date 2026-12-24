@@ -1,0 +1,32 @@
+<StackPanel xmlns="https://github.com/avaloniaui"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:vm="using:Woodpile.App.ViewModels"
+            xmlns:controls="using:Woodpile.App.Controls"
+            x:Class="Woodpile.App.Views.DiffToolbar"
+            x:DataType="vm:MainWindowViewModel"
+            Orientation="Horizontal"
+            Spacing="{StaticResource Space2}"
+            VerticalAlignment="Center">
+    <Button x:Name="OptionsButton"
+            Classes="mini icon diffTool"
+            Classes.on="{Binding HidesDiffChanges}"
+            ToolTip.Tip="{Binding DiffOptionsToolTip}"
+            AutomationProperties.Name="{Binding DiffOptionsName}">
+        <controls:StrokeIcon Data="{StaticResource IconDiffOptions}" Size="14" />
+        <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight"
+                    Opened="OnOptionsOpened">
+                <StackPanel Spacing="{StaticResource Space8}">
+                    <CheckBox x:Name="IgnoreLineEndingsOption"
+                              Content="Ignore line ending changes"
+                              IsChecked="{Binding IgnoreLineEndingChanges, Mode=TwoWay}"
+                              ToolTip.Tip="Hide changes between CRLF and LF (git diff --ignore-cr-at-eol). Staging and discarding lines is off while this is on." />
+                    <CheckBox x:Name="IgnoreWhitespaceOption"
+                              Content="Ignore whitespace changes"
+                              IsChecked="{Binding IgnoreWhitespaceChanges, Mode=TwoWay}"
+                              ToolTip.Tip="Hide changes of spaces, tabs and line endings (git diff -w). Staging and discarding lines is off while this is on." />
+                </StackPanel>
+            </Flyout>
+        </Button.Flyout>
+    </Button>
+</StackPanel>
