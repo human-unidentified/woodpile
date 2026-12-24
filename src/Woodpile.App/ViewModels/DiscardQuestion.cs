@@ -6,15 +6,12 @@ public sealed record DiscardQuestion(
     string Question,
     string Detail,
     string ConfirmText,
-    bool Dangerous,
     IReadOnlyList<string>? Items)
 {
     /// <returns>Null when the discard has nothing to do.</returns>
-    /// <param name="fromFolder">A folder row gave the files. The user did not name them one by one, so Cancel is the default.</param>
     public static DiscardQuestion? For(
         IReadOnlyList<FileChangeItem> items,
         DiscardSelection selection,
-        bool fromFolder,
         string trashName)
     {
         var repositories = selection.Repositories.ToHashSet(StringComparer.Ordinal);
@@ -35,7 +32,6 @@ public sealed record DiscardQuestion(
                 $"Delete the git repository '{items[0].Path}'?",
                 $"The folder and its history are moved to the {trashName}.",
                 $"Move to {trashName}",
-                fromFolder,
                 Items: null);
         }
 
@@ -52,7 +48,6 @@ public sealed record DiscardQuestion(
                 untrackedFileCount == 1 ? $"Delete '{touched[0].Path}'?" : $"Delete {untrackedFileCount} files?",
                 $"Files are moved to the {trashName}.{notTouched}",
                 $"Move to {trashName}",
-                fromFolder,
                 listedItems);
         }
 
@@ -74,7 +69,6 @@ public sealed record DiscardQuestion(
                 : $"Discard changes to {discardCount} changed {(discardCount == 1 ? "file" : "files")}?",
             lossNote + trashNote + notTouched,
             "Discard",
-            Dangerous: true,
             listedItems);
     }
 

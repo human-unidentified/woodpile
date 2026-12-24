@@ -34,6 +34,8 @@
 - Two quick clicks on `Push`, `Pull`, `Merge`, `Branch`, `Worktree`, `Discard` or `Tag` open one dialog, not two. A dialog that is still loading does not open after you go to another tab or close its tab.
 - The `Amend` box is off in a repository without commits, and its tooltip says why. Before, you could check it and got `Amend message`, but there was no commit to amend.
 - A command that still waits for another git command, for example `Stage`, does not run after you close its tab or the window. The question before the close says so. A command that already runs goes on to its end.
+- The question that moves only new files, or a nested repository, to the Recycle Bin has `Cancel` as the default button. `Enter` no longer deletes the files.
+- The question before a recent commit message replaces your text has `Cancel` as the default button. `Enter` no longer replaces the text.
 
 ## [0.2.1] - 2026-12-24
 

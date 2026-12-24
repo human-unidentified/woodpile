@@ -449,7 +449,7 @@ public sealed partial class MainWindow
         }, "Discard");
     }
 
-    /// <param name="fromFolder">A folder row gave the files. The user did not name them one by one, so Cancel is the default.</param>
+    /// <param name="fromFolder">A folder row gave the files.</param>
     private async Task DiscardSelectedChangeAsync(RepoTabViewModel tab, IReadOnlyList<FileChangeItem> items, bool fromFolder = false)
     {
         if (items.Count == 0)
@@ -470,7 +470,7 @@ public sealed partial class MainWindow
         }
 
         var selection = await DiscardTargets.ForSelectionAsync(items, folder => tab.Session.ReadUntrackedFilesAsync(folder), fromFolder);
-        if (DiscardQuestion.For(items, selection, fromFolder, PlatformShell.TrashName) is not { } question)
+        if (DiscardQuestion.For(items, selection, PlatformShell.TrashName) is not { } question)
         {
             await ShowTabDialogAsync(
                 tab,
@@ -485,7 +485,7 @@ public sealed partial class MainWindow
             question.Question,
             question.Detail,
             question.ConfirmText,
-            question.Dangerous || notice is not null,
+            dangerous: true,
             question.Items,
             notice: notice));
         if (confirm)
@@ -592,7 +592,7 @@ public sealed partial class MainWindow
                             "Replace the current message?",
                             "The text in the message box is replaced by the recent message.",
                             "Replace",
-                            dangerous: false).ShowDialog<bool>(this);
+                            dangerous: true).ShowDialog<bool>(this);
                         if (!replace || !ReferenceEquals(viewModel.ActiveTab, tab))
                         {
                             return;
