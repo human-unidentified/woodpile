@@ -241,7 +241,7 @@ public sealed class Settings
 
         public bool FilesAsTree { get; set; } = true;
 
-        public bool HighlightRows { get; set; } = true;
+        public bool HighlightRows { get; set; }
     }
 
     public sealed class FetchSettings
