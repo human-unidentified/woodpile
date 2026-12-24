@@ -405,6 +405,14 @@ public sealed class DiffViewControl : Decorator
             {
                 _lines = value;
                 HasDrawnItsLines = false;
+
+                // A click before the next render must not hit a button of the old lines.
+                _hunkHitTargets.Clear();
+                if (value.Count == 0 && _scrollViewer is not null)
+                {
+                    _scrollViewer.Offset = default;
+                }
+
                 CloseBlockedToolTip();
                 _rows = SideBySideBuilder.Build(value);
                 _wordMarks = new DiffWordMarks(value, _rows);

@@ -16,7 +16,7 @@ public sealed class SyntaxServiceTests
     public SyntaxServiceTests() => _service = new SyntaxService(_ui, _loader, _warnings.Add);
 
     [Fact]
-    public async Task Show_StartsNothingBeforeTheDelay()
+    public async Task Show_StartsAtOnce()
     {
         var diff = Attach("a.cs");
         var changes = 0;
@@ -24,39 +24,37 @@ public sealed class SyntaxServiceTests
 
         diff.Show(0, 0);
 
-        var timer = Assert.Single(_ui.Timers);
-        Assert.Equal(SyntaxService.Delay, timer.Interval);
-        Assert.True(timer.IsEnabled);
-        Assert.Empty(_loader.Calls);
-
-        timer.Tick();
         var call = await _loader.NextCallAsync();
         call.Complete();
         await _ui.WaitForObservedAsync();
 
         Assert.Equal(1, changes);
         Assert.NotNull(diff.ColorsOf(0));
-        Assert.False(timer.IsEnabled);
+        Assert.Equal(SyntaxService.Delay, Assert.Single(_ui.Timers).Interval);
     }
 
     [Fact]
-    public async Task HeldKey_StartsOnlyTheLastDiff()
+    public async Task HeldKey_StartsOnlyTheFirstAndTheLastDiff()
     {
-        DiffSyntax? shown = null;
-        for (var i = 0; i < 40; i++)
+        var shown = Attach("file0.cs");
+        shown.Show(0, 0);
+        var first = await _loader.NextCallAsync();
+        for (var i = 1; i < 40; i++)
         {
-            shown?.Hide();
+            shown.Hide();
             shown = Attach($"file{i}.cs");
             shown.Show(0, 0);
         }
 
-        Assert.Empty(_loader.Calls);
-        Assert.Single(_ui.Timers).Tick();
-        var call = await _loader.NextCallAsync();
-        call.Complete();
+        Assert.True(first.Token.IsCancellationRequested);
+        first.Complete();
+        Assert.Single(_loader.Calls);
+
+        _ui.Timers[0].Tick();
+        (await _loader.NextCallAsync()).Complete();
         await _ui.WaitForObservedAsync();
 
-        Assert.Equal("file39.cs", Assert.Single(_loader.Calls).Path);
+        Assert.Equal(["file0.cs", "file39.cs"], _loader.Calls.Select(call => call.Path));
     }
 
     [Fact]
@@ -92,7 +90,6 @@ public sealed class SyntaxServiceTests
     {
         var first = Attach("first.cs");
         first.Show(0, 0);
-        _ui.Timers[0].Tick();
         var cancelled = await _loader.NextCallAsync();
 
         var second = Attach("second.cs");
@@ -105,6 +102,11 @@ public sealed class SyntaxServiceTests
         cancelled.Complete();
         var newest = await _loader.NextCallAsync();
         newest.Complete();
+        await _ui.WaitForObservedAsync();
+
+        // The older one is not started at once: the newest can be about to replace it.
+        Assert.Equal(2, _loader.Calls.Count);
+        _ui.Timers[0].Tick();
         var older = await _loader.NextCallAsync();
         older.Complete();
         await _ui.WaitForObservedAsync();
@@ -119,9 +121,11 @@ public sealed class SyntaxServiceTests
     {
         var first = Attach("first.cs");
         first.Show(0, 0);
+        var replaced = await _loader.NextCallAsync();
         var second = Attach("second.cs");
         second.Show(0, 0);
         _ui.Timers[0].Tick();
+        replaced.Complete();
         var cancelled = await _loader.NextCallAsync();
 
         second.Hide();
@@ -135,6 +139,91 @@ public sealed class SyntaxServiceTests
         Assert.Equal("first.cs", other.Path);
         Assert.NotNull(first.ColorsOf(0));
         Assert.Null(second.ColorsOf(0));
+    }
+
+    [Fact]
+    public async Task WaitForColors_EndsWhenTheyAreLoaded_WithNoDeadline()
+    {
+        var lines = Lines("a.cs");
+
+        var wait = _service.WaitForColorsAsync(lines, NoDeadline, default);
+        (await _loader.NextCallAsync()).Complete();
+        await wait;
+
+        Assert.NotNull(((SyntaxDiffLines)lines).Syntax.ColorsOf(0));
+    }
+
+    [Fact]
+    public async Task WaitForColors_EndsAtTheDeadline_AndTheColorsComeLater()
+    {
+        var lines = Lines("a.cs");
+        var diff = ((SyntaxDiffLines)lines).Syntax;
+
+        var deadline = new TaskCompletionSource();
+        var wait = _service.WaitForColorsAsync(lines, deadline.Task, default);
+        var call = await _loader.NextCallAsync();
+        Assert.False(wait.IsCompleted);
+        deadline.SetResult();
+        await wait;
+
+        // A view has the diff now, and its render does not start the load again.
+        var changes = 0;
+        diff.Changed += () => changes++;
+        diff.Show(0, 0);
+        Assert.False(call.Token.IsCancellationRequested);
+        call.Complete();
+        await _ui.WaitForObservedAsync();
+
+        Assert.Equal((1, 1), (changes, _loader.Calls.Count));
+    }
+
+    [Fact]
+    public async Task CancelledWait_CancelsTheLoad()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var wait = _service.WaitForColorsAsync(Lines("a.cs"), NoDeadline, cancellation.Token);
+        var call = await _loader.NextCallAsync();
+
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => wait);
+        Assert.True(call.Token.IsCancellationRequested);
+        Assert.True(_service.IsIdle);
+        call.Complete();
+        await _ui.WaitForObservedAsync();
+    }
+
+    // A diff with no source gets no colors, as with highlighting off.
+    [Fact]
+    public async Task WaitForColors_OfLinesWithoutColors_EndsAtOnce()
+    {
+        var wait = _service.WaitForColorsAsync(
+            [new DiffLine(DiffLineKind.Added, null, 1, "x")], NoDeadline, default);
+
+        Assert.True(wait.IsCompletedSuccessfully);
+        await wait;
+        Assert.Empty(_ui.Timers);
+    }
+
+    // The limit of the click has ended.
+    [Fact]
+    public void WaitForColors_AfterTheDeadline_DoesNotWait_AndStartsNothing()
+    {
+        var wait = _service.WaitForColorsAsync(Lines("a.cs"), Task.CompletedTask, default);
+
+        Assert.True(wait.IsCompletedSuccessfully);
+        Assert.Empty(_loader.Calls);
+    }
+
+    [Fact]
+    public async Task WaitForColors_SoonAfterAnotherDiff_DoesNotWait()
+    {
+        Attach("a.cs").Show(0, 0);
+        await _loader.NextCallAsync();
+
+        var wait = _service.WaitForColorsAsync(Lines("b.cs"), NoDeadline, default);
+
+        Assert.True(wait.IsCompletedSuccessfully);
     }
 
     [Fact]
@@ -336,13 +425,61 @@ public sealed class SyntaxServiceTests
         Assert.Same(lines, _service.Attach(Repository, lines, [null]));
     }
 
+    [Fact]
+    public async Task WaitForColors_WithHighlightingOff_DoesNotWait()
+    {
+        _service.Use(SyntaxPreferences.Default with { Enabled = false });
+
+        var wait = _service.WaitForColorsAsync(Lines("a.cs"), NoDeadline, default);
+
+        Assert.True(wait.IsCompletedSuccessfully);
+        Assert.Empty(_ui.Timers);
+        Assert.Empty(_loader.Calls);
+    }
+
+    [Fact]
+    public async Task WaitForColors_OfALargeFile_EndsAtOnce_AndTheLoadGoesOn()
+    {
+        var lines = Lines("a.cs");
+        var wait = _service.WaitForColorsAsync(lines, NoDeadline, default);
+        var call = await _loader.NextCallAsync();
+
+        call.LargeFile!();
+        await wait;
+
+        Assert.False(call.Token.IsCancellationRequested);
+        call.Complete();
+        await _ui.WaitForObservedAsync();
+        Assert.NotNull(((SyntaxDiffLines)lines).Syntax.ColorsOf(0));
+    }
+
+    [Fact]
+    public async Task TurnedOff_EndsTheWait_AndClearsTheCacheAfterTheRunningLoad()
+    {
+        var wait = _service.WaitForColorsAsync(Lines("a.cs"), NoDeadline, default);
+        var call = await _loader.NextCallAsync();
+
+        _service.Use(SyntaxPreferences.Default with { Enabled = false });
+        await wait;
+
+        // The load can still add its result.
+        Assert.Equal(0, _loader.CacheClears);
+        call.Complete();
+        await _ui.WaitForObservedAsync();
+        Assert.Equal(1, _loader.CacheClears);
+    }
+
+    private static Task NoDeadline { get; } = new TaskCompletionSource().Task;
+
+    private IReadOnlyList<DiffLine> Lines(string path) =>
+        _service.Attach(Repository, [new DiffLine(DiffLineKind.Added, null, 1, "x")], [Source(path)]);
+
     // The fake loader runs no git command.
     private static SyntaxRepository Repository { get; } = new(".", Runner: null!);
 
     private static SyntaxFileSource Source(string path) => new(Old: null, new SyntaxSide(path, "id", DiskPath: null));
 
-    private DiffSyntax Attach(string path) =>
-        ((SyntaxDiffLines)_service.Attach(Repository, [new DiffLine(DiffLineKind.Added, null, 1, "x")], [Source(path)])).Syntax;
+    private DiffSyntax Attach(string path) => ((SyntaxDiffLines)Lines(path)).Syntax;
 
     private SyntaxService Service(long maxBytesPerDiff) => new(_ui, _loader, _warnings.Add, maxBytesPerDiff);
 
@@ -379,6 +516,10 @@ public sealed class SyntaxServiceTests
 
         public int MaxFileBytes { get; set; }
 
+        public int CacheClears { get; private set; }
+
+        public void ClearCache() => CacheClears++;
+
         public SyntaxColorScheme Scheme { get; } = new(new TextMateThemes(_ => { }));
 
         public IReadOnlyList<Call> Calls
@@ -398,9 +539,10 @@ public sealed class SyntaxServiceTests
             SyntaxFileSource source,
             int oldLines,
             int newLines,
-            CancellationToken cancellationToken)
+            Action? onLargeFile = null,
+            CancellationToken cancellationToken = default)
         {
-            var call = new Call(source.New!.Path, oldLines, newLines, cancellationToken);
+            var call = new Call(source.New!.Path, oldLines, newLines, cancellationToken) { LargeFile = onLargeFile };
             lock (_calls)
             {
                 _calls.Add(call);
@@ -420,6 +562,8 @@ public sealed class SyntaxServiceTests
     private sealed record Call(string Path, int OldLines, int NewLines, CancellationToken Token)
     {
         public TaskCompletionSource<SyntaxFileColors> Result { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Action? LargeFile { get; init; }
 
         // Each line adds 8 bytes to the estimate of the result.
         public void Complete(int lines = 1) => Result.SetResult(new SyntaxFileColors(

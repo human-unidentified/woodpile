@@ -49,8 +49,8 @@ public sealed class SyntaxWindowTests(HeadlessApp app)
             await tab.SelectCommitByShaAsync(repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
             await driver.WaitForAsync(() => view.ColoredTextCount == 3, () => $"{view.ColoredTextCount} colored texts");
 
-            // One batch check and two blobs.
-            Assert.Equal(3, ColorGitCalls());
+            // One process for both blobs.
+            Assert.Equal(1, ColorGitCalls());
 
             driver.ViewModel.SetDiffMode(DiffViewMode.SideBySide);
             await driver.WaitForAsync(() => view.ColoredTextCount == 4);
@@ -67,7 +67,7 @@ public sealed class SyntaxWindowTests(HeadlessApp app)
 
             // A late request would still wait here, and then show in the log.
             await driver.WaitForAsync(() => driver.ViewModel.IsSyntaxIdle);
-            Assert.Equal(3, ColorGitCalls());
+            Assert.Equal(1, ColorGitCalls());
         });
     }
 

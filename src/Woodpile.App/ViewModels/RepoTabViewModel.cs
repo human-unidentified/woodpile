@@ -276,7 +276,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         CancelAndDispose(ref _historyCancellation);
         CancelAndDispose(ref _historyLabelsCancellation);
         CancelAndDispose(ref _detailsCancellation);
-        CancelAndDispose(ref _staleDetailsCancellation);
+        _staleDetails?.Stop();
+        _staleChangesDiff?.Stop();
+        _staleFileHistoryDiff?.Stop();
         CancelAndDispose(ref _fileDiffCancellation);
         CancelAndDispose(ref _fileHistoryCancellation);
         CancelAndDispose(ref _fileHistoryDiffCancellation);

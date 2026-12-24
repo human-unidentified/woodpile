@@ -17,7 +17,7 @@ public sealed class SyntaxWorkTests : IDisposable
     private readonly MemoryCommandLog _log = new();
     private SyntaxCounts _counts = new();
     private RepoTabViewModel? _tab;
-    private InlineUiTimer? _delay;
+    private SyntaxService? _service;
     private DiffSyntax? _drawn;
 
     public void Dispose()
@@ -26,7 +26,7 @@ public sealed class SyntaxWorkTests : IDisposable
         _repo.Dispose();
     }
 
-    // Only the color loader asks git for a batch check or a blob in these flows.
+    // Only the color loader asks git for blobs in these flows, with one process for each request.
     private int GitCalls => _log.Entries.Count(entry => entry.Arguments.Contains("cat-file"));
 
     [Fact]
@@ -41,18 +41,18 @@ public sealed class SyntaxWorkTests : IDisposable
         await SelectChangeAsync("a.cs");
         await DelayEndsAsync();
 
-        // One batch check and one blob. The new side is the file on disk.
-        AssertWork(requests: 1, gitCalls: 2, parses: 2);
+        // One blob. The new side is the file on disk.
+        AssertWork(requests: 1, gitCalls: 1, parses: 2);
         Draw(_tab!.ChangesDiffLines);
-        Assert.False(_delay!.IsEnabled);
+        Assert.False(Pause.IsEnabled);
 
         await SelectChangeAsync("b.cs");
         await DelayEndsAsync();
-        AssertWork(requests: 2, gitCalls: 4, parses: 4);
+        AssertWork(requests: 2, gitCalls: 2, parses: 4);
 
         await SelectChangeAsync("a.cs");
         await DelayEndsAsync();
-        AssertWork(requests: 3, gitCalls: 4, parses: 4);
+        AssertWork(requests: 3, gitCalls: 2, parses: 4);
         Assert.Equal(_counts.ExpectedColorMappings, _counts.ColorMappings);
     }
 
@@ -68,13 +68,12 @@ public sealed class SyntaxWorkTests : IDisposable
         await SelectCommitAsync(first);
         await DelayEndsAsync();
 
-        // One batch check and two blobs.
-        AssertWork(requests: 1, gitCalls: 3, parses: 2);
+        AssertWork(requests: 1, gitCalls: 1, parses: 2);
 
         await SelectCommitAsync(second);
         await DelayEndsAsync();
         // The blob of the first commit is the old side here, and it is cached.
-        AssertWork(requests: 2, gitCalls: 5, parses: 3);
+        AssertWork(requests: 2, gitCalls: 2, parses: 3);
 
         await SelectCommitAsync(first);
         await DelayEndsAsync();
@@ -83,7 +82,7 @@ public sealed class SyntaxWorkTests : IDisposable
         Draw(_tab.DiffLines);
         await DelayEndsAsync();
 
-        Assert.Equal((5, 3), (GitCalls, _counts.Parses));
+        Assert.Equal((2, 3), (GitCalls, _counts.Parses));
         Assert.Equal(_counts.ExpectedColorMappings, _counts.ColorMappings);
     }
 
@@ -103,8 +102,8 @@ public sealed class SyntaxWorkTests : IDisposable
         Draw(_tab.ChangesDiffLines);
 
         Assert.Same(shown, _tab.ChangesDiffLines);
-        Assert.False(_delay!.IsEnabled);
-        AssertWork(requests: 1, gitCalls: 2, parses: 2);
+        Assert.False(Pause.IsEnabled);
+        AssertWork(requests: 1, gitCalls: 1, parses: 2);
     }
 
     [Fact]
@@ -121,7 +120,7 @@ public sealed class SyntaxWorkTests : IDisposable
         await _ui.WaitForObservedAsync();
         Draw(_tab.ChangesDiffLines);
         Assert.Same(shown, _tab.ChangesDiffLines);
-        Assert.False(_delay!.IsEnabled);
+        Assert.False(Pause.IsEnabled);
         AssertWork(requests: 1, gitCalls: 0, parses: 1);
 
         await SelectChangeAsync("other.cs");
@@ -155,16 +154,19 @@ public sealed class SyntaxWorkTests : IDisposable
         _tab = await OpenAsync();
         await _tab.LoadHistoryAsync();
 
+        // The first press. The colors start at once.
         await SelectCommitAsync(commits[0]);
-        await DelayEndsAsync();
+
+        // Held: each press comes before the diff of the one before can show. The pause of the service never
+        // ends here, because its timer is a fake, so no load of the machine can end it.
         foreach (var commit in commits.Skip(1))
         {
-            await SelectCommitAsync(commit);
+            await _tab.SelectCommitByShaAsync(commit);
         }
 
-        await DelayEndsAsync();
+        await LastPressAsync();
 
-        AssertWork(requests: 2, gitCalls: 6, parses: 4);
+        AssertWork(requests: 2, gitCalls: 2, parses: 4);
     }
 
     [Fact]
@@ -188,15 +190,18 @@ public sealed class SyntaxWorkTests : IDisposable
         Assert.Equal((calls, 0), (GitCalls, _counts.Parses));
     }
 
+    private InlineUiTimer Pause => Assert.IsType<InlineUiTimer>(_service!.Pause);
+
     private Task<RepoTabViewModel> OpenAsync() => TestTab.OpenAsync(
         _repo,
         _ui,
-        new SyntaxService(_ui, _counts, _ => { }),
+        _service = new SyntaxService(_ui, _counts, _ => { }),
         new GitRunner(_repo.Runner.ExecutablePath, _log));
 
     private async Task OpenChangesAsync()
     {
         _tab = await OpenAsync();
+        _tab.ShowWorkspace(changes: true);
         await _tab.RefreshStatusAsync();
     }
 
@@ -227,23 +232,35 @@ public sealed class SyntaxWorkTests : IDisposable
             _drawn = syntax;
         }
 
-        // The service makes its timer at the first request. The tab has timers with the same interval.
-        var timers = _ui.Timers.Count;
         syntax.Show(0, 0);
-        if (_delay is null && _ui.Timers.Count > timers)
-        {
-            _delay = _ui.Timers[^1];
-        }
     }
 
     private async Task DelayEndsAsync()
     {
-        if (_delay!.IsEnabled)
+        if (_service!.Pause is { IsEnabled: true })
         {
-            _delay.Tick();
+            Pause.Tick();
         }
 
         await _ui.WaitForObservedAsync();
+    }
+
+    // The key is up: the last diff waits for the pause to end, and then gets its colors.
+    private async Task LastPressAsync()
+    {
+        var work = _ui.WaitForObservedAsync();
+        while (!work.IsCompleted)
+        {
+            if (_service!.Pause is { IsEnabled: true })
+            {
+                Pause.Tick();
+            }
+
+            await Task.WhenAny(work, Task.Delay(10));
+        }
+
+        await work;
+        Draw(_tab!.DiffLines);
     }
 
     private void AssertWork(int requests, int gitCalls, int parses) =>

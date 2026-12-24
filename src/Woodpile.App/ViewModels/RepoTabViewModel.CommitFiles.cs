@@ -131,7 +131,6 @@ public partial class RepoTabViewModel
         _selectedCommitFiles = [];
         ShowCommitTree(fileItems);
         IsCommitFilesStale = false;
-        CancelStaleDelayWhenReplaced();
 
         // A reload of the same content keeps the selection of the user.
         var selected = _commitTree!.Rows.Cast<ITreeRow>().Where(row => selectedKeys.Contains(row.Key)).ToList();
@@ -141,9 +140,19 @@ public partial class RepoTabViewModel
             selected = [first];
         }
 
-        SelectCommitRows(selected);
+        _isAutomaticFileSelection = true;
+        try
+        {
+            SelectCommitRows(selected);
+        }
+        finally
+        {
+            _isAutomaticFileSelection = false;
+        }
+
         if (selected.Count == 0)
         {
+            _staleDetails?.Stop();
             ShowDiff(fileItems.Count == 0 ? "No file changes" : "Select a file", null);
         }
 

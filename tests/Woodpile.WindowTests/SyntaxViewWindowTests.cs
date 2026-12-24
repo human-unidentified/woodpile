@@ -5,6 +5,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Woodpile.App.Controls;
 using Woodpile.App.Highlighting;
+using Woodpile.App.Highlighting.TextMate;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Syntax;
@@ -133,28 +134,28 @@ public sealed class SyntaxViewWindowTests(HeadlessApp app)
         repo.WriteFile("a.cs", Text(5));
         await app.RunAsync(async driver =>
         {
-            var view = new ViewUnderTest(driver, repo);
+            var loader = new HangingLoader();
+            var view = new ViewUnderTest(driver, repo, loader);
             var lines = view.Attach("a.cs", 5);
             view.Control.Lines = lines;
-            await view.RequestedAsync();
+            await view.LoadingAsync(loader, 1);
 
             // A parent of the view is hidden, as a page of the window is.
             view.Host.IsVisible = false;
-            Assert.False(view.Delay.IsEnabled);
+            view.AssertDropped(loader);
 
             view.Host.IsVisible = true;
-            await view.RequestedAsync();
+            await view.LoadingAsync(loader, 2);
 
             view.Host.Child = null;
-            Assert.False(view.Delay.IsEnabled);
+            view.AssertDropped(loader);
 
             view.Host.Child = view.Control;
-            await view.RequestedAsync();
+            await view.LoadingAsync(loader, 3);
 
             // A closed tab: the view gets no lines.
             view.Control.Lines = null;
-            Assert.False(view.Delay.IsEnabled);
-            Assert.Equal(0, view.Counts.Loads);
+            view.AssertDropped(loader);
         });
     }
 
@@ -165,17 +166,18 @@ public sealed class SyntaxViewWindowTests(HeadlessApp app)
         repo.WriteFile("a.cs", Text(5));
         await app.RunAsync(async driver =>
         {
-            var view = new ViewUnderTest(driver, repo);
+            var loader = new HangingLoader();
+            var view = new ViewUnderTest(driver, repo, loader);
             view.Control.IsCovered = true;
             view.Control.Lines = view.Attach("a.cs", 5);
             await driver.WaitForAsync(() => view.Control.HasDrawnItsLines);
             Assert.Equal(0, view.Timers);
 
             view.Control.IsCovered = false;
-            await view.RequestedAsync();
+            await view.LoadingAsync(loader, 1);
 
             view.Control.IsCovered = true;
-            Assert.False(view.Delay.IsEnabled);
+            view.AssertDropped(loader);
         });
     }
 
@@ -189,11 +191,11 @@ public sealed class SyntaxViewWindowTests(HeadlessApp app)
         private readonly InlineUiDispatcher _ui = new();
         private readonly SyntaxService _service;
 
-        public ViewUnderTest(WindowDriver driver, TempRepo repo)
+        public ViewUnderTest(WindowDriver driver, TempRepo repo, ISyntaxLoader? loader = null)
         {
             _driver = driver;
             _repo = repo;
-            _service = new SyntaxService(_ui, Counts, _ => { });
+            _service = new SyntaxService(_ui, loader ?? Counts, _ => { });
             Host = new Border { Child = Control };
             new Window { Width = 600, Height = 300, Content = Host }.Show(driver.Window);
         }
@@ -223,6 +225,23 @@ public sealed class SyntaxViewWindowTests(HeadlessApp app)
 
         public Task RequestedAsync() => _driver.WaitForAsync(() => _ui.Timers.Count == 1 && _ui.Timers[0].IsEnabled);
 
+        // A load that follows a cancel soon waits for the pause to end.
+        public Task LoadingAsync(HangingLoader loader, int loads) => _driver.WaitForAsync(() =>
+        {
+            if (loader.Tokens.Count < loads && _ui.Timers is [{ IsEnabled: true } pause])
+            {
+                pause.Tick();
+            }
+
+            return loader.Tokens.Count == loads;
+        });
+
+        public void AssertDropped(HangingLoader loader)
+        {
+            Assert.True(_service.IsIdle);
+            Assert.True(loader.Tokens[^1].IsCancellationRequested);
+        }
+
         public async Task DelayEndsAsync()
         {
             await RequestedAsync();
@@ -234,6 +253,48 @@ public sealed class SyntaxViewWindowTests(HeadlessApp app)
         {
             Assert.False(Delay.IsEnabled);
             Assert.Equal((1, 1, colorMappings), (Counts.Loads, Counts.Parses, Counts.ColorMappings));
+        }
+    }
+
+    // A load that ends only when it is cancelled.
+    private sealed class HangingLoader : ISyntaxLoader
+    {
+        private readonly List<CancellationToken> _tokens = [];
+
+        public int MaxFileBytes { get; set; }
+
+        public SyntaxColorScheme Scheme { get; } = new(new TextMateThemes(_ => { }));
+
+        public void ClearCache()
+        {
+        }
+
+        public IReadOnlyList<CancellationToken> Tokens
+        {
+            get
+            {
+                lock (_tokens)
+                {
+                    return _tokens.ToList();
+                }
+            }
+        }
+
+        public async Task<SyntaxFileColors> LoadAsync(
+            SyntaxRepository repository,
+            SyntaxFileSource source,
+            int oldLines,
+            int newLines,
+            Action? onLargeFile = null,
+            CancellationToken cancellationToken = default)
+        {
+            lock (_tokens)
+            {
+                _tokens.Add(cancellationToken);
+            }
+
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return new SyntaxFileColors(null, null);
         }
     }
 }

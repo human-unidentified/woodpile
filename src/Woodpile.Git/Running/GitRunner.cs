@@ -26,6 +26,9 @@ public sealed class GitRunner
 
     public string ExecutablePath => _executablePath;
 
+    /// <summary>"cat-file --batch-command" failed: this git is older than 2.36.</summary>
+    internal bool LacksBatchCommand { get; set; }
+
     public async Task<GitResult> RunAsync(
         string repoPath,
         IReadOnlyList<string> arguments,
@@ -114,6 +117,44 @@ public sealed class GitRunner
         }
 
         return new GitResult(string.Empty, result.StandardError, result.ExitCode);
+    }
+
+    /// <summary>A command that <paramref name="talk"/> feeds through its input while it reads the answers.</summary>
+    internal async Task RunDialogAsync(
+        string repoPath,
+        IReadOnlyList<string> arguments,
+        Func<Stream, Stream, CancellationToken, Task> talk,
+        GitOptions options,
+        CancellationToken cancellationToken)
+    {
+        var fullArguments = BuildArguments(arguments);
+        var request = CreateRequest(repoPath, fullArguments, options);
+        var watch = Stopwatch.StartNew();
+
+        ProcessResult result;
+        try
+        {
+            result = await _processRunner.RunDialogAsync(request, talk, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            watch.Stop();
+            _log?.Log(new CommandLogEntry(_executablePath, fullArguments, repoPath, watch.Elapsed, null, "Cancelled"));
+            throw;
+        }
+
+        _log?.Log(new CommandLogEntry(
+            _executablePath,
+            fullArguments,
+            repoPath,
+            result.Duration,
+            result.ExitCode,
+            result.ExitCode == 0 ? null : result.StandardError));
+
+        if (result.ExitCode != 0)
+        {
+            throw new GitException(_executablePath, fullArguments, repoPath, result.ExitCode, result.StandardError);
+        }
     }
 
     public async IAsyncEnumerable<string> StreamAsync(

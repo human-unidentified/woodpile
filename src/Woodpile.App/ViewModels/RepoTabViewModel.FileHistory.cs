@@ -30,6 +30,9 @@ public partial class RepoTabViewModel
     [ObservableProperty]
     private FileHistoryEntry? _selectedFileHistoryEntry;
 
+    private StaleContentTimer? _staleFileHistoryDiff;
+    private bool _isFileHistoryDiffStale;
+
     public async Task OpenFileHistoryAsync(string path)
     {
         if (_disposed)
@@ -43,8 +46,7 @@ public partial class RepoTabViewModel
         _fileHistoryPath = path;
         FileHistoryHeader = $"History: {path}";
         FileHistorySummary = "Loading...";
-        FileHistoryDiffHeader = "Select a commit";
-        FileHistoryDiffLines = null;
+        ShowFileHistoryDiff("Select a commit", null);
         FileHistoryEntries = [];
         SelectedFileHistoryEntry = null;
         IsFileHistoryView = true;
@@ -111,23 +113,37 @@ public partial class RepoTabViewModel
         }
 
         CancelAndDispose(ref _fileHistoryDiffCancellation);
-        FileHistoryDiffLines = null;
         if (!IsFileHistoryView)
         {
+            FileHistoryDiffLines = null;
             return;
         }
 
         if (selected.Count == 0)
         {
-            FileHistoryDiffHeader = "Select a commit";
+            ShowFileHistoryDiff("Select a commit", null);
             return;
         }
 
         if (selected.Count > 2)
         {
-            FileHistoryDiffHeader = "Select one commit for diff or two commits to compare";
+            ShowFileHistoryDiff("Select one commit for diff or two commits to compare", null);
             return;
         }
+
+        _staleFileHistoryDiff ??= new StaleContentTimer(_ui, () => FileHistoryDiffLines = null);
+        if (FileHistoryDiffLines is { Count: > 0 })
+        {
+            _isFileHistoryDiffStale = true;
+        }
+        else
+        {
+            // With nothing old on screen, this click gets its own limit.
+            FileHistoryDiffLines = null;
+            _staleFileHistoryDiff.Stop();
+        }
+
+        _staleFileHistoryDiff.Start();
 
         var cancellation = new CancellationTokenSource();
         _fileHistoryDiffCancellation = cancellation;
@@ -178,7 +194,7 @@ public partial class RepoTabViewModel
                 }
             }
 
-            await _ui.InvokeAsync(() =>
+            await _ui.InvokeAsync(async () =>
             {
                 if (token.IsCancellationRequested)
                 {
@@ -187,15 +203,17 @@ public partial class RepoTabViewModel
 
                 if (isBinary)
                 {
-                    FileHistoryDiffHeader = $"{header} (binary file)";
-                    FileHistoryDiffLines = [];
+                    ShowFileHistoryDiff($"{header} (binary file)", []);
                     return;
                 }
 
-                FileHistoryDiffHeader = header;
-                FileHistoryDiffLines = lines.Count > 0
-                    ? _syntax.Attach(SyntaxRepository, lines, [SyntaxFileSource.FromBlobs(files.Count == 1 ? files[0] : null)])
-                    : [new DiffLine(DiffLineKind.Context, null, null, "No changes for this file.")];
+                var source = SyntaxFileSource.FromBlobs(files.Count == 1 ? files[0] : null);
+                var deadline = ColorDeadline(_staleFileHistoryDiff, token);
+                ShowFileHistoryDiff(
+                    header,
+                    lines.Count > 0
+                        ? await WithColorsAsync(IsFileHistoryDiffOnScreen, deadline, lines, [source], token)
+                        : [new DiffLine(DiffLineKind.Context, null, null, "No changes for this file.")]);
             });
         }
         catch (OperationCanceledException)
@@ -207,8 +225,7 @@ public partial class RepoTabViewModel
             {
                 if (!token.IsCancellationRequested)
                 {
-                    FileHistoryDiffHeader = UiErrors.Failed("Could not load the diff. Try again.", exception);
-                    FileHistoryDiffLines = [];
+                    ShowFileHistoryDiff(UiErrors.Failed("Could not load the diff. Try again.", exception), []);
                 }
             });
         }
@@ -220,8 +237,23 @@ public partial class RepoTabViewModel
         CancelAndDispose(ref _fileHistoryDiffCancellation);
         FileHistoryEntries = [];
         SelectedFileHistoryEntry = null;
-        FileHistoryDiffLines = null;
-        FileHistoryDiffHeader = "Select a commit";
+        ShowFileHistoryDiff("Select a commit", null);
         IsFileHistoryView = false;
+    }
+
+    // The header and the lines always change together.
+    private void ShowFileHistoryDiff(string header, IReadOnlyList<DiffLine>? lines)
+    {
+        _staleFileHistoryDiff?.Stop();
+        _isFileHistoryDiffStale = false;
+
+        // Another diff starts at its top, and empty lines move the view there.
+        if (!string.Equals(FileHistoryDiffHeader, header, StringComparison.Ordinal))
+        {
+            FileHistoryDiffLines = null;
+        }
+
+        FileHistoryDiffHeader = header;
+        FileHistoryDiffLines = lines;
     }
 }

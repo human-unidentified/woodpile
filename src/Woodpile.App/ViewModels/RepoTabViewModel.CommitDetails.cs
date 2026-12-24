@@ -24,7 +24,6 @@ public partial class RepoTabViewModel
 
     public string CommitFullMessage { get; private set; } = string.Empty;
 
-    private const int StaleDetailsDelayMs = 150;
     private const int FastSelectionMs = 150;
     private const int FastSelectionPauseMs = 100;
     private long _lastDetailsLoadAt = -FastSelectionMs;
@@ -34,8 +33,12 @@ public partial class RepoTabViewModel
     private bool _isCommitFilesStale;
 
     private bool _isDiffStale;
+    private string? _nextDiffHeader;
     private bool _keepCommitDetails;
-    private CancellationTokenSource? _staleDetailsCancellation;
+    private StaleContentTimer? _staleDetails;
+    private bool _isAutomaticFileSelection;
+
+    private StaleContentTimer StaleDetails => _staleDetails ??= new StaleContentTimer(_ui, ClearStaleContent);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowCommitMeta))]
@@ -180,7 +183,7 @@ public partial class RepoTabViewModel
 
     private void ClearCommitContent()
     {
-        CancelAndDispose(ref _staleDetailsCancellation);
+        _staleDetails?.Stop();
         ClearCommitFiles();
         IsCommitFilesStale = false;
         _selectedCommitFiles = [];
@@ -193,33 +196,43 @@ public partial class RepoTabViewModel
         _selectedCommitFiles = [];
         IsCommitFilesStale = CommitFiles.Count > 0 || CommitBody.Length > 0;
         _isDiffStale = DiffLines is not null;
+        _nextDiffHeader = null;
 
-        // A running delay is not restarted: fast selection changes must not keep old content on screen.
-        if (_staleDetailsCancellation is null && (IsCommitFilesStale || _isDiffStale))
+        // With nothing old on screen, this click gets its own limit.
+        if (!IsCommitFilesStale && !_isDiffStale)
         {
-            _staleDetailsCancellation = new CancellationTokenSource();
-            _ui.Observe(ClearStaleContentAsync(_staleDetailsCancellation.Token), "Clear old commit details");
+            _staleDetails?.Stop();
         }
+
+        StaleDetails.Start();
     }
 
-    private async Task ClearStaleContentAsync(CancellationToken cancellationToken)
+    // Keeps the diff of the previous file until the new one can show.
+    private void KeepDiffUntilReplaced(string header)
     {
-        try
+        _isDiffStale = DiffLines is { Count: > 0 };
+        _nextDiffHeader = header;
+        if (!_isDiffStale)
         {
-            await Task.Delay(StaleDetailsDelayMs, cancellationToken);
+            ShowDiff(header, null);
         }
-        catch (OperationCanceledException)
+
+        // The first file of a commit belongs to the click on the commit, also when that limit ended.
+        if (_isAutomaticFileSelection)
         {
             return;
         }
 
-        // The delay can end just before a cancel: an old timer must not touch the content of a new one.
-        if (cancellationToken.IsCancellationRequested)
+        if (!_isDiffStale)
         {
-            return;
+            _staleDetails?.Stop();
         }
 
-        CancelAndDispose(ref _staleDetailsCancellation);
+        StaleDetails.Start();
+    }
+
+    private void ClearStaleContent()
+    {
         if (IsCommitFilesStale)
         {
             ClearCommitFiles();
@@ -229,23 +242,26 @@ public partial class RepoTabViewModel
 
         if (_isDiffStale)
         {
-            ShowDiff(SelectedCommitFile?.DisplayPath ?? "Select a file", null);
+            ShowDiff(_nextDiffHeader ?? SelectedCommitFile?.DisplayPath ?? "Select a file", null);
         }
     }
 
     private void ShowDiff(string header, IReadOnlyList<DiffLine>? lines)
     {
+        // Another diff starts at its top, and empty lines move the view there.
+        if (!string.Equals(DiffHeader, header, StringComparison.Ordinal))
+        {
+            DiffLines = null;
+        }
+
         DiffHeader = header;
         DiffLines = lines;
         _isDiffStale = false;
-        CancelStaleDelayWhenReplaced();
-    }
 
-    private void CancelStaleDelayWhenReplaced()
-    {
-        if (!IsCommitFilesStale && !_isDiffStale)
+        // With no lines, the diff of this click can still come, so its limit goes on.
+        if (lines is not null && !IsCommitFilesStale)
         {
-            CancelAndDispose(ref _staleDetailsCancellation);
+            _staleDetails?.Stop();
         }
     }
 
@@ -400,16 +416,12 @@ public partial class RepoTabViewModel
 
         CancelAndDispose(ref _fileDiffCancellation);
 
-        if (!_isDiffStale)
-        {
-            DiffLines = null;
-        }
-
         var sha = _selectedSha;
         var comparisonFrom = IsComparingCommits ? _comparisonFromSha : null;
         var comparisonTo = IsComparingCommits ? _comparisonToSha : null;
         if (files.Count == 0 || (sha is null && (comparisonFrom is null || comparisonTo is null)))
         {
+            _staleDetails?.Stop();
             ShowDiff("Select a file", null);
             return;
         }
@@ -420,7 +432,8 @@ public partial class RepoTabViewModel
             return;
         }
 
-        ShowDiff($"{files.Count} files selected", null);
+        var header = $"{files.Count} files selected";
+        KeepDiffUntilReplaced(header);
         var cancellation = new CancellationTokenSource();
         _fileDiffCancellation = cancellation;
         var token = cancellation.Token;
@@ -509,7 +522,8 @@ public partial class RepoTabViewModel
                 lines.Add(new DiffLine(DiffLineKind.Message, null, null, $"\u2026 {notShown} more files not shown"));
             }
 
-            DiffLines = _syntax.Attach(SyntaxRepository, lines, sources);
+            var deadline = ColorDeadline(_staleDetails, token);
+            ShowDiff(header, await WithColorsAsync(IsCommitDiffOnScreen, deadline, lines, sources, token));
         }
         catch (OperationCanceledException)
         {
@@ -526,11 +540,7 @@ public partial class RepoTabViewModel
         string? comparisonFrom,
         string? comparisonTo)
     {
-        if (!_isDiffStale)
-        {
-            DiffHeader = file.DisplayPath;
-        }
-
+        KeepDiffUntilReplaced(file.DisplayPath);
         var cancellation = new CancellationTokenSource();
         _fileDiffCancellation = cancellation;
         var token = cancellation.Token;
@@ -578,7 +588,11 @@ public partial class RepoTabViewModel
                 lines.AddRange(hunk.Lines);
             }
 
-            ShowDiff(file.DisplayPath, _syntax.Attach(SyntaxRepository, lines, [SyntaxFileSource.FromBlobs(diffFile)]));
+            var deadline = ColorDeadline(_staleDetails, token);
+            ShowDiff(
+                file.DisplayPath,
+                await WithColorsAsync(
+                    IsCommitDiffOnScreen, deadline, lines, [SyntaxFileSource.FromBlobs(diffFile)], token));
         }
         catch (OperationCanceledException)
         {

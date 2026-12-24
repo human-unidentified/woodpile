@@ -37,6 +37,8 @@ internal sealed class SyntaxCounts : ISyntaxHighlighter, ISyntaxThemes, ISyntaxL
 
     public SyntaxColorScheme Scheme => _loader.Scheme;
 
+    public void ClearCache() => _loader.ClearCache();
+
     public int Parses => _parses;
 
     /// <summary>Asks of a theme for the color of one scope.</summary>
@@ -70,10 +72,11 @@ internal sealed class SyntaxCounts : ISyntaxHighlighter, ISyntaxThemes, ISyntaxL
         SyntaxFileSource source,
         int oldLines,
         int newLines,
-        CancellationToken cancellationToken)
+        Action? onLargeFile = null,
+        CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _loads);
-        return _loader.LoadAsync(repository, source, oldLines, newLines, cancellationToken);
+        return _loader.LoadAsync(repository, source, oldLines, newLines, onLargeFile, cancellationToken);
     }
 
     private sealed class CountingTheme(SyntaxCounts counts, ISyntaxTheme theme) : ISyntaxTheme

@@ -6,12 +6,16 @@ namespace Woodpile.App.ViewModels.Syntax;
 /// <summary>The colors of one shown diff. The diff view says which files are on screen. UI thread only.</summary>
 public sealed class DiffSyntax
 {
+    // At least one screen of rows. A file below it gets its colors when a view shows it.
+    private const int FirstScreenRows = 80;
+
     private readonly SyntaxService _service;
     private readonly IReadOnlyList<DiffLine> _lines;
     private readonly IReadOnlyList<SyntaxFileSource?> _files;
     private readonly SyntaxFileColors?[] _colors;
     private readonly bool[] _done;
     private (int Old, int New)[]? _lastLines;
+    private TaskCompletionSource? _firstScreen;
     private long _bytes;
     private int _revision;
     private int _first;
@@ -62,6 +66,32 @@ public sealed class DiffSyntax
             _service.Request(this);
         }
     }
+
+    /// <summary>Asks for the colors of the first screen, before a view has the diff.</summary>
+    /// <returns>A task that ends when these colors are loaded.</returns>
+    internal Task LoadFirstScreen()
+    {
+        var headers = 0;
+        for (var i = 0; i < Math.Min(_lines.Count, FirstScreenRows); i++)
+        {
+            if (_lines[i].Kind == DiffLineKind.FileHeader)
+            {
+                headers++;
+            }
+        }
+
+        var loaded = _firstScreen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Show(0, Math.Max(0, headers - 1));
+        if (!_service.IsEnabled || NextFile() < 0)
+        {
+            loaded.TrySetResult();
+        }
+
+        return loaded.Task;
+    }
+
+    /// <summary>A diff that waits for its first screen shows now. Any thread can call it.</summary>
+    internal void EndWait() => _firstScreen?.TrySetResult();
 
     /// <summary>The diff is not on screen any more.</summary>
     public void Hide() => _service.Cancel(this);

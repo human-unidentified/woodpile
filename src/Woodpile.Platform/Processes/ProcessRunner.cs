@@ -83,6 +83,63 @@ public sealed class ProcessRunner
     }
 
     /// <summary>
+    /// Lets <paramref name="talk"/> write to the process and read its answers, then closes the input. An
+    /// <see cref="IOException"/> of the talk is not reported when the process failed: its exit code says why.
+    /// </summary>
+    public async Task<ProcessResult> RunDialogAsync(
+        ProcessRequest request,
+        Func<Stream, Stream, CancellationToken, Task> talk,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var process = new Process { StartInfo = CreateStartInfo(request) };
+        var watch = Stopwatch.StartNew();
+
+        if (!process.Start())
+        {
+            throw new InvalidOperationException($"Failed to start '{request.FileName}'.");
+        }
+
+        TryApplyPriority(process, request.PriorityClass);
+        await using var killOnCancel = new KillOnCancel(process, cancellationToken).ConfigureAwait(false);
+
+        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        var output = process.StandardOutput.BaseStream;
+        IOException? failure = null;
+        try
+        {
+            try
+            {
+                await talk(process.StandardInput.BaseStream, output, cancellationToken).ConfigureAwait(false);
+            }
+            catch (IOException exception)
+            {
+                failure = exception;
+            }
+
+            await WriteStandardInputAsync(process, input: null, cancellationToken).ConfigureAwait(false);
+            await output.CopyToAsync(Stream.Null, cancellationToken).ConfigureAwait(false);
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            process.TryKill();
+            throw;
+        }
+
+        // A killed process ends the streams, so the talk can fail before the token is checked.
+        cancellationToken.ThrowIfCancellationRequested();
+        var stderr = await stderrTask.ConfigureAwait(false);
+        watch.Stop();
+        if (failure is not null && process.ExitCode == 0)
+        {
+            throw failure;
+        }
+
+        return new ProcessResult(string.Empty, stderr, process.ExitCode, watch.Elapsed);
+    }
+
+    /// <summary>
     /// Yields the standard output split at <paramref name="separator"/>. After the output ends and the
     /// process exits, calls <paramref name="onExited"/> with the exit code and standard error.
     /// An exception from <paramref name="onExited"/> reaches the caller of the enumeration.

@@ -148,7 +148,7 @@ public sealed class SyntaxLoaderGitTests : IDisposable
         var commands = _log.Entries.Count;
         var colors = await loader.LoadAsync(Repository(), source, 1, 1, default);
 
-        Assert.Equal(2, commands);
+        Assert.Equal(1, commands);
         Assert.Equal(commands, _log.Entries.Count);
         Assert.NotNull(colors.Old);
     }
@@ -231,7 +231,7 @@ public sealed class SyntaxLoaderGitTests : IDisposable
             Repository(), SyntaxFileSource.FromChange(file, staged: false, _repo.RepoPath)!, 1, 1, default);
 
         Assert.Equal(new SyntaxFileColors(null, null), colors);
-        Assert.Contains("--batch-check", Assert.Single(_log.Entries).Arguments);
+        Assert.Contains("--batch-command", Assert.Single(_log.Entries).Arguments);
     }
 
     [Fact]
@@ -354,6 +354,46 @@ public sealed class SyntaxLoaderGitTests : IDisposable
 
         Assert.False(cut.New!.SpansFor(1, "int a = 1;").IsEmpty);
         Assert.Equal(2, highlighter.Parses);
+    }
+
+    [Theory]
+    [InlineData(100, false)]
+    [InlineData(1024 * 1024 + 1, true)]
+    public async Task ALargeFile_IsReported_FromGitAndFromDisk(int bytes, bool large)
+    {
+        var content = "//" + new string('x', bytes - 3) + "\n";
+        Commit("a.cs", content);
+        _repo.WriteFile("a.cs", content.Replace('x', 'y'));
+        var file = await ReadWorkingAsync(staged: false);
+        var reported = 0;
+        var loader = Loader();
+        var both = SyntaxFileSource.FromChange(file, staged: false, _repo.RepoPath)!;
+
+        // One side at a time: the blob, and then the file on disk.
+        await loader.LoadAsync(Repository(), both with { New = null }, 1, 0, () => reported++);
+        Assert.Equal(large ? 1 : 0, reported);
+        await loader.LoadAsync(Repository(), both with { Old = null }, 0, 1, () => reported++);
+        Assert.Equal(large ? 2 : 0, reported);
+
+        // Cached colors are ready at once.
+        await loader.LoadAsync(Repository(), both, 1, 1, () => reported++);
+        Assert.Equal(large ? 2 : 0, reported);
+    }
+
+    [Fact]
+    public async Task ClearCache_MakesTheNextLoadReadAgain()
+    {
+        Commit("a.cs", "int before = 1;\n");
+        _repo.WriteFile("a.cs", "int after = 2;\n");
+        var file = await ReadWorkingAsync(staged: false);
+        var source = SyntaxFileSource.FromChange(file, staged: false, _repo.RepoPath)!;
+        var loader = Loader();
+        await loader.LoadAsync(Repository(), source, 1, 1);
+
+        loader.ClearCache();
+        await loader.LoadAsync(Repository(), source, 1, 1);
+
+        Assert.Equal(2, _log.Entries.Count);
     }
 
     private static SyntaxLoader Loader() => new(

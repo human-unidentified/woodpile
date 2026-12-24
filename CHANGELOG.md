@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- The diff shows syntax colors for files up to 10 MB. They arrive a moment after the diff, so the diff opens as fast as before.
+- The diff shows syntax colors for files up to 10 MB. A small file opens with its colors. A large file opens as plain text first, and its colors follow.
 - The stash diff, `Compare with …`, the worktree diff against base and the blame `Show change` window show syntax colors. A diff of several files there now names each file.
 - `Settings > Appearance` has a syntax theme for the light look and one for the dark look. Pale colors are adjusted so that the text stays readable.
 - `Settings > Appearance` can turn syntax colors off, and sets the largest file that gets colors: from 1 to 50 MB, 10 MB by default.

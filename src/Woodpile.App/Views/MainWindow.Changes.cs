@@ -63,7 +63,8 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+            // The button of the diff header. The pane can still show the file that was selected before.
+            if (DataContext is not MainWindowViewModel { ActiveTab: { IsChangesDiffOutdated: false } tab })
             {
                 return;
             }
@@ -434,7 +435,7 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (DataContext is not MainWindowViewModel { ActiveTab: { } tab })
+            if (DataContext is not MainWindowViewModel { ActiveTab: { IsChangesDiffOutdated: false } tab })
             {
                 return;
             }
