@@ -90,10 +90,11 @@ public partial class RepoTabViewModel
             }
 
             token.ThrowIfCancellationRequested();
-            if (_workingChange is { } change && _workingDiffFile is { } file && await IsSameWorkingDiffAsync(change, file, token))
+            if (_workingChange is { } change && _workingDiffFile is { } file
+                && await ReadSameWorkingDiffAsync(change, file, token) is { } same)
             {
                 token.ThrowIfCancellationRequested();
-                shown.Accept(stamps);
+                shown.Accept(change, stamps[change], same.NewBlobId);
                 return;
             }
 
@@ -117,7 +118,18 @@ public partial class RepoTabViewModel
         }
 
         _shownChanges = _loadingChanges;
-        return IsRefreshWithoutChange(header, lines) ? ChangesDiffLines : lines;
+        if (!IsRefreshWithoutChange(header, lines))
+        {
+            return lines;
+        }
+
+        // A selection of several files compares each file on its own.
+        if (_workingChange is { } change)
+        {
+            _shownChanges.KeepShown(change);
+        }
+
+        return ChangesDiffLines;
     }
 
     private bool IsRefreshWithoutChange(string header, IReadOnlyList<DiffLine> lines) =>
@@ -159,7 +171,7 @@ public partial class RepoTabViewModel
         }
 
         RefreshShownChanges();
-        return DiscardQuestion.ChangedNotice(changed);
+        return DiscardQuestion.ChangedNotice(changed, _diffWhitespace != DiffWhitespace.Exact);
     }
 
     /// <summary>The user asks for it, so the shown files are read again even when they look the same.</summary>

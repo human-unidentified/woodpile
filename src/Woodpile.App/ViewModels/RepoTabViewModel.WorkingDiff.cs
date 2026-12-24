@@ -298,6 +298,7 @@ public partial class RepoTabViewModel
                 return;
             }
 
+            _loadingChanges.SetBlob(change, diffFile.NewBlobId);
             if (diffFile.IsBinary)
             {
                 var message = await FormatWorkingBinaryMessageAsync(change, diffFile, token);
@@ -478,6 +479,7 @@ public partial class RepoTabViewModel
                 return lines;
             }
 
+            _loadingChanges.SetBlob(change, diffFile.NewBlobId);
             if (diffFile.IsBinary)
             {
                 lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
@@ -578,16 +580,17 @@ public partial class RepoTabViewModel
         SelectedWorkingDiffLinesCount = _workingDiffSelection.Select(flatIndexes, _workingDiffFile);
     }
 
-    private async Task<bool> IsSameWorkingDiffAsync(FileChangeItem change, DiffFile shown, CancellationToken token)
+    /// <returns>The new diff when its lines are the same as the shown ones, else null.</returns>
+    private async Task<DiffFile?> ReadSameWorkingDiffAsync(FileChangeItem change, DiffFile shown, CancellationToken token)
     {
         try
         {
             var files = await Session.ReadWorkingDiffAsync(change.Path, change.IsStaged, change.OldPath, _diffWhitespace, token);
-            return DiffChoice.ForPath(files, change.Path) is { } fresh && shown.HasSameContent(fresh);
+            return DiffChoice.ForPath(files, change.Path) is { } fresh && shown.HasSameContent(fresh) ? fresh : null;
         }
         catch (GitException)
         {
-            return false;
+            return null;
         }
     }
 
