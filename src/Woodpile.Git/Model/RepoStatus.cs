@@ -7,4 +7,7 @@ public sealed record RepoStatus(
     int Behind,
     IReadOnlyList<FileChange> Changes,
     RepoState State,
-    OperationInfo? Operation = null);
+    OperationInfo? Operation = null)
+{
+    public bool HasNoCommits { get; init; }
+}

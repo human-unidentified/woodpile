@@ -129,6 +129,7 @@ public sealed class StatusParser
         string? upstream = null;
         var ahead = 0;
         var behind = 0;
+        var hasNoCommits = false;
         var changes = new List<FileChange>();
         var tokens = output.Split('\0');
 
@@ -140,7 +141,11 @@ public sealed class StatusParser
                 continue;
             }
 
-            if (token.StartsWith("# branch.head ", StringComparison.Ordinal))
+            if (token == "# branch.oid (initial)")
+            {
+                hasNoCommits = true;
+            }
+            else if (token.StartsWith("# branch.head ", StringComparison.Ordinal))
             {
                 var head = token["# branch.head ".Length..];
                 branch = head == "(detached)" ? null : head;
@@ -190,7 +195,7 @@ public sealed class StatusParser
             }
         }
 
-        return new RepoStatus(branch, upstream, ahead, behind, changes, state);
+        return new RepoStatus(branch, upstream, ahead, behind, changes, state) { HasNoCommits = hasNoCommits };
     }
 
     // The third field is "N..." for a file and "S" with three flags for a submodule.

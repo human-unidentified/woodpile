@@ -2025,7 +2025,7 @@
                                                 <CheckBox Classes="compact"
                                                           Content="Amend"
                                                           IsChecked="{Binding ActiveTab.Amend, Mode=TwoWay}"
-                                                          ToolTip.Tip="Replaces the last commit with a new one that also contains the staged changes. A backup ref is created first." />
+                                                          ToolTip.Tip="Replaces the last commit with a new one that also contains the staged changes. A backup ref is created first. Clear the box to leave without changes." />
                                                 <CheckBox Classes="compact"
                                                           Content="{Binding ActiveTab.PushAfterCommitText}"
                                                           IsChecked="{Binding PushAfterCommit, Mode=TwoWay}"
@@ -2162,25 +2162,41 @@
                             <TextBlock Text="{Binding ActiveTab.CleanPlaceholderSubtitle}"
                                        Classes="caption muted"
                                        HorizontalAlignment="Center" />
-                            <StackPanel Orientation="Horizontal"
-                                        Spacing="{StaticResource Space8}"
-                                        HorizontalAlignment="Center"
-                                        Margin="0,4,0,0">
-                                <Button Classes="primary"
-                                        Content="Push"
-                                        Click="OnPushClick"
-                                        IsVisible="{Binding ActiveTab.HasAhead}" />
+                            <Button Classes="primary"
+                                    Content="Push"
+                                    HorizontalAlignment="Center"
+                                    Click="OnPushClick"
+                                    IsVisible="{Binding ActiveTab.HasAhead}" />
+                            <UniformGrid x:Name="ChangesEmptyActions"
+                                         Columns="2"
+                                         ColumnSpacing="{StaticResource Space8}"
+                                         RowSpacing="{StaticResource Space8}"
+                                         HorizontalAlignment="Center">
                                 <Button Classes="outline"
                                         Content="{Binding OpenInFolderLabel}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
                                         Click="OnOpenExplorerClick" />
                                 <Button Classes="outline"
+                                        Content="Terminal"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        IsEnabled="{Binding CanRunCommands}"
+                                        Click="OnOpenTerminalClick" />
+                                <Button Classes="outline"
                                         Content="Show history"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
                                         Click="OnShowHistoryClick" />
-                            </StackPanel>
-                            <Button Classes="flat status"
-                                    Content="Amend last commit…"
-                                    Foreground="{DynamicResource WoodpileAccentTextBrush}"
-                                    Click="OnAmendLastCommitClick" />
+                                <Button Classes="outline"
+                                        Content="Amend last commit…"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        IsEnabled="{Binding ActiveTab.CanAmendLastCommit, FallbackValue=False}"
+                                        ToolTip.Tip="{Binding ActiveTab.AmendBlockedReason}"
+                                        ToolTip.ShowOnDisabled="True"
+                                        Click="OnAmendLastCommitClick" />
+                            </UniformGrid>
                         </StackPanel>
                         </Grid>
                     </Grid>

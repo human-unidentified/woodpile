@@ -214,6 +214,7 @@ public partial class RepoTabViewModel
         _shownStatusGeneration = generation;
         _lastStatus = status;
         HeadSha = headSha;
+        HasNoCommits = status.HasNoCommits;
         ApplyStatus(status);
         await FillPendingMessageAsync(cancellationToken);
         UpdateCurrentWorktreeStatus(status);

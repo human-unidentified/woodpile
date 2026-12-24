@@ -54,6 +54,8 @@ public sealed partial class MainWindow
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
             tab.Amend = true;
+            // The button is gone now. The message box shows after the next layout.
+            Dispatcher.UIThread.Post(() => CommitMessageBox.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
         }
     }
 
