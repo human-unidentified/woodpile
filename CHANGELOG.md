@@ -14,6 +14,7 @@
 
 ### Fixed
 - An open dialog takes all colors of the new theme. Before, a part of `Settings` kept the old colors after a theme change, and its text was hard to read.
+- The diff shows the right name for a binary, empty or mode-only file in a folder whose name ends with ` b`.
 - A git setting that is not set no longer shows as an error in the command log and in the log file.
 - A value of a wrong type in `settings.json` now resets only that setting. Before, the whole file counted as broken, and the open repositories and all choices were lost.
 - The empty Changes view shows `Amend last commit…` as a button, not as a text line. `Terminal` is now next to `Open in Explorer`. The Amend button is off in a repository without commits, and after it the focus is in the message box.

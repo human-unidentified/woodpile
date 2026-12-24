@@ -345,6 +345,17 @@ public sealed class DiffParser
             return closing >= 0 && closing + 1 < rest.Length && rest[closing + 1] == ' ' ? closing + 1 : -1;
         }
 
+        // A file with no "---" line has its name only here, and a folder name can end with " b". Without a rename both
+        // names are equal, so the line splits in the middle.
+        var middle = rest.Length / 2;
+        if (rest.Length % 2 == 1
+            && rest.StartsWith("a/", StringComparison.Ordinal)
+            && rest.AsSpan(middle).StartsWith(" b/")
+            && rest.AsSpan(2, middle - 2).SequenceEqual(rest.AsSpan(middle + 3)))
+        {
+            return middle;
+        }
+
         var quotedSecond = rest.IndexOf(" \"b/", StringComparison.Ordinal);
         return quotedSecond >= 0 ? quotedSecond : rest.IndexOf(" b/", StringComparison.Ordinal);
     }
