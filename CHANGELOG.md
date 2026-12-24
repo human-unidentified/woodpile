@@ -24,7 +24,7 @@
 - The `Backups…` window has a `Delete old backups…` button. It lists the backups older than 30 days and deletes them only after you confirm. The button is off when there are none.
 
 ### Fixed
-- A screen reader reads the `Worktrees` button of the narrow sidebar by its name, not as the number on it.
+- A screen reader reads the `Commit`, `Pull` and `Push` buttons and the `Worktrees` button of the narrow sidebar by their names, not as the number on them.
 - The history of a repository with SHA-256 object names says `SHA-256 repositories are not supported.` Before, it asked you to try again.
 - A closed repository no longer keeps its search index of file names in memory.
 - An error in a timer no longer stops the timer without a message, for example the update of the command log. It shows the same dialog as other unexpected errors.

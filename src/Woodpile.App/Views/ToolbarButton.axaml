@@ -5,7 +5,8 @@
         xmlns:views="using:Woodpile.App.Views"
         x:Class="Woodpile.App.Views.ToolbarButton"
         x:DataType="vm:MainWindowViewModel"
-        Classes="tbig">
+        Classes="tbig"
+        AutomationProperties.Name="{Binding $self.Label}">
     <StackPanel Spacing="{StaticResource Space2}" HorizontalAlignment="Center">
         <Panel HorizontalAlignment="Center">
             <controls:StrokeIcon Data="{Binding $parent[views:ToolbarButton].Icon}"
