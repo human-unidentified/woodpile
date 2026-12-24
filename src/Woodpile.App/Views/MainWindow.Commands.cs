@@ -128,84 +128,8 @@ public sealed partial class MainWindow
     {
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
-            await RunUiAsync(async () =>
-            {
-                await tab.ShowCurrentStatusAsync();
-                await ShowPushDialogAsync(viewModel, tab, tab.BranchName);
-            }, "Push");
+            await RunUiAsync(() => viewModel.Push.RunForCurrentBranchAsync(tab), "Push");
         }
-    }
-
-    private async Task ShowPushDialogAsync(
-        MainWindowViewModel viewModel,
-        RepoTabViewModel tab,
-        string localBranch,
-        string? selectedRemote = null)
-    {
-        await RunUiAsync(async () =>
-        {
-            var remotes = await tab.GetRemotesAsync();
-            if (remotes.Count == 0)
-            {
-                await new ErrorDialog("Push", "No remote repository configured.").ShowDialog(this);
-                return;
-            }
-
-            var defaultRemote = string.IsNullOrWhiteSpace(selectedRemote)
-                ? await tab.ResolveRemoteAsync(viewModel.PushRemote) ?? remotes[0].Name
-                : remotes.Any(remote => remote.Name == selectedRemote)
-                    ? selectedRemote
-                    : remotes[0].Name;
-            var defaultRemoteBranch = localBranch == tab.BranchName
-                ? RemoteBranchName.Split(remotes.Select(remote => remote.Name), tab.Upstream)?.Branch ?? localBranch
-                : localBranch;
-            var dialog = new PushDialog(
-                remotes,
-                localBranch,
-                defaultRemoteBranch,
-                defaultRemote,
-                viewModel.PushTrack,
-                viewModel.PushAllTags,
-                ahead: localBranch == tab.BranchName && tab.HasAhead ? tab.Ahead : null);
-            var result = await dialog.ShowDialog<PushDialogResult?>(this);
-            if (result is null)
-            {
-                return;
-            }
-
-            if (string.IsNullOrEmpty(result.Remote))
-            {
-                await new ErrorDialog("Push", "Choose a remote repository.").ShowDialog(this);
-                return;
-            }
-
-            if (result.ForcePush)
-            {
-                var confirm = await new ConfirmDialog(
-                    "Force push",
-                    $"Force push '{result.LocalBranch}' to '{result.Remote}'?",
-                    "Commits on the remote that you do not have locally are lost.",
-                    "Force push",
-                    dangerous: true).ShowDialog<bool>(this);
-                if (!confirm)
-                {
-                    return;
-                }
-            }
-
-            viewModel.PushRemote = result.Remote;
-            viewModel.PushTrack = result.Track;
-            viewModel.PushAllTags = result.PushAllTags;
-            viewModel.PersistPreferences();
-            var options = new PushOptions(
-                result.Remote,
-                result.LocalBranch,
-                result.RemoteBranch,
-                result.Track,
-                result.PushAllTags,
-                result.ForcePush);
-            await RunProgressCommandAsync(tab, "Pushing", (output, token) => tab.PushAsync(options, output, token), kind: ProgressKind.Network);
-        }, "Push");
     }
 
     private async void OnOperationAbortClick(object? sender, RoutedEventArgs e)

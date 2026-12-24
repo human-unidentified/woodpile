@@ -4,22 +4,16 @@ using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Woodpile.App.Themes;
-using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Dialogs;
 
 namespace Woodpile.App.Views;
 
 public sealed class PushDialog : DialogBase
 {
-    public PushDialog(
-        IReadOnlyList<RemoteItem> remotes,
-        string localBranch,
-        string remoteBranch,
-        string selectedRemote,
-        bool track,
-        bool pushAllTags,
-        int? ahead = null)
+    public PushDialog(PushDialogRequest request)
         : base("Push", DialogSizing.Fixed(600))
     {
+        var (remotes, localBranch, remoteBranch, selectedRemote, track, pushAllTags, ahead) = request;
         SetContext(
             "Push",
             localBranch,
