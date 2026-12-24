@@ -267,6 +267,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         RefsChanged = null;
         RefreshFailed = null;
         _disposed = true;
+        Queued.Drop();
         DialogCommands.Release();
         _statusGeneration++;
         _refsGeneration++;
@@ -407,6 +408,12 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     public Task RunMutatingAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default) =>
         RunMutatingAsync(action, refresh: null, cancellationToken);
 
+    public QueuedCommands Queued { get; } = new();
+
+    /// <summary>All commands of the tab wait for a command of another tab.</summary>
+    public bool IsOnlyQueued =>
+        Queued.Count > 0 && Queued.Count == _pendingCommands.Count && (!Progress.IsRunning || Progress.IsQueued);
+
     /// <param name="refresh">Runs in the same queue slot, but a close does not wait for it.</param>
     private async Task RunMutatingAsync(Func<CancellationToken, Task> action, Func<Task>? refresh, CancellationToken cancellationToken)
     {
@@ -419,29 +426,40 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         }
 
         var started = false;
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, Queued.Token);
+        Queued.Count++;
         try
         {
             await Session.RunMutatingAsync(
-                token => _ui.InvokeAsync(async () =>
+                _ => _ui.InvokeAsync(async () =>
                 {
+                    // The tab can close between the end of the wait and this call.
+                    wait.Token.ThrowIfCancellationRequested();
                     started = true;
+                    Queued.Count--;
                     _runningCommands++;
                     if (tracked)
                     {
                         Progress.IsQueued = false;
                     }
 
-                    await action(token);
+                    // Never the token of the wait: a close must not stop git while it writes.
+                    await action(cancellationToken);
                     if (refresh is not null)
                     {
                         pending.Dispose();
                         await refresh();
                     }
                 }),
-                cancellationToken);
+                wait.Token);
         }
         finally
         {
+            if (!started)
+            {
+                Queued.Count--;
+            }
+
             if (tracked)
             {
                 Progress.IsQueued = false;

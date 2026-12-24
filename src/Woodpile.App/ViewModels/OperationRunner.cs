@@ -112,6 +112,10 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
         {
             await action(CancellationToken.None);
         }
+        catch (OperationCanceledException) when (tab.Queued.IsDropped)
+        {
+            // The tab or the window closed while the command waited in the queue.
+        }
         catch (GitException exception)
         {
             QuietFailures++;

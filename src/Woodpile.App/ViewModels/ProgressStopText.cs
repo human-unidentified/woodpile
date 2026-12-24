@@ -40,6 +40,31 @@ public static class ProgressStopText
         return new ProgressStopPrompt(title, $"Stop {LowerFirst(operationTitle)}?", detail, confirmLocal);
     }
 
+    /// <param name="waiting">The tabs with a command that waits for another git command. A close drops these commands.</param>
+    public static ProgressStopPrompt ForClose(
+        IReadOnlyList<(string Operation, string Tab, ProgressKind Kind)> running,
+        bool wholeWindow,
+        IReadOnlyList<string> waiting)
+    {
+        if (waiting.Count == 0)
+        {
+            return ForClose(running, wholeWindow);
+        }
+
+        const string dropped = "Commands that still wait do not run.";
+        if (running.Count > 0)
+        {
+            var prompt = ForClose(running, wholeWindow);
+            return prompt with { Detail = $"{prompt.Detail} {dropped}" };
+        }
+
+        return new ProgressStopPrompt(
+            wholeWindow ? "Close Woodpile" : "Close tab",
+            $"Commands in {(waiting.Count == 1 ? waiting[0] : $"{waiting.Count} tabs")} wait until another git command ends.",
+            $"If you close {(wholeWindow ? "Woodpile" : "the tab")}, they do not run.",
+            wholeWindow ? "Close" : "Close tab");
+    }
+
     public static ProgressStopPrompt ForClose(
         IReadOnlyList<(string Operation, string Tab, ProgressKind Kind)> running,
         bool wholeWindow)
