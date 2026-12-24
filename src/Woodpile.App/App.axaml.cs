@@ -93,6 +93,7 @@ public sealed partial class App : Application
                 new SettingsStore(paths.SettingsPath),
                 _fileLog,
                 _platformShell,
+                new AvaloniaUiDispatcher(),
                 askPassServer?.AskPass)
             {
                 OpensWithoutTabs = startMode == StartMode.WithoutTabs,

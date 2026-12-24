@@ -24,6 +24,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly SettingsStore _settingsStore;
     private readonly FileLog? _fileLog;
     private readonly IPlatformShell _platformShell;
+    private readonly IUiDispatcher _ui;
     private readonly Dictionary<string, SemaphoreSlim> _mutatingGates = new(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     private readonly PathIndexBuildCoordinator _pathIndexCoordinator = new();
@@ -372,31 +373,18 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public ObservableCollection<CommandLogItem> CommandLogItems { get; } = [];
 
-    public MainWindowViewModel()
-        : this(new SettingsStore(AppPaths.ForCurrentProcess().SettingsPath), null, new PlatformShell())
-    {
-    }
-
-    public MainWindowViewModel(SettingsStore settingsStore)
-        : this(settingsStore, null, new PlatformShell())
-    {
-    }
-
-    public MainWindowViewModel(SettingsStore settingsStore, FileLog? fileLog)
-        : this(settingsStore, fileLog, new PlatformShell())
-    {
-    }
-
     public MainWindowViewModel(
         SettingsStore settingsStore,
         FileLog? fileLog,
         IPlatformShell platformShell,
+        IUiDispatcher ui,
         AskPass? askPass = null)
     {
         _askPass = askPass;
         _settingsStore = settingsStore;
         _fileLog = fileLog;
         _platformShell = platformShell;
+        _ui = ui;
         _commandLogTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         _commandLogTimer.OnTick(FlushPendingCommands);
         if (_fileLog is not null)
@@ -1404,7 +1392,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var graphWidth = repository.HistoryGraphWidth > 0
                 ? Math.Max(60, repository.HistoryGraphWidth)
                 : HistoryGraphColumnWidth;
-            var tab = new RepoTabViewModel(session, _platformShell, _pathIndexCoordinator, _autoFetchCoordinator, _worktreeStatusSlots)
+            var tab = new RepoTabViewModel(session, _platformShell, _ui, _pathIndexCoordinator, _autoFetchCoordinator, _worktreeStatusSlots)
             {
                 SubjectLimit = CommitGuideColumn,
                 WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
