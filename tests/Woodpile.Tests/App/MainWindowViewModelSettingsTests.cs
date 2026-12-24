@@ -1,0 +1,115 @@
+using System.Text.Json.Nodes;
+using Woodpile.App.ViewModels;
+using Woodpile.Platform.Shell;
+using Woodpile.Platform.Storage;
+using Woodpile.Tests.App.Fakes;
+using Woodpile.Tests.Fixtures;
+
+namespace Woodpile.Tests.App;
+
+public sealed class MainWindowViewModelSettingsTests : IDisposable
+{
+    // Text that the view model does not normalize away. Other text settings get "test-<name>".
+    private static readonly Dictionary<string, string> AllowedText = new()
+    {
+        ["Layout.Mode"] = "Right",
+        ["Sidebar.Mode"] = "AutoHide",
+        ["Ui.Theme"] = "Dark",
+        ["Ui.Accent"] = "#123456",
+        ["Ui.UiFontWeight"] = "Bold",
+        ["Ui.DiffFontWeight"] = "Bold",
+        ["Ui.DiffViewMode"] = "SideBySide",
+        ["Repositories.PullBehavior"] = "rebase",
+    };
+
+    private readonly string _folder = Directory.CreateTempSubdirectory("woodpile-settings-").FullName;
+
+    public void Dispose() => TestDirectory.Delete(_folder);
+
+    // Both cases are needed: a value that LoadPreferences skips is lost only when it differs from the start value
+    // of the view model, and that start value is not always the default of the settings.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LoadThenSave_KeepsEveryValue(bool changeValues)
+    {
+        var settings = new Settings();
+        settings.Repositories[Path.Combine(_folder, "repo")] = new Settings.RepositorySettings();
+        if (changeValues)
+        {
+            ChangeValues(settings, string.Empty);
+        }
+
+        var path = Path.Combine(_folder, "settings.json");
+        new SettingsStore(path).Save(settings);
+        var before = JsonNode.Parse(File.ReadAllText(path));
+
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), Path.Combine(_folder, "cache"));
+        viewModel.LoadPreferences();
+        File.Delete(path);
+        viewModel.PersistPreferences();
+
+        var differences = new List<string>();
+        Compare(string.Empty, before, JsonNode.Parse(File.ReadAllText(path)), differences);
+        Assert.True(differences.Count == 0, "A load and a save changed: " + string.Join(", ", differences));
+    }
+
+    // Reflection is fine here: the tests are not published with Native AOT.
+    private static void ChangeValues(object section, string name)
+    {
+        foreach (var property in section.GetType().GetProperties().Where(property => property.CanWrite))
+        {
+            var key = name.Length == 0 ? property.Name : $"{name}.{property.Name}";
+            var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+            var value = property.GetValue(section);
+            if (type == typeof(bool))
+            {
+                property.SetValue(section, !(bool)value!);
+            }
+            else if (type == typeof(int))
+            {
+                property.SetValue(section, (value as int? ?? 0) + 7);
+            }
+            else if (type == typeof(double))
+            {
+                // A window without a saved size needs one above the minimum.
+                property.SetValue(section, value is double number ? number + 7 : 900d);
+            }
+            else if (type == typeof(string))
+            {
+                property.SetValue(section, AllowedText.GetValueOrDefault(key, $"test-{property.Name}"));
+            }
+            else if (value is Dictionary<string, Settings.RepositorySettings> repositories)
+            {
+                foreach (var repository in repositories.Values)
+                {
+                    ChangeValues(repository, key);
+                }
+            }
+            else if (type.DeclaringType is not null && value is not null)
+            {
+                ChangeValues(value, key);
+            }
+            else if (!type.IsGenericType)
+            {
+                Assert.Fail($"The test cannot change the setting {key} of type {type.Name}.");
+            }
+        }
+    }
+
+    private static void Compare(string name, JsonNode? before, JsonNode? after, List<string> differences)
+    {
+        if (before is JsonObject first && after is JsonObject second)
+        {
+            foreach (var key in first.Select(pair => pair.Key).Union(second.Select(pair => pair.Key)))
+            {
+                Compare(name.Length == 0 ? key : $"{name}.{key}", first[key], second[key], differences);
+            }
+        }
+        else if (!JsonNode.DeepEquals(before, after))
+        {
+            differences.Add($"{name} ({before?.ToJsonString() ?? "null"} to {after?.ToJsonString() ?? "null"})");
+        }
+    }
+}
