@@ -57,6 +57,7 @@ In markup use `{StaticResource Space8}` for `Spacing`, `ColumnSpacing` and `RowS
 - Buttons: `flat`, `tb`, `tbig`, `it`, `outline`, `primary`, `danger`, `mini`, `icon`, `status`, `compact`, `link`.
   A pressed button is darker than a hovered button (`WpPressedBrush`). `status` is gray on purpose, because the status bar is secondary.
 - A main toolbar button is `ToolbarButton` with `Icon`, `Label` and, for a number on the icon, `Count` and `HasCount`.
+- A diff with a title and the `Inline | Side by side` switch is `DiffPane` with `Title` and `Lines`.
 - A sidebar section header is `SidebarSectionHeader` with `Title`, `Count` and `IsExpanded`. Do not copy its markup.
 - Panels: `card`, `paneBar`, `paneBar commitHeader`, `paneHeader`, `banner`, `operation`, `statusBar`, `lineTop`, `lineBottom`, `lineLeft`, `lineRight`.
   `operation` is the yellow banner for a merge, rebase, cherry-pick or revert. Add `ok` when no conflict is left: the banner turns green (`WpOkBgBrush`, `WpOkBrush`). `warnDot` and `okDot` are the round status icons in its header.
