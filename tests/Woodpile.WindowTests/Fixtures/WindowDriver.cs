@@ -29,8 +29,18 @@ public sealed class WindowDriver(MainWindow window)
     {
         var logs = Path.Combine(HeadlessApp.ProfileFolder, "logs");
         return Directory.Exists(logs)
-            ? Directory.EnumerateFiles(logs).SelectMany(File.ReadLines).Where(line => line.Contains("| ERROR | ui |", StringComparison.Ordinal)).ToList()
+            ? Directory.EnumerateFiles(logs).SelectMany(ReadLogLines).Where(line => line.Contains("| ERROR | ui |", StringComparison.Ordinal)).ToList()
             : [];
+    }
+
+    // File.ReadLines fails while the app still has the log open for writing.
+    private static IEnumerable<string> ReadLogLines(string path)
+    {
+        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        while (reader.ReadLine() is { } line)
+        {
+            yield return line;
+        }
     }
 
     public T Find<T>(string name) where T : Control =>
