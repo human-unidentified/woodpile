@@ -94,6 +94,7 @@
 - Discard of a hunk or of selected lines no longer removes a change that you did not confirm. If the file changed while the question was open, nothing changes and the status bar says so. Stage and unstage of hunks and lines check the file in the same way.
 - `Discard all` restores only the files that changed when it asked. Delete of an untracked folder deletes only the files that the question counted.
 - The banner of a merge or rebase always shows how many conflicts are left. A long branch name is cut instead, and its tooltip shows the full text.
+- `Abort` of a merge, cherry-pick or revert says that all edits in the conflicted files are lost, also in files that are not marked as resolved.
 - `Abort rebase` and `Skip commit` now say that all uncommitted changes in tracked files are lost.
 - A refresh no longer moves the selection of a partly staged file from the unstaged list to the staged list.
 - The status text after a history edit now points to `Actions > Backups…`.
