@@ -79,6 +79,17 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 - Fill a bound collection in one step. Build a `List<T>` first, then assign a new collection or call a batch add. Do not call `Clear()` and then `Add` in a loop on a collection that the UI shows.
 - A binding through `ActiveTab` must give a safe value when no tab is open. An overlay stays hidden and a command stays disabled.
 
+## View models and flows
+
+- A flow is what one user command does: dialogs, questions, saved preferences and git calls. Put a new flow in `ViewModels/Flows/`, not in the `MainWindow` code-behind. `PushFlow` is the example.
+- A code-behind handler has no logic of its own. It gets the tab and calls the view model inside `RunUiAsync`.
+- A new file in `ViewModels/` does not use Avalonia types. Use `IUiDispatcher` for the UI thread and timers, and `IDialogs` for dialogs. `ViewModelDependencyTests` checks this.
+- A new dialog of a flow needs a request record in `ViewModels/Dialogs/`, a method in `IDialogs` and its code in `Views/AvaloniaDialogs.cs`. A result with several values is a record too.
+- A flow runs a git command that changes something through `OperationRunner`: `RunAsync` with the progress sheet, `RunQuietAsync` without it.
+- Do not use `ConfigureAwait(false)` in a flow or in `OperationRunner`. Dialogs and bound properties need the UI thread.
+- Each new flow has tests with `FakeDialogs`. Cancel changes nothing in git and saves nothing. A confirmed dialog gives the right options and saves the preferences.
+- Before you change an old flow in the `MainWindow` code-behind, move it to a flow class in a separate commit.
+
 ## Git invocation
 
 - Always `-c core.quotepath=false -c color.ui=false`.
