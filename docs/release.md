@@ -12,12 +12,12 @@ Releases are cut by hand: push a tag, the `Build and Release` workflow does the 
 6. The `Build and Release` workflow runs the tests, checks that the tag is newer than every previous tag and that `CHANGELOG.md` has a `## [X.Y.Z]` section, builds `win-x64` and `win-arm64`, and creates the GitHub release.
 7. Open the release page and check: two zip files, two `.sha256` files, the notes match the changelog.
 
-`workflow_dispatch` runs the same build without creating a release; those assets are named with the value in `Woodpile.App.csproj` (`0.2.0-dev`), like local builds.
+`workflow_dispatch` runs the same build without creating a release; those assets are named with the value in `Woodpile.App.csproj` (`0.3.0-dev`), like local builds.
 
 ## Versioning
 
 - Semantic versioning: `vMAJOR.MINOR.PATCH`. While the app is young, stay on 0.x: bump MINOR for features, PATCH for fixes.
 - The tag defines the version. It is passed to `dotnet publish -p:Version=...`, so assets and the release always match the tag; versions that do not increase are rejected.
-- Local and `workflow_dispatch` builds use `0.2.0-dev` from `Woodpile.App.csproj`.
+- Local and `workflow_dispatch` builds use `0.3.0-dev` from `Woodpile.App.csproj`.
 - After a release, set the next development version (`X.Y+1.0-dev`) in `src/Woodpile.App/Woodpile.App.csproj` and in the `Determine version` step of `release.yml`.
 - Never move or delete a published tag or release; cut a new patch release instead.
