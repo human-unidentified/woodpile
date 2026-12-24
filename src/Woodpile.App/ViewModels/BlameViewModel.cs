@@ -1,5 +1,4 @@
 using System.Globalization;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Woodpile.Git.Blame;
@@ -21,7 +20,8 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     private readonly Action<string> _showCommit;
     private readonly BlameCache _cache = new();
     private readonly BlameNavigation _navigation = new();
-    private readonly DispatcherTimer _batchTimer = new() { Interval = BatchInterval };
+    private readonly IUiDispatcher _ui;
+    private readonly IUiTimer _batchTimer;
     private readonly Dictionary<string, string> _messages = new(StringComparer.Ordinal);
     private readonly HashSet<string> _messageRequests = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _lifetime = new();
@@ -82,12 +82,13 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     [ObservableProperty]
     private bool _canGoForward;
 
-    public BlameViewModel(RepoSession session, Action<string> showCommit)
+    public BlameViewModel(RepoSession session, IUiDispatcher ui, Action<string> showCommit)
     {
+        _ui = ui;
         _session = session;
         _operations = new BlameOps(session.Runner);
         _showCommit = showCommit;
-        _batchTimer.OnTick(DrainRun);
+        _batchTimer = ui.CreateTimer(BatchInterval, DrainRun);
     }
 
     public event EventHandler? CloseRequested;
@@ -210,7 +211,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
 
         if (!commit.IsUncommitted && _messageRequests.Add(commit.Sha))
         {
-            App.FireAndForget(ReadMessageAsync(commit.Sha), "Read commit message");
+            _ui.Observe(ReadMessageAsync(commit.Sha), "Read commit message");
         }
 
         return null;
@@ -295,7 +296,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         }
 
         var line = CurrentLine > 0 ? CurrentLine : target.Line;
-        App.FireAndForget(LoadAsync(target with { Line = line }, allowLarge: false), "Reload blame");
+        _ui.Observe(LoadAsync(target with { Line = line }, allowLarge: false), "Reload blame");
     }
 
     private void UpdateNavigation()
@@ -399,7 +400,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
             SelectLine(line);
         }
 
-        App.FireAndForget(SuggestOptimizeWhenSlowAsync(run, token), "Blame speed hint");
+        _ui.Observe(SuggestOptimizeWhenSlowAsync(run, token), "Blame speed hint");
         _batchTimer.Start();
         await Task.Run(() => PumpAsync(run, target, options, token), token);
         token.ThrowIfCancellationRequested();
