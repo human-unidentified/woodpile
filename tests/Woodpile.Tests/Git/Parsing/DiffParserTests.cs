@@ -195,6 +195,19 @@ public sealed class DiffParserTests
         Assert.Empty(file.Hunks);
     }
 
+    [Theory]
+    [InlineData("a/Plan b/logo.png b/Plan b/logo.png", "index 1111111..2222222 100644\nBinary files a/Plan b/logo.png and b/Plan b/logo.png differ", "Plan b/logo.png")]
+    [InlineData("a/Plan b/empty.txt b/Plan b/empty.txt", "new file mode 100644\nindex 0000000..e69de29", "Plan b/empty.txt")]
+    [InlineData("a/x b/y b/run.sh b/x b/y b/run.sh", "old mode 100644\nnew mode 100755", "x b/y b/run.sh")]
+    [InlineData("\"a/Plan b/a\\tb.png\" \"b/Plan b/a\\tb.png\"", "old mode 100644\nnew mode 100755", "Plan b/a\tb.png")]
+    public void Parse_FileWithoutPathLines_InFolderThatEndsWithB_KeepsTheName(string paths, string header, string expected)
+    {
+        var file = Assert.Single(DiffParser.Parse($"diff --git {paths}\n{header}\n"));
+
+        Assert.Equal(expected, file.OldPath);
+        Assert.Equal(expected, file.NewPath);
+    }
+
     [Fact]
     public void Parse_NoNewlineMarker_MarksLinesNoNewline()
     {
