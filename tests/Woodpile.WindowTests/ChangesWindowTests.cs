@@ -1,5 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
 using Woodpile.Tests.Fixtures;
@@ -50,6 +52,55 @@ public sealed class ChangesWindowTests(HeadlessApp app)
             driver.Press(PhysicalKey.Space);
             await driver.WaitForAsync(() => driver.Tab.StagedChanges.Any(file => file.Path == "b.txt"));
             Assert.Equal("changed", File.ReadAllText(Path.Combine(repo.RepoPath, "a.txt")));
+        });
+    }
+
+    [Fact]
+    public async Task EmptyState_OffersFourActions_AndAmendCanBeCancelled()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "first");
+        repo.Commit("Add a file");
+        var head = repo.Run("rev-parse", "HEAD").StandardOutput;
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            driver.Press(PhysicalKey.G, WindowDriver.PlatformModifier | RawInputModifiers.Shift);
+            var actions = driver.Find<UniformGrid>("ChangesEmptyActions");
+            await driver.WaitForAsync(() => tab.ShowChangesPlaceholder && actions.IsEffectivelyVisible && actions.Bounds.Width > 0);
+            var buttons = actions.Children.Cast<Button>().ToList();
+            Assert.Equal([driver.ViewModel.OpenInFolderLabel, "Terminal", "Show history", "Amend last commit…"], buttons.Select(button => button.Content));
+            Assert.All(buttons, button => Assert.Contains("outline", button.Classes));
+
+            buttons[3].Focus(NavigationMethod.Tab);
+            driver.Press(PhysicalKey.Enter);
+            await driver.WaitForAsync(() => tab.Amend && !tab.ShowChangesPlaceholder);
+            var message = driver.Find<TextBox>("CommitMessageBox");
+            await driver.WaitForAsync(() => message.IsFocused, () => $"the focus is on {FocusedElement(driver)}");
+
+            var amend = driver.Window.GetVisualDescendants().OfType<CheckBox>().Single(box => box.Content is "Amend");
+            await driver.WaitForAsync(() => amend.IsEffectivelyVisible && amend.Bounds.Width > 0);
+            WindowDriver.Click(amend);
+
+            await driver.WaitForAsync(() => !tab.Amend && tab.ShowChangesPlaceholder);
+            await driver.WaitForIdleAsync();
+            Assert.Equal(head, repo.Run("rev-parse", "HEAD").StandardOutput);
+        });
+    }
+
+    [Fact]
+    public async Task EmptyState_WithoutCommits_OffersNoAmend()
+    {
+        using var repo = new TempRepo();
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 0);
+            driver.Press(PhysicalKey.G, WindowDriver.PlatformModifier | RawInputModifiers.Shift);
+            var amend = (Button)driver.Find<UniformGrid>("ChangesEmptyActions").Children[3];
+            await driver.WaitForAsync(() => tab.HasNoCommits && amend.IsEffectivelyVisible);
+
+            Assert.False(amend.IsEffectivelyEnabled);
+            Assert.Equal("The repository has no commits yet.", ToolTip.GetTip(amend));
         });
     }
 

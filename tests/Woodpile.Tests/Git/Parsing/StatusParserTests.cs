@@ -7,6 +7,16 @@ public sealed class StatusParserTests
 {
     private const string Sha = "0123456789abcdef0123456789abcdef01234567";
 
+    [Theory]
+    [InlineData("(initial)", true)]
+    [InlineData("1234567890123456789012345678901234567890", false)]
+    public void Parse_ReadsAHeadWithoutCommits(string oid, bool hasNoCommits)
+    {
+        var status = StatusParser.Parse($"# branch.oid {oid}\0# branch.head main\0");
+
+        Assert.Equal(hasNoCommits, status.HasNoCommits);
+    }
+
     [Fact]
     public void Parse_ParsesHeadersAndSimpleChanges()
     {

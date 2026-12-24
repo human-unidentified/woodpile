@@ -42,6 +42,9 @@ public static class DisabledActionRules
     public static string? CollapseAllBlockedReason(bool allCollapsed) =>
         allCollapsed ? "This folder and all folders inside it are already closed." : null;
 
+    public static string? AmendBlockedReason(bool hasNoCommits) =>
+        hasNoCommits ? "The repository has no commits yet." : null;
+
     public const string FixupRootCommitHint = "The first commit has no previous commit to squash into.";
 
     public const string WorktreeTabBusyHint = "An operation is running in this worktree tab";
