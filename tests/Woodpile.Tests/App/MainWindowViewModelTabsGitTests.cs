@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using Woodpile.App.ViewModels;
+using Woodpile.Git.Ops;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
 using Woodpile.Tests.App.Fakes;
@@ -238,6 +240,140 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
         Assert.Empty(viewModel.Tabs);
         Assert.NotEqual(string.Empty, viewModel.StatusMessage);
     }
+
+    [Fact]
+    public async Task LeaveTab_WhileItsLoadingTextShows_RemovesItAndRestoresTheCoveredResult()
+    {
+        var (viewModel, first, second) = await OpenTwoTabsAsync();
+        viewModel.StatusMessage = "Stash kept";
+        RaiseSearchStatus(first, "Loading the file list...");
+        Assert.Equal("Loading the file list...", viewModel.StatusMessage);
+
+        viewModel.ActiveTab = second;
+
+        Assert.Equal("Stash kept", viewModel.StatusMessage);
+        await CloseAllTabsAsync(viewModel);
+    }
+
+    [Fact]
+    public async Task LeaveTab_WhileAnotherMessageShows_KeepsThatMessage()
+    {
+        var (viewModel, first, second) = await OpenTwoTabsAsync();
+        RaiseSearchStatus(first, "Loading the file list...");
+        Assert.Equal("Loading the file list...", viewModel.StatusMessage);
+        viewModel.StatusMessage = "Stash kept";
+
+        viewModel.ActiveTab = second;
+
+        Assert.Equal("Stash kept", viewModel.StatusMessage);
+        await CloseAllTabsAsync(viewModel);
+    }
+
+    [Fact]
+    public async Task LeaveTab_ForATabWithAKeptRefreshError_ShowsTheRefreshError()
+    {
+        var (viewModel, first, second) = await OpenTwoTabsAsync();
+        viewModel.StatusMessage = "Stash kept";
+        RaiseSearchStatus(first, "Loading the file list...");
+        Assert.Equal("Loading the file list...", viewModel.StatusMessage);
+        RefreshRetryOf(second).After(RepoChangeKind.Status, RepoChangeKind.Status);
+        second.KeepRefreshError("Could not refresh all parts of the view. Press F5.");
+
+        viewModel.ActiveTab = second;
+
+        Assert.Equal("Could not refresh all parts of the view. Press F5.", viewModel.StatusMessage);
+        await CloseAllTabsAsync(viewModel);
+    }
+
+    [Fact]
+    public async Task CloseActiveTab_WhileItsLoadingTextShows_RemovesItAndRestoresTheCoveredResult()
+    {
+        var (viewModel, first, second) = await OpenTwoTabsAsync();
+        viewModel.StatusMessage = "Stash kept";
+        RaiseSearchStatus(first, "Loading the file list...");
+        Assert.Equal("Loading the file list...", viewModel.StatusMessage);
+
+        viewModel.CloseTab(first);
+
+        Assert.Same(second, viewModel.ActiveTab);
+        Assert.Equal("Stash kept", viewModel.StatusMessage);
+        await CloseAllTabsAsync(viewModel);
+    }
+
+    [Fact]
+    public async Task ReturnToTab_WhileItsWorkStillRuns_ShowsOnlyTheNextProgressText()
+    {
+        var (viewModel, first, second) = await OpenTwoTabsAsync();
+        viewModel.StatusMessage = "Stash kept";
+        RaiseSearchStatus(first, "Loading the file list...");
+        Assert.Equal("Loading the file list...", viewModel.StatusMessage);
+
+        viewModel.ActiveTab = second;
+        viewModel.ActiveTab = first;
+        Assert.Equal("Stash kept", viewModel.StatusMessage);
+
+        RaiseSearchStatus(first, "Building the file list: 40%");
+        Assert.Equal("Building the file list: 40%", viewModel.StatusMessage);
+
+        RaiseSearchStatus(first, null);
+        Assert.Equal("Stash kept", viewModel.StatusMessage);
+        await CloseAllTabsAsync(viewModel);
+    }
+
+    [Fact]
+    public async Task TabThatEndsItsWorkWhileAnotherTabIsActive_ChangesNothing()
+    {
+        var (viewModel, first, second) = await OpenTwoTabsAsync();
+        viewModel.StatusMessage = "Stash kept";
+        RaiseSearchStatus(first, "Loading the file list...");
+        viewModel.ActiveTab = second;
+        viewModel.StatusMessage = "Refreshed";
+
+        RaiseSearchStatus(first, "Building the file list: 40%");
+        RaiseSearchStatus(first, null);
+
+        Assert.Equal("Refreshed", viewModel.StatusMessage);
+        await CloseAllTabsAsync(viewModel);
+    }
+
+    private async Task<(MainWindowViewModel ViewModel, RepoTabViewModel First, RepoTabViewModel Second)> OpenTwoTabsAsync()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.LoadPreferences();
+        foreach (var repo in _repos.Take(2))
+        {
+            await viewModel.OpenRepositoryAsync(repo.RepoPath);
+            await _ui.WaitForObservedAsync();
+        }
+
+        var tabs = viewModel.Tabs.ToList();
+        Assert.Equal(2, tabs.Count);
+        viewModel.ActiveTab = tabs[0];
+        await _ui.WaitForObservedAsync();
+        return (viewModel, tabs[0], tabs[1]);
+    }
+
+    private async Task CloseAllTabsAsync(MainWindowViewModel viewModel)
+    {
+        foreach (var tab in viewModel.Tabs.ToList())
+        {
+            viewModel.CloseTab(tab);
+        }
+
+        await _ui.WaitForObservedAsync();
+    }
+
+    private static void RaiseSearchStatus(RepoTabViewModel tab, string? text)
+    {
+        var handler = SearchStatusChangedOf(tab);
+        handler?.Invoke(text);
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "SearchStatusChanged")]
+    private static extern ref Action<string?>? SearchStatusChangedOf(RepoTabViewModel tab);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_refreshRetry")]
+    private static extern ref RefreshRetry RefreshRetryOf(RepoTabViewModel tab);
 
     private MainWindowViewModel CreateViewModel(bool opensWithoutTabs = false, Func<string, FileAttributes>? readAttributes = null) =>
         new(

@@ -49,6 +49,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private Settings? _loadedSettings;
     private Dictionary<string, Settings.RepositorySettings> _repositorySettings = new();
     private RepoTabViewModel? _activeProgressTab;
+    private readonly Dictionary<RepoTabViewModel, TransientStatus> _transientStatuses = [];
 
     [ObservableProperty]
     private RepoTabViewModel? _activeTab;
@@ -1244,6 +1245,7 @@ public partial class MainWindowViewModel : ViewModelBase
             ActiveTab = index > 0 ? Tabs[index - 1] : Tabs.FirstOrDefault();
         }
 
+        _transientStatuses.Remove(tab);
         UpdateState();
         SaveSettings();
     }
@@ -1340,8 +1342,16 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    partial void OnActiveTabChanging(RepoTabViewModel? oldValue, RepoTabViewModel? newValue) =>
+    partial void OnActiveTabChanging(RepoTabViewModel? oldValue, RepoTabViewModel? newValue)
+    {
         oldValue?.ClearWorkingDiffSelection();
+        // Remove the loading text of the tab that is left. It runs before OnActiveTabChanged, so a kept
+        // refresh error of the new tab can still replace the restored result.
+        if (oldValue is not null && _transientStatuses.TryGetValue(oldValue, out var transientStatus))
+        {
+            StatusMessage = transientStatus.Apply(StatusMessage, null);
+        }
+    }
 
     partial void OnActiveTabChanged(RepoTabViewModel? value)
     {
@@ -1499,6 +1509,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
             tab.SetAutoFetchMinutes(AutoFetchMinutes);
             var transientStatus = new TransientStatus();
+            _transientStatuses[tab] = transientStatus;
             tab.SearchStatusChanged += text =>
             {
                 if (ReferenceEquals(ActiveTab, tab))
