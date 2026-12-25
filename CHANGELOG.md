@@ -5,6 +5,9 @@
 ### Added
 - `Woodpile.exe <folder>` opens the named repository in a tab after the last session is restored, and `Woodpile.exe .` opens the repository of the current folder. A path inside a repository opens its top folder.
 
+### Changed
+- One settings folder now has one Woodpile window. A second start brings the open window to the front, opens the folder from the command line there, and ends, so two copies cannot overwrite the same `settings.json`. A portable copy still runs beside the installed copy, because it has its own settings folder.
+
 ### Fixed
 - The loading text of a tab (for example `Loading the file list...`) no longer stays in the status bar after a switch to another tab or after closing the tab. A command result that the loading text covered comes back, and a newer message stays.
 - `Show changes` of a stash shows the diff of the stash that was clicked, also after another program adds or drops a stash. Before, it could show the diff of a different stash.

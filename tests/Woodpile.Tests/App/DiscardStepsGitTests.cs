@@ -304,5 +304,7 @@ public sealed class DiscardStepsGitTests : IDisposable
             bin[name] = File.ReadAllText(path);
             File.Delete(path);
         }
+
+        public void AllowSetForegroundWindow(int processId) { }
     }
 }

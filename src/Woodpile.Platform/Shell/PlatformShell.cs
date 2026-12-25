@@ -175,6 +175,22 @@ public sealed class PlatformShell : IPlatformShell
         RunTrashCommand("gio", ["trash", fullPath], fullPath);
     }
 
+    public void AllowSetForegroundWindow(int processId)
+    {
+        if (!OperatingSystem.IsWindows() || processId <= 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = AllowSetForegroundWindowNative((uint)processId);
+        }
+        catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
+        {
+        }
+    }
+
     private static void RunTrashCommand(string fileName, IReadOnlyList<string> arguments, string path)
     {
         var info = new ProcessStartInfo
@@ -390,6 +406,9 @@ public sealed class PlatformShell : IPlatformShell
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHFileOperationW")]
     private static extern int SHFileOperationW(ref ShFileOperation fileOperation);
+
+    [DllImport("user32.dll", EntryPoint = "AllowSetForegroundWindow")]
+    private static extern bool AllowSetForegroundWindowNative(uint processId);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct ShFileOperation

@@ -203,5 +203,7 @@ public sealed class ChangeFolderActionsGitTests
         public void OpenTerminal(string path, string? command = null) { }
 
         public void DeleteToRecycleBin(string path) => System.IO.File.Delete(path);
+
+        public void AllowSetForegroundWindow(int processId) { }
     }
 }

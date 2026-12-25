@@ -21,6 +21,8 @@ public sealed class FakeBin : IPlatformShell
 
     public void OpenTerminal(string path, string? command = null) { }
 
+    public void AllowSetForegroundWindow(int processId) { }
+
     public void DeleteToRecycleBin(string path)
     {
         BeforeDelete?.Invoke(path);

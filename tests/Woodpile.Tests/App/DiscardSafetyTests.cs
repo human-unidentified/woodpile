@@ -841,5 +841,7 @@ public sealed class DiscardSafetyTests
                 Directory.Delete(name, recursive: true);
             }
         }
+
+        public void AllowSetForegroundWindow(int processId) { }
     }
 }

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Platform;
@@ -10,6 +11,7 @@ using Avalonia.Threading;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
+using Woodpile.Platform.Instances;
 using Woodpile.Platform.Logging;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
@@ -29,6 +31,22 @@ public sealed partial class App : Application
     private CrashDialogRule _crashDialogRule = new(StartMode.Normal);
     private string _accentOverride = Settings.UiSettings.DefaultAccent;
     private Color? _accentColor;
+    private readonly SingleInstance? _singleInstance;
+    private readonly bool _showAlreadyRunningMessage;
+
+    public App()
+    {
+    }
+
+    public App(SingleInstance? singleInstance, bool showAlreadyRunningMessage = false)
+    {
+        _singleInstance = singleInstance;
+        _showAlreadyRunningMessage = showAlreadyRunningMessage;
+        ExitCode = showAlreadyRunningMessage ? 1 : 0;
+    }
+
+    /// <summary>The code <c>Program.Main</c> returns. One only for the "already running" message.</summary>
+    public int ExitCode { get; private set; }
 
     public event Action? FontSettingsChanged;
 
@@ -81,34 +99,49 @@ public sealed partial class App : Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var startMode = AppRestart.ReadMode(desktop.Args ?? []);
-            _crashDialogRule = new CrashDialogRule(startMode);
-            var startupFolder = StartupArguments.ReadFolder(desktop.Args ?? [], Environment.CurrentDirectory);
+            if (_showAlreadyRunningMessage)
+            {
+                desktop.MainWindow = CreateAlreadyRunningWindow();
+            }
+            else
+            {
+                var startMode = AppRestart.ReadMode(desktop.Args ?? []);
+                _crashDialogRule = new CrashDialogRule(startMode);
+                var startupFolder = StartupArguments.ReadFolder(desktop.Args ?? [], Environment.CurrentDirectory);
 
-            // On Windows the current folder of a running process cannot be deleted, so a start in a
-            // worktree (Woodpile.exe .) would break Delete worktree later. Helper starts keep their
-            // folder: CliMode ends them before this app starts.
-            Environment.CurrentDirectory = AppContext.BaseDirectory;
-            var askPassServer = StartAskPassServer(desktop);
-            desktop.Exit += (_, _) =>
-            {
-                askPassServer?.Dispose();
-                RestartIfRequested(desktop);
-            };
-            var viewModel = new MainWindowViewModel(
-                new SettingsStore(paths.SettingsPath),
-                _fileLog,
-                _platformShell,
-                new AvaloniaUiDispatcher(),
-                new AvaloniaDialogs(() => desktop.MainWindow),
-                paths.CacheDirectory,
-                askPassServer?.AskPass)
-            {
-                OpensWithoutTabs = startMode == StartMode.WithoutTabs,
-                StartupFolder = startupFolder,
-            };
-            viewModel.LoadPreferences();
-            desktop.MainWindow = new MainWindow(viewModel);
+                // On Windows the current folder of a running process cannot be deleted, so a start in a
+                // worktree (Woodpile.exe .) would break Delete worktree later. Helper starts keep their
+                // folder: CliMode ends them before this app starts.
+                Environment.CurrentDirectory = AppContext.BaseDirectory;
+                var askPassServer = StartAskPassServer(desktop);
+                desktop.Exit += (_, _) =>
+                {
+                    askPassServer?.Dispose();
+                    // Close the pipe and free the lock before a restart starts the new process, or the new
+                    // process would send its folder to this dying one and both would end.
+                    _singleInstance?.Dispose();
+                    RestartIfRequested(desktop);
+                };
+                var viewModel = new MainWindowViewModel(
+                    new SettingsStore(paths.SettingsPath),
+                    _fileLog,
+                    _platformShell,
+                    new AvaloniaUiDispatcher(),
+                    new AvaloniaDialogs(() => desktop.MainWindow),
+                    paths.CacheDirectory,
+                    askPassServer?.AskPass)
+                {
+                    OpensWithoutTabs = startMode == StartMode.WithoutTabs,
+                    StartupFolder = startupFolder,
+                };
+                viewModel.LoadPreferences();
+                var window = new MainWindow(viewModel);
+                desktop.MainWindow = window;
+                if (_singleInstance is { } singleInstance)
+                {
+                    window.Opened += (_, _) => PublishSingleInstance(singleInstance, window);
+                }
+            }
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -131,6 +164,59 @@ public sealed partial class App : Application
             LogCritical("Restart", exception);
         }
     }
+
+    // The address is published when the window is open and can take messages.
+    private void PublishSingleInstance(SingleInstance singleInstance, MainWindow window)
+    {
+        try
+        {
+            singleInstance.Publish((message, token) => window.HandleSingleInstanceMessageAsync(message, token));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _fileLog?.Error("app", exception);
+        }
+    }
+
+    private static Window CreateAlreadyRunningWindow()
+    {
+        var text = new TextBlock
+        {
+            Text = AlreadyRunningMessage,
+            TextWrapping = TextWrapping.Wrap,
+            Classes = { "body" },
+        };
+        var okButton = new Button
+        {
+            Content = "OK",
+            IsDefault = true,
+            IsCancel = true,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Classes = { "dlg", "outline" },
+        };
+        var panel = new StackPanel
+        {
+            Margin = UiTokens.Thickness("WpDialogPadding"),
+            Spacing = UiTokens.Space(16),
+        };
+        panel.Children.Add(text);
+        panel.Children.Add(okButton);
+        var window = new Window
+        {
+            Title = "Woodpile",
+            Width = 520,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            Content = panel,
+        };
+        okButton.Click += (_, _) => window.Close();
+        return window;
+    }
+
+    private static string AlreadyRunningMessage => OperatingSystem.IsWindows()
+        ? "Woodpile is already running, but it does not answer. Close it in Task Manager, then start it again."
+        : "Woodpile is already running, but it does not answer. Close it, then start it again.";
 
     private AskPassServer? StartAskPassServer(IClassicDesktopStyleApplicationLifetime desktop)
     {
