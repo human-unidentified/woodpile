@@ -80,6 +80,32 @@ public sealed partial class MainWindow
 
     private double GetCommitLineHeight(string fontKey) => Math.Ceiling(UiTokens.Size(fontKey) * 1.35);
 
+    // The history pane keeps at least one full row: the chrome above the list (pane bar and
+    // column header) plus one row height. Both change with the UI font size, so measure them
+    // instead of using a fixed pixel minimum. Before the first layout pass nothing is measured
+    // and the fixed floor applies until the layout clamp runs.
+    private double GetHistoryMinHeight()
+    {
+        var chrome = HistoryGrid.RowDefinitions.Count >= 2
+            ? HistoryGrid.RowDefinitions[0].ActualHeight + HistoryGrid.RowDefinitions[1].ActualHeight
+            : 0;
+        var rowHeight = UiTokens.Size("HistoryRowHeight");
+        // A realized row can be taller than the token row (branch badges). The first realized
+        // row may be a buffer row, so use the tallest realized height.
+        var realizedHeight = HistoryList.GetRealizedContainers()
+            .Select(container => container.Bounds.Height)
+            .DefaultIfEmpty(0)
+            .Max();
+        if (realizedHeight > rowHeight)
+        {
+            rowHeight = realizedHeight;
+        }
+
+        return Math.Max(
+            LayoutLimits.HistoryMinHeight,
+            LayoutLimits.HistoryMinHeightFor(chrome, rowHeight));
+    }
+
     private static void CapturePinnedSidebarWidth(MainWindowViewModel viewModel, Border sidebarBorder)
     {
         if (viewModel.SidebarMode == "Pinned" && sidebarBorder.IsVisible && sidebarBorder.Bounds.Width > 0)
@@ -124,7 +150,7 @@ public sealed partial class MainWindow
                 new RowDefinition
                 {
                     Height = new GridLength(1, GridUnitType.Star),
-                    MinHeight = LayoutLimits.HistoryMinHeight,
+                    MinHeight = GetHistoryMinHeight(),
                 },
                 new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition
@@ -449,21 +475,28 @@ public sealed partial class MainWindow
                 return;
             }
 
-            rows[0].MinHeight = LayoutLimits.HistoryMinHeight;
+            var historyMinHeight = GetHistoryMinHeight();
+            rows[0].MinHeight = historyMinHeight;
             rows[2].MaxHeight = double.PositiveInfinity;
             if (available <= 0)
             {
                 return;
             }
 
-            var room = available - LayoutLimits.HistoryMinHeight - splitter;
+            var room = available - historyMinHeight - splitter;
             var border = DetailsBorder.BorderThickness.Top;
             var needed = GetCommitDetailsHeight(GetCommitDetailsForm(room - border)) + border;
             var detailsMinHeight = Math.Min(needed, Math.Max(LayoutLimits.DetailsMinHeight, room));
-            rows[2].MinHeight = detailsMinHeight;
+            // At the minimum window size the details minimum does not fit next to one history
+            // row. The history row wins; the details pane takes the room that is left. If even
+            // that room is gone, the details height is capped at zero and the history shows as
+            // many full rows as fit.
+            rows[2].MinHeight = Math.Min(detailsMinHeight, Math.Max(0, room));
 
-            // Only the upper bound: a preview of a large font must not keep a raised height after Cancel.
-            var maxDetails = Math.Max(detailsMinHeight, Math.Min(room, available * 0.45));
+            // Only the upper bound: the details pane may grow until the history keeps its one
+            // row. A preview of a large font raises the history minimum, so the room shrinks and
+            // a raised height is cut back instead of kept after Cancel.
+            var maxDetails = Math.Max(rows[2].MinHeight, Math.Max(0, room));
             if (rows[2].Height.IsAbsolute && rows[2].Height.Value > maxDetails + 0.5)
             {
                 rows[2].Height = new GridLength(maxDetails);

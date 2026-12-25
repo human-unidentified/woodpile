@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Woodpile.WindowTests.Fixtures;
 
 namespace Woodpile.WindowTests;
@@ -105,6 +107,263 @@ public sealed class HistoryWindowTests(HeadlessApp app)
             }
 
             Assert.True(newViews <= 2, $"Six pages created {newViews} new row views. {history.Rows.Count} rows are in view.");
+        });
+    }
+
+    [Fact]
+    public async Task HistoryMinimum_UsesTallestRealizedRow()
+    {
+        using var repo = HistoryRepo.Create(10);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 10);
+            var window = driver.Window;
+            var history = new HistoryView(driver);
+            await driver.WaitForAsync(() => history.Rows.Count >= 3, () => history.Place);
+            var list = driver.Find<ListBox>("HistoryList");
+            var historyGrid = driver.Find<Grid>("HistoryGrid");
+            var mainContent = driver.Find<Grid>("MainContentGrid");
+            var first = history.Rows[0];
+            var taller = history.Rows[1];
+            taller.MinHeight = first.Bounds.Height + 30;
+            window.UpdateLayout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            window.UpdateLayout();
+
+            var chrome = list.TranslatePoint(default, historyGrid)!.Value.Y;
+            Assert.True(taller.Bounds.Height > first.Bounds.Height + 10);
+            Assert.True(
+                mainContent.RowDefinitions[0].MinHeight >= chrome + taller.Bounds.Height - 0.5,
+                $"History minimum {mainContent.RowDefinitions[0].MinHeight} does not fit "
+                    + $"chrome {chrome} and taller row {taller.Bounds.Height}.");
+        });
+    }
+
+    [Fact]
+    public async Task HistoryScrolledOneRow_WhenSqueezed_KeepsOneCommitRowVisible()
+    {
+        using var repo = HistoryRepo.Create(30);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 30);
+            var window = driver.Window;
+            var history = new HistoryView(driver);
+            var list = driver.Find<ListBox>("HistoryList");
+            var mainContent = driver.Find<Grid>("MainContentGrid");
+            var historyGrid = driver.Find<Grid>("HistoryGrid");
+            await driver.WaitForAsync(() => history.Rows.Count >= 3, () => history.Place);
+            var rowHeight = history.Rows[0].Bounds.Height;
+            Assert.NotNull(list.Scroll);
+            list.Scroll.Offset = new Vector(0, rowHeight);
+            window.UpdateLayout();
+            await driver.WaitForAsync(() => history.IndexOf(history.Rows[0]) >= 1, () => history.Place);
+
+            mainContent.RowDefinitions[2].Height = new GridLength(2000);
+            window.UpdateLayout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            window.UpdateLayout();
+            var chrome = list.TranslatePoint(default, historyGrid)!.Value.Y;
+            Assert.True(historyGrid.Bounds.Height <= chrome + rowHeight + 2,
+                $"History height {historyGrid.Bounds.Height} is above chrome {chrome} and row {rowHeight}.");
+            Assert.True(history.IndexOf(history.Rows[0]) >= 1, history.Place);
+            await driver.WaitForAsync(
+                () => history.Rows.Any(row => row.TranslatePoint(default, list) is { } top
+                    && top.Y >= -0.5 && top.Y + row.Bounds.Height <= list.Bounds.Height + 0.5),
+                () => history.Place);
+        });
+    }
+
+    [Fact]
+    public async Task HistoryAtMinimumWindowSize_KeepsOneCommitRowVisible()
+    {
+        using var repo = HistoryRepo.Create(10);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 10);
+            var window = driver.Window;
+            window.Width = 1400;
+            window.Height = 860;
+            await driver.WaitForAsync(() => window.ClientSize.Width == 1400 && window.ClientSize.Height == 860,
+                () => $"{window.ClientSize}");
+            Assert.Equal("Bottom", driver.ViewModel.Layout);
+            Layout();
+
+            var historyGrid = driver.Find<Grid>("HistoryGrid");
+            var list = driver.Find<ListBox>("HistoryList");
+            var history = new HistoryView(driver);
+            await driver.WaitForAsync(() => history.Rows.Count >= 3, () => history.Place);
+            var rowHeight = history.Rows[0].Bounds.Height;
+            Assert.True(rowHeight > 0, "The first history row has no height.");
+            var heightBefore = historyGrid.Bounds.Height;
+
+            // Squeeze the history the way the minimum window size does it. The layout clamp then
+            // decides how much of the height the details pane may take.
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            await driver.WaitForAsync(
+                () => window.ClientSize.Width == window.MinWidth && window.ClientSize.Height == window.MinHeight,
+                () => $"{window.ClientSize}, min {window.MinWidth}x{window.MinHeight}");
+            Layout();
+            await driver.WaitForAsync(
+                () => historyGrid.Bounds.Height < heightBefore - 100,
+                () => $"history height {historyGrid.Bounds.Height}, before {heightBefore}");
+
+            var fullyVisible = history.Rows.Count(row =>
+                row.TranslatePoint(default, list) is { } top
+                && top.Y >= -0.5
+                && top.Y + row.Bounds.Height <= list.Bounds.Height + 0.5);
+            Assert.True(
+                fullyVisible >= 1,
+                $"No history row is fully visible at the minimum window size ({fullyVisible} fully visible). "
+                    + $"History height {historyGrid.Bounds.Height}, list height {list.Bounds.Height}, row height {rowHeight}, "
+                    + $"chrome {list.TranslatePoint(default, historyGrid)?.Y}, window {window.ClientSize}.");
+            Assert.True(
+                list.Bounds.Height >= rowHeight - 0.5,
+                $"The list viewport {list.Bounds.Height} fits no full row of {rowHeight}.");
+
+            // Growing the window again gives the height back to the star history row.
+            var squeezedHeight = historyGrid.Bounds.Height;
+            window.Width = 1400;
+            window.Height = 860;
+            await driver.WaitForAsync(() => window.ClientSize.Width == 1400 && window.ClientSize.Height == 860,
+                () => $"{window.ClientSize}");
+            Layout();
+            await driver.WaitForAsync(
+                () => historyGrid.Bounds.Height > squeezedHeight + 100,
+                () => $"history height {historyGrid.Bounds.Height}, squeezed {squeezedHeight}");
+
+            void Layout()
+            {
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                window.UpdateLayout();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            }
+        });
+    }
+
+    [Fact]
+    public async Task HistorySplitterDragUp_DetailsGrowUntilHistoryKeepsOneRow()
+    {
+        using var repo = HistoryRepo.Create(10);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 10);
+            var window = driver.Window;
+            window.Width = 1400;
+            window.Height = 1000;
+            await driver.WaitForAsync(() => window.ClientSize.Width == 1400 && window.ClientSize.Height == 1000,
+                () => $"{window.ClientSize}");
+            Assert.Equal("Bottom", driver.ViewModel.Layout);
+            Layout();
+
+            var mainContent = driver.Find<Grid>("MainContentGrid");
+            var historyGrid = driver.Find<Grid>("HistoryGrid");
+            var list = driver.Find<ListBox>("HistoryList");
+            var splitter = driver.Find<GridSplitter>("HistoryDetailsSplitter");
+            var details = driver.Find<Border>("DetailsBorder");
+            var history = new HistoryView(driver);
+            await driver.WaitForAsync(() => history.Rows.Count >= 3, () => history.Place);
+            var detailsBefore = details.Bounds.Height;
+
+            var point = WindowDriver.CenterOf(splitter);
+            window.MouseMove(point);
+            window.MouseDown(point, MouseButton.Left);
+            for (var step = 1; step <= 20; step++)
+            {
+                window.MouseMove(point + new Point(0, -25 * step), RawInputModifiers.LeftMouseButton);
+            }
+
+            window.MouseUp(point + new Point(0, -500), MouseButton.Left);
+            Layout();
+
+            await driver.WaitForAsync(
+                () => details.Bounds.Height > detailsBefore + 100,
+                () => $"details height {details.Bounds.Height}, before {detailsBefore}");
+
+            var available = mainContent.Bounds.Height;
+            var rowHeight = history.Rows[0].Bounds.Height;
+            var chrome = list.TranslatePoint(default, historyGrid)?.Y ?? 0;
+            var fullyVisible = history.Rows.Count(row =>
+                row.TranslatePoint(default, list) is { } top
+                && top.Y >= -0.5
+                && top.Y + row.Bounds.Height <= list.Bounds.Height + 0.5);
+            Assert.True(
+                details.Bounds.Height > (available * 0.45) + 20,
+                $"The details pane stopped at {details.Bounds.Height} of {available} instead of growing "
+                    + $"to the history minimum. History height {historyGrid.Bounds.Height}, chrome {chrome}, row height {rowHeight}.");
+            Assert.True(
+                historyGrid.Bounds.Height <= chrome + rowHeight + 2,
+                $"History height {historyGrid.Bounds.Height} is above the one-row minimum "
+                    + $"({chrome} chrome + {rowHeight}). Details height {details.Bounds.Height} of {available}.");
+            Assert.True(
+                fullyVisible >= 1,
+                $"No history row is fully visible ({fullyVisible} fully visible). History height {historyGrid.Bounds.Height}, "
+                    + $"list height {list.Bounds.Height}, row height {rowHeight}.");
+
+            void Layout()
+            {
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                window.UpdateLayout();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            }
+        });
+    }
+
+    [Fact]
+    public async Task HistoryOversizedDetailsHeight_AtMinimumWindow_KeepsOneCommitRowVisible()
+    {
+        using var repo = HistoryRepo.Create(10);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 10);
+            var window = driver.Window;
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            await driver.WaitForAsync(
+                () => window.ClientSize.Width == window.MinWidth && window.ClientSize.Height == window.MinHeight,
+                () => $"{window.ClientSize}, min {window.MinWidth}x{window.MinHeight}");
+            Assert.Equal("Bottom", driver.ViewModel.Layout);
+            Layout();
+
+            var mainContent = driver.Find<Grid>("MainContentGrid");
+            var historyGrid = driver.Find<Grid>("HistoryGrid");
+            var list = driver.Find<ListBox>("HistoryList");
+            var details = driver.Find<Border>("DetailsBorder");
+            var history = new HistoryView(driver);
+            await driver.WaitForAsync(() => history.Rows.Count >= 1, () => history.Place);
+            var rowHeight = history.Rows[0].Bounds.Height;
+
+            // A large saved details height lands here on the next start: ApplyLayout puts it on
+            // row 2 as an absolute height. Settings cannot be injected after startup, so set the
+            // row the same way (as DiffHeaderHeightWindowTests sets a column width) and let the
+            // real layout clamp cut it back. A headless drag down does not move this splitter.
+            mainContent.RowDefinitions[2].Height = new GridLength(800);
+            Layout();
+
+            var fullyVisible = history.Rows.Count(row =>
+                row.TranslatePoint(default, list) is { } top
+                && top.Y >= -0.5
+                && top.Y + row.Bounds.Height <= list.Bounds.Height + 0.5);
+            Assert.True(
+                fullyVisible >= 1,
+                $"No history row is fully visible at the minimum window size with an oversized details height ({fullyVisible} fully visible). "
+                    + $"History height {historyGrid.Bounds.Height}, list height {list.Bounds.Height}, row height {rowHeight}, "
+                    + $"details height {details.Bounds.Height}, window {window.ClientSize}.");
+            var chrome = list.TranslatePoint(default, historyGrid)?.Y ?? 0;
+            Assert.True(
+                Math.Abs(historyGrid.Bounds.Height - (chrome + rowHeight)) <= 2,
+                $"History height {historyGrid.Bounds.Height} is not the computed minimum "
+                    + $"({chrome} chrome + {rowHeight}). Details height {details.Bounds.Height}.");
+
+            void Layout()
+            {
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                window.UpdateLayout();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            }
         });
     }
 }
