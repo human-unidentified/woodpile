@@ -243,6 +243,44 @@ public sealed class AsyncVoidGuardTests
     }
 
     [Fact]
+    public void Reader_GuardInRawDoubleDollarLiteralBraceFormat_IsNotGuarded()
+    {
+        var method = SingleMethod("private async void OnClick(object? sender, EventArgs e)\n{\n    var s = $$\"\"\"{{{123:RunUiAsync(}}}\"\"\";\n    await DoWorkAsync();\n}\n");
+
+        Assert.False(HasGuard(method.Body));
+    }
+
+    [Fact]
+    public void Reader_GuardCallInRawDoubleDollarHoleWithLiteralBraces_IsGuarded()
+    {
+        var method = SingleMethod("private async void OnClick(object? sender, EventArgs e)\n{\n    var s = $$\"\"\"{{{RunUiAsync(Work)}}}\"\"\";\n    await DoWorkAsync();\n}\n");
+
+        Assert.True(HasGuard(method.Body));
+    }
+
+    [Fact]
+    public void Reader_GuardInRawDoubleDollarLiteralBracesOnly_IsNotGuarded()
+    {
+        var method = SingleMethod("private async void OnClick(object? sender, EventArgs e)\n{\n    var s = $$\"\"\" { RunUiAsync( } \"\"\";\n    await DoWorkAsync();\n}\n");
+
+        Assert.False(HasGuard(method.Body));
+    }
+
+    [Fact]
+    public void Reader_GuardInInterpolatedLiteralBraceFormat_IsNotGuarded()
+    {
+        var method = SingleMethod("""
+            private async void OnClick(object? sender, EventArgs e)
+            {
+                var s = $"{{{123:RunUiAsync(}}}";
+                await DoWorkAsync();
+            }
+            """);
+
+        Assert.False(HasGuard(method.Body));
+    }
+
+    [Fact]
     public void Reader_GuardCallInInterpolationHole_IsGuarded()
     {
         var method = SingleMethod("""
@@ -838,8 +876,12 @@ public sealed class AsyncVoidGuardTests
                 return index + run;
             }
 
-            Blank(index, index + dollarCount);
-            return ScanCode(index + dollarCount, dollarCount);
+            // The final dollarCount braces of the run are the hole delimiter and the braces
+            // before them are literal text, so the expression starts after the whole run.
+            // (On the closing side the first dollarCount braces close the hole and the rest
+            // are literal text, which the closing scan already does.)
+            Blank(index, index + run);
+            return ScanCode(index + run, dollarCount);
         }
 
         int ScanString(int index, int dollarCount, bool verbatim, int quoteCount, int headerLength)
