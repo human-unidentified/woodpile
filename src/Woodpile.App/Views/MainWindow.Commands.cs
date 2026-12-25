@@ -346,7 +346,7 @@ public sealed partial class MainWindow
             }
             catch (Woodpile.Git.Running.GitException exception)
             {
-                await new ErrorDialog("Remote failed", exception.StandardError.Trim()).ShowDialog(this);
+                await new ErrorDialog("Remote failed", UiErrors.Format(exception)).ShowDialog(this);
             }
         }, "Remote");
     }

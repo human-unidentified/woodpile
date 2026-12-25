@@ -1,5 +1,6 @@
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Running;
+using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.App;
 
@@ -74,5 +75,19 @@ public sealed class GitErrorHintsTests
         var exception = new InvalidOperationException(LongPathError);
 
         Assert.Equal(LongPathError, UiErrors.Format(exception));
+    }
+
+    // A headless window test cannot make the real remote read throw a fabricated
+    // "Filename too long" GitException, so the call site is pinned in the source.
+    // The hint text itself is covered by the Format tests above.
+    [Fact]
+    public void RemoteFailureDialog_UsesUiErrorsFormat()
+    {
+        var path = Path.Combine(
+            RepositoryRoot.Locate(), "src", "Woodpile.App", "Views", "MainWindow.Commands.cs");
+        var line = File.ReadLines(path)
+            .Single(text => text.Contains("\"Remote failed\"", StringComparison.Ordinal));
+
+        Assert.Contains("UiErrors.Format(exception)", line);
     }
 }
