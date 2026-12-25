@@ -1610,6 +1610,7 @@
                                       ResizeDirection="Rows"
                                       ResizeBehavior="PreviousAndNext"
                                       Background="Transparent"
+                                      DragStarted="OnHistoryDetailsSplitterDragStarted"
                                       DragCompleted="OnHistoryDetailsSplitterDragCompleted" />
 
                         <Border x:Name="DetailsBorder"
