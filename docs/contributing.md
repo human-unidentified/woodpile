@@ -64,7 +64,7 @@ Before a squash, write the commit body. List the main changes. Give each `fix:` 
 gh pr merge --squash --subject "test: clean up the test suite" --body-file squash-body.md
 ```
 Write the pull request title and every commit message as a Conventional Commit.
-Merge only when all checks pass: `build-windows`, `test-windows` and `build-linux`. Do not use `--auto`: it merges when only the required checks pass. The branch is deleted after merge.
+Merge only when all checks pass: `build-windows`, `build-windows-arm64`, `test-windows` and `build-linux`. Do not use `--auto`: it merges when only the required checks pass. The branch is deleted after merge.
 Without `gh`, `git push` prints a link to open the pull request in a browser.
 
 ## 4. Return to `main`

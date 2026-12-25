@@ -31,6 +31,26 @@ jobs:
       - name: Publish Native AOT (win-x64)
         run: dotnet publish src/Woodpile.App/Woodpile.App.csproj -c Release -r win-x64 -o publish --nologo
 
+  build-windows-arm64:
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-${{ runner.arch }}-nuget-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-nuget-
+
+      - name: Publish Native AOT (win-arm64)
+        run: dotnet publish src/Woodpile.App/Woodpile.App.csproj -c Release -r win-arm64 -o publish --nologo
+
   test-windows:
     runs-on: windows-latest
     steps:

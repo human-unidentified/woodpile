@@ -45,7 +45,7 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 - Branch names: `feat/…`, `fix/…`, `refactor/…`, `docs/…`, `ci/…`, `chore/…`. Lower case, words joined with `-`. Example: `fix/progress-sheet-per-tab`.
 - Commit messages: Conventional Commits, English, imperative, max 72 characters, no period. Example: `fix: keep Cancel as default in destructive dialogs`. Put the task ID in the body: `Task: M11-04`.
 - Push the branch and open a pull request: `git push -u origin HEAD`, then `gh pr create --fill`.
-- Merge a pull request only when all CI checks are green: `build-windows`, `test-windows` and `build-linux`. If one check is red or still running, do not merge. Merge commits are disabled and `main` requires a linear history, so use **Rebase and merge** or **Squash and merge**. Rebase keeps the branch commits and their descriptions. Squash creates one commit from the pull request title.
+- Merge a pull request only when all CI checks are green: `build-windows`, `build-windows-arm64`, `test-windows` and `build-linux`. If one check is red or still running, do not merge. Merge commits are disabled and `main` requires a linear history, so use **Rebase and merge** or **Squash and merge**. Rebase keeps the branch commits and their descriptions. Squash creates one commit from the pull request title.
 - Choose the merge method by the commits:
   - Use rebase when each commit is a separate change that is useful in the history, for example a feature split into steps.
   - Use squash when the pull request has many small or unimportant commits, for example test cleanup or review fixes.
