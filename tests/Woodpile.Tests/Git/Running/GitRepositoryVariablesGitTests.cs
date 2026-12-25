@@ -20,9 +20,10 @@ public sealed class GitRepositoryVariablesGitTests
     }
 
     // git sets the three author variables and GIT_INDEX_FILE for the hooks of "git commit". The rule in
-    // NamesToRemove depends on it, so a new git version must not change it silently.
+    // NamesToRemove depends on it, so a new git version must not change it silently. The commit below
+    // runs with no inherited author variables, so a value in the hook can only come from git itself.
     [Fact]
-    public void PreCommitHook_GitSetsTheAuthorVariablesAndTheIndexFile()
+    public async Task PreCommitHook_GitSetsTheAuthorVariablesAndTheIndexFile()
     {
         using var repo = new TempRepo();
         var environmentFile = Path.Combine(repo.RepoPath, ".git", "hook-environment.txt");
@@ -42,7 +43,21 @@ public sealed class GitRepositoryVariablesGitTests
         }
 
         repo.WriteFile("a.txt", "one\n");
-        repo.Commit("Hooked");
+        repo.Run("add", "-A");
+
+        // A null value in AdditionalEnvironment reaches ProcessStartInfo.Environment, and there it
+        // deletes the variable for the child process. An empty value would keep the variable empty,
+        // and git would fail the commit with an empty author ident.
+        var clearedAuthor = new Dictionary<string, string>
+        {
+            ["GIT_AUTHOR_NAME"] = null!,
+            ["GIT_AUTHOR_EMAIL"] = null!,
+            ["GIT_AUTHOR_DATE"] = null!,
+        };
+        await repo.Runner.RunAsync(
+            repo.RepoPath,
+            ["commit", "--quiet", "-m", "Hooked"],
+            new GitOptions { AdditionalEnvironment = clearedAuthor });
 
         Assert.True(File.Exists(environmentFile), "The pre-commit hook did not run.");
         var variables = File.ReadAllLines(environmentFile)
