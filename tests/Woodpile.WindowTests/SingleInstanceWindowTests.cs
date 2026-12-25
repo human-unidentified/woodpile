@@ -98,14 +98,7 @@ public sealed class SingleInstanceWindowTests(HeadlessApp app)
 
             dialog.Close();
             await shown;
-            await driver.WaitForAsync(() => driver.ViewModel.Tabs.Count == 2);
-
-            // The short poll keeps a lost request from waiting out the full driver timeout.
-            var watch = System.Diagnostics.Stopwatch.StartNew();
-            while (watch.Elapsed < TimeSpan.FromSeconds(5) && driver.ViewModel.Tabs.Count < 3)
-            {
-                await Task.Delay(50);
-            }
+            await driver.WaitForAsync(() => driver.ViewModel.Tabs.Count == 3);
 
             Assert.Equal(3, driver.ViewModel.Tabs.Count);
             Assert.True(SamePath(driver.ViewModel.Tabs[1].RepoPath, second.RepoPath));
