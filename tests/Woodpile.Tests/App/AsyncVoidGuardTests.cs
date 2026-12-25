@@ -362,6 +362,87 @@ public sealed class AsyncVoidGuardTests
     }
 
     [Fact]
+    public void Reader_GuardInInterpolationFormatOnly_IsNotGuarded()
+    {
+        var method = SingleMethod("""
+            private async void OnClick(object? sender, EventArgs e)
+            {
+                var s = $"{123:RunUiAsync(}";
+                await DoWorkAsync();
+            }
+            """);
+
+        Assert.False(HasGuard(method.Body));
+    }
+
+    [Fact]
+    public void Reader_GuardCallBeforeInterpolationFormat_IsGuarded()
+    {
+        var method = SingleMethod("""
+            private async void OnClick(object? sender, EventArgs e)
+            {
+                var s = $"{RunUiAsync("Work"):RunUiAsync(}";
+                await DoWorkAsync();
+            }
+            """);
+
+        Assert.True(HasGuard(method.Body));
+    }
+
+    [Fact]
+    public void Reader_GuardAfterVerbatimEscapedQuote_IsGuarded()
+    {
+        var method = SingleMethod("private async void OnClick(object? sender, EventArgs e)\n{\n    var s = @\"\"\"hello\";\n    await RunUiAsync(Work);\n}\n");
+
+        Assert.True(HasGuard(method.Body));
+    }
+
+    [Fact]
+    public void Reader_GuardInNestedTupleLocalFunctionOnly_IsNotGuarded()
+    {
+        var method = SingleMethod("""
+            private async void OnClick(object? sender, EventArgs e)
+            {
+                (int, int) Unused()
+                {
+                    RunUiAsync(Work);
+                    return (1, 2);
+                }
+
+                await DoWorkAsync();
+            }
+            """);
+
+        Assert.False(HasGuard(method.Body));
+    }
+
+    [Fact]
+    public void Reader_GenericMethodWithConstraint_IsDiscovered()
+    {
+        var method = SingleMethod("""
+            private async void OnClick<T>(object? sender, EventArgs e) where T : class
+            {
+                await RunUiAsync(Work);
+            }
+            """);
+
+        Assert.Equal("OnClick", method.Name);
+        Assert.True(HasGuard(method.Body));
+    }
+
+    [Fact]
+    public void Reader_GenericMethodWithConstraintExpressionBody_IsDiscovered()
+    {
+        var method = SingleMethod("""
+            private async void OnClick<T>(object? sender, EventArgs e) where T : class =>
+                await RunUiAsync(Work);
+            """);
+
+        Assert.Equal("OnClick", method.Name);
+        Assert.True(HasGuard(method.Body));
+    }
+
+    [Fact]
     public void Reader_ExpressionBodyEndsAtTheSemicolonAfterALambdaBlock()
     {
         var methods = FindAsyncVoidMethods("""
@@ -395,8 +476,8 @@ public sealed class AsyncVoidGuardTests
     }
 
     // Blanks the bodies of local functions declared inside a method body. A candidate must have
-    // a return type and a name before '(' and '{' or '=>' after ')', so a call or a control
-    // statement does not count as a local function.
+    // a return type (also a parenthesized tuple type) and a name before '(' and '{' or '=>'
+    // after ')', so a call or a control statement does not count as a local function.
     private static string BlankNestedLocalFunctionBodies(string body)
     {
         var result = body.ToCharArray();
@@ -412,8 +493,9 @@ public sealed class AsyncVoidGuardTests
             }
         }
 
-        var pattern = @"\b(?:async\s+|static\s+|unsafe\s+|extern\s+|partial\s+)*"
-            + @"(?<returnType>[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*(?:<[^<>;{}()]*>)?\??(?:\[\])?)\s+"
+        var pattern = @"(?<![A-Za-z0-9_])(?:async\s+|static\s+|unsafe\s+|extern\s+|partial\s+)*"
+            + @"(?:(?<returnType>[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*(?:<[^<>;{}()]*>)?\??(?:\[\])?)"
+            + @"|(?<tupleReturn>\((?:[^()]|\([^()]*\))*\))\??)\s+"
             + @"@?(?<name>[A-Za-z_]\w*)\s*(?:<[^<>;{}()]*>)?\s*\(";
         foreach (Match match in Regex.Matches(body, pattern))
         {
@@ -537,6 +619,23 @@ public sealed class AsyncVoidGuardTests
                 index++;
             }
 
+            // Skip where constraint clauses: they end at the body, not at a semicolon.
+            while (index + 5 <= clean.Length && clean.AsSpan(index, 5).SequenceEqual("where")
+                   && (index + 5 == clean.Length
+                       || !char.IsLetterOrDigit(clean[index + 5]) && clean[index + 5] != '_'))
+            {
+                while (index < clean.Length && clean[index] != '{' && clean[index] != ';'
+                       && !(clean[index] == '=' && index + 1 < clean.Length && clean[index + 1] == '>'))
+                {
+                    index++;
+                }
+
+                while (index < clean.Length && char.IsWhiteSpace(clean[index]))
+                {
+                    index++;
+                }
+            }
+
             string body;
             if (index < clean.Length && clean[index] == '{')
             {
@@ -623,7 +722,8 @@ public sealed class AsyncVoidGuardTests
     // Replaces comments and string and character literals with spaces. The length and the line
     // breaks stay, so a guard call in a comment or a string does not count and braces stay balanced.
     // In an interpolated string the text parts are blanked and the code in a hole stays, with the
-    // string literals in the hole blanked. A raw string needs as many closing quotes as opening
+    // string literals in the hole blanked. The format component of a hole, from a top-level ':' to
+    // the closing brace, is blanked too. A raw string needs as many closing quotes as opening
     // quotes. A hole needs as many braces as the prefix has '$' characters.
     private static string BlankCommentsAndStrings(string source)
     {
@@ -677,7 +777,10 @@ public sealed class AsyncVoidGuardTests
                 return false;
             }
 
-            quoteCount = CountRun(i, '"');
+            // A string with '@' is always verbatim: it opens with one quote, and a doubled quote
+            // inside it is an escaped quote. A raw string never takes an '@' prefix, so a run of
+            // quotes after '@' must not be read as a raw delimiter.
+            quoteCount = verbatim ? 1 : CountRun(i, '"');
             headerLength = i - index + quoteCount;
             return true;
         }
@@ -749,7 +852,7 @@ public sealed class AsyncVoidGuardTests
                 return i;
             }
 
-            if (quoteCount >= 3)
+            if (quoteCount >= 3 && !verbatim)
             {
                 while (i < source.Length)
                 {
@@ -844,6 +947,8 @@ public sealed class AsyncVoidGuardTests
         {
             var i = index;
             var braceDepth = 0;
+            var parenDepth = 0;
+            var bracketDepth = 0;
             while (i < source.Length)
             {
                 var current = source[i];
@@ -872,6 +977,87 @@ public sealed class AsyncVoidGuardTests
 
                     i++;
                     continue;
+                }
+
+                if (holeDollarCount > 0 && current == '(')
+                {
+                    parenDepth++;
+                    i++;
+                    continue;
+                }
+
+                if (holeDollarCount > 0 && current == ')')
+                {
+                    if (parenDepth > 0)
+                    {
+                        parenDepth--;
+                    }
+
+                    i++;
+                    continue;
+                }
+
+                if (holeDollarCount > 0 && current == '[')
+                {
+                    bracketDepth++;
+                    i++;
+                    continue;
+                }
+
+                if (holeDollarCount > 0 && current == ']')
+                {
+                    if (bracketDepth > 0)
+                    {
+                        bracketDepth--;
+                    }
+
+                    i++;
+                    continue;
+                }
+
+                // A top-level ':' in a hole starts the format component: it is text, not code,
+                // so everything from the colon to the closing brace is blanked.
+                if (holeDollarCount > 0 && current == ':'
+                    && braceDepth == 0 && parenDepth == 0 && bracketDepth == 0)
+                {
+                    Blank(i, i + 1);
+                    i++;
+                    var formatBraceDepth = 0;
+                    while (i < source.Length)
+                    {
+                        var formatChar = source[i];
+                        if (formatChar == '{')
+                        {
+                            formatBraceDepth++;
+                            Blank(i, i + 1);
+                            i++;
+                        }
+                        else if (formatChar == '}' && formatBraceDepth > 0)
+                        {
+                            formatBraceDepth--;
+                            Blank(i, i + 1);
+                            i++;
+                        }
+                        else if (formatChar == '}')
+                        {
+                            var run = CountRun(i, '}');
+                            if (run >= holeDollarCount)
+                            {
+                                Blank(i, i + holeDollarCount);
+                                return i + holeDollarCount;
+                            }
+
+                            Blank(i, i + 1);
+                            i++;
+                        }
+                        else
+                        {
+                            Blank(i, i + 1);
+                            i++;
+                        }
+                    }
+
+                    return i;
                 }
 
                 if (current == '/' && i + 1 < source.Length && source[i + 1] == '/')
@@ -917,6 +1103,7 @@ public sealed class AsyncVoidGuardTests
         ScanCode(0, 0);
         return new string(result);
     }
+
     private sealed record IndirectEntry(string File, string Method, string Reason);
 
     private sealed record AsyncVoidMethod(string Name, int Line, string Body);
