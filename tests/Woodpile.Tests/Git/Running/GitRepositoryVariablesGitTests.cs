@@ -19,6 +19,43 @@ public sealed class GitRepositoryVariablesGitTests
         Assert.Empty(listed.Except(GitRepositoryVariables.Names).Except(kept));
     }
 
+    // git sets the three author variables and GIT_INDEX_FILE for the hooks of "git commit". The rule in
+    // NamesToRemove depends on it, so a new git version must not change it silently.
+    [Fact]
+    public void PreCommitHook_GitSetsTheAuthorVariablesAndTheIndexFile()
+    {
+        using var repo = new TempRepo();
+        var environmentFile = Path.Combine(repo.RepoPath, ".git", "hook-environment.txt");
+        var hook = Path.Combine(repo.RepoPath, ".git", "hooks", "pre-commit");
+        Directory.CreateDirectory(Path.GetDirectoryName(hook)!);
+        var target = environmentFile.Replace('\\', '/');
+        File.WriteAllText(
+            hook,
+            "#!/bin/sh\n"
+            + $"printf 'GIT_AUTHOR_NAME=%s\\n' \"$GIT_AUTHOR_NAME\" > '{target}'\n"
+            + $"printf 'GIT_AUTHOR_EMAIL=%s\\n' \"$GIT_AUTHOR_EMAIL\" >> '{target}'\n"
+            + $"printf 'GIT_AUTHOR_DATE=%s\\n' \"$GIT_AUTHOR_DATE\" >> '{target}'\n"
+            + $"printf 'GIT_INDEX_FILE=%s\\n' \"$GIT_INDEX_FILE\" >> '{target}'\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        repo.WriteFile("a.txt", "one\n");
+        repo.Commit("Hooked");
+
+        Assert.True(File.Exists(environmentFile), "The pre-commit hook did not run.");
+        var variables = File.ReadAllLines(environmentFile)
+            .Select(line => line.Split('=', 2))
+            .ToDictionary(parts => parts[0], parts => parts.Length > 1 ? parts[1] : string.Empty);
+        foreach (var name in new[] { "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_AUTHOR_DATE", "GIT_INDEX_FILE" })
+        {
+            Assert.False(
+                string.IsNullOrEmpty(variables.GetValueOrDefault(name)),
+                $"git did not set {name} for the hook.");
+        }
+    }
+
     // The variables of a git alias or hook of one repository, and Woodpile works in another one.
     [Fact]
     public async Task App_UsesTheRepositoryOfItsFolder_NotTheOneOfTheEnvironment()
