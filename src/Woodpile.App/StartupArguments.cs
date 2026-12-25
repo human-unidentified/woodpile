@@ -17,10 +17,12 @@ internal static class StartupArguments
         }
 
         var path = first;
+        var quoteRemoved = false;
         // On Windows, "D:\my repo\" arrives as D:\my repo": the backslash escapes the closing quote.
         if (OperatingSystem.IsWindows() && path.EndsWith('"'))
         {
             path = path[..^1];
+            quoteRemoved = true;
             if (string.IsNullOrWhiteSpace(path))
             {
                 return null;
@@ -29,8 +31,9 @@ internal static class StartupArguments
 
         if (OperatingSystem.IsWindows())
         {
-            // "C:\" arrives as C:". A bare drive designator is drive-relative, not the drive root.
-            if (path.Length == 2 && path[1] == ':' && char.IsLetter(path[0]))
+            // "C:\" arrives as C:". Only the removed quote makes it the drive root: a bare
+            // drive designator without a quote stays drive-relative (resolved from the caller).
+            if (quoteRemoved && path.Length == 2 && path[1] == ':' && char.IsLetter(path[0]))
             {
                 path += '\\';
             }
@@ -54,15 +57,27 @@ internal static class StartupArguments
     // GetFullPath accepts some text that Windows cannot use in a path, so check the text itself.
     private static bool IsValidWindowsPathText(string path)
     {
-        for (var i = 0; i < path.Length; i++)
+        // An extended-length prefix is not path text: validate only the remainder after it
+        // (\\?\C:\repo checks C:\repo, \\?\UNC\server\share checks the UNC remainder).
+        var text = path;
+        if (text.StartsWith(@"\\?\", StringComparison.Ordinal) || text.StartsWith(@"\\.\", StringComparison.Ordinal))
         {
-            var c = path[i];
+            text = text[4..];
+            if (text.Length == 0)
+            {
+                return false;
+            }
+        }
+
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
             if (c < ' ' || c is '<' or '>' or '"' or '|' or '?' or '*')
             {
                 return false;
             }
 
-            if (c == ':' && !(i == 1 && char.IsLetter(path[0])))
+            if (c == ':' && !(i == 1 && char.IsLetter(text[0])))
             {
                 return false;
             }

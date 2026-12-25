@@ -147,4 +147,53 @@ public sealed class StartupArgumentsTests
         // Only one trailing quote is removed. A second one stays and is not valid path text.
         Assert.Null(StartupArguments.ReadFolder(["repo\"\""], CurrentDirectory));
     }
+
+    [Fact]
+    public void UnquotedDriveLetter_OnWindows_ResolvesFromTheCurrentDirectory()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var drive = Root[0];
+
+        // Only a removed quote turns C: into the drive root. Without a quote it stays drive-relative.
+        var expected = Path.GetFullPath(CurrentDirectory);
+        Assert.Equal(expected, StartupArguments.ReadFolder([$"{drive}:"], CurrentDirectory));
+        Assert.Equal(expected, StartupArguments.ReadFolder([$"{char.ToLowerInvariant(drive)}:"], CurrentDirectory));
+    }
+
+    [Fact]
+    public void ExtendedLengthDrivePath_OnWindows_IsKept()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var repository = $@"\\?\{Root}repo";
+
+        Assert.Equal(
+            Path.GetFullPath(repository),
+            StartupArguments.ReadFolder([repository], CurrentDirectory));
+        Assert.Equal(
+            Path.GetFullPath($@"\\.\{Root}repo"),
+            StartupArguments.ReadFolder([$@"\\.\{Root}repo"], CurrentDirectory));
+    }
+
+    [Fact]
+    public void ExtendedLengthUncPath_OnWindows_IsKept()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var repository = @"\\?\UNC\server\share\repo";
+
+        Assert.Equal(
+            Path.GetFullPath(repository),
+            StartupArguments.ReadFolder([repository], CurrentDirectory));
+    }
 }
