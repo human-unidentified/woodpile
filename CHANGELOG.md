@@ -7,6 +7,7 @@
 - A repository entry set to `null` in `settings.json` no longer stops the app at start. The repository opens with the default settings, and the other open repositories stay open.
 - An error in `Browse files` or `Blame` now shows an error dialog. Before, it opened the crash dialog.
 - A Woodpile that a commit hook started no longer uses the author of that commit for new commits in other repositories. An author that the user sets in the shell stays.
+- The diff now marks a changed word also when only part of a joined character changed, for example the second half of a flag emoji or the skin tone of a hand emoji. Before, such a change got no mark.
 
 ## [0.3.0] - 2026-12-25
 

@@ -31,55 +31,107 @@ internal static class MarkGeometry
             var start = MemoryMarshal.TryGetString(shaped.Text, out _, out var index, out _) ? index : position;
             position += run.Length;
             var glyphs = shaped.GlyphRun.GlyphInfos;
+            if (glyphs.Count == 0)
+            {
+                continue;
+            }
+
             var firstCluster = int.MaxValue;
             for (var i = 0; i < glyphs.Count; i++)
             {
                 firstCluster = Math.Min(firstCluster, glyphs[i].GlyphCluster);
             }
 
+            // All glyphs of a cluster carry the position of its first character. The cluster ends where
+            // the next cluster starts, or where the run ends. In right to left text the clusters go down.
+            var clusterBase = start - firstCluster;
+            var runEnd = start + run.Length;
+            var descending = glyphs[0].GlyphCluster > glyphs[^1].GlyphCluster;
+            var hasGroup = false;
+            var hasPrevious = false;
+            var previousCluster = 0;
+            var groupCluster = 0;
+            var groupX = 0.0;
+            var groupAdvance = 0.0;
             for (var i = 0; i < glyphs.Count; i++)
             {
+                var cluster = glyphs[i].GlyphCluster;
                 var advance = glyphs[i].GlyphAdvance;
-                if (advance > 0 && IsMarked(marks, start + glyphs[i].GlyphCluster - firstCluster))
+                if (!hasGroup || cluster != groupCluster)
                 {
-                    if (rects.Count > 0 && Math.Abs(rects[^1].Right - x) < 0.5)
+                    if (hasGroup)
                     {
-                        rects[^1] = rects[^1].WithWidth(x + advance - rects[^1].X);
+                        var end = descending
+                            ? hasPrevious ? clusterBase + previousCluster : runEnd
+                            : clusterBase + cluster;
+                        AddMark(rects, marks, clusterBase + groupCluster, end, groupX, groupAdvance);
+                        previousCluster = groupCluster;
+                        hasPrevious = true;
                     }
-                    else
-                    {
-                        rects.Add(new Rect(x, 0, advance, 0));
-                    }
+
+                    groupCluster = cluster;
+                    groupX = x;
+                    groupAdvance = 0;
+                    hasGroup = true;
                 }
 
+                groupAdvance += advance;
                 x += advance;
+            }
+
+            if (hasGroup)
+            {
+                var end = descending && hasPrevious ? clusterBase + previousCluster : runEnd;
+                AddMark(rects, marks, clusterBase + groupCluster, end, groupX, groupAdvance);
             }
         }
 
         return rects.ToArray();
     }
 
-    private static bool IsMarked(IReadOnlyList<TextRange> marks, int index)
+    private static void AddMark(List<Rect> rects, IReadOnlyList<TextRange> marks, int start, int end, double x, double advance)
     {
+        if (advance <= 0 || !IsMarked(marks, start, end))
+        {
+            return;
+        }
+
+        if (rects.Count > 0 && Math.Abs(rects[^1].Right - x) < 0.5)
+        {
+            rects[^1] = rects[^1].WithWidth(x + advance - rects[^1].X);
+        }
+        else
+        {
+            rects.Add(new Rect(x, 0, advance, 0));
+        }
+    }
+
+    // A cluster is marked when a mark touches any of its characters. A mark that ends where the
+    // cluster starts, or starts where it ends, does not touch it.
+    private static bool IsMarked(IReadOnlyList<TextRange> marks, int start, int end)
+    {
+        if (end <= start)
+        {
+            return false;
+        }
+
         var low = 0;
         var high = marks.Count - 1;
+        var candidate = -1;
         while (low <= high)
         {
             var middle = (low + high) / 2;
-            if (index < marks[middle].Start)
+            if (marks[middle].Start + marks[middle].Length > start)
             {
+                candidate = middle;
                 high = middle - 1;
-            }
-            else if (index >= marks[middle].Start + marks[middle].Length)
-            {
-                low = middle + 1;
             }
             else
             {
-                return true;
+                low = middle + 1;
             }
         }
 
-        return false;
+        return candidate >= 0 && marks[candidate].Start < end;
     }
 }
