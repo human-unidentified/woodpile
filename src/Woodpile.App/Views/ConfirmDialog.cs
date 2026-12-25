@@ -110,31 +110,52 @@ public sealed class ConfirmDialog : DialogBase
         var confirming = false;
         async void Confirm()
         {
-            if (readBlockedReason is null)
+            await UiErrorBoundary.RunUiAsync(this, async () =>
             {
-                Close(true);
-                return;
-            }
+                if (readBlockedReason is null)
+                {
+                    Close(true);
+                    return;
+                }
 
-            // The state can change while the dialog is open. The choice must not change during this read.
-            confirming = true;
-            confirmButton!.IsEnabled = false;
-            if (optionCheck is not null)
-            {
-                optionCheck.IsEnabled = false;
-            }
+                // The state can change while the dialog is open. The choice must not change during this read.
+                confirming = true;
+                confirmButton!.IsEnabled = false;
+                if (optionCheck is not null)
+                {
+                    optionCheck.IsEnabled = false;
+                }
 
-            if (await RefreshAsync() is null)
-            {
-                Close(true);
-                return;
-            }
+                string? reason;
+                try
+                {
+                    reason = await RefreshAsync();
+                }
+                catch
+                {
+                    // The dialog stays open after an error, so the button and the option must work again.
+                    confirming = false;
+                    confirmButton!.IsEnabled = true;
+                    if (optionCheck is not null)
+                    {
+                        optionCheck.IsEnabled = true;
+                    }
 
-            confirming = false;
-            if (optionCheck is not null)
-            {
-                optionCheck.IsEnabled = true;
-            }
+                    throw;
+                }
+
+                if (reason is null)
+                {
+                    Close(true);
+                    return;
+                }
+
+                confirming = false;
+                if (optionCheck is not null)
+                {
+                    optionCheck.IsEnabled = true;
+                }
+            }, title);
         }
 
         // A disabled button cannot take the focus, so Cancel gets it.

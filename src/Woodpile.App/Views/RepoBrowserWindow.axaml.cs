@@ -145,61 +145,74 @@ public sealed partial class RepoBrowserWindow : Window
 
     private async void OnChevronClick(object? sender, RoutedEventArgs e)
     {
-        if (_viewModel is { } viewModel && sender is Control { DataContext: RepoTreeRow row })
+        await UiErrorBoundary.RunUiAsync(this, async () =>
         {
-            e.Handled = true;
-            await viewModel.ToggleAsync(row);
-        }
+            if (_viewModel is { } viewModel && sender is Control { DataContext: RepoTreeRow row })
+            {
+                e.Handled = true;
+                await viewModel.ToggleAsync(row);
+            }
+        }, "Browse files");
     }
 
     private async void OnTreeDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (_viewModel is { } viewModel
-            && !TreeChevron.IsSourceOf(e)
-            && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>() is { DataContext: RepoTreeRow row })
+        await UiErrorBoundary.RunUiAsync(this, async () =>
         {
-            await viewModel.ToggleAsync(row);
-        }
+            if (_viewModel is { } viewModel
+                && !TreeChevron.IsSourceOf(e)
+                && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>() is { DataContext: RepoTreeRow row })
+            {
+                await viewModel.ToggleAsync(row);
+            }
+        }, "Browse files");
     }
 
     private async void OnTreeKeyDown(object? sender, KeyEventArgs e)
     {
-        if (_viewModel is not { SelectedRow: { } row } viewModel || e.KeyModifiers != KeyModifiers.None)
+        await UiErrorBoundary.RunUiAsync(this, async () =>
         {
-            return;
-        }
+            if (_viewModel is not { SelectedRow: { } row } viewModel || e.KeyModifiers != KeyModifiers.None)
+            {
+                return;
+            }
 
-        e.Handled = e.Key is Key.Left or Key.Right or Key.Enter;
-        var (action, target) = TreeKeys.ActionFor(viewModel.Rows, row, e.Key);
-        if (action == TreeKeyAction.Select)
-        {
-            viewModel.SelectedRow = target;
-        }
-        else if (action != TreeKeyAction.None)
-        {
-            await viewModel.ToggleAsync(target);
-        }
+            e.Handled = e.Key is Key.Left or Key.Right or Key.Enter;
+            var (action, target) = TreeKeys.ActionFor(viewModel.Rows, row, e.Key);
+            if (action == TreeKeyAction.Select)
+            {
+                viewModel.SelectedRow = target;
+            }
+            else if (action != TreeKeyAction.None)
+            {
+                await viewModel.ToggleAsync(target);
+            }
+        }, "Browse files");
     }
 
-    private async void OnRefreshClick(object? sender, RoutedEventArgs e) => await RefreshAsync();
+    private async void OnRefreshClick(object? sender, RoutedEventArgs e) =>
+        await UiErrorBoundary.RunUiAsync(this, RefreshAsync, "Browse files");
 
     private async void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Handled)
+        await UiErrorBoundary.RunUiAsync(this, async () =>
         {
-            return;
-        }
+            if (e.Handled)
+            {
+                return;
+            }
 
-        if (e.Key == Key.W && e.KeyModifiers == Shortcuts.PlatformModifier)
-        {
-            e.Handled = true;
-            Close();
-        }
-        else if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None)
-        {
-            e.Handled = true;
-            await RefreshAsync();
-        }
+            if (e.Key == Key.W && e.KeyModifiers == Shortcuts.PlatformModifier)
+            {
+                e.Handled = true;
+                Close();
+            }
+            else if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None)
+            {
+                e.Handled = true;
+                await RefreshAsync();
+            }
+        }, "Browse files");
     }
 
     private async Task RefreshAsync()
