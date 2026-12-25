@@ -183,6 +183,54 @@ public sealed class StartupArgumentsTests
     }
 
     [Fact]
+    public void QuotedExtendedLengthDriveRoot_OnWindows_ResolvesToTheDriveRoot()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var drive = Root[0];
+
+        // On Windows, "\\?\C:\" arrives as \\?\C:". Only the removed quote makes it the drive root.
+        Assert.Equal(
+            Path.GetFullPath($@"\\?\{drive}:\"),
+            StartupArguments.ReadFolder([$@"\\?\{drive}:" + '"'], CurrentDirectory));
+    }
+
+    [Fact]
+    public void QuotedDeviceDriveRoot_OnWindows_ResolvesToTheDriveRoot()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var drive = Root[0];
+
+        // On Windows, "\\.\C:\" arrives as \\.\C:". Only the removed quote makes it the drive root.
+        Assert.Equal(
+            Path.GetFullPath($@"\\.\{drive}:\"),
+            StartupArguments.ReadFolder([$@"\\.\{drive}:" + '"'], CurrentDirectory));
+    }
+
+    [Fact]
+    public void UnquotedExtendedLengthDriveRoot_OnWindows_IsKept()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var drive = Root[0];
+
+        // Without a removed quote, \\?\C: stays as-is (matching Path.GetFullPath). It is not a drive root.
+        Assert.Equal(
+            Path.GetFullPath($@"\\?\{drive}:"),
+            StartupArguments.ReadFolder([$@"\\?\{drive}:"], CurrentDirectory));
+    }
+
+    [Fact]
     public void ExtendedLengthUncPath_OnWindows_IsKept()
     {
         if (!OperatingSystem.IsWindows())
