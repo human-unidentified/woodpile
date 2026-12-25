@@ -147,6 +147,18 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
     }
 
     [Fact]
+    public void Load_RepositoryEntrySetToNull_IsRemoved()
+    {
+        var path = WriteSettings("""{ "repositories": { "broken": null, "main": { "baseBranch": "develop" } } }""");
+
+        var settings = CreateStore(path).Load();
+
+        var repository = Assert.Single(settings.Repositories);
+        Assert.Equal("main", repository.Key);
+        Assert.Equal("develop", repository.Value.BaseBranch);
+    }
+
+    [Fact]
     public void CommitDrafts_RoundTripThroughJson()
     {
         var path = Path.Combine(_tempDirectory, "settings.json");
