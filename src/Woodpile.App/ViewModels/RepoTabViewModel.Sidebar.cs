@@ -8,7 +8,9 @@ namespace Woodpile.App.ViewModels;
 
 public partial class RepoTabViewModel
 {
-    public event Action? SidebarFilterApplied;
+    public event Action<string>? SidebarFilterChanging;
+
+    public event Action<string>? SidebarFilterApplied;
 
     internal event Action<Settings.SidebarFolderSettings>? SidebarFoldersChanged;
 
@@ -388,6 +390,14 @@ public partial class RepoTabViewModel
             return;
         }
 
+        // Before the rows change: after it, the place and the selection of the old rows are gone.
+        // ShowRows sends SidebarRowsChanging only when a row changes, so a filter that hides no row needs this event too.
+        var filterChanged = !string.Equals(snapshot.Filter, _appliedFilter, StringComparison.Ordinal);
+        if (filterChanged)
+        {
+            SidebarFilterChanging?.Invoke(snapshot.Filter);
+        }
+
         ShowRows((Branches, branches.Rows), (RemoteBranches, remotes.Rows), (Tags, tags.Rows));
 
         BranchesHeader = $"LOCAL BRANCHES ({branches.Matched})";
@@ -398,10 +408,10 @@ public partial class RepoTabViewModel
         TagsCount = tags.Matched;
         UpdateSelectedCommitMarks(SelectedCommit?.Sha);
         HasSidebarRows = true;
-        if (!string.Equals(snapshot.Filter, _appliedFilter, StringComparison.Ordinal))
+        if (filterChanged)
         {
             _appliedFilter = snapshot.Filter;
-            SidebarFilterApplied?.Invoke();
+            SidebarFilterApplied?.Invoke(snapshot.Filter);
         }
     }
 

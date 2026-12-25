@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using Woodpile.App.ViewModels;
 using Woodpile.Platform.Storage;
 
@@ -525,6 +526,136 @@ public sealed partial class MainWindow
                 SidebarScrollViewer.UpdateLayout();
             }
         }
+    }
+
+    // The rows still show the old filter here, so the place in them can still be read.
+    private void OnActiveTabSidebarFilterChanging(string newFilter)
+    {
+        if (_historySelectionTab is not { } tab)
+        {
+            return;
+        }
+
+        if (newFilter.Length > 0)
+        {
+            if (!_sidebarFilterPlaces.TryGetValue(tab, out _))
+            {
+                _sidebarFilterPlaces.AddOrUpdate(
+                    tab,
+                    new SidebarFilterPlace(
+                        SidebarScrollViewer.Offset,
+                        SidebarScrollViewer.Offset.Y > 0 ? FirstVisibleSidebarRow() : null,
+                        SelectedSidebarRowKeys(),
+                        hasPlace: true));
+            }
+
+            return;
+        }
+
+        var selected = SelectedSidebarRowDuringFilter(tab);
+        if (_sidebarFilterPlaces.TryGetValue(tab, out var place))
+        {
+            place.SelectedOnClear = selected;
+        }
+        else if (selected is not null)
+        {
+            _sidebarFilterPlaces.AddOrUpdate(
+                tab,
+                new SidebarFilterPlace(default, null, [], hasPlace: false) { SelectedOnClear = selected });
+        }
+    }
+
+    private void OnActiveTabSidebarFilterApplied(string appliedFilter)
+    {
+        if (appliedFilter.Length > 0)
+        {
+            Dispatcher.UIThread.Post(() => SidebarScrollViewer.Offset = new Vector(0, 0));
+            return;
+        }
+
+        if (_historySelectionTab is not { } tab)
+        {
+            return;
+        }
+
+        _sidebarFilterPlaces.TryGetValue(tab, out var place);
+        _sidebarFilterPlaces.Remove(tab);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!ReferenceEquals(_historySelectionTab, tab))
+            {
+                return;
+            }
+
+            if (place?.SelectedOnClear is { } selected)
+            {
+                RevealSidebarRow(selected.List, selected.Key);
+            }
+            else if (place is { HasPlace: true })
+            {
+                RestoreSidebarPlace(place.Offset, place.FirstVisible);
+            }
+            else
+            {
+                SidebarScrollViewer.Offset = new Vector(0, 0);
+            }
+        });
+    }
+
+    private List<(ListBox List, string? Key)> SelectedSidebarRowKeys() =>
+        SidebarRefLists.Select(list => (list, (list.SelectedItem as ITreeRow)?.Key)).ToList();
+
+    private (ListBox List, string Key)? SelectedSidebarRowDuringFilter(RepoTabViewModel tab)
+    {
+        _sidebarFilterPlaces.TryGetValue(tab, out var place);
+        foreach (var list in SidebarRefLists)
+        {
+            if ((list.SelectedItem as ITreeRow)?.Key is not { } key)
+            {
+                continue;
+            }
+
+            var atCapture = place?.SelectedAtCapture.FirstOrDefault(entry => ReferenceEquals(entry.List, list)).Key;
+            if (place is null || atCapture != key)
+            {
+                return (list, key);
+            }
+        }
+
+        return null;
+    }
+
+    private void RevealSidebarRow(ListBox list, string key)
+    {
+        if (list.ItemsSource is not TreeRowsSource<ITreeRow> rows
+            || rows.IndexOfKey(key) is not (var index and >= 0))
+        {
+            return;
+        }
+
+        list.SelectedIndex = index;
+        list.ScrollIntoView(index);
+        SidebarScrollViewer.UpdateLayout();
+        list.ContainerFromIndex(index)?.BringIntoView();
+        SidebarScrollViewer.UpdateLayout();
+    }
+
+    // The place before a filter, for one tab. SelectedOnClear is set when the filter is cleared.
+    private sealed class SidebarFilterPlace(
+        Vector offset,
+        (ListBox List, string Key, double Y)? firstVisible,
+        List<(ListBox List, string? Key)> selectedAtCapture,
+        bool hasPlace)
+    {
+        public Vector Offset { get; } = offset;
+
+        public (ListBox List, string Key, double Y)? FirstVisible { get; } = firstVisible;
+
+        public List<(ListBox List, string? Key)> SelectedAtCapture { get; } = selectedAtCapture;
+
+        public bool HasPlace { get; } = hasPlace;
+
+        public (ListBox List, string Key)? SelectedOnClear { get; set; }
     }
 
     private ListBox[] SidebarRefLists => [LocalBranchesList, RemoteBranchesList, TagsList];
