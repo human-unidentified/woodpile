@@ -84,11 +84,15 @@ public sealed partial class MainWindow
 
         if (result.CanMarkResolved)
         {
-            viewModel.StatusMessage = $"Resolved {item.Path} with the merge tool.";
-            await RunProgressCommandAsync(
+            var error = await RunProgressCommandAsync(
                 tab,
                 "Resolve conflict",
                 (_, token) => tab.MarkConflictResolvedAsync(item.Path, shown, cancellationToken: token));
+            if (string.IsNullOrEmpty(error))
+            {
+                viewModel.StatusMessage = $"Resolved {item.Path} with the merge tool.";
+            }
+
             return;
         }
 
