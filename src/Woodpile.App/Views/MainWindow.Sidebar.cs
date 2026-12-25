@@ -416,6 +416,11 @@ public sealed partial class MainWindow
             return;
         }
 
+        if (!_restoringSidebarSelection)
+        {
+            RecordSelectedDuringFilter(list, (list.SelectedItem as ITreeRow)?.Key);
+        }
+
         _syncingSidebarSelection = true;
         try
         {
@@ -469,6 +474,20 @@ public sealed partial class MainWindow
     }
 
     private void OnActiveTabSidebarRowsChanged()
+    {
+        // Restoring the selection here is not a selection during a filter.
+        _restoringSidebarSelection = true;
+        try
+        {
+            RestoreSidebarRowsAfterChange();
+        }
+        finally
+        {
+            _restoringSidebarSelection = false;
+        }
+    }
+
+    private void RestoreSidebarRowsAfterChange()
     {
         foreach (var (list, selected, withFocus) in _sidebarRowKeys)
         {
@@ -528,58 +547,81 @@ public sealed partial class MainWindow
         }
     }
 
-    // The rows still show the old filter here, so the place in them can still be read.
-    private void OnActiveTabSidebarFilterChanging(string newFilter)
+    // For the lifetime of a tab: a filter change can finish while another tab is active.
+    // Capturing and dropping the place is memory only; scroll effects below check the active tab.
+    private void SubscribeSidebarFilterPlace(RepoTabViewModel tab)
     {
-        if (_historySelectionTab is not { } tab)
+        if (_sidebarFilterTabs.TryGetValue(tab, out _))
         {
             return;
         }
 
-        if (newFilter.Length > 0)
+        Action<string> changing = filter => OnTabSidebarFilterChanging(tab, filter);
+        Action<string> applied = filter => OnTabSidebarFilterApplied(tab, filter);
+        tab.SidebarFilterChanging += changing;
+        tab.SidebarFilterApplied += applied;
+        tab.Closed += () =>
         {
-            if (!_sidebarFilterPlaces.TryGetValue(tab, out _))
+            tab.SidebarFilterChanging -= changing;
+            tab.SidebarFilterApplied -= applied;
+            _sidebarFilterTabs.Remove(tab);
+            _sidebarFilterPlaces.Remove(tab);
+        };
+        _sidebarFilterTabs.AddOrUpdate(tab, new object());
+    }
+
+    // The rows still show the old filter here, so the place in them can still be read.
+    private void OnTabSidebarFilterChanging(RepoTabViewModel tab, string newFilter)
+    {
+        if (newFilter.Length == 0 || _sidebarFilterPlaces.TryGetValue(tab, out _))
+        {
+            return;
+        }
+
+        if (ReferenceEquals(_historySelectionTab, tab))
+        {
+            _sidebarFilterPlaces.AddOrUpdate(
+                tab,
+                new SidebarFilterPlace(
+                    SidebarScrollViewer.Offset,
+                    SidebarScrollViewer.Offset.Y > 0 ? FirstVisibleSidebarRow() : null));
+            return;
+        }
+
+        // The lists show another tab, so the place cannot be read from them.
+        // The place saved when the window left this tab is the place before the filter.
+        _sidebarFilterPlaces.AddOrUpdate(
+            tab,
+            _tabPlaces.TryGetValue(tab, out var saved)
+                ? new SidebarFilterPlace(new Vector(0, saved.SidebarOffset), saved.Sidebar)
+                : new SidebarFilterPlace(default, null));
+    }
+
+    private void OnTabSidebarFilterApplied(RepoTabViewModel tab, string appliedFilter)
+    {
+        if (appliedFilter.Length > 0)
+        {
+            if (ReferenceEquals(_historySelectionTab, tab))
             {
-                _sidebarFilterPlaces.AddOrUpdate(
-                    tab,
-                    new SidebarFilterPlace(
-                        SidebarScrollViewer.Offset,
-                        SidebarScrollViewer.Offset.Y > 0 ? FirstVisibleSidebarRow() : null,
-                        SelectedSidebarRowKeys(),
-                        hasPlace: true));
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (ReferenceEquals(_historySelectionTab, tab))
+                    {
+                        SidebarScrollViewer.Offset = new Vector(0, 0);
+                    }
+                });
             }
 
             return;
         }
 
-        var selected = SelectedSidebarRowDuringFilter(tab);
-        if (_sidebarFilterPlaces.TryGetValue(tab, out var place))
-        {
-            place.SelectedOnClear = selected;
-        }
-        else if (selected is not null)
-        {
-            _sidebarFilterPlaces.AddOrUpdate(
-                tab,
-                new SidebarFilterPlace(default, null, [], hasPlace: false) { SelectedOnClear = selected });
-        }
-    }
-
-    private void OnActiveTabSidebarFilterApplied(string appliedFilter)
-    {
-        if (appliedFilter.Length > 0)
-        {
-            Dispatcher.UIThread.Post(() => SidebarScrollViewer.Offset = new Vector(0, 0));
-            return;
-        }
-
-        if (_historySelectionTab is not { } tab)
-        {
-            return;
-        }
-
         _sidebarFilterPlaces.TryGetValue(tab, out var place);
         _sidebarFilterPlaces.Remove(tab);
+        if (!ReferenceEquals(_historySelectionTab, tab))
+        {
+            return;
+        }
+
         Dispatcher.UIThread.Post(() =>
         {
             if (!ReferenceEquals(_historySelectionTab, tab))
@@ -587,11 +629,13 @@ public sealed partial class MainWindow
                 return;
             }
 
-            if (place?.SelectedOnClear is { } selected)
+            if (place?.SelectedDuringFilter is { } selected
+                && RevealSidebarRow(tab, selected.List, selected.Key))
             {
-                RevealSidebarRow(selected.List, selected.Key);
+                return;
             }
-            else if (place is { HasPlace: true })
+
+            if (place is not null)
             {
                 RestoreSidebarPlace(place.Offset, place.FirstVisible);
             }
@@ -602,35 +646,23 @@ public sealed partial class MainWindow
         });
     }
 
-    private List<(ListBox List, string? Key)> SelectedSidebarRowKeys() =>
-        SidebarRefLists.Select(list => (list, (list.SelectedItem as ITreeRow)?.Key)).ToList();
-
-    private (ListBox List, string Key)? SelectedSidebarRowDuringFilter(RepoTabViewModel tab)
+    private void RecordSelectedDuringFilter(ListBox list, string? key)
     {
-        _sidebarFilterPlaces.TryGetValue(tab, out var place);
-        foreach (var list in SidebarRefLists)
+        if (key is not null
+            && _historySelectionTab is { } tab
+            && _sidebarFilterPlaces.TryGetValue(tab, out var place))
         {
-            if ((list.SelectedItem as ITreeRow)?.Key is not { } key)
-            {
-                continue;
-            }
-
-            var atCapture = place?.SelectedAtCapture.FirstOrDefault(entry => ReferenceEquals(entry.List, list)).Key;
-            if (place is null || atCapture != key)
-            {
-                return (list, key);
-            }
+            place.SelectedDuringFilter = (list, key);
         }
-
-        return null;
     }
 
-    private void RevealSidebarRow(ListBox list, string key)
+    private bool RevealSidebarRow(RepoTabViewModel tab, ListBox list, string key)
     {
+        ExpandSidebarRowAncestors(tab, list, key);
         if (list.ItemsSource is not TreeRowsSource<ITreeRow> rows
             || rows.IndexOfKey(key) is not (var index and >= 0))
         {
-            return;
+            return false;
         }
 
         list.SelectedIndex = index;
@@ -638,29 +670,49 @@ public sealed partial class MainWindow
         SidebarScrollViewer.UpdateLayout();
         list.ContainerFromIndex(index)?.BringIntoView();
         SidebarScrollViewer.UpdateLayout();
+        return true;
     }
 
-    // The place before a filter, for one tab. SelectedOnClear is set when the filter is cleared.
+    // A match can sit in a folder that the unfiltered tree shows collapsed.
+    private void ExpandSidebarRowAncestors(RepoTabViewModel tab, ListBox list, string key)
+    {
+        if (list.ItemsSource is not TreeRowsSource<ITreeRow> rows)
+        {
+            return;
+        }
+
+        var name = key.StartsWith("leaf:", StringComparison.Ordinal)
+            ? key["leaf:".Length..]
+            : key[(key.IndexOf('/') + 1)..];
+        var section = ReferenceEquals(list, LocalBranchesList) ? RefTreeSection.Heads
+            : ReferenceEquals(list, RemoteBranchesList) ? RefTreeSection.Remotes
+            : RefTreeSection.Tags;
+        foreach (var folderKey in RefTreeBuilder.FolderKeysOf(name, section))
+        {
+            if (rows.IndexOfKey(folderKey) is var index and >= 0
+                && rows.RowAt(index) is SidebarFolderRow folder
+                && !folder.IsExpanded)
+            {
+                ToggleSidebarFolder(tab, list, folder);
+            }
+        }
+    }
+
+    // The place before a filter, for one tab. SelectedDuringFilter is set on a selection in the filter.
     private sealed class SidebarFilterPlace(
         Vector offset,
-        (ListBox List, string Key, double Y)? firstVisible,
-        List<(ListBox List, string? Key)> selectedAtCapture,
-        bool hasPlace)
+        (ListBox List, string Key, double Y)? firstVisible)
     {
         public Vector Offset { get; } = offset;
 
         public (ListBox List, string Key, double Y)? FirstVisible { get; } = firstVisible;
 
-        public List<(ListBox List, string? Key)> SelectedAtCapture { get; } = selectedAtCapture;
-
-        public bool HasPlace { get; } = hasPlace;
-
-        public (ListBox List, string Key)? SelectedOnClear { get; set; }
+        public (ListBox List, string Key)? SelectedDuringFilter { get; set; }
     }
 
     private ListBox[] SidebarRefLists => [LocalBranchesList, RemoteBranchesList, TagsList];
 
-    private static ListBoxItem? FocusRefListRow(ListBox list, int index)
+    private ListBoxItem? FocusRefListRow(ListBox list, int index)
     {
         list.SelectedIndex = index;
         list.ScrollIntoView(index);
