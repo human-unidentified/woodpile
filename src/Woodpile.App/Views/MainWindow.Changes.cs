@@ -470,7 +470,8 @@ public sealed partial class MainWindow
         }
 
         var selection = await DiscardTargets.ForSelectionAsync(items, folder => tab.Session.ReadUntrackedFilesAsync(folder), fromFolder);
-        if (DiscardQuestion.For(items, selection, PlatformShell.TrashName) is not { } question)
+        // The listing can be older than the disk. Only the count in the question checks what still exists.
+        if (DiscardQuestion.For(items, selection, PlatformShell.TrashName, path => File.Exists(Path.Combine(tab.RepoPath, path)) || Directory.Exists(Path.Combine(tab.RepoPath, path))) is not { } question)
         {
             await ShowTabDialogAsync(
                 tab,

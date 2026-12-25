@@ -132,8 +132,8 @@ public sealed partial class MainWindow
             {
                 if (!ReferenceEquals(viewModel.ActiveTab, tab))
                 {
-                    // The status bar belongs to the active tab. Keep the error in this tab, like a refresh error.
-                    tab.KeepStatusMessage($"Could not save the labels of {item.Name}. {FormatError(exception)}");
+                    // The status bar belongs to the active tab. Keep the error for this tab, like a refresh error.
+                    viewModel.KeepStatusMessage(tab, $"Could not save the labels of {item.Name}. {FormatError(exception)}");
                     return;
                 }
 

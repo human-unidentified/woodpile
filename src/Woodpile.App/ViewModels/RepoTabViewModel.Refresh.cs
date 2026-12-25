@@ -137,19 +137,6 @@ public partial class RepoTabViewModel
         return text;
     }
 
-    private string? _keptStatusMessage;
-
-    /// <summary>Keeps a message of this tab until the user opens it. The status bar belongs to the active tab.</summary>
-    public void KeepStatusMessage(string text) => _keptStatusMessage = text;
-
-    /// <returns>The kept message, or null.</returns>
-    public string? TakeKeptStatusMessage()
-    {
-        var text = _keptStatusMessage;
-        _keptStatusMessage = null;
-        return text;
-    }
-
     /// <summary>
     /// Shows the state after a command. The history loads again only when its commits changed.
     /// The labels always update: the name of a worktree can change without a change of a ref.

@@ -69,6 +69,28 @@ public sealed class DiscardTargetsTests
     }
 
     [Fact]
+    public void Question_CountsOnlyTheUntrackedFilesThatStillExist()
+    {
+        List<FileChangeItem> items =
+        [
+            new("changed.cs", null, 'M', false),
+            new("new.cs", null, '?', false),
+            new("gone.cs", null, '?', false),
+        ];
+        var selection = new DiscardSelection(
+            ["changed.cs"],
+            ["new.cs", "gone.cs"],
+            [],
+            [],
+            [],
+            false);
+
+        var question = DiscardQuestion.For(items, selection, "Recycle Bin", path => path == "new.cs")!;
+
+        Assert.EndsWith("1 untracked file is moved to the Recycle Bin.", question.Detail);
+    }
+
+    [Fact]
     public void ForAll_SkipsUntrackedAndAddsBothSidesOfRename()
     {
         var paths = DiscardTargets.ForAll(

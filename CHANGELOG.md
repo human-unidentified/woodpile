@@ -14,6 +14,7 @@
 - A double click on the close button of a tab no longer asks twice and shows the same discard error twice. The second close does nothing while the first one runs.
 - The Discard question for a changed tracked binary file no longer says that the diff shows the new content. The diff shows only the size, and after F5 the question has no stale note about the change.
 - The Discard question now notes a change of a new binary, oversized or line-ending-only file after a refresh. Before, a refresh could accept the new state without a note, also when the pane never showed the content.
+- The Discard question counts only the new files that still exist when it counts the files for the Recycle Bin. Before, a file deleted after the listing was still in the count.
 - The Bottom layout now adjusts the panel heights to keep one full history row visible when space permits.
 - Clearing the sidebar filter now shows the place from before the filter again, instead of the top of the sidebar. If a row was selected while the filter was active, that row stays visible.
 - The loading text of a tab (for example `Loading the file list...`) no longer stays in the status bar after a switch to another tab or after closing the tab. A command result that the loading text covered comes back, and a newer message stays.
