@@ -399,6 +399,22 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
         await CloseAllTabsAsync(viewModel);
     }
 
+    [Fact]
+    public async Task CloseTab_DropsItsKeptStatusMessage_AndALateKeepIsIgnored()
+    {
+        var (viewModel, first, second) = await OpenTwoTabsAsync();
+        viewModel.ActiveTab = second;
+        viewModel.KeepStatusMessage(first, "Could not save the labels of linked. Access denied.");
+        Assert.True(KeptStatusMessagesOf(viewModel).ContainsKey(first));
+
+        viewModel.CloseTab(first);
+
+        Assert.False(KeptStatusMessagesOf(viewModel).ContainsKey(first));
+        viewModel.KeepStatusMessage(first, "A late message for a closed tab.");
+        Assert.False(KeptStatusMessagesOf(viewModel).ContainsKey(first));
+        await CloseAllTabsAsync(viewModel);
+    }
+
     private async Task<(MainWindowViewModel ViewModel, RepoTabViewModel First, RepoTabViewModel Second)> OpenTwoTabsAsync()
     {
         var viewModel = CreateViewModel();
@@ -437,6 +453,9 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_refreshRetry")]
     private static extern ref RefreshRetry RefreshRetryOf(RepoTabViewModel tab);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_keptStatusMessages")]
+    private static extern ref Dictionary<RepoTabViewModel, string> KeptStatusMessagesOf(MainWindowViewModel viewModel);
 
     private MainWindowViewModel CreateViewModel(
         bool opensWithoutTabs = false,
