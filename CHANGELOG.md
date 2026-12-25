@@ -11,6 +11,7 @@
 
 ### Fixed
 - A failed save of worktree labels no longer disappears from the status bar at once when its tab is not active. The error waits in its tab and shows when the tab is opened again.
+- A double click on the close button of a tab no longer asks twice and shows the same discard error twice. The second close does nothing while the first one runs.
 - The Bottom layout now adjusts the panel heights to keep one full history row visible when space permits.
 - Clearing the sidebar filter now shows the place from before the filter again, instead of the top of the sidebar. If a row was selected while the filter was active, that row stays visible.
 - The loading text of a tab (for example `Loading the file list...`) no longer stays in the status bar after a switch to another tab or after closing the tab. A command result that the loading text covered comes back, and a newer message stays.
