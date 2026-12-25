@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
+Woodpile 0.3.0 makes diffs easier to read and protects your work better.
+
+- **Syntax colors in the diff**, with separate themes for the light and the dark look.
+- **Your limit for large files.** Files up to 10 MB get colors. You can set 1 to 50 MB, or turn the colors off.
+- **Changed words stand out** inside a line.
+- **Diff options.** Hide line ending changes or all whitespace changes.
+- **Jump between changes** with the arrow buttons, `F7` and `Shift+F7`.
+- **Changes stays current.** The diff follows the edits that you make in other programs.
+- **Safer Discard.** It warns when a file changed after you looked at it.
+- **Safer Reset hard.** New files that it would overwrite go to the Recycle Bin first.
+- **Safer Delete worktree.** Commits on no branch stay as a backup, and you get a warning about submodules.
+- **Safer Abort and partial staging.** They change only what you see.
+- **Calmer lists.** Rows no longer light up under the pointer. You can turn this on in Settings.
+- **Check your setup.** `GIT_DIR` and `GIT_WORK_TREE` no longer choose the repository.
+
 ### Added
 - The diff shows syntax colors for files up to 10 MB. A small file opens with its colors. A large file opens as plain text first, and its colors follow.
 - The stash diff, `Compare with …`, the worktree diff against base and the blame `Show change` window show syntax colors. A diff of several files there now names each file.
