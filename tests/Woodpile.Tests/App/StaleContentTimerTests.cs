@@ -47,6 +47,16 @@ public sealed class StaleContentTimerTests
     }
 
     [Fact]
+    public void IsRunning_TracksTheLimit()
+    {
+        Assert.False(_timer.IsRunning);
+        _timer.Start();
+        Assert.True(_timer.IsRunning);
+        _ui.Timers[0].Tick();
+        Assert.False(_timer.IsRunning);
+    }
+
+    [Fact]
     public void Stop_EndsTheWait()
     {
         _timer.Start();

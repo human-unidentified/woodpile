@@ -205,11 +205,13 @@ public partial class RepoTabViewModel
             return;
         }
 
-        _isQuickChangesRun |= wasOutdated;
+        // A quick step from an empty pane while the limit of the previous click still runs keeps
+        // that limit: restarting it on every step would hide the text until the steps stop.
+        var keepLimit = _staleChangesDiff is { IsRunning: true } && ChangesDiffLines is not { Count: > 0 };
+        _isQuickChangesRun |= wasOutdated || keepLimit;
         if (_isQuickChangesRun || ChangesDiffLines is not { Count: > 0 })
         {
-            // This also ends a running limit, so a click on an empty pane gets its own.
-            ShowChangesDiff(header, null);
+            ShowChangesDiff(header, null, keepLimit: keepLimit);
         }
 
         if (!_isQuickChangesRun)
@@ -219,10 +221,13 @@ public partial class RepoTabViewModel
     }
 
     // The header and the lines always change together.
-    private void ShowChangesDiff(string header, IReadOnlyList<DiffLine>? lines, string? hiddenNotice = null)
+    private void ShowChangesDiff(string header, IReadOnlyList<DiffLine>? lines, string? hiddenNotice = null, bool keepLimit = false)
     {
         lines = TakeChangesDiff(header, lines);
-        _staleChangesDiff?.Stop();
+        if (!keepLimit)
+        {
+            _staleChangesDiff?.Stop();
+        }
         _shownChangesDiffKey = _selectedChangesDiffKey;
 
         // Another diff starts at its top, and empty lines move the view there.
