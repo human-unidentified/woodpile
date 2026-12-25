@@ -199,6 +199,22 @@ public sealed class StartupArgumentsTests
     }
 
     [Fact]
+    public void QuotedExtendedLengthLowercaseDriveRoot_OnWindows_ResolvesToTheDriveRoot()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var drive = char.ToLowerInvariant(Root[0]);
+
+        // On Windows, "\\?\c:\" arrives as \\?\c:". Only the removed quote makes it the drive root.
+        Assert.Equal(
+            Path.GetFullPath($@"\\?\{drive}:\"),
+            StartupArguments.ReadFolder([$@"\\?\{drive}:" + '"'], CurrentDirectory));
+    }
+
+    [Fact]
     public void QuotedDeviceDriveRoot_OnWindows_ResolvesToTheDriveRoot()
     {
         if (!OperatingSystem.IsWindows())
@@ -243,5 +259,37 @@ public sealed class StartupArgumentsTests
         Assert.Equal(
             Path.GetFullPath(repository),
             StartupArguments.ReadFolder([repository], CurrentDirectory));
+    }
+
+    [Fact]
+    public void QuotedExtendedLengthRepositoryPath_OnWindows_IsKept()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var repository = $@"\\?\{Root}repo";
+
+        // On Windows, "\\?\C:\repo\" arrives as \\?\C:\repo". Removing the quote keeps the path unchanged.
+        Assert.Equal(
+            Path.GetFullPath(repository),
+            StartupArguments.ReadFolder([repository + '"'], CurrentDirectory));
+    }
+
+    [Fact]
+    public void QuotedExtendedLengthUncShareRoot_OnWindows_IsKept()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var share = @"\\?\UNC\server\share";
+
+        // On Windows, "\\?\UNC\server\share\" arrives as \\?\UNC\server\share". Removing the quote keeps it unchanged.
+        Assert.Equal(
+            Path.GetFullPath(share),
+            StartupArguments.ReadFolder([share + '"'], CurrentDirectory));
     }
 }
