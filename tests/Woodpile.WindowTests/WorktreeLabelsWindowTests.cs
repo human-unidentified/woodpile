@@ -26,9 +26,6 @@ public sealed class WorktreeLabelsWindowTests(HeadlessApp app)
             var other = await driver.OpenAsync(otherRepo, commits: 1);
             var tab = await driver.OpenAsync(repo, commits: 1);
             driver.ViewModel.SidebarWorktreesExpanded = true;
-            // Another message can replace the error at once.
-            var messages = new List<string>();
-            driver.ViewModel.PropertyChanged += (_, _) => messages.Add(driver.ViewModel.StatusMessage);
             await driver.WaitForAsync(() => WorktreeButton(driver, tab) is { Bounds.Width: > 0 });
             var button = WorktreeButton(driver, tab)!;
             button.BringIntoView();
@@ -56,8 +53,12 @@ public sealed class WorktreeLabelsWindowTests(HeadlessApp app)
 
             if (leaveTheTab)
             {
-                await driver.WaitForAsync(() => messages.Any(text => text.StartsWith("Could not save the labels of linked. ", StringComparison.Ordinal)));
+                // The error waits in its tab. A status update of the active tab must not take it away.
+                await driver.WaitForAsync(() => !tab.IsBusy);
+                driver.ViewModel.StatusMessage = "Refreshed";
                 Assert.Empty(driver.Window.OwnedWindows);
+                driver.ViewModel.ActiveTab = tab;
+                await driver.WaitForAsync(() => driver.ViewModel.StatusMessage.StartsWith("Could not save the labels of linked. ", StringComparison.Ordinal));
             }
             else
             {

@@ -1378,6 +1378,11 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 StatusMessage = refreshError;
             }
+
+            if (_activeProgressTab.TakeKeptStatusMessage() is { } keptStatus)
+            {
+                StatusMessage = keptStatus;
+            }
         }
 
         OnPropertyChanged(nameof(CanRunCommands));
