@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
@@ -116,6 +117,74 @@ public sealed class ChangesWindowTests(HeadlessApp app)
             WindowDriver.Press(dialog, PhysicalKey.Escape);
             await driver.WaitForAsync(() => driver.Window.OwnedWindows.Count == 0);
         });
+    }
+
+    [Fact]
+    public async Task DiscardDialog_NamesTheSurvivingNewFile_WhenTheFirstOneIsGone()
+    {
+        using var repo = CreateRepoWithUntrackedFiles();
+        await app.RunAsync(async driver =>
+        {
+            await OpenChangesAsync(driver, repo, files: 2);
+            var tab = driver.Tab;
+            tab.SetRefreshMode(RefreshMode.Paused);
+            WindowDriver.Click(UnstagedRow(driver, "new1.txt"));
+            driver.Press(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+            await driver.WaitForAsync(() => tab.SelectedChanges.Count == 2);
+
+            // The listing is older than the disk now: the first selected file is gone.
+            File.Delete(Path.Combine(repo.RepoPath, "new1.txt"));
+            driver.Press(PhysicalKey.Delete);
+            var dialog = await driver.WaitForDialogAsync<ConfirmDialog>();
+
+            var texts = dialog.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text ?? string.Empty).ToList();
+            Assert.Contains(texts, text => text == "Delete 'new2.txt'?");
+            Assert.DoesNotContain(texts, text => text == "Delete 'new1.txt'?");
+
+            dialog.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.Content is string text && text != "Cancel")
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await driver.WaitForAsync(() => driver.Window.OwnedWindows.Count == 0);
+            await driver.WaitForIdleAsync();
+
+            Assert.Equal("new two", app.Bin.Files["new2.txt"]);
+            Assert.False(app.Bin.Files.ContainsKey("new1.txt"));
+        });
+    }
+
+    [Fact]
+    public async Task DiscardDialog_AllSelectedNewFilesGone_ShowsTheNeutralError()
+    {
+        using var repo = CreateRepoWithUntrackedFiles();
+        await app.RunAsync(async driver =>
+        {
+            await OpenChangesAsync(driver, repo, files: 2);
+            var tab = driver.Tab;
+            tab.SetRefreshMode(RefreshMode.Paused);
+            WindowDriver.Click(UnstagedRow(driver, "new1.txt"));
+            driver.Press(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+            await driver.WaitForAsync(() => tab.SelectedChanges.Count == 2);
+
+            File.Delete(Path.Combine(repo.RepoPath, "new1.txt"));
+            File.Delete(Path.Combine(repo.RepoPath, "new2.txt"));
+            driver.Press(PhysicalKey.Delete);
+            var error = await driver.WaitForDialogAsync<ErrorDialog>();
+
+            var texts = error.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text ?? string.Empty).ToList();
+            Assert.Contains(texts, text => text == "Nothing to discard. The selected files are no longer on disk.");
+            error.Close();
+            await driver.WaitForAsync(() => driver.Window.OwnedWindows.Count == 0);
+        });
+    }
+
+    private static TempRepo CreateRepoWithUntrackedFiles()
+    {
+        var repo = new TempRepo();
+        repo.WriteFile("a.txt", "first");
+        repo.Commit("Add a file");
+        repo.WriteFile("new1.txt", "new one");
+        repo.WriteFile("new2.txt", "new two");
+        return repo;
     }
 
     [Fact]

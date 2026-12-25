@@ -473,9 +473,10 @@ public sealed partial class MainWindow
         // The listing can be older than the disk. Only the count in the question checks what still exists.
         if (DiscardQuestion.For(items, selection, PlatformShell.TrashName, path => File.Exists(Path.Combine(tab.RepoPath, path)) || Directory.Exists(Path.Combine(tab.RepoPath, path))) is not { } question)
         {
-            await ShowTabDialogAsync(
-                tab,
-                new ErrorDialog("Discard", $"Nothing to discard. Not touched: {string.Join(", ", selection.Repositories)} (a git repository)."));
+            var message = selection.Repositories.Count > 0
+                ? $"Nothing to discard. Not touched: {string.Join(", ", selection.Repositories)} (a git repository)."
+                : "Nothing to discard. The selected files are no longer on disk.";
+            await ShowTabDialogAsync(tab, new ErrorDialog("Discard", message));
             return;
         }
 

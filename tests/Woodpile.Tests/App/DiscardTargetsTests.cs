@@ -91,6 +91,28 @@ public sealed class DiscardTargetsTests
     }
 
     [Fact]
+    public void Question_NamesTheSurvivingNewFileWhenTheFirstOneIsGone()
+    {
+        List<FileChangeItem> items =
+        [
+            new("new1.txt", null, '?', false),
+            new("new2.txt", null, '?', false),
+        ];
+        var selection = new DiscardSelection(
+            [],
+            ["new1.txt", "new2.txt"],
+            [],
+            [],
+            [],
+            false);
+
+        var question = DiscardQuestion.For(items, selection, "Recycle Bin", path => path == "new2.txt")!;
+
+        Assert.Equal("Delete file", question.Title);
+        Assert.Equal("Delete 'new2.txt'?", question.Question);
+    }
+
+    [Fact]
     public void ForAll_SkipsUntrackedAndAddsBothSidesOfRename()
     {
         var paths = DiscardTargets.ForAll(
