@@ -301,6 +301,7 @@ public partial class RepoTabViewModel
             _loadingChanges.SetBlob(change, diffFile.NewBlobId);
             if (diffFile.IsBinary)
             {
+                _loadingChanges.MarkBinary(change);
                 var message = await FormatWorkingBinaryMessageAsync(change, diffFile, token);
                 token.ThrowIfCancellationRequested();
                 ShowChangesDiff(change.DisplayPath, [new DiffLine(DiffLineKind.Message, null, null, message)]);
@@ -482,6 +483,7 @@ public partial class RepoTabViewModel
             _loadingChanges.SetBlob(change, diffFile.NewBlobId);
             if (diffFile.IsBinary)
             {
+                _loadingChanges.MarkBinary(change);
                 lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
                 return lines;
             }
