@@ -145,42 +145,50 @@ public partial class BlameView : UserControl
 
     protected override async void OnKeyDown(KeyEventArgs e)
     {
-        base.OnKeyDown(e);
-        if (e.Handled || ViewModel is not { } viewModel)
+        if (TopLevel.GetTopLevel(this) is not Window owner)
         {
             return;
         }
 
-        if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.Left)
+        await UiErrorBoundary.RunUiAsync(owner, async () =>
         {
-            e.Handled = true;
-            await viewModel.GoBackCommand.ExecuteAsync(null);
-        }
-        else if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.Right)
-        {
-            e.Handled = true;
-            await viewModel.GoForwardCommand.ExecuteAsync(null);
-        }
-        else if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.OemOpenBrackets)
-        {
-            e.Handled = true;
-            await viewModel.BlamePreviousAsync();
-        }
-        else if (e.KeyModifiers == Shortcuts.PlatformModifier && e.Key == Key.G)
-        {
-            e.Handled = true;
-            await GoToLineAsync();
-        }
-        else if (e.Key == Key.F3 && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
-        {
-            e.Handled = true;
-            viewModel.Find(forward: e.KeyModifiers == KeyModifiers.None);
-        }
-        else if (e.KeyModifiers == Shortcuts.PlatformModifier && e.Key == Key.C)
-        {
-            e.Handled = true;
-            await CopyAsync(viewModel.CurrentLineText);
-        }
+            base.OnKeyDown(e);
+            if (e.Handled || ViewModel is not { } viewModel)
+            {
+                return;
+            }
+
+            if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.Left)
+            {
+                e.Handled = true;
+                await viewModel.GoBackCommand.ExecuteAsync(null);
+            }
+            else if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.Right)
+            {
+                e.Handled = true;
+                await viewModel.GoForwardCommand.ExecuteAsync(null);
+            }
+            else if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.OemOpenBrackets)
+            {
+                e.Handled = true;
+                await viewModel.BlamePreviousAsync();
+            }
+            else if (e.KeyModifiers == Shortcuts.PlatformModifier && e.Key == Key.G)
+            {
+                e.Handled = true;
+                await GoToLineAsync();
+            }
+            else if (e.Key == Key.F3 && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
+            {
+                e.Handled = true;
+                viewModel.Find(forward: e.KeyModifiers == KeyModifiers.None);
+            }
+            else if (e.KeyModifiers == Shortcuts.PlatformModifier && e.Key == Key.C)
+            {
+                e.Handled = true;
+                await CopyAsync(viewModel.CurrentLineText);
+            }
+        }, "Blame");
     }
 
     private MenuFlyout CreateLinesMenu()

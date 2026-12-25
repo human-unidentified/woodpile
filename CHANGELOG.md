@@ -4,6 +4,7 @@
 
 ### Fixed
 - A repository entry set to `null` in `settings.json` no longer stops the app at start. The repository opens with the default settings, and the other open repositories stay open.
+- An error in `Browse files` or `Blame` now shows an error dialog. Before, it opened the crash dialog.
 
 ## [0.3.0] - 2026-12-25
 
