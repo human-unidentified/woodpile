@@ -438,10 +438,11 @@ public sealed class DiscardOps
         return entries;
     }
 
-    private string ToFullPath(string relativePath) =>
-        Path.Combine(
-            _session.RepoPath,
-            relativePath.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar));
+    private string ToFullPath(string relativePath) => ToFullPath(_session.RepoPath, relativePath);
+
+    // Git paths use '/'. Only '/' is a separator: on Linux and macOS a backslash in a name is a normal character.
+    internal static string ToFullPath(string repoPath, string relativePath) =>
+        Path.Combine(repoPath, relativePath.Replace('/', Path.DirectorySeparatorChar));
 
     private static bool IsFileOrLink(string path) => File.Exists(path) || new FileInfo(path).LinkTarget is not null;
 
