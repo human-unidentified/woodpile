@@ -15,4 +15,18 @@ public sealed class AskPassHelperTests
         Assert.False(AskPassHelper.IsRequested([folder], "ask"));
         Assert.False(AskPassHelper.IsRequested([file], "ask"));
     }
+
+    [Fact]
+    public void IsRequested_ExistingFolderWithATrailingQuote_IsNotAQuestion()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // On Windows, "D:\my repo\" arrives as D:\my repo" and must not look like a question.
+        var folder = Path.GetTempPath();
+
+        Assert.False(AskPassHelper.IsRequested([folder + "\""], "ask"));
+    }
 }

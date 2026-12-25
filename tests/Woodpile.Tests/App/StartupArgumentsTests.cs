@@ -102,4 +102,49 @@ public sealed class StartupArgumentsTests
             Path.GetFullPath(folder),
             StartupArguments.ReadFolder([folder + "\""], CurrentDirectory));
     }
+
+    [Fact]
+    public void QuotedDriveRoot_OnWindows_ResolvesToTheDriveRoot()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var drive = Root[0];
+
+        // On Windows, "C:\" arrives as C:". Without the root separator, C: alone is drive-relative.
+        Assert.Equal(
+            Path.GetFullPath($@"{drive}:\"),
+            StartupArguments.ReadFolder([$"{drive}:\""], CurrentDirectory));
+    }
+
+    [Theory]
+    [InlineData("re<po")]
+    [InlineData("re>po")]
+    [InlineData("re?po")]
+    [InlineData("re*po")]
+    [InlineData("re|po")]
+    [InlineData("re:po")]
+    public void InvalidWindowsCharacters_OnWindows_ReturnNull(string argument)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Assert.Null(StartupArguments.ReadFolder([argument], CurrentDirectory));
+    }
+
+    [Fact]
+    public void DoubleTrailingQuote_OnWindows_ReturnsNull()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // Only one trailing quote is removed. A second one stays and is not valid path text.
+        Assert.Null(StartupArguments.ReadFolder(["repo\"\""], CurrentDirectory));
+    }
 }
