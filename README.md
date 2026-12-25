@@ -19,6 +19,10 @@ The executable is not code-signed yet. Windows SmartScreen can show a warning on
 
 To keep settings next to the program (portable mode), create an empty file `portable.flag` in the folder with `Woodpile.exe`.
 
+## Open a repository from the command line
+
+Run `Woodpile.exe <folder>` to open a repository in a tab. Run `Woodpile.exe .` to open the repository of the current folder. The tabs of the last session open first. Then the named repository opens and becomes the active tab. A path inside a repository opens its top folder. If a tab has the repository already, that tab becomes active. A folder that is not a repository, a missing folder or a file shows the same status text as **Open repository**.
+
 ## What it does
 
 | Area | Features |

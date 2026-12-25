@@ -83,6 +83,12 @@ public sealed partial class App : Application
         {
             var startMode = AppRestart.ReadMode(desktop.Args ?? []);
             _crashDialogRule = new CrashDialogRule(startMode);
+            var startupFolder = StartupArguments.ReadFolder(desktop.Args ?? [], Environment.CurrentDirectory);
+
+            // On Windows the current folder of a running process cannot be deleted, so a start in a
+            // worktree (Woodpile.exe .) would break Delete worktree later. Helper starts keep their
+            // folder: CliMode ends them before this app starts.
+            Environment.CurrentDirectory = AppContext.BaseDirectory;
             var askPassServer = StartAskPassServer(desktop);
             desktop.Exit += (_, _) =>
             {
@@ -99,6 +105,7 @@ public sealed partial class App : Application
                 askPassServer?.AskPass)
             {
                 OpensWithoutTabs = startMode == StartMode.WithoutTabs,
+                StartupFolder = startupFolder,
             };
             viewModel.LoadPreferences();
             desktop.MainWindow = new MainWindow(viewModel);
