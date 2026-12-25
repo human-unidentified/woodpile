@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed
+- The loading text of a tab (for example `Loading the file list...`) no longer stays in the status bar after a switch to another tab or after closing the tab. A command result that the loading text covered comes back, and a newer message stays.
 - `Show changes` of a stash shows the diff of the stash that was clicked, also after another program adds or drops a stash. Before, it could show the diff of a different stash.
 - A repository entry set to `null` in `settings.json` no longer stops the app at start. The repository opens with the default settings, and the other open repositories stay open.
 - An error in `Browse files` or `Blame` now shows an error dialog. Before, it opened the crash dialog.
