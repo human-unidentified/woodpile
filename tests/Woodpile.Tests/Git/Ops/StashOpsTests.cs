@@ -94,6 +94,46 @@ public sealed class StashOpsTests
     }
 
     [Fact]
+    public async Task ReadDiff_BySha_ShowsFirstStashAfterSecondStashAndAfterDrop()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("tracked.txt", "base");
+        repo.Commit("Base");
+        var operations = new StashOps(repo.Runner);
+
+        repo.WriteFile("tracked.txt", "first stash content");
+        repo.WriteFile("first-new.txt", "first new file");
+        await operations.CreateAsync(repo.RepoPath, "First", includeUntracked: true);
+        var first = Assert.Single(await operations.ListAsync(repo.RepoPath));
+
+        repo.WriteFile("tracked.txt", "second stash content");
+        repo.WriteFile("second-new.txt", "second new file");
+        await operations.CreateAsync(repo.RepoPath, "Second", includeUntracked: true);
+
+        var files = await operations.ReadDiffAsync(repo.RepoPath, first.Sha);
+        AssertFirstStash(files);
+
+        var currentFirst = Assert.Single(
+            await operations.ListAsync(repo.RepoPath),
+            entry => entry.Sha == first.Sha);
+        await operations.DropAsync(repo.RepoPath, currentFirst.RefName, expectedSha: first.Sha);
+
+        var afterDrop = await operations.ReadDiffAsync(repo.RepoPath, first.Sha);
+        AssertFirstStash(afterDrop);
+
+        static void AssertFirstStash(IReadOnlyList<DiffFile> files)
+        {
+            Assert.Contains(files, file => file.NewPath == "tracked.txt"
+                && file.Hunks.SelectMany(hunk => hunk.Lines).Any(line => line.Text == "first stash content"));
+            Assert.Contains(files, file => file.NewPath == "first-new.txt");
+            Assert.DoesNotContain(files, file => file.NewPath == "second-new.txt");
+            Assert.DoesNotContain(
+                files.SelectMany(file => file.Hunks.SelectMany(hunk => hunk.Lines)),
+                line => line.Text == "second stash content");
+        }
+    }
+
+    [Fact]
     public async Task StaleEntry_IsRejectedForApplyPopAndDrop()
     {
         using var repo = new TempRepo();

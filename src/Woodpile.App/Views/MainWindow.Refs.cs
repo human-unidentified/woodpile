@@ -462,7 +462,7 @@ public sealed partial class MainWindow
     {
         try
         {
-            var files = await new StashOps(tab.Session.Runner).ReadDiffAsync(tab.RepoPath, entry.RefName);
+            var files = await new StashOps(tab.Session.Runner).ReadDiffAsync(tab.RepoPath, entry.Sha);
             var lines = tab.PreviewDiff(files, "No changes.");
 
             await ShowTabDialogAsync(tab, new DiffPreviewDialog("Stash diff", entry.Display, lines));

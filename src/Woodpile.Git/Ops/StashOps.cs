@@ -58,12 +58,12 @@ public sealed class StashOps
 
     public async Task<IReadOnlyList<DiffFile>> ReadDiffAsync(
         string repoPath,
-        string stashRef,
+        string stashId,
         CancellationToken cancellationToken = default)
     {
         var result = await _runner.RunAsync(
             repoPath,
-            ["stash", "show", "-p", ..DiffArgs.Patch, "--include-untracked", stashRef],
+            ["stash", "show", "-p", ..DiffArgs.Patch, "--include-untracked", stashId],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return DiffParser.Parse(result.StandardOutput);
