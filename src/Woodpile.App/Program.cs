@@ -44,10 +44,13 @@ sealed class Program
             case SingleInstanceWaitStatus.NoAnswer:
                 return ShowAlreadyRunningMessage(args);
             case SingleInstanceWaitStatus.Unavailable:
-                // The settings folder cannot be written, so no lock can guard it. Start without one.
+                // No lock file can be opened for sharing denial here, so no lock can guard this folder.
+                // Start without one as a last resort; another copy could still write the same settings.
                 if (wait.Error is { } error)
                 {
-                    new FileLog(paths.LogsDirectory).Error("app", error);
+                    new FileLog(paths.LogsDirectory).Error(
+                        "app",
+                        $"Single instance lock unavailable; starting without it. {error}");
                 }
                 var unlockedApp = new App(null);
                 BuildAvaloniaApp(() => unlockedApp).StartWithClassicDesktopLifetime(args);
