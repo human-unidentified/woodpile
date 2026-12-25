@@ -12,7 +12,7 @@ public sealed record DiscardQuestion(
 {
     public const string HiddenChangesLine = "Changes that the diff options hide are discarded too.";
 
-    /// <param name="exists">Still on disk, or null to count every listed file. Only the count uses it.</param>
+    /// <param name="exists">Still on disk, or null to count every listed file. Only the texts use it.</param>
     /// <returns>Null when the discard has nothing to do.</returns>
     public static DiscardQuestion? For(
         IReadOnlyList<FileChangeItem> items,
@@ -54,7 +54,7 @@ public sealed record DiscardQuestion(
 
             return new DiscardQuestion(
                 untrackedFileCount == 1 ? "Delete file" : "Delete files",
-                untrackedFileCount == 1 ? $"Delete '{touched[0].Path}'?" : $"Delete {untrackedFileCount} files?",
+                untrackedFileCount == 1 ? $"Delete '{untrackedFiles[0]}'?" : $"Delete {untrackedFileCount} files?",
                 $"Files are moved to the {trashName}.{notTouched}",
                 $"Move to {trashName}",
                 listedItems);
