@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
+using Woodpile.Platform.Shell;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 
@@ -112,7 +113,7 @@ public sealed class ChangesWindowTests(HeadlessApp app)
             var dialog = await driver.WaitForDialogAsync<ConfirmDialog>();
 
             var texts = dialog.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text ?? string.Empty).ToList();
-            Assert.Contains(texts, text => text.Contains("1 untracked file is moved to the Recycle Bin.", StringComparison.Ordinal));
+            Assert.Contains(texts, text => text.Contains($"1 untracked file is moved to the {PlatformShell.TrashName}.", StringComparison.Ordinal));
             Assert.DoesNotContain(texts, text => text.Contains("2 untracked files", StringComparison.Ordinal));
             WindowDriver.Press(dialog, PhysicalKey.Escape);
             await driver.WaitForAsync(() => driver.Window.OwnedWindows.Count == 0);
