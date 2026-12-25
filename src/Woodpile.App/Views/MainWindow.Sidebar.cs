@@ -567,12 +567,15 @@ public sealed partial class MainWindow
 
         Action<string> changing = filter => OnTabSidebarFilterChanging(tab, filter);
         Action<string> applied = filter => OnTabSidebarFilterApplied(tab, filter);
+        Action rowsChanged = () => InvalidateMissingSidebarSelection(tab);
         tab.SidebarFilterChanging += changing;
         tab.SidebarFilterApplied += applied;
+        tab.SidebarRowsChanged += rowsChanged;
         tab.Closed += () =>
         {
             tab.SidebarFilterChanging -= changing;
             tab.SidebarFilterApplied -= applied;
+            tab.SidebarRowsChanged -= rowsChanged;
             _sidebarFilterTabs.Remove(tab);
             _sidebarFilterPlaces.Remove(tab);
             _sidebarFilterPending.Remove(tab);
@@ -702,6 +705,18 @@ public sealed partial class MainWindow
         : ReferenceEquals(list, RemoteBranchesList) ? tab.RemoteBranches
         : ReferenceEquals(list, TagsList) ? tab.Tags
         : null;
+
+    private void InvalidateMissingSidebarSelection(RepoTabViewModel tab)
+    {
+        if (_sidebarFilterPlaces.TryGetValue(tab, out var place)
+            && !place.Clearing
+            && place.SelectedDuringFilter is { } selected
+            && SidebarSourceOf(tab, selected.List) is TreeRowsSource<ITreeRow> rows
+            && rows.IndexOfKey(selected.Key) < 0)
+        {
+            place.SelectedDuringFilter = null;
+        }
+    }
 
     // An outcome that finished while the tab was inactive: a place is null for a scroll to the top.
     private void ApplyPendingSidebarFilterPlace(RepoTabViewModel tab)
