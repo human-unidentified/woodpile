@@ -10,7 +10,7 @@
 - When a git command fails on Windows because a path is too long (`Filename too long`), the error now adds one hint after the text of git: Windows limits a path to 260 characters, and `git config core.longpaths true` allows longer paths in that repository. Woodpile does not change the git config.
 
 ### Fixed
-- The Bottom layout now sizes the history minimum from its pane chrome and one row instead of a fixed 140px, when space permits. The details pane can grow beyond 45% of the main content height, up to that minimum.
+- The Bottom layout now adjusts the panel heights to keep one full history row visible when space permits.
 - Clearing the sidebar filter now shows the place from before the filter again, instead of the top of the sidebar. If a row was selected while the filter was active, that row stays visible.
 - The loading text of a tab (for example `Loading the file list...`) no longer stays in the status bar after a switch to another tab or after closing the tab. A command result that the loading text covered comes back, and a newer message stays.
 - `Show changes` of a stash shows the diff of the stash that was clicked, also after another program adds or drops a stash. Before, it could show the diff of a different stash.

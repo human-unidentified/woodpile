@@ -11,6 +11,8 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow
 {
+    private bool _historySplitterDragging;
+
     private void ApplyChangesLayout(MainWindowViewModel? viewModel)
     {
         if (viewModel is not null && ChangesGrid.ColumnDefinitions.Count >= 3)
@@ -277,9 +279,28 @@ public sealed partial class MainWindow
         HistoryDetailsSplitter.VerticalAlignment = VerticalAlignment.Stretch;
     }
 
+    private void OnHistoryDetailsSplitterDragStarted(object? sender, VectorEventArgs e) =>
+        _historySplitterDragging = true;
+
     private void OnHistoryDetailsSplitterDragCompleted(object? sender, VectorEventArgs e)
     {
+        _historySplitterDragging = false;
+        if (_currentLayout == "Bottom" && !ChangesOverlay.IsVisible
+            && MainContentGrid.RowDefinitions.Count >= 3
+            && MainContentGrid.RowDefinitions[0].ActualHeight <= GetHistoryMinHeight() + 0.5)
+        {
+            AlignHistoryAtMinimum();
+        }
+
         SaveSessionState();
+    }
+
+    private void AlignHistoryAtMinimum()
+    {
+        if (FirstVisibleHistoryRow() is { Y: < -0.5 } place)
+        {
+            RestoreHistoryPlace(place with { Y = 0 });
+        }
     }
 
     private void ConfigureDetails(bool horizontalSplit)
@@ -500,6 +521,10 @@ public sealed partial class MainWindow
             if (rows[2].Height.IsAbsolute && rows[2].Height.Value > maxDetails + 0.5)
             {
                 rows[2].Height = new GridLength(maxDetails);
+                if (!_historySplitterDragging)
+                {
+                    AlignHistoryAtMinimum();
+                }
             }
         }
     }

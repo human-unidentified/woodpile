@@ -140,6 +140,84 @@ public sealed class HistoryWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task HistoryScrolledHalfRow_WhenSqueezed_KeepsOneCommitRowVisible()
+    {
+        using var repo = HistoryRepo.Create(30);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 30);
+            var window = driver.Window;
+            var history = new HistoryView(driver);
+            var list = driver.Find<ListBox>("HistoryList");
+            var mainContent = driver.Find<Grid>("MainContentGrid");
+            var historyGrid = driver.Find<Grid>("HistoryGrid");
+            await driver.WaitForAsync(() => history.Rows.Count >= 3, () => history.Place);
+            var rowHeight = history.Rows[0].Bounds.Height;
+            Assert.NotNull(list.Scroll);
+            list.Scroll.Offset = new Vector(0, rowHeight * 1.5);
+            window.UpdateLayout();
+            await driver.WaitForAsync(
+                () => history.Rows[0].TranslatePoint(default, list) is { } top && top.Y < -1,
+                () => history.Place);
+
+            mainContent.RowDefinitions[2].Height = new GridLength(2000);
+            window.UpdateLayout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            window.UpdateLayout();
+            var chrome = list.TranslatePoint(default, historyGrid)!.Value.Y;
+            Assert.True(historyGrid.Bounds.Height <= chrome + rowHeight + 2,
+                $"History height {historyGrid.Bounds.Height} is above chrome {chrome} and row {rowHeight}.");
+            Assert.Contains(history.Rows, row => row.TranslatePoint(default, list) is { } top
+                && top.Y >= -0.5 && top.Y + row.Bounds.Height <= list.Bounds.Height + 0.5);
+
+            // A later scroll at the bound is not repeatedly snapped by layout updates.
+            list.Scroll.Offset = new Vector(0, rowHeight * 1.5);
+            window.UpdateLayout();
+            Assert.True(history.Rows[0].TranslatePoint(default, list)!.Value.Y < -1, history.Place);
+        });
+    }
+
+    [Fact]
+    public async Task HistoryScrolledHalfRow_DragToMinimum_AlignsAfterDrag()
+    {
+        using var repo = HistoryRepo.Create(30);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 30);
+            var window = driver.Window;
+            window.Width = 1400;
+            window.Height = 1000;
+            var history = new HistoryView(driver);
+            var list = driver.Find<ListBox>("HistoryList");
+            var splitter = driver.Find<GridSplitter>("HistoryDetailsSplitter");
+            await driver.WaitForAsync(() => history.Rows.Count >= 3, () => history.Place);
+            var rowHeight = history.Rows[0].Bounds.Height;
+            Assert.NotNull(list.Scroll);
+            list.Scroll.Offset = new Vector(0, rowHeight * 1.5);
+            window.UpdateLayout();
+            await driver.WaitForAsync(
+                () => history.Rows[0].TranslatePoint(default, list) is { } top && top.Y < -1,
+                () => history.Place);
+
+            var point = WindowDriver.CenterOf(splitter);
+            window.MouseMove(point);
+            window.MouseDown(point, MouseButton.Left);
+            for (var step = 1; step <= 20; step++)
+            {
+                window.MouseMove(point + new Point(0, -25 * step), RawInputModifiers.LeftMouseButton);
+            }
+
+            Assert.True(history.Rows[0].TranslatePoint(default, list)!.Value.Y < -1, history.Place);
+            window.MouseUp(point + new Point(0, -500), MouseButton.Left);
+            window.UpdateLayout();
+            await driver.WaitForAsync(
+                () => history.Rows.Any(row => row.TranslatePoint(default, list) is { } top
+                    && top.Y >= -0.5 && top.Y + row.Bounds.Height <= list.Bounds.Height + 0.5),
+                () => history.Place);
+        });
+    }
+
+    [Fact]
     public async Task HistoryScrolledOneRow_WhenSqueezed_KeepsOneCommitRowVisible()
     {
         using var repo = HistoryRepo.Create(30);
