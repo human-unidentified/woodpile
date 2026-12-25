@@ -18,6 +18,7 @@
 - A Woodpile that a commit hook started no longer uses the author of that commit for new commits in other repositories. An author that the user sets in the shell stays.
 - The diff now marks a changed word also when only part of a joined character changed, for example the second half of a flag emoji or the skin tone of a hand emoji. Before, such a change got no mark.
 - Switching the layout with `Ctrl+1`, `Ctrl+2` and `Ctrl+3` no longer shrinks the files panel to its minimum width and saves that width. The first visible history row also stays in place.
+- On Linux and macOS, Discard now moves a new file with a backslash in its name (for example `a\b`) to the Trash as that file. Before, it sent the path `a/b` instead.
 
 ## [0.3.0] - 2026-12-25
 

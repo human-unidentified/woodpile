@@ -26,6 +26,29 @@ public sealed class DiscardOpsTests
     }
 
     [Fact]
+    public async Task Discard_NewFileWithBackslashInName_SendsTheFileWithTheBackslashToTheBin()
+    {
+        // Windows cannot have a backslash in a file name. On Linux and macOS it is a normal character.
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var repo = new TempRepo();
+        repo.WriteFile("tracked.txt", "original");
+        repo.Commit("initial");
+        repo.WriteFile(@"a\b", "new work");
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var shell = new DeletingShell();
+
+        await new DiscardOps(session, shell).DiscardAsync([], [@"a\b"], []);
+
+        Assert.Equal([Path.Combine(repo.RepoPath, @"a\b")], shell.Deleted);
+        Assert.False(File.Exists(Path.Combine(repo.RepoPath, @"a\b")));
+        Assert.False(Directory.Exists(Path.Combine(repo.RepoPath, "a")));
+    }
+
+    [Fact]
     public async Task Discard_OnlyUntrackedFiles_DeletesThem()
     {
         using var repo = new TempRepo();
@@ -55,6 +78,8 @@ public sealed class DiscardOpsTests
 
     private sealed class DeletingShell : IPlatformShell
     {
+        public List<string> Deleted { get; } = [];
+
         public void OpenFolder(string path) { }
 
         public void OpenFile(string path) { }
@@ -65,7 +90,11 @@ public sealed class DiscardOpsTests
 
         public void OpenTerminal(string path, string? command = null) { }
 
-        public void DeleteToRecycleBin(string path) => File.Delete(path);
+        public void DeleteToRecycleBin(string path)
+        {
+            Deleted.Add(path);
+            File.Delete(path);
+        }
 
         public void AllowSetForegroundWindow(int processId) { }
     }
