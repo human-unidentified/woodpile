@@ -42,7 +42,9 @@ public sealed class SingleInstanceWindowTests(HeadlessApp app)
             driver.Window.WindowState = WindowState.Minimized;
             await driver.WaitForAsync(() => driver.Window.WindowState == WindowState.Minimized);
             // The headless platform keeps IsActive set while minimized and when another window activates,
-            // so it cannot show the window inactive first. The IsActive wait below only proves Activate ran.
+            // so it cannot show the window inactive first. The IsActive wait below only proves the window
+            // is active in the headless session. The Activate() call itself is verified by inspection of
+            // the production code, and real Windows foreground activation remains untested here.
 
             var answer = await driver.Window.HandleSingleInstanceMessageAsync("activate", CancellationToken.None);
 
