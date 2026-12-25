@@ -31,8 +31,7 @@ public sealed class DeleteTagDialog : DialogBase
                 remoteBox,
             },
         });
-        var cancelButton = AddCancelButton("Cancel", () => Close(null), isDefault: true);
+        AddCancelButton("Cancel", () => Close(null), isDefault: true);
         AddDangerButton("Delete tag", () => Close(new DeleteTagDialogResult(remoteBox.IsChecked == true)));
-        Opened += (_, _) => cancelButton.Focus();
     }
 }

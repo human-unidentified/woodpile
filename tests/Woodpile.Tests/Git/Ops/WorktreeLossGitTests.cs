@@ -79,8 +79,8 @@ public sealed class WorktreeLossGitTests : IDisposable
 
         var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
         Assert.Equal([new WorktreeSubmodule("libs/child", 1, 1)], shown);
-        await _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, changesConfirmed: false);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, [], changesConfirmed: false));
+        await _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (0, 0));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, [], (0, 0)));
 
         // git does not refuse here, so only the question protects the submodule.
         var gitDir = Path.Combine(_repo.RepoPath, ".git", "worktrees", "linked");
@@ -103,7 +103,7 @@ public sealed class WorktreeLossGitTests : IDisposable
         File.WriteAllText(Path.Combine(_path, file), "new");
 
         Assert.Equal(1, await _reader.CountChangesAsync(_path));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, changesConfirmed: false));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (0, 0)));
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class WorktreeLossGitTests : IDisposable
         Assert.Empty(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
         Assert.False(await _reader.HasSubmoduleFoldersAsync(_path));
         Assert.Null(await _reader.ReadIgnoredExampleAsync(_path));
-        await _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, [], changesConfirmed: false);
+        await _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, [], (0, 0));
     }
 
     [Theory]
@@ -131,7 +131,49 @@ public sealed class WorktreeLossGitTests : IDisposable
         File.WriteAllText(Path.Combine(_submodule, "new.txt"), "new");
 
         Assert.Equal(1, await _reader.CountChangesAsync(_path));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, changesConfirmed: false));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (0, 0)));
+    }
+
+    [Fact]
+    public async Task ChangedSubmoduleThatIsListed_IsNotAChangedFile()
+    {
+        InitializeSubmodule();
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        CommitInSubmodule("Moved");
+        Assert.Equal((1, 0), await _reader.ReadChangesAsync(_path, shown));
+        Assert.Equal((1, 1), await _reader.ReadChangesAsync(_path, []));
+
+        _repo.Run("-C", _path, "add", "libs/child");
+        _repo.Run("-C", _path, "mv", ".gitmodules", "moved file.txt");
+        File.WriteAllText(Path.Combine(_path, "new.txt"), "new");
+
+        Assert.Equal((3, 2), await _reader.ReadChangesAsync(_path, shown));
+    }
+
+    [Fact]
+    public async Task DirtySubmoduleThatTheQuestionListed_DoesNotConfirmANewFile()
+    {
+        InitializeSubmodule();
+        File.WriteAllText(Path.Combine(_submodule, "child.txt"), "edited");
+        var submodules = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        var shown = await _reader.ReadChangesAsync(_path, submodules);
+        Assert.Equal((1, 0), shown);
+        await _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, submodules, shown);
+
+        File.WriteAllText(Path.Combine(_path, "new.txt"), "late");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, submodules, shown));
+    }
+
+    [Fact]
+    public async Task FileInThePlaceOfASubmodule_IsAChangedFile()
+    {
+        InitializeSubmodule();
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        TestDirectory.Delete(_submodule);
+        File.WriteAllText(_submodule, "a file now");
+
+        Assert.Equal((1, 1), await _reader.ReadChangesAsync(_path, shown));
     }
 
     [Fact]
@@ -221,7 +263,7 @@ public sealed class WorktreeLossGitTests : IDisposable
             File.WriteAllText(Path.Combine(_path, "new.txt"), "late");
         }
 
-        var error = await Record.ExceptionAsync(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, changesConfirmed));
+        var error = await Record.ExceptionAsync(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, changesConfirmed ? (1, 1) : (0, 0)));
 
         Assert.Equal(refused, error is InvalidOperationException);
         Assert.True(error is null || error.Message.StartsWith("Nothing was deleted. ", StringComparison.Ordinal), error?.Message);

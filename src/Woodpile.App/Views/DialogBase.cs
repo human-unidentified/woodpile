@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -194,10 +195,9 @@ public abstract class DialogBase : Window
             return;
         }
 
-        _buttonRow.Children
-            .OfType<Button>()
-            .FirstOrDefault(button => button.IsDefault)
-            ?.Focus();
+        var fallback = _buttonRow.Children.OfType<Button>().FirstOrDefault(button => button.IsDefault);
+        // A question starts on "Cancel". Only a focus from the keyboard shows its frame.
+        fallback?.Focus(fallback.IsCancel ? NavigationMethod.Tab : NavigationMethod.Unspecified);
     }
 
     protected void SetInitialFocus(Control control, bool selectAll = false)
@@ -388,11 +388,13 @@ public abstract class DialogBase : Window
     };
 
     /// <summary>The first items of a list, one in each line, and the number of the others.</summary>
-    protected Border ItemsBox(IReadOnlyList<string> items)
+    protected Border ItemsBox(IReadOnlyList<string> items) => ItemsBox(items, CreateItemText);
+
+    protected Border ItemsBox<T>(IReadOnlyList<T> items, Func<T, Control> createItem)
     {
         const int maxItems = 5;
         var lines = new StackPanel { Spacing = UiTokens.Space(2) };
-        lines.Children.AddRange(items.Take(maxItems).Select(CreateItemText));
+        lines.Children.AddRange(items.Take(maxItems).Select(createItem));
         if (items.Count > maxItems)
         {
             lines.Children.Add(CreateItemText($"and {items.Count - maxItems} more"));

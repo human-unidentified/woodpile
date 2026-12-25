@@ -54,16 +54,47 @@ public sealed class WorktreeLossReader
     }
 
     /// <summary>The changed and new files that a delete destroys.</summary>
-    public async Task<int> CountChangesAsync(string worktreePath, CancellationToken cancellationToken = default)
+    public async Task<int> CountChangesAsync(string worktreePath, CancellationToken cancellationToken = default) =>
+        (await ReadChangesAsync(worktreePath, [], cancellationToken).ConfigureAwait(false)).All;
+
+    /// <returns>All changes, and the changes without the changed submodules of <paramref name="submodules"/>.</returns>
+    public async Task<(int All, int Files)> ReadChangesAsync(
+        string worktreePath,
+        IReadOnlyList<WorktreeSubmodule> submodules,
+        CancellationToken cancellationToken = default)
     {
         // The git config can hide changes in a submodule and new files. git deletes new files that it hides without a
         // word. "-c" also reaches the submodules.
         var result = await _runner.RunAsync(
             worktreePath,
-            ["-c", "status.showUntrackedFiles=normal", "status", "--porcelain", "--ignore-submodules=none"],
+            ["-c", "status.showUntrackedFiles=normal", "status", "--porcelain=v2", "-z", "--ignore-submodules=none"],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        return result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
+        var listed = submodules.Select(submodule => submodule.Path).ToHashSet(StringComparer.Ordinal);
+        var all = 0;
+        var files = 0;
+        var entries = result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        for (var index = 0; index < entries.Length; index++)
+        {
+            // "1 XY sub mH mI mW hH hI path", where "sub" starts with "S" for a submodule.
+            var fields = entries[index].Split(' ', 9);
+            all++;
+            // A submodule that is removed, or replaced by a file, is a change of the worktree itself.
+            if (fields is not ["1", var state, ['S', ..], _, _, _, _, _, var path]
+                || state.AsSpan().ContainsAny('D', 'T')
+                || !listed.Contains(path))
+            {
+                files++;
+            }
+
+            // A rename has its old path in the next entry.
+            if (fields[0] == "2")
+            {
+                index++;
+            }
+        }
+
+        return (all, files);
     }
 
     /// <summary>One ignored file, or a folder with "/" at the end when only folders are ignored. Null without any.</summary>
@@ -85,12 +116,12 @@ public sealed class WorktreeLossReader
     }
 
     /// <summary>Throws when the worktree has more to lose than the question showed.</summary>
-    /// <param name="changesConfirmed">True when the user agreed to lose the uncommitted changes.</param>
+    /// <param name="shown">The result of <see cref="ReadChangesAsync"/> that the question showed.</param>
     public async Task ThrowIfChangedAsync(
         string repoPath,
         string worktreePath,
         IReadOnlyList<WorktreeSubmodule> submodules,
-        bool changesConfirmed,
+        (int All, int Files) shown,
         CancellationToken cancellationToken = default)
     {
         if ((await ReadSubmodulesAsync(repoPath, worktreePath, cancellationToken).ConfigureAwait(false)).Except(submodules).Any())
@@ -99,7 +130,15 @@ public sealed class WorktreeLossReader
                 "Nothing was deleted. The submodules of this worktree changed while the question was open. Delete it again to see them.");
         }
 
-        if (!changesConfirmed && Directory.Exists(worktreePath) && await CountChangesAsync(worktreePath, cancellationToken).ConfigureAwait(false) > 0)
+        // A question that showed changed files asked the user to lose the changes.
+        if (shown.Files > 0 || !Directory.Exists(worktreePath))
+        {
+            return;
+        }
+
+        var now = await ReadChangesAsync(worktreePath, submodules, cancellationToken).ConfigureAwait(false);
+        // A changed submodule that the question listed is not news. Without any change before, its edits are.
+        if ((shown.All == 0 ? now.All : now.Files) > 0)
         {
             throw new InvalidOperationException(
                 "Nothing was deleted. Files in this worktree changed while the question was open. Delete it again to see them.");
