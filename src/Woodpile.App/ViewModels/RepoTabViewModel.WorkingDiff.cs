@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
@@ -255,14 +256,14 @@ public partial class RepoTabViewModel
                     return;
                 }
 
-                await LoadPlainTextFileAsync(change.Path, change.Path, DiffLineKind.Added, token);
+                await LoadPlainTextFileAsync(change, change.Path, DiffLineKind.Added, token);
                 return;
             }
 
             if (change.Status == 'U')
             {
                 await LoadPlainTextFileAsync(
-                    change.Path,
+                    change,
                     $"{change.Path} (Conflict — resolve in editor)",
                     DiffLineKind.Context,
                     token);
@@ -392,6 +393,8 @@ public partial class RepoTabViewModel
                 var info = new FileInfo(fullPath);
                 if (info.Length > 1024 * 1024)
                 {
+                    _loadingChanges.MarkSizeOnly(change);
+                    _loadingChanges.SetBlob(change, SizeStamp(info));
                     lines.Add(new DiffLine(DiffLineKind.Context, null, null, "File larger than 1 MB"));
                     return lines;
                 }
@@ -399,12 +402,17 @@ public partial class RepoTabViewModel
                 var bytes = await File.ReadAllBytesAsync(fullPath, token);
                 if (bytes.AsSpan().IndexOf((byte)0) >= 0)
                 {
+                    _loadingChanges.MarkSizeOnly(change);
+                    _loadingChanges.SetBlob(change, ContentHash(bytes));
                     lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
                     return lines;
                 }
 
+                _loadingChanges.SetBlob(change, ContentHash(bytes));
                 var text = System.Text.Encoding.UTF8.GetString(bytes);
-                var textLines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+                var normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal);
+                _loadingChanges.SetNormalizedText(change, normalized);
+                var textLines = normalized.Split('\n');
                 for (var i = 0; i < textLines.Length; i++)
                 {
                     if (i == textLines.Length - 1 && textLines[i].Length == 0)
@@ -527,11 +535,12 @@ public partial class RepoTabViewModel
             change.Path, change.IsStaged, change.OldPath, whitespace, token));
 
     private async Task LoadPlainTextFileAsync(
-        string path,
+        FileChangeItem change,
         string header,
         DiffLineKind lineKind,
         CancellationToken token)
     {
+        var path = change.Path;
         var fullPath = Path.Combine(RepoPath, path);
         if (!File.Exists(fullPath))
         {
@@ -542,6 +551,8 @@ public partial class RepoTabViewModel
         var info = new FileInfo(fullPath);
         if (info.Length > 1024 * 1024)
         {
+            _loadingChanges.MarkSizeOnly(change);
+            _loadingChanges.SetBlob(change, SizeStamp(info));
             ShowChangesDiff($"{path} (file larger than 1 MB)", []);
             return;
         }
@@ -550,12 +561,18 @@ public partial class RepoTabViewModel
         token.ThrowIfCancellationRequested();
         if (bytes.AsSpan().IndexOf((byte)0) >= 0)
         {
+            _loadingChanges.MarkSizeOnly(change);
+            _loadingChanges.SetBlob(change, ContentHash(bytes));
             ShowChangesDiff(path, [new DiffLine(DiffLineKind.Message, null, null, FormatBinarySize(info.Length))]);
             return;
         }
 
+        _loadingChanges.SetBlob(change, ContentHash(bytes));
+
         var text = System.Text.Encoding.UTF8.GetString(bytes);
-        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        var normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal);
+        _loadingChanges.SetNormalizedText(change, normalized);
+        var lines = normalized.Split('\n');
         var diffLines = new List<DiffLine>(lines.Length);
         for (var i = 0; i < lines.Length; i++)
         {
@@ -653,6 +670,13 @@ public partial class RepoTabViewModel
 
     private static string FormatBinarySize(long? size) =>
         size is { } bytes ? $"Binary file, {bytes} bytes" : "Binary file";
+
+    // A new file has no git blob id. Its content hash plays that part, so a reload with the same
+    // shown lines still tells about a change that the lines do not show.
+    private static string ContentHash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+
+    // A file over the pane limit is not read. Its size and time stand for its content.
+    private static string SizeStamp(FileInfo info) => $"{info.Length}:{info.LastWriteTimeUtc.Ticks}";
 
     private async Task<long?> TryReadBlobSizeAsync(string objectName, CancellationToken cancellationToken)
     {

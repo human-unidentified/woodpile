@@ -78,7 +78,12 @@ public sealed record DiscardQuestion(
 
     /// <param name="changed">Files that are different on disk from what the pane showed.</param>
     /// <param name="onlySize">The pane shows no content of the changed files, only a size or a placeholder.</param>
-    public static string ChangedNotice(IReadOnlyList<string> changed, bool hidesWhitespace = false, bool onlySize = false)
+    /// <param name="normalizedText">The pane shows the lines with one kind of line ending, so an ending change is not in them.</param>
+    public static string ChangedNotice(
+        IReadOnlyList<string> changed,
+        bool hidesWhitespace = false,
+        bool onlySize = false,
+        bool normalizedText = false)
     {
         const int maxNames = 3;
         var more = changed.Count > maxNames ? $" and {changed.Count - maxNames} more" : string.Empty;
@@ -88,6 +93,11 @@ public sealed record DiscardQuestion(
         if (onlySize)
         {
             return $"{what} The diff does not show the new content.";
+        }
+
+        if (normalizedText)
+        {
+            return $"{what} The diff now shows the new content, but not the line ending changes.";
         }
 
         return $"{what} The diff now shows the new content{(hidesWhitespace ? ", but not the whitespace changes" : string.Empty)}.";
