@@ -159,7 +159,7 @@ public sealed partial class MainWindow
             var operations = new WorktreeOps(tab.Session.Runner);
             var losses = new WorktreeLossReader(tab.Session.Runner);
             var folderExists = Directory.Exists(item.Path);
-            var changesCount = folderExists ? item.ChangesCount : 0;
+            var changes = (All: folderExists ? item.ChangesCount : 0, Files: folderExists ? item.ChangesCount : 0);
             string? baseBranch = null;
             string? mainPath = null;
             try
@@ -184,11 +184,12 @@ public sealed partial class MainWindow
             var branch = string.IsNullOrWhiteSpace(item.BranchName) ? null : item.BranchName;
             var branchMerged = branch is not null
                 && await operations.IsBranchMergedAsync(tab.RepoPath, branch, baseBranch);
+            var submodules = await losses.ReadSubmodulesAsync(tab.RepoPath, item.Path);
             try
             {
                 if (folderExists)
                 {
-                    changesCount = await losses.CountChangesAsync(item.Path);
+                    changes = await losses.ReadChangesAsync(item.Path, submodules);
                 }
             }
             catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or DirectoryNotFoundException or System.ComponentModel.Win32Exception)
@@ -197,13 +198,12 @@ public sealed partial class MainWindow
             }
 
             var losesHead = await operations.ReadLostHeadAsync(tab.RepoPath, item.Path) is not null;
-            var submodules = await losses.ReadSubmodulesAsync(tab.RepoPath, item.Path);
             var result = await ShowTabDialogAsync<DeleteWorktreeDialogResult?>(
                 tab,
                 new DeleteWorktreeDialog(
                     item.Name,
                     item.Path,
-                    changesCount,
+                    changes.Files,
                     branch,
                     branchMerged,
                     baseBranch,
@@ -235,7 +235,7 @@ public sealed partial class MainWindow
                     commandTab,
                     item,
                     result,
-                    queuedToken => losses.ThrowIfChangedAsync(mainPath, item.Path, submodules, changesConfirmed: changesCount > 0, queuedToken),
+                    queuedToken => losses.ThrowIfChangedAsync(mainPath, item.Path, submodules, changes, queuedToken),
                     kept => backup = kept,
                     output,
                     token),

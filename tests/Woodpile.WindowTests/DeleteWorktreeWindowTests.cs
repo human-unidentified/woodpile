@@ -84,7 +84,11 @@ public sealed class DeleteWorktreeWindowTests(HeadlessApp app)
             Assert.Contains(
                 "These submodules are deleted too, with their git folders and all files in them. Their commits, branches and stashes that are only in this worktree will be lost.",
                 texts);
-            Assert.Contains("libs/child (1 commit on no remote branch)", texts);
+            Assert.Contains("libs/child", texts);
+            Assert.Contains("1 commit on no remote branch", texts);
+            var focused = dialog.FocusManager!.GetFocusedElement() as Button;
+            Assert.Same(ButtonOf(dialog, "Cancel"), focused);
+            Assert.Contains(":focus-visible", focused!.Classes);
             Assert.Contains("Ignored files are deleted too, for example .env.", texts);
             Assert.True(ButtonOf(dialog, "Cancel").IsDefault);
             Assert.False(ButtonOf(dialog, "Delete").IsEnabled);
@@ -97,6 +101,63 @@ public sealed class DeleteWorktreeWindowTests(HeadlessApp app)
             await AnswerAsync(driver, dialog, confirm);
 
             Assert.Equal(!confirm, File.Exists(Path.Combine(path, ".env")));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChangedSubmodule_IsNotAlsoCountedAsAChangedFile(bool withNewFile)
+    {
+        using var child = HistoryRepo.Create(1);
+        using var repo = CreateRepoWithSubmodule(child);
+        var path = AddWorktree(repo, "-b", "linked");
+        repo.Run("-C", path, "submodule", "--quiet", "update", "--init");
+        CommitInSubmodule(repo, path);
+        if (withNewFile)
+        {
+            File.WriteAllText(Path.Combine(path, "new.txt"), "new");
+        }
+
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var dialog = await OpenDialogAsync(driver, tab);
+
+            var texts = VisibleTextsOf(dialog);
+            Assert.Equal(withNewFile, texts.Contains("This worktree has 1 changed file."));
+            Assert.Contains(withNewFile ? "Delete anyway (discard 1 changed file and 1 submodule)" : "Delete anyway (discard 1 submodule)", texts);
+            Assert.False(ButtonOf(dialog, "Delete").IsEnabled);
+            CheckForceBox(dialog);
+
+            await AnswerAsync(driver, dialog, confirm: true);
+
+            Assert.False(Directory.Exists(path));
+        });
+    }
+
+    [Fact]
+    public async Task NewFileDuringAQuestionAboutADirtySubmodule_StopsTheDelete()
+    {
+        using var child = HistoryRepo.Create(1);
+        using var repo = CreateRepoWithSubmodule(child);
+        var path = AddWorktree(repo, "-b", "linked");
+        repo.Run("-C", path, "submodule", "--quiet", "update", "--init");
+        File.WriteAllText(Path.Combine(path, "libs", "child", "precious.txt"), "in the submodule");
+        var file = Path.Combine(path, "precious.txt");
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var dialog = await OpenDialogAsync(driver, tab);
+            Assert.Contains("Delete anyway (discard 1 submodule)", VisibleTextsOf(dialog));
+            CheckForceBox(dialog);
+            File.WriteAllText(file, "late");
+
+            WindowDriver.ClickAtOnce(ButtonOf(dialog, "Delete"));
+
+            await driver.WaitForAsync(() => driver.Tab.Progress.Title.StartsWith("Remove worktree", StringComparison.Ordinal) && !driver.Tab.Progress.IsRunning);
+            Assert.True(File.Exists(file));
+            Assert.Equal("Remove worktree failed", driver.Tab.Progress.Title);
         });
     }
 
@@ -168,7 +229,8 @@ public sealed class DeleteWorktreeWindowTests(HeadlessApp app)
             Assert.Contains(
                 "The git folders of these submodules still exist and are deleted too. Their commits, branches and stashes that are only in this worktree will be lost.",
                 texts);
-            Assert.Contains("libs/child (1 commit on no remote branch)", texts);
+            Assert.Contains("libs/child", texts);
+            Assert.Contains("1 commit on no remote branch", texts);
             Assert.False(ButtonOf(dialog, "Delete").IsEnabled);
             CheckForceBox(dialog);
 

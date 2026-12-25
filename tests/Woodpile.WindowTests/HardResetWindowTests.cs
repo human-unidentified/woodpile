@@ -30,11 +30,12 @@ public sealed class HardResetWindowTests(HeadlessApp app)
             var texts = TextsOf(dialog);
             Assert.Equal(["notes.txt (untracked)", "file.txt"], texts.Where(text => text is "file.txt" || text.StartsWith("notes.txt", StringComparison.Ordinal)));
             Assert.Contains(
-                $"Files that will be lost are listed below. 1 of them is untracked, so git has no copy. Woodpile moves it to the {PlatformShell.TrashName} first. A backup ref is created first.",
+                $"1 of the files below is not in git, so Woodpile moves it to the {PlatformShell.TrashName} before the reset. Your edits in the other file will be lost for ever. A backup ref keeps the current commit.",
                 texts);
             var focused = dialog.FocusManager!.GetFocusedElement() as Button;
             Assert.Equal("Cancel", focused?.Content);
             Assert.True(focused!.IsDefault);
+            Assert.Contains(":focus-visible", focused.Classes);
 
             if (confirm)
             {

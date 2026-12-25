@@ -25,12 +25,12 @@ public sealed class DeleteWorktreeDialog : DialogBase
     {
         SetContext("Path", path, mono: true);
         var dirty = changesCount > 0;
-        var submoduleNames = (submodules ?? []).Select(FormatSubmodule).ToList();
-        var needsForce = dirty || submoduleNames.Count > 0 || hasSubmoduleRemains;
+        submodules ??= [];
+        var needsForce = dirty || submodules.Count > 0 || hasSubmoduleRemains;
         string[] discarded =
         [
             .. dirty ? [FormatChanges(changesCount)] : Array.Empty<string>(),
-            .. submoduleNames.Count > 0 ? [Count(submoduleNames.Count, "submodule")] : Array.Empty<string>(),
+            .. submodules.Count > 0 ? [Count(submodules.Count, "submodule")] : Array.Empty<string>(),
         ];
         var forceBox = Option(
             discarded.Length > 0 ? $"Delete anyway (discard {string.Join(" and ", discarded)})" : "Delete anyway (--force)",
@@ -38,8 +38,8 @@ public sealed class DeleteWorktreeDialog : DialogBase
             false,
             "Removes the worktree folder with its uncommitted changes and its submodules. They are lost (git worktree remove --force).");
         forceBox.IsVisible = needsForce;
-        var submoduleList = ItemsBox(submoduleNames);
-        submoduleList.IsVisible = submoduleNames.Count > 0;
+        var submoduleList = ItemsBox(submodules, CreateSubmoduleItem);
+        submoduleList.IsVisible = submodules.Count > 0;
         var hasBranch = !string.IsNullOrWhiteSpace(branchName);
         var branchBox = Option(
             hasBranch ? $"Delete branch '{branchName}' too" : "Delete branch too",
@@ -71,12 +71,12 @@ public sealed class DeleteWorktreeDialog : DialogBase
                 new TextBlock
                 {
                     Text = !folderExists
-                        ? "The folder of this worktree is already gone." + (submoduleNames.Count == 0 ? " Only its entry in git is deleted." : string.Empty)
+                        ? "The folder of this worktree is already gone." + (submodules.Count == 0 ? " Only its entry in git is deleted." : string.Empty)
                         : dirty
                             ? $"This worktree has {FormatChanges(changesCount)}."
                             : "This worktree has no local changes.",
                     // "git status" does not show the ignored files in a submodule.
-                    IsVisible = !folderExists || dirty || submoduleNames.Count == 0,
+                    IsVisible = !folderExists || dirty || submodules.Count == 0,
                     TextWrapping = TextWrapping.Wrap,
                 },
                 new TextBlock
@@ -98,7 +98,7 @@ public sealed class DeleteWorktreeDialog : DialogBase
                         ? "These submodules are deleted too, with their git folders and all files in them."
                         : "The git folders of these submodules still exist and are deleted too.")
                         + " Their commits, branches and stashes that are only in this worktree will be lost.",
-                    IsVisible = submoduleNames.Count > 0,
+                    IsVisible = submodules.Count > 0,
                     TextWrapping = TextWrapping.Wrap,
                 },
                 submoduleList,
@@ -119,25 +119,39 @@ public sealed class DeleteWorktreeDialog : DialogBase
                 branchNote,
             },
         });
-        var cancelButton = AddCancelButton("Cancel", () => Close(null), isDefault: true);
+        AddCancelButton("Cancel", () => Close(null), isDefault: true);
         var deleteButton = AddDangerButton("Delete", () => Close(new DeleteWorktreeDialogResult(
             forceBox.IsChecked == true,
             branchBox.IsChecked == true)));
         deleteButton.IsEnabled = !needsForce;
         forceBox.IsCheckedChanged += (_, _) => deleteButton.IsEnabled = !needsForce || forceBox.IsChecked == true;
-        Opened += (_, _) => cancelButton.Focus();
     }
 
     private static string FormatChanges(int count) => Count(count, "changed file");
 
-    private static string FormatSubmodule(WorktreeSubmodule submodule)
+    private static Control CreateSubmoduleItem(WorktreeSubmodule submodule)
     {
         string[] lost =
         [
             .. submodule.CommitsOnNoRemoteBranch is > 0 and var commits ? [Count(commits, "commit") + " on no remote branch"] : Array.Empty<string>(),
             .. submodule.Stashes > 0 ? [Count(submodule.Stashes, "stash", "stashes")] : Array.Empty<string>(),
         ];
-        return lost.Length == 0 ? submodule.Path : $"{submodule.Path} ({string.Join(", ", lost)})";
+        // The path wraps and is never cut. The counts have their own line, so they stay visible.
+        var item = new StackPanel
+        {
+            Children = { new TextBlock { Text = submodule.Path, TextWrapping = TextWrapping.Wrap, Classes = { "mono", "text" } } },
+        };
+        if (lost.Length > 0)
+        {
+            item.Children.Add(new TextBlock
+            {
+                Text = string.Join(", ", lost),
+                TextWrapping = TextWrapping.Wrap,
+                Classes = { "caption", "muted" },
+            });
+        }
+
+        return item;
     }
 
     private static string Count(int count, string one, string? many = null) => count == 1 ? $"1 {one}" : $"{count} {many ?? one + "s"}";
