@@ -51,9 +51,24 @@ public sealed class SingleInstance : IDisposable
         {
             stream = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         }
-        catch (UnauthorizedAccessException exception)
+        catch (UnauthorizedAccessException)
         {
-            return new SingleInstanceAcquireResult(SingleInstanceStatus.Unavailable, null, exception);
+            // The lock file itself can be read-only while the folder and settings.json stay writable
+            // (settings save replaces the file through a temp file), so writability is not required:
+            // a lock needs only share denial. Open read-only instead; publishing still writes instance.txt.
+            try
+            {
+                stream = new FileStream(lockPath, FileMode.Open, FileAccess.Read, FileShare.None);
+            }
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException or UnauthorizedAccessException)
+            {
+                // No lock file to deny sharing on, or no read right either: no lock is possible here.
+                return new SingleInstanceAcquireResult(SingleInstanceStatus.Unavailable, null, exception);
+            }
+            catch (IOException)
+            {
+                return new SingleInstanceAcquireResult(SingleInstanceStatus.AlreadyRunning, null, null);
+            }
         }
         catch (IOException)
         {

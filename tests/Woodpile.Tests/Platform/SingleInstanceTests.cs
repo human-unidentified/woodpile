@@ -58,6 +58,57 @@ public sealed class SingleInstanceTests
     }
 
     [Fact]
+    public void ReadOnlyLockFile_StillLocksOutTheSecondAcquirer()
+    {
+        // Root can write a read-only file anyway, so the fallback path cannot be exercised there.
+        if (!OperatingSystem.IsWindows() && string.Equals(Environment.UserName, "root", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var folder = Directory.CreateTempSubdirectory("woodpile-single-").FullName;
+        SingleInstance? first = null;
+        try
+        {
+            var settings = SettingsPath(folder);
+            var lockPath = Path.Combine(folder, "instance.lock");
+            File.WriteAllText(lockPath, string.Empty);
+            if (OperatingSystem.IsWindows())
+            {
+                File.SetAttributes(lockPath, FileAttributes.ReadOnly);
+            }
+            else
+            {
+                File.SetUnixFileMode(lockPath, UnixFileMode.UserRead);
+            }
+
+            // A lock needs only share denial, not writability: the settings folder stays writable,
+            // so this holder must still publish and exclude others.
+            var acquired = SingleInstance.TryAcquire(settings);
+            first = acquired.Instance;
+            Assert.Equal(SingleInstanceStatus.Acquired, acquired.Status);
+            Assert.NotNull(first);
+            first.Publish((_, _) => Task.FromResult<string?>("ok"));
+            Assert.True(File.Exists(Path.Combine(folder, "instance.txt")));
+
+            var second = SingleInstance.TryAcquire(settings);
+            Assert.Equal(SingleInstanceStatus.AlreadyRunning, second.Status);
+            Assert.Null(second.Instance);
+        }
+        finally
+        {
+            first?.Dispose();
+            var lockPath = Path.Combine(folder, "instance.lock");
+            if (File.Exists(lockPath) && OperatingSystem.IsWindows())
+            {
+                File.SetAttributes(lockPath, FileAttributes.Normal);
+            }
+
+            TestDirectory.Delete(folder);
+        }
+    }
+
+    [Fact]
     public void TwoSettingsFolders_DoNotBlockEachOther()
     {
         var firstFolder = Directory.CreateTempSubdirectory("woodpile-single-").FullName;
@@ -168,7 +219,9 @@ public sealed class SingleInstanceTests
             watch.Stop();
 
             Assert.Equal(SingleInstanceWaitStatus.NoAnswer, result.Status);
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"Took {watch.Elapsed}.");
+            Assert.True(
+                watch.Elapsed >= TimeSpan.FromMilliseconds(500) && watch.Elapsed < TimeSpan.FromSeconds(3),
+                $"Took {watch.Elapsed}.");
         }
         finally
         {

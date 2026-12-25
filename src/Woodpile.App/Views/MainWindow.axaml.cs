@@ -495,6 +495,8 @@ public sealed partial class MainWindow : Window
             return null;
         }
 
+        // A native picker is modal but no owned dialog: a queued single-instance folder waits for it.
+        using var modal = BeginSingleInstanceModal();
         var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Select git executable",
@@ -591,6 +593,8 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        // A native picker is modal but no owned dialog: a queued single-instance folder waits for it.
+        using var modal = BeginSingleInstanceModal();
         var folders = await storageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = "Open repository",

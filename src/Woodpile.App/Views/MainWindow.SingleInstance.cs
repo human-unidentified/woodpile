@@ -12,8 +12,9 @@ public sealed partial class MainWindow
 
     private WindowState _stateBeforeMinimized = WindowState.Normal;
     private bool _singleInstanceClosingOrClosed;
-    private string? _pendingSingleInstanceFolder;
+    private readonly Queue<string> _pendingSingleInstanceFolders = new();
     private bool _singleInstanceWatcherRunning;
+    private int _singleInstanceModalCount;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -75,9 +76,10 @@ public sealed partial class MainWindow
         BringToFront();
         if (folderPath is not null)
         {
-            if (TopModalDialog() is not null)
+            if (IsSingleInstanceModalOpen() || _singleInstanceWatcherRunning || _pendingSingleInstanceFolders.Count > 0)
             {
-                _pendingSingleInstanceFolder = folderPath;
+                // Every accepted folder waits its turn: a second process already exited 0 on "ok".
+                _pendingSingleInstanceFolders.Enqueue(folderPath);
                 StartPendingFolderWatcher();
             }
             else
@@ -99,6 +101,20 @@ public sealed partial class MainWindow
         Activate();
         TopModalDialog()?.Activate();
     }
+
+    /// <summary>
+    /// Marks a native modal operation that is no owned window, such as a storage-provider picker.
+    /// A queued folder opens only after the scope is disposed.
+    /// </summary>
+    internal IDisposable BeginSingleInstanceModal()
+    {
+        _singleInstanceModalCount++;
+        return new SingleInstanceModalScope(this);
+    }
+
+    private void EndSingleInstanceModal() => _singleInstanceModalCount--;
+
+    private bool IsSingleInstanceModalOpen() => _singleInstanceModalCount > 0 || TopModalDialog() is not null;
 
     private DialogBase? TopModalDialog()
     {
@@ -128,9 +144,9 @@ public sealed partial class MainWindow
     {
         try
         {
-            while (!_singleInstanceClosingOrClosed && _pendingSingleInstanceFolder is { } folderPath)
+            while (!_singleInstanceClosingOrClosed && _pendingSingleInstanceFolders.Count > 0)
             {
-                while (!_singleInstanceClosingOrClosed && TopModalDialog() is not null)
+                while (!_singleInstanceClosingOrClosed && IsSingleInstanceModalOpen())
                 {
                     await Task.Delay(PendingFolderDelay);
                 }
@@ -140,7 +156,7 @@ public sealed partial class MainWindow
                     return;
                 }
 
-                _pendingSingleInstanceFolder = null;
+                var folderPath = _pendingSingleInstanceFolders.Dequeue();
                 if (DataContext is MainWindowViewModel viewModel)
                 {
                     await viewModel.OpenRepositoryAsync(folderPath);
@@ -150,6 +166,22 @@ public sealed partial class MainWindow
         finally
         {
             _singleInstanceWatcherRunning = false;
+        }
+    }
+
+    private sealed class SingleInstanceModalScope(MainWindow window) : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            window.EndSingleInstanceModal();
         }
     }
 }
