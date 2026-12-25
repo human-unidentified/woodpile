@@ -225,7 +225,7 @@ public sealed partial class MainWindow
                 tab,
                 "Resolve conflict",
                 (_, token) => action == "resolved"
-                    ? tab.MarkConflictResolvedAsync(item.Path, allowConflictMarkers, token)
+                    ? tab.MarkConflictResolvedAsync(item.Path, shown, allowConflictMarkers, token)
                     : tab.TakeConflictSideAsync(item.Path, action == "ours", shown, token));
         }
     }
