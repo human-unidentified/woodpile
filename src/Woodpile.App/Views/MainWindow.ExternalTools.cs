@@ -63,6 +63,7 @@ public sealed partial class MainWindow
             return;
         }
 
+        var shown = tab.ShownOperation;
         MergeToolResult result;
         try
         {
@@ -87,7 +88,7 @@ public sealed partial class MainWindow
             await RunProgressCommandAsync(
                 tab,
                 "Resolve conflict",
-                (_, token) => tab.MarkConflictResolvedAsync(item.Path, cancellationToken: token));
+                (_, token) => tab.MarkConflictResolvedAsync(item.Path, shown, cancellationToken: token));
             return;
         }
 

@@ -208,8 +208,9 @@ public partial class RepoTabViewModel
                 : new MergeOps(Session.Runner).TakeTheirsAsync(RepoPath, path, token),
             cancellationToken);
 
-    public Task<string?> MarkConflictResolvedAsync(string path, bool allowConflictMarkers = false, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(
+    public Task<string?> MarkConflictResolvedAsync(string path, OperationIdentity shown, bool allowConflictMarkers = false, CancellationToken cancellationToken = default) =>
+        RunOnOperationAsync(
+            shown,
             token => new MergeOps(Session.Runner).MarkResolvedAsync(RepoPath, path, allowConflictMarkers, token),
             cancellationToken);
 
