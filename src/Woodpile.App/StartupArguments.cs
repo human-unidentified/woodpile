@@ -27,6 +27,20 @@ internal static class StartupArguments
             }
         }
 
+        if (OperatingSystem.IsWindows())
+        {
+            // "C:\" arrives as C:". A bare drive designator is drive-relative, not the drive root.
+            if (path.Length == 2 && path[1] == ':' && char.IsLetter(path[0]))
+            {
+                path += '\\';
+            }
+
+            if (!IsValidWindowsPathText(path))
+            {
+                return null;
+            }
+        }
+
         try
         {
             return Path.GetFullPath(path, currentDirectory);
@@ -35,5 +49,25 @@ internal static class StartupArguments
         {
             return null;
         }
+    }
+
+    // GetFullPath accepts some text that Windows cannot use in a path, so check the text itself.
+    private static bool IsValidWindowsPathText(string path)
+    {
+        for (var i = 0; i < path.Length; i++)
+        {
+            var c = path[i];
+            if (c < ' ' || c is '<' or '>' or '"' or '|' or '?' or '*')
+            {
+                return false;
+            }
+
+            if (c == ':' && !(i == 1 && char.IsLetter(path[0])))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

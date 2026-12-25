@@ -17,7 +17,12 @@ internal static class AskPassHelper
     /// git inherits the environment and can open the app with it.
     /// </summary>
     public static bool IsRequested(string[] args, string? mode) =>
-        args.Length == 1 && !string.IsNullOrEmpty(mode) && !Path.Exists(args[0]);
+        args.Length == 1 && !string.IsNullOrEmpty(mode) && !Path.Exists(WithoutTrailingQuote(args[0]));
+
+    // On Windows, "D:\my repo\" arrives as D:\my repo". The quote must not turn an existing
+    // folder into a question before StartupArguments can repair it in the desktop start.
+    private static string WithoutTrailingQuote(string path) =>
+        OperatingSystem.IsWindows() && path.EndsWith('"') ? path[..^1] : path;
 
     public static async Task<int> RunAsync(string prompt)
     {
