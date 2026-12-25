@@ -42,6 +42,35 @@ public sealed class DiscardShownFileGitTests : IDisposable
         Assert.Null(await tab.ReadDiscardNoticeAsync(tab.SelectedChanges));
     }
 
+    [Fact]
+    public async Task TrackedBinaryEditedAfterThePaneShowedIt_GivesTheSizeNotice_AndF5ClearsIt()
+    {
+        WriteBinary("a.bin", 1);
+        _repo.Commit("Add a binary file");
+        WriteBinary("a.bin", 2);
+        using var tab = await TestTab.OpenAsync(_repo, _ui);
+        tab.SetRefreshMode(RefreshMode.Paused);
+        await tab.RefreshStatusAsync();
+        var row = tab.UnstagedRows!.OfType<ChangeFileRow>().Single(row => row.File.Path == "a.bin");
+        tab.SelectChangeRows(isStaged: false, [row], row);
+        await _ui.WaitForObservedAsync();
+        Assert.Null(await tab.ReadDiscardNoticeAsync(tab.SelectedChanges));
+
+        // Same size: the pane line stays the same, only the content changes.
+        WriteBinary("a.bin", 3);
+        var notice = await tab.ReadDiscardNoticeAsync(tab.SelectedChanges);
+        await _ui.WaitForObservedAsync();
+
+        Assert.Equal("a.bin changed after you looked at it. The diff does not show the new content.", notice);
+
+        await tab.RefreshByUserAsync();
+        await _ui.WaitForObservedAsync();
+        Assert.Null(await tab.ReadDiscardNoticeAsync(tab.SelectedChanges));
+
+        void WriteBinary(string path, byte value) =>
+            File.WriteAllBytes(Path.Combine(_repo.RepoPath, path), [0, value, value, value, value, value]);
+    }
+
     // The filler keeps the hidden change outside the shown hunk.
     [Theory]
     [InlineData("ONE\n", 1)]

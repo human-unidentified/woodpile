@@ -171,7 +171,10 @@ public partial class RepoTabViewModel
         }
 
         RefreshShownChanges();
-        return DiscardQuestion.ChangedNotice(changed, _diffWhitespace != DiffWhitespace.Exact);
+        return DiscardQuestion.ChangedNotice(
+            changed.Select(item => item.Path).ToList(),
+            _diffWhitespace != DiffWhitespace.Exact,
+            changed.All(item => item.OnlySize));
     }
 
     /// <summary>The user asks for it, so the shown files are read again even when they look the same.</summary>

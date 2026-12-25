@@ -69,6 +69,16 @@ internal sealed class ShownChanges
         }
     }
 
+    /// <summary>The pane shows only the size of a tracked binary file, not its content. A reload shows the current size.</summary>
+    public void MarkBinary(FileChangeItem change)
+    {
+        if (_entries.TryGetValue(change, out var entry))
+        {
+            entry.ShowsOnlySize = true;
+            entry.AcceptOnReload = true;
+        }
+    }
+
     /// <summary>The pane shows the same lines for the change as before this read.</summary>
     public void KeepShown(FileChangeItem change)
     {
@@ -127,15 +137,15 @@ internal sealed class ShownChanges
     }
 
     /// <summary>The files that are different on disk from what the pane showed, also when the diff hides the change.</summary>
-    public Task<List<string>> FindChangedFilesAsync(IEnumerable<FileChangeItem> changes)
+    public Task<List<(string Path, bool OnlySize)>> FindChangedFilesAsync(IEnumerable<FileChangeItem> changes)
     {
         var shown = changes
             .Where(change => !change.IsStaged && _entries.ContainsKey(change))
-            .Select(change => (Change: change, File: _entries[change].ShownFile))
+            .Select(change => (Change: change, File: _entries[change].ShownFile, OnlySize: _entries[change].ShowsOnlySize))
             .ToList();
         return Task.Run(() => shown
             .Where(item => ReadStamp(item.Change, _versions).File != item.File)
-            .Select(item => item.Change.Path)
+            .Select(item => (item.Change.Path, item.OnlySize))
             .ToList());
     }
 
@@ -175,8 +185,20 @@ internal sealed class ShownChanges
 
         public string? BlobId { get; set; }
 
+        public bool ShowsOnlySize { get; set; }
+
+        public bool AcceptOnReload { get; set; }
+
         public void KeepShown(Entry older)
         {
+            ShowsOnlySize |= older.ShowsOnlySize;
+            AcceptOnReload |= older.AcceptOnReload;
+            // A binary file has no shown lines to keep: the reloaded size is the current state.
+            if (AcceptOnReload)
+            {
+                return;
+            }
+
             if (BlobId != older.BlobId)
             {
                 (ShownFile, BlobId) = (older.ShownFile, older.BlobId);
