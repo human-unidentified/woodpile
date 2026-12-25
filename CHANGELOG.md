@@ -7,6 +7,7 @@
 
 ### Changed
 - One settings folder now has one Woodpile window. A second start brings the open window to the front, opens the folder from the command line there, and ends, so two copies cannot overwrite the same `settings.json`. A portable copy still runs beside the installed copy, because it has its own settings folder.
+- When a git command fails on Windows because a path is too long (`Filename too long`), the error now adds one hint after the text of git: Windows limits a path to 260 characters, and `git config core.longpaths true` allows longer paths in that repository. Woodpile does not change the git config.
 
 ### Fixed
 - The loading text of a tab (for example `Loading the file list...`) no longer stays in the status bar after a switch to another tab or after closing the tab. A command result that the loading text covered comes back, and a newer message stays.
