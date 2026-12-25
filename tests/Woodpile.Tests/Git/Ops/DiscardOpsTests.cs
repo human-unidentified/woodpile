@@ -66,5 +66,7 @@ public sealed class DiscardOpsTests
         public void OpenTerminal(string path, string? command = null) { }
 
         public void DeleteToRecycleBin(string path) => File.Delete(path);
+
+        public void AllowSetForegroundWindow(int processId) { }
     }
 }

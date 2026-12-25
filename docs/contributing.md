@@ -23,6 +23,8 @@ dotnet build Woodpile.sln
 dotnet test tests/Woodpile.Tests --filter "Category!=Integration"
 ```
 
+One settings folder has one window: a start (`dotnet run --project src/Woodpile.App`, or the exe in the build folder) without `portable.flag` brings the already running copy for the same settings folder to the front and opens a folder argument there, instead of a second window. To run a separate copy beside it, start a portable copy (an empty `portable.flag` next to the exe).
+
 After a change of a view, also run the window tests. They open the real main window with no screen and take about 10 s:
 
 ```powershell

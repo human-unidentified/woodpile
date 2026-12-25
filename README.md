@@ -23,6 +23,8 @@ To keep settings next to the program (portable mode), create an empty file `port
 
 Run `Woodpile.exe <folder>` to open a repository in a tab. Run `Woodpile.exe .` to open the repository of the current folder. The tabs of the last session open first. Then the named repository opens and becomes the active tab. A path inside a repository opens its top folder. If a tab has the repository already, that tab becomes active. A folder that is not a repository, a missing folder or a file shows the same status text as **Open repository**.
 
+One settings folder has one Woodpile window. Start Woodpile again and the open window comes to the front; a folder on the command line opens there as a tab, and the new process ends. Two windows never write the same `settings.json`, so open tabs and options cannot overwrite each other. A portable copy has its own settings folder (its `data` folder), so it runs beside the installed copy. Helper starts are not affected: `status` and the editor starts for a history edit work while the window is open.
+
 ## What it does
 
 | Area | Features |

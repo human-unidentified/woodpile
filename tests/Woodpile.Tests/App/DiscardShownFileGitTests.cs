@@ -149,5 +149,7 @@ public sealed class DiscardShownFileGitTests : IDisposable
         public void OpenTerminal(string path, string? command = null) { }
 
         public void DeleteToRecycleBin(string path) => Deleted.Add(Path.GetFileName(path));
+
+        public void AllowSetForegroundWindow(int processId) { }
     }
 }
