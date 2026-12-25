@@ -126,6 +126,10 @@ public sealed class SidebarFilterPlaceWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => tab.Branches.Count == FilteredRows, () => $"{tab.Branches.Count} rows on the inactive tab");
 
             await SwitchToAsync(driver, tab);
+            // The revisit shows the filtered rows at the top, not the saved unfiltered place.
+            await driver.WaitForAsync(
+                () => scrolled.Scroll.Offset.Y == 0 && FirstVisibleRow(driver)?.Key == "heads/big",
+                () => $"first visible {FirstVisibleRow(driver)}, offset {scrolled.Scroll.Offset.Y}");
             SetFilter(driver, "big/0021");
             await WaitForFilterAsync(driver, scrolled, 11);
 
@@ -178,6 +182,129 @@ public sealed class SidebarFilterPlaceWindowTests(HeadlessApp app)
             var after = FirstVisibleRow(driver);
             Assert.NotNull(after);
             Assert.True(Math.Abs(after.Value.Y - fresh.Y) <= 1, $"Y is {after.Value.Y}, was {fresh.Y}.");
+        });
+    }
+
+    [Fact]
+    public async Task ClearAppliedWhileTabIsInactive_OnReturn_RestoresTheOriginalPlace()
+    {
+        using var repo = TreeListRepo.CreateBig(TreeKind.Branches, Rows);
+        using var otherRepo = TreeListRepo.CreateBig(TreeKind.Branches, 10);
+        await app.RunAsync(async driver =>
+        {
+            var scrolled = await OpenScrolledAsync(driver, repo);
+            var tab = driver.Tab;
+            var otherTab = await OpenSecondTabAsync(driver, otherRepo);
+            await SwitchToAsync(driver, tab);
+            await driver.WaitForAsync(
+                () => FirstVisibleRow(driver)?.Key == scrolled.Key,
+                () => $"first visible {FirstVisibleRow(driver)}, offset {scrolled.Scroll.Offset.Y}");
+
+            SetFilter(driver, "big/002");
+            await WaitForFilterAsync(driver, scrolled, FilteredRows);
+
+            // The switch comes before the timer, so the clear applies on the inactive tab.
+            SetFilter(driver, string.Empty);
+            driver.ViewModel.ActiveTab = otherTab;
+            await driver.WaitForAsync(() => tab.Branches.Count == FullRows, () => $"{tab.Branches.Count} rows on the inactive tab");
+
+            await SwitchToAsync(driver, tab);
+            await driver.WaitForAsync(
+                () => scrolled.Tree.Count == FullRows && FirstVisibleRow(driver)?.Key == scrolled.Key,
+                () => $"rows {scrolled.Tree.Count}, first visible {FirstVisibleRow(driver)}, offset {scrolled.Scroll.Offset.Y}");
+
+            var after = FirstVisibleRow(driver);
+            Assert.NotNull(after);
+            Assert.True(Math.Abs(after.Value.Y - scrolled.Y) <= 1, $"Y is {after.Value.Y}, was {scrolled.Y}.");
+        });
+    }
+
+    [Fact]
+    public async Task ClearAppliedWhileTabIsInactive_AfterSelectingDuringTheFilter_OnReturn_ShowsTheSelectedRow()
+    {
+        using var repo = TreeListRepo.CreateBig(TreeKind.Branches, Rows);
+        using var otherRepo = TreeListRepo.CreateBig(TreeKind.Branches, 10);
+        await app.RunAsync(async driver =>
+        {
+            var scrolled = await OpenScrolledAsync(driver, repo);
+            var tab = driver.Tab;
+            var otherTab = await OpenSecondTabAsync(driver, otherRepo);
+            await SwitchToAsync(driver, tab);
+            await driver.WaitForAsync(
+                () => FirstVisibleRow(driver)?.Key == scrolled.Key,
+                () => $"first visible {FirstVisibleRow(driver)}, offset {scrolled.Scroll.Offset.Y}");
+
+            SetFilter(driver, "big/002");
+            await WaitForFilterAsync(driver, scrolled, FilteredRows);
+            scrolled.Tree.Click("00210");
+            await driver.WaitForAsync(() => scrolled.Tree.Selected == "00210", () => scrolled.Tree.State);
+            driver.Find<TextBox>("SidebarFilterBox").Focus(NavigationMethod.Directional);
+
+            // The switch comes before the timer, so the clear applies on the inactive tab.
+            SetFilter(driver, string.Empty);
+            driver.ViewModel.ActiveTab = otherTab;
+            await driver.WaitForAsync(() => tab.Branches.Count == FullRows, () => $"{tab.Branches.Count} rows on the inactive tab");
+
+            await SwitchToAsync(driver, tab);
+            await driver.WaitForAsync(
+                () => scrolled.Tree.Count == FullRows && scrolled.Scroll.Offset.Y > 0 && scrolled.Tree.Selected == "00210" && IsRowVisible(driver, "big/00210"),
+                () => $"rows {scrolled.Tree.Count}, selected {scrolled.Tree.Selected}, first visible {FirstVisibleRow(driver)}, offset {scrolled.Scroll.Offset.Y}");
+        });
+    }
+
+    [Fact]
+    public async Task FilterChangeThatDropsTheSelectedRow_Clear_RestoresTheOriginalPlace()
+    {
+        using var repo = TreeListRepo.CreateBig(TreeKind.Branches, Rows);
+        await app.RunAsync(async driver =>
+        {
+            var scrolled = await OpenScrolledAsync(driver, repo);
+            SetFilter(driver, "big/002");
+            await WaitForFilterAsync(driver, scrolled, FilteredRows);
+
+            scrolled.Tree.Click("00210");
+            await driver.WaitForAsync(() => scrolled.Tree.Selected == "00210", () => scrolled.Tree.State);
+            driver.Find<TextBox>("SidebarFilterBox").Focus(NavigationMethod.Directional);
+
+            // 00210 no longer matches, so the rebuild clears the selection.
+            SetFilter(driver, "big/003");
+            await WaitForFilterAsync(driver, scrolled, FilteredRows);
+            await driver.WaitForAsync(() => scrolled.Tree.Selected == string.Empty, () => scrolled.Tree.State);
+
+            SetFilter(driver, string.Empty);
+            await driver.WaitForAsync(
+                () => scrolled.Tree.Count == FullRows && scrolled.Tree.Selected == string.Empty && FirstVisibleRow(driver)?.Key == scrolled.Key,
+                () => $"rows {scrolled.Tree.Count}, selected {scrolled.Tree.Selected}, first visible {FirstVisibleRow(driver)}, offset {scrolled.Scroll.Offset.Y}");
+
+            var after = FirstVisibleRow(driver);
+            Assert.NotNull(after);
+            Assert.True(Math.Abs(after.Value.Y - scrolled.Y) <= 1, $"Y is {after.Value.Y}, was {scrolled.Y}.");
+        });
+    }
+
+    [Fact]
+    public async Task ClearFilter_AfterSelectingDuringTheFilterAndTypingMoreThatStillMatches_ShowsTheSelectedRow()
+    {
+        using var repo = TreeListRepo.CreateBig(TreeKind.Branches, Rows);
+        await app.RunAsync(async driver =>
+        {
+            var scrolled = await OpenScrolledAsync(driver, repo);
+            SetFilter(driver, "big/002");
+            await WaitForFilterAsync(driver, scrolled, FilteredRows);
+
+            scrolled.Tree.Click("00210");
+            await driver.WaitForAsync(() => scrolled.Tree.Selected == "00210", () => scrolled.Tree.State);
+
+            // 00210 still matches: the row stays selected over the rebuild.
+            SetFilter(driver, "big/0021");
+            await WaitForFilterAsync(driver, scrolled, 11);
+            await driver.WaitForAsync(() => scrolled.Tree.Selected == "00210", () => scrolled.Tree.State);
+            driver.Find<TextBox>("SidebarFilterBox").Focus(NavigationMethod.Directional);
+
+            SetFilter(driver, string.Empty);
+            await driver.WaitForAsync(
+                () => scrolled.Tree.Count == FullRows && scrolled.Scroll.Offset.Y > 0 && scrolled.Tree.Selected == "00210" && IsRowVisible(driver, "big/00210"),
+                () => $"rows {scrolled.Tree.Count}, selected {scrolled.Tree.Selected}, first visible {FirstVisibleRow(driver)}, offset {scrolled.Scroll.Offset.Y}");
         });
     }
 

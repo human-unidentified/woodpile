@@ -67,6 +67,7 @@ public sealed partial class MainWindow : Window
     private RepoTabViewModel? _placedTab;
     private readonly ConditionalWeakTable<RepoTabViewModel, TabPlace> _tabPlaces = [];
     private readonly ConditionalWeakTable<RepoTabViewModel, SidebarFilterPlace> _sidebarFilterPlaces = [];
+    private readonly ConditionalWeakTable<RepoTabViewModel, SidebarFilterPendingPlace> _sidebarFilterPending = [];
     private readonly ConditionalWeakTable<RepoTabViewModel, object> _sidebarFilterTabs = [];
     private bool _syncingSidebarSelection;
     private bool _restoringSidebarSelection;
@@ -340,6 +341,7 @@ public sealed partial class MainWindow : Window
         }
 
         _placedTab = tab;
+        ApplyPendingSidebarFilterPlace(tab);
     }
 
     private void OnActiveTabStatusApplied()

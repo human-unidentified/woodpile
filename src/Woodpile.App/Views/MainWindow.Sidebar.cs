@@ -411,14 +411,23 @@ public sealed partial class MainWindow
 
     private void OnSidebarListSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_syncingSidebarSelection || sender is not ListBox { SelectedItem: not null } list)
+        if (_syncingSidebarSelection || sender is not ListBox list)
         {
             return;
         }
 
+        // A null selection here means the row was dropped, e.g. by a rebuild: RecordSelectedDuringFilter forgets it,
+        // except while clearing (see there). Nulls from the restore in OnActiveTabSidebarRowsChanged are under _restoringSidebarSelection,
+        // nulls from clearing the other lists are under _syncingSidebarSelection above,
+        // and a tab switch already gave the list the other tab's rows (see RecordSelectedDuringFilter).
         if (!_restoringSidebarSelection)
         {
             RecordSelectedDuringFilter(list, (list.SelectedItem as ITreeRow)?.Key);
+        }
+
+        if (list.SelectedItem is null)
+        {
+            return;
         }
 
         _syncingSidebarSelection = true;
@@ -566,6 +575,7 @@ public sealed partial class MainWindow
             tab.SidebarFilterApplied -= applied;
             _sidebarFilterTabs.Remove(tab);
             _sidebarFilterPlaces.Remove(tab);
+            _sidebarFilterPending.Remove(tab);
         };
         _sidebarFilterTabs.AddOrUpdate(tab, new object());
     }
@@ -573,8 +583,20 @@ public sealed partial class MainWindow
     // The rows still show the old filter here, so the place in them can still be read.
     private void OnTabSidebarFilterChanging(RepoTabViewModel tab, string newFilter)
     {
-        if (newFilter.Length == 0 || _sidebarFilterPlaces.TryGetValue(tab, out _))
+        if (newFilter.Length == 0)
         {
+            // The rebuild after this can drop the selection only because the unfiltered tree hides the row.
+            if (_sidebarFilterPlaces.TryGetValue(tab, out var clearing))
+            {
+                clearing.Clearing = true;
+            }
+
+            return;
+        }
+
+        if (_sidebarFilterPlaces.TryGetValue(tab, out var existing))
+        {
+            existing.Clearing = false;
             return;
         }
 
@@ -603,6 +625,7 @@ public sealed partial class MainWindow
         {
             if (ReferenceEquals(_historySelectionTab, tab))
             {
+                _sidebarFilterPending.Remove(tab);
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (ReferenceEquals(_historySelectionTab, tab))
@@ -610,6 +633,11 @@ public sealed partial class MainWindow
                         SidebarScrollViewer.Offset = new Vector(0, 0);
                     }
                 });
+            }
+            else
+            {
+                // No scroll effect while inactive; the revisit shows the filtered rows at the top.
+                _sidebarFilterPending.AddOrUpdate(tab, new SidebarFilterPendingPlace(null));
             }
 
             return;
@@ -619,9 +647,16 @@ public sealed partial class MainWindow
         _sidebarFilterPlaces.Remove(tab);
         if (!ReferenceEquals(_historySelectionTab, tab))
         {
+            // Keep the outcome for the return to this tab instead of dropping it.
+            if (place is not null)
+            {
+                _sidebarFilterPending.AddOrUpdate(tab, new SidebarFilterPendingPlace(place));
+            }
+
             return;
         }
 
+        _sidebarFilterPending.Remove(tab);
         Dispatcher.UIThread.Post(() =>
         {
             if (!ReferenceEquals(_historySelectionTab, tab))
@@ -646,13 +681,56 @@ public sealed partial class MainWindow
         });
     }
 
+    // A null key forgets the recorded row: a rebuild that still filters dropped it because it no longer matches.
+    // While Clearing, the same drop only hides the row in the unfiltered tree (a collapsed folder) and the
+    // reveal on clear expands it, so the recorded row stays. The source check keeps a tab switch
+    // (the list already shows the other tab's rows) from forgetting this tab's recorded row.
     private void RecordSelectedDuringFilter(ListBox list, string? key)
     {
-        if (key is not null
-            && _historySelectionTab is { } tab
-            && _sidebarFilterPlaces.TryGetValue(tab, out var place))
+        if (_historySelectionTab is { } tab
+            && _sidebarFilterPlaces.TryGetValue(tab, out var place)
+            && ReferenceEquals(list.ItemsSource, SidebarSourceOf(tab, list)))
         {
-            place.SelectedDuringFilter = (list, key);
+            place.SelectedDuringFilter = key is null
+                ? place.Clearing ? place.SelectedDuringFilter : null
+                : (list, key);
+        }
+    }
+
+    private object? SidebarSourceOf(RepoTabViewModel tab, ListBox list) =>
+        ReferenceEquals(list, LocalBranchesList) ? tab.Branches
+        : ReferenceEquals(list, RemoteBranchesList) ? tab.RemoteBranches
+        : ReferenceEquals(list, TagsList) ? tab.Tags
+        : null;
+
+    // An outcome that finished while the tab was inactive: a place is null for a scroll to the top.
+    private void ApplyPendingSidebarFilterPlace(RepoTabViewModel tab)
+    {
+        if (!_sidebarFilterPending.TryGetValue(tab, out var pending))
+        {
+            return;
+        }
+
+        _sidebarFilterPending.Remove(tab);
+        if (pending.Place is { } place)
+        {
+            // A filter typed before this posted activation ran owns the place now.
+            if (tab.SidebarFilter.Trim().Length > 0)
+            {
+                return;
+            }
+
+            if (place.SelectedDuringFilter is { } selected
+                && RevealSidebarRow(tab, selected.List, selected.Key))
+            {
+                return;
+            }
+
+            RestoreSidebarPlace(place.Offset, place.FirstVisible);
+        }
+        else
+        {
+            SidebarScrollViewer.Offset = new Vector(0, 0);
         }
     }
 
@@ -698,6 +776,13 @@ public sealed partial class MainWindow
         }
     }
 
+    // The outcome of a filter change that finished on an inactive tab, applied on the next activation.
+    // A null place means the filtered rows at the top, as a first filter application does when active.
+    private sealed class SidebarFilterPendingPlace(SidebarFilterPlace? place)
+    {
+        public SidebarFilterPlace? Place { get; } = place;
+    }
+
     // The place before a filter, for one tab. SelectedDuringFilter is set on a selection in the filter.
     private sealed class SidebarFilterPlace(
         Vector offset,
@@ -708,6 +793,9 @@ public sealed partial class MainWindow
         public (ListBox List, string Key, double Y)? FirstVisible { get; } = firstVisible;
 
         public (ListBox List, string Key)? SelectedDuringFilter { get; set; }
+
+        // Set while the clear rebuild runs: dropping the selection then must not forget the recorded row.
+        public bool Clearing { get; set; }
     }
 
     private ListBox[] SidebarRefLists => [LocalBranchesList, RemoteBranchesList, TagsList];
