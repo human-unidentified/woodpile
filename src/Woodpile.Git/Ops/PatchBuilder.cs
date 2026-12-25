@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Woodpile.Git.Model;
+using Woodpile.Git.Parsing;
 
 namespace Woodpile.Git.Ops;
 
@@ -64,7 +65,7 @@ public static class PatchBuilder
         var emitNewFile = file.IsNewFile && !useRegularHeader;
         var emitDeletedFile = file.IsDeletedFile && !useRegularHeader;
         var patch = new StringBuilder();
-        patch.Append("diff --git a/").Append(oldPath).Append(" b/").Append(newPath).Append('\n');
+        patch.Append("diff --git ").Append(GitQuotedPath.Quote("a/" + oldPath)).Append(' ').Append(GitQuotedPath.Quote("b/" + newPath)).Append('\n');
         if (emitNewFile)
         {
             patch.Append("new file mode ").Append(file.NewMode ?? "100644").Append('\n');
@@ -75,8 +76,8 @@ public static class PatchBuilder
             patch.Append("deleted file mode ").Append(file.OldMode ?? "100644").Append('\n');
         }
 
-        patch.Append(emitNewFile ? "--- /dev/null" : "--- a/" + oldPath).Append('\n');
-        patch.Append(emitDeletedFile ? "+++ /dev/null" : "+++ b/" + newPath).Append('\n');
+        patch.Append(emitNewFile ? "--- /dev/null" : "--- " + GitQuotedPath.Quote("a/" + oldPath)).Append('\n');
+        patch.Append(emitDeletedFile ? "+++ /dev/null" : "+++ " + GitQuotedPath.Quote("b/" + newPath)).Append('\n');
 
         // git apply uses the start line as a hint in the file as earlier hunks of this patch changed it.
         var shift = 0;

@@ -13,9 +13,17 @@ public static class DiffChoice
         var parts = files
             .Where(file => string.Equals(file.NewPath.Length > 0 ? file.NewPath : file.OldPath, path, StringComparison.Ordinal))
             .ToList();
+        if (parts.Count == 0)
+        {
+            // A rename or copy pair names the old path only in OldPath. With status.renames=false
+            // the old path is its own row, and that row must still get the diff.
+            return files.FirstOrDefault(file =>
+                file.OldPath.Length > 0 && string.Equals(file.OldPath, path, StringComparison.Ordinal));
+        }
+
         if (parts.Count < 2)
         {
-            return parts.Count == 0 ? null : parts[0];
+            return parts[0];
         }
 
         var removed = parts[0];
