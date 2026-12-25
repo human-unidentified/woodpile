@@ -48,7 +48,7 @@ sealed class Program
                 // Start without one as a last resort; another copy could still write the same settings.
                 if (wait.Error is { } error)
                 {
-                    new FileLog(paths.LogsDirectory).Error(
+                    new FileLog(paths.LogsDirectory).Warn(
                         "app",
                         $"Single instance lock unavailable; starting without it. {error}");
                 }
