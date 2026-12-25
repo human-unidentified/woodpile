@@ -26,6 +26,13 @@ public sealed record DiscardQuestion(
             ? selection.UntrackedFiles
             : selection.UntrackedFiles.Where(exists).ToList();
         var untrackedFileCount = untrackedFiles.Count;
+        // The list shows the same files as the count: a listed new file that is gone is not in it.
+        // A folder row is not a file of the selection, so its display stays as it was.
+        var surviving = exists is null ? null : untrackedFiles.ToHashSet(StringComparer.Ordinal);
+        var listed = selection.UntrackedFiles.ToHashSet(StringComparer.Ordinal);
+        var shownItems = touched
+            .Where(item => surviving is null || !listed.Contains(item.Path) || surviving.Contains(item.Path))
+            .ToList();
         var notTouched = repositories.Count == 0
             ? string.Empty
             : $" Not touched: {string.Join(", ", selection.Repositories)} ({(repositories.Count == 1 ? "a git repository" : "git repositories")}).";
@@ -49,7 +56,7 @@ public sealed record DiscardQuestion(
         {
             if (untrackedFileCount != 1)
             {
-                listedItems = touched.Select(item => item.Path).ToList();
+                listedItems = shownItems.Select(item => item.Path).ToList();
             }
 
             return new DiscardQuestion(
@@ -68,7 +75,7 @@ public sealed record DiscardQuestion(
             : "Your edits in these files will be lost. This cannot be undone.";
         if (discardCount > 1 || untrackedFileCount > 0)
         {
-            listedItems = touched.Select(item => item.IsNewOnDisk ? $"{item.Path} (untracked)" : item.Path).ToList();
+            listedItems = shownItems.Select(item => item.IsNewOnDisk ? $"{item.Path} (untracked)" : item.Path).ToList();
         }
 
         return new DiscardQuestion(

@@ -153,6 +153,48 @@ public sealed class ChangesWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task DiscardDialog_ListsOnlyTheSurvivingNewFiles()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "first");
+        repo.Commit("Add a file");
+        repo.WriteFile("new1.txt", "new one");
+        repo.WriteFile("new2.txt", "new two");
+        repo.WriteFile("new3.txt", "new three");
+        await app.RunAsync(async driver =>
+        {
+            await OpenChangesAsync(driver, repo, files: 3);
+            var tab = driver.Tab;
+            tab.SetRefreshMode(RefreshMode.Paused);
+            WindowDriver.Click(UnstagedRow(driver, "new1.txt"));
+            driver.Press(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+            driver.Press(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+            await driver.WaitForAsync(() => tab.SelectedChanges.Count == 3);
+
+            // The listing is older than the disk now: the first selected file is gone.
+            File.Delete(Path.Combine(repo.RepoPath, "new1.txt"));
+            driver.Press(PhysicalKey.Delete);
+            var dialog = await driver.WaitForDialogAsync<ConfirmDialog>();
+
+            var texts = dialog.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text ?? string.Empty).ToList();
+            Assert.Contains(texts, text => text == "Delete 2 files?");
+            Assert.Contains(texts, text => text == "new2.txt");
+            Assert.Contains(texts, text => text == "new3.txt");
+            Assert.DoesNotContain(texts, text => text == "new1.txt");
+
+            dialog.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.Content is string text && text != "Cancel")
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await driver.WaitForAsync(() => driver.Window.OwnedWindows.Count == 0);
+            await driver.WaitForIdleAsync();
+
+            Assert.Equal("new two", app.Bin.Files["new2.txt"]);
+            Assert.Equal("new three", app.Bin.Files["new3.txt"]);
+            Assert.False(app.Bin.Files.ContainsKey("new1.txt"));
+        });
+    }
+
+    [Fact]
     public async Task DiscardDialog_AllSelectedNewFilesGone_ShowsTheNeutralError()
     {
         using var repo = CreateRepoWithUntrackedFiles();
