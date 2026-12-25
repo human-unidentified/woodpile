@@ -82,7 +82,7 @@ public sealed partial class MainWindow
 
     private double GetCommitLineHeight(string fontKey) => Math.Ceiling(UiTokens.Size(fontKey) * 1.35);
 
-    // The history pane keeps at least one full row: the chrome above the list (pane bar and
+    // Reserve room for one full row: the chrome above the list (pane bar and
     // column header) plus one row height. Both change with the UI font size, so measure them
     // instead of using a fixed pixel minimum. Before the first layout pass nothing is measured
     // and the fixed floor applies until the layout clamp runs.
