@@ -24,10 +24,25 @@ public static class GitRepositoryVariables
         "GIT_WORK_TREE",
     ];
 
+    private static readonly string[] HookAuthorNames = ["GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_AUTHOR_DATE"];
+
+    // git sets the three author variables and GIT_INDEX_FILE for the hooks of "git commit". A hook that starts
+    // Woodpile must not pass the author of that commit, with its date, to new commits in other repositories.
+    // The other combinations come from the user, so they stay. GIT_COMMITTER_* is not set by git for hooks and
+    // also stays. Read GIT_INDEX_FILE here, before RemoveFromThisProcess removes it.
+    internal static IReadOnlyList<string> NamesToRemove(Func<string, string?> getEnvironmentVariable)
+    {
+        ArgumentNullException.ThrowIfNull(getEnvironmentVariable);
+
+        var fromHook = getEnvironmentVariable("GIT_INDEX_FILE") is not null
+            && HookAuthorNames.All(name => getEnvironmentVariable(name) is not null);
+        return fromHook ? Names.Concat(HookAuthorNames).ToArray() : Names;
+    }
+
     // The whole process, so external tools, editors and the terminal do not get them either.
     public static void RemoveFromThisProcess()
     {
-        foreach (var name in Names)
+        foreach (var name in NamesToRemove(Environment.GetEnvironmentVariable))
         {
             Environment.SetEnvironmentVariable(name, null);
         }
