@@ -87,7 +87,24 @@ jobs:
 
       - name: Pack tar.gz
         if: ${{ !cancelled() }}
-        run: tar -czf woodpile-linux-x64.tar.gz -C output/linux-x64 .
+        run: |
+          rm -f output/linux-x64/*.pdb output/linux-x64/*.dbg
+          cp LICENSE README.md output/linux-x64/
+          tar -czf woodpile-linux-x64.tar.gz -C output/linux-x64 .
+          listing=$(tar -tzf woodpile-linux-x64.tar.gz)
+          echo "$listing"
+          if ! printf '%s\n' "$listing" | grep -qx './LICENSE'; then
+            echo "::error::LICENSE is missing from woodpile-linux-x64.tar.gz"
+            exit 1
+          fi
+          if ! printf '%s\n' "$listing" | grep -qx './README.md'; then
+            echo "::error::README.md is missing from woodpile-linux-x64.tar.gz"
+            exit 1
+          fi
+          if printf '%s\n' "$listing" | grep -qE '\.(pdb|dbg)$'; then
+            echo "::error::A .pdb or .dbg file is in woodpile-linux-x64.tar.gz"
+            exit 1
+          fi
 
       - name: Upload artifact
         if: ${{ !cancelled() }}
