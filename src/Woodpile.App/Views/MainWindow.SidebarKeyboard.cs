@@ -312,7 +312,7 @@ public sealed partial class MainWindow
         return null;
     }
 
-    private static ListBoxItem? FindAdjacentRefListItem(ListBox list, ListBoxItem current, int delta)
+    private ListBoxItem? FindAdjacentRefListItem(ListBox list, ListBoxItem current, int delta)
     {
         var index = list.IndexFromContainer(current);
         if (index < 0 && current.DataContext is not null)
@@ -358,13 +358,15 @@ public sealed partial class MainWindow
         return null;
     }
 
-    private static void SelectAndFocusListRow(ListBoxItem item, NavigationMethod method)
+    private void SelectAndFocusListRow(ListBoxItem item, NavigationMethod method)
     {
         for (Visual? parent = item.GetVisualParent(); parent is not null; parent = parent.GetVisualParent())
         {
             if (parent is ListBox list)
             {
                 list.SelectedItem = item.DataContext;
+                // Also when the row was already selected: clicking it in a filter still counts.
+                RecordSelectedDuringFilter(list, (item.DataContext as ITreeRow)?.Key);
                 break;
             }
         }
@@ -382,7 +384,17 @@ public sealed partial class MainWindow
         }
 
         var item = LocalBranchesList.Items[index];
-        LocalBranchesList.SelectedItem = item;
+        // Restoring the clicked branch after its commit is focused is not a new selection in a filter.
+        _restoringSidebarSelection = true;
+        try
+        {
+            LocalBranchesList.SelectedItem = item;
+        }
+        finally
+        {
+            _restoringSidebarSelection = false;
+        }
+
         LocalBranchesList.UpdateLayout();
         if (LocalBranchesList.ContainerFromIndex(index) is null)
         {

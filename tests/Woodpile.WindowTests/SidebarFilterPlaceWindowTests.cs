@@ -105,6 +105,139 @@ public sealed class SidebarFilterPlaceWindowTests(HeadlessApp app)
         });
     }
 
+    [Fact]
+    public async Task FilterAppliedWhileTabIsInactive_ClearAfterReturning_RestoresTheOriginalPlace()
+    {
+        using var repo = TreeListRepo.CreateBig(TreeKind.Branches, Rows);
+        using var otherRepo = TreeListRepo.CreateBig(TreeKind.Branches, 10);
+        await app.RunAsync(async driver =>
+        {
+            var scrolled = await OpenScrolledAsync(driver, repo);
+            var tab = driver.Tab;
+            var otherTab = await OpenSecondTabAsync(driver, otherRepo);
+            await SwitchToAsync(driver, tab);
+            await driver.WaitForAsync(
+                () => FirstVisibleRow(driver)?.Key == scrolled.Key,
+                () => $"first visible {FirstVisibleRow(driver)}, offset {scrolled.Scroll.Offset.Y}");
+
+            // The switch comes before the 150 ms filter timer, so the filter applies on the inactive tab.
+            SetFilter(driver, "big/002");
+            driver.ViewModel.ActiveTab = otherTab;
+            await driver.WaitForAsync(() => tab.Branches.Count == FilteredRows, () => $"{tab.Branches.Count} rows on the inactive tab");
+
+            await SwitchToAsync(driver, tab);
+            SetFilter(driver, "big/0021");
+            await WaitForFilterAsync(driver, scrolled, 11);
+
+            SetFilter(driver, string.Empty);
+            await driver.WaitForAsync(
+                () => scrolled.Tree.Count == FullRows && FirstVisibleRow(driver)?.Key == scrolled.Key,
+                () => $"rows {scrolled.Tree.Count}, first visible {FirstVisibleRow(driver)}, offset {scrolled.Scroll.Offset.Y}");
+
+            var after = FirstVisibleRow(driver);
+            Assert.NotNull(after);
+            Assert.True(Math.Abs(after.Value.Y - scrolled.Y) <= 1, $"Y is {after.Value.Y}, was {scrolled.Y}.");
+        });
+    }
+
+    [Fact]
+    public async Task ClearAppliedWhileTabIsInactive_NextFilterSession_CapturesAFreshPlace()
+    {
+        using var repo = TreeListRepo.CreateBig(TreeKind.Branches, Rows);
+        using var otherRepo = TreeListRepo.CreateBig(TreeKind.Branches, 10);
+        await app.RunAsync(async driver =>
+        {
+            var scrolled = await OpenScrolledAsync(driver, repo);
+            var tab = driver.Tab;
+            var otherTab = await OpenSecondTabAsync(driver, otherRepo);
+            await SwitchToAsync(driver, tab);
+            await driver.WaitForAsync(
+                () => FirstVisibleRow(driver)?.Key == scrolled.Key,
+                () => $"first visible {FirstVisibleRow(driver)}, offset {scrolled.Scroll.Offset.Y}");
+
+            SetFilter(driver, "big/002");
+            await WaitForFilterAsync(driver, scrolled, FilteredRows);
+
+            // The switch comes before the timer, so the clear applies on the inactive tab.
+            SetFilter(driver, string.Empty);
+            driver.ViewModel.ActiveTab = otherTab;
+            await driver.WaitForAsync(() => tab.Branches.Count == FullRows, () => $"{tab.Branches.Count} rows on the inactive tab");
+
+            await SwitchToAsync(driver, tab);
+            var fresh = await ScrollToFractionAsync(driver, 2.0 / 3);
+            Assert.NotEqual(scrolled.Key, fresh.Key);
+
+            SetFilter(driver, "big/002");
+            await WaitForFilterAsync(driver, scrolled, FilteredRows);
+
+            SetFilter(driver, string.Empty);
+            await driver.WaitForAsync(
+                () => scrolled.Tree.Count == FullRows && FirstVisibleRow(driver)?.Key == fresh.Key,
+                () => $"rows {scrolled.Tree.Count}, first visible {FirstVisibleRow(driver)}, offset {scrolled.Scroll.Offset.Y}");
+
+            var after = FirstVisibleRow(driver);
+            Assert.NotNull(after);
+            Assert.True(Math.Abs(after.Value.Y - fresh.Y) <= 1, $"Y is {after.Value.Y}, was {fresh.Y}.");
+        });
+    }
+
+    [Fact]
+    public async Task ClearFilter_AfterSelectingARowInACollapsedFolder_ExpandsTheFolderAndShowsTheRow()
+    {
+        using var repo = TreeListRepo.CreateBig(TreeKind.Branches, Rows);
+        await app.RunAsync(async driver =>
+        {
+            var tree = await TreeListView.OpenAsync(driver, repo, TreeKind.Branches);
+            await tree.OpenAllFoldersAsync();
+            var scroll = driver.Find<ScrollViewer>("SidebarScrollViewer");
+
+            tree.ClickChevron("big");
+            await driver.WaitForAsync(() => tree.Rows == "> big\nmain", () => tree.State);
+
+            SetFilter(driver, "big/00210");
+            await driver.WaitForAsync(
+                () => tree.Rows == "v big\n  00210" && scroll.Offset.Y == 0,
+                () => $"{tree.Rows}, offset {scroll.Offset.Y}");
+
+            tree.Click("00210");
+            await driver.WaitForAsync(() => tree.Selected == "00210", () => tree.State);
+            driver.Find<TextBox>("SidebarFilterBox").Focus(NavigationMethod.Directional);
+
+            SetFilter(driver, string.Empty);
+            await driver.WaitForAsync(
+                () => tree.Count == FullRows && tree.Selected == "00210" && IsRowVisible(driver, "big/00210"),
+                () => $"rows {tree.Count}, selected {tree.Selected}, first visible {FirstVisibleRow(driver)}, offset {scroll.Offset.Y}");
+        });
+    }
+
+    [Fact]
+    public async Task ClearFilter_AfterClickingTheSameRowDuringTheFilter_ShowsThatRow()
+    {
+        using var repo = TreeListRepo.CreateBig(TreeKind.Branches, Rows);
+        await app.RunAsync(async driver =>
+        {
+            var scrolled = await OpenScrolledAsync(driver, repo);
+            scrolled.Tree.Click("00210");
+            await driver.WaitForAsync(() => scrolled.Tree.Selected == "00210", () => scrolled.Tree.State);
+
+            // Scroll away from the selected row, so restoring the old place would not show it.
+            var place = await ScrollToFractionAsync(driver, 1.0 / 3);
+            Assert.False(IsRowVisible(driver, "big/00210"));
+
+            SetFilter(driver, "big/002");
+            await WaitForFilterAsync(driver, scrolled, FilteredRows);
+
+            scrolled.Tree.Click("00210");
+            await driver.WaitForAsync(() => scrolled.Tree.Selected == "00210", () => scrolled.Tree.State);
+            driver.Find<TextBox>("SidebarFilterBox").Focus(NavigationMethod.Directional);
+
+            SetFilter(driver, string.Empty);
+            await driver.WaitForAsync(
+                () => scrolled.Tree.Count == FullRows && scrolled.Scroll.Offset.Y > 0 && scrolled.Tree.Selected == "00210" && IsRowVisible(driver, "big/00210"),
+                () => $"rows {scrolled.Tree.Count}, selected {scrolled.Tree.Selected}, first visible {FirstVisibleRow(driver)}, old place {place}, offset {scrolled.Scroll.Offset.Y}");
+        });
+    }
+
     private sealed record ScrolledSidebar(TreeListView Tree, ScrollViewer Scroll, string Key, double Y);
 
     private static async Task<ScrolledSidebar> OpenScrolledAsync(WindowDriver driver, TempRepo repo)
@@ -116,14 +249,35 @@ public sealed class SidebarFilterPlaceWindowTests(HeadlessApp app)
             () => tree.Count == FullRows && scroll.Extent.Height > scroll.Viewport.Height,
             () => $"{tree.Count} rows, extent {scroll.Extent.Height}, viewport {scroll.Viewport.Height}");
 
+        var first = await ScrollToFractionAsync(driver, 1.0 / 3);
+        return new ScrolledSidebar(tree, scroll, first.Key, first.Y);
+    }
+
+    private static async Task<(string Key, double Y)> ScrollToFractionAsync(WindowDriver driver, double fraction)
+    {
+        var scroll = driver.Find<ScrollViewer>("SidebarScrollViewer");
         scroll.UpdateLayout();
-        scroll.Offset = new Vector(0, scroll.Extent.Height / 3);
+        scroll.Offset = new Vector(0, scroll.Extent.Height * fraction);
         scroll.UpdateLayout();
         await driver.WaitForAsync(
             () => scroll.Offset.Y > 0 && FirstVisibleRow(driver) is { Key: var key } && key.StartsWith("leaf:", StringComparison.Ordinal),
             () => $"offset {scroll.Offset.Y}, first visible {FirstVisibleRow(driver)}");
-        var first = FirstVisibleRow(driver)!.Value;
-        return new ScrolledSidebar(tree, scroll, first.Key, first.Y);
+        return FirstVisibleRow(driver)!.Value;
+    }
+
+    private static async Task<RepoTabViewModel> OpenSecondTabAsync(WindowDriver driver, TempRepo repo)
+    {
+        var tab = await driver.OpenAsync(repo, commits: 1);
+        await driver.WaitForAsync(() => tab.Branches.Count == 12, () => $"{tab.Branches.Count} rows on the second tab");
+        return tab;
+    }
+
+    private static async Task SwitchToAsync(WindowDriver driver, RepoTabViewModel tab)
+    {
+        driver.ViewModel.ActiveTab = tab;
+        // Let the posted ShowTabPlace run before the caller reads or changes the place.
+        await Task.Yield();
+        await driver.WaitForAsync(() => ReferenceEquals(driver.ViewModel.ActiveTab, tab));
     }
 
     private static async Task WaitForFilterAsync(WindowDriver driver, ScrolledSidebar scrolled, int rows)
