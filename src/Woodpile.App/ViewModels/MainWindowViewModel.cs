@@ -1255,6 +1255,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         _transientStatuses.Remove(tab);
+        _keptStatusMessages.Remove(tab);
         UpdateState();
         SaveSettings();
     }
@@ -1352,7 +1353,13 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     /// <summary>Keeps a message of a tab that is not active until the user opens it. The status bar belongs to the active tab.</summary>
-    internal void KeepStatusMessage(RepoTabViewModel tab, string text) => _keptStatusMessages[tab] = text;
+    internal void KeepStatusMessage(RepoTabViewModel tab, string text)
+    {
+        if (Tabs.Contains(tab))
+        {
+            _keptStatusMessages[tab] = text;
+        }
+    }
 
     partial void OnActiveTabChanging(RepoTabViewModel? oldValue, RepoTabViewModel? newValue)
     {
