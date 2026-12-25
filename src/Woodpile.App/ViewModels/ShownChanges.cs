@@ -79,6 +79,31 @@ internal sealed class ShownChanges
         }
     }
 
+    /// <summary>The pane shows no content of this file, only a size or a placeholder. A new file goes to the bin as it is.</summary>
+    public void MarkSizeOnly(FileChangeItem change)
+    {
+        if (_entries.TryGetValue(change, out var entry))
+        {
+            entry.ShowsOnlySize = true;
+        }
+    }
+
+    /// <summary>
+    /// The pane shows the lines of a new file with one kind of line ending. An ending change is not in the lines.
+    /// The hash of the shown text tells a later ending-only change from a content change.
+    /// </summary>
+    public void SetNormalizedText(FileChangeItem change, string normalizedText)
+    {
+        if (_entries.TryGetValue(change, out var entry))
+        {
+            entry.ShowsNormalizedText = true;
+            entry.NormalizedHash = TextHash(normalizedText);
+        }
+    }
+
+    private static string TextHash(string text) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+
     /// <summary>The pane shows the same lines for the change as before this read.</summary>
     public void KeepShown(FileChangeItem change)
     {
@@ -137,16 +162,43 @@ internal sealed class ShownChanges
     }
 
     /// <summary>The files that are different on disk from what the pane showed, also when the diff hides the change.</summary>
-    public Task<List<(string Path, bool OnlySize)>> FindChangedFilesAsync(IEnumerable<FileChangeItem> changes)
+    public Task<List<(string Path, bool OnlySize, bool LineEndingOnly)>> FindChangedFilesAsync(IEnumerable<FileChangeItem> changes)
     {
         var shown = changes
             .Where(change => !change.IsStaged && _entries.ContainsKey(change))
-            .Select(change => (Change: change, File: _entries[change].ShownFile, OnlySize: _entries[change].ShowsOnlySize))
+            .Select(change => (Change: change, File: _entries[change].ShownFile, OnlySize: _entries[change].ShowsOnlySize, NormalizedHash: _entries[change].NormalizedHash))
             .ToList();
         return Task.Run(() => shown
             .Where(item => ReadStamp(item.Change, _versions).File != item.File)
-            .Select(item => (item.Change.Path, item.OnlySize))
+            .Select(item => (item.Change.Path, item.OnlySize, LineEndingOnly: item.NormalizedHash is not null && IsLineEndingOnly(item.Change, item.NormalizedHash)))
             .ToList());
+    }
+
+    // The shown text and the text on disk are the same after the line endings are made equal.
+    private bool IsLineEndingOnly(FileChangeItem change, string normalizedHash)
+    {
+        try
+        {
+            var fullPath = Path.Combine(_repoPath, change.Path);
+            var info = new FileInfo(fullPath);
+            if (info.Length > 1024 * 1024)
+            {
+                return false;
+            }
+
+            var bytes = File.ReadAllBytes(fullPath);
+            if (bytes.AsSpan().IndexOf((byte)0) >= 0)
+            {
+                return false;
+            }
+
+            var normalized = System.Text.Encoding.UTF8.GetString(bytes).Replace("\r\n", "\n", StringComparison.Ordinal);
+            return TextHash(normalized) == normalizedHash;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private ChangeStamp ReadStamp(FileChangeItem change, Dictionary<FileChangeItem, string?> versions) =>
@@ -187,11 +239,17 @@ internal sealed class ShownChanges
 
         public bool ShowsOnlySize { get; set; }
 
+        public bool ShowsNormalizedText { get; set; }
+
+        public string? NormalizedHash { get; set; }
+
         public bool AcceptOnReload { get; set; }
 
         public void KeepShown(Entry older)
         {
             ShowsOnlySize |= older.ShowsOnlySize;
+            ShowsNormalizedText |= older.ShowsNormalizedText;
+            NormalizedHash ??= older.NormalizedHash;
             AcceptOnReload |= older.AcceptOnReload;
             // A binary file has no shown lines to keep: the reloaded size is the current state.
             if (AcceptOnReload)

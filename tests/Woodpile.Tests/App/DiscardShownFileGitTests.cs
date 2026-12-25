@@ -71,6 +71,55 @@ public sealed class DiscardShownFileGitTests : IDisposable
             File.WriteAllBytes(Path.Combine(_repo.RepoPath, path), [0, value, value, value, value, value]);
     }
 
+    [Theory]
+    [InlineData("new.bin")]
+    [InlineData("big.txt")]
+    [InlineData("new.txt")]
+    public async Task NewFileEditedAfterThePaneShowedIt_GivesTheNoticeAfterARefresh(string path)
+    {
+        _repo.WriteFile("a.txt", "one\n");
+        _repo.Commit("Add a file");
+        WriteNew(path, version: 1);
+        using var tab = await TestTab.OpenAsync(_repo, _ui);
+        tab.SetRefreshMode(RefreshMode.Paused);
+        await tab.RefreshStatusAsync();
+        var row = tab.UnstagedRows!.OfType<ChangeFileRow>().Single(row => row.File.Path == path);
+        tab.SelectChangeRows(isStaged: false, [row], row);
+        await _ui.WaitForObservedAsync();
+        Assert.Null(await tab.ReadDiscardNoticeAsync(tab.SelectedChanges));
+
+        WriteNew(path, version: 2);
+        await tab.RefreshStatusAsync();
+        await _ui.WaitForObservedAsync();
+
+        var expected = path == "new.txt"
+            ? $"{path} changed after you looked at it. The diff now shows the new content, but not the line ending changes."
+            : $"{path} changed after you looked at it. The diff does not show the new content.";
+        Assert.Equal(expected, await tab.ReadDiscardNoticeAsync(tab.SelectedChanges));
+
+        void WriteNew(string name, int version)
+        {
+            var fullPath = Path.Combine(_repo.RepoPath, name);
+            if (name == "new.bin")
+            {
+                var value = (byte)version;
+                File.WriteAllBytes(fullPath, [0, value, value, value, value, value]);
+            }
+            else if (name == "big.txt")
+            {
+                File.WriteAllText(fullPath, new string((char)('a' + version), 1024 * 1024 + 1) + "\n");
+            }
+            else if (version == 1)
+            {
+                File.WriteAllText(fullPath, "one\r\ntwo\r\n");
+            }
+            else
+            {
+                File.WriteAllText(fullPath, "one\ntwo\n");
+            }
+        }
+    }
+
     // The filler keeps the hidden change outside the shown hunk.
     [Theory]
     [InlineData("ONE\n", 1)]
