@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
@@ -69,21 +70,30 @@ internal sealed class ShownChanges
         }
     }
 
+    // A new file has no git blob id. Its content hash plays that part, so a reload with the same
+    // shown lines still tells about a change that the lines do not show.
+    internal static string ContentHash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+
+    // A file over the pane limit is not read. Its size and time stand for its content.
+    internal static string SizeStamp(FileInfo info) => $"{info.Length}:{info.LastWriteTimeUtc.Ticks}";
+
     /// <summary>The pane shows only the size of a tracked binary file, not its content. A reload shows the current size.</summary>
-    public void MarkBinary(FileChangeItem change)
+    public void MarkBinary(FileChangeItem change, string? blobId)
     {
         if (_entries.TryGetValue(change, out var entry))
         {
+            entry.BlobId = blobId;
             entry.ShowsOnlySize = true;
             entry.AcceptOnReload = true;
         }
     }
 
     /// <summary>The pane shows no content of this file, only a size or a placeholder. A new file goes to the bin as it is.</summary>
-    public void MarkSizeOnly(FileChangeItem change)
+    public void MarkSizeOnly(FileChangeItem change, string? blobId)
     {
         if (_entries.TryGetValue(change, out var entry))
         {
+            entry.BlobId = blobId;
             entry.ShowsOnlySize = true;
         }
     }
@@ -102,7 +112,7 @@ internal sealed class ShownChanges
     }
 
     private static string TextHash(string text) =>
-        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+        Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
 
     /// <summary>The pane shows the same lines for the change as before this read.</summary>
     public void KeepShown(FileChangeItem change)

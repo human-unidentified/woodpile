@@ -50,6 +50,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private Dictionary<string, Settings.RepositorySettings> _repositorySettings = new();
     private RepoTabViewModel? _activeProgressTab;
     private readonly Dictionary<RepoTabViewModel, TransientStatus> _transientStatuses = [];
+    private readonly Dictionary<RepoTabViewModel, string> _keptStatusMessages = [];
 
     [ObservableProperty]
     private RepoTabViewModel? _activeTab;
@@ -1350,6 +1351,9 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Keeps a message of a tab that is not active until the user opens it. The status bar belongs to the active tab.</summary>
+    internal void KeepStatusMessage(RepoTabViewModel tab, string text) => _keptStatusMessages[tab] = text;
+
     partial void OnActiveTabChanging(RepoTabViewModel? oldValue, RepoTabViewModel? newValue)
     {
         oldValue?.ClearWorkingDiffSelection();
@@ -1379,7 +1383,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 StatusMessage = refreshError;
             }
 
-            if (_activeProgressTab.TakeKeptStatusMessage() is { } keptStatus)
+            if (_keptStatusMessages.Remove(_activeProgressTab, out var keptStatus))
             {
                 StatusMessage = keptStatus;
             }

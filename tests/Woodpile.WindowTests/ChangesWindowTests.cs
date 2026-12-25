@@ -87,6 +87,38 @@ public sealed class ChangesWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task DiscardDialog_CountsOnlyTheNewFilesThatStillExist()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "first");
+        repo.Commit("Add a file");
+        repo.WriteFile("a.txt", "changed");
+        repo.WriteFile("new1.txt", "new");
+        repo.WriteFile("new2.txt", "new");
+        await app.RunAsync(async driver =>
+        {
+            await OpenChangesAsync(driver, repo);
+            var tab = driver.Tab;
+            tab.SetRefreshMode(RefreshMode.Paused);
+            WindowDriver.Click(UnstagedRow(driver, "a.txt"));
+            driver.Press(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+            driver.Press(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+            await driver.WaitForAsync(() => tab.SelectedChanges.Count == 3);
+
+            // The listing is older than the disk now: new2.txt is gone.
+            File.Delete(Path.Combine(repo.RepoPath, "new2.txt"));
+            driver.Press(PhysicalKey.Delete);
+            var dialog = await driver.WaitForDialogAsync<ConfirmDialog>();
+
+            var texts = dialog.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text ?? string.Empty).ToList();
+            Assert.Contains(texts, text => text.Contains("1 untracked file is moved to the Recycle Bin.", StringComparison.Ordinal));
+            Assert.DoesNotContain(texts, text => text.Contains("2 untracked files", StringComparison.Ordinal));
+            WindowDriver.Press(dialog, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => driver.Window.OwnedWindows.Count == 0);
+        });
+    }
+
+    [Fact]
     public async Task EmptyState_OffersFourActions_AndAmendCanBeCancelled()
     {
         using var repo = new TempRepo();

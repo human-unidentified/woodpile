@@ -12,15 +12,20 @@ public sealed record DiscardQuestion(
 {
     public const string HiddenChangesLine = "Changes that the diff options hide are discarded too.";
 
+    /// <param name="exists">Still on disk, or null to count every listed file. Only the count uses it.</param>
     /// <returns>Null when the discard has nothing to do.</returns>
     public static DiscardQuestion? For(
         IReadOnlyList<FileChangeItem> items,
         DiscardSelection selection,
-        string trashName)
+        string trashName,
+        Func<string, bool>? exists = null)
     {
         var repositories = selection.Repositories.ToHashSet(StringComparer.Ordinal);
         var touched = items.Where(item => !repositories.Contains(item.Path)).ToList();
-        var untrackedFileCount = selection.UntrackedFiles.Count;
+        var untrackedFiles = exists is null
+            ? selection.UntrackedFiles
+            : selection.UntrackedFiles.Where(exists).ToList();
+        var untrackedFileCount = untrackedFiles.Count;
         var notTouched = repositories.Count == 0
             ? string.Empty
             : $" Not touched: {string.Join(", ", selection.Repositories)} ({(repositories.Count == 1 ? "a git repository" : "git repositories")}).";
@@ -56,7 +61,7 @@ public sealed record DiscardQuestion(
         }
 
         var discardCount = selection.Tracked.Count;
-        var trashNote = untrackedFileCount > 0 ? " " + TrashNote(selection, trashName) : string.Empty;
+        var trashNote = untrackedFileCount > 0 ? " " + TrashNote(selection, untrackedFiles, trashName) : string.Empty;
         var single = touched.Count == 1 && untrackedFileCount == 0;
         var lossNote = single
             ? "Your edits in this file will be lost. This cannot be undone."
@@ -127,14 +132,14 @@ public sealed record DiscardQuestion(
             : detail;
 
     // A new folder counts as one folder, not as its files. A folder with a nested repository stays, so only
-    // its files move.
-    private static string TrashNote(DiscardSelection selection, string trashName)
+    // its files move. Only the files that still exist count.
+    private static string TrashNote(DiscardSelection selection, IReadOnlyList<string> untrackedFiles, string trashName)
     {
         var folders = selection.UntrackedFolders
-            .Where(folder => selection.UntrackedFiles.Any(file => file.StartsWith(folder, StringComparison.Ordinal))
+            .Where(folder => untrackedFiles.Any(file => file.StartsWith(folder, StringComparison.Ordinal))
                 && !selection.Repositories.Any(repository => repository.StartsWith(folder, StringComparison.Ordinal)))
             .ToList();
-        var files = selection.UntrackedFiles.Count(file => !folders.Any(folder => file.StartsWith(folder, StringComparison.Ordinal)));
+        var files = untrackedFiles.Count(file => !folders.Any(folder => file.StartsWith(folder, StringComparison.Ordinal)));
         var parts = new List<string>(2);
         if (files > 0)
         {
