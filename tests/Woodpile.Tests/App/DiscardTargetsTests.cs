@@ -113,6 +113,54 @@ public sealed class DiscardTargetsTests
     }
 
     [Fact]
+    public void Question_ListsOnlyTheSurvivingNewFiles()
+    {
+        List<FileChangeItem> items =
+        [
+            new("new1.txt", null, '?', false),
+            new("new2.txt", null, '?', false),
+            new("new3.txt", null, '?', false),
+        ];
+        var selection = new DiscardSelection(
+            [],
+            ["new1.txt", "new2.txt", "new3.txt"],
+            [],
+            [],
+            [],
+            false);
+
+        var question = DiscardQuestion.For(items, selection, "Recycle Bin", path => path != "new1.txt")!;
+
+        Assert.Equal("Delete files", question.Title);
+        Assert.Equal("Delete 2 files?", question.Question);
+        Assert.Equal(["new2.txt", "new3.txt"], question.Items);
+    }
+
+    [Fact]
+    public void Question_MixedSelectionListsOnlyTheSurvivingNewFiles()
+    {
+        List<FileChangeItem> items =
+        [
+            new("changed.cs", null, 'M', false),
+            new("new1.txt", null, '?', false),
+            new("new2.txt", null, '?', false),
+            new("new3.txt", null, '?', false),
+        ];
+        var selection = new DiscardSelection(
+            ["changed.cs"],
+            ["new1.txt", "new2.txt", "new3.txt"],
+            [],
+            [],
+            [],
+            false);
+
+        var question = DiscardQuestion.For(items, selection, "Recycle Bin", path => path != "new1.txt")!;
+
+        Assert.Equal(["changed.cs", "new2.txt (untracked)", "new3.txt (untracked)"], question.Items);
+        Assert.EndsWith("2 untracked files are moved to the Recycle Bin.", question.Detail);
+    }
+
+    [Fact]
     public void ForAll_SkipsUntrackedAndAddsBothSidesOfRename()
     {
         var paths = DiscardTargets.ForAll(
