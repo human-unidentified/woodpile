@@ -1,4 +1,5 @@
 using System.Collections;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -93,6 +94,62 @@ public sealed class CloseDuringDiscardWindowTests(HeadlessApp app)
 
             Assert.False(closed());
             Assert.Same(tab, Assert.Single(driver.ViewModel.Tabs));
+        });
+    }
+
+    [Fact]
+    public async Task DoubleCloseTab_ShowsTheDiscardErrorOnce()
+    {
+        using var repo = CreateRepo();
+        using var hold = new Hold();
+        await app.RunAsync(async driver =>
+        {
+            var tab = await OpenAsync(driver, repo);
+            var closed = WatchClosed(driver);
+            var run = DiscardAllAsync(driver, tab, NoStamps, output =>
+            {
+                if (IsCommand(output, "restore"))
+                {
+                    hold.Wait();
+                    // Another git process takes the index.
+                    repo.WriteFile(".git/index.lock", string.Empty);
+                }
+            });
+            var confirms = 0;
+            try
+            {
+                await hold.Reached;
+                await driver.WaitForAsync(() => CloseButton(driver, tab) is { Bounds.Width: > 0 });
+                WindowDriver.ClickAtOnce(CloseButton(driver, tab)!);
+                WindowDriver.ClickAtOnce(CloseButton(driver, tab)!);
+                while (true)
+                {
+                    await driver.WaitForAsync(() =>
+                        driver.Window.OwnedWindows.OfType<ConfirmDialog>().Any() || tab.Progress.StopRequested);
+                    var question = driver.Window.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault();
+                    if (question is null)
+                    {
+                        break;
+                    }
+
+                    Confirm(question);
+                    confirms++;
+                }
+            }
+            finally
+            {
+                hold.Release();
+            }
+
+            await ReadOnlyErrorAsync(driver, closed, "Git did not restore every file.");
+            await driver.WaitForAsync(() => IsGone(driver, closed, wholeWindow: false));
+            await run;
+            // The close goes on in the UI queue after the error dialog.
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+            Assert.Equal(1, confirms);
+            Assert.False(closed());
+            Assert.Empty(driver.Window.OwnedWindows);
         });
     }
 
@@ -261,6 +318,11 @@ public sealed class CloseDuringDiscardWindowTests(HeadlessApp app)
         Assert.False(closed());
         error.Close();
     }
+
+    private static Button? CloseButton(WindowDriver driver, RepoTabViewModel tab) =>
+        driver.Window.GetVisualDescendants().OfType<Button>()
+            .SingleOrDefault(button =>
+                AutomationProperties.GetName(button) == "Close tab" && ReferenceEquals(button.DataContext, tab));
 
     private static bool HasError(WindowDriver driver) => driver.Window.OwnedWindows.OfType<ErrorDialog>().Any();
 

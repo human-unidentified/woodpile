@@ -9,6 +9,7 @@ public sealed partial class MainWindow
     private bool _closeConfirmed;
     private bool _closePromptOpen;
     private int _closeGeneration;
+    private readonly HashSet<RepoTabViewModel> _closingTabs = [];
 
     /// <summary>Not null when Woodpile must start again after this window closes.</summary>
     public StartMode? RestartMode { get; private set; }
@@ -81,6 +82,12 @@ public sealed partial class MainWindow
 
     private async Task CloseWhenIdleAsync(MainWindowViewModel viewModel)
     {
+        // A second close of the window while this one runs must not ask and show errors again.
+        if (_closePromptOpen)
+        {
+            return;
+        }
+
         List<RepoTabViewModel> busy;
         var failuresAtStart = Operations.QuietFailures;
         _closePromptOpen = true;
@@ -196,6 +203,11 @@ public sealed partial class MainWindow
 
     private async Task OfferCancelPendingCloseAsync()
     {
+        if (_closePromptOpen)
+        {
+            return;
+        }
+
         _closePromptOpen = true;
         try
         {
@@ -219,23 +231,36 @@ public sealed partial class MainWindow
 
     private async Task RequestCloseTabAsync(MainWindowViewModel viewModel, RepoTabViewModel tab)
     {
-        if (!await tab.WaitForQuietCommandAsync())
+        // A double click on the close button must not ask twice and show the same error twice.
+        if (!_closingTabs.Add(tab))
         {
-            if (!await ConfirmCloseAsync([tab], wholeWindow: false))
-            {
-                return;
-            }
-
-            tab.Progress.IsClosing = true;
-            tab.Progress.RequestStop();
-            tab.Queued.Drop();
-            await tab.WhenIdleAsync();
-            await ShowUnreadDiscardErrorsAsync([tab]);
+            return;
         }
 
-        if (viewModel.Tabs.Contains(tab))
+        try
         {
-            viewModel.CloseTab(tab);
+            if (!await tab.WaitForQuietCommandAsync())
+            {
+                if (!await ConfirmCloseAsync([tab], wholeWindow: false))
+                {
+                    return;
+                }
+
+                tab.Progress.IsClosing = true;
+                tab.Progress.RequestStop();
+                tab.Queued.Drop();
+                await tab.WhenIdleAsync();
+                await ShowUnreadDiscardErrorsAsync([tab]);
+            }
+
+            if (viewModel.Tabs.Contains(tab))
+            {
+                viewModel.CloseTab(tab);
+            }
+        }
+        finally
+        {
+            _closingTabs.Remove(tab);
         }
     }
 
