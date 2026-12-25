@@ -139,9 +139,13 @@ public partial class RepoTabViewModel
         }
         else
         {
-            // With nothing old on screen, this click gets its own limit.
+            // With nothing old on screen, this click gets its own limit,
+            // unless that limit still runs: a quick step keeps it.
             FileHistoryDiffLines = null;
-            _staleFileHistoryDiff.Stop();
+            if (_staleFileHistoryDiff is not { IsRunning: true })
+            {
+                _staleFileHistoryDiff.Stop();
+            }
         }
 
         _staleFileHistoryDiff.Start();

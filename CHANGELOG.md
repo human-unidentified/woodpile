@@ -27,6 +27,7 @@
 - On Linux and macOS, Discard now moves a new file with a backslash in its name (for example `a\b`) to the Trash as that file. Before, it sent the path `a/b` instead.
 - `Mark resolved` now checks, like `Ours` and `Theirs`, that the merge, rebase, cherry-pick or revert still has the same state that the user saw. If another program aborted it or changed its state meanwhile, nothing is staged and Woodpile says that the operation changed. Before, it staged the file in whatever operation was current.
 - Staging or discarding selected lines of a file with a tab or a newline in its name now works. The patch quotes such a path as git does; before, the name with a newline broke the patch header. A renamed file also shows its diff for the row of its old name when `status.renames` is off.
+- Quick steps through files or commits now show the diff text after the first step's limit. Before, each step from an empty diff pane restarted the 200 ms limit, so the text could stay hidden until the steps stopped.
 
 ## [0.3.0] - 2026-12-25
 

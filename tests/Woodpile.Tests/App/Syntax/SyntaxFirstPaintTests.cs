@@ -335,6 +335,68 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         Assert.NotNull(_tab.ChangesDiffLines);
     });
 
+    // A step from an empty pane while the limit of the first click runs is a quick step:
+    // the first deadline stays, so the text shows without a second full limit.
+    [Fact]
+    public Task RapidStepsInChangesFromAnEmptyPane_KeepTheFirstLimit() => UiThread.Run(async () =>
+    {
+        await OpenChangesAsync();
+        _loader.Close();
+        Select("a.cs");
+        await _loader.StartedAsync();
+        Assert.Null(_tab!.ChangesDiffLines);
+        var limit = Deadline;
+        var starts = limit.StartCount;
+
+        Select("b.cs");
+        await ShownAsync("b.cs");
+
+        Assert.Equal("b.cs", _tab.ChangesDiffHeader);
+        Assert.NotNull(_tab.ChangesDiffLines);
+        Assert.Equal(starts, limit.StartCount);
+    });
+
+    [Fact]
+    public Task RapidFileClicksInCommitFromAnEmptyPane_KeepTheFirstLimit() => UiThread.Run(async () =>
+    {
+        await OpenHistoryAsync();
+        _loader.Close();
+
+        var select = _tab!.SelectCommitByShaAsync(Sha("HEAD"));
+        await _loader.StartedAsync();
+        Assert.Null(_tab.DiffLines);
+        var limit = Deadline;
+        var starts = limit.StartCount;
+
+        var other = _tab.CommitFileRows!.OfType<CommitFileRow>().Single(row => row.File.Path == "b.cs");
+        _tab.SetSelectedCommitRows([other], other);
+        await select;
+        await _ui.WaitForObservedAsync();
+
+        Assert.Equal("b.cs", _tab.DiffHeader);
+        Assert.NotNull(_tab.DiffLines);
+        Assert.Equal(starts, limit.StartCount);
+    });
+
+    [Fact]
+    public Task RapidStepsInFileHistoryFromAnEmptyPane_KeepTheFirstLimit() => UiThread.Run(async () =>
+    {
+        await OpenHistoryAsync();
+        _loader.Close();
+        await _tab!.OpenFileHistoryAsync("a.cs");
+
+        _ = _tab.ShowFileHistorySelectionAsync([_tab.FileHistoryEntries[0]]);
+        await _loader.StartedAsync();
+        Assert.Null(_tab.FileHistoryDiffLines);
+        var limit = Deadline;
+        var starts = limit.StartCount;
+
+        await _tab.ShowFileHistorySelectionAsync([_tab.FileHistoryEntries[1]]);
+
+        Assert.NotNull(_tab.FileHistoryDiffLines);
+        Assert.Equal(starts, limit.StartCount);
+    });
+
     private async Task ShowFirstAndCloseTheGateAsync()
     {
         await OpenChangesAsync();

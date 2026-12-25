@@ -12,6 +12,9 @@ internal sealed class StaleContentTimer(IUiDispatcher ui, Action clear)
     private TaskCompletionSource? _waiting;
     private CancellationToken _waitingLoad;
 
+    /// <summary>True while the limit of a click runs. A quick step from an empty pane keeps this limit.</summary>
+    public bool IsRunning => _timer is { IsEnabled: true };
+
     // A running limit is not restarted: fast selection changes must not keep old content on screen.
     public void Start()
     {

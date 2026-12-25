@@ -199,7 +199,8 @@ public partial class RepoTabViewModel
         _nextDiffHeader = null;
 
         // With nothing old on screen, this click gets its own limit.
-        if (!IsCommitFilesStale && !_isDiffStale)
+        // A limit that still runs is kept: a quick step must not extend it.
+        if (!IsCommitFilesStale && !_isDiffStale && _staleDetails is not { IsRunning: true })
         {
             _staleDetails?.Stop();
         }
@@ -223,7 +224,8 @@ public partial class RepoTabViewModel
             return;
         }
 
-        if (!_isDiffStale)
+        // A quick step from an empty pane keeps the limit of the previous click.
+        if (!_isDiffStale && _staleDetails is not { IsRunning: true })
         {
             _staleDetails?.Stop();
         }

@@ -8,7 +8,13 @@ internal sealed class InlineUiTimer(Action tick) : IUiTimer
 
     public bool IsEnabled { get; private set; }
 
-    public void Start() => IsEnabled = true;
+    public int StartCount { get; private set; }
+
+    public void Start()
+    {
+        IsEnabled = true;
+        StartCount++;
+    }
 
     public void Stop() => IsEnabled = false;
 
