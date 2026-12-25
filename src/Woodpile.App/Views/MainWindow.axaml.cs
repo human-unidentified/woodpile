@@ -66,6 +66,7 @@ public sealed partial class MainWindow : Window
     private RepoTabViewModel? _historySelectionTab;
     private RepoTabViewModel? _placedTab;
     private readonly ConditionalWeakTable<RepoTabViewModel, TabPlace> _tabPlaces = [];
+    private readonly ConditionalWeakTable<RepoTabViewModel, SidebarFilterPlace> _sidebarFilterPlaces = [];
     private bool _syncingSidebarSelection;
     private Vector _sidebarRowsOffset;
     private readonly List<(ListBox List, string? Selected, string? Focused)> _sidebarRowKeys = [];
@@ -254,6 +255,7 @@ public sealed partial class MainWindow : Window
             var firstVisible = _tabPlaces.TryGetValue(_historySelectionTab, out var place) ? place.History : null;
             // A reload in the background keeps the old rows until this commit is loaded.
             _historySelectionTab.FirstVisibleRow = () => firstVisible;
+            _historySelectionTab.SidebarFilterChanging -= OnActiveTabSidebarFilterChanging;
             _historySelectionTab.SidebarFilterApplied -= OnActiveTabSidebarFilterApplied;
             _historySelectionTab.SidebarRowsChanging -= OnActiveTabSidebarRowsChanging;
             _historySelectionTab.SidebarRowsChanged -= OnActiveTabSidebarRowsChanged;
@@ -279,6 +281,7 @@ public sealed partial class MainWindow : Window
             tab.FirstVisibleRow = () => ReferenceEquals(_placedTab, tab)
                 ? FirstVisibleHistoryRow()
                 : _tabPlaces.TryGetValue(tab, out var saved) ? saved.History : null;
+            tab.SidebarFilterChanging += OnActiveTabSidebarFilterChanging;
             tab.SidebarFilterApplied += OnActiveTabSidebarFilterApplied;
             tab.SidebarRowsChanging += OnActiveTabSidebarRowsChanging;
             tab.SidebarRowsChanged += OnActiveTabSidebarRowsChanged;
@@ -347,11 +350,6 @@ public sealed partial class MainWindow : Window
             ApplyChangeSelection(tab);
             RestoreChangeListViews();
         }
-    }
-
-    private void OnActiveTabSidebarFilterApplied()
-    {
-        Dispatcher.UIThread.Post(() => SidebarScrollViewer.Offset = new Vector(0, 0));
     }
 
     private void OnActiveTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
