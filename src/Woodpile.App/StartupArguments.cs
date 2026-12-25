@@ -31,9 +31,16 @@ internal static class StartupArguments
 
         if (OperatingSystem.IsWindows())
         {
-            // "C:\" arrives as C:". Only the removed quote makes it the drive root: a bare
-            // drive designator without a quote stays drive-relative (resolved from the caller).
-            if (quoteRemoved && path.Length == 2 && path[1] == ':' && char.IsLetter(path[0]))
+            // "C:\" arrives as C:", and "\\?\C:\" arrives as \\?\C:". Only the removed quote
+            // makes it the drive root: a bare drive designator without a quote stays
+            // drive-relative (resolved from the caller).
+            var text = path;
+            if (text.StartsWith(@"\\?\", StringComparison.Ordinal) || text.StartsWith(@"\\.\", StringComparison.Ordinal))
+            {
+                text = text[4..];
+            }
+
+            if (quoteRemoved && text.Length == 2 && text[1] == ':' && char.IsLetter(text[0]))
             {
                 path += '\\';
             }
