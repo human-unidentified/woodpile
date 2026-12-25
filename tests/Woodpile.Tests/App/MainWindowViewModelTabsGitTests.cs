@@ -97,6 +97,34 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
     }
 
     [Fact]
+    public async Task Restore_RepositoryEntrySetToNull_OpensAllTabs()
+    {
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+        store.Save(new Settings
+        {
+            OpenRepositories = [_repos[0].RepoPath, _repos[1].RepoPath],
+            Repositories =
+            {
+                [_repos[0].RepoPath] = null!,
+                [_repos[1].RepoPath] = new Settings.RepositorySettings { BaseBranch = "develop" },
+            },
+        });
+
+        var viewModel = CreateViewModel();
+        await viewModel.InitializeAsync();
+        await _ui.WaitForObservedAsync();
+
+        Assert.Equal([_repos[0].RepoPath, _repos[1].RepoPath], viewModel.Tabs.Select(tab => tab.RepoPath));
+        Assert.Equal([_repos[0].RepoPath, _repos[1].RepoPath], store.Load().OpenRepositories);
+        foreach (var tab in viewModel.Tabs.ToList())
+        {
+            viewModel.CloseTab(tab);
+        }
+
+        await _ui.WaitForObservedAsync();
+    }
+
+    [Fact]
     public async Task Restore_KeepsAFolderOnADriveThatIsNotConnected()
     {
         // Elsewhere the root is always there, so a missing parent folder stands for the volume.

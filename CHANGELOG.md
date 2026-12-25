@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- A repository entry set to `null` in `settings.json` no longer stops the app at start. The repository opens with the default settings, and the other open repositories stay open.
+
 ## [0.3.0] - 2026-12-25
 
 Woodpile 0.3.0 makes diffs easier to read and protects your work better.

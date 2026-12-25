@@ -153,6 +153,14 @@ public sealed class SettingsStore
         settings.ExternalTools.MergePath ??= string.Empty;
         settings.ExternalTools.MergeArguments ??= string.Empty;
         settings.Repositories ??= new();
+        foreach (var key in settings.Repositories
+                     .Where(repository => repository.Value is null)
+                     .Select(repository => repository.Key)
+                     .ToList())
+        {
+            settings.Repositories.Remove(key);
+        }
+
         foreach (var repository in settings.Repositories.Values.OfType<Settings.RepositorySettings>())
         {
             repository.SidebarFolders ??= new();
