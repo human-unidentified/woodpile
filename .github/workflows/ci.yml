@@ -111,17 +111,17 @@ jobs:
           rm -f output/linux-x64/*.pdb output/linux-x64/*.dbg
           cp LICENSE README.md output/linux-x64/
           tar -czf woodpile-linux-x64.tar.gz -C output/linux-x64 .
-          listing=$(tar -tzf woodpile-linux-x64.tar.gz)
-          echo "$listing"
-          if ! printf '%s\n' "$listing" | grep -qx './LICENSE'; then
+          tar -tzf woodpile-linux-x64.tar.gz > archive-listing.txt
+          cat archive-listing.txt
+          if ! grep -Fxq './LICENSE' archive-listing.txt; then
             echo "::error::LICENSE is missing from woodpile-linux-x64.tar.gz"
             exit 1
           fi
-          if ! printf '%s\n' "$listing" | grep -qx './README.md'; then
+          if ! grep -Fxq './README.md' archive-listing.txt; then
             echo "::error::README.md is missing from woodpile-linux-x64.tar.gz"
             exit 1
           fi
-          if printf '%s\n' "$listing" | grep -qE '\.(pdb|dbg)$'; then
+          if grep -qE '\.(pdb|dbg)$' archive-listing.txt; then
             echo "::error::A .pdb or .dbg file is in woodpile-linux-x64.tar.gz"
             exit 1
           fi
