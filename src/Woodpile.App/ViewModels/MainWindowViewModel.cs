@@ -433,6 +433,9 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>The start lists the repositories of the last session and does not open them.</summary>
     public bool OpensWithoutTabs { get; init; }
 
+    /// <summary>The folder from the command line. It opens after the last session is restored, or null.</summary>
+    public string? StartupFolder { get; init; }
+
     internal Func<string, FileAttributes> ReadAttributes { get; init; } = File.GetAttributes;
 
     public bool IsAutoFetchRunning => _autoFetchCoordinator.IsAnyRunning;
@@ -787,6 +790,11 @@ public partial class MainWindowViewModel : ViewModelBase
             else
             {
                 ActiveTab = Tabs.FirstOrDefault();
+            }
+
+            if (!string.IsNullOrWhiteSpace(StartupFolder))
+            {
+                await OpenRepositoryAsync(StartupFolder);
             }
         }
         finally

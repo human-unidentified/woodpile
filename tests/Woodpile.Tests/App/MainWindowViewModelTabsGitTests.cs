@@ -242,6 +242,69 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
     }
 
     [Fact]
+    public async Task StartupFolder_SubfolderOfAnOpenRepository_ActivatesItsTab()
+    {
+        var store = SaveSessionWithTwoRepositories();
+        var subfolder = Path.Combine(_repos[0].RepoPath, "sub");
+        Directory.CreateDirectory(subfolder);
+        var viewModel = CreateViewModel(startupFolder: subfolder);
+
+        await viewModel.InitializeAsync();
+        await _ui.WaitForObservedAsync();
+
+        Assert.Equal(2, viewModel.Tabs.Count);
+        Assert.Equal(_repos[0].RepoPath, viewModel.ActiveTab?.RepoPath);
+        Assert.Equal([_repos[0].RepoPath, _repos[1].RepoPath], store.Load().OpenRepositories);
+        await CloseAllTabsAsync(viewModel);
+    }
+
+    [Fact]
+    public async Task StartupFolder_NewRepository_OpensAsTheThirdTabAndSavesAllTabs()
+    {
+        var store = SaveSessionWithTwoRepositories();
+        var viewModel = CreateViewModel(startupFolder: _repos[2].RepoPath);
+
+        await viewModel.InitializeAsync();
+        await _ui.WaitForObservedAsync();
+
+        Assert.Equal(3, viewModel.Tabs.Count);
+        Assert.Equal(_repos[2].RepoPath, viewModel.ActiveTab?.RepoPath);
+        var saved = store.Load();
+        Assert.Equal(
+            [_repos[0].RepoPath, _repos[1].RepoPath, _repos[2].RepoPath],
+            saved.OpenRepositories);
+        Assert.Equal(_repos[2].RepoPath, saved.ActiveRepository);
+        await CloseAllTabsAsync(viewModel);
+    }
+
+    [Fact]
+    public async Task StartupFolder_MissingFolder_KeepsTheSessionTabsAndShowsAnError()
+    {
+        SaveSessionWithTwoRepositories();
+        var viewModel = CreateViewModel(startupFolder: Path.Combine(_folder, "missing"));
+
+        await viewModel.InitializeAsync();
+        await _ui.WaitForObservedAsync();
+
+        Assert.Equal(
+            [_repos[0].RepoPath, _repos[1].RepoPath],
+            viewModel.Tabs.Select(tab => tab.RepoPath));
+        Assert.NotEqual(string.Empty, viewModel.StatusMessage);
+        await CloseAllTabsAsync(viewModel);
+    }
+
+    private SettingsStore SaveSessionWithTwoRepositories()
+    {
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+        store.Save(new Settings
+        {
+            OpenRepositories = [_repos[0].RepoPath, _repos[1].RepoPath],
+            ActiveRepository = _repos[1].RepoPath,
+        });
+        return store;
+    }
+
+    [Fact]
     public async Task LeaveTab_WhileItsLoadingTextShows_RemovesItAndRestoresTheCoveredResult()
     {
         var (viewModel, first, second) = await OpenTwoTabsAsync();
@@ -375,7 +438,10 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_refreshRetry")]
     private static extern ref RefreshRetry RefreshRetryOf(RepoTabViewModel tab);
 
-    private MainWindowViewModel CreateViewModel(bool opensWithoutTabs = false, Func<string, FileAttributes>? readAttributes = null) =>
+    private MainWindowViewModel CreateViewModel(
+        bool opensWithoutTabs = false,
+        Func<string, FileAttributes>? readAttributes = null,
+        string? startupFolder = null) =>
         new(
             new SettingsStore(Path.Combine(_folder, "settings.json")),
             null,
@@ -385,6 +451,7 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
             Path.Combine(_folder, "cache"))
         {
             OpensWithoutTabs = opensWithoutTabs,
+            StartupFolder = startupFolder,
             ReadAttributes = readAttributes ?? File.GetAttributes,
         };
 }
