@@ -1,4 +1,5 @@
 using Woodpile.App.ViewModels;
+using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;
@@ -45,6 +46,26 @@ public sealed class ChangesDiffChoiceGitTests : IDisposable
         }
 
         Assert.Equal(Lines + "changed\n", _repo.Run("show", ":a.txt").StandardOutput);
+    }
+
+    [Fact]
+    public async Task StagedRenameWithStatusRenamesOff_ShowsDiffOfBothRows()
+    {
+        _repo.Run("config", "status.renames", "false");
+        _repo.WriteFile("a.txt", Lines);
+        _repo.Commit("Base");
+        _repo.Run("mv", "a.txt", "f.txt");
+        _repo.WriteFile("f.txt", Lines.Replace("three", "changed"));
+        _repo.Run("add", "-A");
+
+        await SelectAsync("f.txt", staged: true);
+        Assert.Equal("f.txt", _tab!.ChangesDiffHeader);
+        Assert.Contains(_tab.ChangesDiffLines!, line => line.Text == "changed");
+
+        _tab.Dispose();
+        await SelectAsync("a.txt", staged: true);
+        Assert.Equal("a.txt", _tab!.ChangesDiffHeader);
+        Assert.Contains(_tab.ChangesDiffLines!, line => line.Kind == DiffLineKind.Removed && line.Text == "three");
     }
 
     [Theory]
