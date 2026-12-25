@@ -17,6 +17,7 @@
 - An error in `Browse files` or `Blame` now shows an error dialog. Before, it opened the crash dialog.
 - A Woodpile that a commit hook started no longer uses the author of that commit for new commits in other repositories. An author that the user sets in the shell stays.
 - The diff now marks a changed word also when only part of a joined character changed, for example the second half of a flag emoji or the skin tone of a hand emoji. Before, such a change got no mark.
+- Switching the layout with `Ctrl+1`, `Ctrl+2` and `Ctrl+3` no longer shrinks the files panel to its minimum width and saves that width. The first visible history row also stays in place.
 
 ## [0.3.0] - 2026-12-25
 

@@ -104,6 +104,7 @@ public sealed partial class MainWindow
 
     private void ApplyLayout(string layout)
     {
+        var historyPlace = FirstVisibleHistoryRow();
         if (_layoutApplied)
         {
             SaveSessionState();
@@ -226,7 +227,13 @@ public sealed partial class MainWindow
         UpdateCommitHeaderHeight();
         _layoutApplied = true;
         UpdateResponsiveSidebar();
-        EnforceLayoutConstraints();
+        // No constraint enforcement here: the bounds still show the old layout until the next layout
+        // pass, so a clamp would use the old panel size. The LayoutUpdated handlers enforce the
+        // constraints after that pass, with the new bounds.
+        if (historyPlace is not null)
+        {
+            RestoreHistoryPlace(historyPlace);
+        }
     }
 
     private void OnOffDetailsBackClick(object? sender, RoutedEventArgs e)
