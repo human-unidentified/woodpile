@@ -388,7 +388,7 @@ public partial class RepoTabViewModel
                 {
                     _historyTips = null;
                     _loadingSource = null;
-                    HistorySummary = UiErrors.Failed("Could not load the history. Try again.", exception);
+                    HistorySummary = UiErrors.Failed(_fileLog, "Could not load the history. Try again.", exception);
                 }
             });
         }
@@ -400,7 +400,7 @@ public partial class RepoTabViewModel
                 {
                     _historyTips = null;
                     _loadingSource = null;
-                    HistorySummary = UiErrors.HistoryFailed(exception);
+                    HistorySummary = UiErrors.HistoryFailed(_fileLog, exception);
                 }
             });
         }

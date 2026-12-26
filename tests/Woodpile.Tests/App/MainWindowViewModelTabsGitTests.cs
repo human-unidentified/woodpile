@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Woodpile.App.ViewModels;
+using Woodpile.App.Views;
 using Woodpile.Git.Ops;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
@@ -467,7 +468,8 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
             new PlatformShell(),
             _ui,
             new FakeDialogs(),
-            Path.Combine(_folder, "cache"))
+            Path.Combine(_folder, "cache"),
+            ColorText.ToHex)
         {
             OpensWithoutTabs = opensWithoutTabs,
             StartupFolder = startupFolder,

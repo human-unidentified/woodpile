@@ -162,7 +162,7 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            await ShowTabDialogAsync(tab, new ErrorDialog("Resolve conflict", UiErrors.Failed("Could not read the conflict.", exception)));
+            await ShowTabDialogAsync(tab, new ErrorDialog("Resolve conflict", ViewErrors.Failed("Could not read the conflict.", exception)));
             return false;
         }
 
@@ -241,7 +241,7 @@ public sealed partial class MainWindow
             }
             catch (Exception exception)
             {
-                viewModel.StatusMessage = UiErrors.Failed("Could not open the editor. Check the editor command in Settings.", exception);
+                viewModel.StatusMessage = ViewErrors.Failed("Could not open the editor. Check the editor command in Settings.", exception);
             }
         }
     }

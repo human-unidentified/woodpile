@@ -22,7 +22,7 @@ internal static class UiErrorBoundary
         }
         catch (Exception exception)
         {
-            var message = UiErrors.Failed($"{what} did not finish. Try again.", exception);
+            var message = ViewErrors.Failed($"{what} did not finish. Try again.", exception);
             await ShowErrorAsync(owner, what, message);
         }
     }

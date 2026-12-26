@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
+using Woodpile.App.Views;
 using Woodpile.Git.Model;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
@@ -50,7 +51,7 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         var before = JsonNode.Parse(File.ReadAllText(path));
 
         var viewModel = new MainWindowViewModel(
-            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"));
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
         viewModel.LoadPreferences();
         ForgetLoadedValues(viewModel);
         File.Delete(path);
@@ -65,7 +66,7 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
     public void RowHighlight_WithoutASettingsFile_IsOffInTheViewModelAndTheDialog()
     {
         var viewModel = new MainWindowViewModel(
-            new SettingsStore(Path.Combine(_folder, "settings.json")), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"));
+            new SettingsStore(Path.Combine(_folder, "settings.json")), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
 
         Assert.False(viewModel.HighlightRows);
         viewModel.LoadPreferences();
@@ -78,7 +79,7 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         var path = Path.Combine(_folder, "settings.json");
         File.WriteAllText(path, """{ "ui": { "diffIgnoreWhitespace": true } }""");
         var viewModel = new MainWindowViewModel(
-            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"));
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
 
         viewModel.LoadPreferences();
 
@@ -92,7 +93,7 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
     {
         var path = Path.Combine(_folder, "settings.json");
         var viewModel = new MainWindowViewModel(
-            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"));
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
         viewModel.LoadPreferences();
 
         viewModel.Diff.Mode = DiffViewMode.SideBySide;
@@ -105,13 +106,29 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         Assert.False(new SettingsStore(path).Load().Ui.DiffIgnoreLineEndings);
     }
 
+    [Theory]
+    [InlineData("red", "#FF0000")]
+    [InlineData("#abc", "#AABBCC")]
+    [InlineData("not a color", "System")]
+    public void ASavedAccent_IsNormalized(string saved, string expected)
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        File.WriteAllText(path, $$"""{ "ui": { "accent": "{{saved}}" } }""");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
+
+        viewModel.LoadPreferences();
+
+        Assert.Equal(expected, viewModel.Accent);
+    }
+
     [Fact]
     public void AnUnknownSyntaxTheme_IsTheDefaultInTheDialog()
     {
         var path = Path.Combine(_folder, "settings.json");
         File.WriteAllText(path, """{ "ui": { "syntaxThemeLight": "Nope", "syntaxThemeDark": null } }""");
         var viewModel = new MainWindowViewModel(
-            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"));
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
 
         viewModel.LoadPreferences();
 
@@ -129,7 +146,7 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         var path = Path.Combine(_folder, "settings.json");
         File.WriteAllText(path, $$"""{ "ui": { "syntaxMaxFileMegabytes": {{saved}} } }""");
         var viewModel = new MainWindowViewModel(
-            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"));
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
 
         viewModel.LoadPreferences();
 
@@ -143,7 +160,7 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
         new SettingsStore(defaultsPath).Save(new Settings());
         var path = Path.Combine(_folder, "settings.json");
         var viewModel = new MainWindowViewModel(
-            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"));
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
 
         viewModel.PersistPreferences();
 

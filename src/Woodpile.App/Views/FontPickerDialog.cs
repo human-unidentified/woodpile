@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Woodpile.App.Controls;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 
@@ -134,7 +135,7 @@ public sealed class FontPickerDialog : DialogBase
         _familyList.ItemsSource = new[] { LoadingLabel };
         _familyList.IsEnabled = false;
         _useFontButton.IsEnabled = false;
-        PopulateWeights(normalized.Weight);
+        PopulateWeights(normalized.Weight.ToFontWeight());
 
         _filterBox.TextChanged += (_, _) =>
         {
@@ -203,14 +204,14 @@ public sealed class FontPickerDialog : DialogBase
         catch (Exception exception)
         {
             entries = [new FamilyEntry(SystemDefaultLabel, null)];
-            failure = UiErrors.Failed("Could not load the font list. Only the system default font is available.", exception);
+            failure = ViewErrors.Failed("Could not load the font list. Only the system default font is available.", exception);
         }
 
         _families = entries;
         _loadingFamilies = false;
         _familyList.IsEnabled = true;
         UpdateFamilyFilter(ResolveInitialFamily(initial.Family));
-        PopulateWeights(initial.Weight);
+        PopulateWeights(initial.Weight.ToFontWeight());
         if (failure is not null)
         {
             SetFooterText(failure, isError: true);
@@ -398,7 +399,7 @@ public sealed class FontPickerDialog : DialogBase
         Close(new FontSelection(
             selectedFamily?.Family?.Name ?? string.Empty,
             _currentSize,
-            weight));
+            weight.ToTextWeight()));
     }
 
     private sealed record FamilyEntry(string Name, FontFamily? Family);

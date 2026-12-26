@@ -27,7 +27,7 @@ public sealed class Sha256HistoryGitTests : IDisposable
 
         var exception = Assert.ThrowsAny<Exception>(() => new HistoryIndex().AddBatch(commits));
 
-        Assert.Equal("SHA-256 repositories are not supported.", UiErrors.HistoryFailed(exception));
+        Assert.Equal("SHA-256 repositories are not supported.", UiErrors.HistoryFailed(null, exception));
     }
 
     public void Dispose() => TestDirectory.Delete(_path);

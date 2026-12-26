@@ -39,7 +39,7 @@ public sealed partial class MainWindow
         {
             viewModel.StatusMessage = exception is InvalidOperationException
                 ? exception.Message
-                : UiErrors.Failed("Could not open the external diff tool.", exception);
+                : ViewErrors.Failed("Could not open the external diff tool.", exception);
         }
     }
 
@@ -74,7 +74,7 @@ public sealed partial class MainWindow
         {
             viewModel.StatusMessage = exception is InvalidOperationException
                 ? exception.Message
-                : UiErrors.Failed("Could not open the merge tool.", exception);
+                : ViewErrors.Failed("Could not open the merge tool.", exception);
             return;
         }
         finally

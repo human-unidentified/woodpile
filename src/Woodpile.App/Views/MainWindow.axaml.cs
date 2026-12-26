@@ -535,7 +535,7 @@ public sealed partial class MainWindow : Window
         {
             if (DataContext is MainWindowViewModel viewModel)
             {
-                viewModel.StatusMessage = UiErrors.Failed("Could not copy to the clipboard. Try again.", exception);
+                viewModel.StatusMessage = ViewErrors.Failed("Could not copy to the clipboard. Try again.", exception);
             }
         }
     }
@@ -794,7 +794,7 @@ public sealed partial class MainWindow : Window
                     // A dialog here would look like an error of the tab that the user sees now.
                     if (viewModel.Tabs.Contains(tab))
                     {
-                        viewModel.StatusMessage = UiErrors.Failed($"{what} did not finish in {tab.Title}. Try again.", exception);
+                        viewModel.StatusMessage = ViewErrors.Failed($"{what} did not finish in {tab.Title}. Try again.", exception);
                     }
                 }
             }, what);

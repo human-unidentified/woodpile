@@ -33,7 +33,7 @@ internal sealed class RepoBrowserWindows
         var window = _registry.Add(repoPath, reference, (cache, index) =>
         {
             viewModel = new RepoBrowserViewModel(
-                tab.Session, cache, tab, tab.Title, reference, UiErrors.Failed, task => App.FireAndForget(task, "Browse files refresh"));
+                tab.Session, cache, tab, tab.Title, reference, ViewErrors.Failed, task => App.FireAndForget(task, "Browse files refresh"));
             try
             {
                 return new RepoBrowserWindow(viewModel, _settingsOwner.BrowserWindow, index, _settingsOwner.SaveBrowserWindow);

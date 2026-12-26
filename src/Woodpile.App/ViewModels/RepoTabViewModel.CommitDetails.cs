@@ -308,7 +308,7 @@ public partial class RepoTabViewModel
             if (!token.IsCancellationRequested)
             {
                 ClearCommitContent();
-                DiffHeader = UiErrors.Failed("Could not load the comparison. Try again.", exception);
+                DiffHeader = UiErrors.Failed(_fileLog, "Could not load the comparison. Try again.", exception);
             }
         }
     }
@@ -405,7 +405,7 @@ public partial class RepoTabViewModel
                 // Without this a reload keeps the error as the details of the commit.
                 CancelAndDispose(ref _detailsCancellation);
                 ClearCommitContent();
-                DiffHeader = UiErrors.Failed("Could not load the commit. Try again.", exception);
+                DiffHeader = UiErrors.Failed(_fileLog, "Could not load the commit. Try again.", exception);
             }
         }
     }
@@ -551,7 +551,7 @@ public partial class RepoTabViewModel
         }
         catch (GitException exception)
         {
-            ShowDiff(UiErrors.Failed("Could not load the diff. Try again.", exception), []);
+            ShowDiff(UiErrors.Failed(_fileLog, "Could not load the diff. Try again.", exception), []);
         }
     }
 
@@ -636,7 +636,7 @@ public partial class RepoTabViewModel
         }
         catch (GitException exception)
         {
-            ShowDiff(UiErrors.Failed("Could not load the diff. Try again.", exception), []);
+            ShowDiff(UiErrors.Failed(_fileLog, "Could not load the diff. Try again.", exception), []);
         }
     }
 }

@@ -193,7 +193,7 @@ public partial class RepoTabViewModel
                 return;
             }
 
-            ShowChangesDiff(UiErrors.Failed("Could not load the diff. Try again.", exception), []);
+            ShowChangesDiff(UiErrors.Failed(_fileLog, "Could not load the diff. Try again.", exception), []);
         }
     }
 
@@ -362,7 +362,7 @@ public partial class RepoTabViewModel
             }
 
             _loadingChanges.MarkFailed(change);
-            ShowChangesDiff(UiErrors.Failed("Could not load the diff. Try again.", exception), []);
+            ShowChangesDiff(UiErrors.Failed(_fileLog, "Could not load the diff. Try again.", exception), []);
         }
     }
 
@@ -489,7 +489,7 @@ public partial class RepoTabViewModel
         {
             token.ThrowIfCancellationRequested();
             _loadingChanges.MarkFailed(change);
-            lines.Add(new DiffLine(DiffLineKind.Context, null, null, UiErrors.Failed("Could not load the diff. Try again.", exception)));
+            lines.Add(new DiffLine(DiffLineKind.Context, null, null, UiErrors.Failed(_fileLog, "Could not load the diff. Try again.", exception)));
         }
 
         return lines;
