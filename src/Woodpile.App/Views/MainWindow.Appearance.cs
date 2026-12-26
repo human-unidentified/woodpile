@@ -78,6 +78,7 @@ public sealed partial class MainWindow
 
     private async void OnOptimizeRepositoryClick(object? sender, RoutedEventArgs e)
     {
+        SlowStatusButton.Flyout?.Hide();
         await RunUiAsync(async () =>
         {
             if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
@@ -109,6 +110,7 @@ public sealed partial class MainWindow
 
     private void OnDismissHealthSuggestionClick(object? sender, RoutedEventArgs e)
     {
+        SlowStatusButton.Flyout?.Hide();
         if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
         {
             return;
@@ -120,6 +122,7 @@ public sealed partial class MainWindow
 
     private void OnCloseHealthBannerClick(object? sender, RoutedEventArgs e)
     {
+        SlowStatusButton.Flyout?.Hide();
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
             tab.CloseHealthBanner();

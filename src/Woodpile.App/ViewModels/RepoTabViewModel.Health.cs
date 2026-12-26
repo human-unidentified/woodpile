@@ -27,7 +27,10 @@ public partial class RepoTabViewModel
     private bool _isHealthBannerVisible;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HealthButtonText))]
     private bool _isHealthSuggestion;
+
+    public string HealthButtonText => IsHealthSuggestion ? "Git status is slow" : "Git status report";
 
     [ObservableProperty]
     private string _healthBannerText = string.Empty;

@@ -79,7 +79,7 @@ public sealed class WindowDriver(MainWindow window)
         // The folder picker of the system has no window here.
         await ViewModel.OpenRepositoryAsync(repo.RepoPath);
         var tab = Tab;
-        // The notice about a slow git status would cover a part of the window on a slow machine only.
+        // The status bar must be the same on a slow and on a fast machine.
         tab.HealthSuggestionDismissed = true;
         await WaitForAsync(
             () => tab.FirstLoad.IsCompleted && tab.HistoryItems?.Count == commits && (commits == 0 || tab.SelectedCommit is not null),
