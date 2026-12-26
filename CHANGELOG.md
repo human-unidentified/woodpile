@@ -10,6 +10,7 @@
 - When a git command fails on Windows because a path is too long (`Filename too long`), the error now adds one hint after the text of git: Windows limits a path to 260 characters, and `git config core.longpaths true` allows longer paths in that repository. Woodpile does not change the git config.
 
 ### Fixed
+- Opening a tab now shows the sidebar branches with the first history rows. Before, the branches arrived about a second later and pushed the sections below them down.
 - A failed save of worktree labels no longer disappears from the status bar at once when its tab is not active. The error waits in its tab and shows when the tab is opened again.
 - A double click on the close button of a tab no longer asks twice and shows the same discard error twice. The second close does nothing while the first one runs.
 - The Discard question for a changed tracked binary file no longer says that the diff shows the new content. The diff shows only the size, and after F5 the question has no stale note about the change.
