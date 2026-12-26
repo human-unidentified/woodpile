@@ -1,17 +1,83 @@
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Woodpile.WindowTests.Fixtures;
+using Xunit.Abstractions;
 
 namespace Woodpile.WindowTests;
 
 [Collection(HeadlessAppCollection.Name)]
 [Trait("Category", "Integration")]
-public sealed class HistoryWindowTests(HeadlessApp app)
+public sealed class HistoryWindowTests(HeadlessApp app, ITestOutputHelper output)
 {
     private const int CommitCount = 300;
+
+    [Fact]
+    public async Task HistoryGraphSplitterDrag_PersistsAcrossTabsAndReopen()
+    {
+        using var first = HistoryRepo.Create(3);
+        using var second = HistoryRepo.Create(3);
+        await app.RunAsync(async driver =>
+        {
+            var firstTab = await driver.OpenAsync(first, commits: 3);
+            var secondTab = await driver.OpenAsync(second, commits: 3);
+            driver.Press(PhysicalKey.Tab, WindowDriver.PlatformModifier);
+            await driver.WaitForAsync(() => driver.ViewModel.ActiveTab == firstTab);
+            var window = driver.Window;
+            var header = driver.Find<Grid>("HistoryHeaderGrid");
+            var splitter = driver.Find<GridSplitter>("HistoryGraphSplitter");
+            var history = new HistoryView(driver);
+            await driver.WaitForAsync(() => history.Rows.Count > 0, () => history.Place);
+            window.UpdateLayout();
+            var before = header.ColumnDefinitions[0].ActualWidth;
+            var point = WindowDriver.CenterOf(splitter);
+            window.MouseMove(point);
+            window.MouseDown(point, MouseButton.Left);
+            for (var step = 1; step <= 10; step++)
+            {
+                window.MouseMove(point + new Point(step * 10, 0), RawInputModifiers.LeftMouseButton);
+            }
+
+            window.MouseUp(point + new Point(100, 0), MouseButton.Left);
+            window.UpdateLayout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            window.UpdateLayout();
+            await driver.WaitForAsync(() => header.ColumnDefinitions[0].ActualWidth > before + 50,
+                () => $"before {before}, header {header.ColumnDefinitions[0].ActualWidth}, splitter {point}");
+            var dragged = header.ColumnDefinitions[0].ActualWidth;
+            await driver.WaitForAsync(() => HistoryView.ViewOf(history.Rows[0]) is Grid row
+                && Math.Abs(row.ColumnDefinitions[0].ActualWidth - dragged) < 0.5);
+
+            using (var settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(HeadlessApp.ProfileFolder, "settings.json"))))
+            {
+                var saved = settings.RootElement.GetProperty("repositories").EnumerateObject()
+                    .Single(entry => string.Equals(entry.Name, first.RepoPath, StringComparison.OrdinalIgnoreCase))
+                    .Value.GetProperty("historyGraphWidth").GetDouble();
+                Assert.Equal(dragged, saved, 1);
+                output.WriteLine($"Graph width before drag: {before}; after drag: {dragged}; saved: {saved}");
+            }
+
+            driver.Press(PhysicalKey.Tab, WindowDriver.PlatformModifier);
+            await driver.WaitForAsync(() => driver.ViewModel.ActiveTab == secondTab);
+            driver.Press(PhysicalKey.Tab, WindowDriver.PlatformModifier);
+            await driver.WaitForAsync(() => driver.ViewModel.ActiveTab == firstTab);
+            await driver.WaitForAsync(() => Math.Abs(header.ColumnDefinitions[0].ActualWidth - dragged) < 0.5);
+            output.WriteLine($"Graph width after tab switch: {header.ColumnDefinitions[0].ActualWidth}");
+
+            driver.ViewModel.CloseTab(firstTab);
+            var reopened = await driver.OpenAsync(first, commits: 3);
+            Assert.NotSame(firstTab, reopened);
+            await driver.WaitForAsync(() => Math.Abs(header.ColumnDefinitions[0].ActualWidth - dragged) < 0.5);
+            Assert.Equal(dragged, reopened.HistoryColumns.GraphWidth, 1);
+            await driver.WaitForAsync(() => history.Rows.Count > 0
+                && HistoryView.ViewOf(history.Rows[0]) is Grid row
+                && Math.Abs(row.ColumnDefinitions[0].ActualWidth - dragged) < 0.5);
+            output.WriteLine($"Graph width after fresh tab: {header.ColumnDefinitions[0].ActualWidth}");
+        });
+    }
 
     [Fact]
     public async Task HistoryColumnWidthChange_KeepsRowAndHeaderAligned()
