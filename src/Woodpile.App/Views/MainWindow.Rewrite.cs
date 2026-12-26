@@ -75,7 +75,7 @@ public sealed partial class MainWindow
                 var dialog = new ConfirmDialog(
                     "Restore backup",
                     $"Reset the current branch and working tree to backup {selected.ShortSha} ({selected.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
-                    scan.Files.Count > 0 ? IgnoredCollisionsText : null,
+                    scan.Files.Count > 0 ? CollisionsText : null,
                     "Restore",
                     dangerous: true,
                     scan.Files,
@@ -157,11 +157,11 @@ public sealed partial class MainWindow
             if (changed || scan.Files.Count > 0 || scan.Refusal is not null)
             {
                 var resetText = changed ? "Reset hard to the backup? New commits stay in a new backup." : null;
-                var ignoredText = scan.Files.Count > 0 ? IgnoredCollisionsText : null;
+                var collisionsText = scan.Files.Count > 0 ? CollisionsText : null;
                 var dialog = new ConfirmDialog(
                     "Undo history edit",
                     changed ? "There are new commits or changes since the rewrite." : $"Reset hard to {result.Backup.ShortSha}?",
-                    string.Join(" ", new[] { resetText, ignoredText }.OfType<string>()),
+                    string.Join(" ", new[] { resetText, collisionsText }.OfType<string>()),
                     "Undo",
                     dangerous: true,
                     scan.Files,
@@ -191,8 +191,8 @@ public sealed partial class MainWindow
         await ResetToBackupAsync(viewModel, tab, "Undo history edit", result.Backup.RefName, stashLocalChanges);
     }
 
-    private const string IgnoredCollisionsText =
-        "The reset replaces these ignored files. Woodpile always puts them into a stash first.";
+    private const string CollisionsText =
+        "The reset replaces these files that are not in git. Woodpile always puts them into a stash first.";
 
     private static ConfirmOption StashBeforeResetOption { get; } = new(
         "Stash local changes first",

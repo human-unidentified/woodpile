@@ -507,7 +507,7 @@ public sealed class RewriteOps
     public const string UnfinishedOperationMessage = "Finish or abort the current merge, rebase, cherry-pick or revert first.";
 
     public const string TooManyFilesMessage =
-        "Too many ignored files to stash without your other changes. Turn on \"Stash local changes first\".";
+        "Too many files that are not in git to stash without your other changes. Turn on \"Stash local changes first\".";
 
     // "git stash push" passes the paths on to other git commands as arguments, and Windows limits their length.
     private const int MaxPathStashLength = 20_000;
@@ -537,14 +537,37 @@ public sealed class RewriteOps
             return RestoreScan.Refused(blocked);
         }
 
-        var scan = await new IgnoredCollisionReader(_runner)
-            .ReadAsync(repoPath, backupRef, cancellationToken)
-            .ConfigureAwait(false);
+        var scan = await ScanLostByResetAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
         return !stashLocalChanges
             && scan.Files.Sum(path => path.Length + 22) > MaxPathStashLength
             && await HasLocalChangesAsync(repoPath, cancellationToken).ConfigureAwait(false)
             ? RestoreScan.Refused(TooManyFilesMessage)
             : scan;
+    }
+
+    private async Task<RestoreScan> ScanLostByResetAsync(string repoPath, string backupRef, CancellationToken cancellationToken)
+    {
+        var ignored = await new IgnoredCollisionReader(_runner)
+            .ReadAsync(repoPath, backupRef, cancellationToken)
+            .ConfigureAwait(false);
+        if (ignored.Refusal is not null)
+        {
+            return ignored;
+        }
+
+        var all = await new ResetCollisionReader(_runner)
+            .ReadAsync(repoPath, backupRef, cancellationToken)
+            .ConfigureAwait(false);
+        if (all.Refusal is not null)
+        {
+            return RestoreScan.Refused(all.Refusal);
+        }
+
+        var untracked = all.Files.Except(ignored.Files, StringComparer.Ordinal).ToList();
+        return new RestoreScan(ignored.Files.Concat(untracked).Order(StringComparer.Ordinal).ToList(), null)
+        {
+            Untracked = untracked,
+        };
     }
 
     public async Task<string?> UndoBackupAsync(
@@ -593,8 +616,9 @@ public sealed class RewriteOps
             throw new InvalidOperationException(scan.Refusal);
         }
 
-        var ignored = scan.Files;
-        var dirty = ignored.Count > 0
+        // A full stash takes the untracked files itself. Only the ignored files must go into the index first.
+        var files = stashLocalChanges ? scan.Files.Except(scan.Untracked, StringComparer.Ordinal).ToList() : scan.Files;
+        var dirty = files.Count > 0
             && await HasLocalChangesAsync(repoPath, cancellationToken).ConfigureAwait(false);
         var staged = dirty && !stashLocalChanges
             && await HasStagedChangesAsync(repoPath, cancellationToken).ConfigureAwait(false);
@@ -603,22 +627,23 @@ public sealed class RewriteOps
 
         // The first write is done, so a cancel must not stop between the stash and the reset.
         string? stashMessage = null;
-        if (stashLocalChanges || ignored.Count > 0)
+        if (stashLocalChanges || files.Count > 0)
         {
+            var kind = scan.Untracked.Count > 0 ? "untracked files " : "ignored files ";
             var content = stashLocalChanges ? string.Empty
-                : staged ? "ignored files and staged changes "
-                : "ignored files ";
+                : staged ? $"{kind}and staged changes "
+                : kind;
             var message = $"Woodpile: {content}before restoring {shortSha}";
             // "stash push --all" would take every ignored file. Added by name, these files go into the normal
             // stash. With other changes that must not be stashed, only a stash of the paths can do it.
-            var addFirst = ignored.Count > 0 && (stashLocalChanges || !dirty);
+            var addFirst = files.Count > 0 && (stashLocalChanges || !dirty);
             // git decides what there is to stash. Only a new refs/stash value proves that a stash was made.
             var before = await ReadStashShaAsync(repoPath).ConfigureAwait(false);
             try
             {
                 if (addFirst)
                 {
-                    await RunOnPathsAsync(repoPath, ["add", "--force"], ignored, onOutput).ConfigureAwait(false);
+                    await RunOnPathsAsync(repoPath, ["add", "--force"], files, onOutput).ConfigureAwait(false);
                 }
 
                 if (stashLocalChanges || addFirst)
@@ -629,7 +654,7 @@ public sealed class RewriteOps
                 }
                 else
                 {
-                    await StashPathsAsync(repoPath, message, ignored, onOutput).ConfigureAwait(false);
+                    await StashPathsAsync(repoPath, message, files, onOutput).ConfigureAwait(false);
                 }
             }
             catch (GitException) when (addFirst)
@@ -637,7 +662,7 @@ public sealed class RewriteOps
                 // The files were not in the index before. "reset" would also drop a staged removal of them.
                 if (await ReadStashShaAsync(repoPath).ConfigureAwait(false) == before)
                 {
-                    await RunOnPathsAsync(repoPath, ["rm", "--cached", "--quiet", "--force", "--ignore-unmatch"], ignored, onOutput)
+                    await RunOnPathsAsync(repoPath, ["rm", "--cached", "--quiet", "--force", "--ignore-unmatch"], files, onOutput)
                         .ConfigureAwait(false);
                 }
 
@@ -654,14 +679,12 @@ public sealed class RewriteOps
             }
         }
 
-        if (ignored.Count > 0)
+        if (scan.Files.Count > 0)
         {
-            var left = await new IgnoredCollisionReader(_runner)
-                .ReadAsync(repoPath, backupRef, CancellationToken.None)
-                .ConfigureAwait(false);
+            var left = await ScanLostByResetAsync(repoPath, backupRef, CancellationToken.None).ConfigureAwait(false);
             if (left.Refusal is not null || left.Files.Count > 0)
             {
-                throw new InvalidOperationException("Not all ignored files went into the stash. The branch was not reset.");
+                throw new InvalidOperationException("Not all files in the way went into the stash. The branch was not reset.");
             }
         }
 
