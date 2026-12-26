@@ -1,14 +1,14 @@
-## What
+## What and why
 
-<!-- One or two sentences: what changes for the user or for the code. Task ID from the plan, e.g. M11-04. -->
+<!-- Describe the change, its reason, and any limits. Use a Conventional Commit PR title. -->
 
-## How to check
+## Verification
 
-<!-- Manual steps. UI changes: add a screenshot in light and dark theme. -->
+<!-- List commands and results. State what was not checked.
+Follow AGENTS.md for build, tests, and Native AOT checks.
+For UI changes, check the light theme locally at normal and minimum sizes,
+with short and long text. Do not attach screenshots.
+Update CHANGELOG.md under [Unreleased] for user-visible changes,
+or explain why no entry is needed. -->
 
-## Checklist
-
-- [ ] `dotnet build Woodpile.sln` has no warnings
-- [ ] `dotnet test Woodpile.sln` is green
-- [ ] UI change: screenshots in light and dark theme attached (tools/ui-shot.ps1)
-- [ ] `CHANGELOG.md` → `[Unreleased]` updated (user-visible changes only)
+Task: <id>
