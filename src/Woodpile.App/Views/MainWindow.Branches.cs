@@ -111,10 +111,6 @@ public sealed partial class MainWindow
         }
     }
 
-    // A pull without the dialog does not show its mode, so a last choice from another repository must not start a rebase.
-    private static PullStrategy PullStrategyWithoutDialog(MainWindowViewModel viewModel, RepoTabViewModel tab) =>
-        PullMode.For(viewModel.GetRepositorySettings(tab.RepoPath).PullBehavior, lastWasRebase: false);
-
     private static string ResolveBaseBranchName(
         MainWindowViewModel viewModel,
         RepoTabViewModel tab)

@@ -11,6 +11,9 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
     public Task<PushDialogResult?> ShowPushAsync(PushDialogRequest request) =>
         new PushDialog(request).ShowDialog<PushDialogResult?>(Owner);
 
+    public Task<PullDialogResult?> ShowPullAsync(PullDialogRequest request) =>
+        new PullDialog(request).ShowDialog<PullDialogResult?>(Owner);
+
     public Task<bool> ConfirmAsync(ConfirmRequest request) =>
         new ConfirmDialog(request.Title, request.Question, request.Detail, request.ConfirmText, request.Dangerous)
             .ShowDialog<bool>(Owner);
