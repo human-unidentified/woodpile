@@ -45,7 +45,7 @@ jobs:
                   throw "Tag $env:GITHUB_REF_NAME is not newer than the latest tag v$latest. Bump the version."
               }
           } else {
-              $version = '0.4.0-dev'
+              $version = '0.5.0-dev'
           }
           "VERSION=$version" >> $env:GITHUB_ENV
           Write-Output "Building version $version"

@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
+Woodpile 0.4.0 protects more of your files and opens repositories from the command line.
+
+- **Open from the command line.** `Woodpile.exe <folder>` or `Woodpile.exe .` opens a repository in a tab.
+- **One window.** A second start brings the open window to the front instead of starting another copy.
+- **Safer with ignored files.** Checkout, merge, pull, rebase, stash apply and similar actions now stop before they overwrite a file such as `.env`.
+- **Limits of this check.** It misses some cases: the later commits of a multi-commit cherry-pick or revert started outside Woodpile, changes that auto-stash puts back after a merge, and files moved into a renamed directory.
+- **Pull connects twice**, so git or ssh can ask for a password twice. A commit that arrives between the two is not checked.
+- **Safer backup restore.** Untracked files that it would overwrite go into a stash first.
+- **Your Amend message stays** when you close the tab or the window.
+- **Better Abort and `git am`.** On Windows, a failed Abort no longer reports success. A stopped `git am` can now continue, skip or abort.
+- **Steadier window.** The sidebar keeps its place after filtering, and branches show as soon as a tab opens.
+- **Long paths on Windows.** The error now tells you how to allow them.
+
 ### Added
 - `Woodpile.exe <folder>` opens the named repository in a tab after the last session is restored, and `Woodpile.exe .` opens the repository of the current folder. A path inside a repository opens its top folder.
 
