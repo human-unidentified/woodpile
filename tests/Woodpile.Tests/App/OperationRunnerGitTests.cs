@@ -439,7 +439,7 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         _repo.Commit("Theirs");
         _repo.Checkout("main");
         await Assert.ThrowsAsync<GitException>(() => _repo.Runner.RunAsync(_repo.RepoPath, ["merge", "other"]));
-        await _tab.ShowCurrentStatusAsync();
+        await _tab.RefreshStatusAsync();
         Assert.True(_tab.CanAbortOperation);
     }
 }

@@ -1,0 +1,101 @@
+using System.Collections.Concurrent;
+using Woodpile.App.ViewModels;
+using Woodpile.Git.Running;
+using Woodpile.Platform.Logging;
+using Woodpile.Tests.App.Fakes;
+using Woodpile.Tests.Fixtures;
+
+namespace Woodpile.Tests.App;
+
+/// <summary>Status refreshes that overlap, as with a slow git status.</summary>
+[Trait("Category", "Integration")]
+public sealed class StatusRefreshOrderGitTests : IDisposable
+{
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+
+    private readonly TempRepo _repo = new();
+    private readonly InlineUiDispatcher _ui = new();
+    private readonly StatusGates _git = new();
+
+    public StatusRefreshOrderGitTests()
+    {
+        _repo.WriteFile("base.txt", "base");
+        _repo.Commit("Initial commit");
+    }
+
+    public void Dispose() => _repo.Dispose();
+
+    [Fact]
+    public async Task OlderStatus_ShowsWhileANewerOneStillRuns()
+    {
+        using var tab = await OpenAsync();
+        _repo.WriteFile("first.txt", "first");
+        var (older, olderGate) = await StartRefreshAsync(tab);
+        var (newer, newerGate) = await StartRefreshAsync(tab);
+
+        olderGate.SetResult();
+        await older.WaitAsync(Limit);
+
+        Assert.Equal("first.txt", Assert.Single(tab.UnstagedChanges).Path);
+        newerGate.SetResult();
+        await newer.WaitAsync(Limit);
+    }
+
+    [Fact]
+    public async Task OlderStatus_ThatEndsLast_DoesNotReplaceTheNewerOne()
+    {
+        using var tab = await OpenAsync();
+        _repo.WriteFile("first.txt", "first");
+        var (older, olderGate) = await StartRefreshAsync(tab);
+        _repo.WriteFile("second.txt", "second");
+        var (newer, newerGate) = await StartRefreshAsync(tab);
+
+        newerGate.SetResult();
+        await newer.WaitAsync(Limit);
+        olderGate.SetResult();
+        await older.WaitAsync(Limit);
+
+        Assert.Equal(2, tab.UnstagedChanges.Count);
+    }
+
+    private async Task<RepoTabViewModel> OpenAsync()
+    {
+        var tab = await TestTab.OpenAsync(_repo, _ui, runner: new GitRunner(_repo.Runner.ExecutablePath, _git));
+        tab.SetRefreshMode(RefreshMode.Paused);
+        await tab.RefreshStatusAsync();
+        await _ui.WaitForObservedAsync();
+        _git.IsHolding = true;
+        return tab;
+    }
+
+    // Returns when git has read the status. The refresh gets the result when the gate opens.
+    private async Task<(Task Refresh, TaskCompletionSource Gate)> StartRefreshAsync(RepoTabViewModel tab)
+    {
+        var refresh = tab.RefreshStatusAsync();
+        Assert.True(await _git.Read.WaitAsync(Limit));
+        Assert.True(_git.Gates.TryDequeue(out var gate));
+        return (refresh, gate);
+    }
+
+    private sealed class StatusGates : ICommandLog
+    {
+        public volatile bool IsHolding;
+
+        public SemaphoreSlim Read { get; } = new(0);
+
+        public ConcurrentQueue<TaskCompletionSource> Gates { get; } = new();
+
+        public void Log(CommandLogEntry entry)
+        {
+            if (!IsHolding || !entry.Arguments.Contains("status"))
+            {
+                return;
+            }
+
+            var gate = new TaskCompletionSource();
+            Gates.Enqueue(gate);
+            Read.Release();
+            gate.Task.Wait(Limit);
+        }
+    }
+}

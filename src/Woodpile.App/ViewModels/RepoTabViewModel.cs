@@ -268,7 +268,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         _disposed = true;
         Queued.Drop();
         DialogCommands.Release();
-        _statusGeneration++;
         _refsGeneration++;
         _worktreesGeneration++;
         _submodulesGeneration++;

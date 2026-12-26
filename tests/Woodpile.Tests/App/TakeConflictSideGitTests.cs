@@ -78,7 +78,7 @@ public sealed class TakeConflictSideGitTests : IAsyncLifetime
     private async Task<OperationIdentity> StartAsync(params string[] arguments)
     {
         ConflictRepo.RunConflict(_repo, arguments);
-        await _tab.ShowCurrentStatusAsync();
+        await _tab.RefreshStatusAsync();
         return _tab.ShownOperation;
     }
 

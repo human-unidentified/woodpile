@@ -176,16 +176,10 @@ public partial class RepoTabViewModel
     private void ReportFailedRefresh(Exception exception) =>
         RefreshFailed?.Invoke(UiErrors.Failed("The command finished, but the view could not refresh. Press F5.", exception));
 
-    public Task RefreshStatusAsync(CancellationToken cancellationToken = default) =>
-        RefreshStatusAsync(evenIfNewerRuns: false, cancellationToken);
-
     /// <summary>
-    /// After this call the tab shows a status that is not older than the call. Use it before a dialog that names the
-    /// current branch: in the background the tab refreshes late, so another program can have changed it.
+    /// After this call the tab shows a status that is not older than the call, also when a newer refresh still runs.
     /// </summary>
-    public Task ShowCurrentStatusAsync() => RefreshStatusAsync(evenIfNewerRuns: true, CancellationToken.None);
-
-    private async Task RefreshStatusAsync(bool evenIfNewerRuns, CancellationToken cancellationToken)
+    public async Task RefreshStatusAsync(CancellationToken cancellationToken = default)
     {
         if (_disposed)
         {
@@ -226,7 +220,7 @@ public partial class RepoTabViewModel
         }
 
         bool IsOutdated() =>
-            _disposed || generation < _shownStatusGeneration || (!evenIfNewerRuns && generation != _statusGeneration);
+            _disposed || generation < _shownStatusGeneration;
     }
 
     private void ApplyStatus(RepoStatus status)

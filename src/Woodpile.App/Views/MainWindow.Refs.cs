@@ -322,7 +322,7 @@ public sealed partial class MainWindow
         string targetBranch,
         string targetRef)
     {
-        await tab.ShowCurrentStatusAsync();
+        await tab.RefreshStatusAsync();
         var confirm = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
             "Rebase",
             $"Rebase {tab.BranchName} onto {targetBranch}?",

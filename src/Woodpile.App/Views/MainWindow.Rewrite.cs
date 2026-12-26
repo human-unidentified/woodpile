@@ -233,7 +233,7 @@ public sealed partial class MainWindow
 
     private async Task<RewriteEligibility?> EnsureRewriteReadyAsync(RepoTabViewModel tab, HistoryRow commit)
     {
-        await tab.ShowCurrentStatusAsync();
+        await tab.RefreshStatusAsync();
         if (tab.HasOperationBanner)
         {
             await ShowTabDialogAsync(tab, new ErrorDialog(
