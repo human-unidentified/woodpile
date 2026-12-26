@@ -40,7 +40,7 @@ public sealed class SubmoduleLossReader
         var commit = await runner.RunAsync(
             parent,
             // The first commit of a shallow parent can be the only one that has the submodule.
-            [.. gitOptions, "-c", "log.showRoot=true", "log", "--remotes", "-1", "--no-show-signature", "--format=%H", $"--find-object={sha}", "--", path],
+            [.. gitOptions, "-c", "log.showRoot=true", "log", "--remotes", "-1", "--no-show-signature", "--ignore-submodules=none", "--format=%H", $"--find-object={sha}", "--", path],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return commit.StandardOutput.Trim().Length > 0;
@@ -98,12 +98,27 @@ public sealed class SubmoduleLossReader
     /// <returns>The name of each submodule by its path.</returns>
     private async Task<IReadOnlyDictionary<string, string>> ReadNamesAsync(Place parent, CancellationToken cancellationToken)
     {
+        // git reads the file from the index and then from HEAD when it is not in the folder.
+        string[][] sources = !parent.IsGitFolder && File.Exists(Path.Combine(parent.Folder, ".gitmodules"))
+            ? [["--file", ".gitmodules"]]
+            : [["--blob", ":.gitmodules"], ["--blob", "HEAD:.gitmodules"]];
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var source in sources)
+        {
+            await AddNamesAsync(parent, source, names, cancellationToken).ConfigureAwait(false);
+            if (names.Count > 0)
+            {
+                break;
+            }
+        }
+
+        return names;
+    }
+
+    private async Task AddNamesAsync(Place parent, string[] source, Dictionary<string, string> names, CancellationToken cancellationToken)
+    {
         const string prefix = "submodule.";
         const string suffix = ".path";
-        // git reads the file from the index too when it is not in the folder.
-        string[] source = !parent.IsGitFolder && File.Exists(Path.Combine(parent.Folder, ".gitmodules"))
-            ? ["--file", ".gitmodules"]
-            : ["--blob", ":.gitmodules"];
         string[] arguments = ["config", "-z", .. source, "--get-regexp", @"^submodule\..*\.path$"];
         var result = await RunAsync(
             parent,
@@ -116,7 +131,6 @@ public sealed class SubmoduleLossReader
             throw new GitException(_runner.ExecutablePath, arguments, parent.Folder, result.ExitCode, result.StandardError);
         }
 
-        var names = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var entry in result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries))
         {
             var end = entry.IndexOf('\n');
@@ -125,8 +139,6 @@ public sealed class SubmoduleLossReader
                 names[entry[(end + 1)..].TrimEnd('/')] = entry[prefix.Length..(end - suffix.Length)];
             }
         }
-
-        return names;
     }
 
     private async Task<(Place Place, string Sha, bool IsDetached)?> FindHeadAsync(

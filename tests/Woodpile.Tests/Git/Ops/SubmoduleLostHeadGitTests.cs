@@ -112,6 +112,30 @@ public sealed class SubmoduleLostHeadGitTests : IDisposable
     }
 
     [Fact]
+    public async Task GitmodulesThatOnlyHeadHas_StillNamesTheSubmodule()
+    {
+        Commit(SubmodulePath);
+        _parent.Run("rm", "--quiet", "--cached", ".gitmodules");
+        File.Delete(Path.Combine(_parent.RepoPath, ".gitmodules"));
+
+        await AssertLostAsync(_parent.RepoPath, (SubmodulePath, Head(SubmodulePath)));
+    }
+
+    [Fact]
+    public async Task IgnoreSubmodulesSetting_DoesNotHideThatTheParentPublishedACommit()
+    {
+        using var holder = new TempRepo();
+        var clone = ClonePublished(_child, _parent, holder, shallow: true);
+        _parent.Run("commit", "--quiet", "--allow-empty", "-m", "Next");
+        MoveSubmoduleToNewCommit(_parent, _child);
+        _parent.Commit("Move the submodule");
+        holder.Run("-C", clone, "pull", "--quiet", "--no-recurse-submodules");
+        holder.Run("-C", clone, "config", "diff.ignoreSubmodules", "all");
+
+        await AssertLostAsync(clone);
+    }
+
+    [Fact]
     public async Task CommitThatOnlyALocalBranchOfTheParentHas_IsListed()
     {
         Commit(SubmodulePath);
