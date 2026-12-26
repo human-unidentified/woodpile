@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Woodpile.App.Controls;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.App.ViewModels.Flows;
 using Woodpile.App.ViewModels.Syntax;

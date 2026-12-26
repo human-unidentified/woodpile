@@ -1,5 +1,4 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using Woodpile.App.Controls;
 using Woodpile.Git.Model;
 using Woodpile.Platform.Storage;
 

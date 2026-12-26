@@ -1,4 +1,4 @@
-namespace Woodpile.App.Controls;
+namespace Woodpile.App.ViewModels;
 
 public enum DiffViewMode
 {

@@ -11,19 +11,19 @@ public sealed class SourceSizeGuardTests
 
     [Fact]
     public void MainWindowCode_HasTheExpectedSize() =>
-        AssertSize("Views", "MainWindow*.cs", MainWindowCodeLimit, nameof(MainWindowCodeLimit));
+        AssertSize("Woodpile.App/Views", "MainWindow*.cs", MainWindowCodeLimit, nameof(MainWindowCodeLimit));
 
     [Fact]
     public void MainWindowMarkup_HasTheExpectedSize() =>
-        AssertSize("Views", "MainWindow.axaml", MainWindowMarkupLimit, nameof(MainWindowMarkupLimit));
+        AssertSize("Woodpile.App/Views", "MainWindow.axaml", MainWindowMarkupLimit, nameof(MainWindowMarkupLimit));
 
     [Fact]
     public void RepoTabViewModel_HasTheExpectedSize() =>
-        AssertSize("ViewModels", "RepoTabViewModel*.cs", RepoTabViewModelLimit, nameof(RepoTabViewModelLimit));
+        AssertSize("Woodpile.App.ViewModels", "RepoTabViewModel*.cs", RepoTabViewModelLimit, nameof(RepoTabViewModelLimit));
 
     private static void AssertSize(string folder, string pattern, int limit, string limitName)
     {
-        var root = Path.Combine(RepositoryRoot.Locate(), "src", "Woodpile.App", folder);
+        var root = Path.Combine(RepositoryRoot.Locate(), "src", folder);
         var lines = Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories)
             .Sum(file => File.ReadLines(file).Count());
 

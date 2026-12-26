@@ -8,6 +8,8 @@ public sealed class UiStyleGuardTests
 {
     private static readonly string AppRoot = Path.Combine(RepositoryRoot.Locate(), "src", "Woodpile.App");
 
+    private static readonly string ViewModelsRoot = Path.Combine(RepositoryRoot.Locate(), "src", "Woodpile.App.ViewModels");
+
     private static readonly string AllowListPath = Path.Combine(
         RepositoryRoot.Locate(), "tests", "Woodpile.Tests", "App", "UiStyleAllowList.txt");
 
@@ -25,10 +27,10 @@ public sealed class UiStyleGuardTests
         new("shape", ".axaml", new Regex(@"\b(CornerRadius|BorderThickness)=""\d")),
         new("shape", ".cs", new Regex(@"new CornerRadius\(\s*\d")),
         new("color", "*", new Regex(@"""#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?""|Color\.(Parse|FromRgb|FromArgb)")),
-        new("named-brush", ".cs", new Regex(@"Brushes\.(?!Transparent\b)\w+"), "Views", "ViewModels"),
+        new("named-brush", ".cs", new Regex(@"Brushes\.(?!Transparent\b)\w+"), "Views", "Woodpile.App.ViewModels"),
         new("symbol", "*", new Regex("[\u2190-\u21FF\u25A0-\u25FF\u2600-\u27BF]|\\uD83C[\\uDC00-\\uDFFF]|\\uD83D[\\uDC00-\\uDFFF]|\\uD83E[\\uDC00-\\uDFFF]")),
         new("plural", "*", new Regex(@"\w\(s\)")),
-        new("raw-exception", ".cs", new Regex(@"(StatusMessage|Header|Summary)\s*=.*\bexception\.Message\b"), "ViewModels"),
+        new("raw-exception", ".cs", new Regex(@"(StatusMessage|Header|Summary)\s*=.*\bexception\.Message\b"), "Woodpile.App.ViewModels"),
         new("fixed-width-field", ".cs", new Regex(@"WithWidth\(new (TextBox|ComboBox|AutoCompleteBox)\b"), "Views"),
         new("form-row-stacked", ".cs", new Regex(@"SetNarrow|StackBreakpoint"), "Views"),
     ];
@@ -308,7 +310,8 @@ public sealed class UiStyleGuardTests
     }
 
     private static IEnumerable<string> SourceFiles() =>
-        Directory.EnumerateFiles(AppRoot, "*.*", SearchOption.AllDirectories)
+        new[] { AppRoot, ViewModelsRoot }
+            .SelectMany(root => Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories))
             .Where(f => f.EndsWith(".axaml", StringComparison.Ordinal) || f.EndsWith(".cs", StringComparison.Ordinal))
             .Where(f => !Relative(f).Split('/').Skip(2).Take(1).Any(folder => SkippedFolders.Contains(folder))
                 && !Relative(f).Contains("/bin/") && !Relative(f).Contains("/obj/"));

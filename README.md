@@ -143,6 +143,7 @@ Setup, runtime packages and known limits: [docs/linux](docs/linux/README.md).
 ```text
 src/Woodpile.Platform/    Processes, settings, logging, OS shell (no git, no UI)
 src/Woodpile.Git/         Git runner, parsers, models, operations, search (no UI)
+src/Woodpile.App.ViewModels/ View models and command flows (no Avalonia)
 src/Woodpile.App/         Avalonia application (Woodpile.exe)
 tests/Woodpile.Tests/     xUnit tests
 tests/Woodpile.WindowTests/ Tests of the main window, no screen needed
