@@ -387,81 +387,44 @@ public partial class RepoTabViewModel
                     return lines;
                 }
 
-                var fullPath = Path.Combine(RepoPath, change.Path);
-                if (!File.Exists(fullPath))
+                var file = await ReadTextFileAsync(change, token);
+                switch (file.Kind)
                 {
-                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, "Missing file"));
-                    return lines;
+                    case TextFileKind.Missing:
+                        lines.Add(new DiffLine(DiffLineKind.Context, null, null, "Missing file"));
+                        break;
+                    case TextFileKind.TooLarge:
+                        lines.Add(new DiffLine(DiffLineKind.Context, null, null, "File larger than 1 MB"));
+                        break;
+                    case TextFileKind.Binary:
+                        lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
+                        break;
+                    default:
+                        lines.AddRange(file.ToDiffLines(DiffLineKind.Added));
+                        sources[^1] = SyntaxFileSource.Untracked(RepoPath, change.Path);
+                        break;
                 }
 
-                var info = new FileInfo(fullPath);
-                if (info.Length > 1024 * 1024)
-                {
-                    _loadingChanges.MarkSizeOnly(change, ShownChanges.SizeStamp(info));
-                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, "File larger than 1 MB"));
-                    return lines;
-                }
-
-                var bytes = await File.ReadAllBytesAsync(fullPath, token);
-                if (bytes.AsSpan().IndexOf((byte)0) >= 0)
-                {
-                    _loadingChanges.MarkSizeOnly(change, ShownChanges.ContentHash(bytes));
-                    lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
-                    return lines;
-                }
-
-                _loadingChanges.SetBlob(change, ShownChanges.ContentHash(bytes));
-                var text = System.Text.Encoding.UTF8.GetString(bytes);
-                var normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal);
-                _loadingChanges.SetNormalizedText(change, normalized);
-                var textLines = normalized.Split('\n');
-                for (var i = 0; i < textLines.Length; i++)
-                {
-                    if (i == textLines.Length - 1 && textLines[i].Length == 0)
-                    {
-                        continue;
-                    }
-
-                    lines.Add(new DiffLine(DiffLineKind.Added, null, i + 1, textLines[i]));
-                }
-
-                sources[^1] = SyntaxFileSource.Untracked(RepoPath, change.Path);
                 return lines;
             }
 
             if (change.Status == 'U')
             {
-                var fullPath = Path.Combine(RepoPath, change.Path);
-                if (!File.Exists(fullPath))
+                var file = await ReadTextFileAsync(change, token);
+                switch (file.Kind)
                 {
-                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, "Conflict — resolve in editor (missing file)"));
-                    return lines;
-                }
-
-                var info = new FileInfo(fullPath);
-                if (info.Length > 1024 * 1024)
-                {
-                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, "Conflict — file larger than 1 MB"));
-                    return lines;
-                }
-
-                var bytes = await File.ReadAllBytesAsync(fullPath, token);
-                if (bytes.AsSpan().IndexOf((byte)0) >= 0)
-                {
-                    lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
-                    return lines;
-                }
-
-                var text = System.Text.Encoding.UTF8.GetString(bytes);
-                var textLines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
-                for (var i = 0; i < textLines.Length; i++)
-                {
-                    if (i == textLines.Length - 1 && textLines[i].Length == 0)
-                    {
-                        continue;
-                    }
-
-                    lines.Add(new DiffLine(DiffLineKind.Context, null, null, textLines[i]));
+                    case TextFileKind.Missing:
+                        lines.Add(new DiffLine(DiffLineKind.Context, null, null, "Conflict — resolve in editor (missing file)"));
+                        break;
+                    case TextFileKind.TooLarge:
+                        lines.Add(new DiffLine(DiffLineKind.Context, null, null, "Conflict — file larger than 1 MB"));
+                        break;
+                    case TextFileKind.Binary:
+                        lines.Add(new DiffLine(DiffLineKind.Message, null, null, "Binary file"));
+                        break;
+                    default:
+                        lines.AddRange(file.ToDiffLines(DiffLineKind.Context));
+                        break;
                 }
 
                 return lines;
@@ -532,6 +495,24 @@ public partial class RepoTabViewModel
         return lines;
     }
 
+    // Every read of a shown file notes the same state, so the discard question knows what the pane showed.
+    private async Task<TextFileContent> ReadTextFileAsync(FileChangeItem change, CancellationToken token)
+    {
+        var file = await TextFileReader.ReadAsync(Path.Combine(RepoPath, change.Path), token);
+        switch (file.Kind)
+        {
+            case TextFileKind.TooLarge or TextFileKind.Binary:
+                _loadingChanges.MarkSizeOnly(change, file.ContentId);
+                break;
+            case TextFileKind.Text:
+                _loadingChanges.SetBlob(change, file.ContentId);
+                _loadingChanges.SetNormalizedText(change, file.Text);
+                break;
+        }
+
+        return file;
+    }
+
     private Task<(IReadOnlyList<DiffFile> Files, bool Hidden)> ReadWorkingFileAsync(FileChangeItem change, CancellationToken token) =>
         WhitespaceDiff.ReadAsync(_diffWhitespace, whitespace => Session.ReadWorkingDiffAsync(
             change.Path, change.IsStaged, change.OldPath, whitespace, token));
@@ -543,49 +524,22 @@ public partial class RepoTabViewModel
         CancellationToken token)
     {
         var path = change.Path;
-        var fullPath = Path.Combine(RepoPath, path);
-        if (!File.Exists(fullPath))
-        {
-            ShowChangesDiff($"{path} (missing)", []);
-            return;
-        }
-
-        var info = new FileInfo(fullPath);
-        if (info.Length > 1024 * 1024)
-        {
-            _loadingChanges.MarkSizeOnly(change, ShownChanges.SizeStamp(info));
-            ShowChangesDiff($"{path} (file larger than 1 MB)", []);
-            return;
-        }
-
-        var bytes = await File.ReadAllBytesAsync(fullPath, token);
+        var file = await ReadTextFileAsync(change, token);
         token.ThrowIfCancellationRequested();
-        if (bytes.AsSpan().IndexOf((byte)0) >= 0)
+        switch (file.Kind)
         {
-            _loadingChanges.MarkSizeOnly(change, ShownChanges.ContentHash(bytes));
-            ShowChangesDiff(path, [new DiffLine(DiffLineKind.Message, null, null, FormatBinarySize(info.Length))]);
-            return;
+            case TextFileKind.Missing:
+                ShowChangesDiff($"{path} (missing)", []);
+                return;
+            case TextFileKind.TooLarge:
+                ShowChangesDiff($"{path} (file larger than 1 MB)", []);
+                return;
+            case TextFileKind.Binary:
+                ShowChangesDiff(path, [new DiffLine(DiffLineKind.Message, null, null, FormatBinarySize(file.Size))]);
+                return;
         }
 
-        _loadingChanges.SetBlob(change, ShownChanges.ContentHash(bytes));
-
-        var text = System.Text.Encoding.UTF8.GetString(bytes);
-        var normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal);
-        _loadingChanges.SetNormalizedText(change, normalized);
-        var lines = normalized.Split('\n');
-        var diffLines = new List<DiffLine>(lines.Length);
-        for (var i = 0; i < lines.Length; i++)
-        {
-            if (i == lines.Length - 1 && lines[i].Length == 0)
-            {
-                continue;
-            }
-
-            diffLines.Add(lineKind == DiffLineKind.Added
-                ? new DiffLine(DiffLineKind.Added, null, i + 1, lines[i])
-                : new DiffLine(DiffLineKind.Context, null, null, lines[i]));
-        }
-
+        var diffLines = file.ToDiffLines(lineKind);
         IReadOnlyList<SyntaxFileSource?> sources = [SyntaxFileSource.Untracked(RepoPath, path)];
         var shown = lineKind == DiffLineKind.Added
             ? await ColorChangesDiffAsync(header, diffLines, sources, token)

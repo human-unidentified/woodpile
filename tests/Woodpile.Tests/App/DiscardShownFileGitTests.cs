@@ -1,5 +1,6 @@
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
+using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;
@@ -118,6 +119,42 @@ public sealed class DiscardShownFileGitTests : IDisposable
                 File.WriteAllText(fullPath, "one\ntwo\n");
             }
         }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ConflictedFile_KeepsTheShownState_AloneOrWithOtherFiles(int files)
+    {
+        _repo.Run("config", "core.autocrlf", "false");
+        _repo.WriteFile("a.txt", "base\n");
+        _repo.Commit("Base");
+        _repo.Run("switch", "--quiet", "-c", "other");
+        _repo.WriteFile("a.txt", "theirs\n");
+        _repo.Commit("Theirs");
+        _repo.Run("switch", "--quiet", "main");
+        _repo.WriteFile("a.txt", "ours\n");
+        _repo.Commit("Ours");
+        Assert.Throws<GitException>(() => _repo.Run("merge", "other"));
+        _repo.WriteFile("new.txt", "new\n");
+        _repo.WriteFile("a.txt", "one\r\ntwo\r\n");
+        using var tab = await TestTab.OpenAsync(_repo, _ui);
+        tab.SetRefreshMode(RefreshMode.Paused);
+        await tab.RefreshStatusAsync();
+        var rows = tab.UnstagedRows!.OfType<ChangeFileRow>()
+            .OrderBy(row => row.File.Path, StringComparer.Ordinal)
+            .Take(files)
+            .ToList<ITreeRow>();
+        tab.SelectChangeRows(isStaged: false, rows, added: null);
+        await _ui.WaitForObservedAsync();
+
+        _repo.WriteFile("a.txt", "one\ntwo\n");
+        var notice = await tab.ReadDiscardNoticeAsync([.. tab.UnstagedChanges.Where(change => change.Path == "a.txt")]);
+        await _ui.WaitForObservedAsync();
+
+        Assert.Equal(
+            "a.txt changed after you looked at it. The diff now shows the new content, but not the line ending changes.",
+            notice);
     }
 
     // The filler keeps the hidden change outside the shown hunk.
