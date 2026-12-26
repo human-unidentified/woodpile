@@ -40,7 +40,7 @@ public sealed class FileTreeBuilderTests
 
         Assert.Equal(["src/App/Views/ (2)", "z.cs"], Describe(entries));
         Assert.False(entries[0].IsExpanded);
-        Assert.Equal(2, FileTreeBuilder.FilesUnder(entries, "src/App/Views").Count);
+        Assert.Equal(2, Assert.Single(entries, entry => entry.FolderKey == "src/App/Views").Files.Count);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class FileTreeBuilderTests
         var entries = Build(["a/x.cs", "a/b/y.cs", "a/b/z.cs"], k => k != "a");
 
         Assert.Equal(["a/ (3)"], Describe(entries));
-        Assert.Equal(["x.cs", "y.cs", "z.cs"], FileTreeBuilder.FilesUnder(entries, "a").Select(c => c.Path.Split('/')[^1]).Order());
+        Assert.Equal(["x.cs", "y.cs", "z.cs"], Assert.Single(entries, entry => entry.FolderKey == "a").Files.Select(c => c.Path.Split('/')[^1]).Order());
     }
 
     [Fact]
@@ -146,12 +146,6 @@ public sealed class FileTreeBuilderTests
         var result = FileTreeBuilder.ResolveSelection(entries);
 
         Assert.Equal(["a/b/x.cs", "a/y.cs"], result.Select(c => c.Path));
-    }
-
-    [Fact]
-    public void FilesUnder_UnknownKey_IsEmpty()
-    {
-        Assert.Empty(FileTreeBuilder.FilesUnder(Build(["a/b.cs"]), "nope"));
     }
 
     [Fact]

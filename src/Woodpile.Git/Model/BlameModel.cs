@@ -31,8 +31,6 @@ public sealed class BlameModel
 
     public IReadOnlyList<BlameGroup> Groups => _groups ??= BuildGroups();
 
-    public int CommitIndexAt(int line) => _commitIndexByLine[line];
-
     /// <summary>The line number in the older version of the file (1-based), or 0 when unknown.</summary>
     public int SourceLineAt(int line) => _sourceLineByLine[line];
 

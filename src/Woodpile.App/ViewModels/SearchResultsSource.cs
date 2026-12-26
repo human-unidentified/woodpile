@@ -60,8 +60,6 @@ public sealed class SearchResultsSource : IList, INotifyCollectionChanged
                 position));
     }
 
-    public bool ContainsIndex(int index) => _seen.Contains(index);
-
     public IEnumerator GetEnumerator()
     {
         for (var i = 0; i < _indices.Count; i++)

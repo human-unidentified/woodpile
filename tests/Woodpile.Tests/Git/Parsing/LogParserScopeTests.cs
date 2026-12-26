@@ -13,7 +13,7 @@ public sealed class LogParserScopeTests
         var commits = new List<Commit>();
         await foreach (var commit in parser.ReadHistoryAsync(
             repo.RepoPath,
-            HistoryScope.ForRevisions(revisions)))
+            new HistoryScope(false, revisions)))
         {
             commits.Add(commit);
         }

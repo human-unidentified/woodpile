@@ -119,7 +119,7 @@ public sealed class LogOutputArgsTests
         using var repo = new TempRepo();
         var (sha, message) = await PrepareSignedRepoAsync(repo);
 
-        var lastMessage = await new CommitOps(repo.Runner).ReadLastCommitMessageAsync(repo.RepoPath);
+        var lastMessage = await repo.ReadHeadMessageAsync();
         Assert.Equal(message, lastMessage.Replace("\r\n", "\n"));
 
         var backup = await new RewriteOps(repo.Runner).CreateBackupAsync(repo.RepoPath);
