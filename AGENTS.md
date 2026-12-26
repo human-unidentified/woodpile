@@ -82,7 +82,7 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 - AOT-safe code only: no reflection, `dynamic`, `Activator.CreateInstance`, `Type.GetType(string)`. JSON via source-generated `JsonSerializerContext`. XAML compiled bindings (`x:DataType` on every View and every `DataTemplate`).
 - Every git call is async and takes a `CancellationToken`. The UI thread never waits for git: no `.Result`, `.Wait()`, `Thread.Sleep`.
 - Git is invoked only through `GitRunner` with `ProcessStartInfo.ArgumentList` (never one concatenated string). File paths go after `--`.
-- No extra NuGet packages without user approval.
+- No extra NuGet packages without user approval. Package versions are in `Directory.Packages.props`, not in project files.
 - Before you use a library API (especially Avalonia 12), check it in the current documentation. API names in task plans are only hints.
 - A `CancellationToken` parameter is always the last parameter of a method. Optional parameters go before it.
 - Fill a bound collection in one step. Build a `List<T>` first, then assign a new collection or call a batch add. Do not call `Clear()` and then `Add` in a loop on a collection that the UI shows.
