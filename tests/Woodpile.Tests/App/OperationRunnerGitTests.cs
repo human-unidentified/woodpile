@@ -70,6 +70,45 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         Assert.False(_tab.Progress.IsVisible);
     }
 
+    [Theory]
+    [InlineData(false, "Operation cancelled.")]
+    [InlineData(true, "Skipped.")]
+    public async Task RunSteps_Stop_SkipsTheNextStepsAndKeepsTheTitle(bool done, string expected)
+    {
+        var next = false;
+        OperationStep[] steps =
+        [
+            new("First", _ => { _tab.Progress.RequestStop(); return Task.CompletedTask; }, Optional: false),
+            new("Second", _ => { next = true; return Task.CompletedTask; }, Optional: false),
+        ];
+
+        var error = await _runner.RunStepsAsync(_tab, "Creating worktree", "feature", steps, () => done, "Skipped.");
+
+        Assert.Equal(expected, error);
+        Assert.False(next);
+        Assert.Equal("Creating worktree", _tab.Progress.Title);
+        Assert.Empty(_dialogs.Shown);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task RunSteps_FailedStep_IsAWarningOnlyWhenItIsOptionalAndTheChangeExists(bool done, bool runsNext)
+    {
+        var next = false;
+        OperationStep[] steps =
+        [
+            new("First", _ => throw new InvalidOperationException("broken"), Optional: true),
+            new("Second", _ => { next = true; return Task.CompletedTask; }, Optional: true),
+        ];
+
+        var error = await _runner.RunStepsAsync(_tab, "Creating worktree", "feature", steps, () => done, "Skipped.");
+
+        Assert.Equal(runsNext, next);
+        Assert.Contains("broken", error);
+        Assert.Equal(runsNext, error!.StartsWith("First failed: ", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Run_GitError_ShowsTheTextOfGit()
     {

@@ -303,7 +303,7 @@ public sealed partial class MainWindow
 
         AddAction(
             $"Compare with {currentBranch}",
-            () => ShowBranchDiffAsync(
+            () => ((MainWindowViewModel)DataContext!).Worktree.ShowBranchDiffAsync(
                 tab,
                 currentBranch,
                 remoteBranchName,

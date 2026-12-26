@@ -1,3 +1,5 @@
+using Woodpile.Git.Model;
+
 namespace Woodpile.App.ViewModels.Dialogs;
 
 /// <summary>The dialogs that a view model can open over the main window.</summary>
@@ -11,6 +13,17 @@ public interface IDialogs
 
     /// <returns>Null when the user cancels.</returns>
     Task<MergeDialogResult?> ShowMergeAsync(MergeDialogRequest request);
+
+    /// <returns>Null when the user cancels.</returns>
+    Task<WorktreeCreateDialogResult?> ShowWorktreeCreateAsync(WorktreeCreateDialogRequest request);
+
+    /// <returns>Null when the user cancels.</returns>
+    Task<DeleteWorktreeDialogResult?> ShowDeleteWorktreeAsync(DeleteWorktreeDialogRequest request);
+
+    /// <returns>Null when the user cancels.</returns>
+    Task<WorktreeMetadata?> ShowWorktreeLabelsAsync(WorktreeLabelsDialogRequest request);
+
+    Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request);
 
     Task<bool> ConfirmAsync(ConfirmRequest request);
 

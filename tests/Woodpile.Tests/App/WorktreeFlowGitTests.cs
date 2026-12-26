@@ -1,0 +1,164 @@
+using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Model;
+using Woodpile.Platform.Storage;
+using Woodpile.Tests.App.Fakes;
+using Woodpile.Tests.Fixtures;
+
+namespace Woodpile.Tests.App;
+
+[Trait("Category", "Integration")]
+public sealed class WorktreeFlowGitTests : IDisposable
+{
+    private readonly TempRepo _repo = new();
+    private readonly string _folder = Directory.CreateTempSubdirectory("woodpile-worktree-").FullName;
+    private readonly InlineUiDispatcher _ui = new();
+    private readonly FakeDialogs _dialogs = new();
+    private MainWindowViewModel _main = null!;
+    private RepoTabViewModel _tab = null!;
+
+    public WorktreeFlowGitTests()
+    {
+        _repo.WriteFile("base.txt", "base");
+        _repo.Commit("Base commit");
+    }
+
+    private string WorktreePath => Path.Combine(_repo.RepoPath, ".worktrees", "feature");
+
+    public void Dispose()
+    {
+        foreach (var tab in _main?.Tabs.ToList() ?? [])
+        {
+            tab.Dispose();
+        }
+
+        _repo.Dispose();
+        TestDirectory.Delete(_folder);
+    }
+
+    [Fact]
+    public async Task CancelledCreate_AddsNothing()
+    {
+        await OpenAsync();
+        _dialogs.Answer(null);
+
+        await _main.Worktree.CreateAsync(_tab);
+
+        var request = Assert.IsType<WorktreeCreateDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal(["main"], request.LocalBranches);
+        Assert.False(Directory.Exists(WorktreePath));
+        Assert.Equal(string.Empty, _tab.Progress.Title);
+    }
+
+    [Fact]
+    public async Task ConfirmedCreate_AddsTheWorktreeWithItsLabelsAndOpensItsTab()
+    {
+        await OpenAsync();
+        _dialogs.Answer(new WorktreeCreateDialogResult("feature", false, "main", "agent", "A task", false, false));
+
+        await _main.Worktree.CreateAsync(_tab);
+
+        Assert.True(File.Exists(Path.Combine(WorktreePath, "base.txt")));
+        Assert.Equal("A task", _repo.Run("config", "branch.feature.description").StandardOutput.Trim());
+        Assert.Equal(2, _main.Tabs.Count);
+        Assert.Null(_tab.Progress.Error);
+        Assert.StartsWith("Worktree created: ", _main.StatusMessage);
+    }
+
+    [Fact]
+    public async Task FailedCreate_KeepsTheErrorInTheSheet()
+    {
+        await OpenAsync();
+        _dialogs.Answer(new WorktreeCreateDialogResult("feature", false, "no-such-commit", "", "", false, false));
+
+        await _main.Worktree.CreateAsync(_tab);
+
+        Assert.False(Directory.Exists(WorktreePath));
+        Assert.NotNull(_tab.Progress.Error);
+        Assert.Equal("Creating worktree", _tab.Progress.Title);
+        Assert.Single(_main.Tabs);
+    }
+
+    [Fact]
+    public async Task CancelledDelete_KeepsTheWorktree()
+    {
+        AddWorktree();
+        await OpenAsync();
+        _dialogs.Answer(null);
+
+        await _main.Worktree.DeleteAsync(_tab, Item());
+
+        var request = Assert.IsType<DeleteWorktreeDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal(("feature", "main", true), (request.BranchName, request.BaseBranch, request.BranchMerged));
+        Assert.True(Directory.Exists(WorktreePath));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConfirmedDelete_RemovesTheWorktreeAndTheChosenBranch(bool deleteBranch)
+    {
+        AddWorktree();
+        await OpenAsync();
+        _dialogs.Answer(new DeleteWorktreeDialogResult(Force: false, DeleteBranch: deleteBranch));
+
+        await _main.Worktree.DeleteAsync(_tab, Item());
+
+        Assert.False(Directory.Exists(WorktreePath));
+        Assert.Equal(!deleteBranch, _repo.Run("branch", "--list", "feature").StandardOutput.Trim().Length > 0);
+    }
+
+    [Fact]
+    public async Task CancelledLabels_WriteNothing()
+    {
+        AddWorktree();
+        await OpenAsync();
+        _dialogs.Answer(null);
+
+        await _main.Worktree.EditLabelsAsync(_tab, Item());
+
+        Assert.IsType<WorktreeLabelsDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(_repo.RepoPath, ".git", "worktrees", "feature"), "woodpile.json"));
+    }
+
+    [Fact]
+    public async Task ConfirmedLabels_AreSaved()
+    {
+        AddWorktree();
+        await OpenAsync();
+        _dialogs.Answer(new WorktreeMetadata { Task = "A task" });
+
+        await _main.Worktree.EditLabelsAsync(_tab, Item());
+
+        Assert.Equal("A task", _repo.Run("config", "branch.feature.description").StandardOutput.Trim());
+        Assert.Equal("Worktree labels updated: feature", _main.StatusMessage);
+    }
+
+    [Fact]
+    public async Task DiffAgainstBase_ShowsTheCommitsOfTheBranch()
+    {
+        AddWorktree();
+        File.WriteAllText(Path.Combine(WorktreePath, "feature.txt"), "feature");
+        _repo.Run("-C", WorktreePath, "add", "feature.txt");
+        _repo.Run("-C", WorktreePath, "commit", "--quiet", "-m", "Feature commit");
+        await OpenAsync();
+        _dialogs.Answer(FakeDialogs.Close);
+
+        await _main.Worktree.ShowDiffAgainstBaseAsync(_tab, Item());
+
+        var request = Assert.IsType<DiffPreviewDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal(("Worktree branch diff", "main...feature · 1 file"), (request.Title, request.Header));
+    }
+
+    private async Task OpenAsync()
+    {
+        _main = TestMainViewModel.Create(new SettingsStore(Path.Combine(_folder, "settings.json")), _ui, _dialogs);
+        _tab = await TestTab.OpenAsync(_repo, _ui);
+        _main.Tabs.Add(_tab);
+        _main.ActiveTab = _tab;
+    }
+
+    private void AddWorktree() => _repo.Run("worktree", "add", "--quiet", "-b", "feature", WorktreePath);
+
+    private WorktreeItem Item() => new(WorktreePath, isMain: false, "feature") { BranchName = "feature" };
+}

@@ -389,6 +389,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Push = new PushFlow(this, Operations, dialogs);
         Pull = new PullFlow(this, Operations, dialogs);
         Merge = new MergeFlow(this, Operations, dialogs);
+        Worktree = new WorktreeFlow(this, Operations, dialogs, platformShell, LogCritical);
     }
 
     public OperationRunner Operations { get; }
@@ -398,6 +399,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public PullFlow Pull { get; }
 
     public MergeFlow Merge { get; }
+
+    public WorktreeFlow Worktree { get; }
 
     public ObservableCollection<RepoTabViewModel> Tabs { get; } = [];
 
@@ -1951,7 +1954,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _ => Settings.RepositorySettings.DefaultPullBehavior,
     };
 
-    private static bool PathsEqual(string first, string second) => string.Equals(
+    internal static bool PathsEqual(string first, string second) => string.Equals(
         TryGetFullPath(first),
         TryGetFullPath(second),
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);

@@ -1,4 +1,4 @@
-namespace Woodpile.App.Views;
+namespace Woodpile.App.ViewModels.Dialogs;
 
 public sealed record WorktreeCreateDialogResult(
     string BranchName,
