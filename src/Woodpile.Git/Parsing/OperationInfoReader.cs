@@ -121,7 +121,7 @@ public sealed partial class OperationInfoReader
     {
         try
         {
-            return await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+            return await StateFile.ReadAsync(path, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {

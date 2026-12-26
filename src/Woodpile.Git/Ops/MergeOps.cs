@@ -108,6 +108,13 @@ public sealed class MergeOps
         };
         await new OverwriteCheck(_runner).ForAbortAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
+
+        // Git exits with 0 also when it cannot delete the state file, and a later commit would record the unfinished operation.
+        if (state != RepoState.Clean
+            && await new StatusParser(_runner).ReadStateAsync(repoPath, cancellationToken: CancellationToken.None).ConfigureAwait(false) == state)
+        {
+            throw new InvalidOperationException("Git could not finish the abort. Try again.");
+        }
     }
 
     public async Task SkipAsync(string repoPath, RepoState state, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
