@@ -23,7 +23,16 @@ public sealed partial class DiffPane : Grid
     public static readonly StyledProperty<bool> IsCoveredProperty =
         DiffViewControl.IsCoveredProperty.AddOwner<DiffPane>();
 
+    public static readonly StyledProperty<DiffDisplayViewModel?> DisplayProperty =
+        AvaloniaProperty.Register<DiffPane, DiffDisplayViewModel?>(nameof(Display));
+
     public DiffPane() => InitializeComponent();
+
+    public DiffDisplayViewModel? Display
+    {
+        get => GetValue(DisplayProperty);
+        set => SetValue(DisplayProperty, value);
+    }
 
     public bool IsCovered
     {
@@ -56,9 +65,9 @@ public sealed partial class DiffPane : Grid
             toggle.IsChecked = true;
         }
 
-        if (DataContext is MainWindowViewModel viewModel)
+        if (Display is { } display)
         {
-            viewModel.SetDiffMode(DiffViewMode.Inline);
+            display.Mode = DiffViewMode.Inline;
         }
     }
 
@@ -69,9 +78,9 @@ public sealed partial class DiffPane : Grid
             toggle.IsChecked = true;
         }
 
-        if (DataContext is MainWindowViewModel viewModel)
+        if (Display is { } display)
         {
-            viewModel.SetDiffMode(DiffViewMode.SideBySide);
+            display.Mode = DiffViewMode.SideBySide;
         }
     }
 }

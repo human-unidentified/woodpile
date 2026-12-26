@@ -4,7 +4,7 @@
             xmlns:controls="using:Woodpile.App.Controls"
             xmlns:views="using:Woodpile.App.Views"
             x:Class="Woodpile.App.Views.DiffToolbar"
-            x:DataType="vm:MainWindowViewModel"
+            x:DataType="vm:DiffDisplayViewModel"
             Orientation="Horizontal"
             Spacing="{StaticResource Space2}"
             VerticalAlignment="Center">
@@ -28,9 +28,9 @@
     </Button>
     <Button x:Name="OptionsButton"
             Classes="mini icon diffTool"
-            Classes.on="{Binding HidesDiffChanges}"
-            ToolTip.Tip="{Binding DiffOptionsToolTip}"
-            AutomationProperties.Name="{Binding DiffOptionsName}">
+            Classes.on="{Binding HidesChanges}"
+            ToolTip.Tip="{Binding OptionsToolTip}"
+            AutomationProperties.Name="{Binding OptionsName}">
         <controls:StrokeIcon Data="{StaticResource IconDiffOptions}" Size="14" />
         <Button.Flyout>
             <Flyout Placement="BottomEdgeAlignedRight"

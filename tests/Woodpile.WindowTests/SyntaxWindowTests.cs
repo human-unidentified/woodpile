@@ -30,7 +30,7 @@ public sealed class SyntaxWindowTests(HeadlessApp app)
 
             // One context row, one removed row and one added row.
             await driver.WaitForAsync(() => view.ColoredTextCount == 3, () => $"{view.ColoredTextCount} colored texts");
-            driver.ViewModel.SetDiffMode(DiffViewMode.SideBySide);
+            driver.ViewModel.Diff.Mode = DiffViewMode.SideBySide;
             // The context row is on both sides.
             await driver.WaitForAsync(() => view.ColoredTextCount == 4, () => $"{view.ColoredTextCount} colored texts");
         });
@@ -52,7 +52,7 @@ public sealed class SyntaxWindowTests(HeadlessApp app)
             // One process for both blobs.
             Assert.Equal(1, ColorGitCalls());
 
-            driver.ViewModel.SetDiffMode(DiffViewMode.SideBySide);
+            driver.ViewModel.Diff.Mode = DiffViewMode.SideBySide;
             await driver.WaitForAsync(() => view.ColoredTextCount == 4);
             driver.ViewModel.SetTheme("Dark");
             driver.ViewModel.SetTheme("Light");
@@ -89,7 +89,7 @@ public sealed class SyntaxWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => tab.ChangesDiffLines is not null && changesView.HasDrawnItsLines);
 
             // Only the commit diff follows the mode, so only the covered view renders again.
-            driver.ViewModel.SetDiffMode(DiffViewMode.SideBySide);
+            driver.ViewModel.Diff.Mode = DiffViewMode.SideBySide;
 
             await driver.WaitForAsync(() => changesView.ColoredTextCount == 3, () => $"{changesView.ColoredTextCount} colored texts");
             Assert.True(commitView.IsCovered);
@@ -97,7 +97,7 @@ public sealed class SyntaxWindowTests(HeadlessApp app)
             // The added file of the first commit has two rows.
             tab.ShowWorkspace(changes: false);
             await driver.WaitForAsync(() => commitView.ColoredTextCount == 2, () => $"{commitView.ColoredTextCount} colored texts");
-            driver.ViewModel.SetDiffMode(DiffViewMode.Inline);
+            driver.ViewModel.Diff.Mode = DiffViewMode.Inline;
         });
     }
 

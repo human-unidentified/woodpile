@@ -79,7 +79,7 @@ public sealed class DiffArrowsWindowTests(HeadlessApp app)
         repo.Commit("Change");
         await app.RunAsync(async driver =>
         {
-            driver.ViewModel.SetDiffMode(DiffViewMode.SideBySide);
+            driver.ViewModel.Diff.Mode = DiffViewMode.SideBySide;
             var tab = await driver.OpenAsync(repo, commits: 2);
             await tab.SelectCommitByShaAsync(repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
             var pane = driver.Find<DiffPane>("DiffGrid");

@@ -4,9 +4,9 @@
       xmlns:controls="using:Woodpile.App.Controls"
       xmlns:views="using:Woodpile.App.Views"
       x:Class="Woodpile.App.Views.DiffPane"
-      x:DataType="vm:MainWindowViewModel"
+      x:DataType="vm:DiffDisplayViewModel"
       RowDefinitions="Auto,Auto,*">
-    <Border Grid.Row="0" Classes="paneHeader">
+    <Border Grid.Row="0" Classes="paneHeader" DataContext="{Binding $parent[views:DiffPane].Display}">
         <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
             <TextBlock Text="{Binding $parent[views:DiffPane].Title}"
                        Classes="mono muted"
@@ -20,12 +20,12 @@
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
                     <ToggleButton Classes="seg"
                                   Content="Inline"
-                                  IsChecked="{Binding IsDiffInline, Mode=OneWay}"
+                                  IsChecked="{Binding IsInline, Mode=OneWay}"
                                   Click="OnDiffModeInlineClick"
                                   ToolTip.Tip="Show changes in a single pane" />
                     <ToggleButton Classes="seg"
                                   Content="Side by side"
-                                  IsChecked="{Binding IsDiffSideBySide, Mode=OneWay}"
+                                  IsChecked="{Binding IsSideBySide, Mode=OneWay}"
                                   Click="OnDiffModeSideBySideClick"
                                   ToolTip.Tip="Show old and new versions side by side" />
                 </StackPanel>
@@ -33,12 +33,14 @@
         </Grid>
     </Border>
     <views:HiddenChangesNotice Grid.Row="1"
-                               Text="{Binding $parent[views:DiffPane].HiddenNotice}" />
+                               Text="{Binding $parent[views:DiffPane].HiddenNotice}"
+                               Display="{Binding $parent[views:DiffPane].Display}" />
     <controls:DiffViewControl x:Name="DiffView"
                               Grid.Row="2"
+                              DataContext="{Binding $parent[views:DiffPane].Display}"
                               Lines="{Binding $parent[views:DiffPane].Lines}"
                               IsCovered="{Binding $parent[views:DiffPane].IsCovered}"
-                              Mode="{Binding DiffMode}"
-                              DiffTypeface="{Binding DiffTypefaceValue}"
-                              DiffFontSize="{Binding DiffFontSelection.Size}" />
+                              Mode="{Binding Mode}"
+                              DiffTypeface="{Binding Font, Converter={x:Static views:DiffFontConverters.Typeface}}"
+                              DiffFontSize="{Binding Font.Size}" />
 </Grid>

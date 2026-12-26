@@ -28,8 +28,8 @@ public sealed class DiscardHiddenChangesWindowTests(HeadlessApp app)
         await app.RunAsync(async driver =>
         {
             var tab = await driver.OpenAsync(repo, commits: 1);
-            driver.ViewModel.IgnoreWhitespaceChanges = ignored == "all whitespace";
-            driver.ViewModel.IgnoreLineEndingChanges = ignored == "line endings";
+            driver.ViewModel.Diff.IgnoreWhitespaceChanges = ignored == "all whitespace";
+            driver.ViewModel.Diff.IgnoreLineEndingChanges = ignored == "line endings";
             await driver.WaitForAsync(() => tab.ChangesCount == 1);
 
             // The history view has no selected file, so the toolbar asks about all changes.
@@ -60,7 +60,7 @@ public sealed class DiscardHiddenChangesWindowTests(HeadlessApp app)
         await app.RunAsync(async driver =>
         {
             var tab = await driver.OpenAsync(repo, commits: 1);
-            driver.ViewModel.IgnoreWhitespaceChanges = true;
+            driver.ViewModel.Diff.IgnoreWhitespaceChanges = true;
             await SelectRowAsync(driver, tab, folder: false);
             await driver.WaitForAsync(() => tab.ChangesDiffLines?.Any(line => line.Text == "TWO") == true);
             // No refresh comes before the key.
