@@ -493,7 +493,7 @@ public sealed partial class MainWindow
 
         AddAction(
             $"Compare with {currentBranch}",
-            () => ShowBranchDiffAsync(
+            () => viewModel.Worktree.ShowBranchDiffAsync(
                 tab,
                 tab.BranchName == "detached HEAD" ? "HEAD" : tab.BranchName,
                 branch.Name,
@@ -505,7 +505,7 @@ public sealed partial class MainWindow
             () => OpenCreateBranchDialogAsync(viewModel, tab, branch.Name));
         AddAction(
             "New worktree...",
-            () => OpenCreateWorktreeDialogAsync(viewModel, tab, null, branch.Name));
+            () => viewModel.Worktree.CreateAsync(tab, preselectedBranch: branch.Name));
         flyout.Items.Add(new Separator());
 
         var prIsBaseBranch = PullRequestBranchRule.IsBaseBranch(
@@ -609,7 +609,7 @@ public sealed partial class MainWindow
         AddAction("Create branch...",
             () => OpenCreateBranchDialogAsync(viewModel, tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"));
         AddAction("Create tag...", () => OpenCreateTagDialogAsync(viewModel, tab, commit.Sha, commit.ShortSha, commit.Subject));
-        AddAction("Create worktree...", () => OpenCreateWorktreeDialogAsync(viewModel, tab, commit.Sha, null));
+        AddAction("Create worktree...", () => viewModel.Worktree.CreateAsync(tab, commit.Sha));
         AddAction("Checkout detached", async () =>
         {
             var ok = await new ConfirmDialog(

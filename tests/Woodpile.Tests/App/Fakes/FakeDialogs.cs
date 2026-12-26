@@ -1,4 +1,5 @@
 using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Model;
 
 namespace Woodpile.Tests.App.Fakes;
 
@@ -26,6 +27,21 @@ internal sealed class FakeDialogs : IDialogs
 
     public Task<MergeDialogResult?> ShowMergeAsync(MergeDialogRequest request) =>
         Task.FromResult((MergeDialogResult?)Show(request, answer => answer is null or MergeDialogResult));
+
+    public Task<WorktreeCreateDialogResult?> ShowWorktreeCreateAsync(WorktreeCreateDialogRequest request) =>
+        Task.FromResult((WorktreeCreateDialogResult?)Show(request, answer => answer is null or WorktreeCreateDialogResult));
+
+    public Task<DeleteWorktreeDialogResult?> ShowDeleteWorktreeAsync(DeleteWorktreeDialogRequest request) =>
+        Task.FromResult((DeleteWorktreeDialogResult?)Show(request, answer => answer is null or DeleteWorktreeDialogResult));
+
+    public Task<WorktreeMetadata?> ShowWorktreeLabelsAsync(WorktreeLabelsDialogRequest request) =>
+        Task.FromResult((WorktreeMetadata?)Show(request, answer => answer is null or WorktreeMetadata));
+
+    public Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request)
+    {
+        Show(request, answer => answer == Close);
+        return Task.CompletedTask;
+    }
 
     public Task<bool> ConfirmAsync(ConfirmRequest request) =>
         Task.FromResult((bool)Show(request, answer => answer is bool)!);

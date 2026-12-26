@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Model;
 
 namespace Woodpile.App.Views;
 
@@ -16,6 +17,39 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
 
     public Task<MergeDialogResult?> ShowMergeAsync(MergeDialogRequest request) =>
         new MergeDialog(request).ShowDialog<MergeDialogResult?>(Owner);
+
+    public Task<WorktreeCreateDialogResult?> ShowWorktreeCreateAsync(WorktreeCreateDialogRequest request) =>
+        new WorktreeCreateDialog(
+            request.MainPath,
+            request.CurrentBranch,
+            request.LocalBranches,
+            request.SelectedCommitSha,
+            request.PreselectedBranch,
+            request.PathTemplate,
+            request.InitSubmodules,
+            request.OpenInVsCode,
+            request.EditorCommand).ShowDialog<WorktreeCreateDialogResult?>(Owner);
+
+    public Task<DeleteWorktreeDialogResult?> ShowDeleteWorktreeAsync(DeleteWorktreeDialogRequest request) =>
+        new DeleteWorktreeDialog(
+            request.Name,
+            request.Path,
+            request.ChangesCount,
+            request.BranchName,
+            request.BranchMerged,
+            request.BaseBranch,
+            request.IsLocked,
+            request.DetachedBackup,
+            request.FolderExists,
+            request.Submodules,
+            request.HasSubmoduleRemains,
+            request.IgnoredExample).ShowDialog<DeleteWorktreeDialogResult?>(Owner);
+
+    public Task<WorktreeMetadata?> ShowWorktreeLabelsAsync(WorktreeLabelsDialogRequest request) =>
+        new WorktreeMetadataDialog(request.Current).ShowDialog<WorktreeMetadata?>(Owner);
+
+    public Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request) =>
+        new DiffPreviewDialog(request.Title, request.Header, request.Lines).ShowDialog(Owner);
 
     public Task<bool> ConfirmAsync(ConfirmRequest request) =>
         new ConfirmDialog(request.Title, request.Question, request.Detail, request.ConfirmText, request.Dangerous)

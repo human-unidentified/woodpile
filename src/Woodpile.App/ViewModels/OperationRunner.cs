@@ -100,6 +100,97 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
         return error;
     }
 
+    /// <summary>Runs the steps of one command with the progress sheet. The caller checks that no command runs.</summary>
+    /// <param name="done">True when the main change exists. A stop or a failed optional step is only a warning then.</param>
+    /// <param name="skippedWarning">The warning for a stop after the main change.</param>
+    /// <returns>Null or empty on success, else the error or the warnings.</returns>
+    public async Task<string?> RunStepsAsync(
+        RepoTabViewModel tab,
+        string title,
+        string detail,
+        IReadOnlyList<OperationStep> steps,
+        Func<bool> done,
+        string skippedWarning)
+    {
+        var progress = tab.Progress;
+        tab.DialogCommands.ReleaseOwn();
+        progress.ShowOutput = main.ShowFullOutput;
+        progress.Begin(title, detail, ProgressKind.Local);
+        var token = progress.Cancellation.Token;
+        var warnings = new List<string>();
+        string? error = null;
+        string? finalError = null;
+        try
+        {
+            for (var i = 0; i < steps.Count; i++)
+            {
+                var step = steps[i];
+                if (token.IsCancellationRequested)
+                {
+                    Cancelled();
+                    break;
+                }
+
+                progress.SetStep(i + 1, steps.Count, step.Label);
+                try
+                {
+                    await step.Execute(token);
+                }
+                catch (OperationCanceledException)
+                {
+                    Cancelled();
+                    break;
+                }
+                catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    var message = UiErrors.Format(exception);
+                    if (done() && step.Optional)
+                    {
+                        warnings.Add($"{step.Label} failed: {message}");
+                        progress.Append($"{message}\n");
+                        continue;
+                    }
+
+                    error = message;
+                    break;
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            logCritical(title, exception);
+            error ??= exception.Message;
+        }
+        finally
+        {
+            finalError = error;
+            if (finalError is null && warnings.Count > 0)
+            {
+                finalError = string.Join(Environment.NewLine, warnings);
+            }
+
+            progress.Complete(finalError);
+            if (string.IsNullOrEmpty(finalError) && !progress.ShowOutput)
+            {
+                progress.Dismiss();
+            }
+        }
+
+        return finalError;
+
+        void Cancelled()
+        {
+            if (done())
+            {
+                warnings.Add(skippedWarning);
+            }
+            else
+            {
+                error = "Operation cancelled.";
+            }
+        }
+    }
+
     /// <summary>Runs a command without the progress sheet. A failure opens an error dialog.</summary>
     public async Task RunQuietAsync(RepoTabViewModel tab, string title, Func<CancellationToken, Task> action)
     {

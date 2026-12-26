@@ -173,7 +173,7 @@ public sealed partial class MainWindow
         }
 
         entries.Add(new BranchPickEntry("New branch...", async () => await OpenCreateBranchDialogAsync(viewModel, tab)));
-        entries.Add(new BranchPickEntry("New worktree...", async () => await OpenCreateWorktreeDialogAsync(viewModel, tab, null, null)));
+        entries.Add(new BranchPickEntry("New worktree...", async () => await viewModel.Worktree.CreateAsync(tab)));
         ShowPickerFlyout(button, entries, "Search branches...");
     }
 
