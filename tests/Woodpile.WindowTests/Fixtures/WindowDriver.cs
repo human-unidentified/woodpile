@@ -73,13 +73,17 @@ public sealed class WindowDriver(MainWindow window)
         await WaitForAsync(() => File.Exists(Path.Combine(HeadlessApp.ProfileFolder, "settings.json")));
     }
 
-    /// <summary>Opens the repository in a new tab and waits for its history.</summary>
+    /// <summary>Opens the repository in a new tab and waits for the end of its first load.</summary>
     public async Task<RepoTabViewModel> OpenAsync(TempRepo repo, int commits)
     {
         // The folder picker of the system has no window here.
         await ViewModel.OpenRepositoryAsync(repo.RepoPath);
         var tab = Tab;
-        await WaitForAsync(() => tab.HistoryItems?.Count == commits, () => $"{tab.HistoryItems?.Count} rows, {tab.HistorySummary}");
+        // The status bar must be the same on a slow and on a fast machine.
+        tab.HealthSuggestionDismissed = true;
+        await WaitForAsync(
+            () => tab.FirstLoad.IsCompleted && tab.HistoryItems?.Count == commits && (commits == 0 || tab.SelectedCommit is not null),
+            () => $"{tab.HistoryItems?.Count} rows, {tab.HistorySummary}, first load {tab.FirstLoad.Status}");
         return tab;
     }
 

@@ -17,7 +17,7 @@ public sealed class RepoTabViewModelGitTests : IDisposable
     [Fact]
     public async Task TwoRepositoryChanges_StartOneRefresh()
     {
-        using var tab = await TestTab.OpenAsync(_repo, _ui);
+        using var tab = await TestTab.OpenAsync(_repo, _ui, liveWatcher: true);
 
         tab.OnRepositoryChanged(null, RepoChangeKind.Status);
         tab.OnRepositoryChanged(null, RepoChangeKind.Refs);
@@ -48,7 +48,7 @@ public sealed class RepoTabViewModelGitTests : IDisposable
     public async Task Refresh_WithABrokenStatus_StillShowsTheBranchesAndReportsIt()
     {
         CommitFile("base");
-        using var tab = await TestTab.OpenAsync(_repo, _ui);
+        using var tab = await TestTab.OpenAsync(_repo, _ui, liveWatcher: true);
         var message = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         tab.RefreshFailed += text => message.TrySetResult(text);
         _repo.Branch("added");

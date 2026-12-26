@@ -27,8 +27,6 @@ public sealed class DiscardRunnerGitTests : IAsyncLifetime
         var main = TestMainViewModel.Create(new SettingsStore(Path.Combine(_folder, "settings.json")), _ui, _dialogs);
         _runner = new OperationRunner(main, _dialogs, (_, _) => { });
         _tab = await TestTab.OpenAsync(_repo, _ui);
-        // Only the test refreshes.
-        _tab.SetRefreshMode(RefreshMode.Paused);
         main.Tabs.Add(_tab);
     }
 

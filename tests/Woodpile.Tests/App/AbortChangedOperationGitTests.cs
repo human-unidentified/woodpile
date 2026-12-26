@@ -40,14 +40,14 @@ public sealed class AbortChangedOperationGitTests : IAsyncLifetime
     public async Task AnotherMergeStartsDuringTheQuestion_IsNotAborted(string first, bool tabRefreshes)
     {
         ConflictRepo.RunConflict(_repo, first, "one");
-        await _tab.ShowCurrentStatusAsync();
+        await _tab.RefreshStatusAsync();
         _dialogs.Answer(true, () =>
         {
             _repo.Run(first, "--abort");
             ConflictRepo.RunConflict(_repo, "merge", "two");
             if (tabRefreshes)
             {
-                _tab.ShowCurrentStatusAsync().GetAwaiter().GetResult();
+                _tab.RefreshStatusAsync().GetAwaiter().GetResult();
             }
         });
 

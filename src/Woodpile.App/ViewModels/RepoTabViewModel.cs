@@ -268,7 +268,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         _disposed = true;
         Queued.Drop();
         DialogCommands.Release();
-        _statusGeneration++;
         _refsGeneration++;
         _worktreesGeneration++;
         _submodulesGeneration++;
@@ -363,6 +362,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     public string WorktreeName { get; } = string.Empty;
 
     public string RepoPath => Session.RepoPath;
+
+    /// <summary>Ends when the history load and the info refresh of the new tab ended.</summary>
+    public Task FirstLoad { get; internal set; } = Task.CompletedTask;
 
     private SyntaxRepository SyntaxRepository => new(RepoPath, Session.Runner);
 

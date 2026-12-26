@@ -227,7 +227,7 @@ public partial class RepoTabViewModel
     /// The box is changed only when it is empty or still holds the text that this method put there.
     /// Each prepared message is offered once, so a box that the user cleared stays empty.
     /// </summary>
-    private async Task FillPendingMessageAsync(CancellationToken cancellationToken)
+    private async Task FillPendingMessageAsync(Func<bool> isOutdated, CancellationToken cancellationToken)
     {
         string? pending;
         try
@@ -244,6 +244,11 @@ public partial class RepoTabViewModel
             : null;
         await _ui.InvokeAsync(() =>
         {
+            if (isOutdated())
+            {
+                return;
+            }
+
             _pendingMessage = stored;
             UpdateCommitState();
             if (pending is not null && pending == _offeredPendingMessage)

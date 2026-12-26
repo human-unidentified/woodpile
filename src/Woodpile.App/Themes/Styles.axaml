@@ -1040,6 +1040,9 @@
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Padding" Value="12,8" />
     </Style>
+    <Style Selector="StackPanel.healthNotice">
+        <Setter Property="MaxWidth" Value="{DynamicResource WpFormFieldMaxWidth}" />
+    </Style>
     <Style Selector="Border.card.flush">
         <Setter Property="Padding" Value="0" />
     </Style>

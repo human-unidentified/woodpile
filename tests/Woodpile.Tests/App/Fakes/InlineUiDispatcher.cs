@@ -46,8 +46,25 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
         }
     }
 
+    /// <summary>True keeps the next invoked action until the test runs <see cref="HeldInvoke"/>.</summary>
+    public bool HoldNextInvoke { get; set; }
+
+    public Action? HeldInvoke { get; private set; }
+
     public Task InvokeAsync(Action action)
     {
+        if (HoldNextInvoke)
+        {
+            HoldNextInvoke = false;
+            var done = new TaskCompletionSource();
+            HeldInvoke = () =>
+            {
+                action();
+                done.SetResult();
+            };
+            return done.Task;
+        }
+
         action();
         return Task.CompletedTask;
     }

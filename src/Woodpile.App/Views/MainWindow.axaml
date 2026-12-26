@@ -603,6 +603,37 @@
                             Click="OnFetchClick">
                         <TextBlock Text="Auto-fetch failed" Classes="caption warn" />
                     </Button>
+                    <!-- In the status bar, so that it covers and moves nothing. -->
+                    <Button x:Name="SlowStatusButton"
+                            Classes="flat status"
+                            Content="{Binding ActiveTab.HealthButtonText}"
+                            IsVisible="{Binding ActiveTab.IsHealthBannerVisible, FallbackValue=False}"
+                            ToolTip.Tip="{Binding ActiveTab.HealthBannerText}">
+                        <Button.Flyout>
+                            <Flyout Placement="TopEdgeAlignedRight">
+                                <StackPanel Classes="healthNotice" Spacing="{StaticResource Space8}">
+                                    <TextBlock Text="{Binding ActiveTab.HealthBannerText}"
+                                               Classes="caption muted"
+                                               TextWrapping="Wrap" />
+                                    <StackPanel Orientation="Horizontal"
+                                                HorizontalAlignment="Right"
+                                                Spacing="{StaticResource Space8}">
+                                        <Button Classes="outline"
+                                                Content="Optimize"
+                                                Click="OnOptimizeRepositoryClick"
+                                                IsVisible="{Binding ActiveTab.IsHealthSuggestion}" />
+                                        <Button Classes="flat mini"
+                                                Content="Don't suggest again"
+                                                Click="OnDismissHealthSuggestionClick"
+                                                IsVisible="{Binding ActiveTab.IsHealthSuggestion}" />
+                                        <Button Classes="flat mini"
+                                                Content="Close"
+                                                Click="OnCloseHealthBannerClick" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
                     <Button Classes="flat status"
                             Content="{Binding ActiveTab.FsmonitorStatus}"
                             IsVisible="{Binding ActiveTab.HasFsmonitorStatus}"
@@ -1412,34 +1443,6 @@
                                         </ListBox.ItemTemplate>
                                     </ListBox>
                                 </StackPanel>
-                            </Border>
-
-                            <Border Classes="paneBar"
-                                    Background="{DynamicResource WpPaneBrush}"
-                                    IsVisible="{Binding ActiveTab.IsHealthBannerVisible}">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
-                                    <TextBlock Text="{Binding ActiveTab.HealthBannerText}"
-                                               Classes="caption muted"
-                                               VerticalAlignment="Center"
-                                               TextWrapping="Wrap" />
-                                    <StackPanel Grid.Column="1"
-                                                Orientation="Horizontal"
-                                                Spacing="{StaticResource Space8}"
-                                                VerticalAlignment="Center">
-                                        <Button Classes="outline"
-                                                Content="Optimize"
-                                                Click="OnOptimizeRepositoryClick"
-                                                IsVisible="{Binding ActiveTab.IsHealthSuggestion}" />
-                                        <Button Classes="flat mini"
-                                                Content="Don't suggest again"
-                                                Click="OnDismissHealthSuggestionClick"
-                                                IsVisible="{Binding ActiveTab.IsHealthSuggestion}" />
-                                        <Button Classes="flat mini"
-                                                Content="Close"
-                                                Click="OnCloseHealthBannerClick"
-                                                IsVisible="{Binding !ActiveTab.IsHealthSuggestion}" />
-                                    </StackPanel>
-                                </Grid>
                             </Border>
                         </StackPanel>
 

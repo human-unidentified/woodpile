@@ -10,7 +10,7 @@ public sealed class PushFlow(MainWindowViewModel main, OperationRunner operation
     /// <summary>Reads the status first, so the dialog names the branch that is checked out now.</summary>
     public async Task RunForCurrentBranchAsync(RepoTabViewModel tab)
     {
-        await tab.ShowCurrentStatusAsync();
+        await tab.RefreshStatusAsync();
         await RunAsync(tab, tab.BranchName);
     }
 

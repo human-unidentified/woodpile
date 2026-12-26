@@ -47,7 +47,7 @@ public sealed class DoubleClickWindowTests(HeadlessApp app)
             // The second command would read the same data as the first one. These reads start later, so they end later.
             for (var read = 0; read < 3; read++)
             {
-                await tab.ShowCurrentStatusAsync();
+                await tab.RefreshStatusAsync();
                 await tab.GetRemotesAsync();
                 await tab.GetLocalBranchNamesAsync();
                 await tab.ResolveRemoteAsync();

@@ -707,7 +707,7 @@ public sealed partial class MainWindow
             _ => "Reset hard",
         };
         var hard = mode == ResetMode.Hard;
-        await tab.ShowCurrentStatusAsync();
+        await tab.RefreshStatusAsync();
         var branchPushed = await new CommitOps(tab.Session.Runner).TryIsHeadOnRemoteAsync(tab.RepoPath);
         var scan = hard ? await tab.ScanHardResetAsync(targetRev) : null;
         var question = scan is null

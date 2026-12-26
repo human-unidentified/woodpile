@@ -23,8 +23,6 @@ public sealed class ClosedTabQueueGitTests : IAsyncLifetime
         _repo.WriteFile("a.txt", "changed");
         _main = TestMainViewModel.Create(new SettingsStore(Path.Combine(_folder, "settings.json")), _ui, _dialogs);
         _tab = await TestTab.OpenAsync(_repo, _ui);
-        // Only the test refreshes.
-        _tab.SetRefreshMode(RefreshMode.Paused);
         _main.Tabs.Add(_tab);
     }
 

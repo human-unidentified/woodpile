@@ -26,7 +26,6 @@ public sealed class DiscardShownFileGitTests : IDisposable
         _repo.WriteFile("a.txt", "two\n");
         _repo.WriteFile("new.txt", "new\n");
         using var tab = await TestTab.OpenAsync(_repo, _ui);
-        tab.SetRefreshMode(RefreshMode.Paused);
         await tab.RefreshStatusAsync();
         var row = tab.UnstagedRows!.OfType<ChangeFileRow>().Single(row => row.File.Path == path);
         tab.SelectChangeRows(isStaged: false, [row], row);
@@ -50,7 +49,6 @@ public sealed class DiscardShownFileGitTests : IDisposable
         _repo.Commit("Add a binary file");
         WriteBinary("a.bin", 2);
         using var tab = await TestTab.OpenAsync(_repo, _ui);
-        tab.SetRefreshMode(RefreshMode.Paused);
         await tab.RefreshStatusAsync();
         var row = tab.UnstagedRows!.OfType<ChangeFileRow>().Single(row => row.File.Path == "a.bin");
         tab.SelectChangeRows(isStaged: false, [row], row);
@@ -82,7 +80,6 @@ public sealed class DiscardShownFileGitTests : IDisposable
         _repo.Commit("Add a file");
         WriteNew(path, version: 1);
         using var tab = await TestTab.OpenAsync(_repo, _ui);
-        tab.SetRefreshMode(RefreshMode.Paused);
         await tab.RefreshStatusAsync();
         var row = tab.UnstagedRows!.OfType<ChangeFileRow>().Single(row => row.File.Path == path);
         tab.SelectChangeRows(isStaged: false, [row], row);
@@ -139,7 +136,6 @@ public sealed class DiscardShownFileGitTests : IDisposable
         _repo.WriteFile("new.txt", "new\n");
         _repo.WriteFile("a.txt", "one\r\ntwo\r\n");
         using var tab = await TestTab.OpenAsync(_repo, _ui);
-        tab.SetRefreshMode(RefreshMode.Paused);
         await tab.RefreshStatusAsync();
         var rows = tab.UnstagedRows!.OfType<ChangeFileRow>()
             .OrderBy(row => row.File.Path, StringComparer.Ordinal)
@@ -173,7 +169,6 @@ public sealed class DiscardShownFileGitTests : IDisposable
         _repo.WriteFile("a.txt", $"{firstLine}{filler}last\n");
         _repo.WriteFile("b.txt", "two\n");
         using var tab = await TestTab.OpenAsync(_repo, _ui);
-        tab.SetRefreshMode(RefreshMode.Paused);
         tab.DiffWhitespace = DiffWhitespace.IgnoreAll;
         await tab.RefreshStatusAsync();
         tab.SelectChangeRows(isStaged: false, [.. tab.UnstagedRows!.Cast<ITreeRow>().Take(files)], added: null);
@@ -232,7 +227,6 @@ public sealed class DiscardShownFileGitTests : IDisposable
 
         var bin = new Bin();
         using var tab = await TestTab.OpenAsync(_repo, _ui, shell: bin);
-        tab.SetRefreshMode(RefreshMode.Paused);
         await tab.RefreshStatusAsync();
         var items = tab.UnstagedChanges.Where(change => change.Path == row).ToList();
         var selection = await DiscardTargets.ForSelectionAsync(items, folder => tab.Session.ReadUntrackedFilesAsync(folder));

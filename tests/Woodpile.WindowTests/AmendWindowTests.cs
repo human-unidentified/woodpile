@@ -39,7 +39,7 @@ public sealed class AmendWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => tab.Amend);
 
             repo.Run("checkout", "--quiet", "--orphan", "empty");
-            await tab.ShowCurrentStatusAsync();
+            await tab.RefreshStatusAsync();
 
             Assert.False(tab.Amend);
             Assert.False(amend.IsEffectivelyEnabled);

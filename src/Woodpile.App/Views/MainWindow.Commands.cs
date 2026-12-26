@@ -59,7 +59,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        await tab.ShowCurrentStatusAsync();
+        await tab.RefreshStatusAsync();
         var selected = selectedRemoteBranch is null
             ? null
             : RemoteBranchName.Split(remotes.Select(remote => remote.Name), selectedRemoteBranch);
