@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Model;
@@ -54,6 +55,7 @@ public sealed class WorktreeFlowGitTests : IDisposable
     public async Task ConfirmedCreate_AddsTheWorktreeWithItsLabelsAndOpensItsTab()
     {
         await OpenAsync();
+        var statuses = RecordStatuses();
         _dialogs.Answer(new WorktreeCreateDialogResult("feature", false, "main", "agent", "A task", false, false));
 
         await _main.Worktree.CreateAsync(_tab);
@@ -62,7 +64,7 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.Equal("A task", _repo.Run("config", "branch.feature.description").StandardOutput.Trim());
         Assert.Equal(2, _main.Tabs.Count);
         Assert.Null(_tab.Progress.Error);
-        Assert.StartsWith("Worktree created: ", _main.StatusMessage);
+        Assert.Contains(statuses, status => status.StartsWith("Worktree created: ", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -141,12 +143,13 @@ public sealed class WorktreeFlowGitTests : IDisposable
     {
         AddWorktree();
         await OpenAsync();
+        var statuses = RecordStatuses();
         _dialogs.Answer(new WorktreeMetadata { Task = "A task" });
 
         await _main.Worktree.EditLabelsAsync(_tab, Item());
 
         Assert.Equal("A task", _repo.Run("config", "branch.feature.description").StandardOutput.Trim());
-        Assert.Equal("Worktree labels updated: feature", _main.StatusMessage);
+        Assert.Contains("Worktree labels updated: feature", statuses);
     }
 
     [Fact]
@@ -163,6 +166,20 @@ public sealed class WorktreeFlowGitTests : IDisposable
 
         var request = Assert.IsType<DiffPreviewDialogRequest>(Assert.Single(_dialogs.Shown));
         Assert.Equal(("Worktree branch diff", "main...feature · 1 file"), (request.Title, request.Header));
+    }
+
+    // A tab loads its file list in the background and puts that in the status bar at any time.
+    private ConcurrentQueue<string> RecordStatuses()
+    {
+        var statuses = new ConcurrentQueue<string>();
+        _main.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainWindowViewModel.StatusMessage))
+            {
+                statuses.Enqueue(_main.StatusMessage);
+            }
+        };
+        return statuses;
     }
 
     private async Task OpenAsync()
