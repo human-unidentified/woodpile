@@ -31,7 +31,7 @@ Test commands:
 
 When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 
-- Run it once before you push if the pull request changes `src/Woodpile.App/` (`.cs` or `.axaml`), any `.csproj`, `Directory.Build.props`, package versions, a `JsonSerializerContext`, `Program.cs` or `CliMode.cs`.
+- Run it once before you push if the pull request changes `src/Woodpile.App/` (`.cs` or `.axaml`), `src/Woodpile.App.ViewModels/`, any `.csproj`, `Directory.Build.props`, package versions, a `JsonSerializerContext`, `Program.cs` or `CliMode.cs`.
 - Do not run it if the pull request changes only tests, docs, `tools/`, `.github/`, `src/Woodpile.Platform` or `src/Woodpile.Git`. The analyzers check those projects in `dotnet build`, and CI does the final check.
 - Between edits inside a task, run `dotnet build`, not the AOT publish.
 
@@ -66,11 +66,12 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
   - `Search/` — path index and search. Tests: `Woodpile.Tests.Git.Search`.
   - `Ops/` — high-level operations (commit, merge, rewrite, remote, worktree, blame). Tests: `Woodpile.Tests.Git.Ops`.
   - `Blame/` — blame cache, navigation and targets. Tests: `Woodpile.Tests.Git.Blame`.
-- `src/Woodpile.App/` — Avalonia app (exe: `Woodpile.exe`): Views, ViewModels, Controls, Themes. It references `Git` and `Platform`. Tests: `Woodpile.Tests.App`.
+- `src/Woodpile.App.ViewModels/` — net10.0 library with no Avalonia reference: view models, `Flows/`, `Dialogs/`, `Syntax/`, `Highlighting/`. It references `Git` and `Platform`. Its namespaces are `Woodpile.App.*`. Tests: `Woodpile.Tests.App`.
+- `src/Woodpile.App/` — Avalonia app (exe: `Woodpile.exe`): Views, Controls, Themes. It references `App.ViewModels`, `Git` and `Platform`. Tests: `Woodpile.Tests.App`.
 - `tests/Woodpile.Tests/` — xUnit tests. Folders: `Platform/`, `Git/<same folder as in Woodpile.Git>`, `App/`, `Fixtures/`.
 - `tests/Woodpile.WindowTests/` — xUnit tests that open the real `MainWindow` with `Avalonia.Headless`. A separate project, because the app needs one UI thread and its own process: tests in `Woodpile.Tests` create controls on many threads.
 - `docs/` — project documentation.
-- Dependency rule: `App` → `Git` → `Platform`. `Platform` never references `Git`.
+- Dependency rule: `App` → `App.ViewModels` → `Git` → `Platform`. `Platform` never references `Git`.
 
 ## Stack and code conventions
 
@@ -89,10 +90,10 @@ When to run `.\build.cmd` (Native AOT, 35-45 s, always a full build):
 
 ## View models and flows
 
-- A flow is what one user command does: dialogs, questions, saved preferences and git calls. Put a new flow in `ViewModels/Flows/`, not in the `MainWindow` code-behind. `PushFlow` is the example.
+- A flow is what one user command does: dialogs, questions, saved preferences and git calls. Put a new flow in `Woodpile.App.ViewModels/Flows/`, not in the `MainWindow` code-behind. `PushFlow` is the example.
 - A code-behind handler has no logic of its own. It gets the tab and calls the view model inside `RunUiAsync`.
-- A new file in `ViewModels/` does not use Avalonia types. Use `IUiDispatcher` for the UI thread and timers, and `IDialogs` for dialogs. `ViewModelDependencyTests` checks this.
-- A new dialog of a flow needs a request record in `ViewModels/Dialogs/`, a method in `IDialogs` and its code in `Views/AvaloniaDialogs.cs`. A result with several values is a record too.
+- `Woodpile.App.ViewModels` has no Avalonia reference. Do not add one. Use `IUiDispatcher` for the UI thread and timers, and `IDialogs` for dialogs. `ViewModelDependencyTests` checks this.
+- A new dialog of a flow needs a request record in `Woodpile.App.ViewModels/Dialogs/`, a method in `IDialogs` and its code in `Views/AvaloniaDialogs.cs`. A result with several values is a record too.
 - A flow runs a git command that changes something through `OperationRunner`: `RunAsync` with the progress sheet, `RunQuietAsync` without it.
 - Do not use `ConfigureAwait(false)` in a flow or in `OperationRunner`. Dialogs and bound properties need the UI thread.
 - Each new flow has tests with `FakeDialogs`. Cancel changes nothing in git and saves nothing. A confirmed dialog gives the right options and saves the preferences.

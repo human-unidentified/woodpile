@@ -34,9 +34,9 @@ public sealed class AsyncVoidGuardTests
     public void EveryAsyncVoidMethod_UsesAGuardOrIsListedAsIndirect()
     {
         var root = RepositoryRoot.Locate();
-        var appRoot = Path.Combine(root, "src", "Woodpile.App");
+        var appRoots = new[] { "Woodpile.App", "Woodpile.App.ViewModels" }.Select(project => Path.Combine(root, "src", project));
         var found = new List<(string File, AsyncVoidMethod Method)>();
-        foreach (var file in Directory.EnumerateFiles(appRoot, "*.cs", SearchOption.AllDirectories)
+        foreach (var file in appRoots.SelectMany(appRoot => Directory.EnumerateFiles(appRoot, "*.cs", SearchOption.AllDirectories))
                      .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                                  && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                                  && !f.Contains("/bin/", StringComparison.Ordinal)

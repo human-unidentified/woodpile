@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Text.Json.Nodes;
-using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
 using Woodpile.Git.Model;
