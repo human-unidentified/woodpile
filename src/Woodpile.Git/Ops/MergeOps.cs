@@ -162,6 +162,7 @@ public sealed class MergeOps
 
         if (state == RepoState.ApplyingPatches)
         {
+            await ThrowIfNothingStagedAsync(repoPath, "patch", cancellationToken).ConfigureAwait(false);
             await new OverwriteCheck(_runner).ForAmContinueAsync(repoPath, cancellationToken).ConfigureAwait(false);
             await _runner.RunAsync(
                 repoPath,

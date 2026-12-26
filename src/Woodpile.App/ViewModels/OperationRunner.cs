@@ -155,7 +155,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
         var loss = operation switch
         {
             "rebase" => "Resolved conflicts and all uncommitted changes in tracked files are lost.",
-            "am" => "The patches that are already applied are removed from the branch. All edits in the conflicted files and all staged changes are lost.",
+            "am" => "The patches that are already applied are removed from the branch. All edits in the conflicted files and all staged changes are lost. If you committed since git am stopped, Git only ends the am and changes nothing.",
             _ => "All edits in the conflicted files and all staged changes are lost.",
         };
         var confirm = await dialogs.ConfirmAsync(new ConfirmRequest(
