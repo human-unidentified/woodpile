@@ -27,7 +27,7 @@ public sealed partial class DiffDisplayViewModel : ViewModelBase
 
     [ObservableProperty]
     private FontSelection _font = new(
-        FontSafety.DefaultDiffFontFamily,
+        Settings.UiSettings.DefaultDiffFontFamily,
         Settings.UiSettings.DefaultDiffFontSize,
         FontSelection.ParseWeight(Settings.UiSettings.DefaultFontWeight));
 

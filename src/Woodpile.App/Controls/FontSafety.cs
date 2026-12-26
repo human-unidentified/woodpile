@@ -1,13 +1,11 @@
 using Avalonia.Media;
 using Woodpile.Platform.Storage;
 
-namespace Woodpile.App.ViewModels;
+namespace Woodpile.App.Controls;
 
 internal static class FontSafety
 {
-    public const string DefaultDiffFontFamily = Settings.UiSettings.DefaultDiffFontFamily;
-
-    public static readonly FontFamily DefaultDiffFamily = new(DefaultDiffFontFamily);
+    public static readonly FontFamily DefaultDiffFamily = new(Settings.UiSettings.DefaultDiffFontFamily);
 
     public static bool CanLoadFamilyName(
         string family,

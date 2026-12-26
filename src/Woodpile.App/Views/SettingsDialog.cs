@@ -1378,7 +1378,7 @@ public sealed class SettingsDialog : DialogBase
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            _gitPathError = UiErrors.Failed("Git was not found at this path. Choose the git executable.", exception);
+            _gitPathError = ViewErrors.Failed("Git was not found at this path. Choose the git executable.", exception);
             SetGitStatus(_gitPathError, "danger");
         }
     }

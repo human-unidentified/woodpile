@@ -129,6 +129,7 @@ public sealed partial class App : Application
                     new AvaloniaUiDispatcher(),
                     new AvaloniaDialogs(() => desktop.MainWindow),
                     paths.CacheDirectory,
+                    ColorText.ToHex,
                     askPassServer?.AskPass)
                 {
                     OpensWithoutTabs = startMode == StartMode.WithoutTabs,

@@ -83,7 +83,7 @@ public partial class RepoTabViewModel
 
         if (report && error is not null)
         {
-            RefreshFailed?.Invoke(UiErrors.Failed("Could not refresh all parts of the view. Press F5.", error));
+            RefreshFailed?.Invoke(UiErrors.Failed(_fileLog, "Could not refresh all parts of the view. Press F5.", error));
         }
     }
 
@@ -174,7 +174,7 @@ public partial class RepoTabViewModel
     }
 
     private void ReportFailedRefresh(Exception exception) =>
-        RefreshFailed?.Invoke(UiErrors.Failed("The command finished, but the view could not refresh. Press F5.", exception));
+        RefreshFailed?.Invoke(UiErrors.Failed(_fileLog, "The command finished, but the view could not refresh. Press F5.", exception));
 
     /// <summary>
     /// After this call the tab shows a status that is not older than the call, also when a newer refresh still runs.

@@ -5,15 +5,6 @@ namespace Woodpile.Tests.App;
 
 public sealed class ViewModelDependencyTests
 {
-    // This list only gets shorter. Do not add a new file.
-    private static readonly string[] FilesThatUseAvalonia =
-    [
-        "FontSafety.cs",
-        "FontSelection.cs",
-        "MainWindowViewModel.cs",
-        "UiErrors.cs",
-    ];
-
     [Fact]
     public void ViewModels_DoNotUseAvalonia()
     {
@@ -25,14 +16,8 @@ public sealed class ViewModelDependencyTests
             .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
             .ToList();
 
-        var added = users.Except(FilesThatUseAvalonia).Order(StringComparer.Ordinal).ToList();
-        var stale = FilesThatUseAvalonia.Except(users).ToList();
-
         Assert.True(
-            added.Count == 0,
-            "A view model must not use Avalonia types. Move that code to Views. Files: " + string.Join(", ", added));
-        Assert.True(
-            stale.Count == 0,
-            "Remove these entries from FilesThatUseAvalonia, the files no longer use Avalonia: " + string.Join(", ", stale));
+            users.Count == 0,
+            "A view model must not use Avalonia types. Move that code to Views. Files: " + string.Join(", ", users));
     }
 }

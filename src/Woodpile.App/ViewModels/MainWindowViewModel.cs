@@ -1,7 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using Avalonia.Controls;
-using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.App.Controls;
 using Woodpile.App.ViewModels.Dialogs;
@@ -28,6 +26,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly IPlatformShell _platformShell;
     private readonly IUiDispatcher _ui;
     private readonly SyntaxService _syntax;
+    private readonly Func<string, string?> _toHexColor;
     private readonly string _cacheDirectory;
     private readonly Dictionary<string, SemaphoreSlim> _mutatingGates = new(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -368,8 +367,10 @@ public partial class MainWindowViewModel : ViewModelBase
         IUiDispatcher ui,
         IDialogs dialogs,
         string cacheDirectory,
+        Func<string, string?> toHexColor,
         AskPass? askPass = null)
     {
+        _toHexColor = toHexColor;
         _askPass = askPass;
         _settingsStore = settingsStore;
         _fileLog = fileLog;
@@ -604,7 +605,7 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             settings = new Settings();
-            StatusMessage = UiErrors.Failed("Could not load the settings, so changes will not be saved. Check that the settings folder is readable.", exception);
+            StatusMessage = UiErrors.Failed(_fileLog, "Could not load the settings, so changes will not be saved. Check that the settings folder is readable.", exception);
         }
 
         _loadedSettings = settings;
@@ -632,7 +633,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 settings.Ui.UiFontSize is >= 8 and <= 32 ? settings.Ui.UiFontSize : Settings.UiSettings.DefaultUiFontSize,
                 FontSelection.ParseWeight(settings.Ui.UiFontWeight)).Normalize();
             Diff.Font = new FontSelection(
-                DiffFontSettings.ReadFamily(settings.Ui.DiffFontFamily, FontSafety.DefaultDiffFontFamily),
+                DiffFontSettings.ReadFamily(settings.Ui.DiffFontFamily, Settings.UiSettings.DefaultDiffFontFamily),
                 DiffFontSettings.ReadSize(settings.Ui.DiffFontSize, Settings.UiSettings.DefaultDiffFontSize),
                 FontSelection.ParseWeight(settings.Ui.DiffFontWeight)).Normalize();
             Diff.Mode = ParseDiffMode(settings.Ui.DiffViewMode);
@@ -1129,7 +1130,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            StatusMessage = UiErrors.Failed("Could not save the settings. Check that the settings folder is writable.", exception);
+            StatusMessage = UiErrors.Failed(_fileLog, "Could not save the settings. Check that the settings folder is writable.", exception);
         }
     }
 
@@ -1605,7 +1606,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or DirectoryNotFoundException or System.ComponentModel.Win32Exception)
         {
-            StatusMessage = UiErrors.Failed("Could not open the repository. Check that the folder exists and that you can read it.", exception);
+            StatusMessage = UiErrors.Failed(_fileLog, "Could not open the repository. Check that the folder exists and that you can read it.", exception);
             return null;
         }
     }
@@ -1887,7 +1888,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            StatusMessage = UiErrors.Failed("Could not save the settings. Check that the settings folder is writable.", exception);
+            StatusMessage = UiErrors.Failed(_fileLog, "Could not save the settings. Check that the settings folder is writable.", exception);
         }
     }
 
@@ -1929,7 +1930,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _ => Settings.LayoutSettings.DefaultMode,
     };
 
-    private static string NormalizeAccent(string? accent)
+    private string NormalizeAccent(string? accent)
     {
         var value = accent?.Trim() ?? string.Empty;
         if (value.Length == 0 || string.Equals(value, "System", StringComparison.OrdinalIgnoreCase))
@@ -1937,9 +1938,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return Settings.UiSettings.DefaultAccent;
         }
 
-        return Color.TryParse(value, out var color)
-            ? $"#{color.R:X2}{color.G:X2}{color.B:X2}"
-            : Settings.UiSettings.DefaultAccent;
+        return _toHexColor(value) ?? Settings.UiSettings.DefaultAccent;
     }
 
     private static string NormalizePullBehavior(string? behavior) => behavior switch

@@ -53,14 +53,14 @@ public sealed partial class MainWindow
             ? FontFamily.Default
             : new FontFamily(font.Family);
         FontStyle = FontStyle.Normal;
-        FontWeight = font.Weight;
+        FontWeight = font.Weight.ToFontWeight();
         FontStretch = FontStretch.Normal;
         var scale = Math.Clamp(font.Size, 8, 32) / 12.0;
         FontSize = 14.0 * scale;
         if (Application.Current is { } app)
         {
             app.Resources["UiFontFamily"] = FontFamily;
-            app.Resources["UiFontWeight"] = font.Weight;
+            app.Resources["UiFontWeight"] = font.Weight.ToFontWeight();
             foreach (var size in new[] { 9, 10, 11, 12, 13, 14, 15, 16, 24 })
             {
                 app.Resources[$"UiFont{size}"] = Math.Round(size * scale, 2);

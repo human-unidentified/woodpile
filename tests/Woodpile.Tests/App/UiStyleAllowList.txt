@@ -13,7 +13,7 @@ src/Woodpile.App/Views/WindowFonts.cs | font-weight | window.FontWeight = weight
 src/Woodpile.App/Views/FontPickerDialog.cs | font-weight | _sampleBox.FontWeight = weight; | sample shows the font the user picks
 src/Woodpile.App/Views/FontPickerDialog.cs | font-size | _sampleBox.FontSize = _currentSize; | sample shows the size the user picks
 src/Woodpile.App/Views/FontPickerDialog.cs | multiline-height | TextBox with AcceptsReturn and Height | read-only sample with a fixed preview height
-src/Woodpile.App/Views/MainWindow.Appearance.cs | font-weight | FontWeight = font.Weight; | window base font comes from the UI font setting
+src/Woodpile.App/Views/MainWindow.Appearance.cs | font-weight | FontWeight = font.Weight.ToFontWeight(); | window base font comes from the UI font setting
 src/Woodpile.App/Views/MainWindow.Appearance.cs | font-size | FontSize = 14.0 * scale; | window base size comes from the UI font setting
 src/Woodpile.App/Views/MainWindow.HistoryColumns.cs | named-brush | Brushes.Black).Width; | brush is only needed to measure text
 src/Woodpile.App/Views/SettingsDialog.cs | primary-button-text | _okButton = AddPrimaryButton("OK", Accept); | Settings previews changes and OK saves them (docs/ui-guidelines.md)

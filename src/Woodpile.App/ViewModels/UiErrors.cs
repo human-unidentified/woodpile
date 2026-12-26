@@ -1,15 +1,19 @@
 using Woodpile.Git.Running;
 using Woodpile.Git.Search;
+using Woodpile.Platform.Logging;
 
 namespace Woodpile.App.ViewModels;
 
 internal static class UiErrors
 {
-    public static string Failed(string summary, Exception exception)
+    public static string Failed(FileLog? log, string summary, Exception exception)
     {
-        (Avalonia.Application.Current as App)?.LogCritical(summary, exception);
-        return $"{summary} Details are in the log file.";
+        log?.Error("app", $"{summary}: {exception}");
+        return Message(summary);
     }
+
+    /// <summary>The text for the user. The caller writes the error to the log.</summary>
+    public static string Message(string summary) => $"{summary} Details are in the log file.";
 
     /// <summary>The text of git when it wrote one, else the message. A git error can get a hint after an empty line.</summary>
     public static string Format(Exception exception)
@@ -24,8 +28,8 @@ internal static class UiErrors
         return exception.Message;
     }
 
-    public static string HistoryFailed(Exception exception) =>
+    public static string HistoryFailed(FileLog? log, Exception exception) =>
         exception is Sha256NotSupportedException
             ? exception.Message
-            : Failed("Could not load the history. Try again.", exception);
+            : Failed(log, "Could not load the history. Try again.", exception);
 }
