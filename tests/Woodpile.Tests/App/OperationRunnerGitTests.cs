@@ -182,6 +182,10 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
                 Dangerous: true),
             Assert.Single(_dialogs.Shown));
         Assert.Equal(!abort, File.Exists(Path.Combine(_repo.RepoPath, ".git", "MERGE_HEAD")));
+        if (abort)
+        {
+            Assert.Null(_tab.Progress.Error);
+        }
     }
 
     [Theory]

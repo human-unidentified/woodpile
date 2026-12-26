@@ -70,7 +70,7 @@ public sealed class OperationIdentityReader(GitRunner runner)
     {
         try
         {
-            return (await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false)).Trim();
+            return (await StateFile.ReadAsync(path, cancellationToken).ConfigureAwait(false)).Trim();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
