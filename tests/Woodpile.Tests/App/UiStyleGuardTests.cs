@@ -70,7 +70,38 @@ public sealed class UiStyleGuardTests
         AddDialogButtonViolations(violations);
         AddPlaceholderViolations(violations);
         AddSettingsRowViolations(violations);
-        AssertAgainstAllowList(violations);
+        var problems = FindAllowListProblems(violations, File.ReadAllLines(AllowListPath));
+        Assert.True(problems.Count == 0, Environment.NewLine + string.Join(Environment.NewLine, problems));
+    }
+
+    [Fact]
+    public void UiStyleGuard_TwoEqualViolationsNeedTwoEntries()
+    {
+        var violations = new[] { new Violation("View.axaml", 1, "spacing", "Margin=\"8\""), new Violation("View.axaml", 2, "spacing", "Margin=\"8\"") };
+        var problems = FindAllowListProblems(violations, ["View.axaml | spacing | Margin=\"8\" | old"]);
+        Assert.Equal("View.axaml:2: spacing: Margin=\"8\"", Assert.Single(problems));
+    }
+
+    [Fact]
+    public void UiStyleGuard_TwoEqualEntriesCoverTwoViolations()
+    {
+        var violations = new[] { new Violation("View.axaml", 1, "spacing", "Margin=\"8\""), new Violation("View.axaml", 2, "spacing", "Margin=\"8\"") };
+        Assert.Empty(FindAllowListProblems(violations, ["View.axaml | spacing | Margin=\"8\" | old", "View.axaml | spacing | Margin=\"8\" | old"]));
+    }
+
+    [Fact]
+    public void UiStyleGuard_ExtraEqualEntryIsStale()
+    {
+        var violations = new[] { new Violation("View.axaml", 1, "spacing", "Margin=\"8\"") };
+        var problems = FindAllowListProblems(violations, ["View.axaml | spacing | Margin=\"8\" | old", "View.axaml | spacing | Margin=\"8\" | old"]);
+        Assert.Equal("Stale allow list entry: View.axaml | spacing | Margin=\"8\"", Assert.Single(problems));
+    }
+
+    [Fact]
+    public void UiStyleGuard_WildcardEntryIsRejected()
+    {
+        var problems = FindAllowListProblems([new Violation("View.axaml", 1, "spacing", "Margin=\"8\"")], ["View.axaml | spacing | * | old"]);
+        Assert.Contains(problems, problem => problem.Contains("wildcard", StringComparison.OrdinalIgnoreCase));
     }
 
     private static void AddMultiLineCsViolations(string relative, string text, List<Violation> violations)
@@ -227,9 +258,9 @@ public sealed class UiStyleGuardTests
         }
     }
 
-    private static void AssertAgainstAllowList(List<Violation> violations)
+    private static List<string> FindAllowListProblems(IEnumerable<Violation> violations, IEnumerable<string> allowListLines)
     {
-        var allowed = File.ReadAllLines(AllowListPath)
+        var allowed = allowListLines
             .Select((text, index) => (text, index))
             .Where(x => x.text.Trim().Length > 0 && !x.text.TrimStart().StartsWith('#'))
             .Select(x => (Entry: x.text.Split(" | ", 4), x.index))
@@ -241,18 +272,19 @@ public sealed class UiStyleGuardTests
             {
                 problems.Add($"UiStyleAllowList.txt:{index + 1}: use 'path | rule | line | reason' and give a reason.");
             }
+            else if (entry[2] == "*")
+            {
+                problems.Add($"UiStyleAllowList.txt:{index + 1}: wildcard entries are not supported.");
+            }
         }
 
-        var entries = allowed.Where(x => x.Entry.Length == 4).Select(x => x.Entry).ToList();
+        var entries = allowed.Where(x => x.Entry.Length == 4 && x.Entry[2] != "*").Select(x => x.Entry).ToList();
         var used = new HashSet<int>();
         foreach (var violation in violations)
         {
-            var match = entries.FindIndex(e => e[0] == violation.Path && e[1] == violation.Rule && (e[2] == "*" || e[2] == violation.Text));
-            if (match >= 0 && entries[match][2] == "*")
-            {
-                used.Add(match);
-                continue;
-            }
+            var match = Enumerable.Range(0, entries.Count).FirstOrDefault(i =>
+                !used.Contains(i) && entries[i][0] == violation.Path && entries[i][1] == violation.Rule
+                && entries[i][2] == violation.Text, -1);
 
             if (match >= 0)
             {
@@ -272,7 +304,7 @@ public sealed class UiStyleGuardTests
             }
         }
 
-        Assert.True(problems.Count == 0, Environment.NewLine + string.Join(Environment.NewLine, problems));
+        return problems;
     }
 
     private static IEnumerable<string> SourceFiles() =>
