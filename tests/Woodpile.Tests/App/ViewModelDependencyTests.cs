@@ -10,7 +10,6 @@ public sealed class ViewModelDependencyTests
     [
         "FontSafety.cs",
         "FontSelection.cs",
-        "HistoryColumnWidths.cs",
         "MainWindowViewModel.cs",
         "UiErrors.cs",
     ];

@@ -1167,9 +1167,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public void UpdateHistoryColumnWidths(HistoryColumnWidths widths)
     {
-        HistoryAuthorColumnWidth = Math.Max(40, widths.AuthorWidth.Value);
-        HistoryDateColumnWidth = Math.Max(40, widths.DateWidth.Value);
-        HistoryCommitColumnWidth = Math.Max(40, widths.CommitWidth.Value);
+        HistoryAuthorColumnWidth = Math.Max(40, widths.AuthorWidth);
+        HistoryDateColumnWidth = Math.Max(40, widths.DateWidth);
+        HistoryCommitColumnWidth = Math.Max(40, widths.CommitWidth);
     }
 
     public void SaveLayoutSizes(
@@ -1552,10 +1552,10 @@ public partial class MainWindowViewModel : ViewModelBase
                     tab.KeepRefreshError(text);
                 }
             };
-            tab.HistoryColumns.GraphWidth = new GridLength(graphWidth);
-            tab.HistoryColumns.AuthorWidth = new GridLength(HistoryAuthorColumnWidth);
-            tab.HistoryColumns.DateWidth = new GridLength(HistoryDateColumnWidth);
-            tab.HistoryColumns.CommitWidth = new GridLength(HistoryCommitColumnWidth);
+            tab.HistoryColumns.GraphWidth = graphWidth;
+            tab.HistoryColumns.AuthorWidth = HistoryAuthorColumnWidth;
+            tab.HistoryColumns.DateWidth = HistoryDateColumnWidth;
+            tab.HistoryColumns.CommitWidth = HistoryCommitColumnWidth;
             var insertIndex = Tabs.Count;
             for (var i = 0; i < Tabs.Count; i++)
             {

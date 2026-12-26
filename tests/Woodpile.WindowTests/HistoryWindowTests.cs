@@ -14,6 +14,25 @@ public sealed class HistoryWindowTests(HeadlessApp app)
     private const int CommitCount = 300;
 
     [Fact]
+    public async Task HistoryColumnWidthChange_KeepsRowAndHeaderAligned()
+    {
+        using var repo = HistoryRepo.Create(3);
+        await app.RunAsync(async driver =>
+        {
+            await driver.OpenAsync(repo, commits: 3);
+            var history = new HistoryView(driver);
+            await driver.WaitForAsync(() => history.Rows.Count > 0, () => history.Place);
+            var header = driver.Find<Grid>("HistoryHeaderGrid");
+            header.ColumnDefinitions[4].Width = new GridLength(220);
+            driver.Window.UpdateLayout();
+            await driver.WaitForAsync(() =>
+                HistoryView.ViewOf(history.Rows[0]) is Grid row
+                && Math.Abs(row.ColumnDefinitions[4].ActualWidth - 220) < 0.5
+                && Math.Abs(header.ColumnDefinitions[4].ActualWidth - 220) < 0.5);
+        });
+    }
+
+    [Fact]
     public async Task OpenedRepository_ShowsItsCommits()
     {
         using var repo = HistoryRepo.Create(3);
