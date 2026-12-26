@@ -14,7 +14,7 @@ Woodpile 0.4.0 protects more of your files and opens repositories from the comma
 - **Safer backup restore.** Untracked files that it would overwrite go into a stash first.
 - **Your Amend message stays** when you close the tab or the window.
 - **Better Abort and `git am`.** On Windows, a failed Abort no longer reports success. A stopped `git am` can now continue, skip or abort.
-- **Steadier window.** The sidebar keeps its place after filtering, and branches show as soon as a tab opens.
+- **Steadier window.** The sidebar keeps its place after filtering, branches show as soon as a tab opens, and a slow `git status` keeps your selection.
 - **Long paths on Windows.** The error now tells you how to allow them.
 
 ### Added
