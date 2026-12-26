@@ -86,7 +86,7 @@ public partial class RepoTabViewModel
             var worktreesTask = TryReadWorktreesAsync(token);
             var head = await headTask.ConfigureAwait(false);
             var refsSnapshot = await refsTask.ConfigureAwait(false);
-            var refs = refsSnapshot.Refs;
+            IReadOnlyList<RefInfo> refs = refsSnapshot?.Refs ?? [];
             var unpushed = await unpushedTask.ConfigureAwait(false);
             var worktrees = await worktreesTask.ConfigureAwait(false);
             var worktreeAgents = await ReadWorktreeAgentMapAsync(worktrees, token).ConfigureAwait(false);
@@ -195,7 +195,7 @@ public partial class RepoTabViewModel
             {
                 if (!token.IsCancellationRequested)
                 {
-                    await ShowInitialRefsAsync(refsSnapshot, worktrees);
+                    await ShowInitialRefsAsync(refsSnapshot, worktrees, token);
                     if (token.IsCancellationRequested)
                     {
                         return;
@@ -203,7 +203,7 @@ public partial class RepoTabViewModel
 
                     selectedSha = revealSha ?? SelectedCommit?.Sha ?? _shaToReselect;
                     _shaToReselect = selectedSha;
-                    _historyVersion = (refsSnapshot.RawOutput, head is { IsDetached: true } ? head.Sha ?? string.Empty : string.Empty);
+                    _historyVersion = (refsSnapshot?.RawOutput ?? string.Empty, head is { IsDetached: true } ? head.Sha ?? string.Empty : string.Empty);
                     _historyTips = tips;
                     if (_historySource is { Count: > 0 }
                         && (IsSearchActive || (!IsComparingCommits && ReferenceEquals(HistoryItems, _historySource))))
@@ -556,7 +556,8 @@ public partial class RepoTabViewModel
         }
     }
 
-    private async Task<RefSnapshot> TryReadRefsAsync(CancellationToken cancellationToken)
+    // Null means the read failed. An empty but successful reading is a snapshot with no refs.
+    private async Task<RefSnapshot?> TryReadRefsAsync(CancellationToken cancellationToken)
     {
         try
         {
@@ -564,7 +565,7 @@ public partial class RepoTabViewModel
         }
         catch (GitException)
         {
-            return new RefSnapshot(string.Empty, []);
+            return null;
         }
     }
 
