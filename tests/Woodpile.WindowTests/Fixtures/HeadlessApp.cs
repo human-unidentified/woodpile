@@ -40,9 +40,12 @@ public sealed class HeadlessApp : IDisposable
     }
 
     /// <param name="expectedUiError">A part of the one UI error that the test causes on purpose.</param>
-    public async Task RunAsync(Func<WindowDriver, Task> test, string? expectedUiError = null)
+    public async Task RunAsync(Func<WindowDriver, Task> test, string? expectedUiError = null, bool preserveProfile = false)
     {
-        TestDirectory.Delete(ProfileFolder);
+        if (!preserveProfile)
+        {
+            TestDirectory.Delete(ProfileFolder);
+        }
         Bin = new FakeBin();
         await _session.Dispatch(() => RunApp(test, Bin), CancellationToken.None);
         var errors = WindowDriver.ReadUiErrors();

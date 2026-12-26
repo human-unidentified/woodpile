@@ -37,15 +37,15 @@
         <DataTemplate x:Key="HistoryRowSingleTemplate" x:DataType="vm:HistoryRow">
             <Grid MinHeight="{DynamicResource HistoryRowHeight}" Margin="{DynamicResource WpScrollBarGutter}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="{Binding Columns.GraphWidth}" />
+                    <ColumnDefinition Width="{Binding Columns.GraphWidth, Converter={x:Static conv:PixelGridLength.Width}}" />
                     <ColumnDefinition Width="6" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="6" />
-                    <ColumnDefinition Width="{Binding Columns.AuthorWidth}" />
+                    <ColumnDefinition Width="{Binding Columns.AuthorWidth, Converter={x:Static conv:PixelGridLength.Width}}" />
                     <ColumnDefinition Width="6" />
-                    <ColumnDefinition Width="{Binding Columns.DateWidth}" />
+                    <ColumnDefinition Width="{Binding Columns.DateWidth, Converter={x:Static conv:PixelGridLength.Width}}" />
                     <ColumnDefinition Width="6" />
-                    <ColumnDefinition Width="{Binding Columns.CommitWidth}" />
+                    <ColumnDefinition Width="{Binding Columns.CommitWidth, Converter={x:Static conv:PixelGridLength.Width}}" />
                 </Grid.ColumnDefinitions>
                 <controls:CommitGraphControl Grid.Column="0"
                                              Graph="{Binding Graph}"
@@ -112,7 +112,7 @@
         <DataTemplate x:Key="HistoryRowCompactTemplate" x:DataType="vm:HistoryRow">
             <Grid MinHeight="{DynamicResource HistoryRowCompactHeight}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="{Binding Columns.GraphWidth}" />
+                    <ColumnDefinition Width="{Binding Columns.GraphWidth, Converter={x:Static conv:PixelGridLength.Width}}" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <controls:CommitGraphControl Grid.Column="0"

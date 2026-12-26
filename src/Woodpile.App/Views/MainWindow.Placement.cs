@@ -158,10 +158,10 @@ public sealed partial class MainWindow
             var columns = HistoryHeaderGrid.ColumnDefinitions;
             viewModel.UpdateHistoryColumnWidths(new HistoryColumnWidths
             {
-                GraphWidth = new GridLength(Math.Max(60, columns[0].ActualWidth)),
-                AuthorWidth = new GridLength(Math.Max(40, columns[4].ActualWidth)),
-                DateWidth = new GridLength(Math.Max(40, columns[6].ActualWidth)),
-                CommitWidth = new GridLength(Math.Max(40, columns[8].ActualWidth)),
+                GraphWidth = Math.Max(60, columns[0].ActualWidth),
+                AuthorWidth = Math.Max(40, columns[4].ActualWidth),
+                DateWidth = Math.Max(40, columns[6].ActualWidth),
+                CommitWidth = Math.Max(40, columns[8].ActualWidth),
             });
         }
 

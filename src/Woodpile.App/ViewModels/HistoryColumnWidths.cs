@@ -1,4 +1,3 @@
-using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Woodpile.App.ViewModels;
@@ -6,14 +5,14 @@ namespace Woodpile.App.ViewModels;
 public partial class HistoryColumnWidths : ObservableObject
 {
     [ObservableProperty]
-    private GridLength _graphWidth = new(120);
+    private double _graphWidth = 120;
 
     [ObservableProperty]
-    private GridLength _authorWidth = new(180);
+    private double _authorWidth = 180;
 
     [ObservableProperty]
-    private GridLength _dateWidth = new(140);
+    private double _dateWidth = 140;
 
     [ObservableProperty]
-    private GridLength _commitWidth = new(80);
+    private double _commitWidth = 80;
 }

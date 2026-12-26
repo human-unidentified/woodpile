@@ -19,11 +19,11 @@ public sealed partial class MainWindow
         }
 
         var width = tab.HasCustomGraphWidth || tab.MaxGraphLane < 0
-            ? Math.Max(HistoryGraphMinWidth, tab.HistoryColumns.GraphWidth.Value)
+            ? Math.Max(HistoryGraphMinWidth, tab.HistoryColumns.GraphWidth)
             : AutoFitHistoryGraphWidth(tab);
-        if (Math.Abs(tab.HistoryColumns.GraphWidth.Value - width) > 0.5)
+        if (Math.Abs(tab.HistoryColumns.GraphWidth - width) > 0.5)
         {
-            tab.HistoryColumns.GraphWidth = new GridLength(width);
+            tab.HistoryColumns.GraphWidth = width;
         }
 
         var column = HistoryHeaderGrid.ColumnDefinitions[0];
@@ -125,7 +125,7 @@ public sealed partial class MainWindow
             HistoryGraphMinWidth,
             column.Width.GridUnitType == GridUnitType.Pixel ? column.Width.Value : column.ActualWidth);
         tab.HasCustomGraphWidth = true;
-        tab.HistoryColumns.GraphWidth = new GridLength(width);
+        tab.HistoryColumns.GraphWidth = width;
         viewModel.SaveRepositoryHistoryGraphWidth(tab.RepoPath, width);
     }
 
@@ -169,21 +169,21 @@ public sealed partial class MainWindow
         if (author)
         {
             var width = Math.Max(HistoryAuthorMinWidth, MeasureHistoryAuthorWidth(tab, fontSize));
-            tab.HistoryColumns.AuthorWidth = new GridLength(width);
+            tab.HistoryColumns.AuthorWidth = width;
             columns[4].Width = new GridLength(width);
         }
 
         if (date)
         {
             var width = Math.Max(HistoryDateMinWidth, MeasureHistoryDateWidth(fontSize));
-            tab.HistoryColumns.DateWidth = new GridLength(width);
+            tab.HistoryColumns.DateWidth = width;
             columns[6].Width = new GridLength(width);
         }
 
         if (commit)
         {
             var width = Math.Max(HistoryCommitMinWidth, MeasureHistoryCommitWidth(fontSize));
-            tab.HistoryColumns.CommitWidth = new GridLength(width);
+            tab.HistoryColumns.CommitWidth = width;
             columns[8].Width = new GridLength(width);
         }
 
@@ -261,8 +261,8 @@ public sealed partial class MainWindow
     private static void ApplyHistoryColumnWidth(
         ColumnDefinition column,
         double targetWidth,
-        GridLength current,
-        Action<GridLength> setter,
+        double current,
+        Action<double> setter,
         double minimum)
     {
         var value = Math.Max(minimum, targetWidth);
@@ -271,9 +271,9 @@ public sealed partial class MainWindow
             column.Width = new GridLength(value);
         }
 
-        if (Math.Abs(current.Value - value) > 0.5)
+        if (Math.Abs(current - value) > 0.5)
         {
-            setter(new GridLength(value));
+            setter(value);
         }
     }
 
