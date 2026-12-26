@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json.Nodes;
+using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
 using Woodpile.Platform.Shell;
@@ -81,9 +82,27 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
 
         viewModel.LoadPreferences();
 
-        Assert.True(viewModel.IgnoreWhitespaceChanges);
-        Assert.False(viewModel.IgnoreLineEndingChanges);
-        Assert.Equal(DiffWhitespace.IgnoreAll, viewModel.DiffWhitespace);
+        Assert.True(viewModel.Diff.IgnoreWhitespaceChanges);
+        Assert.False(viewModel.Diff.IgnoreLineEndingChanges);
+        Assert.Equal(DiffWhitespace.IgnoreAll, viewModel.Diff.Whitespace);
+    }
+
+    [Fact]
+    public void AChangedDiffViewOrOption_IsSavedAtOnce()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"));
+        viewModel.LoadPreferences();
+
+        viewModel.Diff.Mode = DiffViewMode.SideBySide;
+        Assert.Equal("SideBySide", new SettingsStore(path).Load().Ui.DiffViewMode);
+
+        viewModel.Diff.IgnoreLineEndingChanges = true;
+        Assert.True(new SettingsStore(path).Load().Ui.DiffIgnoreLineEndings);
+
+        viewModel.Diff.ShowHiddenChanges();
+        Assert.False(new SettingsStore(path).Load().Ui.DiffIgnoreLineEndings);
     }
 
     [Fact]

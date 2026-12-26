@@ -1817,6 +1817,7 @@
                                 <views:DiffPane x:Name="DiffGrid"
                                                 Grid.Column="2"
                                                 Title="{Binding ActiveTab.DiffHeader}"
+                                                Display="{Binding Diff}"
                                                 Lines="{Binding ActiveTab.DiffLines}"
                                                 HiddenNotice="{Binding ActiveTab.DiffHiddenNotice}"
                                                 IsCovered="{Binding IsHistoryDiffCovered}" />
@@ -1996,8 +1997,8 @@
                                                 <Grid>
                                                     <TextBox x:Name="CommitMessageBox"
                                                              Classes="compact message"
-                                                             FontFamily="{Binding DiffTypefaceValue.FontFamily}"
-                                                             FontSize="{Binding DiffFontSelection.Size}"
+                                                             FontFamily="{Binding Diff.Font, Converter={x:Static views:DiffFontConverters.Family}}"
+                                                             FontSize="{Binding Diff.Font.Size}"
                                                              Text="{Binding ActiveTab.CommitMessage, Mode=TwoWay}"
                                                              AcceptsReturn="True"
                                                              TextWrapping="Wrap"
@@ -2126,14 +2127,16 @@
                                             </WrapPanel>
                                             <views:DiffToolbar x:Name="ChangesDiffToolbar"
                                                                Grid.Column="2"
-                                                               Target="{Binding #ChangesDiffView}" />
+                                                               Target="{Binding #ChangesDiffView}"
+                                                               DataContext="{Binding Diff}" />
                                             <Canvas>
                                                 <views:ChangesActionsRuler x:Name="ChangesDiffRuler" />
                                             </Canvas>
                                         </Grid>
                                     </Border>
                                     <views:HiddenChangesNotice Grid.Row="1"
-                                                               Text="{Binding ActiveTab.ChangesDiffHiddenNotice}" />
+                                                               Text="{Binding ActiveTab.ChangesDiffHiddenNotice}"
+                                                               Display="{Binding Diff}" />
                                     <controls:DiffViewControl x:Name="ChangesDiffView"
                                                                Grid.Row="2"
                                                                Lines="{Binding ActiveTab.ChangesDiffLines}"
@@ -2147,8 +2150,8 @@
                                                                StageHunkRequested="OnStageHunkRequested"
                                                                DiscardHunkRequested="OnDiscardHunkRequested"
                                                                StageSelectedLinesRequested="OnStageSelectedLinesRequested"
-                                                               DiffTypeface="{Binding DiffTypefaceValue}"
-                                                               DiffFontSize="{Binding DiffFontSelection.Size}" />
+                                                               DiffTypeface="{Binding Diff.Font, Converter={x:Static views:DiffFontConverters.Typeface}}"
+                                                               DiffFontSize="{Binding Diff.Font.Size}" />
                                 </Grid>
                                 <TextBlock Text="Select a file to see its changes"
                                            Classes="emptyHint"
@@ -2283,6 +2286,7 @@
                                           Background="Transparent" />
                             <views:DiffPane Grid.Column="2"
                                             Title="{Binding ActiveTab.FileHistoryDiffHeader}"
+                                            Display="{Binding Diff}"
                                             Lines="{Binding ActiveTab.FileHistoryDiffLines}"
                                             HiddenNotice="{Binding ActiveTab.FileHistoryDiffHiddenNotice}"
                                             IsCovered="{Binding IsBlameOverlayVisible}" />
@@ -2299,8 +2303,8 @@
                           Background="{DynamicResource WpCardBrush}">
                         <views:BlameView x:Name="BlameHost"
                                          ViewModel="{Binding ActiveTab.Blame}"
-                                         DiffTypeface="{Binding DiffTypefaceValue}"
-                                         DiffFontSize="{Binding DiffFontSelection.Size}" />
+                                         DiffTypeface="{Binding Diff.Font, Converter={x:Static views:DiffFontConverters.Typeface}}"
+                                         DiffFontSize="{Binding Diff.Font.Size}" />
                     </Grid>
                     </Grid>
                     </Grid>

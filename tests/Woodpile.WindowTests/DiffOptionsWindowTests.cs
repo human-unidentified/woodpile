@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -42,12 +43,12 @@ public sealed class DiffOptionsWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => options[0].IsFocused);
             driver.Press(PhysicalKey.Tab);
             driver.Press(PhysicalKey.Space);
-            await driver.WaitForAsync(() => driver.ViewModel.IgnoreWhitespaceChanges);
+            await driver.WaitForAsync(() => driver.ViewModel.Diff.IgnoreWhitespaceChanges);
             driver.Press(PhysicalKey.Escape);
             await driver.WaitForAsync(() => !flyout.IsOpen);
 
             await driver.WaitForAsync(() => tab.ChangesDiffLines?.Any(line => line.Text == "TWO") == true && tab.CaptureShownDiff() is not null);
-            Assert.False(driver.ViewModel.IgnoreLineEndingChanges);
+            Assert.False(driver.ViewModel.Diff.IgnoreLineEndingChanges);
             Assert.Contains("on", button.Classes);
             Assert.Equal("Diff options, some changes are hidden", Avalonia.Automation.AutomationProperties.GetName(button));
             Assert.Equal("Diff options. Some changes are hidden.", ToolTip.GetTip(button));
@@ -88,7 +89,7 @@ public sealed class DiffOptionsWindowTests(HeadlessApp app)
         repo.WriteFile("a.txt", "one\r\ntwo\r\n");
         await app.RunAsync(async driver =>
         {
-            driver.ViewModel.IgnoreLineEndingChanges = true;
+            driver.ViewModel.Diff.IgnoreLineEndingChanges = true;
             var tab = await driver.OpenAsync(repo, commits: 1);
             tab.ShowWorkspace(changes: true);
             await driver.WaitForAsync(() => tab.UnstagedChanges.Count == 1);
@@ -99,9 +100,44 @@ public sealed class DiffOptionsWindowTests(HeadlessApp app)
             link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
             await driver.WaitForAsync(() => tab.ChangesDiffLines is { Count: > 0 });
-            Assert.False(driver.ViewModel.HidesDiffChanges);
+            Assert.False(driver.ViewModel.Diff.HidesChanges);
             Assert.Null(tab.ChangesDiffHiddenNotice);
             Assert.False(link.IsEffectivelyVisible);
+        });
+    }
+
+    [Fact]
+    public async Task SwitchInTheDiffHeader_ChangesTheViewOfTheDiff()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "one\n");
+        repo.Commit("Add a file");
+        await app.RunAsync(async driver =>
+        {
+            driver.ViewModel.Diff.Mode = DiffViewMode.Inline;
+            await driver.OpenAsync(repo, commits: 1);
+            var pane = driver.Find<DiffPane>("DiffGrid");
+            var view = pane.FindControl<DiffViewControl>("DiffView")!;
+            var toggles = pane.GetVisualDescendants().OfType<ToggleButton>().ToList();
+            var sideBySide = toggles.Single(toggle => Equals(toggle.Content, "Side by side"));
+            var inline = toggles.Single(toggle => Equals(toggle.Content, "Inline"));
+
+            sideBySide.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Equal(DiffViewMode.SideBySide, driver.ViewModel.Diff.Mode);
+            Assert.Equal(DiffViewMode.SideBySide, view.Mode);
+            Assert.True(sideBySide.IsChecked);
+            Assert.False(inline.IsChecked);
+
+            inline.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Equal(DiffViewMode.Inline, view.Mode);
+
+            driver.ViewModel.Diff.Font = driver.ViewModel.Diff.Font with { Size = 17 };
+
+            Assert.Equal(17, view.DiffFontSize);
+            Assert.Equal(driver.ViewModel.Diff.Font.ToTypeface(), view.DiffTypeface);
+            Assert.Same(driver.ViewModel.Diff, pane.GetVisualDescendants().OfType<HiddenChangesNotice>().Single().Display);
         });
     }
 

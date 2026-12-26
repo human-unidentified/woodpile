@@ -289,8 +289,8 @@ public sealed partial class MainWindow
                 check.Message.Text,
                 viewModel.CommitGuideColumn,
                 viewModel.ShowCommitGuide,
-                viewModel.DiffTypefaceValue.FontFamily,
-                viewModel.DiffFontSelection.Size,
+                viewModel.Diff.Font.ToTypeface().FontFamily,
+                viewModel.Diff.Font.Size,
                 check.BlockedReason));
             if (result is null || CommitMessageRules.IsUnchanged(check.Message, result))
             {

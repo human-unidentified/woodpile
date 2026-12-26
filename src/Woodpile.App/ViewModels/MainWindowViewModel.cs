@@ -266,41 +266,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Settings.UiSettings.DefaultUiFontSize,
         FontSelection.ParseWeight(Settings.UiSettings.DefaultFontWeight));
 
-    [ObservableProperty]
-    private FontSelection _diffFontSelection = new(
-        FontSafety.DefaultDiffFontFamily,
-        Settings.UiSettings.DefaultDiffFontSize,
-        FontSelection.ParseWeight(Settings.UiSettings.DefaultFontWeight));
-
-    [ObservableProperty]
-    private Typeface _diffTypefaceValue = new(
-        FontSafety.DefaultDiffFamily,
-        FontStyle.Normal,
-        FontWeight.Normal,
-        FontStretch.Normal);
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsDiffInline))]
-    [NotifyPropertyChangedFor(nameof(IsDiffSideBySide))]
-    private DiffViewMode _diffMode = ParseDiffMode(Settings.UiSettings.DefaultDiffViewMode);
-
-    public bool IsDiffInline => DiffMode == DiffViewMode.Inline;
-
-    public bool IsDiffSideBySide => DiffMode == DiffViewMode.SideBySide;
-
-    public void SetDiffMode(DiffViewMode mode)
-    {
-        if (DiffMode == mode)
-        {
-            return;
-        }
-
-        DiffMode = mode;
-        if (!_suppressSave)
-        {
-            SaveSettings();
-        }
-    }
+    public DiffDisplayViewModel Diff { get; } = new();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(BranchesAsTreeToggleTip))]
@@ -417,6 +383,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _fileLog.CommandLogged += OnGitCommandLogged;
         }
 
+        Diff.PropertyChanged += OnDiffPropertyChanged;
         Operations = new OperationRunner(this, dialogs, LogCritical);
         Push = new PushFlow(this, Operations, dialogs);
         Pull = new PullFlow(this, Operations, dialogs);
@@ -664,14 +631,13 @@ public partial class MainWindowViewModel : ViewModelBase
                 settings.Ui.UiFontFamily.Trim(),
                 settings.Ui.UiFontSize is >= 8 and <= 32 ? settings.Ui.UiFontSize : Settings.UiSettings.DefaultUiFontSize,
                 FontSelection.ParseWeight(settings.Ui.UiFontWeight)).Normalize();
-            DiffFontSelection = new FontSelection(
+            Diff.Font = new FontSelection(
                 DiffFontSettings.ReadFamily(settings.Ui.DiffFontFamily, FontSafety.DefaultDiffFontFamily),
                 DiffFontSettings.ReadSize(settings.Ui.DiffFontSize, Settings.UiSettings.DefaultDiffFontSize),
                 FontSelection.ParseWeight(settings.Ui.DiffFontWeight)).Normalize();
-            DiffTypefaceValue = DiffFontSelection.ToTypeface();
-            DiffMode = ParseDiffMode(settings.Ui.DiffViewMode);
-            IgnoreLineEndingChanges = settings.Ui.DiffIgnoreLineEndings;
-            IgnoreWhitespaceChanges = settings.Ui.DiffIgnoreWhitespace;
+            Diff.Mode = ParseDiffMode(settings.Ui.DiffViewMode);
+            Diff.IgnoreLineEndingChanges = settings.Ui.DiffIgnoreLineEndings;
+            Diff.IgnoreWhitespaceChanges = settings.Ui.DiffIgnoreWhitespace;
             BranchesAsTree = settings.Ui.BranchesAsTree;
             FilesAsTree = settings.Ui.FilesAsTree;
             HighlightRows = settings.Ui.HighlightRows;
@@ -938,7 +904,7 @@ public partial class MainWindowViewModel : ViewModelBase
             Theme,
             Accent,
             UiFontSelection,
-            DiffFontSelection,
+            Diff.Font,
             Layout,
             SidebarMode,
             repository.DisplayName,
@@ -976,8 +942,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Theme = NormalizeTheme(result.Theme);
         Accent = NormalizeAccent(result.Accent);
         UiFontSelection = result.UiFont.Normalize();
-        DiffFontSelection = result.DiffFont.Normalize();
-        DiffTypefaceValue = DiffFontSelection.ToTypeface();
+        Diff.Font = result.DiffFont.Normalize();
         Layout = NormalizeLayout(result.LayoutMode);
         SidebarMode = NormalizeSidebarMode(result.SidebarMode);
         WorktreePathTemplate = string.IsNullOrWhiteSpace(result.WorktreePathTemplate)
@@ -1431,6 +1396,30 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsChangesDiffCovered));
     }
 
+    private void OnDiffPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(DiffDisplayViewModel.IgnoreLineEndingChanges):
+            case nameof(DiffDisplayViewModel.IgnoreWhitespaceChanges):
+                foreach (var tab in Tabs)
+                {
+                    tab.DiffWhitespace = Diff.Whitespace;
+                }
+
+                break;
+            case nameof(DiffDisplayViewModel.Mode):
+                break;
+            default:
+                return;
+        }
+
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
     private void OnActiveProgressChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(TabProgress.IsVisible))
@@ -1517,7 +1506,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 HasCustomGraphWidth = repository.HistoryGraphWidth > 0,
                 BranchesAsTree = BranchesAsTree,
                 FilesAsTree = FilesAsTree,
-                DiffWhitespace = DiffWhitespace,
+                DiffWhitespace = Diff.Whitespace,
                 SidebarFolders = new() { Expanded = [.. repository.SidebarFolders.Expanded], Collapsed = [.. repository.SidebarFolders.Collapsed] },
             };
             tab.CommitSucceeded += message =>
@@ -1850,12 +1839,12 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.UiFontFamily = UiFontSelection.Family;
             settings.Ui.UiFontSize = UiFontSelection.Size;
             settings.Ui.UiFontWeight = UiFontSelection.Weight.ToString();
-            settings.Ui.DiffFontFamily = DiffFontSelection.Family;
-            settings.Ui.DiffFontSize = DiffFontSelection.Size;
-            settings.Ui.DiffFontWeight = DiffFontSelection.Weight.ToString();
-            settings.Ui.DiffViewMode = DiffMode == DiffViewMode.SideBySide ? "SideBySide" : "Inline";
-            settings.Ui.DiffIgnoreLineEndings = IgnoreLineEndingChanges;
-            settings.Ui.DiffIgnoreWhitespace = IgnoreWhitespaceChanges;
+            settings.Ui.DiffFontFamily = Diff.Font.Family;
+            settings.Ui.DiffFontSize = Diff.Font.Size;
+            settings.Ui.DiffFontWeight = Diff.Font.Weight.ToString();
+            settings.Ui.DiffViewMode = Diff.IsSideBySide ? "SideBySide" : "Inline";
+            settings.Ui.DiffIgnoreLineEndings = Diff.IgnoreLineEndingChanges;
+            settings.Ui.DiffIgnoreWhitespace = Diff.IgnoreWhitespaceChanges;
             settings.Ui.ShowFullOutput = ShowFullOutput;
             settings.Ui.BrowserTreeWidth = BrowserWindow.TreeWidth;
             settings.Ui.BranchesAsTree = BranchesAsTree;
