@@ -116,6 +116,7 @@ Do not add a line to hide a new violation. Fix the view.
 
 ### Resizable windows and forms
 
+- A splitter in a pane saves its size only after a drag. A small window clamps the saved size on screen and does not overwrite it. A list title below a splitter has the class `belowSplitter`.
 - A path, command, URL or pattern field fills the row (`EditorWidth.Fill`). A fixed width is only for numbers, hex values and font size.
 - A settings row uses `FormRow`. The editor is always in the same row as the label. The label column is 240 wide, and 180 wide when the page is narrower than 600. A label has at most 2 lines. Do not move the editor under the label.
 - A multiline field has no `Height`. Give it `MinHeight` and a `*` row in a resizable window.

@@ -12,6 +12,8 @@ namespace Woodpile.App.Views;
 public sealed partial class MainWindow
 {
     private bool _historySplitterDragging;
+    private bool _commitHeaderDragged;
+    private double _commitFileRowHeight = MinClickTargetHeight;
 
     private void ApplyChangesLayout(MainWindowViewModel? viewModel)
     {
@@ -35,7 +37,14 @@ public sealed partial class MainWindow
         CommitParentsRow.Height = rowHeight;
         CommitActionsRow.Height = rowHeight;
 
-        // The height depends on the panel size only, never on the commit.
+        // The height depends on the panel size and the saved height, never on the commit.
+        var saved = (DataContext as MainWindowViewModel)?.CommitHeaderHeight ?? 0;
+        if (saved > 0 && GetCommitHeaderLimits() is var (min, max) && min <= max)
+        {
+            CommitHeaderBorder.Height = Math.Clamp(saved, min, max);
+            return;
+        }
+
         var panel = DetailsBorder.Bounds.Height - DetailsBorder.BorderThickness.Top;
         var room = _currentLayout == "Right"
             ? panel - LayoutLimits.DiffMinHeight - LayoutLimits.SplitterSize
@@ -44,6 +53,55 @@ public sealed partial class MainWindow
         CommitHeaderBorder.Height = _currentLayout == "Bottom"
             ? Math.Max(height, Math.Floor(DetailsBorder.Bounds.Height * BottomCommitHeaderHeightRatio))
             : height;
+    }
+
+    // From one message line to the Files label with two file rows below it.
+    private (double Min, double Max) GetCommitHeaderLimits()
+    {
+        var rowHeight = CommitFilesList.GetRealizedContainers()
+            .Where(container => container.IsVisible)
+            .Select(container => container.Bounds.Height)
+            .DefaultIfEmpty(0)
+            .Max();
+        // A commit with no files has no row to measure.
+        if (rowHeight > 0)
+        {
+            _commitFileRowHeight = rowHeight;
+        }
+
+        var border = FilesBorder.BorderThickness;
+        var max = FilesBorder.Bounds.Height - border.Top - border.Bottom - LayoutLimits.SplitterSize
+            - CommitFilesHeader.Bounds.Height - (2 * _commitFileRowHeight);
+        return (GetCommitHeaderHeight(1), Math.Floor(max));
+    }
+
+    private void OnCommitHeaderSplitterDragDelta(object? sender, VectorEventArgs e)
+    {
+        if (e.Vector.Y != 0 && DataContext is MainWindowViewModel viewModel
+            && GetCommitHeaderLimits() is var (min, max) && min <= max)
+        {
+            viewModel.CommitHeaderHeight = Math.Clamp(CommitHeaderBorder.Bounds.Height + e.Vector.Y, min, max);
+            _commitHeaderDragged = true;
+            UpdateCommitHeaderHeight();
+        }
+    }
+
+    private void OnCommitHeaderSplitterDragCompleted(object? sender, VectorEventArgs e)
+    {
+        if (_commitHeaderDragged && DataContext is MainWindowViewModel viewModel)
+        {
+            _commitHeaderDragged = false;
+            viewModel.SaveCommitHeaderHeight(viewModel.CommitHeaderHeight);
+        }
+    }
+
+    private void OnCommitHeaderSplitterDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.SaveCommitHeaderHeight(0);
+            UpdateCommitHeaderHeight();
+        }
     }
 
     private (int BodyLines, int FileRows) GetCommitDetailsForm(double room)

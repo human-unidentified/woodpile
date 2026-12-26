@@ -592,6 +592,10 @@
         <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
         <Setter Property="LetterSpacing" Value="0.44" />
     </Style>
+    <!-- The title of a list below a splitter. The splitter gives the space above it. -->
+    <Style Selector="TextBlock.sh.belowSplitter">
+        <Setter Property="Margin" Value="12,0,12,4" />
+    </Style>
     <Style Selector="TextBlock.muted">
         <Setter Property="Foreground" Value="{DynamicResource WpMutedBrush}" />
     </Style>
@@ -963,6 +967,9 @@
     <!-- A button at the right of a list title. It does not touch the line above, and it clears the scroll bar. -->
     <Style Selector="Border.listHeaderButton">
         <Setter Property="Padding" Value="0,2,12,0" />
+    </Style>
+    <Style Selector="Border.listHeaderButton.belowSplitter">
+        <Setter Property="Padding" Value="0,0,12,0" />
     </Style>
     <Style Selector="TextBlock.count">
         <Setter Property="Margin" Value="8,0,0,0" />

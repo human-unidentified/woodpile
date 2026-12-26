@@ -37,8 +37,8 @@ public sealed partial class MainWindow : Window
     private const double RecentListMinMaxHeight = 180;
     private const double ProgressLogMinHeight = 110;
     private const double BottomCommitHeaderHeightRatio = 0.45;
-    // Top and bottom margin of the Files label.
-    private const double FilesLabelMargin = 12;
+    // The splitter above the Files label and the space around the label.
+    private const double FilesLabelMargin = 16;
     // Message lines in the header and file rows below it, from the normal form to the compact ones.
     private static readonly (int BodyLines, int FileRows)[] BottomDetailsForms = [(2, 3), (1, 2)];
     private static readonly (int BodyLines, int FileRows)[] FixedDetailsForms = [(3, 3), (2, 2), (1, 2)];
@@ -134,6 +134,9 @@ public sealed partial class MainWindow : Window
         DetailsInnerGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         ChangesGrid.SizeChanged += (_, _) => EnforceLayoutConstraints();
         DetailsBorder.SizeChanged += (_, _) => UpdateCommitHeaderHeight();
+        // The diff splitter of the Right layout changes this height only. A font change changes the label row.
+        FilesBorder.SizeChanged += (_, _) => UpdateCommitHeaderHeight();
+        CommitFilesHeader.SizeChanged += (_, _) => UpdateCommitHeaderHeight();
         CommitBodyText.PropertyChanged += (_, e) =>
         {
             if (e.Property == TextBlock.TextProperty)

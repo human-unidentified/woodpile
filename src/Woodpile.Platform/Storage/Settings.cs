@@ -194,6 +194,9 @@ public sealed class Settings
 
         public double ChangesListWidth { get; set; } = DefaultChangesListWidth;
 
+        // 0 means that the window picks the height.
+        public double CommitHeaderHeight { get; set; }
+
         public HistoryColumnSettings HistoryColumns { get; set; } = new();
 
         public sealed class HistoryColumnSettings
