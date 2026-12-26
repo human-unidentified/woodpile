@@ -181,23 +181,60 @@ public sealed class WorktreeOps
         string worktreePath,
         CancellationToken cancellationToken = default)
     {
-        if (await ReadDetachedHeadAsync(repoPath, worktreePath, cancellationToken).ConfigureAwait(false) is not { } head)
+        return await ReadDetachedHeadAsync(repoPath, worktreePath, cancellationToken).ConfigureAwait(false) is { } head
+            && await IsOnNoRefAsync(repoPath, head, [], cancellationToken).ConfigureAwait(false)
+            ? head
+            : null;
+    }
+
+    /// <summary>The missing worktrees on a detached HEAD whose commit no branch, tag or other ref contains.</summary>
+    public async Task<IReadOnlyList<WorktreeInfo>> ReadLostPruneHeadsAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default)
+    {
+        var lost = new List<WorktreeInfo>();
+        // The commit comes from the list. When only the ".git" file is gone, git in that folder reads another repository.
+        foreach (var worktree in await ListAsync(repoPath, cancellationToken).ConfigureAwait(false))
         {
-            return null;
+            // git shows only zeros for a HEAD that it cannot read.
+            if (worktree is { IsPrunable: true, Branch: null }
+                && worktree.HeadSha.Any(digit => digit != '0')
+                && await IsOnNoRefAsync(repoPath, worktree.HeadSha, [], cancellationToken).ConfigureAwait(false))
+            {
+                lost.Add(worktree);
+            }
         }
 
+        return lost;
+    }
+
+    /// <summary>True when the commit exists and no branch, tag or other ref contains it.</summary>
+    /// <param name="gitOptions">Options of git itself, before the command.</param>
+    internal async Task<bool> IsOnNoRefAsync(string repoPath, string sha, IReadOnlyList<string> gitOptions, CancellationToken cancellationToken)
+    {
+        // git gives this exit code when the commit does not exist. Then there is nothing to keep.
+        const int noSuchCommit = 129;
+        string[] arguments = [.. gitOptions, "for-each-ref", "--contains", sha, "--format=%(refname)"];
         var refs = await _runner.RunAsync(
             repoPath,
-            ["for-each-ref", "--contains", head, "--format=%(refname)"],
-            new GitOptions { BackgroundRead = true },
+            arguments,
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = noSuchCommit },
             cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (refs.ExitCode == noSuchCommit)
+        {
+            return false;
+        }
+
+        if (refs.ExitCode != 0)
+        {
+            throw new GitException(_runner.ExecutablePath, arguments, repoPath, refs.ExitCode, refs.StandardError);
+        }
+
         // These refs belong to one worktree and go away with an operation in it.
         string[] temporary = ["refs/bisect/", "refs/rewritten/", "refs/worktree/"];
         return refs.StandardOutput
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Any(name => !temporary.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
-            ? null
-            : head;
+            .All(name => temporary.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)));
     }
 
     private async Task<string?> TryReadDetachedHeadAsync(string repoPath, string worktreePath)
@@ -276,16 +313,45 @@ public sealed class WorktreeOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
-    public async Task PruneAsync(
+    /// <returns>The backups of the detached HEADs that no ref contains.</returns>
+    public async Task<IReadOnlyList<RewriteBackup>> PruneAsync(
         string repoPath,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
-        await _runner.RunAsync(
-            repoPath,
-            ["worktree", "prune"],
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
+        var rewriteOps = new RewriteOps(_runner);
+        var backups = new List<RewriteBackup>();
+        var heads = await ReadLostPruneHeadsAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            foreach (var worktree in heads)
+            {
+                backups.Add(await rewriteOps
+                    .CreateRefBackupAsync(repoPath, BackupKind.Branch, worktree.HeadSha, DetachedBackupName(worktree.Path), CancellationToken.None)
+                    .ConfigureAwait(false));
+            }
+
+            await _runner.RunAsync(
+                repoPath,
+                ["worktree", "prune"],
+                cancellationToken: backups.Count == 0 ? cancellationToken : CancellationToken.None,
+                onOutput: onOutput).ConfigureAwait(false);
+        }
+        catch (GitException) when (backups.Count > 0)
+        {
+            // A backup that stays would hide the commits from the next question. git can fail halfway, so keep the
+            // backup of a worktree that is already gone.
+            var left = await ListAsync(repoPath, CancellationToken.None).ConfigureAwait(false);
+            foreach (var backup in backups.Where(backup => left.Any(worktree => worktree is { IsPrunable: true, Branch: null } && worktree.HeadSha == backup.Sha)))
+            {
+                await rewriteOps.DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None).ConfigureAwait(false);
+            }
+
+            throw;
+        }
+
+        return backups;
     }
 
     public async Task<bool> IsBranchMergedAsync(

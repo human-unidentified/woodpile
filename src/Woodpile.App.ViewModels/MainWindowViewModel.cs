@@ -392,6 +392,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Pull = new PullFlow(this, Operations, dialogs);
         Merge = new MergeFlow(this, Operations, dialogs);
         Worktree = new WorktreeFlow(this, Operations, dialogs, platformShell, LogCritical);
+        Submodule = new SubmoduleFlow(Operations);
     }
 
     public OperationRunner Operations { get; }
@@ -403,6 +404,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public MergeFlow Merge { get; }
 
     public WorktreeFlow Worktree { get; }
+
+    public SubmoduleFlow Submodule { get; }
 
     public ObservableCollection<RepoTabViewModel> Tabs { get; } = [];
 

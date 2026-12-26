@@ -180,6 +180,76 @@ public sealed class WorktreeFlow(
         }
     }
 
+    /// <summary>Asks only when a missing worktree has commits or stashes that are nowhere else.</summary>
+    public async Task PruneAsync(RepoTabViewModel tab)
+    {
+        var worktreeOps = new WorktreeOps(tab.Session.Runner);
+        var losses = new WorktreeLossReader(tab.Session.Runner);
+        IReadOnlyList<RewriteBackup> backups = [];
+        await operations.RunAfterCheckAsync(
+            tab,
+            "Prune worktrees",
+            async token => CreatePruneQuestion(
+                await worktreeOps.ReadLostPruneHeadsAsync(tab.RepoPath, token),
+                await losses.ReadLostPruneSubmodulesAsync(tab.RepoPath, token)),
+            "Nothing was pruned. The missing worktrees changed, and there is more to lose now. Prune again to see it.",
+            async (output, token) => backups = await worktreeOps.PruneAsync(tab.RepoPath, output, token));
+        if (backups.Count > 0)
+        {
+            main.StatusMessage = $"Missing worktrees pruned. Their commits are in Actions > Backups as {string.Join(", ", backups.Select(backup => backup.Branch))}.";
+        }
+    }
+
+    private static ConfirmRequest? CreatePruneQuestion(IReadOnlyList<WorktreeInfo> heads, IReadOnlyList<WorktreeSubmodule> submodules)
+    {
+        if (heads.Count + submodules.Count == 0)
+        {
+            return null;
+        }
+
+        var details = new List<string>();
+        if (heads.Count > 0)
+        {
+            details.Add((heads.Count == 1
+                ? "1 missing worktree is on a detached HEAD, and no branch or tag has its last commits."
+                : $"{heads.Count} missing worktrees are on a detached HEAD, and no branch or tag has their last commits.")
+                + " Woodpile keeps them in Actions > Backups.");
+        }
+
+        if (submodules.Count > 0)
+        {
+            details.Add(submodules.Count == 1
+                ? "1 submodule of a missing worktree is deleted with its git folder. Its commits on no remote branch and its stashes will be lost."
+                : $"{submodules.Count} submodules of missing worktrees are deleted with their git folders. Their commits on no remote branch and their stashes will be lost.");
+        }
+
+        return new ConfirmRequest(
+            "Prune missing worktrees",
+            "Prune missing worktrees?",
+            string.Join("\n\n", details),
+            "Prune",
+            Dangerous: true,
+            // The dialog cuts a long list, so the items that are lost for good come first.
+            [.. submodules.Select(FormatLostSubmodule), .. heads.Select(head => $"{head.Path} ({head.HeadSha[..7]})")]);
+    }
+
+    private static string FormatLostSubmodule(WorktreeSubmodule submodule)
+    {
+        var commits = submodule.CommitsOnNoRemoteBranch switch
+        {
+            null => "unknown commits",
+            1 => "1 commit",
+            var count => $"{count} commits",
+        };
+        var stashes = submodule.Stashes switch
+        {
+            0 => string.Empty,
+            1 => ", 1 stash",
+            var count => $", {count} stashes",
+        };
+        return $"{submodule.Path} ({commits}{stashes})";
+    }
+
     public async Task ShowDiffAgainstBaseAsync(RepoTabViewModel tab, WorktreeItem item)
     {
         var worktreeOps = new WorktreeOps(tab.Session.Runner);

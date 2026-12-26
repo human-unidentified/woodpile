@@ -100,6 +100,58 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
         return error;
     }
 
+    /// <summary>Runs a command with the progress sheet. It asks first when the check finds something that the command loses.</summary>
+    /// <param name="readQuestion">Reads the question with one item for each loss, or null without any.</param>
+    /// <param name="changedError">The error when there is more to lose than the question showed.</param>
+    public async Task RunAfterCheckAsync(
+        RepoTabViewModel tab,
+        string title,
+        Func<CancellationToken, Task<ConfirmRequest?>> readQuestion,
+        string changedError,
+        Func<Action<string>, CancellationToken, Task> action)
+    {
+        if (await RunOrReadQuestionAsync(confirmed: null) is { } question)
+        {
+            main.BeginDialog(tab);
+            if (await dialogs.ConfirmAsync(question))
+            {
+                await RunOrReadQuestionAsync(question);
+            }
+        }
+
+        async Task<ConfirmRequest?> RunOrReadQuestionAsync(ConfirmRequest? confirmed)
+        {
+            ConfirmRequest? unconfirmed = null;
+            await RunAsync(tab, title, (output, token) => tab.ExecuteAndRefreshAsync(
+                async queuedToken =>
+                {
+                    tab.Progress.Detail = "Checking for commits that can be lost";
+                    var losses = await readQuestion(queuedToken);
+                    if (losses is not null && confirmed is null)
+                    {
+                        unconfirmed = losses;
+                        return;
+                    }
+
+                    if (losses?.Items?.Except(confirmed?.Items ?? []).Any() == true)
+                    {
+                        throw new InvalidOperationException(changedError);
+                    }
+
+                    tab.Progress.Detail = string.Empty;
+                    await action(output, queuedToken);
+                },
+                token));
+            if (unconfirmed is null || tab.Progress.StopRequested)
+            {
+                return null;
+            }
+
+            tab.Progress.Dismiss();
+            return unconfirmed;
+        }
+    }
+
     /// <summary>Runs the steps of one command with the progress sheet. The caller checks that no command runs.</summary>
     /// <param name="done">True when the main change exists. A stop or a failed optional step is only a warning then.</param>
     /// <param name="skippedWarning">The warning for a stop after the main change.</param>

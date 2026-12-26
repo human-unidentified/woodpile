@@ -577,16 +577,10 @@ public partial class RepoTabViewModel
         return branch;
     }
 
-    public Task<string?> UpdateSubmodulesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new SubmoduleOps(Session.Runner).UpdateAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
-
     public Task<string?> SetWorktreeLockedAsync(string path, bool locked, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
             token => locked
                 ? new WorktreeOps(Session.Runner).LockAsync(RepoPath, path, onOutput, cancellationToken: token)
                 : new WorktreeOps(Session.Runner).UnlockAsync(RepoPath, path, onOutput, cancellationToken: token),
             cancellationToken);
-
-    public Task<string?> PruneWorktreesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new WorktreeOps(Session.Runner).PruneAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
 }

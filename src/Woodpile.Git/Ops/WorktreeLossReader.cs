@@ -26,16 +26,57 @@ public sealed class WorktreeLossReader
         }
 
         var places = await ReadPlacesAsync(worktreePath, gitDir, cancellationToken).ConfigureAwait(false);
-        var submodules = new List<WorktreeSubmodule>();
+        var submodules = new List<(string Folder, WorktreeSubmodule Submodule)>();
         foreach (var folder in places.SelectMany(FindGitFolders))
         {
-            submodules.Add(new WorktreeSubmodule(
-                await ReadPathAsync(repoPath, worktreePath, gitDir, folder, cancellationToken).ConfigureAwait(false),
-                await CountAsync(folder, ["HEAD", "--branches", "--tags", "--not", "--remotes"], cancellationToken).ConfigureAwait(false),
-                await CountAsync(folder, ["--walk-reflogs", "refs/stash"], cancellationToken).ConfigureAwait(false) ?? 0));
+            var path = await ReadPathAsync(repoPath, worktreePath, gitDir, folder, cancellationToken).ConfigureAwait(false);
+            var commits = await CountAsync(folder, ["HEAD", "--branches", "--tags", "--not", "--remotes"], cancellationToken).ConfigureAwait(false);
+            if (commits > 0)
+            {
+                // A submodule comes before its nested ones.
+                var (parentFolder, parent) = submodules.LastOrDefault(other => folder.StartsWith(other.Folder + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+                var head = await ReadHeadAsync(folder, cancellationToken).ConfigureAwait(false);
+                var isPublished = parent is null
+                    ? await SubmoduleLossReader.IsPublishedByParentAsync(_runner, repoPath, [], path, head, cancellationToken).ConfigureAwait(false)
+                    : path.StartsWith(parent.Path + "/", StringComparison.Ordinal)
+                        && await SubmoduleLossReader.IsPublishedByParentAsync(
+                            _runner, parentFolder, SubmoduleLossReader.InGitFolder, path[(parent.Path.Length + 1)..], head, cancellationToken).ConfigureAwait(false);
+                if (isPublished)
+                {
+                    commits = await CountAsync(folder, ["--branches", "--tags", "--not", "--remotes", head], cancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            submodules.Add((folder, new WorktreeSubmodule(
+                path,
+                commits,
+                await CountAsync(folder, ["--walk-reflogs", "refs/stash"], cancellationToken).ConfigureAwait(false) ?? 0)));
         }
 
-        return submodules.OrderBy(submodule => submodule.Path, StringComparer.Ordinal).ToList();
+        return submodules.Select(submodule => submodule.Submodule).OrderBy(submodule => submodule.Path, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// The submodules of missing worktrees with commits on no remote branch or with stashes. A prune deletes their git
+    /// folders.
+    /// </summary>
+    /// <returns>Each submodule with its full path.</returns>
+    public async Task<IReadOnlyList<WorktreeSubmodule>> ReadLostPruneSubmodulesAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default)
+    {
+        var lost = new List<WorktreeSubmodule>();
+        foreach (var worktree in await new WorktreeOps(_runner).ListAsync(repoPath, cancellationToken).ConfigureAwait(false))
+        {
+            if (worktree.IsPrunable)
+            {
+                lost.AddRange((await ReadSubmodulesAsync(repoPath, worktree.Path, cancellationToken).ConfigureAwait(false))
+                    .Where(submodule => submodule is not { CommitsOnNoRemoteBranch: 0, Stashes: 0 })
+                    .Select(submodule => submodule with { Path = Path.GetFullPath(Path.Combine(worktree.Path, submodule.Path)) }));
+            }
+        }
+
+        return lost;
     }
 
     /// <summary>
@@ -145,10 +186,13 @@ public sealed class WorktreeLossReader
         }
     }
 
+    // Without its ".git" file, git in the folder reads the repository around it.
+    private static bool IsWorktree(string path) => Path.Exists(Path.Combine(path, ".git"));
+
     /// <summary>Works also when the folder of the worktree is gone. git still has its git folder then.</summary>
     private async Task<string?> FindGitDirAsync(string repoPath, string worktreePath, CancellationToken cancellationToken)
     {
-        if (Directory.Exists(worktreePath))
+        if (IsWorktree(worktreePath))
         {
             return await new WorktreeOps(_runner).GetGitDirAsync(worktreePath, cancellationToken).ConfigureAwait(false);
         }
@@ -186,7 +230,7 @@ public sealed class WorktreeLossReader
     private async Task<IReadOnlyList<string>> ReadPlacesAsync(string worktreePath, string gitDir, CancellationToken cancellationToken)
     {
         var modules = Path.Combine(gitDir, "modules");
-        if (!Directory.Exists(worktreePath))
+        if (!IsWorktree(worktreePath))
         {
             return [modules];
         }
@@ -242,6 +286,16 @@ public sealed class WorktreeLossReader
         return folder.StartsWith(modules, StringComparison.Ordinal)
             ? Path.GetRelativePath(modules, folder).Replace('\\', '/')
             : Path.GetRelativePath(worktreePath, Path.GetDirectoryName(folder)!).Replace('\\', '/');
+    }
+
+    private async Task<string> ReadHeadAsync(string gitFolder, CancellationToken cancellationToken)
+    {
+        var head = await _runner.RunAsync(
+            gitFolder,
+            [.. SubmoduleLossReader.InGitFolder, "rev-parse", "HEAD"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return head.StandardOutput.Trim();
     }
 
     private async Task<int?> CountAsync(string gitFolder, IReadOnlyList<string> revisions, CancellationToken cancellationToken)

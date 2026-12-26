@@ -73,7 +73,7 @@ public sealed partial class MainWindow
 
         if (tab.HasPrunableWorktrees)
         {
-            AddCommand("Prune missing worktrees", (output, token) => tab.PruneWorktreesAsync(output, token));
+            AddAction("Prune missing worktrees", () => RunDialogCommandAsync(() => worktreeFlow.PruneAsync(tab), "Prune worktrees"));
         }
 
         if (!item.IsMain && !item.IsPrunable)
@@ -102,13 +102,10 @@ public sealed partial class MainWindow
 
     private async void OnPruneWorktreesClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
         {
-            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
-            {
-                await RunProgressCommandAsync(tab, "Prune worktrees", (output, token) => tab.PruneWorktreesAsync(output, token));
-            }
-        }, "Prune worktrees");
+            await RunDialogCommandAsync(() => viewModel.Worktree.PruneAsync(tab), "Prune worktrees");
+        }
     }
 
     private async void OnCreateWorktreeClick(object? sender, RoutedEventArgs e)
@@ -126,13 +123,10 @@ public sealed partial class MainWindow
 
     private async void OnUpdateSubmodulesClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
         {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
-            {
-                await RunProgressCommandAsync(tab, "Updating submodules", (output, token) => tab.UpdateSubmodulesAsync(output, token));
-            }
-        }, "Update submodules");
+            await RunDialogCommandAsync(() => viewModel.Submodule.UpdateAsync(tab), "Update submodules");
+        }
     }
 
     private async void OnSubmoduleDoubleTapped(object? sender, TappedEventArgs e)
@@ -188,7 +182,7 @@ public sealed partial class MainWindow
                 dangerous: false).ShowDialog<bool>(this);
             if (confirm)
             {
-                await RunProgressCommandAsync(tab, "Updating submodules", (output, token) => tab.UpdateSubmodulesAsync(output, token));
+                await RunDialogCommandAsync(() => viewModel.Submodule.UpdateAsync(tab), "Update submodules");
             }
 
             return;

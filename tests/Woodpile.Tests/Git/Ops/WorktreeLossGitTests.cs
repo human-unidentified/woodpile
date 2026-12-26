@@ -229,6 +229,42 @@ public sealed class WorktreeLossGitTests : IDisposable
         Assert.Equal([new WorktreeSubmodule("own", 0, 0)], await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SubmoduleOfAMissingWorktree_IsListedWhenItHasOwnCommits(bool onlyTheGitFileIsGone)
+    {
+        InitializeSubmodule();
+        if (onlyTheGitFileIsGone)
+        {
+            CommitInSubmodule("Only here");
+            Assert.Empty(await _reader.ReadLostPruneSubmodulesAsync(_repo.RepoPath));
+            File.Delete(Path.Combine(_path, ".git"));
+            Assert.Equal(
+                [new WorktreeSubmodule(Path.GetFullPath(_submodule), 1, 0)],
+                await _reader.ReadLostPruneSubmodulesAsync(_repo.RepoPath));
+            return;
+        }
+
+        TestDirectory.Delete(_path);
+        Assert.Empty(await _reader.ReadLostPruneSubmodulesAsync(_repo.RepoPath));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PublishedCommitInASubmoduleOfAMissingWorktree_IsNoLoss(bool shallow)
+    {
+        using var holder = new TempRepo();
+        var clone = SubmoduleTestHelpers.ClonePublished(_child, _repo, holder, shallow);
+        var worktree = Path.Combine(holder.RepoPath, "linked");
+        holder.Run("-C", clone, "worktree", "add", "--quiet", "-b", "linked", worktree);
+        holder.Run("-C", worktree, "submodule", "--quiet", "update", "--init");
+        TestDirectory.Delete(worktree);
+
+        Assert.Empty(await _reader.ReadLostPruneSubmodulesAsync(clone));
+    }
+
     [Fact]
     public async Task IgnoredFiles_GiveAFileBeforeAFolder()
     {

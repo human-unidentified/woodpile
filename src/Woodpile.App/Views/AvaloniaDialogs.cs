@@ -52,7 +52,7 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
         new DiffPreviewDialog(request.Title, request.Header, request.Lines).ShowDialog(Owner);
 
     public Task<bool> ConfirmAsync(ConfirmRequest request) =>
-        new ConfirmDialog(request.Title, request.Question, request.Detail, request.ConfirmText, request.Dangerous)
+        new ConfirmDialog(request.Title, request.Question, request.Detail, request.ConfirmText, request.Dangerous, request.Items)
             .ShowDialog<bool>(Owner);
 
     public Task ShowErrorAsync(string title, string message) => new ErrorDialog(title, message).ShowDialog(Owner);

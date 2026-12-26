@@ -1,3 +1,4 @@
+using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Ops;
@@ -10,6 +11,10 @@ public sealed class SubmoduleOps
     {
         _runner = runner;
     }
+
+    /// <inheritdoc cref="SubmoduleLossReader.ReadLostHeadsAsync(string, CancellationToken)"/>
+    public Task<IReadOnlyList<SubmoduleHead>> ReadLostHeadsAsync(string repoPath, CancellationToken cancellationToken = default) =>
+        new SubmoduleLossReader(_runner).ReadLostHeadsAsync(repoPath, cancellationToken);
 
     public async Task UpdateAsync(
         string repoPath,
