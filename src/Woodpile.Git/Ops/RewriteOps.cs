@@ -519,7 +519,7 @@ public sealed class RewriteOps
     {
         var parser = new StatusParser(_runner);
         var state = await parser.ReadStateAsync(repoPath, cancellationToken: cancellationToken).ConfigureAwait(false);
-        return state is RepoState.Rebasing or RepoState.Merging or RepoState.CherryPicking or RepoState.Reverting
+        return state is RepoState.Rebasing or RepoState.ApplyingPatches or RepoState.Merging or RepoState.CherryPicking or RepoState.Reverting
             || await parser.HasPendingSequenceAsync(repoPath, cancellationToken).ConfigureAwait(false)
             ? UnfinishedOperationMessage
             : null;

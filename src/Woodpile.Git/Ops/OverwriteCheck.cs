@@ -110,6 +110,11 @@ internal sealed class OverwriteCheck
 
     public async Task ForAbortAsync(string repoPath, RepoState state, CancellationToken cancellationToken)
     {
+        if (state == RepoState.ApplyingPatches && !await AmAbortRewindsAsync(repoPath, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
         // The commit that the abort goes back to. Without such a file it is HEAD.
         string[] names = state switch
         {
@@ -117,7 +122,8 @@ internal sealed class OverwriteCheck
             RepoState.CherryPicking or RepoState.Reverting => ["sequencer/head"],
             _ => [],
         };
-        var target = "HEAD";
+        // ORIG_HEAD is a ref, and not every ref format keeps it in a file.
+        var target = state == RepoState.ApplyingPatches ? "ORIG_HEAD" : "HEAD";
         foreach (var name in names)
         {
             var path = await ReadGitPathAsync(repoPath, name, cancellationToken).ConfigureAwait(false);
@@ -135,6 +141,11 @@ internal sealed class OverwriteCheck
             {
                 written.AddRange(await ReadAutostashAsync(repoPath, cancellationToken).ConfigureAwait(false));
             }
+            else if (state == RepoState.ApplyingPatches)
+            {
+                // "git am --abort" first resets to HEAD, then goes back to ORIG_HEAD.
+                written.AddRange(await ReadMissingInIndexAsync(repoPath, "HEAD", cancellationToken).ConfigureAwait(false));
+            }
 
             await ThrowIfLostAsync(repoPath, written, cancellationToken).ConfigureAwait(false);
         }
@@ -143,10 +154,17 @@ internal sealed class OverwriteCheck
     public async Task ForSkipAsync(string repoPath, RepoState state, CancellationToken cancellationToken)
     {
         // The skip first goes back to HEAD, so it writes the files that the stopped commit deleted.
-        var written = await ReadMissingInIndexAsync(repoPath, "HEAD", cancellationToken).ConfigureAwait(false);
+        // A "git am" can run on a branch with no commits.
+        var written = await ResolveAsync(repoPath, "HEAD", cancellationToken).ConfigureAwait(false) is null
+            ? []
+            : await ReadMissingInIndexAsync(repoPath, "HEAD", cancellationToken).ConfigureAwait(false);
         if (state == RepoState.Rebasing)
         {
             written.AddRange(await ReadWrittenByRestOfRebaseAsync(repoPath, cancellationToken).ConfigureAwait(false));
+        }
+        else if (state == RepoState.ApplyingPatches)
+        {
+            written.AddRange(await ReadWrittenByRestOfAmAsync(repoPath, cancellationToken).ConfigureAwait(false));
         }
 
         await ThrowIfLostAsync(repoPath, written, cancellationToken).ConfigureAwait(false);
@@ -157,6 +175,28 @@ internal sealed class OverwriteCheck
             repoPath,
             await ReadWrittenByRestOfRebaseAsync(repoPath, cancellationToken).ConfigureAwait(false),
             cancellationToken).ConfigureAwait(false);
+
+    public async Task ForAmContinueAsync(string repoPath, CancellationToken cancellationToken) =>
+        await ThrowIfLostAsync(
+            repoPath,
+            await ReadWrittenByRestOfAmAsync(repoPath, cancellationToken).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
+
+    // With "--3way" git writes over an ignored file. The patches are mails, and their commits need not exist here.
+    private async Task<List<WrittenPath>> ReadWrittenByRestOfAmAsync(string repoPath, CancellationToken cancellationToken) =>
+        await new AmPatchReader(_runner)
+            .ReadRestAsync(repoPath, await ReadGitPathAsync(repoPath, "rebase-apply", cancellationToken).ConfigureAwait(false), cancellationToken)
+            .ConfigureAwait(false);
+
+    // "git am --abort" goes back only when HEAD is still where the am left it. Otherwise it only ends the am.
+    private async Task<bool> AmAbortRewindsAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        var folder = await ReadGitPathAsync(repoPath, "rebase-apply", cancellationToken).ConfigureAwait(false);
+        var safety = Path.Combine(folder, "abort-safety");
+        var expected = File.Exists(safety) ? (await File.ReadAllTextAsync(safety, cancellationToken).ConfigureAwait(false)).Trim() : string.Empty;
+        return !File.Exists(Path.Combine(folder, "dirtyindex"))
+            && expected == (await ResolveAsync(repoPath, "HEAD", cancellationToken).ConfigureAwait(false) ?? string.Empty);
+    }
 
     private async Task<List<WrittenPath>> ReadWrittenByRestOfRebaseAsync(string repoPath, CancellationToken cancellationToken)
     {

@@ -97,13 +97,14 @@ public sealed class MergeOps
         string[] arguments = state switch
         {
             RepoState.Rebasing => ["rebase", "--abort"],
+            RepoState.ApplyingPatches => ["am", "--abort"],
             RepoState.CherryPicking => ["cherry-pick", "--abort"],
             RepoState.Reverting => ["revert", "--abort"],
             RepoState.Merging => ["merge", "--abort"],
             RepoState.Clean when await HasSquashMessageAsync(repoPath, cancellationToken).ConfigureAwait(false) => ["reset", "--merge"],
             // Without MERGE_HEAD or SQUASH_MSG the conflicts come from somewhere else (stash pop, bisect).
             // reset --merge would drop their staged changes, so refuse instead of guessing.
-            _ => throw new InvalidOperationException("There is no merge, rebase, cherry-pick or revert to abort."),
+            _ => throw new InvalidOperationException("There is no merge, rebase, am, cherry-pick or revert to abort."),
         };
         await new OverwriteCheck(_runner).ForAbortAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
@@ -115,9 +116,10 @@ public sealed class MergeOps
         string[] arguments = state switch
         {
             RepoState.Rebasing => ["rebase", "--skip"],
+            RepoState.ApplyingPatches => ["am", "--skip"],
             RepoState.CherryPicking => ["cherry-pick", "--skip"],
             RepoState.Reverting => ["revert", "--skip"],
-            _ => throw new InvalidOperationException("Only a rebase, a cherry-pick or a revert can skip a commit."),
+            _ => throw new InvalidOperationException("Only a rebase, am, a cherry-pick or a revert can skip a commit."),
         };
         await new OverwriteCheck(_runner).ForSkipAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(
@@ -152,6 +154,19 @@ public sealed class MergeOps
             await _runner.RunAsync(
                 repoPath,
                 ["rebase", "--continue"],
+                new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
+                cancellationToken: cancellationToken,
+                onOutput: onOutput).ConfigureAwait(false);
+            return;
+        }
+
+        if (state == RepoState.ApplyingPatches)
+        {
+            await ThrowIfNothingStagedAsync(repoPath, "patch", cancellationToken).ConfigureAwait(false);
+            await new OverwriteCheck(_runner).ForAmContinueAsync(repoPath, cancellationToken).ConfigureAwait(false);
+            await _runner.RunAsync(
+                repoPath,
+                ["am", "--continue"],
                 new GitOptions { AdditionalEnvironment = NoEditorEnvironment },
                 cancellationToken: cancellationToken,
                 onOutput: onOutput).ConfigureAwait(false);

@@ -39,7 +39,7 @@ public sealed class RestoreDuringOperationTests
     [Theory]
     [InlineData("cherry-pick", RepoState.CherryPicking)]
     [InlineData("revert", RepoState.Reverting)]
-    [InlineData("am", RepoState.Rebasing)]
+    [InlineData("am", RepoState.ApplyingPatches)]
     public async Task ReadRestoreBlockedReasonAsync_UnfinishedOperation_IsBlocked(string command, RepoState expected)
     {
         using var repo = new TempRepo();

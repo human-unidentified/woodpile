@@ -87,6 +87,12 @@ public sealed class StatusParser
     {
         var resolvedGitDir = await ResolveGitDirAsync(repoPath, gitDir, cancellationToken).ConfigureAwait(false);
 
+        // "git am" and "git rebase --apply" share the folder. "am" can also run while a rebase is stopped.
+        if (File.Exists(Path.Combine(resolvedGitDir, "rebase-apply", "applying")))
+        {
+            return RepoState.ApplyingPatches;
+        }
+
         if (Directory.Exists(Path.Combine(resolvedGitDir, "rebase-merge"))
             || Directory.Exists(Path.Combine(resolvedGitDir, "rebase-apply")))
         {

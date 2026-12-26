@@ -146,15 +146,18 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
         }
     }
 
-    /// <summary>Asks, then aborts the merge, rebase, cherry-pick or revert of the tab.</summary>
+    /// <summary>Asks, then aborts the operation of the tab.</summary>
     public async Task ConfirmAndAbortAsync(RepoTabViewModel tab)
     {
         var shown = tab.ShownOperation;
         var operation = tab.AbortOperationName;
         // "git rebase --abort" and "--skip" also reset files that the rebase did not touch.
-        var loss = operation == "rebase"
-            ? "Resolved conflicts and all uncommitted changes in tracked files are lost."
-            : "All edits in the conflicted files and all staged changes are lost.";
+        var loss = operation switch
+        {
+            "rebase" => "Resolved conflicts and all uncommitted changes in tracked files are lost.",
+            "am" => "The patches that are already applied are removed from the branch. All edits in the conflicted files and all staged changes are lost. If you committed since git am stopped, Git only ends the am and changes nothing.",
+            _ => "All edits in the conflicted files and all staged changes are lost.",
+        };
         var confirm = await dialogs.ConfirmAsync(new ConfirmRequest(
             $"Abort {operation}",
             $"Abort the {operation}?",
