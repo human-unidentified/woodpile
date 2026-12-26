@@ -190,6 +190,48 @@ public sealed class GitRunnerTests : IDisposable
         Assert.NotEqual(0, exception.ExitCode);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StreamAsync_StoppedBeforeTheEnd_LogsTheCommand(bool cancel)
+    {
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet"]);
+        var log = new MemoryCommandLog();
+        var runner = new GitRunner(_runner.ExecutablePath, log);
+        using var cancellation = new CancellationTokenSource();
+
+        async Task ReadAsync()
+        {
+            await foreach (var _ in runner.StreamAsync(
+                _tempDirectory,
+                ["-c", "alias.slow=!echo first; sleep 5", "slow"],
+                '\n',
+                cancellationToken: cancellation.Token))
+            {
+                if (!cancel)
+                {
+                    break;
+                }
+
+                cancellation.Cancel();
+            }
+        }
+
+        if (cancel)
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(ReadAsync);
+        }
+        else
+        {
+            await ReadAsync();
+        }
+
+        var entry = Assert.Single(log.Entries);
+        Assert.Null(entry.ExitCode);
+        Assert.Equal("Cancelled", entry.Error);
+        Assert.Contains("slow", entry.Arguments);
+    }
+
     [Fact]
     public async Task RunAsync_DefaultOptions_CancelAfterStart_RunsToEnd()
     {
