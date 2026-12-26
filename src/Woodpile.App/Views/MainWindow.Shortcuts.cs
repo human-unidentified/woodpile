@@ -126,7 +126,7 @@ public sealed partial class MainWindow
                     if (viewModel.ActiveTab is { } searchTab)
                     {
                         searchTab.IsChangesView = false;
-                        searchTab.CloseFileHistory();
+                        searchTab.FileHistory.Close();
                     }
 
                     SearchBox.Focus();
@@ -210,7 +210,7 @@ public sealed partial class MainWindow
 
             if (e.Key == Key.Escape && viewModel.ActiveTab is { IsFileHistoryView: true } fileHistoryTab)
             {
-                fileHistoryTab.CloseFileHistory();
+                fileHistoryTab.FileHistory.Close();
                 e.Handled = true;
                 return;
             }

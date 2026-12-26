@@ -476,7 +476,7 @@ public partial class RepoTabViewModel
 
         var index = _historySource.IndexOfSha(sha);
         CloseBlame();
-        CloseFileHistory();
+        FileHistory.Close();
         IsChangesView = false;
         if (HistoryReveal.NeedsLoad(index >= 0, ShowAllBranches, isLoading: _runningHistoryLoad is not null))
         {

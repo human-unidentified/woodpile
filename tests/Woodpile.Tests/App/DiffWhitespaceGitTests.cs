@@ -215,17 +215,17 @@ public sealed class DiffWhitespaceGitTests : IDisposable
         Assert.Contains(tab.DiffLines!, line => line.Text == "TWO");
         Assert.NotNull(tab.DiffHiddenNotice);
 
-        await tab.OpenFileHistoryAsync("a.txt");
-        await tab.ShowFileHistorySelectionAsync([tab.FileHistoryEntries[0]]);
-        Assert.Empty(tab.FileHistoryDiffLines!);
-        Assert.NotNull(tab.FileHistoryDiffHiddenNotice);
+        await tab.FileHistory.OpenAsync("a.txt");
+        await tab.FileHistory.ShowSelectionAsync([tab.FileHistory.Entries[0]]);
+        Assert.Empty(tab.FileHistory.DiffLines!);
+        Assert.NotNull(tab.FileHistory.DiffHiddenNotice);
 
         tab.DiffWhitespace = DiffWhitespace.Exact;
         await _ui.WaitForObservedAsync();
         Assert.Null(tab.DiffHiddenNotice);
-        Assert.Null(tab.FileHistoryDiffHiddenNotice);
+        Assert.Null(tab.FileHistory.DiffHiddenNotice);
         Assert.Contains(tab.DiffLines!, line => line.Text == "  one");
-        Assert.Contains(tab.FileHistoryDiffLines!, line => line.Text == "  one");
+        Assert.Contains(tab.FileHistory.DiffLines!, line => line.Text == "  one");
     }
 
     [Fact]
@@ -237,17 +237,17 @@ public sealed class DiffWhitespaceGitTests : IDisposable
         var counts = new SyntaxCounts();
         var service = new SyntaxService(_ui, counts, _ => { });
         using var tab = await TestTab.OpenAsync(_repo, _ui, service);
-        await tab.OpenFileHistoryAsync("a.cs");
-        await tab.ShowFileHistorySelectionAsync([tab.FileHistoryEntries[0]]);
-        await ShowColorsAsync(service, tab.FileHistoryDiffLines);
+        await tab.FileHistory.OpenAsync("a.cs");
+        await tab.FileHistory.ShowSelectionAsync([tab.FileHistory.Entries[0]]);
+        await ShowColorsAsync(service, tab.FileHistory.DiffLines);
         var parses = counts.Parses;
         Assert.Equal(2, parses);
 
         tab.DiffWhitespace = DiffWhitespace.IgnoreAll;
         await _ui.WaitForObservedAsync();
-        await ShowColorsAsync(service, tab.FileHistoryDiffLines);
+        await ShowColorsAsync(service, tab.FileHistory.DiffLines);
 
-        Assert.DoesNotContain(tab.FileHistoryDiffLines!, line => line is { Kind: DiffLineKind.Added, Text: "int one = 1;  " });
+        Assert.DoesNotContain(tab.FileHistory.DiffLines!, line => line is { Kind: DiffLineKind.Added, Text: "int one = 1;  " });
         Assert.Equal(parses, counts.Parses);
     }
 

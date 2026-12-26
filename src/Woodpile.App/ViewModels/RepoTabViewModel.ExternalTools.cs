@@ -30,7 +30,7 @@ public partial class RepoTabViewModel
 
         if (IsFileHistoryView)
         {
-            return SelectedFileHistoryEntry is { } entry
+            return FileHistory.SelectedEntry is { } entry
                 ? ExternalDiffRequest.Commit(entry.Path, null, entry.Sha)
                 : null;
         }

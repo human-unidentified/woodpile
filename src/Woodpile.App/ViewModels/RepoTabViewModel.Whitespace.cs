@@ -7,7 +7,6 @@ namespace Woodpile.App.ViewModels;
 public partial class RepoTabViewModel
 {
     private DiffWhitespace _diffWhitespace;
-    private IReadOnlyList<FileHistoryEntry> _fileHistorySelection = [];
 
     // Each notice changes together with the lines of its pane.
     [ObservableProperty]
@@ -15,9 +14,6 @@ public partial class RepoTabViewModel
 
     [ObservableProperty]
     private string? _diffHiddenNotice;
-
-    [ObservableProperty]
-    private string? _fileHistoryDiffHiddenNotice;
 
     public DiffWhitespace DiffWhitespace
     {
@@ -51,9 +47,6 @@ public partial class RepoTabViewModel
             _ui.Observe(LoadCommitFilesDiffAsync(_selectedCommitFiles), "Load commit diff");
         }
 
-        if (IsFileHistoryView && _fileHistorySelection.Count > 0)
-        {
-            _ui.Observe(ShowFileHistorySelectionAsync(_fileHistorySelection), "Load file history diff");
-        }
+        FileHistory.Whitespace = _diffWhitespace;
     }
 }

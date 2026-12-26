@@ -368,7 +368,7 @@ public sealed partial class MainWindow
     {
         if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
         {
-            tab.CloseFileHistory();
+            tab.FileHistory.Close();
         }
     }
 
@@ -393,7 +393,7 @@ public sealed partial class MainWindow
                 }
             }
 
-            await tab.ShowFileHistorySelectionAsync(selected);
+            await tab.FileHistory.ShowSelectionAsync(selected);
         }, "File history");
     }
 
@@ -402,7 +402,7 @@ public sealed partial class MainWindow
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
             tab.IsChangesView = false;
-            tab.CloseFileHistory();
+            tab.FileHistory.Close();
         }
 
         SearchBox.Focus();

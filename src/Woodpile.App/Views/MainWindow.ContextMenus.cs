@@ -247,7 +247,7 @@ public sealed partial class MainWindow
         }
 
         var fullPath = ToRepoFullPath(tab, path);
-        AddAction("File history", () => tab.OpenFileHistoryAsync(path));
+        AddAction("File history", () => tab.FileHistory.OpenAsync(path));
         AddBlameMenuItem(flyout, tab, change, commitFile, comparison);
         AddExternalDiffMenuItem(flyout, tab, change, commitFile);
         var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
