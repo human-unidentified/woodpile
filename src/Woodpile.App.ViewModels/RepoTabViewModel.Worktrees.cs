@@ -577,9 +577,6 @@ public partial class RepoTabViewModel
         return branch;
     }
 
-    public Task<string?> UpdateSubmodulesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new SubmoduleOps(Session.Runner).UpdateAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
-
     public Task<string?> SetWorktreeLockedAsync(string path, bool locked, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
             token => locked

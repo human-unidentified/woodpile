@@ -123,13 +123,10 @@ public sealed partial class MainWindow
 
     private async void OnUpdateSubmodulesClick(object? sender, RoutedEventArgs e)
     {
-        await RunUiAsync(async () =>
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
         {
-            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
-            {
-                await RunProgressCommandAsync(tab, "Updating submodules", (output, token) => tab.UpdateSubmodulesAsync(output, token));
-            }
-        }, "Update submodules");
+            await RunDialogCommandAsync(() => viewModel.Submodule.UpdateAsync(tab), "Update submodules");
+        }
     }
 
     private async void OnSubmoduleDoubleTapped(object? sender, TappedEventArgs e)
@@ -185,7 +182,7 @@ public sealed partial class MainWindow
                 dangerous: false).ShowDialog<bool>(this);
             if (confirm)
             {
-                await RunProgressCommandAsync(tab, "Updating submodules", (output, token) => tab.UpdateSubmodulesAsync(output, token));
+                await RunDialogCommandAsync(() => viewModel.Submodule.UpdateAsync(tab), "Update submodules");
             }
 
             return;
