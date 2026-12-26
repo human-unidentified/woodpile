@@ -251,10 +251,10 @@ public sealed partial class MainWindow
                 "Pull into current...",
                 () => viewModel.Pull.RunAsync(tab, remoteBranchName),
                 isEnabled: tab.BranchName != "detached HEAD");
+            AddAction(
+                $"Merge into {currentBranch}...",
+                () => viewModel.Merge.ConfirmAndMergeAsync(tab, remoteBranchName));
         }
-        AddAction(
-            $"Merge into {currentBranch}...",
-            () => ConfirmAndMergeBranchAsync(tab, remoteBranchName));
         AddAction(
             $"Rebase {currentBranch} onto this branch...",
             () => ConfirmAndRebaseBranchAsync(tab, remoteBranchName, $"refs/remotes/{remoteBranchName}"),

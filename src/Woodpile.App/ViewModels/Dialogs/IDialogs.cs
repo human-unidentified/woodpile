@@ -9,6 +9,9 @@ public interface IDialogs
     /// <returns>Null when the user cancels.</returns>
     Task<PullDialogResult?> ShowPullAsync(PullDialogRequest request);
 
+    /// <returns>Null when the user cancels.</returns>
+    Task<MergeDialogResult?> ShowMergeAsync(MergeDialogRequest request);
+
     Task<bool> ConfirmAsync(ConfirmRequest request);
 
     Task ShowErrorAsync(string title, string message);

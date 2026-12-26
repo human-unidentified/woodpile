@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Ops;
 using Woodpile.App.Themes;
 
@@ -6,10 +7,10 @@ namespace Woodpile.App.Views;
 
 public sealed class MergeDialog : DialogBase
 {
-    public MergeDialog(string sourceLabel, string currentBranch)
+    public MergeDialog(MergeDialogRequest request)
         : base("Confirm Merge", DialogSize.Small)
     {
-        SetContext("Merge", sourceLabel);
+        SetContext("Merge", request.SourceLabel);
         var noFastForwardBox = Option(
             "Create a new commit even if fast-forward is possible",
             "Records the merge in a separate commit.",
@@ -35,7 +36,7 @@ public sealed class MergeDialog : DialogBase
             Spacing = UiTokens.Space(24),
             Children =
             {
-                Caption("Into the current branch", currentBranch),
+                Caption("Into the current branch", request.CurrentBranch),
                 Options(noFastForwardBox, squashBox),
             },
         });

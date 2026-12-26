@@ -388,6 +388,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Operations = new OperationRunner(this, dialogs, LogCritical);
         Push = new PushFlow(this, Operations, dialogs);
         Pull = new PullFlow(this, Operations, dialogs);
+        Merge = new MergeFlow(this, Operations, dialogs);
     }
 
     public OperationRunner Operations { get; }
@@ -395,6 +396,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public PushFlow Push { get; }
 
     public PullFlow Pull { get; }
+
+    public MergeFlow Merge { get; }
 
     public ObservableCollection<RepoTabViewModel> Tabs { get; } = [];
 

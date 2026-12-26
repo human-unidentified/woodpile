@@ -187,59 +187,14 @@ public sealed partial class MainWindow
             }
 
             var anchor = sender as Button ?? BranchButton;
-            try
+            if (await viewModel.Merge.ReadCandidatesAsync(tab) is { } candidates)
             {
-                var refs = await tab.Session.ReadRefsAsync();
-                var entries = new List<BranchPickEntry>();
-                foreach (var reference in refs
-                             .Where(reference => reference.Kind == RefKind.LocalBranch
-                                 && !reference.IsCurrent
-                                 && !string.Equals(reference.Name, tab.BranchName, StringComparison.Ordinal))
-                             .OrderBy(reference => reference.Name, StringComparer.OrdinalIgnoreCase))
-                {
-                    var name = reference.Name;
-                    entries.Add(new BranchPickEntry(name, () => ConfirmAndMergeBranchAsync(tab, name)));
-                }
-
-                foreach (var reference in refs
-                             .Where(reference => reference.Kind == RefKind.RemoteBranch
-                                 && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal))
-                             .OrderBy(reference => reference.Name, StringComparer.OrdinalIgnoreCase))
-                {
-                    var name = reference.Name;
-                    entries.Add(new BranchPickEntry($"Remote: {name}", () => ConfirmAndMergeBranchAsync(tab, name)));
-                }
-
-                if (entries.Count == 0)
-                {
-                    await ShowTabDialogAsync(tab, new ErrorDialog("Merge", "No branches available to merge."));
-                    return;
-                }
-
-                viewModel.BeginDialog(tab);
+                var entries = candidates
+                    .Select(candidate => new BranchPickEntry(candidate.Label, () => viewModel.Merge.ConfirmAndMergeAsync(tab, candidate.SourceRef)))
+                    .ToList();
                 ShowPickerFlyout(anchor, entries, "Search branches...");
             }
-            catch (GitException exception)
-            {
-                await ShowTabDialogAsync(tab, new ErrorDialog("Merge", FormatError(exception)));
-            }
         }, "Merge");
-    }
-
-    private async Task ConfirmAndMergeBranchAsync(RepoTabViewModel tab, string sourceRef, string? sourceLabel = null)
-    {
-        await tab.RefreshStatusAsync();
-        var dialog = new MergeDialog(sourceLabel ?? sourceRef, tab.BranchName);
-        var result = await ShowTabDialogAsync<MergeDialogResult?>(tab, dialog);
-        if (result is null)
-        {
-            return;
-        }
-
-        await RunProgressCommandAsync(
-            tab,
-            "Merging",
-            (output, token) => tab.MergeBranchAsync(sourceRef, result.Mode, output, token));
     }
 
     private void ShowPickerFlyout(Button? button, IReadOnlyList<BranchPickEntry> entries, string placeholder)

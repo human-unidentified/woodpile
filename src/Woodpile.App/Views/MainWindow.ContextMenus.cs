@@ -419,7 +419,7 @@ public sealed partial class MainWindow
             isEnabled: !branch.IsCurrent);
         AddAction(
             $"Merge into {currentBranch}...",
-            () => ConfirmAndMergeBranchAsync(tab, branch.Name),
+            () => viewModel.Merge.ConfirmAndMergeAsync(tab, branch.Name),
             isEnabled: !branch.IsCurrent);
         AddAction(
             $"Rebase {currentBranch} onto this branch...",
@@ -629,7 +629,7 @@ public sealed partial class MainWindow
                 (output, token) => tab.CheckoutDetachedAsync(commit.Sha, output, token));
         }, isEnabled: !commit.IsHead);
         AddAction("Merge into current…",
-            () => ConfirmAndMergeBranchAsync(tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"),
+            () => viewModel.Merge.ConfirmAndMergeAsync(tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"),
             isEnabled: !commit.IsHead);
         AddAction("Cherry-pick", async () =>
         {

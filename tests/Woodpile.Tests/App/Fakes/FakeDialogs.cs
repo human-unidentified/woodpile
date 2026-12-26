@@ -24,6 +24,9 @@ internal sealed class FakeDialogs : IDialogs
     public Task<PullDialogResult?> ShowPullAsync(PullDialogRequest request) =>
         Task.FromResult((PullDialogResult?)Show(request, answer => answer is null or PullDialogResult));
 
+    public Task<MergeDialogResult?> ShowMergeAsync(MergeDialogRequest request) =>
+        Task.FromResult((MergeDialogResult?)Show(request, answer => answer is null or MergeDialogResult));
+
     public Task<bool> ConfirmAsync(ConfirmRequest request) =>
         Task.FromResult((bool)Show(request, answer => answer is bool)!);
 
