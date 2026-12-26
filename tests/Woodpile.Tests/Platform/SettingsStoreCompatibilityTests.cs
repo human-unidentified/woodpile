@@ -185,6 +185,7 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
 
         Assert.NotNull(repository.CommitDrafts);
         Assert.Empty(repository.CommitDrafts);
+        Assert.Empty(repository.AmendDrafts);
     }
 
     [Fact]

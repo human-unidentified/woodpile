@@ -136,11 +136,10 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         _activityTimer = ui.CreateTimer(TimeSpan.FromSeconds(30), UpdateAllWorktreeActivityDisplay);
         _activityTimer.Start();
         _autoFetchTimer = ui.CreateTimer(TimeSpan.Zero, () => _ui.Observe(AutoFetchAsync(), "Auto fetch"));
-        _draftTimer = ui.CreateTimer(TimeSpan.FromSeconds(2), () =>
-        {
-            _draftTimer!.Stop();
-            RaiseCommitDraft();
-        });
+        Drafts = new CommitDraftKeeper(
+            ui,
+            () => _autoFilledMessage,
+            text => _headMessage is { } head && CommitMessageRules.IsUnchanged(head, text));
         _sidebarFilterTimer = ui.CreateTimer(TimeSpan.FromMilliseconds(150), () =>
         {
             _sidebarFilterTimer!.Stop();
@@ -291,7 +290,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         CancelAndDispose(ref _eligibilityCancellation);
         CancelAndDispose(ref _amendCancellation);
         _sidebarFilterTimer.Stop();
-        _draftTimer.Stop();
+        Drafts.Stop();
         _searchGeneration++;
         _pathIndexDisposed = true;
         _pathIndexBuildRequested = false;

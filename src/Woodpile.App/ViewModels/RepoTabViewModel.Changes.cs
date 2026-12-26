@@ -184,36 +184,10 @@ public partial class RepoTabViewModel
     {
         UpdateSubjectCounter();
         UpdateCommitState();
-        _amendAtLastEdit = Amend;
-        _draftTimer.Stop();
-        _draftTimer.Start();
+        Drafts.Edit(value, Amend);
     }
 
-    private readonly IUiTimer _draftTimer;
-    private bool _amendAtLastEdit;
-
-    internal event Action<string>? CommitDraftChanged;
-
-    public void FlushCommitDraft()
-    {
-        if (!_draftTimer.IsEnabled)
-        {
-            return;
-        }
-
-        _draftTimer.Stop();
-        RaiseCommitDraft();
-    }
-
-    private void RaiseCommitDraft()
-    {
-        if (_amendAtLastEdit || CommitMessage == _autoFilledMessage)
-        {
-            return;
-        }
-
-        CommitDraftChanged?.Invoke(CommitMessage);
-    }
+    internal CommitDraftKeeper Drafts { get; }
 
     partial void OnSubjectLimitChanged(int value) => UpdateSubjectCounter();
 
@@ -228,6 +202,7 @@ public partial class RepoTabViewModel
     {
         CancelAndDispose(ref _amendCancellation);
         _amendCheck = null;
+        Drafts.Flush();
         if (value)
         {
             _headMessage = null;
@@ -237,6 +212,7 @@ public partial class RepoTabViewModel
         else
         {
             AmendWarning = string.Empty;
+            CommitMessage = Drafts.LeaveAmend(CommitMessage);
         }
 
         UpdateCommitState();
@@ -293,6 +269,9 @@ public partial class RepoTabViewModel
         try
         {
             _headMessage = await new StoredMessageReader(Session.Runner).ReadAsync(RepoPath, "HEAD", cancellationToken);
+            var head = (await Session.ReadHeadAsync(cancellationToken)).Sha;
+            cancellationToken.ThrowIfCancellationRequested();
+            CommitMessage = Drafts.EnterAmend(head, CommitMessage);
             if (!string.IsNullOrWhiteSpace(_headMessage.Text) && string.IsNullOrWhiteSpace(CommitMessage))
             {
                 CommitMessage = _headMessage.Text;
@@ -364,9 +343,9 @@ public partial class RepoTabViewModel
             await new CommitOps(Session.Runner).CommitAsync(RepoPath, message, amend, onOutput, noVerify, signOff, cancellationToken: token);
             await _ui.InvokeAsync(() =>
             {
-                CommitMessage = string.Empty;
-                _draftTimer.Stop();
+                var next = Drafts.Committed(message, amend);
                 Amend = false;
+                CommitMessage = next;
                 _headMessage = null;
                 BypassHooks = false;
                 SignOff = false;

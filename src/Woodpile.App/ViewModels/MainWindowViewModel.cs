@@ -1239,7 +1239,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         var wasActive = ReferenceEquals(ActiveTab, tab);
-        tab.FlushCommitDraft();
+        tab.Drafts.Flush();
         tab.Progress.Cancel();
         Tabs.RemoveAt(index);
         tab.Dispose();
@@ -1284,20 +1284,24 @@ public partial class MainWindowViewModel : ViewModelBase
         }).ToList();
     }
 
-    public string? GetCommitDraft(RepoTabViewModel tab)
+    public string? GetCommitDraft(RepoTabViewModel tab) => GetDraft(tab, repository => repository.CommitDrafts);
+
+    private T? GetDraft<T>(RepoTabViewModel tab, Func<Settings.RepositorySettings, Dictionary<string, T>?> select)
+        where T : class
     {
         var key = FindRepositorySettingsKey(GetRepositorySettingsKey(tab.Session));
-        var drafts = key is null ? null : _repositorySettings[key].CommitDrafts;
+        var drafts = key is null ? null : select(_repositorySettings[key]);
         var draftKey = drafts?.Keys.FirstOrDefault(existing => PathsEqual(existing, tab.RepoPath));
         return draftKey is null ? null : drafts![draftKey];
     }
 
-    private void StoreCommitDraft(RepoTabViewModel tab, string? text)
+    private void StoreDraft<T>(RepoTabViewModel tab, T? draft, Func<Settings.RepositorySettings, Dictionary<string, T>> select)
+        where T : class
     {
         var repositoryKey = GetRepositorySettingsKey(tab.Session);
         var existingKey = FindRepositorySettingsKey(repositoryKey);
         var draftKey = TryGetFullPath(tab.RepoPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        if (string.IsNullOrWhiteSpace(text))
+        if (draft is null)
         {
             if (existingKey is null)
             {
@@ -1305,13 +1309,14 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             var repository = _repositorySettings[existingKey];
-            var stored = repository.CommitDrafts?.Keys.FirstOrDefault(existing => PathsEqual(existing, draftKey));
+            var drafts = select(repository);
+            var stored = drafts.Keys.FirstOrDefault(existing => PathsEqual(existing, draftKey));
             if (stored is null)
             {
                 return;
             }
 
-            repository.CommitDrafts!.Remove(stored);
+            drafts.Remove(stored);
             if (repository.IsEmpty)
             {
                 _repositorySettings.Remove(existingKey);
@@ -1327,9 +1332,9 @@ public partial class MainWindowViewModel : ViewModelBase
             _repositorySettings[key] = target;
         }
 
-        target.CommitDrafts ??= new();
-        var existingDraft = target.CommitDrafts.Keys.FirstOrDefault(existing => PathsEqual(existing, draftKey));
-        target.CommitDrafts[existingDraft ?? draftKey] = text;
+        var values = select(target);
+        var existingDraft = values.Keys.FirstOrDefault(existing => PathsEqual(existing, draftKey));
+        values[existingDraft ?? draftKey] = draft;
     }
 
     // No save here: the next SaveSettings call writes the folder state.
@@ -1515,18 +1520,26 @@ public partial class MainWindowViewModel : ViewModelBase
             tab.CommitSucceeded += message =>
             {
                 GetOrCreateRepositorySettings(GetRepositorySettingsKey(session)).RememberCommitMessage(message);
-                StoreCommitDraft(tab, null);
                 SaveSettings();
             };
-            tab.CommitDraftChanged += text =>
+            tab.Drafts.CommitDraftChanged += text =>
             {
-                StoreCommitDraft(tab, text);
+                StoreDraft(tab, text, repository => repository.CommitDrafts ??= new());
                 SaveSettings();
             };
+            tab.Drafts.AmendDraftChanged += draft =>
+            {
+                StoreDraft(tab, draft, repository => repository.AmendDrafts ??= new());
+                SaveSettings();
+            };
+            tab.Drafts.AmendDraftDropped += text =>
+                GetOrCreateRepositorySettings(GetRepositorySettingsKey(session)).RememberCommitMessage(text);
             tab.SidebarFoldersChanged += folders => StoreSidebarFolders(tab, folders);
             tab.SetRefreshMode(RefreshModeOf(tab));
             tab.SetDisplayName(repository.DisplayName);
-            if (string.IsNullOrEmpty(tab.CommitMessage) && GetCommitDraft(tab) is { } draft)
+            tab.Drafts.CommitDraft = GetCommitDraft(tab);
+            tab.Drafts.AmendDraft = GetDraft(tab, repository => repository.AmendDrafts);
+            if (string.IsNullOrEmpty(tab.CommitMessage) && tab.Drafts.CommitDraft is { } draft)
             {
                 tab.CommitMessage = draft;
             }
