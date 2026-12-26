@@ -20,8 +20,11 @@ public sealed class HistoryWindowTests(HeadlessApp app, ITestOutputHelper output
     {
         using var first = HistoryRepo.Create(3);
         using var second = HistoryRepo.Create(3);
+        var draggedWidth = 0.0;
+        object? previousViewModel = null;
         await app.RunAsync(async driver =>
         {
+            previousViewModel = driver.ViewModel;
             var firstTab = await driver.OpenAsync(first, commits: 3);
             var secondTab = await driver.OpenAsync(second, commits: 3);
             driver.Press(PhysicalKey.Tab, WindowDriver.PlatformModifier);
@@ -48,6 +51,7 @@ public sealed class HistoryWindowTests(HeadlessApp app, ITestOutputHelper output
             await driver.WaitForAsync(() => header.ColumnDefinitions[0].ActualWidth > before + 50,
                 () => $"before {before}, header {header.ColumnDefinitions[0].ActualWidth}, splitter {point}");
             var dragged = header.ColumnDefinitions[0].ActualWidth;
+            draggedWidth = dragged;
             await driver.WaitForAsync(() => HistoryView.ViewOf(history.Rows[0]) is Grid row
                 && Math.Abs(row.ColumnDefinitions[0].ActualWidth - dragged) < 0.5);
 
@@ -76,7 +80,31 @@ public sealed class HistoryWindowTests(HeadlessApp app, ITestOutputHelper output
                 && HistoryView.ViewOf(history.Rows[0]) is Grid row
                 && Math.Abs(row.ColumnDefinitions[0].ActualWidth - dragged) < 0.5);
             output.WriteLine($"Graph width after fresh tab: {header.ColumnDefinitions[0].ActualWidth}");
+            driver.Window.Close();
         });
+
+        using (var settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(HeadlessApp.ProfileFolder, "settings.json"))))
+        {
+            var saved = settings.RootElement.GetProperty("repositories").EnumerateObject()
+                .Single(entry => string.Equals(entry.Name, first.RepoPath, StringComparison.OrdinalIgnoreCase))
+                .Value.GetProperty("historyGraphWidth").GetDouble();
+            Assert.Equal(draggedWidth, saved, 1);
+            output.WriteLine($"Graph width on disk after close: {saved}");
+        }
+
+        await app.RunAsync(async driver =>
+        {
+            Assert.NotSame(previousViewModel, driver.ViewModel);
+            var tab = await driver.OpenAsync(first, commits: 3);
+            var header = driver.Find<Grid>("HistoryHeaderGrid");
+            var history = new HistoryView(driver);
+            await driver.WaitForAsync(() => history.Rows.Count > 0
+                && Math.Abs(header.ColumnDefinitions[0].ActualWidth - draggedWidth) < 0.5
+                && HistoryView.ViewOf(history.Rows[0]) is Grid row
+                && Math.Abs(row.ColumnDefinitions[0].ActualWidth - draggedWidth) < 0.5);
+            Assert.Equal(draggedWidth, tab.HistoryColumns.GraphWidth, 1);
+            output.WriteLine($"Graph width after restart: {header.ColumnDefinitions[0].ActualWidth}");
+        }, preserveProfile: true);
     }
 
     [Fact]
