@@ -494,6 +494,23 @@ public partial class RepoTabViewModel
         return changed;
     }
 
+    // Test seam (InternalsVisibleTo): runs the refs part with the bulk flag set, as
+    // RefreshInfoAsync does, so a test can stage "refs applied, rows deferred" by
+    // awaiting this one call instead of racing the whole info refresh. Inert in
+    // production: no production caller.
+    internal async Task<bool> RefreshRefsInBulkForTestsAsync(CancellationToken cancellationToken = default)
+    {
+        _bulkInfoRefresh = true;
+        try
+        {
+            return await RefreshRefsAsync(cancellationToken);
+        }
+        finally
+        {
+            _bulkInfoRefresh = false;
+        }
+    }
+
     /// <summary>Stores a refs reading as the known refs. False when it is the reading already shown.</summary>
     private bool ApplyRefSnapshot(RefSnapshot snapshot)
     {

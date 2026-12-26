@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Woodpile.App.ViewModels;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;
@@ -93,20 +92,18 @@ public sealed class HistorySidebarGitTests : IDisposable
         _repo.Branch("feature/one");
 
         using var tab = await TestTab.OpenAsync(_repo, _ui);
-        // The bulk info refresh applies the refs but shows no sidebar rows until it ends.
-        var info = tab.RefreshInfoAsync();
-        await WaitForAsync(() => tab.AllBranches.Count > 0, "refs applied by the bulk refresh");
+        // Stage the bulk state directly: the refs are applied and the sidebar rows are
+        // deferred. No info refresh is running, so nothing can show the rows early.
+        Assert.True(await tab.RefreshRefsInBulkForTestsAsync());
+        Assert.Contains(tab.AllBranches, branch => branch.Name == "feature/one");
+        Assert.False(tab.HasSidebarRows);
+        Assert.Empty(tab.Branches);
 
-        var history = tab.LoadHistoryAsync();
-        await WaitForAsync(() => tab.HistoryItems?.Count > 0, "the first history rows");
+        await tab.LoadHistoryAsync();
 
-        // The history is there before the info refresh ends (its submodule step is still
-        // running), so the sidebar rows must already be shown.
+        Assert.True(tab.HistoryItems?.Count > 0);
         Assert.True(tab.HasSidebarRows);
         Assert.True(tab.Branches.Count > 0);
-
-        await history;
-        await info;
     }
 
     [Fact]
@@ -137,20 +134,6 @@ public sealed class HistorySidebarGitTests : IDisposable
         await tab.RefreshRefsAsync();
         Assert.Contains(tab.AllBranches, branch => branch.Name == "later");
         Assert.True(tab.HasSidebarRows);
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition, string what)
-    {
-        var watch = Stopwatch.StartNew();
-        while (!condition())
-        {
-            if (watch.Elapsed > TimeSpan.FromSeconds(30))
-            {
-                Assert.Fail($"Timed out waiting for {what}.");
-            }
-
-            await Task.Delay(10);
-        }
     }
 
     private void CommitInitial()
