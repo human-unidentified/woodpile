@@ -25,6 +25,30 @@ public sealed class ResetCollisionReader
     public Task<ResetScan> ReadAsync(string repoPath, string commit, CancellationToken cancellationToken = default) =>
         Task.Run(() => ScanAsync(repoPath, commit, cancellationToken), cancellationToken);
 
+    /// <summary>The same for an operation that writes these paths. Tracked paths are skipped: git protects their changes.</summary>
+    internal Task<ResetScan> ReadPathsAsync(
+        string repoPath,
+        IReadOnlyCollection<WrittenPath> paths,
+        CancellationToken cancellationToken) =>
+        Task.Run(
+            async () =>
+            {
+                var tracked = await _git.ListFilesAsync(repoPath, ["--cached"], ".", cancellationToken).ConfigureAwait(false);
+                var trackedPaths = tracked.ToHashSet(StringComparer.Ordinal);
+                var written = new Dictionary<string, bool>(StringComparer.Ordinal);
+                foreach (var item in paths.Where(item => !trackedPaths.Contains(item.Path)))
+                {
+                    written[item.Path] = item.IsSubmodule && written.GetValueOrDefault(item.Path, true);
+                }
+
+                // git writes a file in conflict also outside a sparse checkout.
+                var conflicts = paths.Where(item => item.CanConflict).Select(item => item.Path).ToHashSet(StringComparer.Ordinal);
+                var plain = written.Keys.Where(path => !conflicts.Contains(path)).ToList();
+                var sparseUnknown = await RemoveOutsideSparseAsync(repoPath, written, plain, cancellationToken).ConfigureAwait(false);
+                return await FindLostAsync(repoPath, written, [], sparseUnknown, cancellationToken).ConfigureAwait(false);
+            },
+            cancellationToken);
+
     private async Task<ResetScan> ScanAsync(string repoPath, string commit, CancellationToken cancellationToken)
     {
         // The old side is the commit, the new side is the index. So "D" is only in the commit, "A" only in the index.
@@ -54,16 +78,7 @@ public sealed class ResetCollisionReader
             written.TryAdd(entry.Path, entry.OldMode == SubmoduleMode);
         }
 
-        var sparseUnknown = false;
-        if (written.Count > 0 && await _git.IsSparseAsync(repoPath, cancellationToken).ConfigureAwait(false))
-        {
-            var inside = await ReadPathsInSparseCheckoutAsync(repoPath, written.Keys, cancellationToken).ConfigureAwait(false);
-            sparseUnknown = inside is null;
-            foreach (var path in written.Keys.Where(path => inside?.Contains(path) == false).ToList())
-            {
-                written.Remove(path);
-            }
-        }
+        var sparseUnknown = await RemoveOutsideSparseAsync(repoPath, written, written.Keys.ToList(), cancellationToken).ConfigureAwait(false);
 
         // The reset deletes these files also outside a sparse checkout.
         foreach (var entry in intentToAdd)
@@ -71,6 +86,38 @@ public sealed class ResetCollisionReader
             written.TryAdd(entry.Path, false);
         }
 
+        return await FindLostAsync(repoPath, written, notInIndex, sparseUnknown, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <returns>True when git cannot say which of the paths are outside. Then nothing is removed.</returns>
+    private async Task<bool> RemoveOutsideSparseAsync(
+        string repoPath,
+        Dictionary<string, bool> written,
+        IReadOnlyList<string> paths,
+        CancellationToken cancellationToken)
+    {
+        if (paths.Count == 0 || !await _git.IsSparseAsync(repoPath, cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        var inside = await ReadPathsInSparseCheckoutAsync(repoPath, paths, cancellationToken).ConfigureAwait(false);
+        foreach (var path in paths.Where(path => inside?.Contains(path) == false))
+        {
+            written.Remove(path);
+        }
+
+        return inside is null;
+    }
+
+    /// <param name="written">The paths that git writes. The value is true for a submodule.</param>
+    private async Task<ResetScan> FindLostAsync(
+        string repoPath,
+        Dictionary<string, bool> written,
+        HashSet<string> notInIndex,
+        bool sparseUnknown,
+        CancellationToken cancellationToken)
+    {
         var disk = new Dictionary<string, Dictionary<string, FileSystemInfo>>(StringComparer.Ordinal);
         var files = new HashSet<string>(StringComparer.Ordinal);
         var folders = new HashSet<string>(StringComparer.Ordinal);
@@ -98,7 +145,7 @@ public sealed class ResetCollisionReader
                     // git treats a junction as a normal folder, so the reset would change files outside the repository.
                     if (!await _git.IsFileForGitAsync(repoPath, found, cancellationToken).ConfigureAwait(false))
                     {
-                        return new ResetScan([], $"{found} is a junction to another folder. Move it, then reset again.");
+                        return new ResetScan([], $"{found} is a junction to another folder. Move it, then try again.");
                     }
 
                     files.Add(found);

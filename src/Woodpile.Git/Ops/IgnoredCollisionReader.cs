@@ -266,15 +266,22 @@ public sealed class IgnoredCollisionReader
         return result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries);
     }
 
+    internal Task<List<(string OldMode, string NewMode, char Status, string Path)>> ReadRawDiffAsync(
+        string repoPath,
+        IReadOnlyList<string> arguments,
+        CancellationToken cancellationToken) =>
+        ReadRawDiffAsync(repoPath, arguments, standardInput: null, cancellationToken);
+
     internal async Task<List<(string OldMode, string NewMode, char Status, string Path)>> ReadRawDiffAsync(
         string repoPath,
         IReadOnlyList<string> arguments,
+        string? standardInput,
         CancellationToken cancellationToken)
     {
         var result = await _runner.RunAsync(
             repoPath,
             arguments,
-            new GitOptions { BackgroundRead = true },
+            new GitOptions { BackgroundRead = true, StandardInput = standardInput },
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
         // ":<old mode> <new mode> <old sha> <new sha> <status>" NUL "<path>" NUL

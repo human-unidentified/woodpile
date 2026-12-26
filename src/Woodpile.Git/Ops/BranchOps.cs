@@ -55,7 +55,7 @@ public sealed class BranchOps
     {
         await EnsureValidNameAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false);
 
-        var arguments = new List<string> { "switch", "-c", branchName };
+        var arguments = new List<string> { "switch", "--no-overwrite-ignore", "-c", branchName };
         if (!string.IsNullOrWhiteSpace(startPoint))
         {
             arguments.Add("--end-of-options");
@@ -104,7 +104,7 @@ public sealed class BranchOps
 
         await _runner.RunAsync(
             repoPath,
-            ["switch", "--quiet", "--end-of-options", branchName],
+            ["switch", "--quiet", "--no-overwrite-ignore", "--end-of-options", branchName],
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 
@@ -129,7 +129,7 @@ public sealed class BranchOps
 
         await _runner.RunAsync(
             repoPath,
-            ["switch", "-c", localBranchName, track ? "--track" : "--no-track", "--end-of-options", remoteBranchName],
+            ["switch", "--no-overwrite-ignore", "-c", localBranchName, track ? "--track" : "--no-track", "--end-of-options", remoteBranchName],
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 

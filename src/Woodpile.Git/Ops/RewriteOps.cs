@@ -226,6 +226,7 @@ public sealed class RewriteOps
             }
 
             var isRoot = await IsRootCommitAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
+            await new OverwriteCheck(_runner).ForHistoryEditAsync(repoPath, sha, isRoot, cancellationToken).ConfigureAwait(false);
             var messageFile = Path.Combine(Path.GetTempPath(), $"woodpile-rebase-msg-{Guid.NewGuid():N}.txt");
             await File.WriteAllTextAsync(messageFile, editorMessage, TextEncodings.Utf8NoBom, cancellationToken).ConfigureAwait(false);
             try

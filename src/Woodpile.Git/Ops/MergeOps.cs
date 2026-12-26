@@ -28,6 +28,7 @@ public sealed class MergeOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
+        await new OverwriteCheck(_runner).ForMergeAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false);
         // A squash merge writes no merge commit, so it runs as configured.
         var encoding = mode == MergeMode.Squash
             ? []
@@ -65,6 +66,7 @@ public sealed class MergeOps
             throw new ArgumentException("Branch name is required.", nameof(branchName));
         }
 
+        await new OverwriteCheck(_runner).ForRebaseAsync(repoPath, branchName, forkPoint: null, cancellationToken).ConfigureAwait(false);
         await new RewriteOps(_runner)
             .CreateBackupAsync(repoPath, null, cancellationToken)
             .ConfigureAwait(false);
@@ -103,6 +105,7 @@ public sealed class MergeOps
             // reset --merge would drop their staged changes, so refuse instead of guessing.
             _ => throw new InvalidOperationException("There is no merge, rebase, cherry-pick or revert to abort."),
         };
+        await new OverwriteCheck(_runner).ForAbortAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
     }
 
@@ -116,6 +119,7 @@ public sealed class MergeOps
             RepoState.Reverting => ["revert", "--skip"],
             _ => throw new InvalidOperationException("Only a rebase, a cherry-pick or a revert can skip a commit."),
         };
+        await new OverwriteCheck(_runner).ForSkipAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(
             repoPath,
             arguments,
@@ -144,6 +148,7 @@ public sealed class MergeOps
         await ThrowIfStateChangedAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
         if (state == RepoState.Rebasing)
         {
+            await new OverwriteCheck(_runner).ForRebaseContinueAsync(repoPath, cancellationToken).ConfigureAwait(false);
             await _runner.RunAsync(
                 repoPath,
                 ["rebase", "--continue"],
@@ -411,11 +416,17 @@ public sealed class MergeOps
         return false;
     }
 
-    public Task CherryPickAsync(string repoPath, string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        RunSequencerCommandAsync(repoPath, ["cherry-pick", "--no-edit", sha], RepoState.CherryPicking, onOutput, cancellationToken);
+    public async Task CherryPickAsync(string repoPath, string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    {
+        await new OverwriteCheck(_runner).ForCherryPickAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
+        await RunSequencerCommandAsync(repoPath, ["cherry-pick", "--no-edit", sha], RepoState.CherryPicking, onOutput, cancellationToken).ConfigureAwait(false);
+    }
 
-    public Task RevertAsync(string repoPath, string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        RunSequencerCommandAsync(repoPath, ["revert", "--no-edit", sha], RepoState.Reverting, onOutput, cancellationToken);
+    public async Task RevertAsync(string repoPath, string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default)
+    {
+        await new OverwriteCheck(_runner).ForRevertAsync(repoPath, sha, cancellationToken).ConfigureAwait(false);
+        await RunSequencerCommandAsync(repoPath, ["revert", "--no-edit", sha], RepoState.Reverting, onOutput, cancellationToken).ConfigureAwait(false);
+    }
 
     private async Task RunSequencerCommandAsync(
         string repoPath,
@@ -446,6 +457,6 @@ public sealed class MergeOps
 
     public async Task CheckoutDetachedAsync(string repoPath, string sha, CancellationToken cancellationToken = default)
     {
-        await _runner.RunAsync(repoPath, ["switch", "--detach", sha], cancellationToken: cancellationToken).ConfigureAwait(false);
+        await _runner.RunAsync(repoPath, ["switch", "--no-overwrite-ignore", "--detach", sha], cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 }
