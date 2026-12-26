@@ -51,7 +51,7 @@ jobs:
       - name: Publish Native AOT (win-arm64)
         run: dotnet publish src/Woodpile.App/Woodpile.App.csproj -c Release -r win-arm64 -o publish --nologo
 
-  test-windows:
+  test-windows-unit:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -70,11 +70,57 @@ jobs:
 
       # The test project builds the App, which the rebase tests use as the git editor.
       - name: Test
-        run: dotnet test tests/Woodpile.Tests/Woodpile.Tests.csproj -c Release --nologo
+        run: dotnet test tests/Woodpile.Tests/Woodpile.Tests.csproj -c Release --nologo --logger trx --results-directory TestResults
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-windows-unit-${{ github.run_attempt }}
+          path: TestResults
+
+  test-windows-window:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          restore-keys: ${{ runner.os }}-nuget-
 
       # They need no screen: Avalonia.Headless opens the window.
       - name: Window tests
-        run: dotnet test tests/Woodpile.WindowTests/Woodpile.WindowTests.csproj -c Release --nologo
+        run: dotnet test tests/Woodpile.WindowTests/Woodpile.WindowTests.csproj -c Release --nologo --logger trx --results-directory TestResults
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-windows-window-${{ github.run_attempt }}
+          path: TestResults
+
+  # The branch ruleset requires this check name. A skipped job would pass it, so this job always runs.
+  test-windows:
+    needs: [test-windows-unit, test-windows-window]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the Windows test jobs
+        env:
+          UNIT_RESULT: ${{ needs.test-windows-unit.result }}
+          WINDOW_RESULT: ${{ needs.test-windows-window.result }}
+        run: |
+          echo "test-windows-unit: $UNIT_RESULT"
+          echo "test-windows-window: $WINDOW_RESULT"
+          [ "$UNIT_RESULT" = "success" ] && [ "$WINDOW_RESULT" = "success" ]
 
   build-linux:
     runs-on: ubuntu-latest
@@ -94,11 +140,18 @@ jobs:
         run: dotnet build src/Woodpile.App/Woodpile.App.csproj -c Release --nologo
 
       - name: Test
-        run: dotnet test tests/Woodpile.Tests/Woodpile.Tests.csproj -c Release --nologo
+        run: dotnet test tests/Woodpile.Tests/Woodpile.Tests.csproj -c Release --nologo --logger trx --results-directory TestResults
 
       # They need no screen: Avalonia.Headless opens the window.
       - name: Window tests
-        run: dotnet test tests/Woodpile.WindowTests/Woodpile.WindowTests.csproj -c Release --nologo
+        run: dotnet test tests/Woodpile.WindowTests/Woodpile.WindowTests.csproj -c Release --nologo --logger trx --results-directory TestResults
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-linux-${{ github.run_attempt }}
+          path: TestResults
 
       # The build and upload run even when a test fails, so the artifact stays available.
       - name: Publish Native AOT (linux-x64)
