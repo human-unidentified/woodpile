@@ -58,6 +58,34 @@ public sealed class StatusRefreshOrderGitTests : IDisposable
         Assert.Equal(2, tab.UnstagedChanges.Count);
     }
 
+    [Fact]
+    public async Task OlderStatus_ThatIsStillFillingTheMessage_ChangesNothingAfterANewerOne()
+    {
+        using var tab = await OpenAsync();
+        _git.IsHolding = false;
+        var pending = Path.Combine(_repo.RepoPath, ".git", "MERGE_MSG");
+        File.WriteAllText(pending, "older");
+        _ui.HoldNextInvoke = true;
+        var older = tab.RefreshStatusAsync();
+        await WaitUntilAsync(() => _ui.HeldInvoke is not null);
+        File.WriteAllText(pending, "newer");
+        _repo.WriteFile("first.txt", "first");
+        await tab.RefreshStatusAsync();
+
+        _ui.HeldInvoke!();
+        await older.WaitAsync(Limit);
+
+        Assert.Equal("newer", tab.CommitMessage);    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        using var limit = new CancellationTokenSource(Limit);
+        while (!condition())
+        {
+            await Task.Delay(10, limit.Token);
+        }
+    }
+
     private async Task<RepoTabViewModel> OpenAsync()
     {
         var tab = await TestTab.OpenAsync(_repo, _ui, runner: new GitRunner(_repo.Runner.ExecutablePath, _git));

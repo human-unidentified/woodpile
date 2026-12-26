@@ -210,7 +210,12 @@ public partial class RepoTabViewModel
         HeadSha = headSha;
         HasNoCommits = status.HasNoCommits;
         ApplyStatus(status);
-        await FillPendingMessageAsync(cancellationToken);
+        await FillPendingMessageAsync(IsOutdated, cancellationToken);
+        if (IsOutdated())
+        {
+            return;
+        }
+
         UpdateCurrentWorktreeStatus(status);
         UpdateRewriteState();
         if (!_healthChecked)
