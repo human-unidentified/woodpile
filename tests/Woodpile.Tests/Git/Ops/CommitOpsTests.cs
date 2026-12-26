@@ -15,13 +15,13 @@ public sealed class CommitOpsTests
         var commits = new CommitOps(repo.Runner);
 
         await commits.CommitAsync(repo.RepoPath, "Initial subject\n\nBody line");
-        Assert.Equal("Initial subject\n\nBody line", await commits.ReadLastCommitMessageAsync(repo.RepoPath));
+        Assert.Equal("Initial subject\n\nBody line", await repo.ReadHeadMessageAsync());
         Assert.False(await commits.IsHeadOnRemoteAsync(repo.RepoPath));
 
         repo.WriteFile("file.txt", "changed");
         repo.Run("add", "file.txt");
         await commits.CommitAsync(repo.RepoPath, "Amended subject", amend: true);
-        Assert.Equal("Amended subject", await commits.ReadLastCommitMessageAsync(repo.RepoPath));
+        Assert.Equal("Amended subject", await repo.ReadHeadMessageAsync());
         Assert.Equal(1, int.Parse(repo.Run("rev-list", "--count", "HEAD").StandardOutput.Trim()));
     }
 
@@ -37,7 +37,7 @@ public sealed class CommitOpsTests
 
         Assert.Contains(
             "Signed-off-by: Woodpile Test <woodpile@example.invalid>",
-            await commits.ReadLastCommitMessageAsync(repo.RepoPath));
+            await repo.ReadHeadMessageAsync());
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class CommitOpsTests
             () => commits.CommitAsync(repo.RepoPath, "Blocked"));
         await commits.CommitAsync(repo.RepoPath, "Allowed", noVerify: true);
 
-        Assert.Equal("Allowed", await commits.ReadLastCommitMessageAsync(repo.RepoPath));
+        Assert.Equal("Allowed", await repo.ReadHeadMessageAsync());
     }
 
     [Fact]

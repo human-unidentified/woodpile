@@ -20,7 +20,7 @@ public sealed class CommitMessageBytesTests
         using var repo = CreateRepo(configured: true);
         await CommitRawAsync(repo, Cp1251Message);
         var operations = new CommitOps(repo.Runner);
-        var shown = await operations.ReadLastCommitMessageAsync(repo.RepoPath);
+        var shown = await repo.ReadHeadMessageAsync();
         Assert.Contains('\uFFFD', shown);
         if (withNewFile)
         {
@@ -41,7 +41,7 @@ public sealed class CommitMessageBytesTests
         using var repo = CreateRepo(configured: false);
         await CommitRawAsync(repo, Cp1251Message);
         var operations = new CommitOps(repo.Runner);
-        var shown = await operations.ReadLastCommitMessageAsync(repo.RepoPath);
+        var shown = await repo.ReadHeadMessageAsync();
         var head = repo.Run("rev-parse", "HEAD").StandardOutput;
 
         await Assert.ThrowsAsync<InvalidOperationException>(
@@ -71,12 +71,12 @@ public sealed class CommitMessageBytesTests
         using var repo = CreateRepo(configured: false);
         await CommitRawAsync(repo, Cp1251Message, "windows-1251");
         var operations = new CommitOps(repo.Runner);
-        var shown = await operations.ReadLastCommitMessageAsync(repo.RepoPath);
+        var shown = await repo.ReadHeadMessageAsync();
         Assert.StartsWith(Russian, shown);
 
         await operations.CommitAsync(repo.RepoPath, shown, amend: true);
 
-        Assert.Equal(shown, await operations.ReadLastCommitMessageAsync(repo.RepoPath));
+        Assert.Equal(shown, await repo.ReadHeadMessageAsync());
     }
 
     [Theory]
@@ -87,7 +87,7 @@ public sealed class CommitMessageBytesTests
         using var repo = CreateRepo(configured);
         await CommitRawAsync(repo, Cp1251Message);
         var sha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        var shown = await new CommitOps(repo.Runner).ReadLastCommitMessageAsync(repo.RepoPath);
+        var shown = await repo.ReadHeadMessageAsync();
 
         var exception = await Record.ExceptionAsync(
             () => new RewriteOps(repo.Runner).RewordAsync(repo.RepoPath, sha, shown, AppExecutableLocator.Locate()));
@@ -157,7 +157,7 @@ public sealed class CommitMessageBytesTests
         using var repo = CreateRepo(configured: false);
         await CommitRawAsync(repo, Encoding.UTF8.GetBytes("Show \uFFFD here\n"));
         var operations = new CommitOps(repo.Runner);
-        var shown = await operations.ReadLastCommitMessageAsync(repo.RepoPath);
+        var shown = await repo.ReadHeadMessageAsync();
 
         await operations.CommitAsync(repo.RepoPath, shown + " now", amend: true);
 
@@ -171,7 +171,7 @@ public sealed class CommitMessageBytesTests
         var message = Encoding.UTF8.GetBytes("Ship \U0001F680 \u4E2D\n");
         await CommitRawAsync(repo, message);
         var operations = new CommitOps(repo.Runner);
-        var shown = await operations.ReadLastCommitMessageAsync(repo.RepoPath);
+        var shown = await repo.ReadHeadMessageAsync();
         // git prints the message in the configured encoding unless it is asked for UTF-8.
         repo.WriteFile("new.txt", "new");
         repo.Run("add", "new.txt");

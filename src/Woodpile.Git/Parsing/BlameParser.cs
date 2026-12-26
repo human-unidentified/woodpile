@@ -13,21 +13,6 @@ public sealed class BlameParser
     private Header? _header;
     private Tags _tags;
 
-    public static IReadOnlyList<BlameEntry> ParseIncremental(IEnumerable<string> lines)
-    {
-        var parser = new BlameParser();
-        var entries = new List<BlameEntry>();
-        foreach (var line in lines)
-        {
-            if (parser.FeedIncremental(line) is { } entry)
-            {
-                entries.Add(entry);
-            }
-        }
-
-        return entries;
-    }
-
     public static BlamePorcelainResult ParsePorcelain(IEnumerable<string> lines)
     {
         var parser = new BlameParser();

@@ -26,9 +26,6 @@ public static class ToolArguments
         return result;
     }
 
-    public static bool UsesPlaceholder(string? template, string placeholder) =>
-        template?.Contains(placeholder, StringComparison.Ordinal) == true;
-
     private static List<string> Split(string? template)
     {
         var words = new List<string>();

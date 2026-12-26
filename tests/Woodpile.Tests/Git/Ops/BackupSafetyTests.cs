@@ -39,7 +39,7 @@ public sealed class BackupSafetyTests
         repo.Commit("Second");
         var second = Head(repo);
 
-        await new MergeOps(repo.Runner).ResetAsync(repo.RepoPath, first, mode);
+        await new RewriteOps(repo.Runner).ResetWithBackupAsync(repo.RepoPath, first, mode);
 
         Assert.Equal(first, Head(repo));
         var backup = Assert.Single(Backups(repo));

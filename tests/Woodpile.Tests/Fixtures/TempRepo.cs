@@ -1,4 +1,5 @@
 using System.Text;
+using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 
 namespace Woodpile.Tests.Fixtures;
@@ -110,6 +111,10 @@ public sealed class TempRepo : IDisposable
 
     public GitResult Run(params string[] arguments) =>
         Runner.RunAsync(RepoPath, arguments).GetAwaiter().GetResult();
+
+    /// <summary>The message of HEAD as the app reads it for an amend.</summary>
+    public async Task<string> ReadHeadMessageAsync() =>
+        (await new StoredMessageReader(Runner).ReadAsync(RepoPath, "HEAD")).Text;
 
     public void Dispose() => TestDirectory.Delete(RepoPath);
 }

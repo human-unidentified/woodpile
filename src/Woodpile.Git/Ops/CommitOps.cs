@@ -83,18 +83,6 @@ public sealed class CommitOps
         return new CommitIdentity(name, email);
     }
 
-    public async Task<string> ReadLastCommitMessageAsync(
-        string repoPath,
-        CancellationToken cancellationToken = default)
-    {
-        var result = await _runner.RunAsync(
-            repoPath,
-            ["show", "--no-show-signature", "--encoding=UTF-8", "-s", "--format=%B", "HEAD"],
-            new GitOptions { BackgroundRead = true },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-        return result.StandardOutput.TrimEnd('\r', '\n');
-    }
-
     public Task<bool> IsHeadOnRemoteAsync(
         string repoPath,
         CancellationToken cancellationToken = default) =>

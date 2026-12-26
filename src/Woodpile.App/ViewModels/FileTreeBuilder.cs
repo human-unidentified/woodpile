@@ -93,19 +93,6 @@ public static class FileTreeBuilder
                 .ThenBy(f => f.Label, StringComparer.Ordinal);
     }
 
-    public static IReadOnlyList<T> FilesUnder<T>(IReadOnlyList<FileTreeEntry<T>> entries, string folderKey)
-    {
-        foreach (var entry in entries)
-        {
-            if (entry.Kind == FileTreeEntryKind.Folder && entry.FolderKey == folderKey)
-            {
-                return entry.Files;
-            }
-        }
-
-        return [];
-    }
-
     public static IReadOnlyList<T> ResolveSelection<T>(IEnumerable<FileTreeEntry<T>> selectedRows)
     {
         var result = new List<T>();

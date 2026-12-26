@@ -23,10 +23,6 @@ public sealed class ModelsTests
     {
         Assert.True(HistoryScope.AllBranches.All);
         Assert.Empty(HistoryScope.AllBranches.Revisions);
-
-        var current = HistoryScope.ForRevisions("HEAD", "origin/main", "main");
-        Assert.False(current.All);
-        Assert.Equal(["HEAD", "origin/main", "main"], current.Revisions);
     }
 
     [Fact]

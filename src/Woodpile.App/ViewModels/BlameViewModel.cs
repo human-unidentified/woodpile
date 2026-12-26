@@ -115,8 +115,6 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
 
     public string IgnoreRevsText => $"Ignoring revisions from {string.Join(", ", _ignoreRevsFiles)}";
 
-    public BlameTarget? CurrentTarget => _navigation.Current;
-
     public BlameCommit? CurrentCommit =>
         Model is { } model && CurrentLine > 0 && CurrentLine <= model.LineCount ? model.CommitAt(CurrentLine - 1) : null;
 

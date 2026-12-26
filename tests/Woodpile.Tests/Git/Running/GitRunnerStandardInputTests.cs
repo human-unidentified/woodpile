@@ -75,7 +75,7 @@ public sealed class GitRunnerStandardInputTests
         }
 
         var operations = new CommitOps(repo.Runner);
-        var shown = await operations.ReadLastCommitMessageAsync(repo.RepoPath);
+        var shown = await repo.ReadHeadMessageAsync();
         var head = repo.Run("rev-parse", "HEAD").StandardOutput;
         repo.WriteFile("new.txt", "new");
         repo.Run("add", "new.txt");

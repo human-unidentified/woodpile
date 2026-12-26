@@ -50,17 +50,23 @@ public sealed class BlameParserTests
         "filename a b.txt",
     ];
 
+    private static List<BlameEntry> ParseIncremental(IEnumerable<string> lines)
+    {
+        var parser = new BlameParser();
+        return lines.Select(parser.FeedIncremental).OfType<BlameEntry>().ToList();
+    }
+
     [Fact]
     public void ParseIncremental_EmptyOutput_ReturnsNoEntries()
     {
-        Assert.Empty(BlameParser.ParseIncremental([]));
-        Assert.Empty(BlameParser.ParseIncremental([string.Empty]));
+        Assert.Empty(ParseIncremental([]));
+        Assert.Empty(ParseIncremental([string.Empty]));
     }
 
     [Fact]
     public void ParseIncremental_ReadsEntriesInOutputOrder()
     {
-        var entries = BlameParser.ParseIncremental(Incremental);
+        var entries = ParseIncremental(Incremental);
 
         Assert.Equal([5, 2, 4, 1, 3], entries.Select(e => e.FinalLine));
         Assert.All(entries, e => Assert.Equal(1, e.LineCount));
@@ -69,7 +75,7 @@ public sealed class BlameParserTests
     [Fact]
     public void ParseIncremental_ReadsCommitTags()
     {
-        var entries = BlameParser.ParseIncremental(Incremental);
+        var entries = ParseIncremental(Incremental);
 
         var second = entries[1].Commit;
         Assert.Equal(ShaB, second.Sha);
@@ -87,7 +93,7 @@ public sealed class BlameParserTests
     [Fact]
     public void ParseIncremental_ReusesCommitForLaterEntries()
     {
-        var entries = BlameParser.ParseIncremental(Incremental);
+        var entries = ParseIncremental(Incremental);
 
         Assert.Same(entries[1].Commit, entries[2].Commit);
         Assert.Same(entries[3].Commit, entries[4].Commit);
@@ -97,7 +103,7 @@ public sealed class BlameParserTests
     [Fact]
     public void ParseIncremental_MarksBoundaryCommitWithoutPrevious()
     {
-        var root = BlameParser.ParseIncremental(Incremental)[3].Commit;
+        var root = ParseIncremental(Incremental)[3].Commit;
 
         Assert.True(root.IsBoundary);
         Assert.Null(root.PreviousSha);
@@ -107,7 +113,7 @@ public sealed class BlameParserTests
     [Fact]
     public void ParseIncremental_ZeroShaIsUncommitted()
     {
-        var entries = BlameParser.ParseIncremental(Incremental);
+        var entries = ParseIncremental(Incremental);
 
         Assert.True(entries[0].Commit.IsUncommitted);
         Assert.All(entries.Skip(1), e => Assert.False(e.Commit.IsUncommitted));
@@ -116,7 +122,7 @@ public sealed class BlameParserTests
     [Fact]
     public void ParseIncremental_SkipsUnknownTags()
     {
-        var entries = BlameParser.ParseIncremental(
+        var entries = ParseIncremental(
         [
             $"{ShaA} 1 1 2",
             "author A",
@@ -135,7 +141,7 @@ public sealed class BlameParserTests
     [Fact]
     public void ParseIncremental_GroupSplitInTwoEntries_KeepsBothRuns()
     {
-        var entries = BlameParser.ParseIncremental(
+        var entries = ParseIncremental(
         [
             $"{ShaA} 10 3 2",
             "author A",
@@ -157,7 +163,7 @@ public sealed class BlameParserTests
     [InlineData("filename \"\\320\\264.txt\"", "д.txt")]
     public void ParseIncremental_DecodesPaths(string filenameLine, string expected)
     {
-        var entries = BlameParser.ParseIncremental(
+        var entries = ParseIncremental(
         [
             $"{ShaA} 1 1 1",
             "author A",
@@ -173,7 +179,7 @@ public sealed class BlameParserTests
     [Fact]
     public void ParseIncremental_AcceptsCarriageReturnAtLineEnd()
     {
-        var entries = BlameParser.ParseIncremental(Incremental.Select(l => l + "\r"));
+        var entries = ParseIncremental(Incremental.Select(l => l + "\r"));
 
         Assert.Equal(5, entries.Count);
         Assert.Equal("a b.txt", entries[0].Commit.Path);
@@ -194,7 +200,7 @@ public sealed class BlameParserTests
     {
         var sha = new string('a', 64);
 
-        var entries = BlameParser.ParseIncremental([$"{sha} 1 1 1", "author A", "filename f.txt"]);
+        var entries = ParseIncremental([$"{sha} 1 1 1", "author A", "filename f.txt"]);
 
         Assert.Equal(sha, Assert.Single(entries).Commit.Sha);
     }

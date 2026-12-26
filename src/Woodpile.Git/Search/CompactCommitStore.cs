@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using Woodpile.Git.Model;
 
@@ -201,11 +200,6 @@ public sealed class CompactCommitStore
         var length = _subjectOffsets[index + 1] - start;
         return Encoding.UTF8.GetString(_subjectBytes, start, length);
     }
-
-    public string GetDateText(int index) =>
-        GetDate(index)
-            .ToLocalTime()
-            .ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 
     private void GrowCommits()
     {

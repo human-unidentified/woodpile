@@ -433,14 +433,6 @@ public sealed class MergeOps
         await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, [startedState], allowUnmergedIndex: false, CancellationToken.None).ConfigureAwait(false);
     }
 
-    public async Task ResetAsync(string repoPath, string sha, ResetMode mode, CancellationToken cancellationToken = default)
-    {
-        await new RewriteOps(_runner)
-            .CreateBackupAsync(repoPath, null, cancellationToken)
-            .ConfigureAwait(false);
-        await ApplyResetAsync(repoPath, sha, mode, cancellationToken).ConfigureAwait(false);
-    }
-
     internal async Task ApplyResetAsync(string repoPath, string sha, ResetMode mode, CancellationToken cancellationToken)
     {
         var flag = mode switch

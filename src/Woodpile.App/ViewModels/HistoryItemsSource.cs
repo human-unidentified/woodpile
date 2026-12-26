@@ -44,11 +44,7 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
 
     public string? HeadSha => _headSha;
 
-    public IReadOnlyDictionary<string, IReadOnlyList<RefBadge>> LabelsBySha => _labelsBySha;
-
     public HistoryColumnWidths Columns => _columns;
-
-    public IReadOnlySet<string> UnpushedShas => _unpushedShas;
 
     public event NotifyCollectionChangedEventHandler? CollectionChanged;
 

@@ -1,6 +1,8 @@
-namespace Woodpile.Platform.Logging;
+using Woodpile.Platform.Logging;
 
-public sealed class MemoryCommandLog : ICommandLog
+namespace Woodpile.Tests.Fixtures;
+
+internal sealed class MemoryCommandLog : ICommandLog
 {
     private readonly List<CommandLogEntry> _entries = new();
     private readonly object _gate = new();
