@@ -12,9 +12,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="TextMateSharp" Version="3.0.2" />
-    <PackageReference Include="TextMateSharp.Grammars" Version="3.0.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="TextMateSharp" />
+    <PackageReference Include="TextMateSharp.Grammars" />
   </ItemGroup>
 
   <ItemGroup>
