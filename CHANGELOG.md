@@ -4,6 +4,9 @@
 
 - Drag the border above **Files** in the commit details to resize the commit header. Double-click it to go back to the automatic height.
 
+### Fixed
+- `Prune missing` and `Prune missing worktrees` no longer lose the commits of a missing worktree on a detached HEAD. Woodpile asks first and keeps commits that no branch or tag has in `Actions > Backups`. The question also lists the submodules of missing worktrees that have commits on no remote branch or stashes, because a prune deletes their git folders.
+
 ## [0.4.0] - 2026-12-26
 
 Woodpile 0.4.0 protects more of your files and opens repositories from the command line.

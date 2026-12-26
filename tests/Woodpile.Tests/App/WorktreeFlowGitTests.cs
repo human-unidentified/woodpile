@@ -5,6 +5,7 @@ using Woodpile.Git.Model;
 using Woodpile.Platform.Storage;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;
+using Woodpile.Tests.Git.Ops;
 
 namespace Woodpile.Tests.App;
 
@@ -125,6 +126,75 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.NotEmpty(_repo.Run("branch", "--list", "feature").StandardOutput.Trim());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PruneThatLosesCommits_AsksAndKeepsThemAsABackup(bool confirm)
+    {
+        var head = AddMissingDetachedWorktree();
+        await OpenAsync();
+        var statuses = RecordStatuses();
+        _dialogs.Answer(confirm);
+
+        await _main.Worktree.PruneAsync(_tab);
+
+        var request = Assert.IsType<ConfirmRequest>(Assert.Single(_dialogs.Shown));
+        Assert.True(request.Dangerous);
+        Assert.Equal([$"{head[..7]} {WorktreePath}"], request.Items);
+        Assert.Equal(
+            "1 missing worktree is on a detached HEAD, and no branch or tag has its last commits. Woodpile keeps them in Actions > Backups.",
+            request.Detail);
+        Assert.Equal(confirm ? head : string.Empty, BackupShas());
+        Assert.Equal(!confirm, IsRegistered());
+        Assert.Equal(confirm, statuses.Contains("Missing worktrees pruned. Their commits are in Actions > Backups as detached-feature."));
+    }
+
+    [Fact]
+    public async Task PruneThatLosesNothing_AsksNothing()
+    {
+        AddWorktree();
+        TestDirectory.Delete(WorktreePath);
+        await OpenAsync();
+
+        await _main.Worktree.PruneAsync(_tab);
+
+        Assert.Empty(_dialogs.Shown);
+        Assert.False(IsRegistered());
+        Assert.Empty(BackupShas());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PruneThatLosesSubmoduleCommits_NamesTheSubmodule(bool missingBeforeTheQuestion)
+    {
+        using var child = SubmoduleTestHelpers.CreateChild();
+        _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
+        _repo.Commit("Add submodule");
+        AddWorktree();
+        _repo.Run("-C", WorktreePath, "submodule", "--quiet", "update", "--init");
+        var submodule = Path.Combine(WorktreePath, "lib");
+        CommitIn(submodule);
+        var other = Path.Combine(_repo.RepoPath, ".worktrees", "other");
+        _repo.Run("worktree", "add", "--quiet", "--detach", other);
+        CommitIn(other);
+        TestDirectory.Delete(other);
+        await OpenAsync();
+        if (missingBeforeTheQuestion)
+        {
+            TestDirectory.Delete(WorktreePath);
+        }
+
+        _dialogs.Answer(true, () => TestDirectory.Delete(WorktreePath));
+
+        await _main.Worktree.PruneAsync(_tab);
+
+        var request = Assert.IsType<ConfirmRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal(missingBeforeTheQuestion, request.Items!.Contains($"{submodule} (1 commit)"));
+        Assert.Equal(!missingBeforeTheQuestion, IsRegistered());
+        Assert.Equal(!missingBeforeTheQuestion, _tab.Progress.Error?.StartsWith("Nothing was pruned. ", StringComparison.Ordinal) ?? false);
+    }
+
     [Fact]
     public async Task CancelledLabels_WriteNothing()
     {
@@ -191,6 +261,23 @@ public sealed class WorktreeFlowGitTests : IDisposable
     }
 
     private void AddWorktree() => _repo.Run("worktree", "add", "--quiet", "-b", "feature", WorktreePath);
+
+    private string AddMissingDetachedWorktree()
+    {
+        _repo.Run("worktree", "add", "--quiet", "--detach", WorktreePath);
+        CommitIn(WorktreePath);
+        var head = _repo.Run("-C", WorktreePath, "rev-parse", "HEAD").StandardOutput.Trim();
+        TestDirectory.Delete(WorktreePath);
+        return head;
+    }
+
+    private void CommitIn(string path) =>
+        _repo.Run("-C", path, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "Only here");
+
+    private bool IsRegistered() => Directory.Exists(Path.Combine(_repo.RepoPath, ".git", "worktrees", "feature"));
+
+    private string BackupShas() =>
+        _repo.Run("for-each-ref", "--format=%(objectname)", "refs/woodpile/backup/").StandardOutput.Trim();
 
     private WorktreeItem Item() => new(WorktreePath, isMain: false, "feature") { BranchName = "feature" };
 }

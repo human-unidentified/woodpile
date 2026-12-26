@@ -229,6 +229,27 @@ public sealed class WorktreeLossGitTests : IDisposable
         Assert.Equal([new WorktreeSubmodule("own", 0, 0)], await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SubmoduleOfAMissingWorktree_IsListedWhenItHasOwnCommits(bool onlyTheGitFileIsGone)
+    {
+        InitializeSubmodule();
+        if (onlyTheGitFileIsGone)
+        {
+            CommitInSubmodule("Only here");
+            Assert.Empty(await _reader.ReadLostPruneSubmodulesAsync(_repo.RepoPath));
+            File.Delete(Path.Combine(_path, ".git"));
+            Assert.Equal(
+                [new WorktreeSubmodule(Path.GetFullPath(_submodule), 1, 0)],
+                await _reader.ReadLostPruneSubmodulesAsync(_repo.RepoPath));
+            return;
+        }
+
+        TestDirectory.Delete(_path);
+        Assert.Empty(await _reader.ReadLostPruneSubmodulesAsync(_repo.RepoPath));
+    }
+
     [Fact]
     public async Task IgnoredFiles_GiveAFileBeforeAFolder()
     {

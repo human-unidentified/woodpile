@@ -586,7 +586,4 @@ public partial class RepoTabViewModel
                 ? new WorktreeOps(Session.Runner).LockAsync(RepoPath, path, onOutput, cancellationToken: token)
                 : new WorktreeOps(Session.Runner).UnlockAsync(RepoPath, path, onOutput, cancellationToken: token),
             cancellationToken);
-
-    public Task<string?> PruneWorktreesAsync(Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        ExecuteAndRefreshAsync(token => new WorktreeOps(Session.Runner).PruneAsync(RepoPath, onOutput, cancellationToken: token), cancellationToken);
 }

@@ -39,6 +39,29 @@ public sealed class WorktreeLossReader
     }
 
     /// <summary>
+    /// The submodules of missing worktrees with commits on no remote branch or with stashes. A prune deletes their git
+    /// folders.
+    /// </summary>
+    /// <returns>Each submodule with its full path.</returns>
+    public async Task<IReadOnlyList<WorktreeSubmodule>> ReadLostPruneSubmodulesAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default)
+    {
+        var lost = new List<WorktreeSubmodule>();
+        foreach (var worktree in await new WorktreeOps(_runner).ListAsync(repoPath, cancellationToken).ConfigureAwait(false))
+        {
+            if (worktree.IsPrunable)
+            {
+                lost.AddRange((await ReadSubmodulesAsync(repoPath, worktree.Path, cancellationToken).ConfigureAwait(false))
+                    .Where(submodule => submodule is not { CommitsOnNoRemoteBranch: 0, Stashes: 0 })
+                    .Select(submodule => submodule with { Path = Path.GetFullPath(Path.Combine(worktree.Path, submodule.Path)) }));
+            }
+        }
+
+        return lost;
+    }
+
+    /// <summary>
     /// True when git refuses a delete without "--force" because of a submodule. An empty "modules" folder is enough, and
     /// a submodule init that failed leaves one.
     /// </summary>
@@ -145,10 +168,13 @@ public sealed class WorktreeLossReader
         }
     }
 
+    // Without its ".git" file, git in the folder reads the repository around it.
+    private static bool IsWorktree(string path) => Path.Exists(Path.Combine(path, ".git"));
+
     /// <summary>Works also when the folder of the worktree is gone. git still has its git folder then.</summary>
     private async Task<string?> FindGitDirAsync(string repoPath, string worktreePath, CancellationToken cancellationToken)
     {
-        if (Directory.Exists(worktreePath))
+        if (IsWorktree(worktreePath))
         {
             return await new WorktreeOps(_runner).GetGitDirAsync(worktreePath, cancellationToken).ConfigureAwait(false);
         }
@@ -186,7 +212,7 @@ public sealed class WorktreeLossReader
     private async Task<IReadOnlyList<string>> ReadPlacesAsync(string worktreePath, string gitDir, CancellationToken cancellationToken)
     {
         var modules = Path.Combine(gitDir, "modules");
-        if (!Directory.Exists(worktreePath))
+        if (!IsWorktree(worktreePath))
         {
             return [modules];
         }

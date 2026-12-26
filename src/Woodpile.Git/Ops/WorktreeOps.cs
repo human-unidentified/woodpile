@@ -181,23 +181,45 @@ public sealed class WorktreeOps
         string worktreePath,
         CancellationToken cancellationToken = default)
     {
-        if (await ReadDetachedHeadAsync(repoPath, worktreePath, cancellationToken).ConfigureAwait(false) is not { } head)
+        return await ReadDetachedHeadAsync(repoPath, worktreePath, cancellationToken).ConfigureAwait(false) is { } head
+            && !await IsInRefAsync(repoPath, head, cancellationToken).ConfigureAwait(false)
+            ? head
+            : null;
+    }
+
+    /// <summary>The missing worktrees on a detached HEAD whose commit no branch, tag or other ref contains.</summary>
+    public async Task<IReadOnlyList<WorktreeInfo>> ReadLostPruneHeadsAsync(
+        string repoPath,
+        CancellationToken cancellationToken = default)
+    {
+        var lost = new List<WorktreeInfo>();
+        // The commit comes from the list. When only the ".git" file is gone, git in that folder reads another repository.
+        foreach (var worktree in await ListAsync(repoPath, cancellationToken).ConfigureAwait(false))
         {
-            return null;
+            // git shows only zeros for a HEAD that it cannot read.
+            if (worktree is { IsPrunable: true, Branch: null }
+                && worktree.HeadSha.Any(digit => digit != '0')
+                && !await IsInRefAsync(repoPath, worktree.HeadSha, cancellationToken).ConfigureAwait(false))
+            {
+                lost.Add(worktree);
+            }
         }
 
+        return lost;
+    }
+
+    private async Task<bool> IsInRefAsync(string repoPath, string sha, CancellationToken cancellationToken)
+    {
         var refs = await _runner.RunAsync(
             repoPath,
-            ["for-each-ref", "--contains", head, "--format=%(refname)"],
+            ["for-each-ref", "--contains", sha, "--format=%(refname)"],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         // These refs belong to one worktree and go away with an operation in it.
         string[] temporary = ["refs/bisect/", "refs/rewritten/", "refs/worktree/"];
         return refs.StandardOutput
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Any(name => !temporary.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
-            ? null
-            : head;
+            .Any(name => !temporary.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)));
     }
 
     private async Task<string?> TryReadDetachedHeadAsync(string repoPath, string worktreePath)
@@ -276,16 +298,26 @@ public sealed class WorktreeOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
-    public async Task PruneAsync(
+    /// <returns>The backups of the detached HEADs that no ref contains.</returns>
+    public async Task<IReadOnlyList<RewriteBackup>> PruneAsync(
         string repoPath,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
+        var backups = new List<RewriteBackup>();
+        foreach (var worktree in await ReadLostPruneHeadsAsync(repoPath, cancellationToken).ConfigureAwait(false))
+        {
+            backups.Add(await new RewriteOps(_runner)
+                .CreateRefBackupAsync(repoPath, BackupKind.Branch, worktree.HeadSha, DetachedBackupName(worktree.Path), cancellationToken)
+                .ConfigureAwait(false));
+        }
+
         await _runner.RunAsync(
             repoPath,
             ["worktree", "prune"],
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
+        return backups;
     }
 
     public async Task<bool> IsBranchMergedAsync(
