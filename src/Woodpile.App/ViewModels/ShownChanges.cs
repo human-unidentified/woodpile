@@ -189,21 +189,8 @@ internal sealed class ShownChanges
     {
         try
         {
-            var fullPath = Path.Combine(_repoPath, change.Path);
-            var info = new FileInfo(fullPath);
-            if (info.Length > 1024 * 1024)
-            {
-                return false;
-            }
-
-            var bytes = File.ReadAllBytes(fullPath);
-            if (bytes.AsSpan().IndexOf((byte)0) >= 0)
-            {
-                return false;
-            }
-
-            var normalized = System.Text.Encoding.UTF8.GetString(bytes).Replace("\r\n", "\n", StringComparison.Ordinal);
-            return TextHash(normalized) == normalizedHash;
+            var file = TextFileReader.Read(Path.Combine(_repoPath, change.Path));
+            return file.Kind == TextFileKind.Text && TextHash(file.Text) == normalizedHash;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
