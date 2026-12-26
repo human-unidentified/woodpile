@@ -108,7 +108,7 @@ public sealed class ChangesWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => tab.SelectedChanges.Count == 3);
 
             // The listing is older than the disk now: new2.txt is gone.
-            File.Delete(Path.Combine(repo.RepoPath, "new2.txt"));
+            await DeleteWhenReleasedAsync(driver, Path.Combine(repo.RepoPath, "new2.txt"));
             driver.Press(PhysicalKey.Delete);
             var dialog = await driver.WaitForDialogAsync<ConfirmDialog>();
 
@@ -134,7 +134,7 @@ public sealed class ChangesWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => tab.SelectedChanges.Count == 2);
 
             // The listing is older than the disk now: the first selected file is gone.
-            File.Delete(Path.Combine(repo.RepoPath, "new1.txt"));
+            await DeleteWhenReleasedAsync(driver, Path.Combine(repo.RepoPath, "new1.txt"));
             driver.Press(PhysicalKey.Delete);
             var dialog = await driver.WaitForDialogAsync<ConfirmDialog>();
 
@@ -173,7 +173,7 @@ public sealed class ChangesWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => tab.SelectedChanges.Count == 3);
 
             // The listing is older than the disk now: the first selected file is gone.
-            File.Delete(Path.Combine(repo.RepoPath, "new1.txt"));
+            await DeleteWhenReleasedAsync(driver, Path.Combine(repo.RepoPath, "new1.txt"));
             driver.Press(PhysicalKey.Delete);
             var dialog = await driver.WaitForDialogAsync<ConfirmDialog>();
 
@@ -208,8 +208,8 @@ public sealed class ChangesWindowTests(HeadlessApp app)
             driver.Press(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
             await driver.WaitForAsync(() => tab.SelectedChanges.Count == 2);
 
-            File.Delete(Path.Combine(repo.RepoPath, "new1.txt"));
-            File.Delete(Path.Combine(repo.RepoPath, "new2.txt"));
+            await DeleteWhenReleasedAsync(driver, Path.Combine(repo.RepoPath, "new1.txt"));
+            await DeleteWhenReleasedAsync(driver, Path.Combine(repo.RepoPath, "new2.txt"));
             driver.Press(PhysicalKey.Delete);
             var error = await driver.WaitForDialogAsync<ErrorDialog>();
 
@@ -217,6 +217,24 @@ public sealed class ChangesWindowTests(HeadlessApp app)
             Assert.Contains(texts, text => text == "Nothing to discard. The selected files are no longer on disk.");
             error.Close();
             await driver.WaitForAsync(() => driver.Window.OwnedWindows.Count == 0);
+        });
+    }
+
+    // The diff loader can still hold the shown file open. On Windows that denies the delete until the stream closes.
+    private static async Task DeleteWhenReleasedAsync(WindowDriver driver, string path)
+    {
+        await driver.WaitForAsync(() =>
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+
+            return !File.Exists(path);
         });
     }
 
