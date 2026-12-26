@@ -2,7 +2,6 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>Woodpile</AssemblyName>
     <RootNamespace>Woodpile.App</RootNamespace>
     <!-- Local/workflow_dispatch builds. Release builds get -p:Version from the git tag (see release.yml). -->
