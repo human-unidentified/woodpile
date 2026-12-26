@@ -63,7 +63,7 @@ public sealed partial class MainWindow
         {
             foreach (var tab in closingViewModel.Tabs)
             {
-                tab.FlushCommitDraft();
+                tab.Drafts.Flush();
             }
         }
 

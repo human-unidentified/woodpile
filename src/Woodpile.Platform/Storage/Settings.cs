@@ -81,6 +81,8 @@ public sealed class Settings
 
         public Dictionary<string, string> CommitDrafts { get; set; } = new();
 
+        public Dictionary<string, AmendDraftSettings> AmendDrafts { get; set; } = new();
+
         public SidebarFolderSettings SidebarFolders { get; set; } = new();
 
         [JsonIgnore]
@@ -93,6 +95,7 @@ public sealed class Settings
             && HistoryGraphWidth <= 0
             && RecentCommitMessages is not { Count: > 0 }
             && CommitDrafts is not { Count: > 0 }
+            && AmendDrafts is not { Count: > 0 }
             && SidebarFolders is not { IsEmpty: false }
             && ExtensionData is not { Count: > 0 };
 
@@ -109,6 +112,20 @@ public sealed class Settings
                 .Take(10)
                 .ToList();
         }
+    }
+
+    public sealed class AmendDraftSettings
+    {
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? ExtensionData { get; set; }
+
+        public string Text { get; set; } = string.Empty;
+
+        // The commit that the text was typed for.
+        public string? Head { get; set; }
+
+        // The box got newer normal text after this draft.
+        public bool Superseded { get; set; }
     }
 
     public sealed class SidebarFolderSettings

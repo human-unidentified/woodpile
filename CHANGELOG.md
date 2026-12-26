@@ -10,6 +10,7 @@
 - When a git command fails on Windows because a path is too long (`Filename too long`), the error now adds one hint after the text of git: Windows limits a path to 260 characters, and `git config core.longpaths true` allows longer paths in that repository. Woodpile does not change the git config.
 
 ### Fixed
+- A commit message typed while `Amend` is on is no longer lost when the tab or the window closes. It comes back when `Amend` is turned on again for the same commit, and a normal commit does not start with it. After a new commit, or when the box holds newer text, it moves to the recent messages.
 - Opening a tab now shows the sidebar branches with the first history rows. Before, the branches arrived about a second later and pushed the sections below them down.
 - A failed save of worktree labels no longer disappears from the status bar at once when its tab is not active. The error waits in its tab and shows when the tab is opened again.
 - The command log now also lists a git command that reads a stream, for example the history, when it is stopped before its end. It shows as cancelled.
