@@ -15,7 +15,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
 {
     private const int BatchSize = 500;
     private const int EligibilityDebounceMs = 300;
-    private const int QuietCommandWaitMs = 1000;
     private const long HealthSuggestionThresholdMs = 500;
     private const int MultiFileMaxFiles = 50;
     private const int MultiFileMaxLines = 20000;
@@ -394,13 +393,15 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         }
     }
 
+    internal TimeSpan QuietCommandWait { get; set; } = TimeSpan.FromSeconds(1);
+
     /// <summary>Gives a command without a progress sheet a moment to end, so a close does not ask for nothing.</summary>
     /// <returns>False when the tab is still busy.</returns>
     public async Task<bool> WaitForQuietCommandAsync()
     {
         if (!Progress.IsRunning)
         {
-            await Task.WhenAny(WhenIdleAsync(), Task.Delay(QuietCommandWaitMs));
+            await Task.WhenAny(WhenIdleAsync(), Task.Delay(QuietCommandWait));
         }
 
         return !IsBusy;
