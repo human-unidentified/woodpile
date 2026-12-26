@@ -1659,7 +1659,7 @@
                                 <Border x:Name="FilesBorder"
                                         Classes="lineRight"
                                         ClipToBounds="True">
-                                    <Grid RowDefinitions="Auto,Auto,*">
+                                    <Grid RowDefinitions="Auto,Auto,Auto,*">
                                         <Border x:Name="CommitHeaderBorder"
                                                 Grid.Row="0"
                                                 Classes="paneBar commitHeader">
@@ -1778,13 +1778,23 @@
                                                 </DockPanel>
                                             </Grid>
                                         </Border>
-                                        <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+                                        <!-- As a direct child of the Grid, the GridSplitter would resize the rows. -->
+                                        <Panel Grid.Row="1">
+                                            <GridSplitter x:Name="CommitHeaderSplitter"
+                                                          Focusable="False"
+                                                          Height="6"
+                                                          ResizeDirection="Rows"
+                                                          Background="Transparent"
+                                                          DragDelta="OnCommitHeaderSplitterDragDelta"
+                                                          DragCompleted="OnCommitHeaderSplitterDragCompleted"
+                                                          DoubleTapped="OnCommitHeaderSplitterDoubleTapped" />
+                                        </Panel>
+                                        <Grid x:Name="CommitFilesHeader" Grid.Row="2" ColumnDefinitions="*,Auto">
                                             <TextBlock Text="Files"
-                                                       Classes="sh"
-                                                       VerticalAlignment="Center"
-                                                       Margin="12,8,12,4" />
+                                                       Classes="sh belowSplitter"
+                                                       VerticalAlignment="Center" />
                                             <Border Grid.Column="1"
-                                                    Classes="listHeaderButton"
+                                                    Classes="listHeaderButton belowSplitter"
                                                     VerticalAlignment="Center">
                                                 <ToggleButton Classes="icon"
                                                               IsChecked="{Binding FilesAsTree, Mode=TwoWay}"
@@ -1796,7 +1806,7 @@
                                         </Grid>
                                         <ListBox x:Name="CommitFilesList"
                                                  Padding="{DynamicResource WpScrollBarGutter}"
-                                                 Grid.Row="2"
+                                                 Grid.Row="3"
                                                  Classes="flat"
                                                  ItemsSource="{Binding ActiveTab.CommitFileRows}"
                                                  IsHitTestVisible="{Binding !ActiveTab.IsCommitFilesStale}"

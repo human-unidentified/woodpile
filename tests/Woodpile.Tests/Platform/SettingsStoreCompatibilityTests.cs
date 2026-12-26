@@ -30,6 +30,7 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         Assert.True(settings.Window.Maximized);
         Assert.Equal("Right", settings.Layout.Mode);
         Assert.Equal(230, settings.Layout.HistoryHeight);
+        Assert.Equal(0, settings.Layout.CommitHeaderHeight);
         Assert.Equal(300, settings.Sidebar.Width);
         Assert.True(settings.Sidebar.Sections.Remotes);
         Assert.Equal("Dark", settings.Ui.Theme);

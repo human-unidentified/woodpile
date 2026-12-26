@@ -182,6 +182,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private double _changesListWidth = Settings.LayoutSettings.DefaultChangesListWidth;
 
+    /// <summary>The height of the commit header above the file list. 0 is automatic.</summary>
+    public double CommitHeaderHeight { get; set; }
+
     public double HistoryGraphColumnWidth { get; private set; } = Settings.LayoutSettings.HistoryColumnSettings.DefaultGraph;
 
     public double HistoryAuthorColumnWidth { get; private set; } = Settings.LayoutSettings.HistoryColumnSettings.DefaultAuthor;
@@ -669,6 +672,7 @@ public partial class MainWindowViewModel : ViewModelBase
             ChangesListWidth = settings.Layout.ChangesListWidth > 0
                 ? Math.Max(LayoutLimits.ChangesListMinWidth, settings.Layout.ChangesListWidth)
                 : Settings.LayoutSettings.DefaultChangesListWidth;
+            CommitHeaderHeight = Math.Max(0, settings.Layout.CommitHeaderHeight);
             HistoryGraphColumnWidth = settings.Layout.HistoryColumns.Graph > 40 ? settings.Layout.HistoryColumns.Graph : Settings.LayoutSettings.HistoryColumnSettings.DefaultGraph;
             HistoryAuthorColumnWidth = settings.Layout.HistoryColumns.Author > 40 ? settings.Layout.HistoryColumns.Author : Settings.LayoutSettings.HistoryColumnSettings.DefaultAuthor;
             HistoryDateColumnWidth = settings.Layout.HistoryColumns.Date > 40 ? settings.Layout.HistoryColumns.Date : Settings.LayoutSettings.HistoryColumnSettings.DefaultDate;
@@ -1162,6 +1166,15 @@ public partial class MainWindowViewModel : ViewModelBase
         RightFilesHeight = Math.Max(LayoutLimits.RightFilesMinHeight, rightFilesHeight);
         OffFilesWidth = Math.Max(LayoutLimits.FilesMinWidth, offFilesWidth);
         ChangesListWidth = Math.Max(LayoutLimits.ChangesListMinWidth, changesListWidth);
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
+    public void SaveCommitHeaderHeight(double height)
+    {
+        CommitHeaderHeight = height;
         if (!_suppressSave)
         {
             SaveSettings();
@@ -1822,6 +1835,7 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Layout.RightFilesHeight = RightFilesHeight;
             settings.Layout.OffFilesWidth = OffFilesWidth;
             settings.Layout.ChangesListWidth = ChangesListWidth;
+            settings.Layout.CommitHeaderHeight = CommitHeaderHeight;
             settings.Layout.HistoryColumns ??= new();
             settings.Layout.HistoryColumns.Graph = HistoryGraphColumnWidth;
             settings.Layout.HistoryColumns.Author = HistoryAuthorColumnWidth;

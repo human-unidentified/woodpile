@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Drag the border above **Files** in the commit details to resize the commit header. Double-click it to go back to the automatic height.
+
 ## [0.4.0] - 2026-12-26
 
 Woodpile 0.4.0 protects more of your files and opens repositories from the command line.

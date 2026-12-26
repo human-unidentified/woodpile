@@ -66,7 +66,6 @@ src/Woodpile.App/Views/MainWindow.axaml | spacing | Padding="0" | old number, re
 src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="8,0,0,0" | old number, replace with a token in a later task
 src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="24" | old number, replace with a token in a later task
 src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="8,8,8,0"> | old number, replace with a token in a later task
-src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="12,8,12,4" /> | old number, replace with a token in a later task
 src/Woodpile.App/Views/MainWindow.axaml | spacing | Padding="2,8" | old number, replace with a token in a later task
 src/Woodpile.App/Views/MainWindow.axaml | spacing | Margin="16,0" | old number, replace with a token in a later task
 src/Woodpile.App/Views/MainWindow.axaml | spacing | Padding="2,8" /> | old number, replace with a token in a later task
