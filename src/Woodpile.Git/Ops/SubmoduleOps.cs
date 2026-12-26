@@ -1,5 +1,4 @@
 using Woodpile.Git.Model;
-using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Ops;
@@ -13,37 +12,9 @@ public sealed class SubmoduleOps
         _runner = runner;
     }
 
-    /// <summary>
-    /// The submodules, also nested ones, that an update moves away from a commit that no branch, tag or other ref has.
-    /// </summary>
-    /// <returns>Each submodule with that commit.</returns>
-    public async Task<IReadOnlyList<SubmoduleInfo>> ReadLostHeadsAsync(
-        string repoPath,
-        CancellationToken cancellationToken = default)
-    {
-        var worktrees = new WorktreeOps(_runner);
-        var moved = new List<string>();
-        var lost = new List<SubmoduleInfo>();
-        // git lists a submodule before its nested ones.
-        foreach (var submodule in await new SubmoduleParser(_runner).ReadAsync(repoPath, cancellationToken).ConfigureAwait(false))
-        {
-            // Another commit of the parent can have another commit of the nested submodule.
-            var parentMoves = moved.Any(parent => submodule.Path.StartsWith(parent + "/", StringComparison.Ordinal));
-            if (submodule.State != SubmoduleState.Modified && !(parentMoves && submodule.State == SubmoduleState.Ok))
-            {
-                continue;
-            }
-
-            moved.Add(submodule.Path);
-            var path = Path.GetFullPath(Path.Combine(repoPath, submodule.Path));
-            if (await worktrees.ReadLostHeadAsync(path, path, cancellationToken).ConfigureAwait(false) is { } head)
-            {
-                lost.Add(submodule with { Sha = head });
-            }
-        }
-
-        return lost;
-    }
+    /// <inheritdoc cref="SubmoduleLossReader.ReadLostHeadsAsync(string, CancellationToken)"/>
+    public Task<IReadOnlyList<SubmoduleHead>> ReadLostHeadsAsync(string repoPath, CancellationToken cancellationToken = default) =>
+        new SubmoduleLossReader(_runner).ReadLostHeadsAsync(repoPath, cancellationToken);
 
     public async Task UpdateAsync(
         string repoPath,

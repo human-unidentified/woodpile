@@ -59,14 +59,87 @@ public sealed class SubmoduleLostHeadGitTests : IDisposable
                 break;
         }
 
-        SubmoduleInfo[] expected = listed ? [new(SubmodulePath, Head(SubmodulePath), SubmoduleState.Modified)] : [];
-        Assert.Equal(expected, await _submodules.ReadLostHeadsAsync(_parent.RepoPath));
+        await AssertLostAsync(_parent.RepoPath, listed ? [(SubmodulePath, Head(SubmodulePath))] : []);
+    }
+
+    [Theory]
+    [InlineData("no config section")]
+    [InlineData("renamed")]
+    [InlineData("missing folder")]
+    [InlineData("deinit")]
+    public async Task SubmoduleThatGitCallsUninitialized_IsListedWhenTheUpdateMovesIt(string state)
+    {
+        Commit(SubmodulePath);
+        var head = Head(SubmodulePath);
+        switch (state)
+        {
+            case "no config section":
+                _parent.Run("config", "--remove-section", "submodule." + SubmodulePath);
+                break;
+            case "renamed":
+                _parent.Run("config", "--remove-section", "submodule." + SubmodulePath);
+                _parent.Run("config", "--file", ".gitmodules", "--rename-section", "submodule." + SubmodulePath, "submodule.renamed");
+                break;
+            case "missing folder":
+                TestDirectory.Delete(Path.Combine(_parent.RepoPath, "libs", "child"));
+                break;
+            case "deinit":
+                _parent.Run("submodule", "--quiet", "deinit", "--force", SubmodulePath);
+                break;
+        }
+
+        await AssertLostAsync(_parent.RepoPath, (SubmodulePath, head));
+        await _submodules.UpdateAsync(_parent.RepoPath);
+        Assert.NotEqual(head, Head(SubmodulePath));
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task NestedCommit_IsListedWhenItOrItsParentMoves(bool parentMoves)
+    public async Task CommitThatTheParentPublished_IsNotListed(bool shallow)
+    {
+        using var holder = new TempRepo();
+        var clone = ClonePublished(_child, _parent, holder, shallow);
+        var submodule = Path.Combine(clone, "libs", "child");
+        Assert.Empty(holder.Run("-C", submodule, "for-each-ref", "--contains", "HEAD").StandardOutput);
+        _parent.Run("commit", "--quiet", "--allow-empty", "-m", "Next");
+        MoveSubmoduleToNewCommit(_parent, _child);
+        _parent.Commit("Move the submodule");
+        holder.Run("-C", clone, "pull", "--quiet", "--no-recurse-submodules");
+        Assert.StartsWith("+", holder.Run("-C", clone, "submodule", "status").StandardOutput);
+
+        await AssertLostAsync(clone);
+    }
+
+    [Fact]
+    public async Task CommitThatOnlyALocalBranchOfTheParentHas_IsListed()
+    {
+        Commit(SubmodulePath);
+        _parent.Run("switch", "--quiet", "-c", "local");
+        _parent.Commit("Move the submodule");
+        _parent.Run("switch", "--quiet", "main");
+
+        await AssertLostAsync(_parent.RepoPath, (SubmodulePath, Head(SubmodulePath)));
+    }
+
+    [Fact]
+    public async Task HeadThatGitCannotRead_DoesNotStopTheCheck()
+    {
+        Commit(SubmodulePath);
+        var head = Head(SubmodulePath);
+        var link = Path.Combine(_parent.RepoPath, "libs", "child", ".git");
+        // On Windows git hides the file, and a write to a hidden file fails.
+        File.Delete(link);
+        File.WriteAllText(link, "gitdir: ../../.git/modules/gone\n");
+
+        await AssertLostAsync(_parent.RepoPath, (SubmodulePath, head));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task NestedCommit_IsListedWhenItOrItsParentMoves(bool parentMoves, bool missingFolder)
     {
         using var grandchild = CreateChild();
         _child.Run("submodule", "--quiet", "add", grandchild.RepoPath, "nested");
@@ -84,12 +157,17 @@ public sealed class SubmoduleLostHeadGitTests : IDisposable
             Commit(SubmodulePath);
         }
 
-        var lost = await _submodules.ReadLostHeadsAsync(_parent.RepoPath);
+        (string Path, string Sha)[] expected = parentMoves
+            ? [(SubmodulePath, Head(SubmodulePath)), (nested, Head(nested))]
+            : [(nested, Head(nested))];
+        if (missingFolder)
+        {
+            TestDirectory.Delete(Path.Combine(_parent.RepoPath, "libs", "child"));
+        }
 
-        Assert.Equal(parentMoves ? [SubmodulePath, nested] : [nested], lost.Select(submodule => submodule.Path));
-        Assert.Equal(Head(nested), lost[^1].Sha);
+        await AssertLostAsync(_parent.RepoPath, expected);
         await _submodules.UpdateAsync(_parent.RepoPath);
-        Assert.All(lost, submodule => Assert.NotEqual(submodule.Sha, Head(submodule.Path)));
+        Assert.All(expected, submodule => Assert.NotEqual(submodule.Sha, Head(submodule.Path)));
     }
 
     [Fact]
@@ -99,6 +177,9 @@ public sealed class SubmoduleLostHeadGitTests : IDisposable
 
         Assert.Empty(await _submodules.ReadLostHeadsAsync(_parent.RepoPath));
     }
+
+    private async Task AssertLostAsync(string repoPath, params (string Path, string Sha)[] expected) =>
+        Assert.Equal(expected, (await _submodules.ReadLostHeadsAsync(repoPath)).Select(submodule => (submodule.Path, submodule.Sha)));
 
     private void Commit(string path) =>
         _parent.Run("-C", path, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "Only here");

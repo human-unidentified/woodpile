@@ -392,7 +392,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Pull = new PullFlow(this, Operations, dialogs);
         Merge = new MergeFlow(this, Operations, dialogs);
         Worktree = new WorktreeFlow(this, Operations, dialogs, platformShell, LogCritical);
-        Submodule = new SubmoduleFlow(this, Operations, dialogs);
+        Submodule = new SubmoduleFlow(Operations);
     }
 
     public OperationRunner Operations { get; }

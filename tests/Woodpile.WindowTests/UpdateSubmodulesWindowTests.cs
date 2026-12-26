@@ -52,7 +52,7 @@ public sealed class UpdateSubmodulesWindowTests(HeadlessApp app)
             }
 
             var dialog = await driver.WaitForDialogAsync<ConfirmDialog>();
-            Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), block => block.Text == $"{head[..7]} libs/child");
+            Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), block => block.Text == $"libs/child ({head[..7]})");
 
             WindowDriver.Press(dialog, PhysicalKey.Enter);
 

@@ -182,7 +182,7 @@ public sealed class WorktreeOps
         CancellationToken cancellationToken = default)
     {
         return await ReadDetachedHeadAsync(repoPath, worktreePath, cancellationToken).ConfigureAwait(false) is { } head
-            && !await IsInRefAsync(repoPath, head, cancellationToken).ConfigureAwait(false)
+            && await IsOnNoRefAsync(repoPath, head, [], cancellationToken).ConfigureAwait(false)
             ? head
             : null;
     }
@@ -199,7 +199,7 @@ public sealed class WorktreeOps
             // git shows only zeros for a HEAD that it cannot read.
             if (worktree is { IsPrunable: true, Branch: null }
                 && worktree.HeadSha.Any(digit => digit != '0')
-                && !await IsInRefAsync(repoPath, worktree.HeadSha, cancellationToken).ConfigureAwait(false))
+                && await IsOnNoRefAsync(repoPath, worktree.HeadSha, [], cancellationToken).ConfigureAwait(false))
             {
                 lost.Add(worktree);
             }
@@ -208,18 +208,33 @@ public sealed class WorktreeOps
         return lost;
     }
 
-    private async Task<bool> IsInRefAsync(string repoPath, string sha, CancellationToken cancellationToken)
+    /// <summary>True when the commit exists and no branch, tag or other ref contains it.</summary>
+    /// <param name="gitOptions">Options of git itself, before the command.</param>
+    internal async Task<bool> IsOnNoRefAsync(string repoPath, string sha, IReadOnlyList<string> gitOptions, CancellationToken cancellationToken)
     {
+        // git gives this exit code when the commit does not exist. Then there is nothing to keep.
+        const int noSuchCommit = 129;
+        string[] arguments = [.. gitOptions, "for-each-ref", "--contains", sha, "--format=%(refname)"];
         var refs = await _runner.RunAsync(
             repoPath,
-            ["for-each-ref", "--contains", sha, "--format=%(refname)"],
-            new GitOptions { BackgroundRead = true },
+            arguments,
+            new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = noSuchCommit },
             cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (refs.ExitCode == noSuchCommit)
+        {
+            return false;
+        }
+
+        if (refs.ExitCode != 0)
+        {
+            throw new GitException(_runner.ExecutablePath, arguments, repoPath, refs.ExitCode, refs.StandardError);
+        }
+
         // These refs belong to one worktree and go away with an operation in it.
         string[] temporary = ["refs/bisect/", "refs/rewritten/", "refs/worktree/"];
         return refs.StandardOutput
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Any(name => !temporary.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)));
+            .All(name => temporary.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)));
     }
 
     private async Task<string?> TryReadDetachedHeadAsync(string repoPath, string worktreePath)
