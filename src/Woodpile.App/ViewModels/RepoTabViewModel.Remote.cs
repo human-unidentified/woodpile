@@ -79,9 +79,6 @@ public partial class RepoTabViewModel
     public Task<string?> PushAsync(PushOptions options, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PushWithOptionsAsync(RepoPath, options, onOutput, cancellationToken: token), cancellationToken);
 
-    public Task<string?> PullAsync(PullStrategy strategy, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
-        AutoFetchState.ClearAfterAsync(ExecuteAndRefreshAsync(token => new RemoteOps(Session.Runner).PullAsync(RepoPath, strategy, onOutput, cancellationToken: token), cancellationToken), false, CountRemotesAsync);
-
     public Task<string?> MergeBranchAsync(string branchName, MergeMode mode = MergeMode.Default, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(token => new MergeOps(Session.Runner).MergeAsync(RepoPath, branchName, mode, onOutput, cancellationToken: token), cancellationToken);
 
