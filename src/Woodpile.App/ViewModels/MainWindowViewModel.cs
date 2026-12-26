@@ -1579,8 +1579,11 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             Tabs.Insert(Math.Min(insertIndex, Tabs.Count), tab);
-            _ui.Observe(tab.LoadHistoryAsync(), "Load history");
-            _ui.Observe(RefreshTabInfoSafeAsync(tab), "Refresh tab info");
+            var history = tab.LoadHistoryAsync();
+            var info = RefreshTabInfoSafeAsync(tab);
+            tab.FirstLoad = Task.WhenAll(history, info);
+            _ui.Observe(history, "Load history");
+            _ui.Observe(info, "Refresh tab info");
             if (!_settingsStore.IsReadOnly)
             {
                 StatusMessage = DefaultStatusMessage;
