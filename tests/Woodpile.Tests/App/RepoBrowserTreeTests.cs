@@ -160,7 +160,9 @@ public sealed class RepoBrowserTreeTests
         var src = Find(viewModel, "src");
 
         gate.Close();
-        var expanding = viewModel.ExpandAsync(src);
+        // A fast git ends before the first await. The closed gate must not block the thread that opens it.
+        var expanding = Task.Run(() => viewModel.ExpandAsync(src));
+        await gate.Reached;
         viewModel.Dispose();
         gate.Open();
         await expanding;
@@ -228,11 +230,24 @@ public sealed class RepoBrowserTreeTests
     {
         private readonly ManualResetEventSlim _open = new(initialState: true);
 
+        private readonly TaskCompletionSource _reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Completes when a git call waits at the closed gate.
+        public Task Reached => _reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
         public void Close() => _open.Reset();
 
         public void Open() => _open.Set();
 
-        public void Log(CommandLogEntry entry) => Assert.True(_open.Wait(TimeSpan.FromSeconds(30)));
+        public void Log(CommandLogEntry entry)
+        {
+            if (!_open.IsSet)
+            {
+                _reached.TrySetResult();
+            }
+
+            Assert.True(_open.Wait(TimeSpan.FromSeconds(30)));
+        }
 
         public void Dispose() => _open.Dispose();
     }

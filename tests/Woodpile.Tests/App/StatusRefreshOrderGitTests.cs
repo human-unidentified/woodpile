@@ -98,7 +98,8 @@ public sealed class StatusRefreshOrderGitTests : IDisposable
     // Returns when git has read the status. The refresh gets the result when the gate opens.
     private async Task<(Task Refresh, TaskCompletionSource Gate)> StartRefreshAsync(RepoTabViewModel tab)
     {
-        var refresh = tab.RefreshStatusAsync();
+        // A fast git ends before the first await. The gate must not block the thread that opens it.
+        var refresh = Task.Run(() => tab.RefreshStatusAsync());
         Assert.True(await _git.Read.WaitAsync(Limit));
         Assert.True(_git.Gates.TryDequeue(out var gate));
         return (refresh, gate);
