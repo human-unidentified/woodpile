@@ -512,19 +512,43 @@ public partial class RepoTabViewModel
     }
 
     // First open: the history load read the refs already, so the sidebar shows its branches
-    // with the first history rows instead of waiting for the info refresh behind it.
+    // before the first history rows are assigned, instead of waiting for the info refresh
+    // behind it. Whichever path applied the refs (this load, or a bulk RefreshRefsAsync
+    // that deferred its rebuild), a rebuild that loses the generation race has shown
+    // nothing, so rebuild until one built from the loaded refs did show its rows.
     // A later RefreshRefsAsync still applies a newer reading: the raw output then differs.
-    private async Task ShowInitialRefsAsync(RefSnapshot snapshot, IReadOnlyList<WorktreeInfo> worktrees)
+    private async Task ShowInitialRefsAsync(
+        RefSnapshot? snapshot,
+        IReadOnlyList<WorktreeInfo> worktrees,
+        CancellationToken cancellationToken)
     {
-        if (_disposed || _refsLoaded)
+        if (_disposed)
         {
             return;
         }
 
-        UpdateBranchWorktreeMap(worktrees);
-        ApplyRefSnapshot(snapshot);
-        await RebuildSidebarAsync();
-        RefsChanged?.Invoke();
+        var applied = false;
+        if (!_refsLoaded)
+        {
+            // A failed refs reading marks nothing loaded: the info refresh applies the next one.
+            if (snapshot is null)
+            {
+                return;
+            }
+
+            UpdateBranchWorktreeMap(worktrees);
+            applied = ApplyRefSnapshot(snapshot);
+        }
+
+        while (!_initialSidebarRowsShown && !_disposed && !cancellationToken.IsCancellationRequested)
+        {
+            await RebuildSidebarAsync();
+        }
+
+        if (applied && !_disposed)
+        {
+            RefsChanged?.Invoke();
+        }
     }
 
     private void BuildRefLists(IReadOnlyList<RefInfo> refs)

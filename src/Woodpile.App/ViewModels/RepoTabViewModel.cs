@@ -55,6 +55,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private SidebarFolderState? _folderState;
     private int _sidebarGeneration;
     private bool _sidebarBuildPending;
+    private bool _initialSidebarRowsShown;
     private string? _lastCurrentBranch;
 
     [ObservableProperty]

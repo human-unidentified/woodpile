@@ -365,6 +365,7 @@ public partial class RepoTabViewModel
     {
         _sidebarFilterTimer.Stop();
         var snapshot = TakeSidebarSnapshot();
+        var refsLoaded = _refsLoaded;
         var generation = ++_sidebarGeneration;
         _sidebarBuildPending = true;
         SidebarSection branches;
@@ -408,6 +409,10 @@ public partial class RepoTabViewModel
         TagsCount = tags.Matched;
         UpdateSelectedCommitMarks(SelectedCommit?.Sha);
         HasSidebarRows = true;
+        if (refsLoaded)
+        {
+            _initialSidebarRowsShown = true;
+        }
         if (filterChanged)
         {
             _appliedFilter = snapshot.Filter;

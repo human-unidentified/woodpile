@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Woodpile.App.ViewModels;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;
@@ -83,6 +84,73 @@ public sealed class HistorySidebarGitTests : IDisposable
         Assert.Contains(tab.AllBranches, branch => branch.Name == "later");
         // The same refs again change nothing.
         Assert.False(await tab.RefreshRefsAsync());
+    }
+
+    [Fact]
+    public async Task BulkRefsFirst_HistoryLoadShowsSidebarRowsWithTheFirstHistory()
+    {
+        CommitInitial();
+        _repo.Branch("feature/one");
+
+        using var tab = await TestTab.OpenAsync(_repo, _ui);
+        // The bulk info refresh applies the refs but shows no sidebar rows until it ends.
+        var info = tab.RefreshInfoAsync();
+        await WaitForAsync(() => tab.AllBranches.Count > 0, "refs applied by the bulk refresh");
+
+        var history = tab.LoadHistoryAsync();
+        await WaitForAsync(() => tab.HistoryItems?.Count > 0, "the first history rows");
+
+        // The history is there before the info refresh ends (its submodule step is still
+        // running), so the sidebar rows must already be shown.
+        Assert.True(tab.HasSidebarRows);
+        Assert.True(tab.Branches.Count > 0);
+
+        await history;
+        await info;
+    }
+
+    [Fact]
+    public async Task FailedRefsRead_DuringHistoryLoad_DoesNotShowEmptySidebarRows()
+    {
+        CommitInitial();
+        _repo.Branch("feature/one");
+
+        using var tab = await TestTab.OpenAsync(_repo, _ui);
+        var gitDir = Path.Combine(_repo.RepoPath, ".git");
+        var savedGitDir = Path.Combine(
+            Path.GetDirectoryName(_repo.RepoPath)!,
+            $"woodpile-git-saved-{Guid.NewGuid():N}");
+        Directory.Move(gitDir, savedGitDir);
+        try
+        {
+            // Every git read fails now, the refs read included.
+            await tab.LoadHistoryAsync();
+            Assert.False(tab.HasSidebarRows);
+            Assert.Empty(tab.AllBranches);
+        }
+        finally
+        {
+            Directory.Move(savedGitDir, gitDir);
+        }
+
+        _repo.Branch("later");
+        await tab.RefreshRefsAsync();
+        Assert.Contains(tab.AllBranches, branch => branch.Name == "later");
+        Assert.True(tab.HasSidebarRows);
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition, string what)
+    {
+        var watch = Stopwatch.StartNew();
+        while (!condition())
+        {
+            if (watch.Elapsed > TimeSpan.FromSeconds(30))
+            {
+                Assert.Fail($"Timed out waiting for {what}.");
+            }
+
+            await Task.Delay(10);
+        }
     }
 
     private void CommitInitial()
