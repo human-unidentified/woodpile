@@ -5,6 +5,7 @@ public enum RepoState
     Clean,
     Merging,
     Rebasing,
+    ApplyingPatches,
     CherryPicking,
     Reverting,
     Bisecting,

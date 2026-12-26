@@ -55,10 +55,15 @@ public partial class RepoTabViewModel
 
     public string AbortOperationTooltip => $"Cancel the {AbortOperationName} and return to the state before it (git {AbortOperationName} --abort)";
 
-    public string SkipOperationNoun => SkipOperationName == "rebase" ? "commit" : SkipOperationName;
+    public string SkipOperationNoun => SkipOperationName switch
+    {
+        "rebase" => "commit",
+        "am" => "patch",
+        _ => SkipOperationName,
+    };
 
-    public string SkipOperationTooltip => SkipOperationName == "rebase"
-        ? "Drop this commit and go on with the next one (git rebase --skip)"
+    public string SkipOperationTooltip => SkipOperationName is "rebase" or "am"
+        ? $"Drop this {SkipOperationNoun} and go on with the next one (git {SkipOperationName} --skip)"
         : $"Drop this {SkipOperationName} and keep the branch as it is (git {SkipOperationName} --skip)";
 
     [ObservableProperty]
@@ -136,16 +141,18 @@ public partial class RepoTabViewModel
         // A squash merge has no MERGE_HEAD. MergeOps.AbortAsync recognizes it by this file.
         CanAbortOperation = CanFinishOperation
             || (status.State == RepoState.Clean && HasConflicts && File.Exists(Path.Combine(Session.GitDir, "SQUASH_MSG")));
-        CanSkipOperation = status.State is RepoState.Reverting or RepoState.CherryPicking or RepoState.Rebasing;
+        CanSkipOperation = status.State is RepoState.Reverting or RepoState.CherryPicking or RepoState.Rebasing or RepoState.ApplyingPatches;
         SkipOperationName = status.State switch
         {
             RepoState.CherryPicking => "cherry-pick",
             RepoState.Rebasing => "rebase",
+            RepoState.ApplyingPatches => "am",
             _ => "revert",
         };
         AbortOperationName = status.State switch
         {
             RepoState.Rebasing => "rebase",
+            RepoState.ApplyingPatches => "am",
             RepoState.CherryPicking => "cherry-pick",
             RepoState.Reverting => "revert",
             _ => "merge",

@@ -17,6 +17,7 @@ public static class OperationBannerFormatter
                 string.IsNullOrEmpty(source) ? "detached HEAD" : source,
                 string.IsNullOrEmpty(info?.Target) ? string.Empty : "onto",
                 info?.Target ?? string.Empty),
+            RepoState.ApplyingPatches => new OperationTitle("Applying", "patches", "to", currentBranch ?? "HEAD"),
             RepoState.CherryPicking => new OperationTitle("Cherry-picking", source, string.Empty, string.Empty),
             RepoState.Reverting => new OperationTitle("Reverting", source, string.Empty, string.Empty),
             RepoState.Bisecting => new OperationTitle("Bisecting", string.Empty, string.Empty, string.Empty),
@@ -41,7 +42,7 @@ public static class OperationBannerFormatter
             : remaining == total || total < remaining
                 ? $"{remaining} {Plural(remaining)} left"
                 : $"{remaining} of {total} {Plural(total)} left";
-        return state == RepoState.Rebasing && info is { Step: > 0, TotalSteps: > 0 }
+        return state is RepoState.Rebasing or RepoState.ApplyingPatches && info is { Step: > 0, TotalSteps: > 0 }
             ? $"step {info.Step} of {info.TotalSteps} \u00B7 {conflicts}"
             : conflicts;
     }
@@ -61,6 +62,7 @@ public static class OperationBannerFormatter
             RepoState.Rebasing => new ConflictSideLabels(
                 string.IsNullOrEmpty(info?.Target) ? string.Empty : $"{info.Target} (upstream)",
                 string.IsNullOrEmpty(info?.Source) ? string.Empty : $"{info.Source} commit"),
+            RepoState.ApplyingPatches => new ConflictSideLabels(current, "patch"),
             RepoState.Merging or RepoState.CherryPicking or RepoState.Reverting => new ConflictSideLabels(current, info?.Source ?? string.Empty),
             _ => new ConflictSideLabels(current, string.Empty),
         };

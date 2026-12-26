@@ -100,6 +100,15 @@ public sealed class OperationBannerFormatterTests
     }
 
     [Fact]
+    public void Am_ShowsTheBranchAndThePatchNumber()
+    {
+        var info = new OperationInfo(null, null, 1, 2);
+
+        Assert.Equal("Applying patches to main", OperationBannerFormatter.Title(RepoState.ApplyingPatches, info, "main").Text);
+        Assert.StartsWith("step 1 of 2", OperationBannerFormatter.CountText(RepoState.ApplyingPatches, info, 0, 0));
+    }
+
+    [Fact]
     public void SideLabels_Rebase_OursIsTheUpstream()
     {
         var labels = OperationBannerFormatter.SideLabels(RepoState.Rebasing, new OperationInfo("feature/sync", "main", 1, 1), "feature/sync");

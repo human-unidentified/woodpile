@@ -19,6 +19,7 @@ public sealed class OperationIdentityReader(GitRunner runner)
             RepoState.Rebasing when Directory.Exists(Path.Combine(gitDir, "rebase-merge")) =>
                 ["rebase-merge/head-name", "rebase-merge/orig-head", "rebase-merge/onto", "rebase-merge/msgnum"],
             RepoState.Rebasing => ["rebase-apply/head-name", "rebase-apply/orig-head", "rebase-apply/onto", "rebase-apply/next"],
+            RepoState.ApplyingPatches => ["rebase-apply/next", "rebase-apply/last", "rebase-apply/abort-safety"],
             RepoState.Merging => ["MERGE_HEAD"],
             RepoState.CherryPicking => ["CHERRY_PICK_HEAD"],
             RepoState.Reverting => ["REVERT_HEAD"],

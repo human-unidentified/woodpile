@@ -38,6 +38,13 @@ public sealed partial class OperationInfoReader
                 return new OperationInfo(ShortSha(await ReadFileAsync(Path.Combine(gitDir, "CHERRY_PICK_HEAD"), cancellationToken).ConfigureAwait(false)), null, 0, 0);
             case RepoState.Reverting:
                 return new OperationInfo(ShortSha(await ReadFileAsync(Path.Combine(gitDir, "REVERT_HEAD"), cancellationToken).ConfigureAwait(false)), null, 0, 0);
+            case RepoState.ApplyingPatches:
+                var applyState = Path.Combine(gitDir, "rebase-apply");
+                return new OperationInfo(
+                    null,
+                    null,
+                    ParseNumber(await ReadFileAsync(Path.Combine(applyState, "next"), cancellationToken).ConfigureAwait(false)),
+                    ParseNumber(await ReadFileAsync(Path.Combine(applyState, "last"), cancellationToken).ConfigureAwait(false)));
             case RepoState.Rebasing:
                 return await ReadRebaseAsync(repoPath, gitDir, cancellationToken).ConfigureAwait(false);
             default:
