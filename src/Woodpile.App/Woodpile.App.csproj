@@ -6,7 +6,7 @@
     <AssemblyName>Woodpile</AssemblyName>
     <RootNamespace>Woodpile.App</RootNamespace>
     <!-- Local/workflow_dispatch builds. Release builds get -p:Version from the git tag (see release.yml). -->
-    <Version>0.4.0-dev</Version>
+    <Version>0.5.0-dev</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\woodpile.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
