@@ -143,11 +143,14 @@ public sealed class ProcessRunner
     /// Yields the standard output split at <paramref name="separator"/>. After the output ends and the
     /// process exits, calls <paramref name="onExited"/> with the exit code and standard error.
     /// An exception from <paramref name="onExited"/> reaches the caller of the enumeration.
+    /// A started process that does not get that far, after a cancel or an early end of the enumeration,
+    /// calls <paramref name="onStopped"/> with its run time.
     /// </summary>
     public async IAsyncEnumerable<string> StreamAsync(
         ProcessRequest request,
         char separator,
         Action<ProcessResult>? onExited = null,
+        Action<TimeSpan>? onStopped = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var watch = Stopwatch.StartNew();
@@ -158,57 +161,69 @@ public sealed class ProcessRunner
             throw new InvalidOperationException($"Failed to start '{request.FileName}'.");
         }
 
-        TryApplyPriority(process, request.PriorityClass);
-        await using var killOnCancel = new KillOnCancel(process, cancellationToken).ConfigureAwait(false);
-        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-        var stdinTask = WriteStandardInputAsync(process, request.StandardInput, cancellationToken);
-
+        var exited = false;
         try
         {
-            var reader = process.StandardOutput;
-            var buffer = new char[8192];
-            var current = new StringBuilder();
-            int read;
+            TryApplyPriority(process, request.PriorityClass);
+            await using var killOnCancel = new KillOnCancel(process, cancellationToken).ConfigureAwait(false);
+            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+            var stdinTask = WriteStandardInputAsync(process, request.StandardInput, cancellationToken);
 
-            while ((read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
+            try
             {
-                for (var i = 0; i < read; i++)
+                var reader = process.StandardOutput;
+                var buffer = new char[8192];
+                var current = new StringBuilder();
+                int read;
+
+                while ((read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
                 {
-                    var value = buffer[i];
-                    if (value == separator)
+                    for (var i = 0; i < read; i++)
                     {
-                        yield return current.ToString();
-                        current.Clear();
+                        var value = buffer[i];
+                        if (value == separator)
+                        {
+                            yield return current.ToString();
+                            current.Clear();
+                        }
+                        else
+                        {
+                            current.Append(value);
+                        }
                     }
-                    else
-                    {
-                        current.Append(value);
-                    }
+                }
+
+                if (current.Length > 0)
+                {
+                    yield return current.ToString();
+                }
+            }
+            finally
+            {
+                process.TryKill();
+                try
+                {
+                    await stdinTask.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
                 }
             }
 
-            if (current.Length > 0)
-            {
-                yield return current.ToString();
-            }
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            var stderr = await stderrTask.ConfigureAwait(false);
+            watch.Stop();
+
+            exited = true;
+            onExited?.Invoke(new ProcessResult(string.Empty, stderr, process.ExitCode, watch.Elapsed));
         }
         finally
         {
-            process.TryKill();
-            try
+            if (!exited)
             {
-                await stdinTask.ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
+                onStopped?.Invoke(watch.Elapsed);
             }
         }
-
-        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-        var stderr = await stderrTask.ConfigureAwait(false);
-        watch.Stop();
-
-        onExited?.Invoke(new ProcessResult(string.Empty, stderr, process.ExitCode, watch.Elapsed));
     }
 
     private static ProcessStartInfo CreateStartInfo(ProcessRequest request)

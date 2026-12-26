@@ -12,6 +12,7 @@
 ### Fixed
 - Opening a tab now shows the sidebar branches with the first history rows. Before, the branches arrived about a second later and pushed the sections below them down.
 - A failed save of worktree labels no longer disappears from the status bar at once when its tab is not active. The error waits in its tab and shows when the tab is opened again.
+- The command log now also lists a git command that reads a stream, for example the history, when it is stopped before its end. It shows as cancelled.
 - A double click on the close button of a tab no longer asks twice and shows the same discard error twice. The second close does nothing while the first one runs.
 - The Discard question for a changed tracked binary file no longer says that the diff shows the new content. The diff shows only the size, and after F5 the question has no stale note about the change.
 - The Discard question now notes a change of a new binary, oversized or line-ending-only file after a refresh. Before, a refresh could accept the new state without a note, also when the pane never showed the content.

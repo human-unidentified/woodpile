@@ -53,31 +53,16 @@ public sealed class GitRunner
         }
         catch (OperationCanceledException)
         {
-            watch.Stop();
-            _log?.Log(new CommandLogEntry(_executablePath, fullArguments, repoPath, watch.Elapsed, null, "Cancelled"));
+            LogCancelled(repoPath, fullArguments, watch.Elapsed);
             throw;
         }
-
-        _log?.Log(new CommandLogEntry(
-            _executablePath,
-            fullArguments,
-            repoPath,
-            result.Duration,
-            result.ExitCode,
-            result.ExitCode == 0 ? null : result.StandardError)
-        {
-            IsNormalExit = result.ExitCode == options.NormalExitCode,
-        });
 
         if (result.ExitCode != 0)
         {
             onOutput?.Invoke(CommandLogText.ProgressExitLine(result.ExitCode));
         }
 
-        if (result.ExitCode != 0 && options.ThrowOnError)
-        {
-            throw new GitException(_executablePath, fullArguments, repoPath, result.ExitCode, result.StandardError);
-        }
+        Complete(repoPath, fullArguments, result, options, options.ThrowOnError);
 
         return new GitResult(result.StandardOutput, result.StandardError, result.ExitCode);
     }
@@ -102,23 +87,11 @@ public sealed class GitRunner
         }
         catch (OperationCanceledException)
         {
-            watch.Stop();
-            _log?.Log(new CommandLogEntry(_executablePath, fullArguments, repoPath, watch.Elapsed, null, "Cancelled"));
+            LogCancelled(repoPath, fullArguments, watch.Elapsed);
             throw;
         }
 
-        _log?.Log(new CommandLogEntry(
-            _executablePath,
-            fullArguments,
-            repoPath,
-            result.Duration,
-            result.ExitCode,
-            result.ExitCode == 0 ? null : result.StandardError));
-
-        if (result.ExitCode != 0 && options.ThrowOnError)
-        {
-            throw new GitException(_executablePath, fullArguments, repoPath, result.ExitCode, result.StandardError);
-        }
+        Complete(repoPath, fullArguments, result, options, options.ThrowOnError);
 
         return new GitResult(string.Empty, result.StandardError, result.ExitCode);
     }
@@ -142,23 +115,11 @@ public sealed class GitRunner
         }
         catch (OperationCanceledException)
         {
-            watch.Stop();
-            _log?.Log(new CommandLogEntry(_executablePath, fullArguments, repoPath, watch.Elapsed, null, "Cancelled"));
+            LogCancelled(repoPath, fullArguments, watch.Elapsed);
             throw;
         }
 
-        _log?.Log(new CommandLogEntry(
-            _executablePath,
-            fullArguments,
-            repoPath,
-            result.Duration,
-            result.ExitCode,
-            result.ExitCode == 0 ? null : result.StandardError));
-
-        if (result.ExitCode != 0)
-        {
-            throw new GitException(_executablePath, fullArguments, repoPath, result.ExitCode, result.StandardError);
-        }
+        Complete(repoPath, fullArguments, result, options, throwOnError: true);
     }
 
     public async IAsyncEnumerable<string> StreamAsync(
@@ -173,27 +134,43 @@ public sealed class GitRunner
         var fullArguments = BuildArguments(arguments);
         var request = CreateRequest(repoPath, fullArguments, options);
 
-        void OnExited(ProcessResult result)
-        {
-            _log?.Log(new CommandLogEntry(
-                _executablePath,
-                fullArguments,
-                repoPath,
-                result.Duration,
-                result.ExitCode,
-                result.ExitCode == 0 ? null : result.StandardError));
-
-            if (result.ExitCode != 0 && options.ThrowOnError)
-            {
-                throw new GitException(_executablePath, fullArguments, repoPath, result.ExitCode, result.StandardError);
-            }
-        }
-
-        await foreach (var item in _processRunner.StreamAsync(request, separator, OnExited, cancellationToken).ConfigureAwait(false))
+        await foreach (var item in _processRunner.StreamAsync(
+            request,
+            separator,
+            result => Complete(repoPath, fullArguments, result, options, options.ThrowOnError),
+            elapsed => LogCancelled(repoPath, fullArguments, elapsed),
+            cancellationToken).ConfigureAwait(false))
         {
             yield return item;
         }
     }
+
+    private void Complete(
+        string repoPath,
+        IReadOnlyList<string> arguments,
+        ProcessResult result,
+        GitOptions options,
+        bool throwOnError)
+    {
+        _log?.Log(new CommandLogEntry(
+            _executablePath,
+            arguments,
+            repoPath,
+            result.Duration,
+            result.ExitCode,
+            result.ExitCode == 0 ? null : result.StandardError)
+        {
+            IsNormalExit = result.ExitCode == options.NormalExitCode,
+        });
+
+        if (result.ExitCode != 0 && throwOnError)
+        {
+            throw new GitException(_executablePath, arguments, repoPath, result.ExitCode, result.StandardError);
+        }
+    }
+
+    private void LogCancelled(string repoPath, IReadOnlyList<string> arguments, TimeSpan elapsed) =>
+        _log?.Log(new CommandLogEntry(_executablePath, arguments, repoPath, elapsed, null, "Cancelled"));
 
     internal static readonly string[] DefaultConfig = ["core.quotepath=false", "color.ui=false"];
 
