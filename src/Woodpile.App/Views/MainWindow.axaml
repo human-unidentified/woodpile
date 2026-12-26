@@ -2238,7 +2238,7 @@
                             </Grid.ColumnDefinitions>
                             <Grid Margin="{StaticResource WpPanePadding}" RowDefinitions="Auto,Auto,*">
                                 <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-                                    <TextBlock Text="{Binding ActiveTab.FileHistoryHeader}"
+                                    <TextBlock Text="{Binding ActiveTab.FileHistory.Header}"
                                                Classes="title"
                                                VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis" />
@@ -2255,14 +2255,14 @@
                                     </StackPanel>
                                 </Grid>
                                 <TextBlock Grid.Row="1"
-                                           Text="{Binding ActiveTab.FileHistorySummary}"
+                                           Text="{Binding ActiveTab.FileHistory.Summary}"
                                            Classes="meta muted"
                                            Margin="0,0,0,8" />
                                 <ListBox Grid.Row="2"
                                          Classes="fileHistory"
                                          Padding="{DynamicResource WpScrollBarGutter}"
-                                         ItemsSource="{Binding ActiveTab.FileHistoryEntries}"
-                                         SelectedItem="{Binding ActiveTab.SelectedFileHistoryEntry, Mode=TwoWay}"
+                                         ItemsSource="{Binding ActiveTab.FileHistory.Entries}"
+                                         SelectedItem="{Binding ActiveTab.FileHistory.SelectedEntry, Mode=TwoWay}"
                                          SelectionMode="Multiple"
                                          SelectionChanged="OnFileHistorySelectionChanged"
                                          Background="Transparent">
@@ -2285,10 +2285,10 @@
                                           ResizeDirection="Columns"
                                           Background="Transparent" />
                             <views:DiffPane Grid.Column="2"
-                                            Title="{Binding ActiveTab.FileHistoryDiffHeader}"
+                                            Title="{Binding ActiveTab.FileHistory.DiffHeader}"
                                             Display="{Binding Diff}"
-                                            Lines="{Binding ActiveTab.FileHistoryDiffLines}"
-                                            HiddenNotice="{Binding ActiveTab.FileHistoryDiffHiddenNotice}"
+                                            Lines="{Binding ActiveTab.FileHistory.DiffLines}"
+                                            HiddenNotice="{Binding ActiveTab.FileHistory.DiffHiddenNotice}"
                                             IsCovered="{Binding IsBlameOverlayVisible}" />
                         </Grid>
                     </Grid>

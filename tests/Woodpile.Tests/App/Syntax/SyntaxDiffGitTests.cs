@@ -89,11 +89,11 @@ public sealed class SyntaxDiffGitTests : IDisposable
         _repo.WriteFile("a.cs", "// history\n");
         _repo.Commit("Change");
         using var tab = await TestTab.OpenAsync(_repo, _ui, _service);
-        await tab.OpenFileHistoryAsync("a.cs");
+        await tab.FileHistory.OpenAsync("a.cs");
 
-        await tab.ShowFileHistorySelectionAsync([tab.FileHistoryEntries[0]]);
+        await tab.FileHistory.ShowSelectionAsync([tab.FileHistory.Entries[0]]);
 
-        await AssertCommentAsync(tab.FileHistoryDiffLines, file: 0, "history");
+        await AssertCommentAsync(tab.FileHistory.DiffLines, file: 0, "history");
     }
 
     private void Commit(string content, params string[] paths)

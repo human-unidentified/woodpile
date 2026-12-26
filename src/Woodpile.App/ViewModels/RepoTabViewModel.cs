@@ -28,9 +28,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private CancellationTokenSource? _eligibilityCancellation;
     private CancellationTokenSource? _amendCancellation;
     private CancellationTokenSource? _fileDiffCancellation;
-    private CancellationTokenSource? _fileHistoryCancellation;
-    private CancellationTokenSource? _fileHistoryDiffCancellation;
-    private string _fileHistoryPath = string.Empty;
     private string? _selectedSha;
     private HistoryItemsSource? _historySource;
     private SearchResultsSource? _activeSearchSource;
@@ -130,6 +127,14 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         SetDisplayName(string.Empty);
         Blame = new BlameViewModel(session, ui, syntax, ShowCommitFromBlame);
         Blame.CloseRequested += (_, _) => CloseBlame();
+        FileHistory = new FileHistoryViewModel(session, ui, syntax, fileLog, () => IsBlameView);
+        FileHistory.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(FileHistoryViewModel.IsOpen))
+            {
+                OnPropertyChanged(nameof(IsFileHistoryView));
+            }
+        };
 
         _watcher = new RepoWatcher(session.RepoPath, session.GitDir, session.CommonDir, session.Runner);
         _watcher.Changed += OnRepositoryChanged;
@@ -278,10 +283,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         CancelAndDispose(ref _detailsCancellation);
         _staleDetails?.Stop();
         _staleChangesDiff?.Stop();
-        _staleFileHistoryDiff?.Stop();
         CancelAndDispose(ref _fileDiffCancellation);
-        CancelAndDispose(ref _fileHistoryCancellation);
-        CancelAndDispose(ref _fileHistoryDiffCancellation);
+        FileHistory.Dispose();
         Blame.Dispose();
         CancelAndDispose(ref _changesDiffCancellation);
         CancelAndDispose(ref _searchCancellation);
@@ -302,27 +305,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         _worktreeMonitors.Clear();
     }
 
-    private static void CancelAndDispose(ref CancellationTokenSource? cancellation)
-    {
-        var current = cancellation;
-        cancellation = null;
-        if (current is null)
-        {
-            return;
-        }
-
-        try
-        {
-            current.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-        }
-        finally
-        {
-            current.Dispose();
-        }
-    }
+    private static void CancelAndDispose(ref CancellationTokenSource? cancellation) =>
+        CancellationSources.CancelAndDispose(ref cancellation);
 
     public int WorktreeActiveThresholdMinutes { get; set; } = Settings.WorktreeSettings.DefaultActiveThresholdMinutes;
 

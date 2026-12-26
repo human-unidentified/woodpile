@@ -62,7 +62,7 @@ public sealed partial class MainWindow
         BlameTarget? target = null;
         if (tab.IsFileHistoryView)
         {
-            if (tab.SelectedFileHistoryEntry is { } entry)
+            if (tab.FileHistory.SelectedEntry is { } entry)
             {
                 target = new BlameTarget(entry.Path, entry.Sha);
             }

@@ -112,6 +112,26 @@ public sealed class SyntaxService(
             ? new SyntaxDiffLines(lines, new DiffSyntax(this, repository, lines, files))
             : lines;
 
+    // The lines come with their colors when these are ready before the deadline. A diff that nobody sees
+    // does not wait: it asks for no colors until a view shows it.
+    public async Task<IReadOnlyList<DiffLine>> ColorAsync(
+        SyntaxRepository repository,
+        bool onScreen,
+        Task deadline,
+        IReadOnlyList<DiffLine> lines,
+        IReadOnlyList<SyntaxFileSource?> files,
+        CancellationToken token)
+    {
+        var colored = Attach(repository, lines, files);
+        if (onScreen)
+        {
+            await WaitForColorsAsync(colored, deadline, token);
+        }
+
+        token.ThrowIfCancellationRequested();
+        return colored;
+    }
+
     /// <summary>
     /// Loads the colors of a diff before a view has it, so that the view can show it with its colors. It
     /// ends when the colors of the first screen are loaded, or when <paramref name="deadline"/> ends. The

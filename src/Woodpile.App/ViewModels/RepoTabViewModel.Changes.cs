@@ -115,7 +115,7 @@ public partial class RepoTabViewModel
     public void ShowWorkspace(bool changes)
     {
         CloseBlame();
-        CloseFileHistory();
+        FileHistory.Close();
         IsChangesView = changes;
     }
 

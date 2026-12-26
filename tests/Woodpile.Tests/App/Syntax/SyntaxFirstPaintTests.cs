@@ -77,15 +77,15 @@ public sealed class SyntaxFirstPaintTests : IDisposable
     {
         await OpenHistoryAsync();
         _loader.Close();
-        await _tab!.OpenFileHistoryAsync("a.cs");
+        await _tab!.FileHistory.OpenAsync("a.cs");
 
-        var show = _tab.ShowFileHistorySelectionAsync([_tab.FileHistoryEntries[0]]);
+        var show = _tab.FileHistory.ShowSelectionAsync([_tab.FileHistory.Entries[0]]);
         await _loader.StartedAsync();
-        Assert.Null(_tab.FileHistoryDiffLines);
+        Assert.Null(_tab.FileHistory.DiffLines);
         _loader.Release();
         await show;
 
-        var diff = Assert.IsType<SyntaxDiffLines>(_tab.FileHistoryDiffLines);
+        var diff = Assert.IsType<SyntaxDiffLines>(_tab.FileHistory.DiffLines);
         Assert.NotNull(diff.Syntax.ColorsOf(0));
     });
 
@@ -249,16 +249,16 @@ public sealed class SyntaxFirstPaintTests : IDisposable
     public Task FileHistoryDiff_KeepsTheOldOneUntilTheColorsOrTheDeadline(bool colorsInTime) => UiThread.Run(async () =>
     {
         await OpenHistoryAsync();
-        await _tab!.OpenFileHistoryAsync("a.cs");
-        await _tab.ShowFileHistorySelectionAsync([_tab.FileHistoryEntries[1]]);
+        await _tab!.FileHistory.OpenAsync("a.cs");
+        await _tab.FileHistory.ShowSelectionAsync([_tab.FileHistory.Entries[1]]);
         EndThePause();
-        var old = _tab.FileHistoryDiffLines;
+        var old = _tab.FileHistory.DiffLines;
         Assert.NotNull(old);
         _loader.Close();
 
-        var show = _tab.ShowFileHistorySelectionAsync([_tab.FileHistoryEntries[0]]);
+        var show = _tab.FileHistory.ShowSelectionAsync([_tab.FileHistory.Entries[0]]);
         await _loader.StartedAsync();
-        Assert.Same(old, _tab.FileHistoryDiffLines);
+        Assert.Same(old, _tab.FileHistory.DiffLines);
         Assert.True(_tab.IsShownDiffOutdated);
         if (colorsInTime)
         {
@@ -271,7 +271,7 @@ public sealed class SyntaxFirstPaintTests : IDisposable
 
         await show;
 
-        var diff = Assert.IsType<SyntaxDiffLines>(_tab.FileHistoryDiffLines);
+        var diff = Assert.IsType<SyntaxDiffLines>(_tab.FileHistory.DiffLines);
         Assert.NotSame(old, diff);
         Assert.Equal(colorsInTime, diff.Syntax.ColorsOf(0) is not null);
         Assert.False(_tab.IsShownDiffOutdated);
@@ -383,17 +383,17 @@ public sealed class SyntaxFirstPaintTests : IDisposable
     {
         await OpenHistoryAsync();
         _loader.Close();
-        await _tab!.OpenFileHistoryAsync("a.cs");
+        await _tab!.FileHistory.OpenAsync("a.cs");
 
-        _ = _tab.ShowFileHistorySelectionAsync([_tab.FileHistoryEntries[0]]);
+        _ = _tab.FileHistory.ShowSelectionAsync([_tab.FileHistory.Entries[0]]);
         await _loader.StartedAsync();
-        Assert.Null(_tab.FileHistoryDiffLines);
+        Assert.Null(_tab.FileHistory.DiffLines);
         var limit = Deadline;
         var starts = limit.StartCount;
 
-        await _tab.ShowFileHistorySelectionAsync([_tab.FileHistoryEntries[1]]);
+        await _tab.FileHistory.ShowSelectionAsync([_tab.FileHistory.Entries[1]]);
 
-        Assert.NotNull(_tab.FileHistoryDiffLines);
+        Assert.NotNull(_tab.FileHistory.DiffLines);
         Assert.Equal(starts, limit.StartCount);
     });
 
