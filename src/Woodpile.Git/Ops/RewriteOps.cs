@@ -537,12 +537,48 @@ public sealed class RewriteOps
             return RestoreScan.Refused(blocked);
         }
 
+        if (await ReadSubmoduleInTheWayAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false) is { } submodule)
+        {
+            return RestoreScan.Refused(
+                $"{submodule} is a submodule and the backup has a file there. Move the folder out of the repository, then try again.");
+        }
+
         var scan = await ScanLostByResetAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
         return !stashLocalChanges
             && scan.Files.Sum(path => path.Length + 22) > MaxPathStashLength
             && await HasLocalChangesAsync(repoPath, cancellationToken).ConfigureAwait(false)
             ? RestoreScan.Refused(TooManyFilesMessage)
             : scan;
+    }
+
+    // A stash cannot hold a submodule folder, so it cannot make room for the file of the backup.
+    private async Task<string?> ReadSubmoduleInTheWayAsync(
+        string repoPath,
+        string backupRef,
+        CancellationToken cancellationToken)
+    {
+        const string submoduleMode = "160000";
+        var changes = await new IgnoredCollisionReader(_runner)
+            .ReadRawDiffAsync(
+                repoPath,
+                ["diff-index", "--cached", "--no-renames", "--ignore-submodules=none", "-z", backupRef, "--"],
+                cancellationToken)
+            .ConfigureAwait(false);
+        var removed = changes
+            .Where(entry => entry.Status == 'D' && entry.OldMode != submoduleMode)
+            .Select(entry => entry.Path)
+            .ToList();
+        return changes
+            .Where(entry => entry.NewMode == submoduleMode && entry.OldMode != submoduleMode)
+            // Status "A" has no file of the backup at this path, but it can have one above it.
+            .Where(entry => entry.Status != 'A'
+                || removed.Any(file => entry.Path.StartsWith(file + "/", StringComparison.Ordinal)))
+            .Select(entry => entry.Path)
+            .FirstOrDefault(path =>
+            {
+                var folder = Path.Combine(repoPath, path);
+                return Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any();
+            });
     }
 
     private async Task<RestoreScan> ScanLostByResetAsync(string repoPath, string backupRef, CancellationToken cancellationToken)
@@ -618,6 +654,10 @@ public sealed class RewriteOps
 
         // A full stash takes the untracked files itself. Only the ignored files must go into the index first.
         var files = stashLocalChanges ? scan.Files.Except(scan.Untracked, StringComparer.Ordinal).ToList() : scan.Files;
+        // "git stash" fails while the index has a "git add -N" entry, so these files must be added first.
+        var intentToAdd = stashLocalChanges || files.Count > 0
+            ? await ReadIntentToAddAsync(repoPath, cancellationToken).ConfigureAwait(false)
+            : [];
         var dirty = files.Count > 0
             && await HasLocalChangesAsync(repoPath, cancellationToken).ConfigureAwait(false);
         var staged = dirty && !stashLocalChanges
@@ -639,11 +679,12 @@ public sealed class RewriteOps
             var addFirst = files.Count > 0 && (stashLocalChanges || !dirty);
             // git decides what there is to stash. Only a new refs/stash value proves that a stash was made.
             var before = await ReadStashShaAsync(repoPath).ConfigureAwait(false);
+            IReadOnlyList<string> added = addFirst ? files.Union(intentToAdd, StringComparer.Ordinal).ToList() : intentToAdd;
             try
             {
-                if (addFirst)
+                if (added.Count > 0)
                 {
-                    await RunOnPathsAsync(repoPath, ["add", "--force"], files, onOutput).ConfigureAwait(false);
+                    await RunOnPathsAsync(repoPath, ["add", "--force"], added, onOutput).ConfigureAwait(false);
                 }
 
                 if (stashLocalChanges || addFirst)
@@ -657,13 +698,18 @@ public sealed class RewriteOps
                     await StashPathsAsync(repoPath, message, files, onOutput).ConfigureAwait(false);
                 }
             }
-            catch (GitException) when (addFirst)
+            catch (GitException) when (added.Count > 0)
             {
                 // The files were not in the index before. "reset" would also drop a staged removal of them.
                 if (await ReadStashShaAsync(repoPath).ConfigureAwait(false) == before)
                 {
-                    await RunOnPathsAsync(repoPath, ["rm", "--cached", "--quiet", "--force", "--ignore-unmatch"], files, onOutput)
+                    await RunOnPathsAsync(repoPath, ["rm", "--cached", "--quiet", "--force", "--ignore-unmatch"], added, onOutput)
                         .ConfigureAwait(false);
+                    if (intentToAdd.Count > 0)
+                    {
+                        await RunOnPathsAsync(repoPath, ["add", "--force", "--intent-to-add"], intentToAdd, onOutput)
+                            .ConfigureAwait(false);
+                    }
                 }
 
                 throw;
@@ -694,6 +740,16 @@ public sealed class RewriteOps
             cancellationToken: CancellationToken.None,
             onOutput: onOutput).ConfigureAwait(false);
         return stashMessage;
+    }
+
+    private async Task<IReadOnlyList<string>> ReadIntentToAddAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["diff-files", "--no-renames", "--ignore-submodules=all", "--diff-filter=A", "--name-only", "-z"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries);
     }
 
     private async Task<bool> HasStagedChangesAsync(string repoPath, CancellationToken cancellationToken)
