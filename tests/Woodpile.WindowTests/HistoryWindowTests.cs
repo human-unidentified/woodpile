@@ -304,6 +304,11 @@ public sealed class HistoryWindowTests(HeadlessApp app, ITestOutputHelper output
             var list = driver.Find<ListBox>("HistoryList");
             var splitter = driver.Find<GridSplitter>("HistoryDetailsSplitter");
             await driver.WaitForAsync(() => history.Rows.Count >= 3, () => history.Place);
+            // A late resize moves the splitter away from the pointer. The late first selection scrolls the list to the top.
+            await driver.WaitForAsync(
+                () => window.ClientSize == new Size(1400, 1000) && driver.Tab.SelectedCommit is not null,
+                () => $"{window.ClientSize}, {history.Place}");
+            window.UpdateLayout();
             var rowHeight = history.Rows[0].Bounds.Height;
             Assert.NotNull(list.Scroll);
             list.Scroll.Offset = new Vector(0, rowHeight * 1.5);
@@ -320,6 +325,7 @@ public sealed class HistoryWindowTests(HeadlessApp app, ITestOutputHelper output
                 window.MouseMove(point + new Point(0, -25 * step), RawInputModifiers.LeftMouseButton);
             }
 
+            Assert.True(list.Bounds.Height < rowHeight * 2, $"The drag left the list {list.Bounds.Height} high.");
             Assert.True(history.Rows[0].TranslatePoint(default, list)!.Value.Y < -1, history.Place);
             window.MouseUp(point + new Point(0, -500), MouseButton.Left);
             window.UpdateLayout();
