@@ -3,6 +3,7 @@ using Woodpile.WindowTests.Fixtures;
 
 namespace Woodpile.WindowTests;
 
+[Trait("Category", "Integration")]
 [Collection(HeadlessAppCollection.Name)]
 public sealed class WindowDriverLogTests
 {
