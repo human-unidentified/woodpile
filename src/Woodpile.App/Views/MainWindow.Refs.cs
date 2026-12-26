@@ -249,7 +249,7 @@ public sealed partial class MainWindow
         {
             AddAction(
                 "Pull into current...",
-                () => ShowPullDialogAsync(viewModel, tab, remoteBranchName),
+                () => viewModel.Pull.RunAsync(tab, remoteBranchName),
                 isEnabled: tab.BranchName != "detached HEAD");
         }
         AddAction(

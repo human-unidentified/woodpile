@@ -419,11 +419,14 @@ public partial class MainWindowViewModel : ViewModelBase
 
         Operations = new OperationRunner(this, dialogs, LogCritical);
         Push = new PushFlow(this, Operations, dialogs);
+        Pull = new PullFlow(this, Operations, dialogs);
     }
 
     public OperationRunner Operations { get; }
 
     public PushFlow Push { get; }
+
+    public PullFlow Pull { get; }
 
     public ObservableCollection<RepoTabViewModel> Tabs { get; } = [];
 

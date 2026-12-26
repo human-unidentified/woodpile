@@ -341,7 +341,8 @@ public sealed partial class MainWindow
             Func<Task> action,
             bool isEnabled = true,
             IBrush? foreground = null,
-            KeyGesture? gesture = null)
+            KeyGesture? gesture = null,
+            string? title = null)
         {
             var item = new MenuItem { Header = header, IsEnabled = isEnabled };
             if (foreground is not null)
@@ -354,7 +355,7 @@ public sealed partial class MainWindow
                 item.InputGesture = gesture;
             }
 
-            item.Click += async (_, _) => await RunUiAsync(action, header);
+            item.Click += async (_, _) => await RunUiAsync(action, title ?? header);
             flyout.Items.Add(item);
         }
 
@@ -426,12 +427,11 @@ public sealed partial class MainWindow
             isEnabled: !branch.IsCurrent);
         flyout.Items.Add(new Separator());
 
-        AddCommand(
+        AddAction(
             hasUpstream ? $"Pull {upstream}" : "Pull",
-            (output, token) => tab.PullAsync(PullStrategyWithoutDialog(viewModel, tab), output, token),
+            () => viewModel.Pull.RunUpstreamAsync(tab),
             isEnabled: branch.IsCurrent && hasUpstream && !upstreamDeleted,
-            title: "Pull",
-            kind: PullStrategyWithoutDialog(viewModel, tab) == PullStrategy.Rebase ? ProgressKind.Rewrite : ProgressKind.Local);
+            title: "Pull");
         SetDisabledHint(flyout, branch.IsCurrent && upstreamDeleted ? DisabledActionRules.DeletedUpstreamReason(upstream) : null);
         AddCommand(
             hasUpstream ? $"Fast-forward to {upstream}" : "Fast-forward",

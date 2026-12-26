@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Ops;
 
 namespace Woodpile.App.Views;
@@ -14,22 +15,11 @@ public sealed class PullDialog : DialogBase
     private const string MergeMode = "Merge";
     private const string RebaseMode = "Rebase";
 
-    public PullDialog(
-        IReadOnlyList<RemoteItem> remotes,
-        IReadOnlyList<string> remoteBranches,
-        string localBranch,
-        string upstream,
-        string selectedRemote,
-        string? selectedRemoteBranch,
-        bool commitMerged,
-        bool includeMessages,
-        bool noFastForward,
-        PullStrategy initialStrategy,
-        Func<string, Task<IReadOnlyList<string>>> readKnownBranches,
-        Func<string, Task<IReadOnlyList<string>>> loadRemoteBranches,
-        int? behind = null)
+    public PullDialog(PullDialogRequest request)
         : base("Pull", DialogSizing.Fixed(600))
     {
+        var (remotes, remoteBranches, localBranch, upstream, selectedRemote, selectedRemoteBranch, commitMerged, includeMessages,
+            noFastForward, initialStrategy, readKnownBranches, loadRemoteBranches, behind) = request;
         SetContext(
             "Into",
             localBranch,

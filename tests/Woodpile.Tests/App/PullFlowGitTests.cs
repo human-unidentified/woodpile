@@ -1,0 +1,199 @@
+using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Ops;
+using Woodpile.Platform.Storage;
+using Woodpile.Tests.App.Fakes;
+using Woodpile.Tests.Fixtures;
+using Woodpile.Tests.Git.Ops;
+
+namespace Woodpile.Tests.App;
+
+[Trait("Category", "Integration")]
+public sealed class PullFlowGitTests : IAsyncLifetime
+{
+    private readonly TempRepo _repo = new();
+    private readonly TempRepo _other = new();
+    private readonly string _folder = Directory.CreateTempSubdirectory("woodpile-pull-").FullName;
+    private readonly string _remotePath;
+    private readonly SettingsStore _store;
+    private readonly InlineUiDispatcher _ui = new();
+    private readonly FakeDialogs _dialogs = new();
+    private MainWindowViewModel _main = null!;
+    private RepoTabViewModel _tab = null!;
+
+    public PullFlowGitTests()
+    {
+        _remotePath = RemoteTestHelpers.CreateBareRemote();
+        _store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+    }
+
+    public Task InitializeAsync()
+    {
+        RemoteTestHelpers.SeedRemote(_repo, _other, _remotePath);
+        return Task.CompletedTask;
+    }
+
+    public Task DisposeAsync()
+    {
+        _tab?.Dispose();
+        _repo.Dispose();
+        _other.Dispose();
+        RemoteTestHelpers.DeleteDirectory(_remotePath);
+        TestDirectory.Delete(_folder);
+        return Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task CancelledDialog_PullsNothingAndSavesNothing()
+    {
+        PushRemoteCommit();
+        _repo.Run("fetch", "--quiet");
+        await OpenAsync();
+        var settings = ReadSettings();
+        var head = Head(_repo);
+        _dialogs.Answer(null);
+
+        await _main.Pull.RunAsync(_tab);
+
+        var request = Assert.IsType<PullDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal(
+            ("main", "origin/main", "origin", (string?)null, PullStrategy.FastForwardOnly, (int?)1),
+            (request.LocalBranch, request.Upstream, request.SelectedRemote, request.SelectedRemoteBranch, request.InitialStrategy, request.Behind));
+        Assert.Equal(["main"], request.RemoteBranches);
+        Assert.Equal(["main"], await request.LoadRemoteBranches("origin"));
+        Assert.Equal(head, Head(_repo));
+        Assert.Equal(settings, ReadSettings());
+        Assert.Equal(string.Empty, _tab.Progress.Title);
+    }
+
+    [Theory]
+    [InlineData(false, ProgressKind.Local)]
+    [InlineData(true, ProgressKind.Rewrite)]
+    public async Task ConfirmedDialog_PullsAndSavesTheChoice(bool rebase, ProgressKind kind)
+    {
+        PushRemoteCommit();
+        await OpenAsync();
+        _dialogs.Answer(new PullDialogResult(
+            "origin", "main", CommitMerged: false, IncludeMessages: true, NoFastForward: false, Rebase: rebase, FastForwardOnly: false));
+
+        await _main.Pull.RunAsync(_tab);
+
+        Assert.True(File.Exists(Path.Combine(_repo.RepoPath, "remote.txt")));
+        Assert.Equal(kind, _tab.Progress.Kind);
+        var pull = _store.Load().Pull;
+        Assert.Equal(("origin", false, true, false, rebase), (pull.Remote, pull.CommitMerged, pull.IncludeMessages, pull.NoFastForward, pull.Rebase));
+    }
+
+    [Fact]
+    public async Task RemoteBranchFromTheMenu_IsSelectedEvenWithNoTrackingRef()
+    {
+        await OpenAsync();
+        _dialogs.Answer(null);
+
+        await _main.Pull.RunAsync(_tab, "origin/new");
+
+        var request = Assert.IsType<PullDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal(("origin", "new", (int?)null), (request.SelectedRemote, request.SelectedRemoteBranch, request.Behind));
+        Assert.Equal(["main", "new"], request.RemoteBranches);
+        Assert.Equal(["main", "new"], await request.ReadKnownBranches("origin"));
+    }
+
+    [Theory]
+    [InlineData("gone/main", "The selected branch has no configured remote.")]
+    [InlineData(null, "No remote repository configured.")]
+    public async Task UnusableRemote_ShowsTheError(string? remoteBranch, string message)
+    {
+        if (remoteBranch is null)
+        {
+            _repo.Run("remote", "remove", "origin");
+        }
+
+        await OpenAsync();
+        _dialogs.Answer(FakeDialogs.Close);
+
+        await _main.Pull.RunAsync(_tab, remoteBranch);
+
+        Assert.Equal([new ShownError("Pull", message)], _dialogs.Shown);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TabThatIsNotActiveAfterTheRead_OpensNoDialog(bool hasRemote)
+    {
+        if (!hasRemote)
+        {
+            _repo.Run("remote", "remove", "origin");
+        }
+
+        await OpenAsync();
+        _main.ActiveTab = null;
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => _main.Pull.RunAsync(_tab));
+
+        Assert.Empty(_dialogs.Shown);
+    }
+
+    [Fact]
+    public async Task Upstream_IgnoresTheLastRebaseChoice()
+    {
+        PushRemoteCommit();
+        CommitLocal();
+        await OpenAsync();
+        _main.PullRebase = true;
+        var head = Head(_repo);
+
+        await _main.Pull.RunUpstreamAsync(_tab);
+
+        Assert.Equal(head, Head(_repo));
+        Assert.Equal("Pull failed", _tab.Progress.Title);
+        Assert.Equal(ProgressKind.Local, _tab.Progress.Kind);
+        Assert.Empty(_dialogs.Shown);
+    }
+
+    [Theory]
+    [InlineData("merge", ProgressKind.Local, 2)]
+    [InlineData("rebase", ProgressKind.Rewrite, 1)]
+    public async Task Upstream_UsesTheSettingOfTheRepository(string behavior, ProgressKind kind, int parents)
+    {
+        PushRemoteCommit();
+        CommitLocal();
+        _store.Save(new Settings
+        {
+            Repositories = new() { [_repo.RepoPath] = new Settings.RepositorySettings { PullBehavior = behavior } },
+        });
+        await OpenAsync();
+
+        await _main.Pull.RunUpstreamAsync(_tab);
+
+        Assert.True(File.Exists(Path.Combine(_repo.RepoPath, "remote.txt")));
+        Assert.Equal(kind, _tab.Progress.Kind);
+        Assert.Equal(parents, _repo.Run("rev-list", "--parents", "-n", "1", "HEAD").StandardOutput.Trim().Split(' ').Length - 1);
+    }
+
+    private async Task OpenAsync()
+    {
+        _main = TestMainViewModel.Create(_store, _ui, _dialogs);
+        _main.PersistPreferences();
+        _tab = await TestTab.OpenAsync(_repo, _ui);
+        _main.Tabs.Add(_tab);
+        _main.ActiveTab = _tab;
+    }
+
+    private void PushRemoteCommit()
+    {
+        _other.WriteFile("remote.txt", "remote");
+        _other.Commit("Remote commit");
+        _other.Run("push", "--quiet", "origin", "main");
+    }
+
+    private void CommitLocal()
+    {
+        _repo.WriteFile("local.txt", "local");
+        _repo.Commit("Local commit");
+    }
+
+    private static string Head(TempRepo repo) => repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+
+    private string ReadSettings() => File.ReadAllText(_store.SettingsPath);
+}
