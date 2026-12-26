@@ -109,6 +109,21 @@ public sealed class WorktreeFlowGitTests : IDisposable
     }
 
     [Fact]
+    public async Task FileWrittenWhileTheDeleteQuestionIsOpen_KeepsTheWorktreeAlsoWithForce()
+    {
+        AddWorktree();
+        await OpenAsync();
+        var file = Path.Combine(WorktreePath, "late.txt");
+        _dialogs.Answer(new DeleteWorktreeDialogResult(Force: true, DeleteBranch: true), () => File.WriteAllText(file, "late"));
+
+        await _main.Worktree.DeleteAsync(_tab, Item());
+
+        Assert.True(File.Exists(file));
+        Assert.StartsWith("Nothing was deleted. Files in this worktree changed", _tab.Progress.Error);
+        Assert.NotEmpty(_repo.Run("branch", "--list", "feature").StandardOutput.Trim());
+    }
+
+    [Fact]
     public async Task CancelledLabels_WriteNothing()
     {
         AddWorktree();
