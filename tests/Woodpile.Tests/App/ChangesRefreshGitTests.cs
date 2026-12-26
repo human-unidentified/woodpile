@@ -454,8 +454,6 @@ public sealed class ChangesRefreshGitTests : IDisposable
     {
         repo ??= _repo;
         _tab = await TestTab.OpenAsync(repo, _ui, runner: new GitRunner(repo.Runner.ExecutablePath, _git));
-        // Only the test refreshes. The watcher of the tab would add a run at any time.
-        _tab.SetRefreshMode(RefreshMode.Paused);
         await _tab.RefreshStatusAsync();
         // As the list does: a status refresh keeps the selection of the rows.
         var rows = (isStaged ? _tab.StagedRows : _tab.UnstagedRows)!.OfType<ChangeFileRow>()

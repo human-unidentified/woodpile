@@ -493,9 +493,6 @@ public sealed class SyntaxFirstPaintTests : IDisposable
     private async Task<RepoTabViewModel> OpenTabAsync()
     {
         var tab = await TestTab.OpenAsync(_repo, _ui, _service = new SyntaxService(_ui, _loader, _ => { }));
-
-        // The file watcher would refresh on its own thread, at any time, and select the commit again.
-        tab.SetRefreshMode(RefreshMode.Paused);
         return tab;
     }
 

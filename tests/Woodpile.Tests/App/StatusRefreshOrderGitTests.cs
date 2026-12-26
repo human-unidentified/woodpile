@@ -61,7 +61,6 @@ public sealed class StatusRefreshOrderGitTests : IDisposable
     private async Task<RepoTabViewModel> OpenAsync()
     {
         var tab = await TestTab.OpenAsync(_repo, _ui, runner: new GitRunner(_repo.Runner.ExecutablePath, _git));
-        tab.SetRefreshMode(RefreshMode.Paused);
         await tab.RefreshStatusAsync();
         await _ui.WaitForObservedAsync();
         _git.IsHolding = true;

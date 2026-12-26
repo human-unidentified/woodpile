@@ -15,11 +15,12 @@ internal static class TestTab
         InlineUiDispatcher ui,
         SyntaxService? syntax = null,
         GitRunner? runner = null,
-        IPlatformShell? shell = null)
+        IPlatformShell? shell = null,
+        bool liveWatcher = false)
     {
         var session = await RepoSession.OpenAsync(runner ?? repo.Runner, repo.RepoPath);
         // The tests here build no path index, so the cache folder is never written.
-        return new RepoTabViewModel(
+        var tab = new RepoTabViewModel(
             session,
             shell ?? new PlatformShell(),
             ui,
@@ -29,5 +30,12 @@ internal static class TestTab
             new AutoFetchCoordinator(),
             new SemaphoreSlim(1, 1),
             syntax ?? new SyntaxService(ui, SyntaxLoader.Create(_ => { }), _ => { }));
+        // The inline dispatcher would run a refresh of the watcher beside the test.
+        if (!liveWatcher)
+        {
+            tab.SetRefreshMode(RefreshMode.Paused);
+        }
+
+        return tab;
     }
 }

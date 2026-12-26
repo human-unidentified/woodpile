@@ -45,8 +45,6 @@ public sealed class HiddenRefreshGitTests : IDisposable
     {
         var git = (await new GitLocator().LocateAsync()).ExecutablePath;
         var tab = await TestTab.OpenAsync(_repo, _ui, runner: new GitRunner(git, _log));
-        // Only the test refreshes. The watcher of the tab would add a run at any time.
-        tab.SetRefreshMode(RefreshMode.Paused);
         tab.DiffWhitespace = DiffWhitespace.IgnoreAll;
         await tab.RefreshStatusAsync();
         tab.SelectChangeRows(false, [.. tab.UnstagedRows!.Cast<ITreeRow>()], added: null);
