@@ -11,13 +11,13 @@ public sealed class RemotePullBackupTests
 {
     public enum PullKind
     {
-        PullAsync,
-        PullWithOptionsAsync,
+        Upstream,
+        Named,
     }
 
     [Theory]
-    [InlineData(PullKind.PullAsync)]
-    [InlineData(PullKind.PullWithOptionsAsync)]
+    [InlineData(PullKind.Upstream)]
+    [InlineData(PullKind.Named)]
     public async Task PullRebase_RewritesLocalCommit_KeepsBackupOfOldHead(PullKind kind)
     {
         using var repo = new TempRepo();
@@ -47,8 +47,8 @@ public sealed class RemotePullBackupTests
     }
 
     [Theory]
-    [InlineData(PullKind.PullAsync)]
-    [InlineData(PullKind.PullWithOptionsAsync)]
+    [InlineData(PullKind.Upstream)]
+    [InlineData(PullKind.Named)]
     public async Task PullRebase_NothingNew_LeavesNoBackup(PullKind kind)
     {
         using var repo = new TempRepo();
@@ -69,8 +69,8 @@ public sealed class RemotePullBackupTests
     }
 
     [Theory]
-    [InlineData(PullKind.PullAsync)]
-    [InlineData(PullKind.PullWithOptionsAsync)]
+    [InlineData(PullKind.Upstream)]
+    [InlineData(PullKind.Named)]
     public async Task PullRebase_FastForwardOnly_LeavesNoBackup(PullKind kind)
     {
         using var repo = new TempRepo();
@@ -96,8 +96,8 @@ public sealed class RemotePullBackupTests
     }
 
     [Theory]
-    [InlineData(PullKind.PullAsync)]
-    [InlineData(PullKind.PullWithOptionsAsync)]
+    [InlineData(PullKind.Upstream)]
+    [InlineData(PullKind.Named)]
     public async Task PullRebase_ConflictStopsRebase_KeepsBackup(PullKind kind)
     {
         using var repo = new TempRepo();
@@ -138,7 +138,7 @@ public sealed class RemotePullBackupTests
             other.Commit("Remote commit");
             other.Run("push", "--quiet", "origin", "main");
 
-            await new RemoteOps(repo.Runner).PullAsync(repo.RepoPath, PullStrategy.Merge);
+            await new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions());
 
             Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
         }
@@ -151,9 +151,9 @@ public sealed class RemotePullBackupTests
     private static async Task PullAsync(TempRepo repo, PullKind kind)
     {
         var remote = new RemoteOps(repo.Runner);
-        if (kind == PullKind.PullAsync)
+        if (kind == PullKind.Upstream)
         {
-            await remote.PullAsync(repo.RepoPath, PullStrategy.Rebase);
+            await remote.PullWithOptionsAsync(repo.RepoPath, new PullOptions(Rebase: true));
         }
         else
         {

@@ -223,9 +223,14 @@ public sealed class RemoteOps
         CancellationToken cancellationToken = default)
     {
         // git pull drops --end-of-options before it runs git fetch, so a name with a leading dash is refused here.
-        if (options.Remote.StartsWith('-') || options.RemoteBranch.StartsWith('-'))
+        if (options.Remote?.StartsWith('-') == true || options.RemoteBranch?.StartsWith('-') == true)
         {
             throw new ArgumentException("Remote and branch names must not start with '-'.", nameof(options));
+        }
+
+        if ((options.Remote is null) != (options.RemoteBranch is null))
+        {
+            throw new ArgumentException("Give both the remote and the branch, or neither.", nameof(options));
         }
 
         var mergeOptions = new List<string>();
@@ -257,7 +262,7 @@ public sealed class RemoteOps
             encoding,
             options.Rebase ? "--rebase" : options.FastForwardOnly ? "--ff-only" : "--no-rebase",
             [.. mergeOptions],
-            (options.Remote, options.RemoteBranch),
+            options is { Remote: { } remote, RemoteBranch: { } branch } ? (remote, branch) : null,
             onOutput,
             cancellationToken).ConfigureAwait(false);
     }
@@ -432,26 +437,6 @@ public sealed class RemoteOps
             options,
             cancellationToken: cancellationToken,
             onOutput: onOutput).ConfigureAwait(false);
-    }
-
-    public async Task PullAsync(
-        string repoPath,
-        PullStrategy strategy,
-        Action<string>? onOutput = null,
-        CancellationToken cancellationToken = default)
-    {
-        var encoding = strategy == PullStrategy.Merge
-            ? await new MergeCommitEncoding(_runner)
-                .ForPullAsync(repoPath, remote: null, remoteBranch: null, cancellationToken)
-                .ConfigureAwait(false)
-            : [];
-        var flag = strategy switch
-        {
-            PullStrategy.Merge => "--no-rebase",
-            PullStrategy.Rebase => "--rebase",
-            _ => "--ff-only",
-        };
-        await RunPullAsync(repoPath, encoding, flag, [], source: null, onOutput, cancellationToken).ConfigureAwait(false);
     }
 
     public static string? ToWebUrl(string? remoteUrl)

@@ -65,7 +65,7 @@ public sealed class MergeCommitEncodingTests
         {
             repo.Run("config", "branch.main.remote", ".");
             repo.Run("config", "branch.main.merge", "refs/heads/feature");
-            await new RemoteOps(runner).PullAsync(repo.RepoPath, PullStrategy.Merge);
+            await new RemoteOps(runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions());
         }
         else
         {
@@ -187,7 +187,7 @@ public sealed class MergeCommitEncodingTests
         }
         else
         {
-            await operations.PullAsync(repo.RepoPath, PullStrategy.Merge);
+            await operations.PullWithOptionsAsync(repo.RepoPath, new PullOptions());
         }
 
         AssertUtf8(repo, $"Merge branch '{Branch}'\n");
@@ -208,7 +208,7 @@ public sealed class MergeCommitEncodingTests
             repo.Run("config", "i18n.commitEncoding", "windows-1251");
             var log = new MemoryCommandLog();
 
-            await new RemoteOps(new GitRunner(repo.Runner.ExecutablePath, log)).PullAsync(repo.RepoPath, PullStrategy.Merge);
+            await new RemoteOps(new GitRunner(repo.Runner.ExecutablePath, log)).PullWithOptionsAsync(repo.RepoPath, new PullOptions());
 
             Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains(Override));
         }

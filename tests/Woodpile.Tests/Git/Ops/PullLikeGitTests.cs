@@ -123,10 +123,10 @@ public sealed class PullLikeGitTests : IDisposable
     }
 
     [Theory]
-    [InlineData(PullStrategy.FastForwardOnly)]
-    [InlineData(PullStrategy.Merge)]
-    [InlineData(PullStrategy.Rebase)]
-    public async Task Pull_UpstreamDeletedOnTheRemote_FailsLikeGitPull(PullStrategy strategy)
+    [InlineData("--ff-only")]
+    [InlineData("--no-rebase")]
+    [InlineData("--rebase")]
+    public async Task Pull_UpstreamDeletedOnTheRemote_FailsLikeGitPull(string strategy)
     {
         _other.Run("push", "--quiet", "origin", "main:side");
         _repo.Run("fetch", "--quiet");
@@ -134,7 +134,7 @@ public sealed class PullLikeGitTests : IDisposable
         _repo.Run("config", "fetch.prune", "true");
         _other.Run("push", "--quiet", "origin", "--delete", "side");
 
-        var error = await Assert.ThrowsAsync<GitException>(() => new RemoteOps(_repo.Runner).PullAsync(_repo.RepoPath, strategy));
+        var error = await Assert.ThrowsAsync<GitException>(() => PullAsync(strategy, upstream: true));
 
         Assert.Contains("but no such ref was fetched", error.StandardError, StringComparison.Ordinal);
         Assert.DoesNotContain("origin/side", _repo.Run("for-each-ref", "--format=%(refname:short)", "refs/remotes").StandardOutput, StringComparison.Ordinal);
@@ -184,16 +184,13 @@ public sealed class PullLikeGitTests : IDisposable
     {
         var remotes = new RemoteOps(runner ?? _repo.Runner);
         path ??= _repo.RepoPath;
-        return upstream
-            ? remotes.PullAsync(path, strategy switch
-            {
-                "--ff-only" => PullStrategy.FastForwardOnly,
-                "--rebase" => PullStrategy.Rebase,
-                _ => PullStrategy.Merge,
-            })
-            : remotes.PullWithOptionsAsync(
-                path,
-                new PullOptions("origin", "main", Rebase: strategy == "--rebase", FastForwardOnly: strategy == "--ff-only"));
+        var rebase = strategy == "--rebase";
+        var fastForwardOnly = strategy == "--ff-only";
+        return remotes.PullWithOptionsAsync(
+            path,
+            upstream
+                ? new PullOptions(Rebase: rebase, FastForwardOnly: fastForwardOnly)
+                : new PullOptions("origin", "main", Rebase: rebase, FastForwardOnly: fastForwardOnly));
     }
 
     private static string Describe(TempRepo repo) =>

@@ -80,7 +80,7 @@ public sealed class MergeRefusedTests
     }
 
     [Fact]
-    public async Task PullAsync_Merge_LocalEditOfSameFile_Throws()
+    public async Task PullFromUpstream_Merge_LocalEditOfSameFile_Throws()
     {
         using var repo = new TempRepo();
         using var other = new TempRepo();
@@ -94,7 +94,7 @@ public sealed class MergeRefusedTests
             repo.WriteFile("file.txt", "local edit");
 
             await Assert.ThrowsAsync<GitException>(() =>
-                new RemoteOps(repo.Runner).PullAsync(repo.RepoPath, PullStrategy.Merge));
+                new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions()));
         }
         finally
         {
@@ -103,7 +103,7 @@ public sealed class MergeRefusedTests
     }
 
     [Fact]
-    public async Task PullAsync_Merge_Conflict_DoesNotThrow()
+    public async Task PullFromUpstream_Merge_Conflict_DoesNotThrow()
     {
         using var repo = new TempRepo();
         using var other = new TempRepo();
@@ -117,7 +117,7 @@ public sealed class MergeRefusedTests
             repo.WriteFile("file.txt", "local");
             repo.Commit("Local change");
 
-            await new RemoteOps(repo.Runner).PullAsync(repo.RepoPath, PullStrategy.Merge);
+            await new RemoteOps(repo.Runner).PullWithOptionsAsync(repo.RepoPath, new PullOptions());
 
             Assert.Equal(RepoState.Merging, await new StatusParser(repo.Runner).ReadStateAsync(repo.RepoPath));
         }

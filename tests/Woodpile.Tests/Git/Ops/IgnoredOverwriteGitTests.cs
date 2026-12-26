@@ -647,9 +647,9 @@ public sealed class IgnoredOverwriteGitTests : IDisposable
             "ff only" => remotes.PullWithOptionsAsync(repo.RepoPath, new PullOptions("origin", "main", FastForwardOnly: true)),
             "merge" => remotes.PullWithOptionsAsync(repo.RepoPath, new PullOptions("origin", "main")),
             "rebase" => remotes.PullWithOptionsAsync(repo.RepoPath, new PullOptions("origin", "main", Rebase: true)),
-            "upstream ff only" => remotes.PullAsync(repo.RepoPath, PullStrategy.FastForwardOnly),
-            "upstream merge" => remotes.PullAsync(repo.RepoPath, PullStrategy.Merge),
-            _ => remotes.PullAsync(repo.RepoPath, PullStrategy.Rebase),
+            "upstream ff only" => remotes.PullWithOptionsAsync(repo.RepoPath, new PullOptions(FastForwardOnly: true)),
+            "upstream merge" => remotes.PullWithOptionsAsync(repo.RepoPath, new PullOptions()),
+            _ => remotes.PullWithOptionsAsync(repo.RepoPath, new PullOptions(Rebase: true)),
         };
     }
 
