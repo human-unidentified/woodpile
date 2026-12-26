@@ -59,7 +59,8 @@ internal static class SubmoduleTestHelpers
     {
         child.WriteFile("child.txt", "two");
         child.Run("add", "-A");
-        child.Run("commit", "--quiet", "--allow-empty", "-m", "Child second");
+        // Two commits in the same second with the same parent and content are the same commit without the unique line.
+        child.Run("commit", "--quiet", "--allow-empty", "-m", "Child second", "-m", Guid.NewGuid().ToString());
         var newSha = child.Run("rev-parse", "HEAD").StandardOutput.Trim();
         parent.Run("-C", SubmodulePath, "fetch", "--quiet", "origin");
         parent.Run("-C", SubmodulePath, "checkout", "--quiet", newSha);
