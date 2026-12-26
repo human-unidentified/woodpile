@@ -45,7 +45,7 @@ public sealed class PruneWorktreesWindowTests(HeadlessApp app)
             var dialog = await driver.WaitForDialogAsync<ConfirmDialog>();
             Assert.Contains(
                 dialog.GetVisualDescendants().OfType<TextBlock>(),
-                block => block.Text?.StartsWith(head[..7] + " ", StringComparison.Ordinal) == true);
+                block => block.Text?.EndsWith($"({head[..7]})", StringComparison.Ordinal) == true);
 
             WindowDriver.Press(dialog, PhysicalKey.Enter);
 

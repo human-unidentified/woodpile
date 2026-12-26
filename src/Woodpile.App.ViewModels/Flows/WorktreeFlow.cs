@@ -185,38 +185,28 @@ public sealed class WorktreeFlow(
     {
         var worktreeOps = new WorktreeOps(tab.Session.Runner);
         var losses = new WorktreeLossReader(tab.Session.Runner);
-        var heads = await worktreeOps.ReadLostPruneHeadsAsync(tab.RepoPath);
-        var submodules = await losses.ReadLostPruneSubmodulesAsync(tab.RepoPath);
-        if (heads.Count + submodules.Count > 0)
-        {
-            main.BeginDialog(tab);
-            if (!await dialogs.ConfirmAsync(CreatePruneRequest(heads, submodules)))
-            {
-                return;
-            }
-        }
-
         IReadOnlyList<RewriteBackup> backups = [];
-        await operations.RunAsync(tab, "Prune worktrees", (output, token) => tab.ExecuteAndRefreshAsync(
-            async queuedToken =>
-            {
-                if ((await losses.ReadLostPruneSubmodulesAsync(tab.RepoPath, queuedToken)).Except(submodules).Any())
-                {
-                    throw new InvalidOperationException(
-                        "Nothing was pruned. The missing worktrees changed, and their submodules have more to lose now. Prune again to see them.");
-                }
-
-                backups = await worktreeOps.PruneAsync(tab.RepoPath, output, queuedToken);
-            },
-            token));
+        await operations.RunAfterCheckAsync(
+            tab,
+            "Prune worktrees",
+            async token => CreatePruneQuestion(
+                await worktreeOps.ReadLostPruneHeadsAsync(tab.RepoPath, token),
+                await losses.ReadLostPruneSubmodulesAsync(tab.RepoPath, token)),
+            "Nothing was pruned. The missing worktrees changed, and there is more to lose now. Prune again to see it.",
+            async (output, token) => backups = await worktreeOps.PruneAsync(tab.RepoPath, output, token));
         if (backups.Count > 0)
         {
             main.StatusMessage = $"Missing worktrees pruned. Their commits are in Actions > Backups as {string.Join(", ", backups.Select(backup => backup.Branch))}.";
         }
     }
 
-    private static ConfirmRequest CreatePruneRequest(IReadOnlyList<WorktreeInfo> heads, IReadOnlyList<WorktreeSubmodule> submodules)
+    private static ConfirmRequest? CreatePruneQuestion(IReadOnlyList<WorktreeInfo> heads, IReadOnlyList<WorktreeSubmodule> submodules)
     {
+        if (heads.Count + submodules.Count == 0)
+        {
+            return null;
+        }
+
         var details = new List<string>();
         if (heads.Count > 0)
         {
@@ -240,7 +230,7 @@ public sealed class WorktreeFlow(
             "Prune",
             Dangerous: true,
             // The dialog cuts a long list, so the items that are lost for good come first.
-            [.. submodules.Select(FormatLostSubmodule), .. heads.Select(head => $"{head.HeadSha[..7]} {head.Path}")]);
+            [.. submodules.Select(FormatLostSubmodule), .. heads.Select(head => $"{head.Path} ({head.HeadSha[..7]})")]);
     }
 
     private static string FormatLostSubmodule(WorktreeSubmodule submodule)

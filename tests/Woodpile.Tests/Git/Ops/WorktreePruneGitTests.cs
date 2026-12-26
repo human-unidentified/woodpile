@@ -1,5 +1,7 @@
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
+using Woodpile.Platform.Logging;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Ops;
@@ -82,9 +84,72 @@ public sealed class WorktreePruneGitTests : IDisposable
         Assert.Empty(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath));
     }
 
+    [Fact]
+    public async Task HeadThatIsMissing_DoesNotStopThePrune()
+    {
+        var head = CommitInWorktree();
+        var broken = Path.Combine(_repo.RepoPath, ".git", "broken");
+        _repo.Run("worktree", "add", "--quiet", "--detach", broken);
+        File.WriteAllText(Path.Combine(_repo.RepoPath, ".git", "worktrees", "broken", "HEAD"), new string('1', 40) + "\n");
+        TestDirectory.Delete(_path);
+        TestDirectory.Delete(broken);
+
+        Assert.Equal(head, Assert.Single(await _worktrees.PruneAsync(_repo.RepoPath)).Sha);
+
+        Assert.Single(await _worktrees.ListAsync(_repo.RepoPath));
+    }
+
+    [Fact]
+    public async Task FailureAfterTheFirstBackup_KeepsNoBackup()
+    {
+        CommitInWorktree();
+        var second = Path.Combine(_repo.RepoPath, ".git", "second");
+        _repo.Run("worktree", "add", "--quiet", "--detach", second);
+        _repo.Run("-C", second, "commit", "--quiet", "--allow-empty", "-m", "Also only here");
+        TestDirectory.Delete(_path);
+        TestDirectory.Delete(second);
+        var hook = Path.Combine(_repo.RepoPath, ".git", "hooks", "reference-transaction");
+        Directory.CreateDirectory(Path.GetDirectoryName(hook)!);
+        File.WriteAllText(hook, "#!/bin/sh\n! grep -q detached-second\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        await Assert.ThrowsAsync<GitException>(() => _worktrees.PruneAsync(_repo.RepoPath));
+
+        Assert.Empty(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath));
+        Assert.Equal(2, (await _worktrees.ReadLostPruneHeadsAsync(_repo.RepoPath)).Count);
+    }
+
+    [Fact]
+    public async Task CancelAfterTheBackup_FinishesThePrune()
+    {
+        CommitInWorktree();
+        TestDirectory.Delete(_path);
+        using var cancellation = new CancellationTokenSource();
+        var worktrees = new WorktreeOps(new GitRunner(_repo.Runner.ExecutablePath, new CancelOnUpdateRef(cancellation)));
+
+        Assert.Single(await worktrees.PruneAsync(_repo.RepoPath, cancellationToken: cancellation.Token));
+
+        Assert.True(cancellation.IsCancellationRequested);
+        Assert.Single(await _worktrees.ListAsync(_repo.RepoPath));
+    }
+
     private string CommitInWorktree()
     {
         _repo.Run("-C", _path, "commit", "--quiet", "--allow-empty", "-m", "Only here");
         return _repo.Run("-C", _path, "rev-parse", "HEAD").StandardOutput.Trim();
+    }
+
+    private sealed class CancelOnUpdateRef(CancellationTokenSource cancellation) : ICommandLog
+    {
+        public void Log(CommandLogEntry entry)
+        {
+            if (entry.Arguments.Contains("update-ref"))
+            {
+                cancellation.Cancel();
+            }
+        }
     }
 }

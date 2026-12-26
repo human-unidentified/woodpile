@@ -140,7 +140,7 @@ public sealed class WorktreeFlowGitTests : IDisposable
 
         var request = Assert.IsType<ConfirmRequest>(Assert.Single(_dialogs.Shown));
         Assert.True(request.Dangerous);
-        Assert.Equal([$"{head[..7]} {WorktreePath}"], request.Items);
+        Assert.Equal([$"{WorktreePath} ({head[..7]})"], request.Items);
         Assert.Equal(
             "1 missing worktree is on a detached HEAD, and no branch or tag has its last commits. Woodpile keeps them in Actions > Backups.",
             request.Detail);

@@ -319,19 +319,38 @@ public sealed class WorktreeOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
+        var rewriteOps = new RewriteOps(_runner);
         var backups = new List<RewriteBackup>();
-        foreach (var worktree in await ReadLostPruneHeadsAsync(repoPath, cancellationToken).ConfigureAwait(false))
+        var heads = await ReadLostPruneHeadsAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        try
         {
-            backups.Add(await new RewriteOps(_runner)
-                .CreateRefBackupAsync(repoPath, BackupKind.Branch, worktree.HeadSha, DetachedBackupName(worktree.Path), cancellationToken)
-                .ConfigureAwait(false));
+            foreach (var worktree in heads)
+            {
+                backups.Add(await rewriteOps
+                    .CreateRefBackupAsync(repoPath, BackupKind.Branch, worktree.HeadSha, DetachedBackupName(worktree.Path), CancellationToken.None)
+                    .ConfigureAwait(false));
+            }
+
+            await _runner.RunAsync(
+                repoPath,
+                ["worktree", "prune"],
+                cancellationToken: backups.Count == 0 ? cancellationToken : CancellationToken.None,
+                onOutput: onOutput).ConfigureAwait(false);
+        }
+        catch (GitException) when (backups.Count > 0)
+        {
+            // A backup that stays would hide the commits from the next question. git can fail halfway, so keep the
+            // backup of a worktree that is already gone.
+            var left = await ListAsync(repoPath, CancellationToken.None).ConfigureAwait(false);
+            foreach (var backup in backups.Where(backup => left.Any(worktree => worktree is { IsPrunable: true, Branch: null } && worktree.HeadSha == backup.Sha)))
+            {
+                await rewriteOps.DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None).ConfigureAwait(false);
+            }
+
+            throw;
         }
 
-        await _runner.RunAsync(
-            repoPath,
-            ["worktree", "prune"],
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
         return backups;
     }
 
