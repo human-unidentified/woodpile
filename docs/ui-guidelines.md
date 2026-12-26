@@ -64,6 +64,7 @@ In markup use `{StaticResource Space8}` for `Spacing`, `ColumnSpacing` and `RowS
 - A sidebar section header is `SidebarSectionHeader` with `Title`, `Count` and `IsExpanded`. Do not copy its markup.
 - Panels: `card`, `paneBar`, `paneBar commitHeader`, `paneHeader`, `banner`, `operation`, `statusBar`, `lineTop`, `lineBottom`, `lineLeft`, `lineRight`.
   `operation` is the yellow banner for a merge, rebase, cherry-pick or revert. Add `ok` when no conflict is left: the banner turns green (`WpOkBgBrush`, `WpOkBrush`). `warnDot` and `okDot` are the round status icons in its header.
+- `card toast` is a notice that can appear at any time, for example the slow `git status` notice. It lies over the bottom right corner of the content and moves nothing.
 - A `TextBlock` with `resolved` is muted and struck through. The operation banner uses it for a file that is resolved.
 - Text boxes: `compact`, `mono`, `message`, `error`.
 - `TextBlock.statusBranch` limits the width of the branch name in the status bar, so the message and the buttons stay visible.

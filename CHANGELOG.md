@@ -11,6 +11,7 @@
 
 ### Fixed
 - When `git status` is slow, the selection and the focus in Changes are no longer lost after `Space`. A status that ends while a newer refresh still runs is now shown, not dropped.
+- The `Git status takes ...` notice now lies over the bottom right corner of the window. It no longer moves the lists down under the pointer.
 - On Windows, `Abort` of a merge, cherry-pick, revert or rebase no longer reports success when the operation is still there, so a later commit cannot record a half-aborted merge by surprise. A refresh of the window no longer blocks git from deleting the files of the operation.
 - A commit message typed while `Amend` is on is no longer lost when the tab or the window closes. It comes back when `Amend` is turned on again for the same commit, and a normal commit does not start with it. After a new commit, or when the box holds newer text, it moves to the recent messages.
 - Restore backup and Undo history edit now list the untracked files that the reset would overwrite, and put them into a stash first, also when `Stash local changes first` is off. Before, the question said only that uncommitted changes would be lost.

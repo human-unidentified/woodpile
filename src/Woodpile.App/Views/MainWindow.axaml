@@ -1413,34 +1413,6 @@
                                     </ListBox>
                                 </StackPanel>
                             </Border>
-
-                            <Border Classes="paneBar"
-                                    Background="{DynamicResource WpPaneBrush}"
-                                    IsVisible="{Binding ActiveTab.IsHealthBannerVisible}">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
-                                    <TextBlock Text="{Binding ActiveTab.HealthBannerText}"
-                                               Classes="caption muted"
-                                               VerticalAlignment="Center"
-                                               TextWrapping="Wrap" />
-                                    <StackPanel Grid.Column="1"
-                                                Orientation="Horizontal"
-                                                Spacing="{StaticResource Space8}"
-                                                VerticalAlignment="Center">
-                                        <Button Classes="outline"
-                                                Content="Optimize"
-                                                Click="OnOptimizeRepositoryClick"
-                                                IsVisible="{Binding ActiveTab.IsHealthSuggestion}" />
-                                        <Button Classes="flat mini"
-                                                Content="Don't suggest again"
-                                                Click="OnDismissHealthSuggestionClick"
-                                                IsVisible="{Binding ActiveTab.IsHealthSuggestion}" />
-                                        <Button Classes="flat mini"
-                                                Content="Close"
-                                                Click="OnCloseHealthBannerClick"
-                                                IsVisible="{Binding !ActiveTab.IsHealthSuggestion}" />
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
                         </StackPanel>
 
                         <Grid x:Name="MainContentGrid" Grid.Row="1" RowDefinitions="*,Auto,220" ClipToBounds="True">
@@ -2300,6 +2272,33 @@
                                          DiffFontSize="{Binding DiffFontSelection.Size}" />
                     </Grid>
                     </Grid>
+
+                        <!-- Over the content, so that it does not move a row under the pointer. -->
+                        <Border Grid.Row="1"
+                                Classes="card toast"
+                                IsVisible="{Binding ActiveTab.IsHealthBannerVisible}">
+                            <StackPanel Spacing="{StaticResource Space8}">
+                                <TextBlock Text="{Binding ActiveTab.HealthBannerText}"
+                                           Classes="caption muted"
+                                           TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal"
+                                            HorizontalAlignment="Right"
+                                            Spacing="{StaticResource Space8}">
+                                    <Button Classes="outline"
+                                            Content="Optimize"
+                                            Click="OnOptimizeRepositoryClick"
+                                            IsVisible="{Binding ActiveTab.IsHealthSuggestion}" />
+                                    <Button Classes="flat mini"
+                                            Content="Don't suggest again"
+                                            Click="OnDismissHealthSuggestionClick"
+                                            IsVisible="{Binding ActiveTab.IsHealthSuggestion}" />
+                                    <Button Classes="flat mini"
+                                            Content="Close"
+                                            Click="OnCloseHealthBannerClick"
+                                            IsVisible="{Binding !ActiveTab.IsHealthSuggestion}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </Grid>
                 </Grid>
 
