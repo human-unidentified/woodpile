@@ -479,15 +479,9 @@ public partial class RepoTabViewModel
             return false;
         }
 
-        var changed = !_refsLoaded || !string.Equals(snapshot.RawOutput, _lastRefsOutput, StringComparison.Ordinal);
+        var changed = ApplyRefSnapshot(snapshot);
         if (changed)
         {
-            _lastRefsOutput = snapshot.RawOutput;
-            _lastRefs = snapshot.Refs;
-            IsUpstreamDeleted = DeletedUpstream.Is(_lastRefs, BranchName, Upstream);
-            _refsLoaded = true;
-            BuildRefLists(snapshot.Refs);
-            ExpandCurrentBranchFolders();
             if (!_bulkInfoRefresh)
             {
                 await RebuildSidebarAsync();
@@ -498,6 +492,39 @@ public partial class RepoTabViewModel
 
         await RefreshStashesAsync(generation, cancellationToken);
         return changed;
+    }
+
+    /// <summary>Stores a refs reading as the known refs. False when it is the reading already shown.</summary>
+    private bool ApplyRefSnapshot(RefSnapshot snapshot)
+    {
+        if (_refsLoaded && string.Equals(snapshot.RawOutput, _lastRefsOutput, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        _lastRefsOutput = snapshot.RawOutput;
+        _lastRefs = snapshot.Refs;
+        IsUpstreamDeleted = DeletedUpstream.Is(_lastRefs, BranchName, Upstream);
+        _refsLoaded = true;
+        BuildRefLists(snapshot.Refs);
+        ExpandCurrentBranchFolders();
+        return true;
+    }
+
+    // First open: the history load read the refs already, so the sidebar shows its branches
+    // with the first history rows instead of waiting for the info refresh behind it.
+    // A later RefreshRefsAsync still applies a newer reading: the raw output then differs.
+    private async Task ShowInitialRefsAsync(RefSnapshot snapshot, IReadOnlyList<WorktreeInfo> worktrees)
+    {
+        if (_disposed || _refsLoaded)
+        {
+            return;
+        }
+
+        UpdateBranchWorktreeMap(worktrees);
+        ApplyRefSnapshot(snapshot);
+        await RebuildSidebarAsync();
+        RefsChanged?.Invoke();
     }
 
     private void BuildRefLists(IReadOnlyList<RefInfo> refs)

@@ -191,10 +191,16 @@ public partial class RepoTabViewModel
                 }
             }
 
-            await _ui.InvokeAsync(() =>
+            await _ui.InvokeAsync(async () =>
             {
                 if (!token.IsCancellationRequested)
                 {
+                    await ShowInitialRefsAsync(refsSnapshot, worktrees);
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
                     selectedSha = revealSha ?? SelectedCommit?.Sha ?? _shaToReselect;
                     _shaToReselect = selectedSha;
                     _historyVersion = (refsSnapshot.RawOutput, head is { IsDetached: true } ? head.Sha ?? string.Empty : string.Empty);
