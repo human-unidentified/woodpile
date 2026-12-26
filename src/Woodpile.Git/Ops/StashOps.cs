@@ -77,6 +77,7 @@ public sealed class StashOps
         CancellationToken cancellationToken = default)
     {
         await VerifyStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
+        await new OverwriteCheck(_runner).ForStashAsync(repoPath, stashRef, cancellationToken).ConfigureAwait(false);
         return await RunApplyCommandAsync(repoPath, ["stash", "apply", stashRef], onOutput, cancellationToken).ConfigureAwait(false);
     }
 
@@ -88,6 +89,7 @@ public sealed class StashOps
         CancellationToken cancellationToken = default)
     {
         await VerifyStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
+        await new OverwriteCheck(_runner).ForStashAsync(repoPath, stashRef, cancellationToken).ConfigureAwait(false);
         return await RunApplyCommandAsync(repoPath, ["stash", "pop", stashRef], onOutput, cancellationToken).ConfigureAwait(false);
     }
 

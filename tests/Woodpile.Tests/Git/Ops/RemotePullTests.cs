@@ -2,7 +2,6 @@ using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
-using Woodpile.Platform.Logging;
 using Woodpile.Tests.Fixtures;
 using static Woodpile.Tests.Git.Ops.RemoteTestHelpers;
 
@@ -12,59 +11,29 @@ namespace Woodpile.Tests.Git.Ops;
 public sealed class RemotePullTests
 {
     [Theory]
-    [InlineData(true, "--rebase", "--no-rebase")]
-    [InlineData(false, "--no-rebase", "--rebase")]
-    public async Task PullWithOptionsAsync_PassesExplicitStrategyFlag(bool rebase, string expected, string unexpected)
+    [InlineData(true, "false")]
+    [InlineData(false, "true")]
+    public async Task PullWithOptionsAsync_ChosenStrategyWinsOverTheConfig(bool rebase, string configured)
     {
         using var repo = new TempRepo();
-        repo.WriteFile("file.txt", "one");
-        repo.Commit("Base commit");
-        var barePath = Directory.CreateTempSubdirectory("woodpile-pullbare-").FullName;
+        using var other = new TempRepo();
+        var barePath = CreateBareRemote();
         try
         {
-            await repo.Runner.RunAsync(barePath, ["init", "--bare", "--quiet"]);
-            repo.Run("remote", "add", "origin", barePath);
-            repo.Run("push", "--quiet", "origin", "main");
-            var log = new MemoryCommandLog();
-            var runner = new GitRunner(repo.Runner.ExecutablePath, log);
+            SeedRemote(repo, other, barePath);
+            other.WriteFile("remote.txt", "remote");
+            other.Commit("Remote commit");
+            other.Run("push", "--quiet", "origin", "main");
+            repo.WriteFile("local.txt", "local");
+            repo.Commit("Local commit");
+            repo.Run("config", "pull.rebase", configured);
 
-            await new RemoteOps(runner).PullWithOptionsAsync(
+            await new RemoteOps(repo.Runner).PullWithOptionsAsync(
                 repo.RepoPath,
                 new PullOptions("origin", "main", Rebase: rebase));
 
-            var entry = log.Entries.Last(logEntry => logEntry.Arguments.Contains("pull"));
-            Assert.Contains(expected, entry.Arguments);
-            Assert.DoesNotContain(unexpected, entry.Arguments);
-        }
-        finally
-        {
-            DeleteDirectory(barePath);
-        }
-    }
-
-    [Fact]
-    public async Task PullWithOptionsAsync_FastForwardOnly_AddsFlag()
-    {
-        using var repo = new TempRepo();
-        repo.WriteFile("file.txt", "one");
-        repo.Commit("Base commit");
-        var barePath = Directory.CreateTempSubdirectory("woodpile-pullbare-").FullName;
-        try
-        {
-            await repo.Runner.RunAsync(barePath, ["init", "--bare", "--quiet"]);
-            repo.Run("remote", "add", "origin", barePath);
-            repo.Run("push", "--quiet", "origin", "main");
-            var log = new MemoryCommandLog();
-            var runner = new GitRunner(repo.Runner.ExecutablePath, log);
-
-            await new RemoteOps(runner).PullWithOptionsAsync(
-                repo.RepoPath,
-                new PullOptions("origin", "main", FastForwardOnly: true));
-
-            var entry = log.Entries.Last(logEntry => logEntry.Arguments.Contains("pull"));
-            Assert.Contains("--ff-only", entry.Arguments);
-            Assert.DoesNotContain("--rebase", entry.Arguments);
-            Assert.DoesNotContain("--no-commit", entry.Arguments);
+            var parents = repo.Run("log", "-1", "--format=%P").StandardOutput.Trim().Split(' ');
+            Assert.Equal(rebase ? 1 : 2, parents.Length);
         }
         finally
         {

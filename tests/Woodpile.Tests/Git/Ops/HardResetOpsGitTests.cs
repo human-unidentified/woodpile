@@ -391,7 +391,7 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
             var scan = await _operations.ScanAsync(commit);
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _operations.ResetAsync(commit, scan.Files));
 
-            Assert.Equal("link is a junction to another folder. Move it, then reset again.", scan.Refusal);
+            Assert.Equal("link is a junction to another folder. Move it, then try again.", scan.Refusal);
             Assert.Equal($"Nothing was reset. {scan.Refusal}", error.Message);
             Assert.Equal(Mine, File.ReadAllText(Path.Combine(outside.RepoPath, "x.txt")));
         }

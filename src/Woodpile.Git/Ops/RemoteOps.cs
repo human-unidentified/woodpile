@@ -228,48 +228,54 @@ public sealed class RemoteOps
             throw new ArgumentException("Remote and branch names must not start with '-'.", nameof(options));
         }
 
-        var arguments = new List<string> { "pull" };
-        if (options.Rebase)
+        var mergeOptions = new List<string>();
+        if (!options.Rebase && !options.FastForwardOnly)
         {
-            arguments.Add("--rebase");
-        }
-        else if (options.FastForwardOnly)
-        {
-            arguments.Add("--ff-only");
-        }
-        else
-        {
-            arguments.Add("--no-rebase");
             if (!options.CommitMerged)
             {
-                arguments.Add("--no-commit");
+                mergeOptions.Add("--no-commit");
             }
 
             if (options.IncludeMessages)
             {
-                arguments.Add("--log");
+                mergeOptions.Add("--log");
             }
 
             if (options.NoFastForward)
             {
-                arguments.Add("--no-ff");
+                mergeOptions.Add("--no-ff");
             }
         }
 
-        arguments.Add("--progress");
-        arguments.Add("--end-of-options");
-        arguments.Add(options.Remote);
-        arguments.Add(options.RemoteBranch);
-
-        if (!options.Rebase && !options.FastForwardOnly && !options.IncludeMessages)
-        {
-            var encoding = await new MergeCommitEncoding(_runner)
+        var encoding = !options.Rebase && !options.FastForwardOnly && !options.IncludeMessages
+            ? await new MergeCommitEncoding(_runner)
                 .ForPullAsync(repoPath, options.Remote, options.RemoteBranch, cancellationToken)
-                .ConfigureAwait(false);
-            arguments.InsertRange(0, encoding);
-        }
+                .ConfigureAwait(false)
+            : [];
+        return await RunPullAsync(
+            repoPath,
+            encoding,
+            options.Rebase ? "--rebase" : options.FastForwardOnly ? "--ff-only" : "--no-rebase",
+            [.. mergeOptions],
+            (options.Remote, options.RemoteBranch),
+            onOutput,
+            cancellationToken).ConfigureAwait(false);
+    }
 
-        var backup = options.Rebase
+    private async Task<GitResult> RunPullAsync(
+        string repoPath,
+        string[] encoding,
+        string strategy,
+        string[] mergeOptions,
+        (string Remote, string Branch)? source,
+        Action<string>? onOutput,
+        CancellationToken cancellationToken)
+    {
+        var rebase = strategy == "--rebase";
+        await new PullCheck(_runner).RunAsync(repoPath, rebase, source, onOutput, cancellationToken).ConfigureAwait(false);
+        string[] sourceArguments = source is { } named ? ["--end-of-options", named.Remote, named.Branch] : [];
+        string[] arguments = [.. encoding, "pull", strategy, .. mergeOptions, "--progress", .. sourceArguments];
+        var backup = rebase
             ? await CreateRebaseBackupAsync(repoPath, cancellationToken).ConfigureAwait(false)
             : null;
         GitResult result;
@@ -434,40 +440,18 @@ public sealed class RemoteOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
-        var arguments = strategy switch
-        {
-            PullStrategy.Merge => new[] { "pull", "--no-rebase", "--progress" },
-            PullStrategy.Rebase => new[] { "pull", "--rebase", "--progress" },
-            _ => new[] { "pull", "--ff-only", "--progress" },
-        };
-        if (strategy == PullStrategy.Merge)
-        {
-            var encoding = await new MergeCommitEncoding(_runner)
+        var encoding = strategy == PullStrategy.Merge
+            ? await new MergeCommitEncoding(_runner)
                 .ForPullAsync(repoPath, remote: null, remoteBranch: null, cancellationToken)
-                .ConfigureAwait(false);
-            arguments = [.. encoding, .. arguments];
-        }
-
-        var backup = strategy == PullStrategy.Rebase
-            ? await CreateRebaseBackupAsync(repoPath, cancellationToken).ConfigureAwait(false)
-            : null;
-        try
+                .ConfigureAwait(false)
+            : [];
+        var flag = strategy switch
         {
-            var result = await _runner.RunAsync(
-                repoPath,
-                arguments,
-                new GitOptions { ThrowOnError = false },
-                cancellationToken: cancellationToken,
-                onOutput: onOutput).ConfigureAwait(false);
-            await MergeExitCheck.ThrowUnlessStartedAsync(_runner, repoPath, arguments, result, MergeExitCheck.MergeOrRebase, allowUnmergedIndex: false, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch
-        {
-            await TryDropUnusedBackupAsync(repoPath, backup).ConfigureAwait(false);
-            throw;
-        }
-
-        await DropUnusedBackupAsync(repoPath, backup).ConfigureAwait(false);
+            PullStrategy.Merge => "--no-rebase",
+            PullStrategy.Rebase => "--rebase",
+            _ => "--ff-only",
+        };
+        await RunPullAsync(repoPath, encoding, flag, [], source: null, onOutput, cancellationToken).ConfigureAwait(false);
     }
 
     public static string? ToWebUrl(string? remoteUrl)
