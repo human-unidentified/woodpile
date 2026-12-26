@@ -1,10 +1,12 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Microsoft.Win32.SafeHandles;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
 using Woodpile.Tests.Fixtures;
@@ -34,15 +36,33 @@ public sealed class WindowDriver(MainWindow window)
             : [];
     }
 
-    // File.ReadLines fails while the app still has the log open for writing.
     public static IEnumerable<string> ReadLogLines(string path)
     {
-        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        using var reader = new StreamReader(OpenLog(path));
         while (reader.ReadLine() is { } line)
         {
             yield return line;
         }
     }
+
+    // The app writes the log while a test reads it. On Unix it then holds an exclusive lock, and each read of .NET
+    // asks for a lock too, also with FileShare.ReadWrite. A file that libc opens has none.
+    private static FileStream OpenLog(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        }
+
+        const int readOnly = 0;
+        var handle = OpenWithNoLock(path, readOnly);
+        return handle.IsInvalid
+            ? throw new IOException($"Cannot open '{path}', error {Marshal.GetLastPInvokeError()}.")
+            : new FileStream(handle, FileAccess.Read);
+    }
+
+    [DllImport("libc", EntryPoint = "open", SetLastError = true)]
+    private static extern SafeFileHandle OpenWithNoLock(string path, int flags);
 
     public T Find<T>(string name) where T : Control =>
         Window.FindControl<T>(name) ?? throw new InvalidOperationException($"The window has no {typeof(T).Name} '{name}'.");

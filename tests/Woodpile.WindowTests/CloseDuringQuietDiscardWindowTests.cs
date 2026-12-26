@@ -30,6 +30,12 @@ public sealed class CloseDuringQuietDiscardWindowTests(HeadlessApp app)
             var closed = false;
             driver.Window.Closed += (_, _) => closed = true;
             var operations = driver.ViewModel.Operations;
+            if (!withQuestion)
+            {
+                // A slow machine needs more than the normal wait for the command, and then the close asks.
+                tab.QuietCommandWait = TimeSpan.FromSeconds(30);
+            }
+
             var restoring = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             void FailTheRestore(string output)
             {
@@ -81,6 +87,11 @@ public sealed class CloseDuringQuietDiscardWindowTests(HeadlessApp app)
                 error.GetVisualDescendants().OfType<TextBlock>(),
                 text => text.Text?.Contains("Git did not restore every file.", StringComparison.Ordinal) == true);
             Assert.False(closed);
+            if (!withQuestion)
+            {
+                Assert.Empty(driver.Window.OwnedWindows.OfType<ConfirmDialog>());
+            }
+
             error.Close();
             await run;
         });
