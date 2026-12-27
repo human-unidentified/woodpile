@@ -107,6 +107,12 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     /// <summary>Raised on the UI thread when the full message of a commit has been read.</summary>
     public event EventHandler<string>? CommitMessageLoaded;
 
+    /// <summary>
+    /// Asks the window that shows the view to open the commit in history.
+    /// When nobody listens, the commit SHA goes to the old callback.
+    /// </summary>
+    public event EventHandler<BlameCommit>? ShowCommitRequested;
+
     public bool IsReady => State == BlameState.Ready;
 
     /// <summary>False in a window that does not show History of a commit yet.</summary>
@@ -219,6 +225,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         OptimizeRequested = null;
         ScrollRequested = null;
         CommitMessageLoaded = null;
+        ShowCommitRequested = null;
     }
 
     /// <summary>
@@ -253,6 +260,22 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         {
             _showCommit(sha);
         }
+    }
+
+    public void ShowCommit(BlameCommit commit)
+    {
+        if (_disposed || !ShowCommitEnabled || commit.IsUncommitted)
+        {
+            return;
+        }
+
+        if (ShowCommitRequested is { } handler)
+        {
+            handler(this, commit);
+            return;
+        }
+
+        _showCommit(commit.Sha);
     }
 
     /// <summary>Selects a line (1-based) and scrolls to it. A number outside the file moves to the nearest line.</summary>

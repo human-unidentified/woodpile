@@ -311,6 +311,8 @@ public sealed class Settings
 
         public double BrowserTreeWidth { get; set; }
 
+        public bool BrowserHistoryFirstParent { get; set; }
+
         public const bool DefaultBranchesAsTree = true;
 
         public bool BranchesAsTree { get; set; } = DefaultBranchesAsTree;

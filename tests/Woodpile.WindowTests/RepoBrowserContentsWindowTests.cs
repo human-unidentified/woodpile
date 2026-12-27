@@ -673,7 +673,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             Assert.True(blameControl.ShowAuthorColumn);
             Assert.Equal(ScrollBarVisibility.Disabled, blameControl.ScrollViewerForTests.HorizontalScrollBarVisibility);
             Assert.Equal(4, blame.Lines?.Count);
-            Assert.False(blame.ShowCommitEnabled);
+            Assert.True(blame.ShowCommitEnabled);
             Assert.Same(blame, model.Blame);
             Assert.False(model.IsContentsMode);
 

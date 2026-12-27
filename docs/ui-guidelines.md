@@ -161,6 +161,7 @@ A top-level window is a window with its own entry on the task bar, such as `Brow
 - The scroll bar does not lie on content. A scroll area that shows a vertical scroll bar has the padding `WpScrollBarGutter` (12 px on the right). Use `ScrollGutter` in code. Do not write the number in markup.
 - The author column of the blame view shows the short SHA, the author and the relative date in the diff font. Repeated lines of one commit stay empty, and a 1 px `WpBorderBrush` line separates groups. Text shows the age. The 4 px strip at the left edge (`WpBlameAge0Brush` to `WpBlameAge4Brush`, newest to oldest) is only an extra hint. A dashed strip and the word `Uncommitted` mark lines that are not committed yet.
 - A text box for a commit message uses the classes `compact message` and the diff font. The class `message` sets the `WpInputBrush` background. Put a `ColumnGuideLine` in the same grid cell to draw the guide line with `WpGuideBrush`.
+- In Browse files > History the commit list is above the diff, with a draggable splitter between them. Each area scrolls on its own and the splitter position is not saved. The `First-parent` check box has its tooltip on the row container. The Optimize hint sits above the list with an `Optimize` button. A folder shows the subfolder and rename notices in the status area, also when the list is empty.
 
 ## Check a change
 

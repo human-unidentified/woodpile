@@ -1,0 +1,159 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Woodpile.App.ViewModels"
+             xmlns:views="using:Woodpile.App.Views"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="500"
+             x:Class="Woodpile.App.Views.RepoHistoryView"
+             x:DataType="vm:RepoBrowserViewModel">
+    <Grid RowDefinitions="Auto,*">
+        <Grid Grid.Row="0"
+              x:Name="StatusArea"
+              Focusable="True"
+              AutomationProperties.Name="History"
+              Margin="{StaticResource WpPanePadding}"
+              RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+              RowSpacing="{StaticResource Space4}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                <TextBlock Text="{Binding History.Header}"
+                           Classes="title"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding History.Header}" />
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="{StaticResource Space8}">
+                    <Button Classes="mini"
+                            Content="Retry"
+                            IsVisible="{Binding History.CanRetry}"
+                            Click="OnRetryClick"
+                            ToolTip.Tip="Read this history again" />
+                    <Button Classes="mini"
+                            Content="Select first commit"
+                            IsVisible="{Binding History.CanSelectFirst}"
+                            Click="OnSelectFirstClick"
+                            ToolTip.Tip="Select the first commit in this history" />
+                    <Button Classes="mini"
+                            Content="Return to history"
+                            IsVisible="{Binding History.CanReturnToHistory}"
+                            Click="OnReturnToHistoryClick"
+                            ToolTip.Tip="Return to the previous selection and scroll position" />
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Grid.Row="1"
+                       Text="{Binding History.Summary}"
+                       Classes="meta muted"
+                       TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding History.Summary}" />
+
+            <StackPanel Grid.Row="2" Spacing="{StaticResource Space2}">
+                <TextBlock Text="{Binding History.SelectionSummary}"
+                           Classes="caption"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding History.SelectionSummary}" />
+                <TextBlock Text="{Binding History.SelectionNotice}"
+                           Classes="caption warn"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <TextBlock Grid.Row="3"
+                       Text="{Binding HistoryFolderNotice}"
+                       Classes="caption muted"
+                       TextWrapping="Wrap"
+                       IsVisible="{Binding HasHistoryFolderNotice}" />
+
+            <Border Grid.Row="4"
+                    HorizontalAlignment="Left"
+                    Background="Transparent"
+                    ToolTip.Tip="Follow only first parents at merges [--first-parent]. The default path history can omit merges and changes that do not affect the resulting path.">
+                <CheckBox Classes="compact"
+                          Content="First-parent"
+                          IsChecked="{Binding HistoryFirstParent, Mode=TwoWay}" />
+            </Border>
+
+            <Grid Grid.Row="5"
+                  ColumnDefinitions="*,Auto"
+                  ColumnSpacing="{StaticResource Space8}"
+                  IsVisible="{Binding ShowHistoryOptimizeHint}">
+                <TextBlock Text="Optimize the repository to speed up history"
+                           Classes="caption muted"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Classes="mini"
+                        Content="Optimize"
+                        IsEnabled="{Binding CanOptimizeHistory}"
+                        Click="OnOptimizeClick"
+                        ToolTip.ShowOnDisabled="True"
+                        ToolTip.Tip="Write the commit-graph with changed-path filters [git commit-graph write --reachable --changed-paths]. History uses them to skip commits. History with --follow may still be slow." />
+            </Grid>
+        </Grid>
+
+        <Grid Grid.Row="1" RowDefinitions="*,Auto,*">
+            <Grid Grid.Row="0">
+                <ListBox x:Name="HistoryList"
+                         Classes="flat"
+                         Padding="{DynamicResource WpScrollBarGutter}"
+                         ItemsSource="{Binding History.Entries}"
+                         SelectionMode="Multiple"
+                         SelectionChanged="OnHistorySelectionChanged"
+                         DoubleTapped="OnHistoryDoubleTapped"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         AutomationProperties.Name="History commits">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FileHistoryEntry">
+                            <StackPanel Spacing="{StaticResource Space2}">
+                                <TextBlock Text="{Binding Label}"
+                                           Classes="item"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Label}" />
+                                <TextBlock Text="{Binding Meta}"
+                                           Classes="meta muted"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Meta}" />
+                                <TextBlock Text="{Binding PathDisplay}"
+                                           Classes="mono meta muted"
+                                           IsVisible="{Binding IsRenamed}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding PathToolTip}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Text="{Binding HistoryEmptyMessage}"
+                           Classes="emptyHint"
+                           IsVisible="{Binding HasHistoryEmptyMessage}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           TextWrapping="Wrap"
+                           MaxWidth="480"
+                           Margin="{StaticResource WpPanePadding}" />
+            </Grid>
+
+            <Border Grid.Row="1"
+                    Height="1"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource WpBorderBrush}" />
+            <GridSplitter Grid.Row="1"
+                          Focusable="False"
+                          Height="6"
+                          ResizeDirection="Rows"
+                          ResizeBehavior="PreviousAndNext"
+                          Background="Transparent" />
+
+            <views:DiffPane Grid.Row="2"
+                            Title="{Binding History.DiffHeader}"
+                            Lines="{Binding History.DiffLines}"
+                            HiddenNotice="{Binding History.DiffHiddenNotice}"
+                            Display="{Binding Diff}"
+                            IsCovered="False" />
+        </Grid>
+    </Grid>
+</UserControl>

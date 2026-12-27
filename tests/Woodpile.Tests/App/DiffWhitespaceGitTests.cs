@@ -217,7 +217,10 @@ public sealed class DiffWhitespaceGitTests : IDisposable
 
         await tab.FileHistory.OpenAsync("a.txt");
         await tab.FileHistory.ShowSelectionAsync([tab.FileHistory.Entries[0]]);
-        Assert.Empty(tab.FileHistory.DiffLines!);
+        Assert.Contains(tab.FileHistory.DiffLines!, line => WhitespaceDiff.IsHiddenLine(line));
+        Assert.DoesNotContain(
+            tab.FileHistory.DiffLines!,
+            line => line.Kind is DiffLineKind.Added or DiffLineKind.Removed or DiffLineKind.HunkHeader);
         Assert.NotNull(tab.FileHistory.DiffHiddenNotice);
 
         tab.DiffWhitespace = DiffWhitespace.Exact;

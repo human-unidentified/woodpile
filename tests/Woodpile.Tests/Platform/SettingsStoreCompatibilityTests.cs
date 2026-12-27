@@ -52,6 +52,7 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         Assert.Null(settings.BrowserWindow.Width);
         Assert.False(settings.BrowserWindow.Maximized);
         Assert.Equal(0, settings.Ui.BrowserTreeWidth);
+        Assert.False(settings.Ui.BrowserHistoryFirstParent);
         if (hasRepositories)
         {
             Assert.Equal("develop", settings.Repositories["/home/user/second"].BaseBranch);
@@ -90,6 +91,7 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         settings.BrowserWindow.Width = 900.5;
         settings.BrowserWindow.Maximized = true;
         settings.Ui.BrowserTreeWidth = 310;
+        settings.Ui.BrowserHistoryFirstParent = true;
 
         store.Save(settings);
         var reloaded = CreateStore(path).Load();
@@ -98,7 +100,40 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         Assert.Equal(900.5, reloaded.BrowserWindow.Width);
         Assert.True(reloaded.BrowserWindow.Maximized);
         Assert.Equal(310, reloaded.Ui.BrowserTreeWidth);
+        Assert.True(reloaded.Ui.BrowserHistoryFirstParent);
         Assert.Equal(40, reloaded.Window.X);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BrowserHistoryFirstParent_RoundTrips(bool value)
+    {
+        var path = Path.Combine(_tempDirectory, "settings.json");
+        var store = CreateStore(path);
+        var settings = store.Load();
+        settings.Ui.BrowserHistoryFirstParent = value;
+
+        store.Save(settings);
+        var reloaded = CreateStore(path).Load();
+
+        Assert.Equal(value, reloaded.Ui.BrowserHistoryFirstParent);
+    }
+
+    [Fact]
+    public void BrowserHistoryFirstParent_UnknownFieldBesideIt_IsKeptOnSave()
+    {
+        var path = WriteSettings(
+            """{ "ui": { "browserHistoryFirstParent": true, "futureField": 1 } }""");
+        var store = CreateStore(path);
+        var settings = store.Load();
+        Assert.True(settings.Ui.BrowserHistoryFirstParent);
+
+        store.Save(settings);
+
+        var json = File.ReadAllText(path);
+        Assert.Contains("\"browserHistoryFirstParent\": true", json);
+        Assert.Contains("\"futureField\": 1", json);
     }
 
     [Fact]
@@ -234,6 +269,7 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         Assert.True(settings.Sidebar.Sections.WorkingCopy);
         Assert.Equal("origin", settings.Pull.Remote);
         Assert.Equal(".worktrees/{branch}", settings.Worktree.PathTemplate);
+        Assert.False(settings.Ui.BrowserHistoryFirstParent);
         Assert.Empty(settings.Repositories);
     }
 

@@ -484,7 +484,7 @@ public sealed class RepoBrowserContentsTests
         viewModel.DetailMode = 2;
         var blame = Assert.IsType<BlameViewModel>(viewModel.Blame);
         await WaitUntilAsync(() => blame.State == BlameState.Ready);
-        Assert.False(blame.ShowCommitEnabled);
+        Assert.True(blame.ShowCommitEnabled);
         Assert.Equal("a.txt", blame.Path);
         Assert.Equal($"at {first[..8]}", blame.RevisionText);
         Assert.Equal(["old"], blame.Lines);

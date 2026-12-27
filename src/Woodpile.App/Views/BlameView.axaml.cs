@@ -36,10 +36,7 @@ public partial class BlameView : UserControl
         BlameControl.ContextFlyout = CreateLinesMenu();
         BlameControl.CommitActivated += (_, commit) =>
         {
-            if (ViewModel is { ShowCommitEnabled: true } viewModel)
-            {
-                viewModel.ShowCommit(commit.Sha);
-            }
+            ViewModel?.ShowCommit(commit);
         };
         FindBox.KeyDown += OnFindBoxKeyDown;
     }
@@ -228,9 +225,9 @@ public partial class BlameView : UserControl
     {
         _showInHistory.Click += (_, _) =>
         {
-            if (ViewModel is { ShowCommitEnabled: true } viewModel)
+            if (ViewModel is { CurrentCommit: { } commit } viewModel)
             {
-                viewModel.ShowCommit(viewModel.CurrentCommit!.Sha);
+                viewModel.ShowCommit(commit);
             }
         };
         _blamePrevious.Click += async (_, _) =>

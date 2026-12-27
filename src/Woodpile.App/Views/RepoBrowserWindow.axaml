@@ -193,12 +193,12 @@
                                           Click="OnBlameModeClick" />
                         </StackPanel>
                     </Border>
-                    <TextBlock Grid.Row="1" Text="History is not available yet." Classes="emptyHint"
-                               IsVisible="{Binding IsHistoryMode}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <views:RepoContentsView Grid.Row="1"
                                             x:Name="ContentsView"
                                             IsVisible="{Binding IsContentsMode}" />
+                    <views:RepoHistoryView Grid.Row="1"
+                                           x:Name="HistoryView"
+                                           IsVisible="{Binding IsHistoryMode}" />
                     <views:BlameView Grid.Row="1"
                                      x:Name="BlameHost"
                                      IsVisible="{Binding IsBlameMode}"

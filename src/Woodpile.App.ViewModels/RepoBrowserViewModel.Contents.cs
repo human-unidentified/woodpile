@@ -308,7 +308,7 @@ public sealed partial class RepoBrowserViewModel
         _contentsFindMatchColumn = -1;
     }
 
-    private void OnViewStateChanged()
+    private void OnViewStateChanged(RepoBrowserHistoryChange reason, HistoryRestoreRequest? restore)
     {
         if (_disposed)
         {
@@ -319,6 +319,8 @@ public sealed partial class RepoBrowserViewModel
         CancelContentsLoad();
         ResetBlame();
         ClearContents();
+        UpdateHistory(reason, restore);
+        NotifyHistoryDisplayChanged();
         if (_detailMode == 0)
         {
             StartContentsLoad(_contentsGeneration);
@@ -574,10 +576,11 @@ public sealed partial class RepoBrowserViewModel
 
         var blame = new BlameViewModel(_session, _dependencies.Ui, _dependencies.Syntax, _ => { })
         {
-            ShowCommitEnabled = false,
+            ShowCommitEnabled = true,
         };
         blame.CloseRequested += OnBlameCloseRequested;
         blame.OptimizeRequested += OnBlameOptimizeRequested;
+        blame.ShowCommitRequested += OnBlameShowCommitRequested;
         _blame = blame;
     }
 
@@ -620,6 +623,7 @@ public sealed partial class RepoBrowserViewModel
 
         blame.CloseRequested -= OnBlameCloseRequested;
         blame.OptimizeRequested -= OnBlameOptimizeRequested;
+        blame.ShowCommitRequested -= OnBlameShowCommitRequested;
         blame.Reset();
         blame.Dispose();
     }

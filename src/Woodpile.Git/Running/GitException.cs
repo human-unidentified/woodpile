@@ -27,6 +27,8 @@ public sealed class GitException : Exception
 
     public string StandardError { get; }
 
+    public bool StandardErrorTruncated { get; init; }
+
     private static string BuildMessage(
         string executablePath,
         IReadOnlyList<string> arguments,
