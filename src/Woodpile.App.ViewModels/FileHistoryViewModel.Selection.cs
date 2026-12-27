@@ -333,6 +333,7 @@ public sealed partial class FileHistoryViewModel
         DiffHiddenNotice = null;
         IsDiffOutdated = false;
         NotifySelectionChanged();
+        NotifyBrowserActionChanged();
     }
 
     private void ResetSelectionForLoad(FileHistoryRestoreState? restoreState)

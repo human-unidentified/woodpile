@@ -372,6 +372,8 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     /// <summary>A write command waits or runs. Auto-fetch and reads do not count.</summary>
     public bool IsBusy => Progress.IsRunning || _pendingCommands.IsBusy;
 
+    public bool IsClosed => _disposed;
+
     public async Task WhenIdleAsync()
     {
         while (IsBusy)

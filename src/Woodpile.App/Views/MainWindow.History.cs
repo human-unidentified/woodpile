@@ -411,6 +411,14 @@ public sealed partial class MainWindow
         }
     }
 
+    private async void OnOpenFileHistoryInBrowserClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        {
+            await RunUiAsync(() => BrowserFlow.OpenFileHistoryFromOverlayAsync(tab), "Open in browser");
+        }
+    }
+
     private async void OnFileHistorySelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         await RunUiAsync(async () =>

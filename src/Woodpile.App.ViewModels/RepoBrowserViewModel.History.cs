@@ -53,6 +53,39 @@ public sealed partial class RepoBrowserViewModel
 
     public bool HasHistoryEmptyMessage => HistoryEmptyMessage.Length > 0;
 
+    /// <summary>
+    /// Captures the request for a history commit in another Browse files window on the same tree node.
+    /// A node that is missing at that commit follows the nearest-ancestor rule and shows its banner.
+    /// </summary>
+    public BrowserOpenRequest? CaptureHistoryEntryRequest(FileHistoryEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        if (_disposed || entry.Sha.Length == 0 || !IsAvailable || CommitSha.Length == 0)
+        {
+            return null;
+        }
+
+        var path = SelectedPath ?? string.Empty;
+        var kind = SelectedPath is null ? TreeEntryKind.Tree : SelectedKind ?? TreeEntryKind.Tree;
+        return new BrowserOpenRequest(
+            BrowserReference.Snapshot(entry.Sha), path, kind, BrowserDetailMode.History);
+    }
+
+    public Task OpenHistoryEntryInNewWindowAsync(FileHistoryEntry entry) =>
+        CaptureHistoryEntryRequest(entry) is { } request ? OpenInNewWindowAsync(request) : Task.CompletedTask;
+
+    public Task OpenInNewWindowAsync(BrowserOpenRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        _openRequest(request);
+        return Task.CompletedTask;
+    }
+
     private void NotifyHistoryDisplayChanged()
     {
         if (_disposed)
