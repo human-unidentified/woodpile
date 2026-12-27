@@ -28,16 +28,25 @@ public sealed partial class RepoBrowserWindow : Window
     private bool _settingFocus;
     private int _focusApplyAttempts;
 
-    internal async Task SelectPathAsync(string path, TreeEntryKind? kind, int mode)
+    internal async Task<BrowserPathSelection> SelectRequestAsync(
+        BrowserNavigationRequest request,
+        CancellationToken cancellationToken)
     {
-        if (_viewModel is { } viewModel)
+        if (_viewModel is not { } viewModel)
         {
-            await viewModel.SelectPathAsync(path, kind);
-            if (viewModel.SelectedPath == path)
-            {
-                viewModel.DetailMode = mode;
-            }
+            return BrowserPathSelection.Superseded;
         }
+
+        var result = await viewModel.NavigateAsync(
+            request.Path, request.Kind, request.Reference, cancellationToken);
+        if (result is BrowserPathSelection.Exact or BrowserPathSelection.Fallback
+            && ReferenceEquals(_viewModel, viewModel)
+            && !cancellationToken.IsCancellationRequested)
+        {
+            viewModel.DetailMode = request.Mode;
+        }
+
+        return result;
     }
     private PixelPoint _normalPosition;
     private Size _normalSize;

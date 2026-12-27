@@ -136,6 +136,7 @@ public sealed partial class FileHistoryViewModel
         Entries.Replace([]);
         IsOpen = true;
         OnPropertyChanged(nameof(CanSelectFirst));
+        NotifyBrowserActionChanged();
 
         var pinTask = pinRequest is null
             ? Task.CompletedTask
@@ -453,6 +454,7 @@ public sealed partial class FileHistoryViewModel
         IsDiffOutdated = false;
         IsOpen = false;
         OnPropertyChanged(nameof(CanSelectFirst));
+        NotifyBrowserActionChanged();
     }
 
     public void Dispose()
@@ -484,6 +486,7 @@ public sealed partial class FileHistoryViewModel
         IsDiffOutdated = false;
         IsOpen = false;
         OnPropertyChanged(nameof(CanSelectFirst));
+        NotifyBrowserActionChanged();
     }
 
     private FileHistoryEntry ToEntry(FileHistoryCommit item)

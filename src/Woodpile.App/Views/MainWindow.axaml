@@ -2293,6 +2293,12 @@
                                                 Orientation="Horizontal"
                                                 Spacing="{StaticResource Space8}">
                                         <Button Classes="mini"
+                                                Content="Open in browser"
+                                                Click="OnOpenFileHistoryInBrowserClick"
+                                                IsEnabled="{Binding ActiveTab.FileHistory.CanOpenInBrowser, FallbackValue=False}"
+                                                ToolTip.Tip="{Binding ActiveTab.FileHistory.BrowserOpenToolTip}"
+                                                AutomationProperties.Name="Open in browser" />
+                                        <Button Classes="mini"
                                                 Content="Blame"
                                                 Click="OnBlameFileHistoryClick"
                                                 ToolTip.Tip="Show who changed each line of the selected version. Shortcut: Ctrl+Shift+A" />

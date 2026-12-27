@@ -61,4 +61,12 @@ public static class DisabledActionRules
 
     public static string? RewriteBlockedReason(bool repositoryHasOperation) =>
         repositoryHasOperation ? "Finish or abort the current merge/rebase before rewriting history." : null;
+
+    public const string FileHistoryComparisonHint =
+        "File history in Browse files is available for one commit. Select one commit to open it.";
+
+    public static string? FileHistoryAtCommitBlockedReason(bool isComparison, bool hasCommit) =>
+        isComparison ? FileHistoryComparisonHint
+        : !hasCommit ? "The selected commit is not available."
+        : null;
 }

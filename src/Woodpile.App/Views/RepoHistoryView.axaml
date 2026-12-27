@@ -99,6 +99,7 @@
                          ItemsSource="{Binding History.Entries}"
                          SelectionMode="Multiple"
                          SelectionChanged="OnHistorySelectionChanged"
+                         ContextRequested="OnHistoryContextRequested"
                          DoubleTapped="OnHistoryDoubleTapped"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          AutomationProperties.Name="History commits">

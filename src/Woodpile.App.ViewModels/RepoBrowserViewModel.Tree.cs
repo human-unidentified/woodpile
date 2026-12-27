@@ -193,89 +193,169 @@ public sealed partial class RepoBrowserViewModel
                 _selectedRow?.Kind ?? TreeEntryKind.Tree, _generation)
             : null;
 
-    public async Task SelectPathAsync(string path, TreeEntryKind? expectedKind = null)
+    public Task SelectPathAsync(string path, TreeEntryKind? expectedKind = null) =>
+        NavigateAsync(path, expectedKind, expectedReference: null, CancellationToken.None);
+
+    internal async Task<BrowserPathSelection> NavigateAsync(
+        string path,
+        TreeEntryKind? expectedKind,
+        BrowserReference? expectedReference,
+        CancellationToken cancellationToken)
     {
-        if (_disposed)
+        if (_disposed || cancellationToken.IsCancellationRequested)
         {
-            return;
+            return BrowserPathSelection.Superseded;
         }
 
         var navigation = ++_navigationVersion;
         var selection = _selectionVersion;
-        var generation = _generation;
-        if (_loadFinished is { } loading)
+        if (!await WaitForLoadsAsync(cancellationToken))
         {
-            await loading.Task;
-            if (_disposed || generation != _generation || selection != _selectionVersion ||
-                navigation != _navigationVersion)
+            return BrowserPathSelection.Superseded;
+        }
+
+        if (!IsNavigationCurrent(navigation, selection, cancellationToken))
+        {
+            return BrowserPathSelection.Superseded;
+        }
+
+        while (true)
+        {
+            if (_publishing || _disposed || cancellationToken.IsCancellationRequested || navigation != _navigationVersion)
             {
-                return;
-            }
-        }
-
-        if (_publishing)
-        {
-            return;
-        }
-
-        if (path.Length == 0)
-        {
-            SelectRoot();
-            return;
-        }
-
-        RepoTreeRow? nearestFolder = null;
-        var parts = path.Split('/');
-        var candidate = string.Empty;
-        for (var i = 0; i < parts.Length; i++)
-        {
-            candidate = candidate.Length == 0 ? parts[i] : $"{candidate}/{parts[i]}";
-            var index = Rows.IndexOfKey(candidate);
-            if (index < 0)
-            {
-                break;
+                return BrowserPathSelection.Superseded;
             }
 
-            var row = Rows.RowAt(index);
-            if (i == parts.Length - 1)
+            if (selection != _selectionVersion)
             {
-                if (expectedKind != TreeEntryKind.Tree || row.IsFolder)
+                return BrowserPathSelection.Superseded;
+            }
+
+            if (expectedReference is not null && _published != expectedReference)
+            {
+                return BrowserPathSelection.ReferenceChanged;
+            }
+
+            if (!_isAvailable)
+            {
+                return BrowserPathSelection.Failed;
+            }
+
+            if (path.Length == 0)
+            {
+                SelectRoot();
+                return BrowserPathSelection.Exact;
+            }
+
+            var generation = _generation;
+            RepoTreeRow? nearestFolder = null;
+            var parts = path.Split('/');
+            var candidate = string.Empty;
+            var restart = false;
+            for (var i = 0; i < parts.Length; i++)
+            {
+                candidate = candidate.Length == 0 ? parts[i] : $"{candidate}/{parts[i]}";
+                var index = Rows.IndexOfKey(candidate);
+                if (index < 0)
                 {
-                    SelectedRow = row;
-                    return;
+                    break;
                 }
 
-                break;
-            }
-
-            if (!row.IsFolder)
-            {
-                break;
-            }
-
-            nearestFolder = row;
-            if (!row.IsExpanded)
-            {
-                await ExpandAsync(row);
-                if (_disposed || generation != _generation || selection != _selectionVersion ||
-                    navigation != _navigationVersion)
+                var row = Rows.RowAt(index);
+                if (i == parts.Length - 1)
                 {
-                    return;
+                    if (MatchesKind(row, expectedKind))
+                    {
+                        SelectedRow = row;
+                        return BrowserPathSelection.Exact;
+                    }
+
+                    break;
+                }
+
+                if (!row.IsFolder)
+                {
+                    break;
+                }
+
+                nearestFolder = row;
+                if (!row.IsExpanded)
+                {
+                    var expanded = await ExpandCoreAsync(row, cancellationToken);
+                    if (!IsNavigationCurrent(navigation, selection, cancellationToken))
+                    {
+                        return BrowserPathSelection.Superseded;
+                    }
+
+                    if (generation != _generation)
+                    {
+                        if (!await WaitForLoadsAsync(cancellationToken)
+                            || !IsNavigationCurrent(navigation, selection, cancellationToken))
+                        {
+                            return BrowserPathSelection.Superseded;
+                        }
+
+                        restart = true;
+                        break;
+                    }
+
+                    if (!expanded)
+                    {
+                        return BrowserPathSelection.Failed;
+                    }
                 }
             }
-        }
 
-        if (nearestFolder is null)
-        {
-            SelectRoot();
-        }
-        else
-        {
-            SelectedRow = nearestFolder;
-        }
+            if (restart)
+            {
+                continue;
+            }
 
-        SetSelectionBanner($"{path} does not exist at {RefText} ({ShortSha}).");
+            if (nearestFolder is null)
+            {
+                SelectRoot();
+            }
+            else
+            {
+                SelectedRow = nearestFolder;
+            }
+
+            SetSelectionBanner($"{path} does not exist at {RefText} ({ShortSha}).");
+            return BrowserPathSelection.Fallback;
+        }
     }
+
+    private async Task<bool> WaitForLoadsAsync(CancellationToken cancellationToken)
+    {
+        while (_loadFinished is { } loading)
+        {
+            try
+            {
+                await loading.Task.WaitAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return false;
+            }
+
+            if (_disposed || cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool IsNavigationCurrent(int navigation, int selection, CancellationToken cancellationToken) =>
+        !_disposed
+        && !cancellationToken.IsCancellationRequested
+        && selection == _selectionVersion
+        && navigation == _navigationVersion;
+
+    private static bool MatchesKind(RepoTreeRow row, TreeEntryKind? expectedKind) =>
+        expectedKind is null
+        || (expectedKind == TreeEntryKind.Tree ? row.IsFolder : !row.IsFolder);
 
     private void SetSelectionBanner(string message)
     {
@@ -311,21 +391,35 @@ public sealed partial class RepoBrowserViewModel
         return ExpandAsync(row);
     }
 
-    public async Task ExpandAsync(RepoTreeRow row)
+    public Task ExpandAsync(RepoTreeRow row) => ExpandCoreAsync(row, CancellationToken.None);
+
+    private async Task<bool> ExpandCoreAsync(RepoTreeRow row, CancellationToken cancellationToken)
     {
-        if (_disposed || _publishing || !row.IsFolder || row.IsExpanded)
+        if (row.IsExpanded)
         {
-            return;
+            return true;
+        }
+
+        if (_disposed || _publishing || !row.IsFolder || cancellationToken.IsCancellationRequested)
+        {
+            return false;
         }
 
         if (_expanding.TryGetValue(row, out var existing))
         {
-            await existing.Completion.Task;
-            return;
+            try
+            {
+                await existing.Completion.Task.WaitAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+
+            return row.IsExpanded && !_disposed && !cancellationToken.IsCancellationRequested;
         }
 
         var generation = _generation;
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, cancellationToken);
         var expansion = new Expansion(source, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
         _expanding[row] = expansion;
         row.IsLoading = true;
@@ -336,28 +430,32 @@ public sealed partial class RepoBrowserViewModel
                 new HashSet<string>(_expanded, StringComparer.Ordinal), source.Token);
             if (_disposed || source.IsCancellationRequested || generation != _generation)
             {
-                return;
+                return false;
             }
 
             var index = Rows.IndexOf(row);
             if (index < 0)
             {
-                return;
+                return false;
             }
 
             row.IsExpanded = true;
             _expanded.Add(row.Path);
             Rows.InsertRange(index + 1, children);
+            return true;
         }
         catch (OperationCanceledException)
         {
+            return false;
         }
         catch (Exception exception) when (IsExpected(exception))
         {
-            if (generation == _generation)
+            if (generation == _generation && !cancellationToken.IsCancellationRequested)
             {
                 SetSelectionBanner(_describeError("Could not read this folder.", exception));
             }
+
+            return false;
         }
         finally
         {

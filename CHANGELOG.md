@@ -7,6 +7,7 @@
 - `Browse` on the main toolbar opens the files of the current branch or commit. The `Repository > Browse files` menu item and `Ctrl+Shift+E` stay.
 - Syntax colors appear in `Browse files > Contents`, with the same settings and themes as diffs.
 - `Browse files > History` lists the commits of a file, a folder or the repository root, shows the changes of one commit or compares two, keeps a First-parent switch, and suggests Optimize when git has no changed-path filter. A commit opened from Blame keeps its historical path and diff, and `Return to history` restores the previous selection and scroll position.
+- Browse files opens at a commit or file from the commit menu, the file menu, the `File history` header and `Browse files > History`; an open window for the same ref is brought forward and selects the requested node and pane.
 - Drag the border above **Files** in the commit details to resize the commit header. Double-click it to go back to the automatic height.
 - The diff options menu has **Compact line height**, which fits more lines on screen in every diff, including Changes. Hunk headers keep their height for the Stage and Discard buttons.
 - History has a filter for authors and author-date ranges. It combines with text search, keeps the graph off for filtered rows, stays in the tab across refreshes and scope switches, and clears on request.

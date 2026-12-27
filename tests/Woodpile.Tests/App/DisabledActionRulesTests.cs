@@ -70,6 +70,16 @@ public sealed class DisabledActionRulesTests
         Assert.Null(DisabledActionRules.RewriteBlockedReason(false));
     }
 
+    [Fact]
+    public void FileHistoryInBrowser_IsBlockedForAComparisonOrWithoutACommit()
+    {
+        Assert.Null(DisabledActionRules.FileHistoryAtCommitBlockedReason(isComparison: false, hasCommit: true));
+        Assert.Equal(
+            DisabledActionRules.FileHistoryComparisonHint,
+            DisabledActionRules.FileHistoryAtCommitBlockedReason(isComparison: true, hasCommit: true));
+        Assert.NotNull(DisabledActionRules.FileHistoryAtCommitBlockedReason(isComparison: false, hasCommit: false));
+    }
+
     [Theory]
     [InlineData(false, false, "text", null, "No files are staged. Stage a file first.")]
     [InlineData(true, false, "  ", null, "Write a commit message first.")]

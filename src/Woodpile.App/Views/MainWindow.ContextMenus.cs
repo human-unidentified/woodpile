@@ -248,6 +248,23 @@ public sealed partial class MainWindow
 
         var fullPath = ToRepoFullPath(tab, path);
         AddAction("File history", () => tab.FileHistory.OpenAsync(path));
+        if (commitFile is not null)
+        {
+            var snapshotSha = comparison ? null : tab.SelectedCommit?.Sha;
+            var blocked = DisabledActionRules.FileHistoryAtCommitBlockedReason(comparison, snapshotSha is not null);
+            AddAction(
+                "File history at this commit in Browse files",
+                () => BrowserFlow.OpenFileHistoryAtCommitAsync(tab, snapshotSha ?? string.Empty, path),
+                isEnabled: blocked is null);
+            SetDisabledHint(flyout, blocked);
+        }
+        else if (change is not null)
+        {
+            AddAction(
+                "File history at HEAD in Browse files",
+                () => BrowserFlow.OpenFileHistoryFromWorkingCopyAsync(tab, path));
+        }
+
         AddBlameMenuItem(flyout, tab, change, commitFile, comparison);
         AddExternalDiffMenuItem(flyout, tab, change, commitFile);
         var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
@@ -606,6 +623,7 @@ public sealed partial class MainWindow
         }
 
         AddAction("Copy SHA", () => CopyTextAsync(commit.Sha));
+        AddAction("Browse files at this commit", () => BrowserFlow.OpenAtCommitAsync(tab, commit.Sha));
         AddAction("Create branch...",
             () => OpenCreateBranchDialogAsync(viewModel, tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"));
         AddAction("Create tag...", () => OpenCreateTagDialogAsync(viewModel, tab, commit.Sha, commit.ShortSha, commit.Subject));

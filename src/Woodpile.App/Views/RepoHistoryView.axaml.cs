@@ -460,11 +460,88 @@ public sealed partial class RepoHistoryView : UserControl
 
     private void OnHistoryDoubleTapped(object? sender, TappedEventArgs e) => e.Handled = true;
 
+    private void OnHistoryContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (_history is not { } history || ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        var entry = FindHistoryEntry(e.Source) ?? history.SelectedEntry ?? history.SelectedEntries.FirstOrDefault();
+        if (entry is null)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (!history.SelectedEntries.Any(selected => string.Equals(selected.Sha, entry.Sha, StringComparison.Ordinal)))
+        {
+            App.FireAndForget(history.SetSelectionAsync([entry]), "Browse files history");
+        }
+
+        ShowHistoryEntryMenu(HistoryList, entry, viewModel, showAtPointer: true);
+    }
+
+    private static FileHistoryEntry? FindHistoryEntry(object? source)
+    {
+        for (var visual = source as Visual; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual.DataContext is FileHistoryEntry entry)
+            {
+                return entry;
+            }
+        }
+
+        return null;
+    }
+
+    private void ShowHistoryEntryMenu(
+        Control anchor,
+        FileHistoryEntry entry,
+        RepoBrowserViewModel viewModel,
+        bool showAtPointer)
+    {
+        if (viewModel.CaptureHistoryEntryRequest(entry) is not { } request)
+        {
+            return;
+        }
+
+        var flyout = new MenuFlyout();
+        var item = new MenuItem { Header = "Browse files at this commit" };
+        item.Click += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this) is Window owner)
+            {
+                await UiErrorBoundary.RunUiAsync(
+                    owner,
+                    () => viewModel.OpenInNewWindowAsync(request),
+                    "Browse files");
+            }
+        };
+        flyout.Items.Add(item);
+        flyout.ShowAt(anchor, showAtPointer: showAtPointer);
+    }
+
+    private static bool IsContextMenuKey(KeyEventArgs e) =>
+        (e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
+        || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift);
+
     private async void OnHistoryListKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
         {
             e.Handled = true;
+            return;
+        }
+
+        if (IsContextMenuKey(e))
+        {
+            e.Handled = true;
+            if (_history?.SelectedEntry is { } entry && ViewModel is { } viewModel)
+            {
+                ShowHistoryEntryMenu(HistoryList, entry, viewModel, showAtPointer: false);
+            }
+
             return;
         }
 

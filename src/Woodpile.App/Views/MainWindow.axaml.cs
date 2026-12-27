@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.Controls;
 using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Flows;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
@@ -85,6 +86,7 @@ public sealed partial class MainWindow : Window
     private string _settingsPage = "General";
     private SettingsDialog? _settingsDialog;
     private RepoBrowserWindows? _browserWindows;
+    private RepoBrowserFileFlow? _browserFlow;
 
     public MainWindow()
     {
@@ -754,13 +756,29 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private RepoBrowserFileFlow BrowserFlow => _browserFlow ??= new(ReserveBrowserRequest, OpenBrowserRequest);
+
     private void OpenBrowserWindow(RepoTabViewModel tab, string? reference = null)
     {
         if (DataContext is MainWindowViewModel viewModel)
         {
-            (_browserWindows ??= new RepoBrowserWindows(viewModel, OptimizeRepositoryFromBrowserAsync)).Open(tab, reference);
+            BrowserWindows(viewModel).Open(tab, reference);
         }
     }
+
+    private long ReserveBrowserRequest() =>
+        DataContext is MainWindowViewModel viewModel ? BrowserWindows(viewModel).ReserveVersion() : 0;
+
+    private void OpenBrowserRequest(RepoTabViewModel tab, BrowserOpenRequest request, long version)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            BrowserWindows(viewModel).Open(tab, request, version);
+        }
+    }
+
+    private RepoBrowserWindows BrowserWindows(MainWindowViewModel viewModel) =>
+        _browserWindows ??= new RepoBrowserWindows(viewModel, OptimizeRepositoryFromBrowserAsync);
 
     private async void OnKeyboardShortcutsClick(object? sender, RoutedEventArgs e)
     {
