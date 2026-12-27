@@ -1,4 +1,10 @@
 using Avalonia.Input;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.VisualTree;
+using Woodpile.App.ViewModels;
+using Woodpile.App.Views;
 using Woodpile.WindowTests.Fixtures;
 
 namespace Woodpile.WindowTests;
@@ -13,6 +19,229 @@ public sealed class TreeListWindowTests(HeadlessApp app)
     private const string AllClosed = "> a\nmain";
 
     public static TheoryData<TreeKind> AllTrees => new(Enum.GetValues<TreeKind>());
+
+    [Fact]
+    public async Task DetailMode_RepeatedClicksKeepActiveButtonChecked()
+    {
+        using var repo = TreeListRepo.Create(TreeKind.BrowseFiles);
+        await app.RunAsync(async driver =>
+        {
+            await TreeListView.OpenAsync(driver, repo, TreeKind.BrowseFiles);
+            var desktop = Assert.IsAssignableFrom<IClassicDesktopStyleApplicationLifetime>(
+                Avalonia.Application.Current?.ApplicationLifetime);
+            var browser = desktop.Windows.OfType<RepoBrowserWindow>().Single();
+            var model = Assert.IsType<RepoBrowserViewModel>(browser.DataContext);
+            var buttons = browser.GetVisualDescendants().OfType<ToggleButton>().ToArray();
+            var contents = buttons.Single(button => Equals(button.Content, "Contents"));
+            var history = buttons.Single(button => Equals(button.Content, "History"));
+            WindowDriver.Click(contents);
+            Assert.True(contents.IsChecked);
+            Assert.Equal(0, model.DetailMode);
+            WindowDriver.Click(history);
+            WindowDriver.Click(history);
+            Assert.True(history.IsChecked);
+            Assert.False(contents.IsChecked);
+            Assert.Equal(1, model.DetailMode);
+        });
+    }
+
+    [Fact]
+    public async Task RefPicker_MissingSelectionClosesWithWarning()
+    {
+        using var repo = TreeListRepo.Create(TreeKind.BrowseFiles);
+        repo.Run("checkout", "-b", "without-file");
+        repo.Run("rm", "-f", "--", "a/deep/x");
+        repo.Commit("Remove file");
+        repo.Run("checkout", "main");
+        await app.RunAsync(async driver =>
+        {
+            await TreeListView.OpenAsync(driver, repo, TreeKind.BrowseFiles);
+            var desktop = Assert.IsAssignableFrom<IClassicDesktopStyleApplicationLifetime>(
+                Avalonia.Application.Current?.ApplicationLifetime);
+            var browser = desktop.Windows.OfType<RepoBrowserWindow>().Single();
+            var model = Assert.IsType<RepoBrowserViewModel>(browser.DataContext);
+            await model.SelectPathAsync("a/deep/x");
+            var button = browser.FindControl<Button>("RefPickerButton")!;
+            WindowDriver.Click(button);
+            var input = browser.FindControl<TextBox>("RefInput")!;
+            await driver.WaitForAsync(() => input.IsFocused);
+            input.Text = "refs/heads/without-file";
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.Reference == "refs/heads/without-file");
+            await driver.WaitForAsync(() => button.Flyout?.IsOpen == false);
+            Assert.True(model.HasBanner);
+            Assert.Equal("a", model.SelectedPath);
+        });
+    }
+
+    [Fact]
+    public async Task Breadcrumb_SelectsAncestorAndRoot()
+    {
+        using var repo = TreeListRepo.Create(TreeKind.BrowseFiles);
+        await app.RunAsync(async driver =>
+        {
+            var tree = await TreeListView.OpenAsync(driver, repo, TreeKind.BrowseFiles);
+            await tree.OpenAllFoldersAsync();
+            tree.Click("x");
+            var desktop = Assert.IsAssignableFrom<IClassicDesktopStyleApplicationLifetime>(
+                Avalonia.Application.Current?.ApplicationLifetime);
+            var browser = desktop.Windows.OfType<RepoBrowserWindow>().Single();
+            var vm = (RepoBrowserViewModel)browser.DataContext!;
+            await driver.WaitForAsync(() => vm.SelectedRow?.Path == "a/deep/x");
+            await driver.WaitForAsync(() => browser.GetVisualDescendants().OfType<Button>()
+                .Any(button => button.DataContext is RepoBreadcrumb { Path: "a" }));
+            var ancestor = browser.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.DataContext is RepoBreadcrumb { Path: "a" });
+            WindowDriver.Click(ancestor);
+            await driver.WaitForAsync(() => vm.SelectedRow?.Path == "a");
+            var root = browser.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.DataContext is RepoBreadcrumb { Path.Length: 0 });
+            WindowDriver.Click(root);
+            await driver.WaitForAsync(() => vm.IsRootSelected);
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClosingTabOrMainWindow_ClosesBrowser(bool closeMain)
+    {
+        using var repo = TreeListRepo.Create(TreeKind.BrowseFiles);
+        await app.RunAsync(async driver =>
+        {
+            await TreeListView.OpenAsync(driver, repo, TreeKind.BrowseFiles);
+            var desktop = Assert.IsAssignableFrom<IClassicDesktopStyleApplicationLifetime>(
+                Avalonia.Application.Current?.ApplicationLifetime);
+            var browser = desktop.Windows.OfType<RepoBrowserWindow>().Single();
+            var closed = false;
+            browser.Closed += (_, _) => closed = true;
+            if (closeMain)
+            {
+                driver.Window.Close();
+            }
+            else
+            {
+                driver.Window.Activate();
+                await driver.WaitForAsync(() => driver.Window.IsActive);
+                driver.Press(PhysicalKey.W, WindowDriver.PlatformModifier);
+            }
+
+            await driver.WaitForAsync(() => closed);
+        });
+    }
+
+    [Fact]
+    public async Task RefPicker_ChangesRefAndActivatesExistingWindow()
+    {
+        using var repo = TreeListRepo.Create(TreeKind.BrowseFiles);
+        await app.RunAsync(async driver =>
+        {
+            await TreeListView.OpenAsync(driver, repo, TreeKind.BrowseFiles);
+            var desktop = Assert.IsAssignableFrom<IClassicDesktopStyleApplicationLifetime>(
+                Avalonia.Application.Current?.ApplicationLifetime);
+            var first = desktop.Windows.OfType<RepoBrowserWindow>().Single();
+            var firstModel = Assert.IsType<RepoBrowserViewModel>(first.DataContext);
+            Assert.Equal("refs/heads/main", firstModel.Reference);
+            var button = first.FindControl<Button>("RefPickerButton")!;
+            WindowDriver.Click(button);
+            var input = first.FindControl<TextBox>("RefInput")!;
+            await driver.WaitForAsync(() => input.IsFocused);
+            var refs = first.FindControl<ListBox>("RefList")!;
+            await driver.WaitForAsync(() => refs.Items.Cast<object>().Contains("refs/heads/a/one"));
+            WindowDriver.Press(first, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => button.Flyout?.IsOpen == false);
+            await driver.WaitForAsync(() => button.IsFocused);
+            Assert.Equal("refs/heads/main", firstModel.Reference);
+            WindowDriver.Click(button);
+            await driver.WaitForAsync(() => input.IsFocused);
+            input.Text = "refs/heads/a/one";
+            WindowDriver.Press(first, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => firstModel.Reference == "refs/heads/a/one");
+
+            driver.Window.Activate();
+            await driver.WaitForAsync(() => driver.Window.IsActive);
+            driver.Press(PhysicalKey.E, WindowDriver.PlatformModifier | RawInputModifiers.Shift);
+            await driver.WaitForAsync(() => desktop.Windows.OfType<RepoBrowserWindow>().Count() == 2);
+            var second = desktop.Windows.OfType<RepoBrowserWindow>().Single(window => window != first);
+            var secondModel = Assert.IsType<RepoBrowserViewModel>(second.DataContext);
+            await driver.WaitForAsync(() => secondModel.CommitSha.Length > 0);
+            Assert.Equal("refs/heads/main", secondModel.Reference);
+            await secondModel.SelectPathAsync("a/deep/x");
+            Assert.Equal("a/deep/x", secondModel.SelectedRow?.Path);
+            secondModel.DetailMode = 1;
+            WindowDriver.Click(second.FindControl<Button>("RefPickerButton")!);
+            var secondInput = second.FindControl<TextBox>("RefInput")!;
+            await driver.WaitForAsync(() => secondInput.IsFocused);
+            secondInput.Text = "refs/heads/a/one";
+            WindowDriver.Press(second, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => first.IsActive);
+            await driver.WaitForAsync(() => firstModel.SelectedRow?.Path == "a/deep/x");
+            await driver.WaitForAsync(() => firstModel.DetailMode == 1);
+            Assert.Equal("refs/heads/main", secondModel.Reference);
+            Assert.Equal("a/deep/x", secondModel.SelectedRow?.Path);
+            Assert.Equal(2, desktop.Windows.OfType<RepoBrowserWindow>().Count());
+        });
+    }
+
+    [Fact]
+    public async Task RefPicker_AmbiguousText_KeepsStateAndAllowsExplicitChoice()
+    {
+        using var repo = TreeListRepo.Create(TreeKind.BrowseFiles);
+        var sha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        var prefix = sha[..7];
+        repo.Branch(prefix);
+        await app.RunAsync(async driver =>
+        {
+            var tree = await TreeListView.OpenAsync(driver, repo, TreeKind.BrowseFiles);
+            await tree.OpenAllFoldersAsync();
+            tree.Click("x");
+            var desktop = Assert.IsAssignableFrom<IClassicDesktopStyleApplicationLifetime>(
+                Avalonia.Application.Current?.ApplicationLifetime);
+            var browser = desktop.Windows.OfType<RepoBrowserWindow>().Single();
+            var model = Assert.IsType<RepoBrowserViewModel>(browser.DataContext);
+            await driver.WaitForAsync(() => model.SelectedRow?.Path == "a/deep/x");
+            var mainSha = model.CommitSha;
+            var rows = model.Rows.Cast<RepoTreeRow>().ToArray();
+            var button = browser.FindControl<Button>("RefPickerButton")!;
+            WindowDriver.Click(button);
+            var input = browser.FindControl<TextBox>("RefInput")!;
+            await driver.WaitForAsync(() => input.IsFocused);
+            var refs = browser.FindControl<ListBox>("RefList")!;
+            var branchRef = $"refs/heads/{prefix}";
+            await driver.WaitForAsync(() => refs.Items.Cast<object>().Contains(branchRef));
+
+            input.Text = prefix;
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.HasBanner);
+            Assert.Contains("ambiguous", model.Banner, StringComparison.OrdinalIgnoreCase);
+            Assert.True(button.Flyout?.IsOpen);
+            Assert.Equal("refs/heads/main", model.Reference);
+            Assert.Equal(mainSha, model.CommitSha);
+            Assert.Equal("a/deep/x", model.SelectedRow?.Path);
+            Assert.Equal(rows, model.Rows.Cast<RepoTreeRow>());
+            Assert.Single(desktop.Windows.OfType<RepoBrowserWindow>());
+
+            refs.SelectedItem = branchRef;
+            refs.ScrollIntoView(branchRef);
+            refs.UpdateLayout();
+            var item = Assert.IsType<ListBoxItem>(refs.ContainerFromItem(branchRef));
+            Assert.True(item.Focus());
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.Reference == branchRef);
+            await driver.WaitForAsync(() => button.Flyout?.IsOpen == false);
+            Assert.False(model.HasBanner);
+            Assert.Equal("a/deep/x", model.SelectedRow?.Path);
+
+            WindowDriver.Click(button);
+            await driver.WaitForAsync(() => input.IsFocused);
+            input.Text = sha;
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.Reference == sha);
+            await driver.WaitForAsync(() => button.Flyout?.IsOpen == false);
+            Assert.Equal(sha, model.CommitSha);
+            Assert.Equal("a/deep/x", model.SelectedRow?.Path);
+        });
+    }
 
     // One start of the app for each list, because a start takes most of the time.
     // Each check starts and ends with all folders open.

@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
+using Woodpile.Git.Model;
 
 namespace Woodpile.App.Views;
 
@@ -17,6 +19,18 @@ public sealed partial class RepoBrowserWindow : Window
     private readonly int _cascadeIndex;
     private readonly bool _hasSavedPosition;
     private RepoBrowserViewModel? _viewModel;
+
+    internal async Task SelectPathAsync(string path, TreeEntryKind? kind, int mode)
+    {
+        if (_viewModel is { } viewModel)
+        {
+            await viewModel.SelectPathAsync(path, kind);
+            if (viewModel.SelectedPath == path)
+            {
+                viewModel.DetailMode = mode;
+            }
+        }
+    }
     private PixelPoint _normalPosition;
     private Size _normalSize;
     private bool _placementReady;
@@ -26,6 +40,8 @@ public sealed partial class RepoBrowserWindow : Window
     {
         InitializeComponent();
         TreeList.AddHandler(KeyDownEvent, OnTreeKeyDown, RoutingStrategies.Tunnel);
+        // ListBox marks Enter handled before a bubble handler on it can run.
+        RefList.AddHandler(KeyDownEvent, OnRefListKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
     public RepoBrowserWindow(
@@ -192,6 +208,94 @@ public sealed partial class RepoBrowserWindow : Window
 
     private async void OnRefreshClick(object? sender, RoutedEventArgs e) =>
         await UiErrorBoundary.RunUiAsync(this, RefreshAsync, "Browse files");
+
+    private void OnBreadcrumbClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string path } && _viewModel is { } viewModel)
+        {
+            viewModel.SelectBreadcrumb(path);
+        }
+    }
+
+    private void OnContentsModeClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton toggle)
+        {
+            toggle.IsChecked = true;
+        }
+
+        if (_viewModel is { } viewModel)
+        {
+            viewModel.DetailMode = 0;
+        }
+    }
+
+    private void OnHistoryModeClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton toggle)
+        {
+            toggle.IsChecked = true;
+        }
+
+        if (_viewModel is { } viewModel)
+        {
+            viewModel.DetailMode = 1;
+        }
+    }
+
+    private void OnBlameModeClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton toggle)
+        {
+            toggle.IsChecked = true;
+        }
+
+        if (_viewModel is { } viewModel)
+        {
+            viewModel.DetailMode = 2;
+        }
+    }
+
+    private void OnRefPickerOpened(object? sender, EventArgs e)
+    {
+        _viewModel?.UpdatePickerRefs();
+        RefInput.Focus();
+    }
+
+    private async void OnRefInputKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
+        {
+            e.Handled = true;
+            await UiErrorBoundary.RunUiAsync(this, () => SelectRefAsync(RefInput.Text ?? string.Empty), "Browse files");
+        }
+    }
+
+    private async void OnRefListKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && RefList.SelectedItem is string reference)
+        {
+            e.Handled = true;
+            await UiErrorBoundary.RunUiAsync(this, () => SelectRefAsync(reference), "Browse files");
+        }
+    }
+
+    private async void OnRefListTapped(object? sender, TappedEventArgs e)
+    {
+        if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>()?.DataContext is string reference)
+        {
+            await UiErrorBoundary.RunUiAsync(this, () => SelectRefAsync(reference), "Browse files");
+        }
+    }
+
+    private async Task SelectRefAsync(string reference)
+    {
+        if (_viewModel is { } viewModel && await viewModel.SelectInputAsync(reference))
+        {
+            RefPickerButton.Flyout?.Hide();
+            RefPickerButton.Focus();
+        }
+    }
 
     private async void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {

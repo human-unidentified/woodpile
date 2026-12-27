@@ -14,26 +14,64 @@ internal sealed class RepoBrowserWindows
         _settingsOwner = settingsOwner;
     }
 
-    public void Open(RepoTabViewModel tab, string? reference = null)
-    {
-        reference ??= tab.BrowserReference;
-        var repoPath = tab.RepoPath;
-        if (_registry.TryGet(repoPath, reference, out var existing))
-        {
-            if (existing.WindowState == WindowState.Minimized)
-            {
-                existing.WindowState = WindowState.Normal;
-            }
+    public void Open(RepoTabViewModel tab, string? reference = null) =>
+        App.FireAndForget(OpenAsync(tab, reference), "Browse files");
 
-            existing.Activate();
+    private async Task OpenAsync(RepoTabViewModel tab, string? reference)
+    {
+        var closed = false;
+        void OnClosed() => closed = true;
+        tab.Closed += OnClosed;
+        BrowserReference identity;
+        try
+        {
+            if (reference is null || reference == "HEAD")
+            {
+                var head = await tab.Session.ReadHeadAsync();
+                if (closed)
+                {
+                    return;
+                }
+
+                identity = BrowserReference.FromHead(head);
+            }
+            else
+            {
+                identity = BrowserReference.FromInitialReference(reference);
+            }
+        }
+        finally
+        {
+            tab.Closed -= OnClosed;
+        }
+
+        var repoPath = tab.RepoPath;
+        if (_registry.TryGet(repoPath, identity.Value, out var existing))
+        {
+            Activate(existing);
             return;
         }
 
         RepoBrowserViewModel? viewModel = null;
-        var window = _registry.Add(repoPath, reference, (cache, index) =>
+        RepoBrowserWindow? window = null;
+        window = _registry.Add(repoPath, identity.Value, (cache, index) =>
         {
             viewModel = new RepoBrowserViewModel(
-                tab.Session, cache, tab, tab.Title, reference, ViewErrors.Failed, task => App.FireAndForget(task, "Browse files refresh"));
+                tab.Session, cache, tab, tab.Title, identity, ViewErrors.Failed,
+                task => App.FireAndForget(task, "Browse files refresh"),
+                target => _registry.TryRekey(window!, target.Value, out _),
+                target =>
+                {
+                    if (_registry.TryGet(repoPath, target.Value, out var occupied))
+                    {
+                        Activate(occupied);
+                        if (viewModel!.SelectedPath is { } path)
+                        {
+                            App.FireAndForget(occupied.SelectPathAsync(path, viewModel.SelectedKind, viewModel.DetailMode),
+                                "Browse files selection");
+                        }
+                    }
+                });
             try
             {
                 return new RepoBrowserWindow(viewModel, _settingsOwner.BrowserWindow, index, _settingsOwner.SaveBrowserWindow);
@@ -44,9 +82,29 @@ internal sealed class RepoBrowserWindows
                 throw;
             }
         });
-        window.Closed += (_, _) => _registry.Remove(repoPath, reference);
-        window.Show();
+        window.Closed += (_, _) => _registry.Remove(window);
+        try
+        {
+            window.Show();
+        }
+        catch
+        {
+            _registry.Remove(window);
+            viewModel!.Dispose();
+            throw;
+        }
+
         App.FireAndForget(viewModel!.InitializeAsync(), "Browse files");
+    }
+
+    private static void Activate(RepoBrowserWindow window)
+    {
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+
+        window.Activate();
     }
 
     public void CloseAll()

@@ -20,7 +20,54 @@ public sealed class RepoTreeOpsTests
 
         Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "main"));
         Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "v1"));
+        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "refs/tags/v1"));
         Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, head));
+    }
+
+    [Fact]
+    public async Task ResolveCommitAsync_ExactRefRejectsNonCommitAndDwim()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "a");
+        repo.Commit("First");
+        var head = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        repo.Run("tag", "refs/heads/missing");
+        var blob = repo.Run("rev-parse", "HEAD:a.txt").StandardOutput.Trim();
+        repo.Run("tag", "blob", blob);
+        var ops = new RepoTreeOps(repo.Runner);
+
+        await Assert.ThrowsAsync<GitException>(() => ops.ResolveCommitAsync(repo.RepoPath, "refs/heads/missing"));
+        await Assert.ThrowsAsync<GitException>(() => ops.ResolveCommitAsync(repo.RepoPath, "refs/tags/blob"));
+        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "refs/tags/refs/heads/missing"));
+    }
+
+    [Fact]
+    public async Task ObjectFormatHelpers_WorkForSha1AndSha256Repositories()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "a\n");
+        repo.Commit("First");
+        var ops = new RepoTreeOps(repo.Runner);
+        var sha1 = (await repo.Runner.RunAsync(repo.RepoPath, ["rev-parse", "HEAD"])).StandardOutput.Trim();
+        Assert.Equal(40, await ops.ReadObjectIdLengthAsync(repo.RepoPath));
+        Assert.True(await ops.HasObjectPrefixAsync(repo.RepoPath, sha1[..7]));
+        Assert.False(await ops.HasObjectPrefixAsync(repo.RepoPath, "00000000000000000000"));
+
+        var path = Directory.CreateTempSubdirectory("woodpile-ops-sha256-").FullName;
+        try
+        {
+            await repo.Runner.RunAsync(path, ["init", "--quiet", "-b", "main", "--object-format=sha256"]);
+            await repo.Runner.RunAsync(path,
+                ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "First"]);
+            var sha256 = (await repo.Runner.RunAsync(path, ["rev-parse", "HEAD"])).StandardOutput.Trim();
+            Assert.Equal(64, await ops.ReadObjectIdLengthAsync(path));
+            Assert.True(await ops.HasObjectPrefixAsync(path, sha256[..40]));
+            Assert.False(await ops.HasObjectPrefixAsync(path, new string('0', 40)));
+        }
+        finally
+        {
+            TestDirectory.Delete(path);
+        }
     }
 
     [Fact]

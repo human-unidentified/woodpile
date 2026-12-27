@@ -27,6 +27,16 @@ public sealed class RepoTreeOps
         string reference,
         CancellationToken cancellationToken = default)
     {
+        if (reference.StartsWith("refs/", StringComparison.Ordinal)
+            && reference.IndexOfAny(['^', '~', ':']) < 0
+            && !reference.Contains("@{", StringComparison.Ordinal))
+        {
+            var exact = await _runner.RunAsync(
+                repoPath, ["show-ref", "--verify", "--hash", "--", reference], ReadOptions,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            reference = exact.StandardOutput.Trim();
+        }
+
         var result = await _runner
             .RunAsync(
                 repoPath,
@@ -35,6 +45,35 @@ public sealed class RepoTreeOps
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
         return result.StandardOutput.Trim();
+    }
+
+    public async Task<int> ReadObjectIdLengthAsync(string repoPath, CancellationToken cancellationToken = default)
+    {
+        var result = await _runner.RunAsync(
+            repoPath, ["rev-parse", "--show-object-format"], ReadOptions, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        return result.StandardOutput.Trim() switch
+        {
+            "sha1" => 40,
+            "sha256" => 64,
+            _ => throw new InvalidDataException("Git returned an unsupported object format."),
+        };
+    }
+
+    public async Task<bool> HasObjectPrefixAsync(string repoPath, string prefix, CancellationToken cancellationToken = default)
+    {
+        var found = false;
+        await foreach (var line in _runner.StreamAsync(
+            repoPath, ["rev-parse", $"--disambiguate={prefix}"], '\n', ReadOptions, cancellationToken)
+            .ConfigureAwait(false))
+        {
+            if (!string.IsNullOrWhiteSpace(line))
+            {
+                found = true;
+            }
+        }
+
+        return found;
     }
 
     /// <summary>Lists the direct children of a tree. Git order: folders and files are mixed.</summary>

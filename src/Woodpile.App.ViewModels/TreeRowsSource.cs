@@ -93,10 +93,18 @@ public sealed class TreeRowsSource<T> : IList, INotifyCollectionChanged
 
     public void Replace(IReadOnlyList<T> rows)
     {
+        ReplaceSilently(rows);
+        NotifyReset();
+    }
+
+    internal void ReplaceSilently(IReadOnlyList<T> rows)
+    {
         _rows.Clear();
         _rows.AddRange(rows);
-        CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
     }
+
+    internal void NotifyReset() =>
+        CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
 
     /// <summary>Drops the rows without an event. The window is gone and nothing listens.</summary>
     public void Release()

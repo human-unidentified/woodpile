@@ -139,6 +139,141 @@ public sealed class RepoBrowserTreeTests
     }
 
     [Fact]
+    public async Task SelectRoot_IsDistinctFromNoSelectionAndSurvivesRefresh()
+    {
+        using var repo = CreateRepo();
+        await using var browser = await OpenAsync(repo);
+        var viewModel = browser.ViewModel;
+        Assert.True(viewModel.IsRootSelected);
+        viewModel.SelectedRow = Find(viewModel, "src");
+        viewModel.SelectedRow = null;
+        Assert.False(viewModel.HasSelection);
+
+        viewModel.SelectRoot();
+        Assert.True(viewModel.HasSelection);
+        Assert.True(viewModel.IsRootSelected);
+        Assert.Null(viewModel.SelectedRow);
+        Assert.Equal(string.Empty, viewModel.CurrentSelection?.Path);
+        Assert.Equal(TreeEntryKind.Tree, viewModel.CurrentSelection?.Kind);
+        Assert.Equal(viewModel.CommitSha, viewModel.CurrentSelection?.CommitSha);
+
+        await viewModel.RefreshAsync();
+        Assert.True(viewModel.HasSelection);
+        Assert.True(viewModel.IsRootSelected);
+        Assert.Null(viewModel.SelectedRow);
+
+        viewModel.SelectedRow = Find(viewModel, "src");
+        Assert.False(viewModel.IsRootSelected);
+        Assert.True(viewModel.HasSelection);
+    }
+
+    [Fact]
+    public async Task Breadcrumbs_SelectExistingAncestorOrRoot()
+    {
+        using var repo = CreateRepo();
+        await using var browser = await OpenAsync(repo);
+        var viewModel = browser.ViewModel;
+        await viewModel.ExpandAsync(Find(viewModel, "src"));
+        await viewModel.ExpandAsync(Find(viewModel, "lib"));
+        viewModel.SelectedRow = Find(viewModel, "b.cs");
+
+        Assert.Equal(["harbor", "src", "lib", "b.cs"], viewModel.Breadcrumbs.Select(part => part.Name));
+        viewModel.SelectBreadcrumb("src/lib");
+        Assert.Equal("src/lib", viewModel.SelectedRow?.Path);
+        viewModel.SelectBreadcrumb(string.Empty);
+        Assert.True(viewModel.IsRootSelected);
+        Assert.Equal(["harbor"], viewModel.Breadcrumbs.Select(part => part.Name));
+    }
+
+    [Fact]
+    public async Task SelectPath_ExpandsCollapsedAncestors()
+    {
+        using var repo = CreateRepo();
+        await using var browser = await OpenAsync(repo);
+        var viewModel = browser.ViewModel;
+
+        await viewModel.SelectPathAsync("src/lib/b.cs");
+
+        Assert.Equal("src/lib/b.cs", viewModel.SelectedRow?.Path);
+        Assert.True(Find(viewModel, "src").IsExpanded);
+        Assert.True(Find(viewModel, "lib").IsExpanded);
+        Assert.False(viewModel.HasBanner);
+    }
+
+    [Fact]
+    public async Task Refresh_RemovedTopLevelFile_SelectsRootAndWarns()
+    {
+        using var repo = CreateRepo();
+        await using var browser = await OpenAsync(repo);
+        var viewModel = browser.ViewModel;
+        viewModel.SelectedRow = Find(viewModel, "alpha.txt");
+        repo.Run("rm", "--quiet", "alpha.txt");
+        repo.Commit("Remove alpha");
+
+        await viewModel.RefreshAsync();
+
+        Assert.True(viewModel.IsRootSelected);
+        Assert.Null(viewModel.SelectedRow);
+        Assert.Contains("alpha.txt", viewModel.Banner);
+        Assert.Contains(viewModel.ShortSha, viewModel.Banner);
+    }
+
+    [Fact]
+    public async Task SelectPath_MissingChild_SelectsNearestFolderAndWarns()
+    {
+        using var repo = CreateRepo();
+        await using var browser = await OpenAsync(repo);
+        var viewModel = browser.ViewModel;
+
+        await viewModel.SelectPathAsync("src/lib/missing.cs");
+
+        Assert.Equal("src/lib", viewModel.SelectedRow?.Path);
+        Assert.Contains("src/lib/missing.cs", viewModel.Banner);
+    }
+
+    [Fact]
+    public async Task Refresh_FolderReplacedByFile_SelectsParentAndWarns()
+    {
+        using var repo = CreateRepo();
+        await using var browser = await OpenAsync(repo);
+        var viewModel = browser.ViewModel;
+        await viewModel.ExpandAsync(Find(viewModel, "src"));
+        viewModel.SelectedRow = Find(viewModel, "lib");
+        repo.Run("rm", "-r", "--quiet", "src/lib");
+        repo.WriteFile("src/lib", "file\n");
+        repo.Commit("Replace folder");
+
+        await viewModel.RefreshAsync();
+
+        Assert.Equal("src", viewModel.SelectedRow?.Path);
+        Assert.Contains("src/lib", viewModel.Banner);
+    }
+
+    [Fact]
+    public async Task SelectedRowNotification_SeesTheNewSelectionState()
+    {
+        using var repo = CreateRepo();
+        await using var browser = await OpenAsync(repo);
+        var viewModel = browser.ViewModel;
+        viewModel.SelectRoot();
+        var row = Find(viewModel, "src");
+        var notified = false;
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(viewModel.SelectedRow))
+            {
+                notified = true;
+                Assert.Same(row, viewModel.SelectedRow);
+                Assert.False(viewModel.IsRootSelected);
+                Assert.True(viewModel.HasSelection);
+            }
+        };
+
+        viewModel.SelectedRow = row;
+        Assert.True(notified);
+    }
+
+    [Fact]
     public async Task ToggleAsync_File_DoesNothing()
     {
         using var repo = CreateRepo();
@@ -171,6 +306,36 @@ public sealed class RepoBrowserTreeTests
         Assert.False(src.IsExpanded);
         Assert.False(src.IsLoading);
         Assert.False(browser.Host.HasSubscribers);
+    }
+
+    [Fact]
+    public async Task Refresh_DeletedBranchIsNotReplacedByTag_AndRestoresSelection()
+    {
+        using var repo = CreateRepo();
+        repo.Branch("release");
+        var first = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        repo.WriteFile("other.txt", "other");
+        repo.Commit("Second");
+        repo.Run("tag", "refs/heads/release");
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        using var viewModel = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "harbor",
+            BrowserReference.Named("refs/heads/release"));
+        await viewModel.InitializeAsync();
+        await viewModel.SelectPathAsync("src/lib/b.cs");
+        Assert.Equal("src/lib/b.cs", viewModel.SelectedPath);
+        repo.Run("branch", "-D", "release");
+
+        await viewModel.RefreshAsync();
+
+        Assert.False(viewModel.IsAvailable);
+        Assert.Equal("refs/heads/release", viewModel.Reference);
+        Assert.Empty(viewModel.Rows);
+        repo.Run("branch", "release", first);
+        await viewModel.RefreshAsync();
+        Assert.True(viewModel.IsAvailable);
+        Assert.Equal(first, viewModel.CommitSha);
+        Assert.Equal("src/lib/b.cs", viewModel.SelectedPath);
+        Assert.False(viewModel.HasBanner);
     }
 
     [Fact]
