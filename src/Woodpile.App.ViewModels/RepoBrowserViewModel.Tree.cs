@@ -14,6 +14,7 @@ public sealed partial class RepoBrowserViewModel
     private int _navigationVersion;
     private int _detailMode;
     private string _treeHint = string.Empty;
+    private bool _bannerFromSelection;
 
     public TreeRowsSource<RepoTreeRow> Rows { get; } = new();
 
@@ -25,6 +26,11 @@ public sealed partial class RepoBrowserViewModel
             if (_disposed || _publishing || (value is not null && Rows.IndexOf(value) < 0))
             {
                 return;
+            }
+
+            if (value is not null)
+            {
+                ClearSelectionBanner();
             }
 
             if (ReferenceEquals(_selectedRow, value) && (value is null || !_isRootSelected))
@@ -70,7 +76,13 @@ public sealed partial class RepoBrowserViewModel
 
     public void SelectRoot()
     {
-        if (_disposed || _publishing || _isRootSelected)
+        if (_disposed || _publishing)
+        {
+            return;
+        }
+
+        ClearSelectionBanner();
+        if (_isRootSelected)
         {
             return;
         }
@@ -262,7 +274,21 @@ public sealed partial class RepoBrowserViewModel
             SelectedRow = nearestFolder;
         }
 
-        Banner = $"{path} does not exist at {RefText} ({ShortSha}).";
+        SetSelectionBanner($"{path} does not exist at {RefText} ({ShortSha}).");
+    }
+
+    private void SetSelectionBanner(string message)
+    {
+        Banner = message;
+        _bannerFromSelection = _banner.Length > 0;
+    }
+
+    private void ClearSelectionBanner()
+    {
+        if (_bannerFromSelection)
+        {
+            Banner = string.Empty;
+        }
     }
 
     public string TreeHint => _treeHint;
@@ -330,7 +356,7 @@ public sealed partial class RepoBrowserViewModel
         {
             if (generation == _generation)
             {
-                Banner = _describeError("Could not read this folder.", exception);
+                SetSelectionBanner(_describeError("Could not read this folder.", exception));
             }
         }
         finally
@@ -429,6 +455,7 @@ public sealed partial class RepoBrowserViewModel
         if (_isAvailable && oldPath.Length > 0 && _selectedRow?.Path != oldPath)
         {
             _banner = $"{oldPath} does not exist at {RefText} ({ShortSha}).";
+            _bannerFromSelection = true;
             _isRootSelected = _selectedRow is null;
         }
 

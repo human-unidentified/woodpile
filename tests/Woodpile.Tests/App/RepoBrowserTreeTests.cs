@@ -355,6 +355,98 @@ public sealed class RepoBrowserTreeTests
         Assert.Empty(viewModel.Rows);
     }
 
+    [Fact]
+    public async Task MissingPathBanner_ClearsAfterSelectingExistingRowSameRowOrRoot()
+    {
+        using var repo = CreateRepo();
+        await using var browser = await OpenAsync(repo);
+        var viewModel = browser.ViewModel;
+
+        await viewModel.SelectPathAsync("src/lib/missing.cs");
+        Assert.Equal("src/lib", viewModel.SelectedRow?.Path);
+        Assert.Contains("src/lib/missing.cs", viewModel.Banner);
+
+        // Clicking the already selected nearest folder clears the stale warning.
+        viewModel.SelectedRow = viewModel.SelectedRow;
+        Assert.False(viewModel.HasBanner);
+
+        await viewModel.SelectPathAsync("nowhere/missing.txt");
+        Assert.True(viewModel.IsRootSelected);
+        Assert.Contains("nowhere/missing.txt", viewModel.Banner);
+
+        // Selecting the already selected root clears the stale warning too.
+        viewModel.SelectRoot();
+        Assert.True(viewModel.IsRootSelected);
+        Assert.False(viewModel.HasBanner);
+
+        await viewModel.SelectPathAsync("src/lib/missing.cs");
+        Assert.True(viewModel.HasBanner);
+        viewModel.SelectedRow = Find(viewModel, "alpha.txt");
+        Assert.False(viewModel.HasBanner);
+        Assert.Equal("alpha.txt", viewModel.SelectedRow?.Path);
+
+        await viewModel.SelectPathAsync("src/lib/missing.cs");
+        Assert.True(viewModel.HasBanner);
+        viewModel.SelectedRow = Find(viewModel, "src");
+        Assert.False(viewModel.HasBanner);
+    }
+
+    [Fact]
+    public async Task RefAndUnavailableRefBanners_StayAfterSelectingExistingRow()
+    {
+        using var repo = CreateRepo();
+        await using var browser = await OpenAsync(repo);
+        var viewModel = browser.ViewModel;
+
+        Assert.False(await viewModel.SelectInputAsync(string.Empty));
+        Assert.Equal("Enter a ref or commit.", viewModel.Banner);
+        viewModel.SelectedRow = Find(viewModel, "alpha.txt");
+        Assert.Equal("Enter a ref or commit.", viewModel.Banner);
+
+        Assert.False(await viewModel.SelectInputAsync("refs/heads/no-such-branch"));
+        Assert.True(viewModel.HasBanner);
+        var failedRef = viewModel.Banner;
+        viewModel.SelectedRow = Find(viewModel, "Zeta.txt");
+        Assert.Equal(failedRef, viewModel.Banner);
+
+        repo.Branch("temp");
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        using var unavailable = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "harbor",
+            BrowserReference.Named("refs/heads/temp"));
+        await unavailable.InitializeAsync();
+        repo.Run("branch", "-D", "temp");
+        await unavailable.RefreshAsync();
+        Assert.False(unavailable.IsAvailable);
+        Assert.Contains("was not found", unavailable.Banner);
+        unavailable.SelectRoot();
+        Assert.Contains("was not found", unavailable.Banner);
+    }
+
+    [Fact]
+    public async Task FolderReadErrorBanner_ClearsAfterSelectingAnExistingRow()
+    {
+        using var repo = new TempRepo();
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        using var vm = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "repo",
+            BrowserReference.Named("refs/heads/main"), _ => true,
+            (reference, _) => Task.FromResult(reference),
+            (tree, _) => tree == "bad"
+                ? Task.FromException<IReadOnlyList<TreeEntry>>(new IOException("unreadable"))
+                : Task.FromResult<IReadOnlyList<TreeEntry>>(
+                [
+                    new TreeEntry("040000", TreeEntryKind.Tree, "bad", null, "bad"),
+                    new TreeEntry("100644", TreeEntryKind.Blob, "file", 1, "file.txt"),
+                ]));
+        await vm.InitializeAsync();
+        var folder = vm.Rows.Cast<RepoTreeRow>().Single(row => row.Name == "bad");
+
+        await vm.ExpandAsync(folder);
+
+        Assert.Contains("Could not read this folder.", vm.Banner);
+        vm.SelectedRow = vm.Rows.Cast<RepoTreeRow>().Single(row => row.Name == "file.txt");
+        Assert.False(vm.HasBanner);
+    }
+
     private static async Task<Browser> OpenAsync(TempRepo repo, RepoTreeCache? cache = null, GitRunner? runner = null)
     {
         var session = await RepoSession.OpenAsync(runner ?? repo.Runner, repo.RepoPath);
