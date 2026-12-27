@@ -34,7 +34,13 @@ public partial class BlameView : UserControl
     {
         InitializeComponent();
         BlameControl.ContextFlyout = CreateLinesMenu();
-        BlameControl.CommitActivated += (_, commit) => ViewModel?.ShowCommit(commit.Sha);
+        BlameControl.CommitActivated += (_, commit) =>
+        {
+            if (ViewModel is { ShowCommitEnabled: true } viewModel)
+            {
+                viewModel.ShowCommit(commit.Sha);
+            }
+        };
         FindBox.KeyDown += OnFindBoxKeyDown;
     }
 
@@ -61,6 +67,30 @@ public partial class BlameView : UserControl
 
     /// <summary>Gives the keyboard focus to the blame lines.</summary>
     public void FocusLines() => BlameControl.Focus();
+
+    /// <summary>Closes the search box of Blame when it is open and returns the focus to the lines.</summary>
+    public bool TryCloseFind()
+    {
+        if (ViewModel is not { IsFindVisible: true } viewModel)
+        {
+            return false;
+        }
+
+        viewModel.IsFindVisible = false;
+        FocusLines();
+        return true;
+    }
+
+    /// <summary>Focuses the ready lines, or the Close button while the file has only a state message.</summary>
+    public bool TryFocusContent()
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return false;
+        }
+
+        return viewModel.IsReady ? BlameControl.Focus() : CloseButton.Focus();
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -107,7 +137,7 @@ public partial class BlameView : UserControl
         if (e.Key == Key.Escape)
         {
             e.Handled = true;
-            viewModel.IsFindVisible = false;
+            TryCloseFind();
             FocusLines();
         }
         else if (e.Key == Key.Enter)
@@ -193,7 +223,13 @@ public partial class BlameView : UserControl
 
     private MenuFlyout CreateLinesMenu()
     {
-        _showInHistory.Click += (_, _) => ViewModel?.ShowCommit(ViewModel.CurrentCommit!.Sha);
+        _showInHistory.Click += (_, _) =>
+        {
+            if (ViewModel is { ShowCommitEnabled: true } viewModel)
+            {
+                viewModel.ShowCommit(viewModel.CurrentCommit!.Sha);
+            }
+        };
         _blamePrevious.Click += async (_, _) =>
         {
             if (ViewModel is { } viewModel)
@@ -209,6 +245,7 @@ public partial class BlameView : UserControl
         {
             var commit = ViewModel?.CurrentCommit;
             var committed = commit is { IsUncommitted: false };
+            _showInHistory.IsVisible = ViewModel?.ShowCommitEnabled != false;
             _showInHistory.IsEnabled = committed;
             _showChange.IsEnabled = committed;
             _copySha.IsEnabled = committed;
@@ -258,13 +295,16 @@ public partial class BlameView : UserControl
 
         _subscribed = viewModel;
         PageRoot.DataContext = viewModel;
-        BlameControl.MessageProvider = viewModel is null ? null : viewModel.GetCommitMessage;
-        if (viewModel is not null)
+        if (viewModel is null)
         {
-            viewModel.ScrollRequested += OnScrollRequested;
-            viewModel.CommitMessageLoaded += OnCommitMessageLoaded;
-            viewModel.OptimizeRequested += OnOptimizeRequested;
+            BlameControl.Clear();
+            return;
         }
+
+        BlameControl.MessageProvider = viewModel.GetCommitMessage;
+        viewModel.ScrollRequested += OnScrollRequested;
+        viewModel.CommitMessageLoaded += OnCommitMessageLoaded;
+        viewModel.OptimizeRequested += OnOptimizeRequested;
     }
 
     private void OnOptimizeRequested(object? sender, EventArgs e) => OptimizeRequested?.Invoke(this, EventArgs.Empty);

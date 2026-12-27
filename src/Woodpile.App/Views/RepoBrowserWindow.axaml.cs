@@ -1,8 +1,10 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
@@ -19,6 +21,12 @@ public sealed partial class RepoBrowserWindow : Window
     private readonly int _cascadeIndex;
     private readonly bool _hasSavedPosition;
     private RepoBrowserViewModel? _viewModel;
+    private BlameViewModel? _watchedBlame;
+    private PendingFocusTarget _pendingFocus;
+    private IInputElement? _pendingFocusOrigin;
+    private bool _focusApplyQueued;
+    private bool _settingFocus;
+    private int _focusApplyAttempts;
 
     internal async Task SelectPathAsync(string path, TreeEntryKind? kind, int mode)
     {
@@ -42,6 +50,9 @@ public sealed partial class RepoBrowserWindow : Window
         TreeList.AddHandler(KeyDownEvent, OnTreeKeyDown, RoutingStrategies.Tunnel);
         // ListBox marks Enter handled before a bubble handler on it can run.
         RefList.AddHandler(KeyDownEvent, OnRefListKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, OnUserPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyDownEvent, OnUserKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(GotFocusEvent, OnWindowGotFocus, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
     public RepoBrowserWindow(
@@ -55,6 +66,9 @@ public sealed partial class RepoBrowserWindow : Window
         _cascadeIndex = cascadeIndex;
         DataContext = viewModel;
         WindowFonts.Attach(this);
+        viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        WatchBlame(viewModel.Blame);
+        ContentsView.EntryOpener = OpenContentsEntryAsync;
 
         Width = Math.Max(MinWidth, saved.Width ?? Width);
         Height = Math.Max(MinHeight, saved.Height ?? Height);
@@ -84,6 +98,7 @@ public sealed partial class RepoBrowserWindow : Window
         }
 
         viewModel.CloseRequested += Close;
+        viewModel.ContentsScrollRequested += OnContentsScrollRequested;
         Opened += OnOpened;
         Closing += OnClosing;
         Closed += OnClosed;
@@ -152,12 +167,34 @@ public sealed partial class RepoBrowserWindow : Window
     {
         if (_viewModel is { } viewModel)
         {
+            CancelPendingFocus();
+            if (_watchedBlame is not null)
+            {
+                _watchedBlame.PropertyChanged -= OnBlamePropertyChanged;
+                _watchedBlame = null;
+            }
+
+            viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             viewModel.CloseRequested -= Close;
+            viewModel.ContentsScrollRequested -= OnContentsScrollRequested;
+            BlameHost.ViewModel = null;
+            ContentsView.Cleanup();
             DataContext = null;
             viewModel.Dispose();
             _viewModel = null;
         }
     }
+
+    private void OnContentsScrollRequested(object? sender, RepoContentsScrollTarget target) =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (_viewModel is not null)
+                {
+                    ContentsView.ScrollToMatch(target);
+                }
+            },
+            DispatcherPriority.Loaded);
 
     private async void OnChevronClick(object? sender, RoutedEventArgs e)
     {
@@ -250,9 +287,248 @@ public sealed partial class RepoBrowserWindow : Window
             toggle.IsChecked = true;
         }
 
-        if (_viewModel is { } viewModel)
+        SetBlameMode(requestFocus: true);
+    }
+
+    private void SetBlameMode(bool requestFocus)
+    {
+        if (_viewModel is not { } viewModel)
         {
-            viewModel.DetailMode = 2;
+            return;
+        }
+
+        if (requestFocus && viewModel.CanBlame)
+        {
+            RequestFocus(PendingFocusTarget.Blame);
+        }
+
+        viewModel.DetailMode = 2;
+    }
+
+    private async Task OpenContentsEntryAsync(RepoTreeRow row)
+    {
+        if (_viewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        RequestFocus(PendingFocusTarget.Contents);
+        await viewModel.OpenContentsEntryAsync(row);
+    }
+
+    private void OnUserPointerPressed(object? sender, PointerPressedEventArgs e) => CancelPendingFocus();
+
+    private void OnUserKeyDown(object? sender, KeyEventArgs e) => CancelPendingFocus();
+
+    private void OnWindowGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (_settingFocus || _pendingFocus == PendingFocusTarget.None)
+        {
+            return;
+        }
+
+        if (e.Source is Control { IsEffectivelyVisible: true } focused
+            && !ReferenceEquals(focused, this)
+            && !ReferenceEquals(focused, _pendingFocusOrigin))
+        {
+            CancelPendingFocus();
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(RepoBrowserViewModel.Blame))
+        {
+            WatchBlame(_viewModel?.Blame);
+        }
+
+        if (_pendingFocus == PendingFocusTarget.None)
+        {
+            return;
+        }
+
+        if (e.PropertyName is nameof(RepoBrowserViewModel.DetailMode)
+            or nameof(RepoBrowserViewModel.IsContentsMode)
+            or nameof(RepoBrowserViewModel.IsBlameMode)
+            or nameof(RepoBrowserViewModel.IsContentsLoading)
+            or nameof(RepoBrowserViewModel.HasContentsLines)
+            or nameof(RepoBrowserViewModel.HasContentsEntries)
+            or nameof(RepoBrowserViewModel.HasContentsMessage)
+            or nameof(RepoBrowserViewModel.HasContentsNotice)
+            or nameof(RepoBrowserViewModel.Blame))
+        {
+            ScheduleFocusApply();
+        }
+    }
+
+    private void WatchBlame(BlameViewModel? blame)
+    {
+        if (ReferenceEquals(_watchedBlame, blame))
+        {
+            return;
+        }
+
+        if (_watchedBlame is not null)
+        {
+            _watchedBlame.PropertyChanged -= OnBlamePropertyChanged;
+        }
+
+        _watchedBlame = blame;
+        if (blame is not null)
+        {
+            blame.PropertyChanged += OnBlamePropertyChanged;
+        }
+    }
+
+    private void OnBlamePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_pendingFocus == PendingFocusTarget.Blame)
+        {
+            ScheduleFocusApply();
+        }
+    }
+
+    private void RequestFocus(PendingFocusTarget target)
+    {
+        _pendingFocus = target;
+        _pendingFocusOrigin = FocusManager?.GetFocusedElement();
+        _focusApplyAttempts = 0;
+        ScheduleFocusApply();
+    }
+
+    private void CancelPendingFocus()
+    {
+        _pendingFocus = PendingFocusTarget.None;
+        _pendingFocusOrigin = null;
+        _focusApplyAttempts = 0;
+    }
+
+    private void ScheduleFocusApply()
+    {
+        if (_focusApplyQueued || _pendingFocus == PendingFocusTarget.None || _viewModel is null)
+        {
+            return;
+        }
+
+        _focusApplyQueued = true;
+        Dispatcher.UIThread.Post(ApplyPendingFocus, DispatcherPriority.Loaded);
+    }
+
+    private void ApplyPendingFocus()
+    {
+        _focusApplyQueued = false;
+        if (_pendingFocus == PendingFocusTarget.None || _viewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        if (_pendingFocus == PendingFocusTarget.Contents)
+        {
+            if (!viewModel.IsContentsMode)
+            {
+                CancelPendingFocus();
+                return;
+            }
+
+            if (viewModel.IsContentsLoading)
+            {
+                return;
+            }
+
+            if (!viewModel.HasSelection ||
+                !(viewModel.HasContentsLines || viewModel.HasContentsEntries ||
+                  viewModel.HasContentsMessage || viewModel.HasContentsNotice))
+            {
+                return;
+            }
+
+            if (FocusMovedByUser())
+            {
+                CancelPendingFocus();
+                return;
+            }
+
+            _settingFocus = true;
+            bool focused;
+            try
+            {
+                focused = ContentsView.FocusContent();
+            }
+            finally
+            {
+                _settingFocus = false;
+            }
+
+            if (focused)
+            {
+                CancelPendingFocus();
+            }
+            else
+            {
+                RetryOrCancelFocus();
+            }
+        }
+        else if (_pendingFocus == PendingFocusTarget.Blame)
+        {
+            if (!viewModel.IsBlameMode)
+            {
+                CancelPendingFocus();
+                return;
+            }
+
+            if (viewModel.Blame is not { } blame || blame.State is BlameState.Idle or BlameState.Loading)
+            {
+                return;
+            }
+
+            if (FocusMovedByUser())
+            {
+                CancelPendingFocus();
+                return;
+            }
+
+            _settingFocus = true;
+            bool focused;
+            try
+            {
+                focused = BlameHost.TryFocusContent();
+            }
+            finally
+            {
+                _settingFocus = false;
+            }
+
+            if (focused)
+            {
+                CancelPendingFocus();
+            }
+            else
+            {
+                RetryOrCancelFocus();
+            }
+        }
+    }
+
+    private bool FocusMovedByUser()
+    {
+        var focused = FocusManager?.GetFocusedElement() as Control;
+        if (focused is null || ReferenceEquals(focused, this) || ReferenceEquals(focused, _pendingFocusOrigin))
+        {
+            return false;
+        }
+
+        return focused.IsEffectivelyVisible;
+    }
+
+    private void RetryOrCancelFocus()
+    {
+        if (++_focusApplyAttempts < 3)
+        {
+            ScheduleFocusApply();
+        }
+        else
+        {
+            CancelPendingFocus();
         }
     }
 
@@ -301,12 +577,13 @@ public sealed partial class RepoBrowserWindow : Window
     {
         await UiErrorBoundary.RunUiAsync(this, async () =>
         {
-            if (e.Handled)
+            if (e.Handled || _viewModel is not { } viewModel)
             {
                 return;
             }
 
-            if (e.Key == Key.W && e.KeyModifiers == Shortcuts.PlatformModifier)
+            var modifier = Shortcuts.PlatformModifier;
+            if (e.Key == Key.W && e.KeyModifiers == modifier)
             {
                 e.Handled = true;
                 Close();
@@ -315,6 +592,54 @@ public sealed partial class RepoBrowserWindow : Window
             {
                 e.Handled = true;
                 await RefreshAsync();
+            }
+            else if (e.KeyModifiers == modifier && e.Key is Key.D1 or Key.NumPad1)
+            {
+                e.Handled = true;
+                RequestFocus(PendingFocusTarget.Contents);
+                viewModel.DetailMode = 0;
+            }
+            else if (e.KeyModifiers == modifier && e.Key is Key.D2 or Key.NumPad2)
+            {
+                e.Handled = true;
+                viewModel.DetailMode = 1;
+            }
+            else if (e.KeyModifiers == modifier && e.Key is Key.D3 or Key.NumPad3)
+            {
+                e.Handled = true;
+                SetBlameMode(requestFocus: true);
+            }
+            else if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+            {
+                if (viewModel.IsBlameMode && viewModel.Blame is { IsFindVisible: true })
+                {
+                    e.Handled = true;
+                    BlameHost.TryCloseFind();
+                }
+                else if (viewModel.IsBlameMode)
+                {
+                    e.Handled = true;
+                    RequestFocus(PendingFocusTarget.Contents);
+                    viewModel.DetailMode = 0;
+                }
+                else if (viewModel.IsContentsMode && viewModel.IsContentsFindVisible)
+                {
+                    e.Handled = true;
+                    ContentsView.CloseFind();
+                }
+            }
+            else if (e.Key == Key.F && e.KeyModifiers == modifier && FocusManager?.GetFocusedElement() is not TextBox)
+            {
+                if (viewModel.IsBlameMode && viewModel.Blame is not null)
+                {
+                    e.Handled = true;
+                    BlameHost.OpenFind();
+                }
+                else if (viewModel.IsContentsMode && viewModel.HasContentsLines)
+                {
+                    e.Handled = true;
+                    ContentsView.OpenFind();
+                }
             }
         }, "Browse files");
     }
@@ -325,5 +650,12 @@ public sealed partial class RepoBrowserWindow : Window
         {
             await viewModel.RefreshAsync();
         }
+    }
+
+    private enum PendingFocusTarget
+    {
+        None,
+        Contents,
+        Blame,
     }
 }

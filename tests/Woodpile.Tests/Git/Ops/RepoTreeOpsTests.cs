@@ -137,6 +137,35 @@ public sealed class RepoTreeOpsTests
     }
 
     [Fact]
+    public async Task ListAsync_GitlinkAndSymlink_KeepKindsAndReadSymlinkTargetFromGit()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "a\n");
+        repo.Commit("First");
+        var commit = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        repo.WriteFile("link-source", "dir/file.txt");
+        var blob = repo.Run("hash-object", "-w", "link-source").StandardOutput.Trim();
+        File.Delete(Path.Combine(repo.RepoPath, "link-source"));
+        repo.Run("update-index", "--add", "--cacheinfo", "120000", blob, "link");
+        repo.Run("update-index", "--add", "--cacheinfo", "160000", commit, "sub");
+        repo.Run("commit", "--quiet", "-m", "Add link and submodule");
+        var ops = new RepoTreeOps(repo.Runner);
+
+        var entries = await ops.ListAsync(repo.RepoPath, "HEAD");
+
+        var link = entries.Single(entry => entry.Name == "link");
+        Assert.Equal(TreeEntryKind.Symlink, link.Kind);
+        Assert.Equal(blob, link.Oid);
+        var content = await ops.ReadBlobAsync(repo.RepoPath, link.Oid, link.Size!.Value, 1024);
+        Assert.Equal(BlobContentKind.Text, content.Kind);
+        Assert.Equal("dir/file.txt", content.Text);
+        var submodule = entries.Single(entry => entry.Name == "sub");
+        Assert.Equal(TreeEntryKind.Submodule, submodule.Kind);
+        Assert.Equal(commit, submodule.Oid);
+        Assert.Null(submodule.Size);
+    }
+
+    [Fact]
     public async Task ListAllPathsAsync_ReturnsEveryFilePath()
     {
         using var repo = new TempRepo();

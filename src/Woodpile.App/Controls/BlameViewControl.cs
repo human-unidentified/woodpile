@@ -1,10 +1,12 @@
 using System.Globalization;
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Woodpile.App.Themes;
@@ -31,28 +33,51 @@ public sealed class BlameViewControl : Decorator
     public static readonly StyledProperty<double> DiffFontSizeProperty =
         AvaloniaProperty.Register<BlameViewControl, double>(nameof(DiffFontSize), MonoTextMetrics.DefaultFontSize);
 
+    /// <summary>False hides the age strip, the author column and every action of that column.</summary>
+    public static readonly StyledProperty<bool> ShowAuthorColumnProperty =
+        AvaloniaProperty.Register<BlameViewControl, bool>(nameof(ShowAuthorColumn), true);
+
     /// <summary>The selected line, 1-based as in the number column. 0 means no line.</summary>
     public static readonly StyledProperty<int> CurrentLineProperty =
         AvaloniaProperty.Register<BlameViewControl, int>(nameof(CurrentLine), 0, defaultBindingMode: BindingMode.TwoWay);
 
+    public static readonly DirectProperty<BlameViewControl, bool> IsMeasuringWidthProperty =
+        AvaloniaProperty.RegisterDirect<BlameViewControl, bool>(nameof(IsMeasuringWidth), control => control.IsMeasuringWidth);
+
+    public static readonly DirectProperty<BlameViewControl, bool> HasLayoutErrorProperty =
+        AvaloniaProperty.RegisterDirect<BlameViewControl, bool>(nameof(HasLayoutError), control => control.HasLayoutError);
+
     private readonly BlameCanvas _canvas;
+    private readonly ScrollViewer _scrollViewer;
+    private bool _suspended;
+    private bool _isMeasuringWidth;
+    private bool _hasLayoutError;
 
     public BlameViewControl()
     {
         Focusable = true;
-        _canvas = new BlameCanvas(() => Focus());
-        _canvas.CurrentLineChanged += (_, line) => SetCurrentValue(CurrentLineProperty, line + 1);
+        _canvas = new BlameCanvas(
+            () => Focus(),
+            value => SetAndRaise(IsMeasuringWidthProperty, ref _isMeasuringWidth, value),
+            value => SetAndRaise(HasLayoutErrorProperty, ref _hasLayoutError, value));
+        _canvas.CurrentLineChanged += (_, line) =>
+        {
+            if (!_suspended)
+            {
+                SetCurrentValue(CurrentLineProperty, line + 1);
+            }
+        };
         _canvas.CommitActivated += (_, commit) => CommitActivated?.Invoke(this, commit);
 
-        var scrollViewer = new ScrollViewer
+        _scrollViewer = new ScrollViewer
         {
             Content = _canvas,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Background = Brushes.Transparent,
         };
-        _canvas.Attach(scrollViewer);
-        Child = new Grid { Children = { scrollViewer, _canvas.ToolTipPopup } };
+        _canvas.Attach(_scrollViewer);
+        Child = new Grid { Children = { _scrollViewer, _canvas.ToolTipPopup } };
     }
 
     public IReadOnlyList<string>? Lines
@@ -79,6 +104,12 @@ public sealed class BlameViewControl : Decorator
         set => SetValue(DiffFontSizeProperty, value);
     }
 
+    public bool ShowAuthorColumn
+    {
+        get => GetValue(ShowAuthorColumnProperty);
+        set => SetValue(ShowAuthorColumnProperty, value);
+    }
+
     public int CurrentLine
     {
         get => GetValue(CurrentLineProperty);
@@ -86,6 +117,13 @@ public sealed class BlameViewControl : Decorator
     }
 
     public BlameCommit? CurrentCommit => _canvas.CurrentCommit;
+
+    public bool IsMeasuringWidth => _isMeasuringWidth;
+
+    public bool HasLayoutError => _hasLayoutError;
+
+    public string LayoutErrorText =>
+        $"Could not display the file; width is incomplete. Select a line and press {Shortcuts.Modifier}+C to copy it.";
 
     /// <summary>Gives the full commit message for the tooltip. Return null to show the summary.</summary>
     public Func<BlameCommit, string?>? MessageProvider
@@ -100,11 +138,71 @@ public sealed class BlameViewControl : Decorator
     /// <summary>Builds an open tooltip again, for example when the full commit message has arrived.</summary>
     public void RefreshToolTip() => _canvas.RefreshToolTip();
 
+    /// <summary>Drops the shown text and every cache, for example when the view model is removed.</summary>
+    public void Clear()
+    {
+        _canvas.Clear();
+        MessageProvider = null;
+    }
+
     /// <summary>Selects the line (1-based) and scrolls so that it is visible.</summary>
     public void ScrollToLine(int line)
     {
         CurrentLine = line;
         _canvas.RevealCurrent();
+    }
+
+    /// <summary>Selects the line (1-based) and brings the character range into the visible column.</summary>
+    public void ScrollToMatch(int line, int characterIndex, int length)
+    {
+        CurrentLine = line;
+        _canvas.RevealCurrent();
+        _canvas.RevealColumn(line - 1, characterIndex, length);
+    }
+
+    internal double HorizontalOffset => _scrollViewer.Offset.X;
+
+    internal double HorizontalExtent => _scrollViewer.Extent.Width;
+
+    internal double HorizontalViewport => _scrollViewer.Viewport.Width;
+
+    internal double GutterWidth => _canvas.GutterWidth;
+
+    internal double CharWidth => _canvas.CharWidth;
+
+    internal ScrollViewer ScrollViewerForTests => _scrollViewer;
+
+    internal bool IsCharacterVisible(int line, int characterIndex) =>
+        _canvas.IsCharacterVisible(line - 1, characterIndex);
+
+    internal double LineTextWidthForTests(int line) => _canvas.LineTextWidth(line - 1);
+
+    internal bool LineUsesPixelLayoutForTests(int line) => _canvas.LineUsesPixelLayout(line - 1);
+
+    internal int LineChunkCountForTests(int line) => _canvas.LineChunkCount(line - 1);
+
+    internal int CachedChunkLayoutsForTests => _canvas.CachedChunkLayouts;
+
+    internal int CachedContentSlicesForTests => _canvas.CachedContentSlices;
+
+    internal int CachedMeasurerRunsForTests => _canvas.CachedMeasurerRuns;
+
+    internal string? LineDisplayForTests(int line) => _canvas.LineDisplay(line - 1);
+
+    internal int MeasuredLineCountForTests => _canvas.MeasuredLineCount;
+
+    internal double MeasuredMaxWidthForTests => _canvas.MeasuredMaxWidth;
+
+    internal int CachedContentLinesForTests => _canvas.CachedContentLines;
+
+    internal bool IsLineMeasuredForTests(int line) => _canvas.IsLineMeasured(line - 1);
+
+    internal void MeasureBatchForTests(int count) => _canvas.MeasureBatch(count, false);
+
+    internal Action<string, string>? LayoutProbeForTests
+    {
+        get => _canvas.LayoutProbeForTests;
+        set => _canvas.LayoutProbeForTests = value;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -127,6 +225,12 @@ public sealed class BlameViewControl : Decorator
         {
             _canvas.SetFont(DiffTypeface, DiffFontSize);
         }
+        else if (change.Property == ShowAuthorColumnProperty)
+        {
+            _scrollViewer.HorizontalScrollBarVisibility =
+                ShowAuthorColumn ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+            _canvas.SetShowAuthorColumn(ShowAuthorColumn);
+        }
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -138,21 +242,59 @@ public sealed class BlameViewControl : Decorator
         }
     }
 
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _suspended = true;
+        _canvas.Clear();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (_suspended)
+        {
+            _canvas.Lines = Lines ?? [];
+            _canvas.Model = Model;
+            _canvas.SetCurrentLine(CurrentLine - 1);
+            _suspended = false;
+        }
+    }
+
     private sealed class BlameCanvas : Control
     {
         private const int MaxCachedLines = 1024;
+        private const int MaxCachedChunks = 512;
         private const double ToolTipMaxWidth = 480;
+        private const double NumberPadding = MonoTextMetrics.NumberPadding;
         private static readonly TimeSpan ToolTipDelay = TimeSpan.FromMilliseconds(450);
 
         private readonly Action _requestFocus;
+        private readonly Action<bool> _setMeasuring;
+        private readonly Action<bool> _setLayoutError;
         private readonly Dictionary<int, LineTexts> _lineCache = new();
+        private readonly Dictionary<int, FormattedText> _numberCache = new();
+        private readonly Dictionary<SliceKey, ContentSlice> _contentCache = new();
+        private readonly Dictionary<ChunkKey, TextLayout> _chunkCache = new();
         private readonly Dictionary<int, AuthorTexts> _authorCache = new();
         private readonly IBrush[] _ageBrushes = new IBrush[BlameAge.BucketCount];
         private readonly DispatcherTimer _toolTipTimer = new() { Interval = ToolTipDelay };
         private IReadOnlyList<string> _lines = [];
+        private readonly Dictionary<int, ContentsLine> _contents = new();
+        private double[]? _lineWidths;
+        private int _measurementVersion;
+        private int _measurementIndex;
+        private int _measuredLineCount;
+        private bool _widthUpdateQueued;
+        private bool _layoutFailed;
+        private ContentsTextMeasurer? _measurer;
+        private bool _isMonospace;
         private BlameModel? _model;
         private ScrollViewer? _scrollViewer;
         private bool? _cachedDarkTheme;
+        private bool _showAuthorColumn = true;
+        private double _charWidth = 8.0;
+        private double _maxLineWidth;
         private IBrush _foreground = Brushes.Black;
         private IBrush _muted = Brushes.Gray;
         private IBrush _border = Brushes.Gray;
@@ -171,9 +313,11 @@ public sealed class BlameViewControl : Decorator
         private int _hoverLine = -1;
         private int _toolTipLine = -1;
 
-        public BlameCanvas(Action requestFocus)
+        public BlameCanvas(Action requestFocus, Action<bool> setMeasuring, Action<bool> setLayoutError)
         {
             _requestFocus = requestFocus;
+            _setMeasuring = setMeasuring;
+            _setLayoutError = setLayoutError;
             ToolTipPopup = new Popup
             {
                 Placement = PlacementMode.Right,
@@ -197,16 +341,31 @@ public sealed class BlameViewControl : Decorator
 
         public Func<BlameCommit, string?>? MessageProvider { get; set; }
 
+        internal Action<string, string>? LayoutProbeForTests { get; set; }
+
         public BlameCommit? CurrentCommit =>
             _model is { } model && _current >= 0 && _current < model.LineCount ? model.CommitAt(_current) : null;
+
+        internal double GutterWidth => _gutterWidth;
+
+        internal double CharWidth => _charWidth;
 
         public IReadOnlyList<string> Lines
         {
             set
             {
                 _lines = value;
+                ClearContentCaches();
                 _lineCache.Clear();
                 _authorCache.Clear();
+                _numberCache.Clear();
+                HideToolTip();
+                UpdateLineMetrics();
+                if (!_showAuthorColumn && _scrollViewer is not null && _scrollViewer.Offset.X != 0)
+                {
+                    _scrollViewer.Offset = new Vector(0, _scrollViewer.Offset.Y);
+                }
+
                 if (_current >= _lines.Count)
                 {
                     SetCurrentLine(-1);
@@ -231,9 +390,54 @@ public sealed class BlameViewControl : Decorator
                 {
                     _model.Changed += OnModelChanged;
                 }
+                else
+                {
+                    HideToolTip();
+                }
 
                 OnModelChanged(this, EventArgs.Empty);
             }
+        }
+
+        public void SetShowAuthorColumn(bool show)
+        {
+            if (_showAuthorColumn == show)
+            {
+                return;
+            }
+
+            _showAuthorColumn = show;
+            if (!show)
+            {
+                HideToolTip();
+                SetHover(-1);
+            }
+
+            _lineCache.Clear();
+            _authorCache.Clear();
+            _numberCache.Clear();
+            ClearContentCaches();
+            UpdateLineMetrics();
+            if (show && _scrollViewer is not null && _scrollViewer.Offset.X != 0)
+            {
+                _scrollViewer.Offset = new Vector(0, _scrollViewer.Offset.Y);
+            }
+
+            InvalidateMeasure();
+            InvalidateVisual();
+        }
+
+        public void Clear()
+        {
+            Lines = [];
+            Model = null;
+            SetCurrentLine(-1);
+            _hoverLine = -1;
+            _toolTipLine = -1;
+            HideToolTip();
+            ToolTipPopup.Child = null;
+            _measurer?.Clear();
+            _measurer = null;
         }
 
         public void SetFont(Typeface? typeface, double fontSize)
@@ -241,12 +445,22 @@ public sealed class BlameViewControl : Decorator
             _fontSize = MonoTextMetrics.ClampFontSize(fontSize);
             _typeface = FontSafety.EnsureTypeface(typeface, FontSafety.DefaultDiffFamily);
             _rowHeight = MonoTextMetrics.RowHeight(_fontSize);
-            _gutterWidth = MonoTextMetrics.GutterWidth(_fontSize);
+            _charWidth = new FormattedText(
+                new string('0', 32),
+                CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight,
+                _typeface,
+                _fontSize,
+                Brushes.Black).Width / 32;
             var probe = CreateText("Ag", Brushes.Black);
             _textHeight = probe.Height;
-            _columns = BlameColumns.Create(CreateText("0", Brushes.Black).Width, _gutterWidth);
+            _isMonospace = IsMonospace(_typeface, _fontSize, _charWidth);
             _lineCache.Clear();
             _authorCache.Clear();
+            _numberCache.Clear();
+            ClearContentCaches();
+            _measurer = null;
+            UpdateLineMetrics();
             InvalidateMeasure();
             InvalidateVisual();
         }
@@ -254,11 +468,160 @@ public sealed class BlameViewControl : Decorator
         public void Attach(ScrollViewer scrollViewer)
         {
             _scrollViewer = scrollViewer;
-            scrollViewer.ScrollChanged += (_, _) =>
+            scrollViewer.ScrollChanged += (_, _) => OnScrolled();
+            scrollViewer.SizeChanged += (_, _) =>
             {
                 HideToolTip();
+                InvalidateMeasure();
                 InvalidateVisual();
             };
+        }
+
+        private void OnScrolled()
+        {
+            HideToolTip();
+            InvalidateVisual();
+        }
+
+        private void UpdateLineMetrics()
+        {
+            _gutterWidth = MonoTextMetrics.LineNumberGutterWidth(_fontSize, _charWidth, _lines.Count);
+            if (_showAuthorColumn)
+            {
+                _lineWidths = null;
+                _maxLineWidth = 0;
+                _columns = BlameColumns.Create(_charWidth, _gutterWidth, true);
+                return;
+            }
+
+            if (_lines.Count == 0)
+            {
+                _lineWidths = null;
+                _maxLineWidth = 0;
+                _columns = BlameColumns.Create(_charWidth, _gutterWidth, false);
+                return;
+            }
+
+            _lineWidths = new double[_lines.Count];
+            Array.Fill(_lineWidths, -1);
+            _measurementIndex = 0;
+            _measuredLineCount = 0;
+            _maxLineWidth = 0;
+            _columns = BlameColumns.Create(_charWidth, _gutterWidth, false);
+            _setMeasuring(true);
+            ScheduleMeasurement(_measurementVersion);
+        }
+
+        private ContentsLine CreateContentLine(int lineIndex)
+        {
+            var line = _lines[lineIndex];
+            LayoutProbeForTests?.Invoke("measure", line);
+            if (_isMonospace && MonoTextLine.CanUseAsciiCells(line))
+            {
+                return ContentsLine.FromCell(MonoTextLine.Analyze(line));
+            }
+
+            _measurer ??= new ContentsTextMeasurer(_typeface, _fontSize);
+            var display = line.Length > ContentsLineLayout.MaxLineChars
+                ? $"Line too long to display accurately. Select the line and press {Shortcuts.Modifier}+C to copy it."
+                : line;
+            return ContentsLine.FromPixel(new ContentsLineLayout(display, _measurer));
+        }
+
+        private ContentsLine GetContentLine(int lineIndex)
+        {
+            if (!_contents.TryGetValue(lineIndex, out var content))
+            {
+                content = CreateContentLine(lineIndex);
+                if (_contents.Count >= MaxCachedChunks)
+                {
+                    _contents.Clear();
+                }
+
+                _contents.Add(lineIndex, content);
+            }
+
+            RecordWidth(lineIndex, content);
+            return content;
+        }
+
+        private void RecordWidth(int lineIndex, ContentsLine content)
+        {
+            if (_lineWidths is not { } widths || widths[lineIndex] >= 0)
+            {
+                return;
+            }
+
+            var width = content.Cell is { } cell ? cell.Cells * _charWidth : content.Pixel?.Width ?? 0;
+            widths[lineIndex] = width;
+            _measuredLineCount++;
+            if (width > _maxLineWidth)
+            {
+                _maxLineWidth = width;
+            }
+
+            if (!_widthUpdateQueued)
+            {
+                _widthUpdateQueued = true;
+                var version = _measurementVersion;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (version == _measurementVersion && _lineWidths is { } current)
+                    {
+                        _widthUpdateQueued = false;
+                        _setMeasuring(_measuredLineCount < current.Length);
+                        InvalidateMeasure();
+                    }
+                }, DispatcherPriority.Loaded);
+            }
+        }
+
+        private void ScheduleMeasurement(int version) =>
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (version == _measurementVersion && _lineWidths is not null)
+                {
+                    MeasureBatch(32, true);
+                }
+            }, DispatcherPriority.Background);
+
+        internal void MeasureBatch(int maxLines, bool reschedule)
+        {
+            if (_layoutFailed || _lineWidths is not { } widths)
+            {
+                return;
+            }
+
+            var start = Stopwatch.GetTimestamp();
+            var count = 0;
+            while (_measurementIndex < widths.Length && count < maxLines)
+            {
+                var index = _measurementIndex++;
+                if (widths[index] < 0)
+                {
+                    try
+                    {
+                        RecordWidth(index, CreateContentLine(index));
+                    }
+                    catch (Exception exception) when (IsRecoverableLayoutError(exception))
+                    {
+                        FailLayout(exception);
+                        return;
+                    }
+
+                    count++;
+                }
+
+                if (reschedule && Stopwatch.GetElapsedTime(start).TotalMilliseconds >= 4)
+                {
+                    break;
+                }
+            }
+
+            if (reschedule && _measuredLineCount < widths.Length)
+            {
+                ScheduleMeasurement(_measurementVersion);
+            }
         }
 
         public void SetCurrentLine(int line)
@@ -289,6 +652,147 @@ public sealed class BlameViewControl : Decorator
             }
         }
 
+        public void RevealColumn(int lineIndex, int characterIndex, int length)
+        {
+            if (_showAuthorColumn || _scrollViewer is null || lineIndex < 0 || lineIndex >= _lines.Count)
+            {
+                return;
+            }
+
+            GetContentRange(lineIndex, characterIndex, length, out var matchStart, out var matchEnd);
+            if (_layoutFailed)
+            {
+                return;
+            }
+
+            InvalidateMeasure();
+            _scrollViewer.UpdateLayout();
+            if (matchEnd <= matchStart)
+            {
+                matchEnd = matchStart + _charWidth;
+            }
+
+            var textWidth = ViewportWidth() - UiTokens.Thickness("WpScrollBarGutter").Right - _columns.TextLeft;
+            if (textWidth <= 0)
+            {
+                return;
+            }
+
+            var maxOffset = Math.Max(0, _scrollViewer.Extent.Width - _scrollViewer.Viewport.Width);
+            var offset = _scrollViewer.Offset.X;
+            var margin = Math.Min(_charWidth * 2, textWidth / 4);
+            if (matchStart < offset + margin || matchEnd > offset + textWidth - margin)
+            {
+                offset = Math.Max(0, matchStart - margin);
+            }
+
+            offset = Math.Clamp(offset, 0, maxOffset);
+            if (Math.Abs(offset - _scrollViewer.Offset.X) > 0.5)
+            {
+                _scrollViewer.Offset = new Vector(offset, _scrollViewer.Offset.Y);
+            }
+        }
+
+        public bool IsCharacterVisible(int lineIndex, int characterIndex)
+        {
+            if (_showAuthorColumn || _layoutFailed || _scrollViewer is null || lineIndex < 0 || lineIndex >= _lines.Count)
+            {
+                return false;
+            }
+
+            GetContentRange(lineIndex, characterIndex, 1, out var startPixel, out _);
+            if (_layoutFailed)
+            {
+                return false;
+            }
+
+            var screenX = _columns.TextLeft + startPixel - _scrollViewer.Offset.X;
+            var textRight = ViewportWidth() - UiTokens.Thickness("WpScrollBarGutter").Right;
+            return screenX >= _columns.TextLeft - 0.5 && screenX < textRight;
+        }
+
+        internal double LineTextWidth(int lineIndex)
+        {
+            if (_showAuthorColumn || _lineWidths is null || lineIndex < 0 || lineIndex >= _lines.Count)
+            {
+                return 0;
+            }
+
+            var content = GetContentLine(lineIndex);
+            return content.Cell is { } cell ? cell.Cells * _charWidth : content.Pixel?.Width ?? 0;
+        }
+
+        internal int CachedChunkLayouts => _chunkCache.Count;
+
+        internal int CachedContentSlices => _contentCache.Count;
+
+        internal int CachedMeasurerRuns => _measurer?.CachedRuns ?? 0;
+
+        internal int MeasuredLineCount => _measuredLineCount;
+
+        internal double MeasuredMaxWidth => _maxLineWidth;
+
+        internal int CachedContentLines => _contents.Count;
+
+        internal bool IsLineMeasured(int lineIndex) =>
+            _lineWidths is { } widths && lineIndex >= 0 && lineIndex < widths.Length && widths[lineIndex] >= 0;
+
+        internal string? LineDisplay(int lineIndex) =>
+            _lineWidths is not null && lineIndex >= 0 && lineIndex < _lines.Count &&
+            GetContentLine(lineIndex).Pixel is { ChunkCount: > 0 } pixel
+                ? pixel.BuildChunkDisplay(0, out _, out _)
+                : null;
+
+        internal bool LineUsesPixelLayout(int lineIndex) =>
+            !_showAuthorColumn && _lineWidths is not null && lineIndex >= 0 && lineIndex < _lines.Count &&
+            GetContentLine(lineIndex).Pixel is not null;
+
+        internal int LineChunkCount(int lineIndex)
+        {
+            if (_showAuthorColumn || _lineWidths is null || lineIndex < 0 || lineIndex >= _lines.Count)
+            {
+                return 0;
+            }
+
+            var content = GetContentLine(lineIndex);
+            return content.Cell is not null ? 1 : content.Pixel?.ChunkCount ?? 0;
+        }
+
+        private void GetContentRange(
+            int lineIndex,
+            int characterIndex,
+            int length,
+            out double startPixel,
+            out double endPixel)
+        {
+            startPixel = 0;
+            endPixel = 0;
+            if (_layoutFailed || _lineWidths is null || lineIndex < 0 || lineIndex >= _lines.Count)
+            {
+                return;
+            }
+
+            try
+            {
+                LayoutProbeForTests?.Invoke("search", _lines[lineIndex]);
+                var content = GetContentLine(lineIndex);
+                if (content.Cell is { } cell)
+                {
+                    cell.CellRangeForCharacters(characterIndex, length, out var startCell, out var endCell);
+                    startPixel = startCell * _charWidth;
+                    endPixel = endCell * _charWidth;
+                }
+                else if (content.Pixel is { } pixel)
+                {
+                    pixel.GetRangePixels(characterIndex, length, out startPixel, out endPixel);
+                }
+            }
+            catch (Exception exception) when (IsRecoverableLayoutError(exception))
+            {
+                FailLayout(exception);
+            }
+        }
+
         public bool HandleKey(KeyEventArgs e)
         {
             if (_lines.Count == 0)
@@ -296,7 +800,7 @@ public sealed class BlameViewControl : Decorator
                 return false;
             }
 
-            var group = e.KeyModifiers.HasFlag(KeyModifiers.Alt) && _model is not null && _current >= 0;
+            var group = _showAuthorColumn && e.KeyModifiers.HasFlag(KeyModifiers.Alt) && _model is not null && _current >= 0;
             var page = BlameLayout.PageLines(ViewportHeight(), _rowHeight);
             int target;
             switch (e.Key)
@@ -320,7 +824,7 @@ public sealed class BlameViewControl : Decorator
                     target = _lines.Count - 1;
                     break;
                 case Key.Enter:
-                    if (CurrentCommit is { IsUncommitted: false } commit)
+                    if (_showAuthorColumn && CurrentCommit is { IsUncommitted: false } commit)
                     {
                         CommitActivated?.Invoke(this, commit);
                     }
@@ -338,8 +842,27 @@ public sealed class BlameViewControl : Decorator
 
         protected override Size MeasureOverride(Size availableSize)
         {
-            var width = double.IsInfinity(availableSize.Width) ? 0 : availableSize.Width;
-            return new Size(width, _lines.Count * _rowHeight);
+            var height = _lines.Count * _rowHeight;
+            if (_showAuthorColumn)
+            {
+                var width = double.IsInfinity(availableSize.Width) ? 0 : availableSize.Width;
+                return new Size(width, height);
+            }
+
+            var viewport = ViewportWidth();
+            if (viewport <= 0 && !double.IsInfinity(availableSize.Width))
+            {
+                viewport = availableSize.Width;
+            }
+
+            var contentWidth = _columns.TextLeft + _maxLineWidth + UiTokens.Thickness("WpScrollBarGutter").Right;
+            var desiredWidth = Math.Max(viewport, contentWidth);
+            if (double.IsInfinity(desiredWidth) || desiredWidth < 0)
+            {
+                desiredWidth = 0;
+            }
+
+            return new Size(desiredWidth, height);
         }
 
         public override void Render(DrawingContext context)
@@ -355,8 +878,14 @@ public sealed class BlameViewControl : Decorator
             EnsureThemeBrushes();
             var offsetY = _scrollViewer?.Offset.Y ?? 0;
             var (first, last) = BlameLayout.VisibleRange(offsetY, ViewportHeight(), _rowHeight, _lines.Count);
-            var width = Bounds.Width;
-            var textRight = width - UiTokens.Thickness("WpScrollBarGutter").Right;
+            var viewportWidth = _showAuthorColumn ? Bounds.Width : ViewportWidth();
+            if (viewportWidth <= 0)
+            {
+                viewportWidth = Bounds.Width;
+            }
+
+            var offsetX = _showAuthorColumn ? 0 : _scrollViewer?.Offset.X ?? 0;
+            var textRight = viewportWidth - UiTokens.Thickness("WpScrollBarGutter").Right;
             var model = _model is { } m && m.LineCount == _lines.Count ? m : null;
             var hoverGroup = model is not null ? model.GroupIndexOfLine(_hoverLine) : -1;
             var groupIndex = model?.GroupIndexOfLine(first) ?? -1;
@@ -377,46 +906,78 @@ public sealed class BlameViewControl : Decorator
                     group = model.Groups[groupIndex];
                 }
 
-                var commit = group is { IsPending: false } g ? model!.Commits[g.CommitIndex] : null;
+                var commit = _showAuthorColumn && group is { IsPending: false } g ? model!.Commits[g.CommitIndex] : null;
                 if (commit is not null && groupIndex == hoverGroup)
                 {
-                    context.DrawRectangle(_hover, null, new Rect(0, y, width, _rowHeight));
+                    context.DrawRectangle(_hover, null, new Rect(0, y, viewportWidth, _rowHeight));
                 }
 
                 if (i == _current)
                 {
-                    context.DrawRectangle(_selection, null, new Rect(_columns.GutterLeft, y, _gutterWidth, _rowHeight));
+                    context.DrawRectangle(_selection, null,
+                        new Rect(offsetX + _columns.GutterLeft, y, _gutterWidth, _rowHeight));
                 }
 
-                DrawStrip(context, commit, y, dashedPen);
-
-                var isGroupStart = group is { } start && i == start.StartLine;
-                if (isGroupStart && groupIndex > 0)
+                if (_showAuthorColumn)
                 {
-                    context.DrawRectangle(_border, null, new Rect(0, y, _columns.AuthorWidth, 1));
+                    DrawStrip(context, commit, y, dashedPen);
+
+                    var isGroupStart = group is { } start && i == start.StartLine;
+                    if (isGroupStart && groupIndex > 0)
+                    {
+                        context.DrawRectangle(_border, null, new Rect(0, y, _columns.AuthorWidth, 1));
+                    }
+
+                    if (isGroupStart && commit is not null)
+                    {
+                        DrawAuthor(context, commit, i, y);
+                    }
                 }
 
-                if (isGroupStart && commit is not null)
-                {
-                    DrawAuthor(context, commit, i, y);
-                }
-
-                var texts = GetLineTexts(i);
                 var textY = y + ((_rowHeight - _textHeight) / 2);
-                context.DrawText(texts.Number, new Point(_columns.GutterRight - 6 - texts.Number.Width, textY));
-                var clipWidth = Math.Max(0, textRight - _columns.TextLeft);
-                using (context.PushClip(new Rect(_columns.TextLeft, y, clipWidth, _rowHeight)))
+                if (_showAuthorColumn)
                 {
-                    context.DrawText(texts.Body, new Point(_columns.TextLeft, textY));
+                    var texts = GetLineTexts(i);
+                    context.DrawText(texts.Number, new Point(_columns.GutterRight - NumberPadding - texts.Number.Width, textY));
+                    var clipWidth = Math.Max(0, textRight - _columns.TextLeft);
+                    using (context.PushClip(new Rect(_columns.TextLeft, y, clipWidth, _rowHeight)))
+                    {
+                        context.DrawText(texts.Body, new Point(_columns.TextLeft, textY));
+                    }
+                }
+                else
+                {
+                    var number = GetNumberText(i);
+                    context.DrawText(number, new Point(offsetX + _columns.GutterRight - NumberPadding - number.Width, textY));
+                    var available = textRight - _columns.TextLeft;
+                    if (available > 0 && _lineWidths is not null && !_layoutFailed)
+                    {
+                        using (context.PushClip(new Rect(offsetX + _columns.TextLeft, y, available, _rowHeight)))
+                        {
+                            try
+                            {
+                                LayoutProbeForTests?.Invoke("render", _lines[i]);
+                                DrawContentLine(context, GetContentLine(i), i, offsetX, available, textY);
+                            }
+                            catch (Exception exception) when (IsRecoverableLayoutError(exception))
+                            {
+                                FailLayout(exception);
+                            }
+                        }
+                    }
                 }
 
                 if (i == _current)
                 {
-                    context.DrawRectangle(null, framePen, new Rect(0.5, y + 0.5, Math.Max(0, width - 1), _rowHeight - 1));
+                    var frameX = _showAuthorColumn ? 0.5 : offsetX + 0.5;
+                    context.DrawRectangle(null, framePen, new Rect(frameX, y + 0.5, Math.Max(0, viewportWidth - 1), _rowHeight - 1));
                 }
             }
 
-            context.DrawRectangle(_border, null, new Rect(_columns.AuthorWidth, 0, 1, Bounds.Height));
+            if (_showAuthorColumn)
+            {
+                context.DrawRectangle(_border, null, new Rect(_columns.AuthorWidth, 0, 1, Bounds.Height));
+            }
         }
 
         private void DrawStrip(DrawingContext context, BlameCommit? commit, double y, IPen dashedPen)
@@ -468,6 +1029,167 @@ public sealed class BlameViewControl : Decorator
                     context.DrawText(texts.Date, new Point(_columns.DateX, textY));
                 }
             }
+        }
+
+        private FormattedText GetNumberText(int line)
+        {
+            if (_numberCache.TryGetValue(line, out var text))
+            {
+                return text;
+            }
+
+            if (_numberCache.Count >= MaxCachedLines)
+            {
+                _numberCache.Clear();
+            }
+
+            text = CreateText((line + 1).ToString(CultureInfo.InvariantCulture), _muted);
+            _numberCache.Add(line, text);
+            return text;
+        }
+
+        private void DrawContentLine(
+            DrawingContext context,
+            ContentsLine content,
+            int line,
+            double offsetX,
+            double available,
+            double textY)
+        {
+            if (content.Cell is { } cell)
+            {
+                if (cell.Cells == 0 || _charWidth <= 0)
+                {
+                    return;
+                }
+
+                var start = Math.Max(0, (int)Math.Floor(offsetX / _charWidth));
+                var end = Math.Min(cell.Cells, (int)Math.Ceiling((offsetX + available) / _charWidth) + 1);
+                if (start >= end)
+                {
+                    return;
+                }
+
+                var key = new SliceKey(line, start, end);
+                if (!_contentCache.TryGetValue(key, out var cached))
+                {
+                    var slice = cell.Slice(start, end, out var startCell);
+                    if (slice.Length == 0)
+                    {
+                        return;
+                    }
+
+                    if (_contentCache.Count >= MaxCachedLines)
+                    {
+                        _contentCache.Clear();
+                    }
+
+                    cached = new ContentSlice(CreateText(slice, _foreground), startCell);
+                    _contentCache.Add(key, cached);
+                }
+
+                context.DrawText(cached.Body, new Point(_columns.TextLeft + (cached.StartCell * _charWidth), textY));
+            }
+            else if (content.Pixel is { } pixel)
+            {
+                var right = offsetX + available;
+                var chunk = pixel.FirstVisibleChunk(offsetX);
+                while (chunk < pixel.ChunkCount)
+                {
+                    pixel.GetChunkBounds(chunk, out _, out _, out var pixelStart, out var pixelWidth);
+                    if (pixelStart >= right)
+                    {
+                        break;
+                    }
+
+                    if (pixelWidth > 0 && pixelStart + pixelWidth > offsetX)
+                    {
+                        var layout = GetChunkLayout(pixel, line, chunk);
+                        if (layout is not null)
+                        {
+                            layout.Draw(context, new Point(_columns.TextLeft + pixelStart, textY));
+                        }
+                    }
+
+                    chunk++;
+                }
+            }
+        }
+
+        private TextLayout? GetChunkLayout(ContentsLineLayout pixel, int line, int chunk)
+        {
+            var key = new ChunkKey(line, chunk);
+            if (_chunkCache.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+
+            var display = pixel.BuildChunkDisplay(chunk, out _, out _);
+            if (display.Length == 0)
+            {
+                return null;
+            }
+
+            if (_chunkCache.Count >= MaxCachedChunks)
+            {
+                ClearChunkLayouts();
+            }
+
+            var layout = new TextLayout(display, _typeface, _fontSize, _foreground);
+            _chunkCache.Add(key, layout);
+            return layout;
+        }
+
+        private void ClearContentCaches()
+        {
+            _measurementVersion++;
+            _layoutFailed = false;
+            _setLayoutError(false);
+            _lineWidths = null;
+            _measurementIndex = 0;
+            _measuredLineCount = 0;
+            _widthUpdateQueued = false;
+            _setMeasuring(false);
+            _contentCache.Clear();
+            ClearChunkLayouts();
+            _contents.Clear();
+            _measurer?.Clear();
+        }
+
+        private static bool IsRecoverableLayoutError(Exception exception) =>
+            exception is not OutOfMemoryException and not AccessViolationException;
+
+        private void FailLayout(Exception exception)
+        {
+            if (_layoutFailed)
+            {
+                return;
+            }
+
+            _layoutFailed = true;
+            var version = ++_measurementVersion;
+            (Application.Current as App)?.LogCritical("Contents text layout failed",
+                new InvalidOperationException(exception.GetType().Name));
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (version == _measurementVersion)
+                {
+                    _widthUpdateQueued = false;
+                    _setMeasuring(false);
+                    _setLayoutError(true);
+                    InvalidateVisual();
+                }
+            }, DispatcherPriority.Loaded);
+        }
+
+        private void ClearChunkLayouts()
+        {
+            foreach (var layout in _chunkCache.Values)
+            {
+                layout.Dispose();
+            }
+
+            _chunkCache.Clear();
         }
 
         private LineTexts GetLineTexts(int line)
@@ -524,6 +1246,7 @@ public sealed class BlameViewControl : Decorator
             SetCurrentLine(line);
             if (point.Properties.IsLeftButtonPressed
                 && e.ClickCount == 2
+                && _showAuthorColumn
                 && _columns.AreaAt(point.Position.X) == BlameArea.Author
                 && CurrentCommit is { IsUncommitted: false } commit)
             {
@@ -533,6 +1256,12 @@ public sealed class BlameViewControl : Decorator
 
         private void OnPointerMoved(object? sender, PointerEventArgs e)
         {
+            if (!_showAuthorColumn)
+            {
+                SetHover(-1);
+                return;
+            }
+
             var position = e.GetPosition(this);
             var line = BlameLayout.LineAt(position.Y, _rowHeight, _lines.Count);
             SetHover(line);
@@ -578,7 +1307,7 @@ public sealed class BlameViewControl : Decorator
         private void ShowToolTip()
         {
             _toolTipTimer.Stop();
-            if (_model is not { } model || CommitAtLine(_toolTipLine) is not { } commit)
+            if (!_showAuthorColumn || _model is not { } model || CommitAtLine(_toolTipLine) is not { } commit)
             {
                 return;
             }
@@ -593,7 +1322,7 @@ public sealed class BlameViewControl : Decorator
 
         public void RefreshToolTip()
         {
-            if (ToolTipPopup.IsOpen && CommitAtLine(_toolTipLine) is { } commit)
+            if (_showAuthorColumn && ToolTipPopup.IsOpen && CommitAtLine(_toolTipLine) is { } commit)
             {
                 ToolTipPopup.Child = BuildToolTip(commit);
             }
@@ -607,6 +1336,8 @@ public sealed class BlameViewControl : Decorator
             {
                 ToolTipPopup.IsOpen = false;
             }
+
+            ToolTipPopup.Child = null;
         }
 
         private Control BuildToolTip(BlameCommit commit)
@@ -664,6 +1395,12 @@ public sealed class BlameViewControl : Decorator
             return viewportHeight <= 0 ? Bounds.Height : viewportHeight;
         }
 
+        private double ViewportWidth()
+        {
+            var viewportWidth = _scrollViewer?.Viewport.Width ?? 0;
+            return viewportWidth > 0 ? viewportWidth : Bounds.Width;
+        }
+
         private void EnsureThemeBrushes()
         {
             var dark = ActualThemeVariant == ThemeVariant.Dark;
@@ -675,6 +1412,9 @@ public sealed class BlameViewControl : Decorator
             _cachedDarkTheme = dark;
             _lineCache.Clear();
             _authorCache.Clear();
+            _numberCache.Clear();
+            _contentCache.Clear();
+            ClearChunkLayouts();
             _foreground = FindBrush("WpTextBrush", Brushes.Black);
             _muted = FindBrush("WpMutedBrush", Brushes.Gray);
             _border = FindBrush("WpBorderBrush", Brushes.Gray);
@@ -691,6 +1431,31 @@ public sealed class BlameViewControl : Decorator
         private FormattedText CreateText(string text, IBrush foreground) =>
             new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _typeface, _fontSize, foreground);
 
+        private static bool IsMonospace(Typeface typeface, double fontSize, double charWidth)
+        {
+            if (charWidth <= 0 || !double.IsFinite(charWidth))
+            {
+                return false;
+            }
+
+            foreach (var sample in new[] { "i", "W", "M", ".", " ", "0" })
+            {
+                var width = new FormattedText(
+                    sample,
+                    CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,
+                    typeface,
+                    fontSize,
+                    Brushes.Black).WidthIncludingTrailingWhitespace;
+                if (Math.Abs(width - charWidth) > Math.Max(0.01, charWidth * 0.001))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         private IBrush FindBrush(string key, IBrush fallback) =>
             this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush
                 ? brush
@@ -699,5 +1464,18 @@ public sealed class BlameViewControl : Decorator
         private readonly record struct LineTexts(FormattedText Number, FormattedText Body);
 
         private readonly record struct AuthorTexts(FormattedText Sha, FormattedText? Name, FormattedText? Date);
+
+        private readonly record struct SliceKey(int Line, int StartCell, int EndCell);
+
+        private readonly record struct ChunkKey(int Line, int Chunk);
+
+        private readonly record struct ContentSlice(FormattedText Body, int StartCell);
+
+        private readonly record struct ContentsLine(MonoTextLine? Cell, ContentsLineLayout? Pixel)
+        {
+            public static ContentsLine FromCell(MonoTextLine cell) => new(cell, null);
+
+            public static ContentsLine FromPixel(ContentsLineLayout pixel) => new(null, pixel);
+        }
     }
 }

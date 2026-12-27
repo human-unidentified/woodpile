@@ -7,11 +7,13 @@ namespace Woodpile.App.Views;
 internal sealed class RepoBrowserWindows
 {
     private readonly MainWindowViewModel _settingsOwner;
+    private readonly Func<RepoTabViewModel, Task> _optimizeAsync;
     private readonly BrowserWindowRegistry<RepoBrowserWindow> _registry = new();
 
-    public RepoBrowserWindows(MainWindowViewModel settingsOwner)
+    public RepoBrowserWindows(MainWindowViewModel settingsOwner, Func<RepoTabViewModel, Task> optimizeAsync)
     {
         _settingsOwner = settingsOwner;
+        _optimizeAsync = optimizeAsync;
     }
 
     public void Open(RepoTabViewModel tab, string? reference = null) =>
@@ -71,7 +73,8 @@ internal sealed class RepoBrowserWindows
                                 "Browse files selection");
                         }
                     }
-                });
+                },
+                _settingsOwner.CreateBrowserDependencies(() => _optimizeAsync(tab)));
             try
             {
                 return new RepoBrowserWindow(viewModel, _settingsOwner.BrowserWindow, index, _settingsOwner.SaveBrowserWindow);

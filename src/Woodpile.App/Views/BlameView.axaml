@@ -13,23 +13,28 @@
                 <TextBlock Text="Blame"
                            Classes="title"
                            VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1"
-                            Orientation="Horizontal"
-                            Spacing="{StaticResource Space8}"
-                            VerticalAlignment="Center">
+                <Grid Grid.Column="1"
+                      ColumnDefinitions="*,Auto"
+                      ColumnSpacing="{StaticResource Space8}"
+                      VerticalAlignment="Center">
                     <TextBlock Text="{Binding Path}"
                                Classes="mono muted"
                                TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding Path}"
                                VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding RevisionText}"
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding RevisionText}"
                                Classes="mono muted"
                                VerticalAlignment="Center" />
-                </StackPanel>
+                </Grid>
                 <TextBlock Grid.Column="2"
                            Text="{Binding StatusText}"
                            Classes="meta muted"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding StatusText}"
                            VerticalAlignment="Center" />
                 <Button Grid.Column="3"
+                        x:Name="CloseButton"
                         Classes="mini"
                         Content="Close"
                         Command="{Binding CloseCommand}"

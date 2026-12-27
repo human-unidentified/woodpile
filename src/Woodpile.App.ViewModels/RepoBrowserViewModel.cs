@@ -19,8 +19,10 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     private readonly RepoTreeOps _ops;
     private readonly RepoTreeCache _cache;
     private readonly IRepoBrowserHost _host;
+    private readonly RepoBrowserDependencies? _dependencies;
     private readonly Func<string, Exception, string> _describeError;
     private readonly Action<Task> _observeBackground;
+    private readonly Action<Task> _observeChild;
     private readonly string _repoName;
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _reload;
@@ -48,8 +50,9 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         string repoName,
         string reference,
         Func<string, Exception, string>? describeError = null,
-        Action<Task>? observeBackground = null)
-        : this(session, cache, host, repoName, BrowserReference.FromInitialReference(reference), describeError, observeBackground)
+        Action<Task>? observeBackground = null,
+        RepoBrowserDependencies? dependencies = null)
+        : this(session, cache, host, repoName, BrowserReference.FromInitialReference(reference), describeError, observeBackground, dependencies: dependencies)
     {
     }
 
@@ -62,7 +65,8 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         Func<string, Exception, string>? describeError = null,
         Action<Task>? observeBackground = null,
         Func<BrowserReference, bool>? tryRekey = null,
-        Action<BrowserReference>? activateExisting = null)
+        Action<BrowserReference>? activateExisting = null,
+        RepoBrowserDependencies? dependencies = null)
     {
         _session = session;
         _ops = new RepoTreeOps(session.Runner);
@@ -71,12 +75,17 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         _repoName = repoName;
         _published = reference;
         _requested = reference;
+        _dependencies = dependencies;
         _tryRekey = tryRekey ?? (_ => true);
         _activateExisting = activateExisting ?? (_ => { });
         _resolve = (value, token) => _ops.ResolveCommitAsync(_session.RepoPath, value, token);
         _list = (value, token) => _ops.ListAsync(_session.RepoPath, value, token);
+        _readBlob = (oid, size, maxBytes, token) => _ops.ReadBlobAsync(_session.RepoPath, oid, size, maxBytes, token);
         _describeError = describeError ?? ((summary, _) => summary);
         _observeBackground = observeBackground ?? (_ => { });
+        _observeChild = dependencies is { } services
+            ? task => services.Ui.Observe(task, "Browse files contents")
+            : _ => { };
         _host.RefsChanged += OnRefsChanged;
         _host.Closed += OnHostClosed;
     }
@@ -86,11 +95,27 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         BrowserReference reference, Func<BrowserReference, bool> tryRekey,
         Func<string, CancellationToken, Task<string>> resolve,
         Func<string, CancellationToken, Task<IReadOnlyList<TreeEntry>>> list,
-        Action<BrowserReference>? activateExisting = null)
-        : this(session, cache, host, repoName, reference, tryRekey: tryRekey, activateExisting: activateExisting)
+        Action<BrowserReference>? activateExisting = null,
+        Func<string, Exception, string>? describeError = null,
+        Action<Task>? observeBackground = null,
+        RepoBrowserDependencies? dependencies = null,
+        Func<string, long, int, CancellationToken, Task<BlobContent>>? readBlob = null,
+        Action<Task>? observeChild = null)
+        : this(
+            session, cache, host, repoName, reference, describeError, observeBackground,
+            tryRekey: tryRekey, activateExisting: activateExisting, dependencies: dependencies)
     {
         _resolve = resolve;
         _list = list;
+        if (readBlob is not null)
+        {
+            _readBlob = readBlob;
+        }
+
+        if (observeChild is not null)
+        {
+            _observeChild = observeChild;
+        }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -459,6 +484,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         reload?.Cancel();
         CancelExpansions();
         CancelAndDispose(_lifetime);
+        ReleaseContents();
         ReleaseTree();
         PropertyChanged = null;
     }
@@ -484,6 +510,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     private void Publish(BrowserReference reference, string commit, List<RepoTreeRow> rows)
     {
         _publishing = true;
+        var published = false;
         try
         {
             if (!_tryRekey(reference))
@@ -499,10 +526,16 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
             _isAvailable = true;
             _banner = string.Empty;
             PrepareRows(rows);
+            published = true;
             NotifyPublication();
         }
         finally
         {
+            if (published)
+            {
+                OnViewStateChanged();
+            }
+
             _publishing = false;
             DrainDeferred();
         }
@@ -530,6 +563,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         }
         finally
         {
+            OnViewStateChanged();
             _publishing = false;
             DrainDeferred();
         }

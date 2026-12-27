@@ -81,31 +81,60 @@ public sealed partial class MainWindow
         SlowStatusButton.Flyout?.Hide();
         await RunUiAsync(async () =>
         {
-            if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+            if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
             {
-                return;
-            }
-
-            var error = await RunProgressCommandAsync(
-                tab,
-                "Optimizing repository",
-                (output, token) => tab.OptimizeRepositoryAsync(output, token));
-            if (error is not null)
-            {
-                return;
-            }
-
-            if (!string.IsNullOrEmpty(tab.LastHealthReport))
-            {
-                viewModel.StatusMessage = tab.LastHealthReport;
-            }
-
-            if (tab.LastOptimizationRevertedFsmonitor)
-            {
-                tab.HealthSuggestionDismissed = true;
-                viewModel.DismissRepositoryHealthSuggestion(tab.RepoPath);
+                await OptimizeRepositoryAsync(tab);
             }
         }, "Optimize repository");
+    }
+
+    internal async Task OptimizeRepositoryFromBrowserAsync(RepoTabViewModel tab)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || !viewModel.Tabs.Contains(tab))
+        {
+            return;
+        }
+
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Activate();
+        if (!ReferenceEquals(viewModel.ActiveTab, tab))
+        {
+            viewModel.ActiveTab = tab;
+        }
+
+        await RunUiAsync(() => OptimizeRepositoryAsync(tab), "Optimize repository");
+    }
+
+    private async Task OptimizeRepositoryAsync(RepoTabViewModel tab)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || !viewModel.Tabs.Contains(tab))
+        {
+            return;
+        }
+
+        var error = await RunProgressCommandAsync(
+            tab,
+            "Optimizing repository",
+            (output, token) => tab.OptimizeRepositoryAsync(output, token));
+        if (error is not null || !viewModel.Tabs.Contains(tab))
+        {
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(tab.LastHealthReport))
+        {
+            viewModel.StatusMessage = tab.LastHealthReport;
+        }
+
+        if (tab.LastOptimizationRevertedFsmonitor)
+        {
+            tab.HealthSuggestionDismissed = true;
+            viewModel.DismissRepositoryHealthSuggestion(tab.RepoPath);
+        }
     }
 
     private void OnDismissHealthSuggestionClick(object? sender, RoutedEventArgs e)

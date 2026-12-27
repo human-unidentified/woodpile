@@ -150,6 +150,9 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>No diff waits for syntax colors, for tests.</summary>
     internal bool IsSyntaxIdle => _syntax.IsIdle;
 
+    internal RepoBrowserDependencies CreateBrowserDependencies(Func<Task>? optimizeAsync = null) =>
+        new(_ui, _syntax, Diff, optimizeAsync);
+
     // The overlays leave the diff under them on screen for Avalonia, but nobody sees it.
     public bool IsHistoryDiffCovered => IsChangesOverlayVisible || IsFileHistoryOverlayVisible || IsBlameOverlayVisible;
 

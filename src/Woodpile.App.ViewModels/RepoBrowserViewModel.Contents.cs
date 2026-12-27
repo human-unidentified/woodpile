@@ -1,0 +1,688 @@
+using Woodpile.Git.Blame;
+using Woodpile.Git.Model;
+
+namespace Woodpile.App.ViewModels;
+
+public sealed partial class RepoBrowserViewModel
+{
+    private const int ContentsMaxBytes = 2 * 1024 * 1024;
+    private const string BinaryContentsMessage = "Binary file";
+    private const string EmptyContentsMessage = "The file is empty.";
+    private const string TooLargeContentsMessage = "File is larger than 2 MB";
+    private const string LfsPointerNotice = "Git LFS pointer. The content is not downloaded.";
+    private static readonly TimeSpan LoadingHintDelay = TimeSpan.FromMilliseconds(150);
+
+    private readonly DiffDisplayViewModel _fallbackDiff = new();
+    private Func<string, long, int, CancellationToken, Task<BlobContent>> _readBlob = null!;
+    private CancellationTokenSource? _contentsCancellation;
+    private IUiTimer? _loadingHintTimer;
+    private bool _showContentsLoading;
+    private int _contentsGeneration;
+    private IReadOnlyList<string>? _contentsLines;
+    private IReadOnlyList<RepoTreeRow> _contentsEntries = [];
+    private bool _isContentsFolder;
+    private bool _isContentsLoading;
+    private string _contentsMessage = string.Empty;
+    private string _contentsNotice = string.Empty;
+    private bool _isContentsFindVisible;
+    private string _contentsFindText = string.Empty;
+    private string _contentsFindStatus = string.Empty;
+    private int _currentContentsLine;
+    private BlameViewModel? _blame;
+    private bool _blameActive;
+
+    /// <summary>The diff font and display preferences, shared with the main window.</summary>
+    public DiffDisplayViewModel Diff => _dependencies?.Diff ?? _fallbackDiff;
+
+    public IReadOnlyList<string>? ContentsLines => _contentsLines;
+
+    public bool HasContentsLines => _contentsLines is { Count: > 0 };
+
+    public IReadOnlyList<RepoTreeRow> ContentsEntries => _contentsEntries;
+
+    public bool HasContentsEntries => _contentsEntries.Count > 0;
+
+    public bool IsContentsFolder => _isContentsFolder;
+
+    public bool IsContentsLoading => _isContentsLoading;
+
+    public bool ShowContentsLoading => _showContentsLoading;
+
+    public string ContentsLoadingText => _isContentsFolder ? "Loading folder..." : "Loading file...";
+
+    public string ContentsMessage => _contentsMessage;
+
+    public bool HasContentsMessage => _contentsMessage.Length > 0;
+
+    public string ContentsNotice => _contentsNotice;
+
+    public bool HasContentsNotice => _contentsNotice.Length > 0;
+
+    public int CurrentContentsLine
+    {
+        get => _currentContentsLine;
+        set
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (SetField(ref _currentContentsLine, value))
+            {
+                OnPropertyChanged(nameof(CurrentContentsLineText));
+            }
+        }
+    }
+
+    public string? CurrentContentsLineText
+    {
+        get
+        {
+            var lines = _contentsLines;
+            var line = _currentContentsLine;
+            return lines is not null && line > 0 && line <= lines.Count ? lines[line - 1] : null;
+        }
+    }
+
+    public bool IsContentsFindVisible
+    {
+        get => _isContentsFindVisible;
+        set
+        {
+            if (!_disposed)
+            {
+                SetField(ref _isContentsFindVisible, value);
+            }
+        }
+    }
+
+    public string ContentsFindText
+    {
+        get => _contentsFindText;
+        set
+        {
+            if (!_disposed && SetField(ref _contentsFindText, value ?? string.Empty))
+            {
+                ContentsFindStatus = string.Empty;
+            }
+        }
+    }
+
+    public string ContentsFindStatus
+    {
+        get => _contentsFindStatus;
+        private set
+        {
+            if (!_disposed)
+            {
+                SetField(ref _contentsFindStatus, value);
+            }
+        }
+    }
+
+    /// <summary>The Blame model while the Blame tab of this window is open on a file.</summary>
+    public BlameViewModel? Blame => _blameActive ? _blame : null;
+
+    /// <summary>Asks the view to select a line and bring its character range into view.</summary>
+    public event EventHandler<RepoContentsScrollTarget>? ContentsScrollRequested;
+
+    /// <summary>Shows the search box of Contents. The view moves the focus to the box.</summary>
+    public void OpenContentsFind()
+    {
+        if (_disposed || _detailMode != 0 || !HasContentsLines)
+        {
+            return;
+        }
+
+        IsContentsFindVisible = true;
+        ContentsFindStatus = string.Empty;
+    }
+
+    public void CloseContentsFind()
+    {
+        if (!_disposed)
+        {
+            IsContentsFindVisible = false;
+        }
+    }
+
+    /// <summary>Selects the next (or previous) line that contains <see cref="ContentsFindText"/>, ignoring case. The search wraps around.</summary>
+    public void FindInContents(bool forward)
+    {
+        var lines = _contentsLines;
+        if (_disposed || _detailMode != 0 || lines is null || lines.Count == 0 || _contentsFindText.Length == 0)
+        {
+            ContentsFindStatus = string.Empty;
+            return;
+        }
+
+        var matches = new List<int>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (lines[i].Contains(_contentsFindText, StringComparison.OrdinalIgnoreCase))
+            {
+                matches.Add(i);
+            }
+        }
+
+        if (matches.Count == 0)
+        {
+            ContentsFindStatus = "No matches";
+            return;
+        }
+
+        var current = _currentContentsLine - 1;
+        var target = forward
+            ? matches.FirstOrDefault(line => line > current, matches[0])
+            : matches.LastOrDefault(line => line < current, matches[^1]);
+        ContentsFindStatus = $"{matches.IndexOf(target) + 1} of {matches.Count}";
+        var matchColumn = Math.Max(0, lines[target].IndexOf(_contentsFindText, StringComparison.OrdinalIgnoreCase));
+        SelectContentsLine(target + 1, matchColumn, _contentsFindText.Length);
+    }
+
+    public Task OpenContentsEntryAsync(RepoTreeRow entry)
+    {
+        if (_disposed || !_isAvailable || entry is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        return SelectPathAsync(entry.Path, entry.Kind);
+    }
+
+    private void SelectContentsLine(int line, int column, int length)
+    {
+        var count = _contentsLines?.Count ?? 0;
+        if (count == 0)
+        {
+            return;
+        }
+
+        var clamped = Math.Clamp(line, 1, count);
+        CurrentContentsLine = clamped;
+        ContentsScrollRequested?.Invoke(this, new RepoContentsScrollTarget(clamped, column, length));
+    }
+
+    private void OnViewStateChanged()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        ++_contentsGeneration;
+        CancelContentsLoad();
+        ResetBlame();
+        ClearContents();
+        if (_detailMode == 0)
+        {
+            StartContentsLoad(_contentsGeneration);
+        }
+        else if (_detailMode == 2 && CanBlame)
+        {
+            StartBlame();
+        }
+    }
+
+    private void StartContentsLoad(int generation)
+    {
+        if (_detailMode != 0)
+        {
+            return;
+        }
+
+        if (!_isAvailable)
+        {
+            SetContentsMessage("The repository is not available.");
+            return;
+        }
+
+        if (!HasSelection)
+        {
+            return;
+        }
+
+        if (_isRootSelected)
+        {
+            _isContentsFolder = true;
+            if (_commitSha.Length == 0)
+            {
+                SetContentsMessage(_treeHint.Length > 0 ? _treeHint : "This repository has no commits.");
+                return;
+            }
+
+            BeginFolderLoad(string.Empty, RootTreeish(_commitSha), generation);
+            return;
+        }
+
+        if (_selectedRow is not { } row)
+        {
+            return;
+        }
+
+        if (row.Kind == TreeEntryKind.Tree)
+        {
+            _isContentsFolder = true;
+            BeginFolderLoad(row.Path, row.Oid, generation);
+        }
+        else if (row.Kind == TreeEntryKind.Submodule)
+        {
+            _isContentsFolder = false;
+            SetContentsMessage($"Submodule at {row.ShortOid}. Its files are not shown here.");
+        }
+        else if (row.Kind is TreeEntryKind.Blob or TreeEntryKind.Symlink)
+        {
+            _isContentsFolder = false;
+            if (row.Size is not { } size)
+            {
+                SetContentsMessage("The file size is not available.");
+                return;
+            }
+
+            BeginFileLoad(row.Path, row.Oid, size, generation);
+        }
+    }
+
+    private void BeginFolderLoad(string parentPath, string treeish, int generation)
+    {
+        _isContentsLoading = true;
+        BeginLoadingHint();
+        NotifyContentsChanged();
+        var source = NewContentsSource();
+        var token = source.Token;
+        _observeChild(LoadFolderContentsAsync(parentPath, treeish, generation, source, token));
+    }
+
+    private async Task LoadFolderContentsAsync(
+        string parentPath,
+        string treeish,
+        int generation,
+        CancellationTokenSource source,
+        CancellationToken token)
+    {
+        try
+        {
+            var entries = await LoadEntriesAsync(treeish, treeish, token);
+            token.ThrowIfCancellationRequested();
+            if (!IsCurrentContents(generation, token))
+            {
+                return;
+            }
+
+            var rows = new List<RepoTreeRow>(entries.Count);
+            foreach (var entry in entries)
+            {
+                var path = parentPath.Length == 0 ? entry.Name : $"{parentPath}/{entry.Name}";
+                rows.Add(new RepoTreeRow(entry, path, 0));
+            }
+
+            _isContentsFolder = true;
+            _contentsEntries = rows;
+            _contentsLines = null;
+            _contentsNotice = string.Empty;
+            _contentsMessage = rows.Count == 0 ? "This folder is empty." : string.Empty;
+            _isContentsFindVisible = false;
+            _contentsFindText = string.Empty;
+            _contentsFindStatus = string.Empty;
+            _currentContentsLine = 0;
+            _isContentsLoading = false;
+            StopLoadingHint();
+            NotifyContentsChanged();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (IsContentsError(exception))
+        {
+            if (IsCurrentContents(generation, token))
+            {
+                SetContentsMessage(_describeError("Could not read this folder. Try again.", exception));
+            }
+        }
+        finally
+        {
+            FinishContentsSource(source);
+        }
+    }
+
+    private void BeginFileLoad(string path, string oid, long size, int generation)
+    {
+        _isContentsLoading = true;
+        BeginLoadingHint();
+        NotifyContentsChanged();
+        var source = NewContentsSource();
+        var token = source.Token;
+        _observeChild(LoadFileContentsAsync(path, oid, size, generation, source, token));
+    }
+
+    private async Task LoadFileContentsAsync(
+        string path,
+        string oid,
+        long size,
+        int generation,
+        CancellationTokenSource source,
+        CancellationToken token)
+    {
+        try
+        {
+            var content = await _readBlob(oid, size, ContentsMaxBytes, token).WaitAsync(token);
+            token.ThrowIfCancellationRequested();
+            if (!IsCurrentContents(generation, token))
+            {
+                return;
+            }
+
+            _isContentsFolder = false;
+            _contentsEntries = [];
+            _isContentsFindVisible = false;
+            _contentsFindText = string.Empty;
+            _contentsFindStatus = string.Empty;
+            _currentContentsLine = 0;
+            _contentsMessage = string.Empty;
+            _contentsNotice = string.Empty;
+            _contentsLines = null;
+            switch (content.Kind)
+            {
+                case BlobContentKind.Text:
+                    var lines = SplitLines(content.Text);
+                    if (lines.Length == 0)
+                    {
+                        _contentsMessage = EmptyContentsMessage;
+                    }
+                    else
+                    {
+                        _contentsLines = lines;
+                    }
+
+                    break;
+                case BlobContentKind.Empty:
+                    _contentsMessage = EmptyContentsMessage;
+                    break;
+                case BlobContentKind.Binary:
+                    _contentsMessage = BinaryContentsMessage;
+                    break;
+                case BlobContentKind.TooLarge:
+                    _contentsMessage = TooLargeContentsMessage;
+                    break;
+                case BlobContentKind.LfsPointer:
+                    _contentsNotice = LfsPointerNotice;
+                    _contentsLines = SplitLines(content.Text);
+                    break;
+            }
+
+            _isContentsLoading = false;
+            StopLoadingHint();
+            NotifyContentsChanged();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (IsContentsError(exception))
+        {
+            if (IsCurrentContents(generation, token))
+            {
+                SetContentsMessage(_describeError("Could not read the file. Try again.", exception));
+            }
+        }
+        finally
+        {
+            FinishContentsSource(source);
+        }
+    }
+
+    private void StartBlame()
+    {
+        if (_dependencies is null || SelectedPath is not { Length: > 0 } path || _commitSha.Length == 0)
+        {
+            return;
+        }
+
+        EnsureBlame();
+        if (_blame is not { } blame)
+        {
+            return;
+        }
+
+        blame.Reset();
+        _blameActive = true;
+        OnPropertyChanged(nameof(Blame));
+        _observeChild(blame.OpenAsync(new BlameTarget(path, _commitSha)));
+    }
+
+    private void EnsureBlame()
+    {
+        if (_blame is not null || _dependencies is null)
+        {
+            return;
+        }
+
+        var blame = new BlameViewModel(_session, _dependencies.Ui, _dependencies.Syntax, _ => { })
+        {
+            ShowCommitEnabled = false,
+        };
+        blame.CloseRequested += OnBlameCloseRequested;
+        blame.OptimizeRequested += OnBlameOptimizeRequested;
+        _blame = blame;
+    }
+
+    private void OnBlameCloseRequested(object? sender, EventArgs e)
+    {
+        if (!_disposed)
+        {
+            DetailMode = 0;
+        }
+    }
+
+    private void OnBlameOptimizeRequested(object? sender, EventArgs e)
+    {
+        if (!_disposed && _dependencies?.OptimizeAsync is { } optimize)
+        {
+            _observeChild(optimize());
+        }
+    }
+
+    private void ResetBlame()
+    {
+        if (_blameActive)
+        {
+            _blameActive = false;
+            OnPropertyChanged(nameof(Blame));
+        }
+
+        _blame?.Reset();
+    }
+
+    private void DisposeBlame()
+    {
+        var blame = _blame;
+        _blame = null;
+        _blameActive = false;
+        if (blame is null)
+        {
+            return;
+        }
+
+        blame.CloseRequested -= OnBlameCloseRequested;
+        blame.OptimizeRequested -= OnBlameOptimizeRequested;
+        blame.Reset();
+        blame.Dispose();
+    }
+
+    private CancellationTokenSource NewContentsSource()
+    {
+        var source = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _contentsCancellation = source;
+        return source;
+    }
+
+    private void BeginLoadingHint()
+    {
+        _loadingHintTimer?.Stop();
+        SetShowContentsLoading(false);
+        if (_dependencies is null)
+        {
+            SetShowContentsLoading(true);
+            return;
+        }
+
+        _loadingHintTimer ??= _dependencies.Ui.CreateTimer(LoadingHintDelay, OnLoadingHintElapsed);
+        _loadingHintTimer.Start();
+    }
+
+    private void OnLoadingHintElapsed()
+    {
+        _loadingHintTimer?.Stop();
+        if (_isContentsLoading)
+        {
+            SetShowContentsLoading(true);
+        }
+    }
+
+    private void StopLoadingHint()
+    {
+        _loadingHintTimer?.Stop();
+        SetShowContentsLoading(false);
+    }
+
+    private void SetShowContentsLoading(bool value)
+    {
+        if (_showContentsLoading != value)
+        {
+            _showContentsLoading = value;
+            OnPropertyChanged(nameof(ShowContentsLoading));
+        }
+    }
+
+    private void CancelContentsLoad()
+    {
+        var source = _contentsCancellation;
+        _contentsCancellation = null;
+        if (source is null)
+        {
+            return;
+        }
+
+        try
+        {
+            source.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private void FinishContentsSource(CancellationTokenSource source)
+    {
+        if (ReferenceEquals(_contentsCancellation, source))
+        {
+            _contentsCancellation = null;
+        }
+
+        source.Dispose();
+    }
+
+    private bool IsCurrentContents(int generation, CancellationToken token) =>
+        !_disposed && !token.IsCancellationRequested && generation == _contentsGeneration &&
+        _detailMode == 0 && _isAvailable;
+
+    private static bool IsContentsError(Exception exception) =>
+        IsExpected(exception) || exception is UnauthorizedAccessException;
+
+    private static string[] SplitLines(string text)
+    {
+        if (text.Length == 0)
+        {
+            return [];
+        }
+
+        var lines = text.Split('\n');
+        var count = text[^1] == '\n' ? lines.Length - 1 : lines.Length;
+        if (count <= 0)
+        {
+            return [];
+        }
+
+        var result = new string[count];
+        for (var i = 0; i < count; i++)
+        {
+            result[i] = i < lines.Length - 1 && lines[i].EndsWith('\r')
+                ? lines[i][..^1]
+                : lines[i];
+        }
+
+        return result;
+    }
+
+    private void ClearContents()
+    {
+        _contentsLines = null;
+        _contentsEntries = [];
+        _isContentsFolder = false;
+        _contentsMessage = string.Empty;
+        _contentsNotice = string.Empty;
+        _isContentsFindVisible = false;
+        _contentsFindText = string.Empty;
+        _contentsFindStatus = string.Empty;
+        _currentContentsLine = 0;
+        _isContentsLoading = false;
+        StopLoadingHint();
+        NotifyContentsChanged();
+    }
+
+    private void SetContentsMessage(string message)
+    {
+        _contentsLines = null;
+        _contentsEntries = [];
+        _contentsMessage = message;
+        _contentsNotice = string.Empty;
+        _isContentsFindVisible = false;
+        _contentsFindText = string.Empty;
+        _contentsFindStatus = string.Empty;
+        _currentContentsLine = 0;
+        _isContentsLoading = false;
+        StopLoadingHint();
+        NotifyContentsChanged();
+    }
+
+    private void NotifyContentsChanged()
+    {
+        OnPropertyChanged(nameof(ContentsLines));
+        OnPropertyChanged(nameof(HasContentsLines));
+        OnPropertyChanged(nameof(ContentsEntries));
+        OnPropertyChanged(nameof(HasContentsEntries));
+        OnPropertyChanged(nameof(IsContentsFolder));
+        OnPropertyChanged(nameof(IsContentsLoading));
+        OnPropertyChanged(nameof(ShowContentsLoading));
+        OnPropertyChanged(nameof(ContentsLoadingText));
+        OnPropertyChanged(nameof(ContentsMessage));
+        OnPropertyChanged(nameof(HasContentsMessage));
+        OnPropertyChanged(nameof(ContentsNotice));
+        OnPropertyChanged(nameof(HasContentsNotice));
+        OnPropertyChanged(nameof(IsContentsFindVisible));
+        OnPropertyChanged(nameof(ContentsFindText));
+        OnPropertyChanged(nameof(ContentsFindStatus));
+        OnPropertyChanged(nameof(CurrentContentsLine));
+        OnPropertyChanged(nameof(CurrentContentsLineText));
+    }
+
+    private void ReleaseContents()
+    {
+        ++_contentsGeneration;
+        CancelContentsLoad();
+        _loadingHintTimer?.Stop();
+        _showContentsLoading = false;
+        DisposeBlame();
+        _contentsLines = null;
+        _contentsEntries = [];
+        _isContentsFolder = false;
+        _isContentsLoading = false;
+        _contentsMessage = string.Empty;
+        _contentsNotice = string.Empty;
+        _isContentsFindVisible = false;
+        _contentsFindText = string.Empty;
+        _contentsFindStatus = string.Empty;
+        _currentContentsLine = 0;
+        ContentsScrollRequested = null;
+    }
+}
