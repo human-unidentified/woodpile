@@ -27,17 +27,23 @@ public sealed partial class RepoContentsView : UserControl
     /// <summary>Shows the search box and moves the focus to it.</summary>
     public void OpenFind()
     {
-        if (ViewModel is not { HasContentsLines: true } viewModel)
+        var viewModel = ViewModel;
+        if (viewModel is not { HasContentsLines: true })
         {
             return;
         }
 
+        var generation = viewModel.ContentsGeneration;
         viewModel.OpenContentsFind();
         Dispatcher.UIThread.Post(
             () =>
             {
-                FindBox.Focus();
-                FindBox.SelectAll();
+                if (ReferenceEquals(ViewModel, viewModel) && viewModel.ContentsGeneration == generation &&
+                    viewModel.IsContentsFindVisible && FindBox.IsEffectivelyVisible)
+                {
+                    FindBox.Focus();
+                    FindBox.SelectAll();
+                }
             },
             DispatcherPriority.Loaded);
     }

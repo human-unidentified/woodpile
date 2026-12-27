@@ -185,16 +185,26 @@ public sealed partial class RepoBrowserWindow : Window
         }
     }
 
-    private void OnContentsScrollRequested(object? sender, RepoContentsScrollTarget target) =>
+    private void OnContentsScrollRequested(object? sender, RepoContentsScrollTarget target)
+    {
+        if (_viewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        var generation = viewModel.ContentsGeneration;
+        var version = viewModel.ContentsScrollVersion;
         Dispatcher.UIThread.Post(
             () =>
             {
-                if (_viewModel is not null)
+                if (ReferenceEquals(_viewModel, viewModel) &&
+                    viewModel.IsCurrentContentsScroll(generation, version, target))
                 {
                     ContentsView.ScrollToMatch(target);
                 }
             },
             DispatcherPriority.Loaded);
+    }
 
     private async void OnChevronClick(object? sender, RoutedEventArgs e)
     {
@@ -239,6 +249,11 @@ public sealed partial class RepoBrowserWindow : Window
             else if (action != TreeKeyAction.None)
             {
                 await viewModel.ToggleAsync(target);
+            }
+            else if (e.Key == Key.Enter)
+            {
+                RequestFocus(PendingFocusTarget.Contents);
+                viewModel.DetailMode = 0;
             }
         }, "Browse files");
     }

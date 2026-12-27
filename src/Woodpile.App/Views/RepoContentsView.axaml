@@ -17,7 +17,7 @@
                          Classes="compact"
                          PlaceholderText="Find in file"
                          Text="{Binding ContentsFindText, Mode=TwoWay}"
-                         ToolTip.Tip="Find text in the file. Enter and F3 find the next line, Shift+Enter and Shift+F3 the previous line, Esc closes the search" />
+                         ToolTip.Tip="Find text in the file. Enter and F3 find the next match, Shift+Enter and Shift+F3 the previous match, Esc closes the search" />
                 <TextBlock Grid.Column="1"
                            Text="{Binding ContentsFindStatus}"
                            Classes="meta muted"

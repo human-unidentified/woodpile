@@ -121,8 +121,11 @@ public partial class BlameView : UserControl
         Dispatcher.UIThread.Post(
             () =>
             {
-                FindBox.Focus();
-                FindBox.SelectAll();
+                if (ReferenceEquals(ViewModel, viewModel) && viewModel.IsFindVisible && FindBox.IsEffectivelyVisible)
+                {
+                    FindBox.Focus();
+                    FindBox.SelectAll();
+                }
             },
             DispatcherPriority.Loaded);
     }
@@ -309,8 +312,26 @@ public partial class BlameView : UserControl
 
     private void OnOptimizeRequested(object? sender, EventArgs e) => OptimizeRequested?.Invoke(this, EventArgs.Empty);
 
-    private void OnScrollRequested(object? sender, int line) =>
-        Dispatcher.UIThread.Post(() => BlameControl.ScrollToLine(line), DispatcherPriority.Loaded);
+    private void OnScrollRequested(object? sender, int line)
+    {
+        var viewModel = ViewModel;
+        var lines = viewModel?.Lines;
+        if (viewModel is null || lines is null)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (ReferenceEquals(ViewModel, viewModel) && ReferenceEquals(viewModel.Lines, lines) &&
+                    viewModel.CurrentLine == line && line >= 1 && line <= lines.Count)
+                {
+                    BlameControl.ScrollToLine(line);
+                }
+            },
+            DispatcherPriority.Loaded);
+    }
 
     private void OnCommitMessageLoaded(object? sender, string sha) => BlameControl.RefreshToolTip();
 }

@@ -36,6 +36,11 @@ public sealed partial class RepoBrowserViewModel
     private string _contentsFindText = string.Empty;
     private string _contentsFindStatus = string.Empty;
     private int _currentContentsLine;
+    private long _contentsScrollVersion;
+    private int _contentsFindMatchLine = -1;
+    private int _contentsFindMatchColumn = -1;
+    private string _contentsFindMatchText = string.Empty;
+    private IReadOnlyList<string>? _contentsFindMatchLines;
     private BlameViewModel? _blame;
     private bool _blameActive;
 
@@ -115,6 +120,7 @@ public sealed partial class RepoBrowserViewModel
         {
             if (!_disposed && SetField(ref _contentsFindText, value ?? string.Empty))
             {
+                ResetContentsFindMatch();
                 ContentsFindStatus = string.Empty;
             }
         }
@@ -138,6 +144,15 @@ public sealed partial class RepoBrowserViewModel
     /// <summary>Asks the view to select a line and bring its character range into view.</summary>
     public event EventHandler<RepoContentsScrollTarget>? ContentsScrollRequested;
 
+    internal int ContentsGeneration => _contentsGeneration;
+
+    internal long ContentsScrollVersion => _contentsScrollVersion;
+
+    internal bool IsCurrentContentsScroll(int generation, long version, RepoContentsScrollTarget target) =>
+        !_disposed && _detailMode == 0 && generation == _contentsGeneration && version == _contentsScrollVersion &&
+        _contentsLines is { Count: > 0 } lines && target.Line >= 1 && target.Line <= lines.Count &&
+        _currentContentsLine == target.Line;
+
     /// <summary>Shows the search box of Contents. The view moves the focus to the box.</summary>
     public void OpenContentsFind()
     {
@@ -158,7 +173,10 @@ public sealed partial class RepoBrowserViewModel
         }
     }
 
-    /// <summary>Selects the next (or previous) line that contains <see cref="ContentsFindText"/>, ignoring case. The search wraps around.</summary>
+    /// <summary>
+    /// Selects the next (or previous) occurrence of <see cref="ContentsFindText"/>, ignoring case. The search
+    /// wraps around. Overlapping occurrences count, each at its own starting column.
+    /// </summary>
     public void FindInContents(bool forward)
     {
         var lines = _contentsLines;
@@ -168,28 +186,94 @@ public sealed partial class RepoBrowserViewModel
             return;
         }
 
-        var matches = new List<int>();
-        for (var i = 0; i < lines.Count; i++)
+        var needle = _contentsFindText;
+        var currentLine = _currentContentsLine - 1;
+        var tracked = _contentsFindMatchLines == lines &&
+            string.Equals(_contentsFindMatchText, needle, StringComparison.Ordinal) &&
+            _contentsFindMatchLine >= 0 && currentLine == _contentsFindMatchLine;
+        var trackedLine = tracked ? _contentsFindMatchLine : -1;
+        var trackedColumn = tracked ? _contentsFindMatchColumn : -1;
+        (int Line, int Column)? first = null;
+        (int Line, int Column)? last = null;
+        (int Line, int Column)? next = null;
+        (int Line, int Column)? previous = null;
+        var firstOrdinal = 0;
+        var lastOrdinal = 0;
+        var nextOrdinal = 0;
+        var previousOrdinal = 0;
+        var total = 0;
+        for (var lineIndex = 0; lineIndex < lines.Count; lineIndex++)
         {
-            if (lines[i].Contains(_contentsFindText, StringComparison.OrdinalIgnoreCase))
+            var text = lines[lineIndex];
+            var start = 0;
+            while (start <= text.Length - needle.Length)
             {
-                matches.Add(i);
+                var column = text.IndexOf(needle, start, StringComparison.OrdinalIgnoreCase);
+                if (column < 0)
+                {
+                    break;
+                }
+
+                var ordinal = ++total;
+                var match = (Line: lineIndex, Column: column);
+                if (first is null)
+                {
+                    first = match;
+                    firstOrdinal = ordinal;
+                }
+
+                last = match;
+                lastOrdinal = ordinal;
+                if (tracked)
+                {
+                    if (lineIndex < trackedLine || (lineIndex == trackedLine && column < trackedColumn))
+                    {
+                        previous = match;
+                        previousOrdinal = ordinal;
+                    }
+                    else if (next is null &&
+                             (lineIndex > trackedLine || (lineIndex == trackedLine && column > trackedColumn)))
+                    {
+                        next = match;
+                        nextOrdinal = ordinal;
+                    }
+                }
+                else
+                {
+                    if (next is null && lineIndex > currentLine)
+                    {
+                        next = match;
+                        nextOrdinal = ordinal;
+                    }
+
+                    if (lineIndex < currentLine)
+                    {
+                        previous = match;
+                        previousOrdinal = ordinal;
+                    }
+                }
+
+                start = column + 1;
             }
         }
 
-        if (matches.Count == 0)
+        if (total == 0)
         {
+            ResetContentsFindMatch();
             ContentsFindStatus = "No matches";
             return;
         }
 
-        var current = _currentContentsLine - 1;
-        var target = forward
-            ? matches.FirstOrDefault(line => line > current, matches[0])
-            : matches.LastOrDefault(line => line < current, matches[^1]);
-        ContentsFindStatus = $"{matches.IndexOf(target) + 1} of {matches.Count}";
-        var matchColumn = Math.Max(0, lines[target].IndexOf(_contentsFindText, StringComparison.OrdinalIgnoreCase));
-        SelectContentsLine(target + 1, matchColumn, _contentsFindText.Length);
+        var target = forward ? next ?? first!.Value : previous ?? last!.Value;
+        var targetOrdinal = forward
+            ? next is null ? firstOrdinal : nextOrdinal
+            : previous is null ? lastOrdinal : previousOrdinal;
+        _contentsFindMatchLines = lines;
+        _contentsFindMatchText = needle;
+        _contentsFindMatchLine = target.Line;
+        _contentsFindMatchColumn = target.Column;
+        ContentsFindStatus = $"{targetOrdinal} of {total}";
+        SelectContentsLine(target.Line + 1, target.Column, needle.Length);
     }
 
     public Task OpenContentsEntryAsync(RepoTreeRow entry)
@@ -212,7 +296,16 @@ public sealed partial class RepoBrowserViewModel
 
         var clamped = Math.Clamp(line, 1, count);
         CurrentContentsLine = clamped;
+        ++_contentsScrollVersion;
         ContentsScrollRequested?.Invoke(this, new RepoContentsScrollTarget(clamped, column, length));
+    }
+
+    private void ResetContentsFindMatch()
+    {
+        _contentsFindMatchLines = null;
+        _contentsFindMatchText = string.Empty;
+        _contentsFindMatchLine = -1;
+        _contentsFindMatchColumn = -1;
     }
 
     private void OnViewStateChanged()
@@ -333,6 +426,7 @@ public sealed partial class RepoBrowserViewModel
             _contentsLines = null;
             _contentsNotice = string.Empty;
             _contentsMessage = rows.Count == 0 ? "This folder is empty." : string.Empty;
+            ResetContentsFindMatch();
             _isContentsFindVisible = false;
             _contentsFindText = string.Empty;
             _contentsFindStatus = string.Empty;
@@ -638,6 +732,7 @@ public sealed partial class RepoBrowserViewModel
     private void ClearContents()
     {
         ClearFileSyntax();
+        ResetContentsFindMatch();
         _contentsLines = null;
         _contentsEntries = [];
         _isContentsFolder = false;
@@ -655,6 +750,7 @@ public sealed partial class RepoBrowserViewModel
     private void SetContentsMessage(string message)
     {
         ClearFileSyntax();
+        ResetContentsFindMatch();
         _contentsLines = null;
         _contentsEntries = [];
         _contentsMessage = message;
@@ -861,6 +957,7 @@ public sealed partial class RepoBrowserViewModel
         _isContentsLoading = false;
         _contentsMessage = string.Empty;
         _contentsNotice = string.Empty;
+        ResetContentsFindMatch();
         _isContentsFindVisible = false;
         _contentsFindText = string.Empty;
         _contentsFindStatus = string.Empty;
