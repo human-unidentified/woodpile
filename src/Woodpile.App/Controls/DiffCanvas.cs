@@ -1,0 +1,937 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Primitives.PopupPositioning;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using Avalonia.Media.TextFormatting;
+using Avalonia.Utilities;
+using Avalonia.VisualTree;
+using Avalonia.Styling;
+using Woodpile.App.Highlighting;
+using Woodpile.App.Themes;
+using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Syntax;
+using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
+using Woodpile.Platform.Storage;
+
+namespace Woodpile.App.Controls;
+
+internal sealed partial class DiffCanvas : Control
+{
+    private const int MaxCachedLineSets = 256;
+    private const double NumberPadding = 6.0;
+    private const double MarkerPadding = 4.0;
+    private const double TextGap = 8.0;
+
+    private readonly Dictionary<int, CachedLineTexts> _textCache = new();
+    private readonly Dictionary<int, CachedSideBySideTexts> _sideCache = new();
+    private readonly List<HunkHitTarget> _hunkHitTargets = [];
+    private readonly DiffSelection _selection = new();
+    private readonly DiffTextSelection _textSelection = new();
+    private readonly DiffChangeNavigator _changes = new();
+    private IBrush _currentChangeMarker = Brushes.Transparent;
+    private readonly Dictionary<(SyntaxColor Color, bool OnMark), (SyntaxColor Drawn, TextRunProperties Style)> _syntaxStyles = [];
+    private IReadOnlyList<Rgb> _syntaxBackgrounds = [];
+    private IReadOnlyList<Rgb> _wordBackgrounds = [];
+    private bool _onScreen;
+    private readonly List<int> _lineHeaders = [];
+    private readonly List<int> _rowHeaders = [];
+    private readonly List<Visual> _watched = [];
+    private DiffSyntax? _syntax;
+    private bool _covered;
+    private bool _selectsLines;
+    private double? _charWidth;
+    private MenuItem? _copyItem;
+    private ContextMenu? _contextMenu;
+    private IReadOnlyList<int> _selectedIndexes = [];
+    private bool _dragging;
+    private IReadOnlyList<DiffLine> _lines = [];
+    private IReadOnlyList<SideBySideRow> _rows = [];
+    private DiffWordMarks _wordMarks = new([], []);
+    private IBrush _addedWordBackground = Brushes.Transparent;
+    private IBrush _removedWordBackground = Brushes.Transparent;
+    private int _numberDigits;
+    private IReadOnlyList<HunkItem> _hunks = [];
+    private bool _showHunkButtons;
+    private string? _hunkActionsBlockedReason;
+    private string? _discardHunkBlockedReason;
+    private Rect _blockedToolTipRect;
+    private DiffViewMode _mode = DiffViewMode.Inline;
+    private ScrollViewer? _scrollViewer;
+    private bool? _cachedDarkTheme;
+    private IBrush _foreground = Brushes.Black;
+    private IBrush _muted = Brushes.Gray;
+    private IBrush _addedBackground = Brushes.Transparent;
+    private IBrush _removedBackground = Brushes.Transparent;
+    private IBrush _hunkBackground = Brushes.Transparent;
+    private IBrush _selectionBackground = Brushes.Transparent;
+    private IBrush _paneBackground = Brushes.Transparent;
+    private IBrush _borderBrush = Brushes.Gray;
+    private IBrush _buttonBackground = Brushes.Transparent;
+    private IBrush _addedMarker = Brushes.Green;
+    private IBrush _removedMarker = Brushes.Red;
+    private Typeface _typeface = new(FontSafety.DefaultDiffFamily);
+    private Typeface _boldTypeface = new(FontSafety.DefaultDiffFamily, FontStyle.Normal, FontWeight.SemiBold);
+    private double _fontSize = 13.0;
+    private double _rowHeight = 18.0;
+    private double _textHeight = 18.0;
+    private double _gutterWidth = 48.0;
+    private double _markerWidth = 8.0;
+    private double _textLeft = 104.0;
+    private double _sideTextLeft = 64.0;
+
+    public DiffCanvas()
+    {
+        Focusable = true;
+        ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+        PointerPressed += OnPointerPressed;
+        PointerMoved += OnPointerMoved;
+        PointerReleased += OnPointerReleased;
+        PointerCaptureLost += (_, _) => _dragging = false;
+        PointerExited += (_, _) => CloseBlockedToolTip();
+        // The hunk buttons are drawn, not controls, so the tooltip opens at the drawn button by hand.
+        ToolTip.SetServiceEnabled(this, false);
+        ToolTip.SetPlacement(this, PlacementMode.Custom);
+        ToolTip.SetCustomPopupPlacementCallback(this, placement =>
+        {
+            // Avalonia reads this rectangle in window coordinates, not in the coordinates of this control.
+            var origin = TopLevel.GetTopLevel(this) is { } topLevel
+                ? this.TranslatePoint(_blockedToolTipRect.Position, topLevel)
+                : null;
+            placement.AnchorRectangle = new Rect(origin ?? _blockedToolTipRect.Position, _blockedToolTipRect.Size);
+            placement.Anchor = PopupAnchor.BottomRight;
+            placement.Gravity = PopupGravity.BottomLeft;
+            placement.Offset = new Point(0, 4);
+        });
+        Cursor = new Cursor(StandardCursorType.Ibeam);
+        ContextMenu = _contextMenu = BuildContextMenu();
+    }
+
+    public event EventHandler<HunkItem>? StageHunkRequested;
+
+    public event EventHandler<HunkItem>? DiscardHunkRequested;
+
+    public event EventHandler? SelectionChanged;
+
+    public event EventHandler? StageSelectedLinesRequested;
+
+    public event EventHandler? ChangeNavigationChanged;
+
+    public IReadOnlyList<int> SelectedLineIndexes => _selectedIndexes;
+
+    public int ColoredTextCount { get; private set; }
+
+    public IEnumerable<Rect> DrawnWordMarks => _textCache.Values.SelectMany(texts => texts.Marks ?? [])
+        .Concat(_sideCache.Values.SelectMany(texts => (texts.LeftMarks ?? []).Concat(texts.RightMarks ?? [])));
+
+    public double NumberColumnWidth => _gutterWidth;
+
+    public IReadOnlyCollection<SyntaxColor> DrawnSyntaxColors => _syntaxStyles.Values.Select(style => style.Drawn).ToArray();
+
+    public bool HasDrawnItsLines { get; private set; }
+
+    public bool SelectsLines
+    {
+        get => _selectsLines;
+        set
+        {
+            if (_selectsLines == value)
+            {
+                return;
+            }
+
+            _selectsLines = value;
+            _textSelection.Clear();
+            _selection.Clear();
+            NotifySelectionChanged();
+            Cursor = value ? null : new Cursor(StandardCursorType.Ibeam);
+            ContextMenu = value ? null : _contextMenu;
+            InvalidateVisual();
+        }
+    }
+
+    public void ClearSelection()
+    {
+        _selection.Clear();
+        NotifySelectionChanged();
+    }
+
+    public IReadOnlyList<HunkItem> Hunks
+    {
+        get => _hunks;
+        set
+        {
+            _hunks = value;
+            CloseBlockedToolTip();
+            InvalidateVisual();
+        }
+    }
+
+    public string? HunkActionsBlockedReason
+    {
+        set
+        {
+            _hunkActionsBlockedReason = value;
+            CloseBlockedToolTip();
+            InvalidateVisual();
+        }
+    }
+
+    public string? DiscardHunkBlockedReason
+    {
+        set
+        {
+            _discardHunkBlockedReason = value;
+            CloseBlockedToolTip();
+            InvalidateVisual();
+        }
+    }
+
+    public bool ShowHunkButtons
+    {
+        get => _showHunkButtons;
+        set
+        {
+            if (_showHunkButtons == value)
+            {
+                return;
+            }
+
+            _showHunkButtons = value;
+            InvalidateVisual();
+        }
+    }
+
+    public IReadOnlyList<DiffLine> Lines
+    {
+        get => _lines;
+        set
+        {
+            _lines = value;
+            HasDrawnItsLines = false;
+
+            // A click before the next render must not hit a button of the old lines.
+            _hunkHitTargets.Clear();
+            if (value.Count == 0 && _scrollViewer is not null)
+            {
+                _scrollViewer.Offset = default;
+            }
+
+            CloseBlockedToolTip();
+            _rows = SideBySideBuilder.Build(value);
+            _wordMarks = new DiffWordMarks(value, _rows);
+            _numberDigits = NumberDigits(value);
+            UpdateColumns();
+            FindFileHeaders();
+            SetSyntax((value as SyntaxDiffLines)?.Syntax);
+            _selection.Clear();
+            _textSelection.Clear();
+            NotifySelectionChanged();
+            ClearTextCaches();
+            FindChangeGroups();
+            InvalidateMeasure();
+            InvalidateVisual();
+        }
+    }
+
+    // Something is over the view. It still renders, but nobody sees it, so it asks for no colors.
+    public bool IsCovered
+    {
+        set
+        {
+            if (_covered == value)
+            {
+                return;
+            }
+
+            _covered = value;
+            if (value)
+            {
+                _syntax?.Hide();
+            }
+            else
+            {
+                InvalidateVisual();
+            }
+        }
+    }
+
+    public DiffViewMode Mode
+    {
+        get => _mode;
+        set
+        {
+            if (_mode == value)
+            {
+                return;
+            }
+
+            _mode = value;
+            _textSelection.Clear();
+            if (_mode != DiffViewMode.Inline)
+            {
+                _selection.Clear();
+                NotifySelectionChanged();
+            }
+
+            ClearTextCaches();
+            FindChangeGroups();
+            InvalidateMeasure();
+            InvalidateVisual();
+        }
+    }
+
+    public void SetFont(Typeface? typeface, double fontSize)
+    {
+        var size = Math.Clamp(fontSize is > 0 and < 100 ? fontSize : Settings.UiSettings.DefaultDiffFontSize, 6.0, 48.0);
+        _typeface = FontSafety.EnsureTypeface(typeface, FontSafety.DefaultDiffFamily);
+        _boldTypeface = FontSafety.EnsureTypeface(
+            new Typeface(_typeface.FontFamily, FontStyle.Normal, FontWeight.SemiBold),
+            FontSafety.DefaultDiffFamily);
+        _fontSize = size;
+        _rowHeight = Math.Max(10.0, Math.Ceiling(size * 1.55));
+        _textHeight = new FormattedText(
+            "Ag",
+            CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            _typeface,
+            _fontSize,
+            Brushes.Black).Height;
+        _markerWidth = Math.Ceiling(new FormattedText(
+            "+",
+            CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            _boldTypeface,
+            _fontSize,
+            Brushes.Black).Width);
+        _charWidth = null;
+        UpdateColumns();
+        ClearTextCaches();
+        _changes.Forget();
+        InvalidateMeasure();
+        InvalidateVisual();
+        ChangeNavigationChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // The number columns fit the largest number of the whole diff, so they do not move on scroll.
+    private void UpdateColumns()
+    {
+        var numbers = _numberDigits == 0 ? 0 : Math.Ceiling(_numberDigits * CharWidth) + (NumberPadding * 2);
+        _gutterWidth = Math.Max(MonoTextMetrics.GutterWidth(_fontSize), numbers);
+        var markerArea = MarkerPadding + _markerWidth + TextGap;
+        _textLeft = (_gutterWidth * 2) + markerArea;
+        _sideTextLeft = _gutterWidth + markerArea;
+    }
+
+    private static int NumberDigits(IReadOnlyList<DiffLine> lines)
+    {
+        var largest = 0;
+        foreach (var line in lines)
+        {
+            largest = Math.Max(largest, Math.Max(line.OldNo ?? 0, line.NewNo ?? 0));
+        }
+
+        return largest == 0 ? 0 : largest.ToString(CultureInfo.InvariantCulture).Length;
+    }
+
+    public void Attach(ScrollViewer scrollViewer)
+    {
+        _scrollViewer = scrollViewer;
+        scrollViewer.ScrollChanged += (_, _) =>
+        {
+            _changes.Scrolled(scrollViewer.Offset.Y);
+            ChangeNavigationChanged?.Invoke(this, EventArgs.Empty);
+            CloseBlockedToolTip();
+            InvalidateVisual();
+        };
+    }
+
+    // A hidden diff stops its work. The next render asks for what is still missing. Avalonia has no
+    // public event for the effective visibility, so the canvas listens to each parent.
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _onScreen = true;
+        if (_syntax is not null)
+        {
+            // The settings can have changed while the view was not on screen.
+            _syntax.SettingsChanged += OnSyntaxChanged;
+            ClearTextCaches();
+        }
+
+        _watched.AddRange(this.GetSelfAndVisualAncestors());
+        foreach (var visual in _watched)
+        {
+            visual.PropertyChanged += OnVisibilityChanged;
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        foreach (var visual in _watched)
+        {
+            visual.PropertyChanged -= OnVisibilityChanged;
+        }
+
+        _watched.Clear();
+        _onScreen = false;
+        if (_syntax is not null)
+        {
+            _syntax.SettingsChanged -= OnSyntaxChanged;
+            _syntax.Hide();
+        }
+    }
+
+    private void OnVisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+    {
+        if (change.Property != IsVisibleProperty)
+        {
+            return;
+        }
+
+        if (change.GetNewValue<bool>())
+        {
+            InvalidateVisual();
+        }
+        else
+        {
+            _syntax?.Hide();
+        }
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var width = double.IsInfinity(availableSize.Width) ? 0 : availableSize.Width;
+        var count = _mode == DiffViewMode.SideBySide ? _rows.Count : _lines.Count;
+        return new Size(width, count * _rowHeight);
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        base.Render(context);
+
+        if (_mode == DiffViewMode.SideBySide)
+        {
+            RenderSideBySide(context);
+        }
+        else
+        {
+            RenderInline(context);
+        }
+
+        // With the whole diff on screen nothing scrolls, so the arrows need a mark to show where they are.
+        if (_changes.Current is { } current)
+        {
+            context.DrawRectangle(
+                _currentChangeMarker,
+                null,
+                new Rect(0, current.Start * _rowHeight, 3, current.Count * _rowHeight));
+        }
+    }
+
+    public bool CanGoToChange(int direction) => _changes.CanMove(direction, ScrollOffset, MaxScrollOffset, _rowHeight);
+
+    public void GoToChange(int direction)
+    {
+        if (_scrollViewer is null || _changes.Move(direction, ScrollOffset, MaxScrollOffset, _rowHeight) is not { } offset)
+        {
+            return;
+        }
+
+        _scrollViewer.Offset = new Vector(_scrollViewer.Offset.X, offset);
+        InvalidateVisual();
+        ChangeNavigationChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private double ScrollOffset => _scrollViewer?.Offset.Y ?? 0;
+
+    // From the row count, because the scroll viewer learns a new height only with the next layout.
+    private double MaxScrollOffset => Math.Max(0, (RowCount() * _rowHeight) - ViewportHeight());
+
+    private void FindChangeGroups()
+    {
+        _changes.Reset(RowCount(), IsChangedRow);
+        ChangeNavigationChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private bool IsChangedRow(int row) => _mode == DiffViewMode.SideBySide
+        ? IsChanged(_rows[row].Left) || IsChanged(_rows[row].Right)
+        : IsChanged(_lines[row]);
+
+    private static bool IsChanged(DiffLine? line) => line?.Kind is DiffLineKind.Added or DiffLineKind.Removed;
+
+    private void RenderInline(DrawingContext context)
+    {
+        _hunkHitTargets.Clear();
+        if (_lines.Count == 0)
+        {
+            return;
+        }
+
+        HasDrawnItsLines = true;
+        EnsureThemeBrushes();
+        var foreground = _foreground;
+        var muted = _muted;
+        var addedBackground = _addedBackground;
+        var removedBackground = _removedBackground;
+        var hunkBackground = _hunkBackground;
+        var selectionBackground = _selectionBackground;
+        var buttonBackground = _buttonBackground;
+        var borderBrush = _borderBrush;
+        var buttonPen = new Pen(borderBrush, 1);
+
+        var offsetY = _scrollViewer?.Offset.Y ?? 0;
+        var viewportHeight = ViewportHeight();
+        var first = Math.Max(0, (int)Math.Floor(offsetY / _rowHeight));
+        var last = Math.Min(_lines.Count - 1, (int)Math.Ceiling((offsetY + viewportHeight) / _rowHeight));
+        var width = Bounds.Width;
+        ShowSyntax(_lineHeaders, first, last);
+        var hunkIndex = 0;
+        for (var i = 0; i < first; i++)
+        {
+            if (_lines[i].Kind == DiffLineKind.HunkHeader)
+            {
+                hunkIndex++;
+            }
+        }
+
+        for (var i = first; i <= last; i++)
+        {
+            var line = _lines[i];
+            var y = i * _rowHeight;
+
+            if (line.Kind == DiffLineKind.Added)
+            {
+                context.DrawRectangle(addedBackground, null, new Rect(0, y, width, _rowHeight));
+            }
+            else if (line.Kind == DiffLineKind.Removed)
+            {
+                context.DrawRectangle(removedBackground, null, new Rect(0, y, width, _rowHeight));
+            }
+            else if (line.Kind is DiffLineKind.HunkHeader or DiffLineKind.FileHeader)
+            {
+                context.DrawRectangle(hunkBackground, null, new Rect(0, y, width, _rowHeight));
+            }
+
+            if (!_textCache.TryGetValue(i, out var texts))
+            {
+                if (_textCache.Count >= MaxCachedLineSets)
+                {
+                    ClearInlineCache();
+                }
+
+                var bodyBrush = line.Kind is DiffLineKind.HunkHeader or DiffLineKind.Message ? muted : foreground;
+                var bold = line.Kind == DiffLineKind.FileHeader;
+                var file = FileAt(_lineHeaders, i);
+                var oldSide = line.Kind == DiffLineKind.Removed;
+                var colored = CreateColored(line, file, oldSide, _wordMarks.ForLine(i), out var marks);
+                texts = new CachedLineTexts(
+                    line.OldNo is { } oldNumber ? CreateText(oldNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
+                    line.NewNo is { } newNumber ? CreateText(newNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
+                    CreateText(line.Text, bodyBrush, bold),
+                    CreateMarker(line.Kind),
+                    colored,
+                    marks);
+                _textCache.Add(i, texts);
+            }
+
+            var textY = y + ((_rowHeight - _textHeight) / 2);
+            var headerTextRight = width;
+
+            if (texts.Marks is not null)
+            {
+                using (context.PushClip(new Rect(_textLeft, y, Math.Max(0, width - _textLeft), _rowHeight)))
+                {
+                    DrawMarks(context, texts.Marks, line.Kind, _textLeft, y);
+                }
+            }
+
+            if (_selection.Contains(i))
+            {
+                context.DrawRectangle(selectionBackground, null, new Rect(0, y, width, _rowHeight));
+            }
+
+            if (line.Kind == DiffLineKind.Message)
+            {
+                var messageX = Math.Max(0, (width - texts.Body.Width) / 2);
+                context.DrawText(texts.Body, new Point(messageX, textY));
+                continue;
+            }
+
+            if (line.Kind == DiffLineKind.HunkHeader)
+            {
+                var hunk = hunkIndex < _hunks.Count ? _hunks[hunkIndex] : null;
+                hunkIndex++;
+                if (_showHunkButtons && hunk is not null)
+                {
+                    var buttonY = y + 1;
+                    var buttonHeight = Math.Max(0, _rowHeight - 2);
+                    var discardLabel = CreateText("Discard hunk", foreground);
+                    var stageLabel = CreateText(hunk.Label, foreground);
+                    using var dimmed = context.PushOpacity(_hunkActionsBlockedReason is null ? 1 : 0.45);
+                    Rect discardRect;
+                    using (context.PushOpacity(_hunkActionsBlockedReason is null && _discardHunkBlockedReason is not null ? 0.45 : 1))
+                    {
+                        discardRect = PlaceHunkButton(context, buttonPen, buttonBackground, discardLabel, width - 8, buttonY, buttonHeight);
+                    }
+
+                    var stageRect = PlaceHunkButton(context, buttonPen, buttonBackground, stageLabel, discardRect.X - 6, buttonY, buttonHeight);
+                    headerTextRight = stageRect.X - 8;
+                    _hunkHitTargets.Add(new HunkHitTarget(stageRect, hunk, IsDiscard: false));
+                    _hunkHitTargets.Add(new HunkHitTarget(discardRect, hunk, IsDiscard: true));
+                }
+            }
+
+            if (texts.OldLine is not null)
+            {
+                context.DrawText(texts.OldLine, new Point(_gutterWidth - NumberPadding - texts.OldLine.Width, textY));
+            }
+
+            if (texts.NewLine is not null)
+            {
+                context.DrawText(texts.NewLine, new Point((_gutterWidth * 2) - NumberPadding - texts.NewLine.Width, textY));
+            }
+
+            if (texts.Marker is not null)
+            {
+                context.DrawText(texts.Marker, new Point((_gutterWidth * 2) + MarkerPadding, textY));
+            }
+
+            var textWidth = Math.Max(0, headerTextRight - _textLeft);
+            using (context.PushClip(new Rect(_textLeft, y, textWidth, _rowHeight)))
+            {
+                DrawTextSelection(context, i, 0, _textLeft, y);
+                DrawBody(context, texts.Body, texts.Colored, new Point(_textLeft, textY));
+            }
+        }
+    }
+
+    private static Rect PlaceHunkButton(
+        DrawingContext context,
+        IPen pen,
+        IBrush background,
+        FormattedText label,
+        double right,
+        double y,
+        double height)
+    {
+        var width = Math.Ceiling(label.Width) + 10;
+        var rect = new Rect(Math.Max(0, right - width), y, width, height);
+        context.DrawRectangle(background, pen, rect, 3, 3);
+        var textY = y + ((height - label.Height) / 2);
+        context.DrawText(label, new Point(rect.X + 5, textY));
+        return rect;
+    }
+
+    private void RenderSideBySide(DrawingContext context)
+    {
+        _hunkHitTargets.Clear();
+        if (_rows.Count == 0)
+        {
+            return;
+        }
+
+        HasDrawnItsLines = true;
+        EnsureThemeBrushes();
+        var foreground = _foreground;
+        var muted = _muted;
+        var addedBackground = _addedBackground;
+        var removedBackground = _removedBackground;
+        var hunkBackground = _hunkBackground;
+        var paneBackground = _paneBackground;
+        var borderBrush = _borderBrush;
+
+        var offsetY = _scrollViewer?.Offset.Y ?? 0;
+        var viewportHeight = ViewportHeight();
+        var first = Math.Max(0, (int)Math.Floor(offsetY / _rowHeight));
+        var last = Math.Min(_rows.Count - 1, (int)Math.Ceiling((offsetY + viewportHeight) / _rowHeight));
+        var width = Bounds.Width;
+        var columnWidth = Math.Floor(width / 2.0);
+        var rightWidth = Math.Max(0, width - columnWidth);
+        var leftTextLeft = _sideTextLeft;
+        var rightTextLeft = columnWidth + _sideTextLeft;
+        ShowSyntax(_rowHeaders, first, last);
+
+        for (var i = first; i <= last; i++)
+        {
+            var row = _rows[i];
+            var y = i * _rowHeight;
+
+            if (row.Left?.Kind is DiffLineKind.HunkHeader or DiffLineKind.FileHeader)
+            {
+                context.DrawRectangle(hunkBackground, null, new Rect(0, y, width, _rowHeight));
+                if (!_sideCache.TryGetValue(i, out var headerTexts))
+                {
+                    if (_sideCache.Count >= MaxCachedLineSets)
+                    {
+                        ClearSideCache();
+                    }
+
+                    var isFileHeader = row.Left.Kind == DiffLineKind.FileHeader;
+                    headerTexts = new CachedSideBySideTexts(
+                        null,
+                        CreateText(row.Left.Text, isFileHeader ? foreground : muted, isFileHeader),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null);
+                    _sideCache.Add(i, headerTexts);
+                }
+
+                var headerText = headerTexts.LeftBody!;
+                var headerTextY = y + ((_rowHeight - _textHeight) / 2);
+                using (context.PushClip(new Rect(leftTextLeft, y, Math.Max(0, width - leftTextLeft), _rowHeight)))
+                {
+                    DrawTextSelection(context, i, -1, leftTextLeft, y);
+                    context.DrawText(headerText, new Point(leftTextLeft, headerTextY));
+                }
+
+                continue;
+            }
+
+            if (row.Left?.Kind == DiffLineKind.Message)
+            {
+                var messageText = CreateText(row.Left.Text, muted);
+                var messageX = Math.Max(0, (width - messageText.Width) / 2);
+                var messageY = y + ((_rowHeight - messageText.Height) / 2);
+                context.DrawText(messageText, new Point(messageX, messageY));
+                continue;
+            }
+
+            if (row.Left is null)
+            {
+                context.DrawRectangle(paneBackground, null, new Rect(0, y, columnWidth, _rowHeight));
+            }
+            else if (row.Left.Kind == DiffLineKind.Removed)
+            {
+                context.DrawRectangle(removedBackground, null, new Rect(0, y, columnWidth, _rowHeight));
+            }
+            else if (row.Left.Kind == DiffLineKind.Added)
+            {
+                context.DrawRectangle(addedBackground, null, new Rect(0, y, columnWidth, _rowHeight));
+            }
+
+            if (row.Right is null)
+            {
+                context.DrawRectangle(paneBackground, null, new Rect(columnWidth, y, rightWidth, _rowHeight));
+            }
+            else if (row.Right.Kind == DiffLineKind.Added)
+            {
+                context.DrawRectangle(addedBackground, null, new Rect(columnWidth, y, rightWidth, _rowHeight));
+            }
+            else if (row.Right.Kind == DiffLineKind.Removed)
+            {
+                context.DrawRectangle(removedBackground, null, new Rect(columnWidth, y, rightWidth, _rowHeight));
+            }
+
+            if (!_sideCache.TryGetValue(i, out var texts))
+            {
+                if (_sideCache.Count >= MaxCachedLineSets)
+                {
+                    ClearSideCache();
+                }
+
+                var file = FileAt(_rowHeaders, i);
+                var (leftParts, rightParts) = _wordMarks.ForRow(i);
+                Rect[]? leftMarks = null;
+                Rect[]? rightMarks = null;
+                var leftColored = row.Left is { } oldLine ? CreateColored(oldLine, file, oldSide: true, leftParts, out leftMarks) : null;
+                var rightColored = row.Right is { } newLine ? CreateColored(newLine, file, oldSide: false, rightParts, out rightMarks) : null;
+                texts = new CachedSideBySideTexts(
+                    row.Left?.OldNo is { } oldNumber ? CreateText(oldNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
+                    row.Left is { } leftLine ? CreateText(leftLine.Text, foreground) : null,
+                    row.Right?.NewNo is { } newNumber ? CreateText(newNumber.ToString(CultureInfo.InvariantCulture), muted) : null,
+                    row.Right is { } rightLine ? CreateText(rightLine.Text, foreground) : null,
+                    row.Left is { } markedLeft ? CreateMarker(markedLeft.Kind) : null,
+                    row.Right is { } markedRight ? CreateMarker(markedRight.Kind) : null,
+                    leftColored,
+                    rightColored,
+                    leftMarks,
+                    rightMarks);
+                _sideCache.Add(i, texts);
+            }
+
+            var textY = y + ((_rowHeight - _textHeight) / 2);
+
+            if (texts.LeftNumber is not null)
+            {
+                context.DrawText(texts.LeftNumber, new Point(_gutterWidth - NumberPadding - texts.LeftNumber.Width, textY));
+            }
+
+            if (texts.LeftMarker is not null)
+            {
+                context.DrawText(texts.LeftMarker, new Point(_gutterWidth + MarkerPadding, textY));
+            }
+
+            if (texts.RightMarker is not null)
+            {
+                context.DrawText(texts.RightMarker, new Point(columnWidth + _gutterWidth + MarkerPadding, textY));
+            }
+
+            if (texts.LeftBody is not null)
+            {
+                using (context.PushClip(new Rect(leftTextLeft, y, Math.Max(0, columnWidth - leftTextLeft), _rowHeight)))
+                {
+                    DrawMarks(context, texts.LeftMarks, row.Left!.Kind, leftTextLeft, y);
+                    DrawTextSelection(context, i, 0, leftTextLeft, y);
+                    DrawBody(context, texts.LeftBody, texts.LeftColored, new Point(leftTextLeft, textY));
+                }
+            }
+
+            if (texts.RightNumber is not null)
+            {
+                context.DrawText(texts.RightNumber, new Point(columnWidth + _gutterWidth - NumberPadding - texts.RightNumber.Width, textY));
+            }
+
+            if (texts.RightBody is not null)
+            {
+                using (context.PushClip(new Rect(rightTextLeft, y, Math.Max(0, width - rightTextLeft), _rowHeight)))
+                {
+                    DrawMarks(context, texts.RightMarks, row.Right!.Kind, rightTextLeft, y);
+                    DrawTextSelection(context, i, 1, rightTextLeft, y);
+                    DrawBody(context, texts.RightBody, texts.RightColored, new Point(rightTextLeft, textY));
+                }
+            }
+        }
+
+        if (columnWidth > 0 && columnWidth < width)
+        {
+            context.DrawRectangle(borderBrush, null, new Rect(columnWidth, 0, 1, Bounds.Height));
+        }
+    }
+
+    private void DrawMarks(DrawingContext context, Rect[]? marks, DiffLineKind kind, double textLeft, double y)
+    {
+        if (marks is null)
+        {
+            return;
+        }
+
+        var brush = kind == DiffLineKind.Removed ? _removedWordBackground : _addedWordBackground;
+        foreach (var mark in marks)
+        {
+            context.DrawRectangle(brush, null, new Rect(textLeft + mark.X, y, mark.Width, _rowHeight));
+        }
+    }
+
+    private double ViewportHeight()
+    {
+        var viewportHeight = _scrollViewer?.Viewport.Height ?? Bounds.Height;
+        return viewportHeight <= 0 ? Bounds.Height : viewportHeight;
+    }
+
+    private void EnsureThemeBrushes()
+    {
+        var dark = ActualThemeVariant == ThemeVariant.Dark;
+        if (_cachedDarkTheme == dark)
+        {
+            return;
+        }
+
+        _cachedDarkTheme = dark;
+        ClearTextCaches();
+        _foreground = FindBrush("WpTextBrush", Brushes.Black);
+        _muted = FindBrush("WpMutedBrush", Brushes.Gray);
+        _addedBackground = FindBrush("WpAddBgBrush", Brushes.Transparent);
+        _removedBackground = FindBrush("WpDelBgBrush", Brushes.Transparent);
+        _addedWordBackground = FindBrush("WpAddWordBgBrush", Brushes.Transparent);
+        _removedWordBackground = FindBrush("WpDelWordBgBrush", Brushes.Transparent);
+        _hunkBackground = FindBrush("WpHunkBrush", Brushes.Transparent);
+        _selectionBackground = FindBrush("WpSelectionBrush", Brushes.Transparent);
+        _paneBackground = FindBrush("WpPaneBrush", Brushes.Transparent);
+        _borderBrush = FindBrush("WpBorderBrush", Brushes.Gray);
+        _buttonBackground = FindBrush("WpCardBrush", Brushes.White);
+        _addedMarker = FindBrush("WpOkBrush", Brushes.Green);
+        _removedMarker = FindBrush("WpDangerBrush", Brushes.Red);
+        _currentChangeMarker = FindBrush("WoodpileAccentBrush", Brushes.Gray);
+        _wordBackgrounds = SyntaxContrast.WordBackgroundKeys.Select(key =>
+        {
+            var color = (FindBrush(key, Brushes.White) as ISolidColorBrush)?.Color ?? Colors.White;
+            return new Rgb(color.R, color.G, color.B);
+        }).ToArray();
+        _syntaxBackgrounds = _wordBackgrounds.Take(SyntaxContrast.BackgroundKeys.Count).ToArray();
+    }
+
+    private void SetSyntax(DiffSyntax? syntax)
+    {
+        if (ReferenceEquals(_syntax, syntax))
+        {
+            return;
+        }
+
+        if (_syntax is not null)
+        {
+            _syntax.Changed -= OnSyntaxChanged;
+            _syntax.SettingsChanged -= OnSyntaxChanged;
+            _syntax.Hide();
+        }
+
+        _syntax = syntax;
+        if (syntax is not null)
+        {
+            syntax.Changed += OnSyntaxChanged;
+            if (_onScreen)
+            {
+                syntax.SettingsChanged += OnSyntaxChanged;
+            }
+        }
+    }
+
+    // New colors or new settings. The new texts have the same size, so only the colors change.
+    private void OnSyntaxChanged()
+    {
+        ClearTextCaches();
+        InvalidateVisual();
+    }
+
+    // Colors go by file. A diff of several files has a header row before each one.
+    private void FindFileHeaders()
+    {
+        _lineHeaders.Clear();
+        for (var i = 0; i < _lines.Count; i++)
+        {
+            if (_lines[i].Kind == DiffLineKind.FileHeader)
+            {
+                _lineHeaders.Add(i);
+            }
+        }
+
+        _rowHeaders.Clear();
+        for (var i = 0; i < _rows.Count; i++)
+        {
+            if (_rows[i].Left?.Kind == DiffLineKind.FileHeader)
+            {
+                _rowHeaders.Add(i);
+            }
+        }
+    }
+
+    private void ShowSyntax(List<int> headers, int first, int last)
+    {
+        if (!_covered)
+        {
+            _syntax?.Show(FileAt(headers, first), FileAt(headers, last));
+        }
+    }
+
+    private static int FileAt(List<int> headers, int row)
+    {
+        var found = headers.BinarySearch(row);
+        return Math.Max(0, (found >= 0 ? found + 1 : ~found) - 1);
+    }
+
+    private IBrush FindBrush(string key, IBrush fallback) =>
+        this.TryFindResource(key, ActualThemeVariant, out var value) && value is IBrush brush
+            ? brush
+            : fallback;
+}

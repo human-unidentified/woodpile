@@ -61,7 +61,7 @@ public sealed class DiffOptionsWindowTests(HeadlessApp app)
 
             // Enter on a selected line stages nothing and says why.
             var canvas = view.GetVisualDescendants().OfType<Control>()
-                .First(control => control.Focusable && control.GetType().DeclaringType == typeof(DiffViewControl));
+                .First(control => control.Focusable && control is DiffCanvas);
             Assert.True(canvas.Focus());
             driver.Press(PhysicalKey.ArrowDown);
             driver.Press(PhysicalKey.ArrowDown);
