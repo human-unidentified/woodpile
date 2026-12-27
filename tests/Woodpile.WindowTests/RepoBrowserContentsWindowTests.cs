@@ -1061,6 +1061,167 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
         });
     }
 
+    [Fact]
+    public async Task DeferredFindScroll_IsDroppedAfterFileSwitchAndModeChange()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "one\ntwo\nthree\nmatch\ntail\n");
+        repo.WriteFile("b.txt", "b1\nb2\nb3\nb4\nb5\n");
+        repo.Commit("First");
+        await app.RunAsync(async driver =>
+        {
+            var aOid = repo.Run("rev-parse", "HEAD:a.txt").StandardOutput.Trim();
+            var bOid = repo.Run("rev-parse", "HEAD:b.txt").StandardOutput.Trim();
+            var contentsByOid = new Dictionary<string, string>
+            {
+                [aOid] = "one\ntwo\nthree\nmatch\ntail\n",
+                [bOid] = "b1\nb2\nb3\nb4\nb5\n",
+            };
+            var browser = await OpenControlledBrowserAsync(driver, repo, (oid, size, maxBytes, token) =>
+                Task.FromResult(new BlobContent(BlobContentKind.Text, contentsByOid[oid], size)));
+            try
+            {
+                var model = browser.Model;
+                var contents = browser.Window.FindControl<RepoContentsView>("ContentsView")!;
+                var control = contents.FindControl<BlameViewControl>("ContentsControl")!;
+                var rowA = model.Rows.Cast<RepoTreeRow>().Single(row => row.Name == "a.txt");
+                var rowB = model.Rows.Cast<RepoTreeRow>().Single(row => row.Name == "b.txt");
+
+                model.SelectedRow = rowA;
+                await driver.WaitForAsync(() => !model.IsContentsLoading && model.HasContentsLines &&
+                                              model.SelectedRow == rowA);
+                model.ContentsFindText = "match";
+                model.FindInContents(forward: true);
+                Assert.Equal(4, model.CurrentContentsLine);
+
+                // The read of b.txt returns synchronously, so it replaces the contents before the posted callback.
+                model.SelectedRow = rowB;
+                Assert.Equal(0, model.CurrentContentsLine);
+                Assert.Equal("b1", model.ContentsLines![0]);
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                Assert.Equal(0, model.CurrentContentsLine);
+                Assert.Equal(0, control.CurrentLine);
+                Assert.Null(model.CurrentContentsLineText);
+
+                // A search in the new file still scrolls to its match.
+                model.ContentsFindText = "b4";
+                model.FindInContents(forward: true);
+                await driver.WaitForAsync(() => model.CurrentContentsLine == 4 && control.CurrentLine == 4);
+                Assert.Equal("b4", model.CurrentContentsLineText);
+
+                // A mode change before the posted callback drops the request too.
+                model.FindInContents(forward: true);
+                model.DetailMode = 1;
+                Assert.Equal(0, model.CurrentContentsLine);
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                Assert.Equal(0, model.CurrentContentsLine);
+                Assert.Equal(0, control.CurrentLine);
+            }
+            finally
+            {
+                await browser.CloseAsync(driver);
+            }
+        });
+    }
+
+    [Fact]
+    public async Task TreeEnterOnFile_FromHistoryAndBlame_ReturnsToContentsWithFocus()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("notes.txt", "one\ntwo\nthree\nfour\n");
+        repo.Commit("First");
+        await app.RunAsync(async driver =>
+        {
+            var (browser, model) = await OpenBrowserAsync(driver, repo, commits: 1);
+            var contents = browser.FindControl<RepoContentsView>("ContentsView")!;
+            var control = contents.FindControl<BlameViewControl>("ContentsControl")!;
+            var tree = browser.FindControl<ListBox>("TreeList")!;
+            await ClickTreeRowAsync(driver, browser, model, "notes.txt");
+            await driver.WaitForAsync(() => !model.IsContentsLoading && model.HasContentsLines &&
+                                          model.SelectedRow?.Path == "notes.txt");
+
+            WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
+            await driver.WaitForAsync(() => model.DetailMode == 1);
+            await FocusTreeRowAsync(driver, browser, tree, model.SelectedRow!);
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.DetailMode == 0 && !model.IsContentsLoading &&
+                                          model.HasContentsLines && control.IsFocused);
+
+            WindowDriver.Press(browser, PhysicalKey.Digit3, WindowDriver.PlatformModifier);
+            await driver.WaitForAsync(() => model.DetailMode == 2 && model.Blame is { State: BlameState.Ready });
+            var blameControl = browser.FindControl<BlameView>("BlameHost")!.FindControl<BlameViewControl>("BlameControl")!;
+            await driver.WaitForAsync(() => blameControl.IsFocused);
+            await FocusTreeRowAsync(driver, browser, tree, model.SelectedRow!);
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.DetailMode == 0 && !model.IsContentsLoading &&
+                                          model.HasContentsLines && control.IsFocused);
+            Assert.Null(model.Blame);
+        });
+    }
+
+    [Fact]
+    public async Task ContentsFind_StepsThroughMultipleMatchesOnOneLineAndScrollsToEach()
+    {
+        using var repo = new TempRepo();
+        var first = new string('a', 200) + "test test TAIL";
+        var third = new string('b', 180) + "test test";
+        repo.WriteFile("multi.txt", first + "\nno\n" + third + "\n");
+        repo.Commit("First");
+        await app.RunAsync(async driver =>
+        {
+            var (browser, model) = await OpenBrowserAsync(driver, repo, commits: 1);
+            var contents = browser.FindControl<RepoContentsView>("ContentsView")!;
+            var control = contents.FindControl<BlameViewControl>("ContentsControl")!;
+            var findBox = contents.FindControl<TextBox>("FindBox")!;
+            await ClickTreeRowAsync(driver, browser, model, "multi.txt");
+            await driver.WaitForAsync(() => !model.IsContentsLoading && model.HasContentsLines);
+            browser.UpdateLayout();
+
+            WindowDriver.Press(browser, PhysicalKey.F, WindowDriver.PlatformModifier);
+            await driver.WaitForAsync(() => model.IsContentsFindVisible && findBox.IsFocused);
+            findBox.Text = "test";
+            await driver.WaitForAsync(() => model.ContentsFindText == "test");
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.CurrentContentsLine == 1 && model.ContentsFindStatus == "1 of 4");
+            await driver.WaitForAsync(() => control.IsCharacterVisible(1, 200));
+
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.CurrentContentsLine == 1 && model.ContentsFindStatus == "2 of 4");
+            await driver.WaitForAsync(() => control.IsCharacterVisible(1, 205));
+
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.CurrentContentsLine == 3 && model.ContentsFindStatus == "3 of 4");
+            await driver.WaitForAsync(() => control.IsCharacterVisible(3, 180));
+
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.CurrentContentsLine == 3 && model.ContentsFindStatus == "4 of 4");
+            await driver.WaitForAsync(() => control.IsCharacterVisible(3, 185));
+
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.CurrentContentsLine == 1 && model.ContentsFindStatus == "1 of 4");
+            await driver.WaitForAsync(() => control.IsCharacterVisible(1, 200));
+
+            WindowDriver.Press(browser, PhysicalKey.Enter, RawInputModifiers.Shift);
+            await driver.WaitForAsync(() => model.CurrentContentsLine == 3 && model.ContentsFindStatus == "4 of 4");
+            await driver.WaitForAsync(() => control.IsCharacterVisible(3, 185));
+
+            findBox.Text = "absent";
+            await driver.WaitForAsync(() => model.ContentsFindText == "absent");
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "No matches");
+        });
+    }
+
+    private static async Task FocusTreeRowAsync(
+        WindowDriver driver, RepoBrowserWindow browser, ListBox tree, RepoTreeRow row)
+    {
+        tree.ScrollIntoView(row);
+        tree.UpdateLayout();
+        var item = Assert.IsType<ListBoxItem>(tree.ContainerFromItem(row));
+        Assert.True(item.Focus());
+        await driver.WaitForAsync(() => tree.IsKeyboardFocusWithin);
+    }
+
     private static string FindProportionalFontFamily()
     {
         var candidates = new List<string> { "Arial", "Segoe UI", "DejaVu Sans", "Liberation Sans" };
