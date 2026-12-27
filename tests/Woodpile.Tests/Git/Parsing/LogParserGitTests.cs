@@ -157,7 +157,7 @@ public sealed class LogParserGitTests
         index.AddBatch(commits);
         Assert.Equal(commit.Sha, index.GetSha(0));
         Assert.Equal(commit.Sha, index.GetSha(index.IndexOfSha(commit.Sha)));
-        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(int.MaxValue), index.GetDate(0));
+        Assert.Equal(new DateTimeOffset(2100, 1, 1, 0, 0, 0, TimeSpan.Zero), index.GetDate(0));
     }
 
     [Fact]

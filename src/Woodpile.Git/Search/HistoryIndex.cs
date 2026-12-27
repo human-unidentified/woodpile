@@ -102,6 +102,83 @@ public sealed class HistoryIndex
         return IndexOfSha(shaHex.Trim());
     }
 
+    public IReadOnlyList<string> GetAuthors()
+    {
+        lock (_gate)
+        {
+            return _store.GetAuthors();
+        }
+    }
+
+    public IReadOnlyList<int> Filter(HistoryFilter filter, CancellationToken cancellationToken = default) =>
+        Filter(filter, TimeZoneInfo.Local, cancellationToken);
+
+    public IReadOnlyList<int> Filter(HistoryFilter filter, TimeZoneInfo timeZone, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(timeZone);
+        var count = Count;
+        return FilterRange(filter, 0, count, timeZone, cancellationToken);
+    }
+
+    public IReadOnlyList<int> FilterRange(
+        HistoryFilter filter,
+        int startIndex,
+        int endIndex,
+        CancellationToken cancellationToken = default) =>
+        FilterRange(filter, startIndex, endIndex, TimeZoneInfo.Local, cancellationToken);
+
+    public IReadOnlyList<int> FilterRange(
+        HistoryFilter filter,
+        int startIndex,
+        int endIndex,
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(timeZone);
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = new List<int>();
+        var authors = filter.Authors.Count == 0
+            ? null
+            : new HashSet<string>(filter.Authors, StringComparer.OrdinalIgnoreCase);
+        var hasDateRange = filter.From is not null || filter.To is not null;
+        lock (_gate)
+        {
+            var start = Math.Clamp(startIndex, 0, _store.Count);
+            var end = Math.Clamp(endIndex, start, _store.Count);
+            for (var index = start; index < end; index++)
+            {
+                if (((index - start) & 1023) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                if (authors is not null && !authors.Contains(_store.GetAuthor(index)))
+                {
+                    continue;
+                }
+
+                if (hasDateRange)
+                {
+                    var localDate = DateOnly.FromDateTime(
+                        TimeZoneInfo.ConvertTime(_store.GetDate(index), timeZone).DateTime);
+                    if (filter.From is { } from && localDate < from)
+                    {
+                        continue;
+                    }
+
+                    if (filter.To is { } to && localDate > to)
+                    {
+                        continue;
+                    }
+                }
+
+                result.Add(index);
+            }
+        }
+
+        return result;
+    }
+
     public IReadOnlyList<int> SearchMetadata(SearchQuery query, CancellationToken cancellationToken = default)
     {
         var result = new List<int>();

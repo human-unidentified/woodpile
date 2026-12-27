@@ -288,12 +288,14 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         Blame.Dispose();
         CancelAndDispose(ref _changesDiffCancellation);
         CancelAndDispose(ref _searchCancellation);
+        CancelAndDispose(ref _filterCancellation);
         CancelAndDispose(ref _pathIndexCancellation);
         CancelAndDispose(ref _eligibilityCancellation);
         CancelAndDispose(ref _amendCancellation);
         _sidebarFilterTimer.Stop();
         Drafts.Stop();
         _searchGeneration++;
+        _filterGeneration++;
         _pathIndexDisposed = true;
         _pathIndexBuildRequested = false;
         _watcher.Dispose();

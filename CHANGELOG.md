@@ -9,6 +9,7 @@
 - `Browse files > History` lists the commits of a file, a folder or the repository root, shows the changes of one commit or compares two, keeps a First-parent switch, and suggests Optimize when git has no changed-path filter. A commit opened from Blame keeps its historical path and diff, and `Return to history` restores the previous selection and scroll position.
 - Drag the border above **Files** in the commit details to resize the commit header. Double-click it to go back to the automatic height.
 - The diff options menu has **Compact line height**, which fits more lines on screen in every diff, including Changes. Hunk headers keep their height for the Stage and Discard buttons.
+- History has a filter for authors and author-date ranges. It combines with text search, keeps the graph off for filtered rows, stays in the tab across refreshes and scope switches, and clears on request.
 
 ### Fixed
 - `Prune missing` and `Prune missing worktrees` no longer lose the commits of a missing worktree on a detached HEAD. Woodpile asks first and keeps commits that no branch or tag has in `Actions > Backups`. The question also lists the submodules of missing worktrees that have commits on no remote branch or stashes, because a prune deletes their git folders.

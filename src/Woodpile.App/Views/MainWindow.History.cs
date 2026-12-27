@@ -116,16 +116,16 @@ public sealed partial class MainWindow
     {
         try
         {
-            if (_historySelectionTab is not { } tab || HistoryList.ItemsSource is not HistoryItemsSource rows)
+            if (_historySelectionTab is not { } tab || HistoryList.ItemsSource is not IList)
             {
                 return;
             }
 
-            var selected = tab.SelectedCommit is { } commit ? rows.IndexOfSha(commit.Sha) : -1;
+            var selected = tab.SelectedCommit is { } commit ? IndexOfShownCommit(commit.Sha) : -1;
             HistoryList.SelectedIndex = selected;
             HistoryList.UpdateLayout();
             RestoreHistoryPlace(place);
-            var isPlaceLost = place is { } old && rows.IndexOfSha(old.Sha) < 0;
+            var isPlaceLost = place is { } old && IndexOfShownCommit(old.Sha) < 0;
             if ((revealSelected || isPlaceLost) && selected >= 0)
             {
                 RevealHistoryRow(selected);
@@ -145,7 +145,7 @@ public sealed partial class MainWindow
     private void OnHistorySelectionRestored()
     {
         if (_historySelectionTab?.SelectedCommit is not { } commit
-            || HistoryList.ItemsSource is not HistoryItemsSource rows
+            || HistoryList.ItemsSource is not IList
             || HistoryList.Selection.SelectedIndexes.Count > 0)
         {
             return;
@@ -154,7 +154,7 @@ public sealed partial class MainWindow
         _syncingHistorySelection = true;
         try
         {
-            HistoryList.SelectedIndex = rows.IndexOfSha(commit.Sha);
+            HistoryList.SelectedIndex = IndexOfShownCommit(commit.Sha);
         }
         finally
         {
@@ -247,6 +247,45 @@ public sealed partial class MainWindow
             }
         }, "Search files");
     }
+
+    private HistoryFilterPanel? _historyFilterPanel;
+
+    private void OnHistoryFilterOpened(object? sender, EventArgs e)
+    {
+        if (sender is Flyout { Content: HistoryFilterPanel panel })
+        {
+            if (!ReferenceEquals(_historyFilterPanel, panel))
+            {
+                if (_historyFilterPanel is not null)
+                {
+                    _historyFilterPanel.ClearFilterRequested -= OnHistoryFilterClearRequested;
+                }
+
+                _historyFilterPanel = panel;
+                panel.ClearFilterRequested += OnHistoryFilterClearRequested;
+            }
+
+            panel.FocusInitial();
+        }
+    }
+
+    private async void OnClearHistoryFilterClick(object? sender, RoutedEventArgs e)
+    {
+        await RunUiAsync(
+            () =>
+            {
+                if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
+                {
+                    tab.ClearHistoryFilter();
+                }
+
+                return Task.CompletedTask;
+            },
+            "Clear history filter");
+    }
+
+    private void OnHistoryFilterClearRequested(object? sender, EventArgs e) =>
+        OnClearHistoryFilterClick(sender, new RoutedEventArgs());
 
     private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
     {

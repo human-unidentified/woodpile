@@ -1490,40 +1490,76 @@
                                                    VerticalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis" />
                                     </Grid>
-                                    <Grid Grid.Row="1"
-                                          ColumnDefinitions="*,Auto">
-                                        <Border MinHeight="30"
-                                                Background="{DynamicResource WpBgBrush}"
-                                                BorderBrush="{DynamicResource WpBorderBrush}"
-                                                BorderThickness="1"
-                                                CornerRadius="6"
-                                                Padding="8,0">
-                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space8}">
-                                                <controls:StrokeIcon Data="{StaticResource IconSearch}"
-                                                                     Size="14"
-                                                                     StrokeThickness="1.4"
-                                                                     Foreground="{DynamicResource WpMutedBrush}"
-                                                                     VerticalAlignment="Center" />
-                                                <TextBox x:Name="SearchBox"
-                                                         Grid.Column="1"
-                                                         Classes="compact"
-                                                         PlaceholderText="Search: text, sha, author:, msg:, file:"
-                                                         Text="{Binding ActiveTab.SearchText, Mode=TwoWay}"
-                                                         KeyDown="OnSearchBoxKeyDown"
-                                                         BorderThickness="0"
-                                                         Background="{DynamicResource WpBgBrush}"
-                                                         MinHeight="0"
-                                                         Padding="0"
-                                                         VerticalContentAlignment="Center" />
-                                            </Grid>
+                                    <Grid Grid.Row="1" RowDefinitions="Auto,Auto">
+                                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto">
+                                            <Border MinHeight="30"
+                                                    Background="{DynamicResource WpBgBrush}"
+                                                    BorderBrush="{DynamicResource WpBorderBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="6"
+                                                    Padding="8,0">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource Space8}">
+                                                    <controls:StrokeIcon Data="{StaticResource IconSearch}"
+                                                                         Size="14"
+                                                                         StrokeThickness="1.4"
+                                                                         Foreground="{DynamicResource WpMutedBrush}"
+                                                                         VerticalAlignment="Center" />
+                                                    <TextBox x:Name="SearchBox"
+                                                             Grid.Column="1"
+                                                             Classes="compact"
+                                                             PlaceholderText="Search: text, sha, author:, msg:, file:"
+                                                             Text="{Binding ActiveTab.SearchText, Mode=TwoWay}"
+                                                             KeyDown="OnSearchBoxKeyDown"
+                                                             BorderThickness="0"
+                                                             Background="{DynamicResource WpBgBrush}"
+                                                             MinHeight="0"
+                                                             Padding="0"
+                                                             VerticalContentAlignment="Center" />
+                                                </Grid>
+                                            </Border>
+                                            <Button x:Name="HistoryFilterButton"
+                                                    Grid.Column="1"
+                                                    Classes="outline"
+                                                    Margin="{StaticResource WpInlineGap}"
+                                                    ToolTip.Tip="{Binding ActiveTab.FilterButtonToolTip}"
+                                                    AutomationProperties.Name="{Binding ActiveTab.FilterButtonAccessibleName}">
+                                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space4}">
+                                                    <controls:StrokeIcon Data="{StaticResource IconFilter}"
+                                                                         Size="12"
+                                                                         VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding ActiveTab.FilterButtonText}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <Button.Flyout>
+                                                    <Flyout Placement="BottomEdgeAlignedRight" Opened="OnHistoryFilterOpened">
+                                                        <views:HistoryFilterPanel DataContext="{Binding ActiveTab}" />
+                                                    </Flyout>
+                                                </Button.Flyout>
+                                            </Button>
+                                            <Button x:Name="HistoryClearFilterButton"
+                                                    Grid.Column="2"
+                                                    Classes="outline"
+                                                    Margin="{StaticResource WpInlineGap}"
+                                                    Content="Clear filter"
+                                                    Click="OnClearHistoryFilterClick"
+                                                    IsVisible="{Binding ActiveTab.HasActiveFilter, FallbackValue=False}"
+                                                    ToolTip.Tip="Remove the author and date filter and show all commits." />
+                                            <Button Grid.Column="3"
+                                                    Classes="outline"
+                                                    Content="Search via git"
+                                                    Margin="8,0,0,0"
+                                                    Click="OnSearchViaGitClick"
+                                                    IsVisible="{Binding ActiveTab.IsFileSearch}"
+                                                    ToolTip.Tip="Search file names with git. This is slower, but it does not need the file list." />
+                                        </Grid>
+                                        <Border Grid.Row="1"
+                                                Margin="{StaticResource WpSummaryGap}"
+                                                IsVisible="{Binding ActiveTab.HasActiveFilter, FallbackValue=False}">
+                                            <TextBlock Text="{Binding ActiveTab.FilterSummary}"
+                                                       Classes="caption muted"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip.Tip="{Binding ActiveTab.FilterSummary}" />
                                         </Border>
-                                        <Button Grid.Column="1"
-                                                Classes="outline"
-                                                Content="Search via git"
-                                                Margin="8,0,0,0"
-                                                Click="OnSearchViaGitClick"
-                                                IsVisible="{Binding ActiveTab.IsFileSearch}"
-                                                ToolTip.Tip="Search file names with git. This is slower, but it does not need the file list." />
                                     </Grid>
                                 </Grid>
                             </Border>
@@ -1599,7 +1635,7 @@
                                 </ListBox.ItemsPanel>
                             </ListBox>
                             <TextBlock Grid.Row="2"
-                                       Text="Nothing found. Try All branches or another query."
+                                       Text="{Binding ActiveTab.HistoryEmptyMessage}"
                                        IsVisible="{Binding ActiveTab.IsHistoryEmpty}"
                                        Classes="caption muted"
                                        Margin="24"
