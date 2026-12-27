@@ -60,6 +60,7 @@ public sealed partial class RepoBrowserViewModel
             OnPropertyChanged(nameof(Breadcrumbs));
             OnPropertyChanged(nameof(CurrentSelection));
             OnPropertyChanged(nameof(CanBlame));
+            OnViewStateChanged();
         }
     }
 
@@ -91,6 +92,7 @@ public sealed partial class RepoBrowserViewModel
         OnPropertyChanged(nameof(Breadcrumbs));
         OnPropertyChanged(nameof(CurrentSelection));
         OnPropertyChanged(nameof(CanBlame));
+        OnViewStateChanged();
     }
 
     public IReadOnlyList<RepoBreadcrumb> Breadcrumbs
@@ -154,6 +156,7 @@ public sealed partial class RepoBrowserViewModel
             {
                 _detailMode = value;
                 NotifyDetailMode();
+                OnViewStateChanged();
             }
         }
     }

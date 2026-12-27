@@ -28,8 +28,13 @@ public readonly record struct BlameColumns(
     private const double StripPixels = 4.0;
     private const double Padding = 8.0;
 
-    public static BlameColumns Create(double charWidth, double gutterWidth)
+    public static BlameColumns Create(double charWidth, double gutterWidth, bool showAuthorColumn = true)
     {
+        if (!showAuthorColumn)
+        {
+            return new BlameColumns(0, 0, 0, 0, 0, 0, gutterWidth, gutterWidth + Padding);
+        }
+
         var shaX = StripPixels + Padding;
         var nameX = shaX + ((ShaChars + 1) * charWidth);
         var dateX = nameX + ((NameChars + 1) * charWidth);

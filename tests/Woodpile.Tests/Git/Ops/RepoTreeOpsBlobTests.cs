@@ -163,6 +163,75 @@ public sealed class RepoTreeOpsBlobTests
     }
 
     [Fact]
+    public async Task ReadBlobAsync_ExactUnicodeBom_RemovedAndCrLfKept()
+    {
+        using var repo = new TempRepo();
+        repo.Run("config", "--local", "core.autocrlf", "false");
+        File.WriteAllBytes(Path.Combine(repo.RepoPath, "bom.txt"), [.. Encoding.UTF8.Preamble, .. "a\r\nb\r\n"u8.ToArray()]);
+        repo.Commit("First");
+
+        var content = await ReadAsync(repo, "bom.txt");
+
+        Assert.Equal(BlobContentKind.Text, content.Kind);
+        Assert.Equal("a\r\nb\r\n", content.Text);
+    }
+
+    [Fact]
+    public async Task ReadBlobAsync_ExactLimit_IsText_AndOneByteOverDoesNotRunCatFile()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("exact.txt", "abcd");
+        repo.WriteFile("over.txt", "abcde");
+        repo.Commit("First");
+        var log = new BlameTestHelpers.RecordingLog();
+        var ops = new RepoTreeOps(new GitRunner(repo.Runner.ExecutablePath, log));
+        var entries = await ops.ListAsync(repo.RepoPath, "HEAD");
+        var exact = entries.Single(entry => entry.Name == "exact.txt");
+        var over = entries.Single(entry => entry.Name == "over.txt");
+
+        log.Entries.Clear();
+        var exactContent = await ops.ReadBlobAsync(repo.RepoPath, exact.Oid, exact.Size!.Value, 4);
+        log.Entries.Clear();
+        var overContent = await ops.ReadBlobAsync(repo.RepoPath, over.Oid, over.Size!.Value, 4);
+
+        Assert.Equal(BlobContentKind.Text, exactContent.Kind);
+        Assert.Equal("abcd", exactContent.Text);
+        Assert.Equal(BlobContentKind.TooLarge, overContent.Kind);
+        Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("cat-file"));
+    }
+
+    [Theory]
+    [InlineData("version https://git-lfs.github.com/spec/v1\noid sha256:abc\n")]
+    [InlineData("version https://git-lfs.github.com/spec/v1\nsize 123\n")]
+    [InlineData("version https://git-lfs.github.com/spec/v1\n")]
+    [InlineData("not a pointer\noid sha256:abc\nsize 123\n")]
+    public async Task ReadBlobAsync_IncompleteOrOtherPointer_IsText(string content)
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("doc.txt", content);
+        repo.Commit("First");
+
+        var read = await ReadAsync(repo, "doc.txt");
+
+        Assert.Equal(BlobContentKind.Text, read.Kind);
+        Assert.Equal(content, read.Text);
+    }
+
+    [Fact]
+    public async Task ReadBlobAsync_LfsPointerOver1024Bytes_IsText()
+    {
+        using var repo = new TempRepo();
+        var pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 123\n" + new string('x', 1200);
+        repo.WriteFile("big.psd", pointer);
+        repo.Commit("First");
+
+        var content = await ReadAsync(repo, "big.psd");
+
+        Assert.Equal(BlobContentKind.Text, content.Kind);
+        Assert.Equal(pointer, content.Text);
+    }
+
+    [Fact]
     public async Task ReadBlobAsync_DocumentQuotingLfsFirstLine_IsText()
     {
         using var repo = new TempRepo();

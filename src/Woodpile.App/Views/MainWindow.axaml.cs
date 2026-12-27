@@ -758,7 +758,7 @@ public sealed partial class MainWindow : Window
     {
         if (DataContext is MainWindowViewModel viewModel)
         {
-            (_browserWindows ??= new RepoBrowserWindows(viewModel)).Open(tab, reference);
+            (_browserWindows ??= new RepoBrowserWindows(viewModel, OptimizeRepositoryFromBrowserAsync)).Open(tab, reference);
         }
     }
 

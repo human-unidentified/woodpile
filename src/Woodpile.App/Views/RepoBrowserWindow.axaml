@@ -193,15 +193,18 @@
                                           Click="OnBlameModeClick" />
                         </StackPanel>
                     </Border>
-                    <TextBlock Grid.Row="1" Text="Contents is not available yet." Classes="emptyHint"
-                               IsVisible="{Binding IsContentsMode}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <TextBlock Grid.Row="1" Text="History is not available yet." Classes="emptyHint"
                                IsVisible="{Binding IsHistoryMode}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    <TextBlock Grid.Row="1" Text="Blame is not available yet." Classes="emptyHint"
-                               IsVisible="{Binding IsBlameMode}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <views:RepoContentsView Grid.Row="1"
+                                            x:Name="ContentsView"
+                                            IsVisible="{Binding IsContentsMode}" />
+                    <views:BlameView Grid.Row="1"
+                                     x:Name="BlameHost"
+                                     IsVisible="{Binding IsBlameMode}"
+                                     ViewModel="{Binding Blame}"
+                                     DiffTypeface="{Binding Diff.Font, Converter={x:Static views:DiffFontConverters.Typeface}}"
+                                     DiffFontSize="{Binding Diff.Font.Size}" />
                 </Grid>
             </Grid>
         </Grid>

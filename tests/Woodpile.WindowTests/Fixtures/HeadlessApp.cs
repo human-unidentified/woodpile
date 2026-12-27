@@ -22,7 +22,8 @@ public sealed class HeadlessApp : IDisposable
 
     // The session finds this method by its name.
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App.App>()
-        .UseHeadless(new AvaloniaHeadlessPlatformOptions())
+        .UseSkia()
+        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
         .AfterPlatformServicesSetup(builder => LifetimeOf(builder) = new ClassicDesktopStyleApplicationLifetime
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown,

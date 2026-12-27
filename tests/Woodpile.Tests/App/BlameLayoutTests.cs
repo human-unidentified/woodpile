@@ -93,6 +93,175 @@ public sealed class BlameLayoutTests
         Assert.True(MonoTextMetrics.RowHeight(20) > MonoTextMetrics.RowHeight(12));
     }
 
+    [Fact]
+    public void Columns_WithoutAuthorColumn_RemoveStripAndAuthorPlace()
+    {
+        var columns = BlameColumns.Create(charWidth: 8, gutterWidth: 40, showAuthorColumn: false);
+
+        Assert.Equal(0, columns.StripWidth);
+        Assert.Equal(0, columns.AuthorWidth);
+        Assert.Equal(0, columns.GutterLeft);
+        Assert.Equal(40, columns.GutterRight);
+        Assert.Equal(48, columns.TextLeft);
+        Assert.Equal(BlameArea.None, columns.AreaAt(-1));
+        Assert.Equal(BlameArea.Gutter, columns.AreaAt(0));
+        Assert.Equal(BlameArea.Gutter, columns.AreaAt(39));
+        Assert.Equal(BlameArea.Text, columns.AreaAt(40));
+        Assert.Equal(BlameArea.Text, columns.AreaAt(48));
+        foreach (var x in new[] { 0.0, 4.0, 20.0, 39.0, 40.0, 100.0 })
+        {
+            Assert.NotEqual(BlameArea.Author, columns.AreaAt(x));
+        }
+    }
+
+    [Fact]
+    public void LineNumberGutter_GrowsForFiveDigitNumbers()
+    {
+        var fourDigits = MonoTextMetrics.LineNumberGutterWidth(13, 6.5, 9999);
+        var fiveDigits = MonoTextMetrics.LineNumberGutterWidth(13, 6.5, 10000);
+
+        Assert.Equal(MonoTextMetrics.GutterWidth(13), fourDigits);
+        Assert.True(fiveDigits > fourDigits);
+        Assert.Equal(Math.Ceiling(5 * 6.5) + (MonoTextMetrics.NumberPadding * 2), fiveDigits);
+    }
+
+    [Fact]
+    public void MonoTextLine_MeasuresAsciiCyrillicWideTabsAndGraphemes()
+    {
+        var ascii = MonoTextLine.Analyze("abc");
+        Assert.Equal(3, ascii.Cells);
+        Assert.True(ascii.UniformCells);
+        Assert.True(ascii.IsAsciiCellLine);
+
+        var cyrillic = MonoTextLine.Analyze("привет");
+        Assert.Equal(6, cyrillic.Cells);
+        Assert.True(cyrillic.UniformCells);
+        Assert.False(cyrillic.IsAsciiCellLine);
+
+        var wide = MonoTextLine.Analyze("a漢b");
+        Assert.Equal(4, wide.Cells);
+        Assert.False(wide.UniformCells);
+
+        var tab = MonoTextLine.Analyze("a\tb");
+        Assert.Equal(5, tab.Cells);
+        Assert.False(tab.UniformCells);
+
+        Assert.Equal(1, MonoTextLine.Analyze("e\u0301").Cells);
+        Assert.False(MonoTextLine.Analyze("e\u0301").UniformCells);
+        Assert.Equal(2, MonoTextLine.Analyze("👍🏽").Cells);
+        Assert.Equal(2, MonoTextLine.Analyze("👨‍👩‍👧‍👦").Cells);
+        Assert.Equal(2, MonoTextLine.Analyze("❤\uFE0F").Cells);
+        Assert.Equal(2, MonoTextLine.Analyze("1\uFE0F\u20E3").Cells);
+        Assert.Equal(2, MonoTextLine.Analyze("🇺🇸").Cells);
+        Assert.Equal(2, MonoTextLine.Analyze("𠀀").Cells);
+        Assert.Equal(1, MonoTextLine.Analyze("a\uFE0E").Cells);
+    }
+
+    [Fact]
+    public void MonoTextLine_SlicesWholeGraphemeClustersAtCellBoundaries()
+    {
+        var ascii = MonoTextLine.Analyze("abcdef");
+        Assert.Equal("cd", ascii.Slice(2, 4, out var start));
+        Assert.Equal(2, start);
+
+        var wide = MonoTextLine.Analyze("a漢b");
+        Assert.Equal("漢b", wide.Slice(1, 4, out start));
+        Assert.Equal(1, start);
+        Assert.Equal("a漢", wide.Slice(0, 2, out start));
+        Assert.Equal(0, start);
+        Assert.Equal("漢", wide.Slice(2, 3, out start));
+        Assert.Equal(1, start);
+
+        var nfd = MonoTextLine.Analyze("e\u0301x");
+        Assert.Equal("e\u0301", nfd.Slice(0, 1, out start));
+        Assert.Equal(0, start);
+        Assert.Equal("x", nfd.Slice(1, 2, out start));
+        Assert.Equal(1, start);
+        Assert.Equal("e\u0301", nfd.Slice(0, 1, out _));
+
+        Assert.Equal("👍🏽", MonoTextLine.Analyze("👍🏽").Slice(0, 1, out start));
+        Assert.Equal(0, start);
+        Assert.Equal("👍🏽", MonoTextLine.Analyze("👍🏽").Slice(1, 2, out start));
+        Assert.Equal(0, start);
+
+        var family = "👨‍👩‍👧‍👦";
+        Assert.Equal(family, MonoTextLine.Analyze(family).Slice(0, 1, out _));
+        Assert.Equal(family, MonoTextLine.Analyze(family).Slice(1, 2, out _));
+
+        Assert.Equal("❤\uFE0F", MonoTextLine.Analyze("❤\uFE0F").Slice(0, 1, out _));
+        Assert.Equal("1\uFE0F\u20E3", MonoTextLine.Analyze("1\uFE0F\u20E3").Slice(0, 1, out _));
+        Assert.Equal("a\uFE0E", MonoTextLine.Analyze("a\uFE0E").Slice(0, 1, out _));
+        Assert.Equal("🇺🇸", MonoTextLine.Analyze("🇺🇸").Slice(0, 1, out _));
+        Assert.Equal("𠀀", MonoTextLine.Analyze("𠀀").Slice(0, 1, out _));
+
+        var tabs = MonoTextLine.Analyze("a\tb");
+        Assert.Equal("   ", tabs.Slice(1, 4, out start));
+        Assert.Equal(1, start);
+
+        Assert.Equal(3, wide.CellForCharacter(2));
+        Assert.Equal(4, wide.CellForCharacter(3));
+        var emoji = MonoTextLine.Analyze("a😀b");
+        Assert.Equal(1, emoji.CellForCharacter(1));
+        Assert.Equal(1, emoji.CellForCharacter(2));
+        Assert.Equal(3, emoji.CellForCharacter(3));
+        emoji.CellRangeForCharacters(2, 1, out var startCell, out var endCell);
+        Assert.Equal(1, startCell);
+        Assert.Equal(3, endCell);
+        nfd.CellRangeForCharacters(0, 1, out startCell, out endCell);
+        Assert.Equal(0, startCell);
+        Assert.Equal(1, endCell);
+    }
+
+    [Fact]
+    public void MonoTextLine_TwoMiBAsciiLine_MeasuresAndSlicesWithoutFullTextLayout()
+    {
+        const int size = 2 * 1024 * 1024;
+        var line = MonoTextLine.Analyze(new string('x', size));
+
+        var slice = line.Slice(1_000_000, 1_000_100, out var start);
+        Assert.Equal(size, line.Cells);
+        Assert.True(line.UniformCells);
+        Assert.Equal(100, slice.Length);
+        Assert.Equal(1_000_000, start);
+        Assert.True(line.LastExaminedClusters <= 100, $"Scanned {line.LastExaminedClusters} clusters.");
+    }
+
+    [Fact]
+    public void MonoTextLine_LongNonuniformLine_BoundsWorkAndAllocationPerSlice()
+    {
+        const int size = 2 * 1024 * 1024;
+        var line = MonoTextLine.Analyze("\t" + new string('x', size - 1));
+        Assert.Equal(size + 3, line.Cells);
+        Assert.False(line.UniformCells);
+
+        var first = line.Slice(2_000_000, 2_000_100, out var start);
+        Assert.Equal(new string('x', 100), first);
+        Assert.Equal(2_000_000, start);
+        Assert.True(line.ChunkCount > 1000);
+        Assert.True(line.LastExaminedClusters <= 512, $"Scanned {line.LastExaminedClusters} clusters.");
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++)
+        {
+            var slice = line.Slice(2_000_000 + (i * 3), 2_000_100 + (i * 3), out _);
+            Assert.Equal(100, slice.Length);
+            Assert.True(line.LastExaminedClusters <= 512, $"Scanned {line.LastExaminedClusters} clusters.");
+        }
+
+        var allocatedPerSlice = (GC.GetAllocatedBytesForCurrentThread() - before) / 100.0;
+        Assert.True(allocatedPerSlice < 4096, $"Allocated {allocatedPerSlice:N0} bytes per slice.");
+
+        Assert.Equal(2_000_007, line.CellForCharacter(2_000_004));
+        Assert.True(line.LastExaminedClusters <= 512);
+
+        var hetero = string.Concat(Enumerable.Repeat("aé中👍🏽e\u0301", 20000));
+        var mixed = MonoTextLine.Analyze(hetero);
+        Assert.Equal(140_000, mixed.Cells);
+        var mixedSlice = mixed.Slice(100_000, 100_100, out _);
+        Assert.False(string.IsNullOrEmpty(mixedSlice));
+        Assert.True(mixed.LastExaminedClusters <= 512, $"Scanned {mixed.LastExaminedClusters} clusters.");
+    }
+
     [Theory]
     [InlineData(13, 21)]
     [InlineData(12, 19)]

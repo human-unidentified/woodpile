@@ -1,0 +1,123 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Woodpile.App.ViewModels"
+             xmlns:views="using:Woodpile.App.Views"
+             xmlns:controls="using:Woodpile.App.Controls"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="500"
+             x:Class="Woodpile.App.Views.RepoContentsView"
+             x:DataType="vm:RepoBrowserViewModel"
+             Focusable="True"
+             AutomationProperties.Name="Contents">
+    <Grid RowDefinitions="Auto,Auto,*">
+        <Border Grid.Row="0" Classes="paneBar" IsVisible="{Binding IsContentsFindVisible}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                <TextBox x:Name="FindBox"
+                         Classes="compact"
+                         PlaceholderText="Find in file"
+                         Text="{Binding ContentsFindText, Mode=TwoWay}"
+                         ToolTip.Tip="Find text in the file. Enter and F3 find the next line, Shift+Enter and Shift+F3 the previous line, Esc closes the search" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding ContentsFindStatus}"
+                           Classes="meta muted"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+        <TextBlock Grid.Row="1"
+                   Text="{Binding ContentsNotice}"
+                   Classes="caption"
+                   Margin="{StaticResource WpPanePadding}"
+                   TextWrapping="Wrap"
+                   IsVisible="{Binding HasContentsNotice}" />
+        <Grid Grid.Row="2">
+            <ListBox x:Name="FolderList"
+                     Classes="flat"
+                     Padding="{DynamicResource WpScrollBarGutter}"
+                     ItemsSource="{Binding ContentsEntries}"
+                     IsVisible="{Binding HasContentsEntries}"
+                     AutomationProperties.Name="Folder contents"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     DoubleTapped="OnFolderDoubleTapped">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RepoTreeRow">
+                        <Grid ColumnDefinitions="16,*,Auto"
+                              ColumnSpacing="{StaticResource Space4}"
+                              MinHeight="28"
+                              Background="Transparent"
+                              ToolTip.Tip="{Binding Path}">
+                            <controls:StrokeIcon Data="{StaticResource IconFolder}"
+                                                 Size="14"
+                                                 IsVisible="{Binding IsFolder}"
+                                                 VerticalAlignment="Center" />
+                            <controls:StrokeIcon Data="{StaticResource IconFile}"
+                                                 Size="14"
+                                                 Foreground="{DynamicResource WpMutedBrush}"
+                                                 IsVisible="{Binding ShowFileIcon}"
+                                                 VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding Name}"
+                                       Classes="item"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding Details}"
+                                       Classes="meta muted"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasContentsLines}">
+                <Grid>
+                    <TextBlock Text=" " Classes="caption" />
+                    <TextBlock x:Name="WidthMeasurementStatus"
+                               Text="Measuring line widths… The horizontal scroll bar may grow."
+                               Classes="caption muted"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="Measuring line widths. The horizontal scroll bar may grow."
+                               IsVisible="{Binding #ContentsControl.IsMeasuringWidth}" />
+                    <TextBlock x:Name="WidthFailureStatus"
+                               Text="{Binding #ContentsControl.LayoutErrorText}"
+                               Classes="caption danger"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding #ContentsControl.LayoutErrorText}"
+                               IsVisible="{Binding #ContentsControl.HasLayoutError}" />
+                </Grid>
+                <controls:BlameViewControl Grid.Row="1"
+                                           x:Name="ContentsControl"
+                                           Lines="{Binding ContentsLines}"
+                                           CurrentLine="{Binding CurrentContentsLine, Mode=TwoWay}"
+                                           DiffTypeface="{Binding Diff.Font, Converter={x:Static views:DiffFontConverters.Typeface}}"
+                                           DiffFontSize="{Binding Diff.Font.Size}"
+                                           ShowAuthorColumn="False"
+                                           AutomationProperties.Name="File contents" />
+            </Grid>
+            <TextBlock x:Name="LoadingHint"
+                       Text="{Binding ContentsLoadingText}"
+                       Classes="emptyHint"
+                       IsVisible="{Binding ShowContentsLoading}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
+                       MaxWidth="480"
+                       Margin="{StaticResource WpPanePadding}" />
+            <TextBlock Text="{Binding ContentsMessage}"
+                       Classes="emptyHint"
+                       IsVisible="{Binding HasContentsMessage}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap"
+                       MaxWidth="480"
+                       Margin="{StaticResource WpPanePadding}" />
+        </Grid>
+    </Grid>
+</UserControl>

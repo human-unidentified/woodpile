@@ -26,10 +26,12 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     private readonly IUiTimer _batchTimer;
     private readonly Dictionary<string, string> _messages = new(StringComparer.Ordinal);
     private readonly HashSet<string> _messageRequests = new(StringComparer.Ordinal);
+    private readonly HashSet<CancellationTokenSource> _messageCancellations = [];
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _loadCancellation;
     private LoadRun? _run;
     private IReadOnlyList<string> _ignoreRevsFiles = [];
+    private bool _disposed;
 
     [ObservableProperty]
     private string _path = string.Empty;
@@ -107,6 +109,9 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
 
     public bool IsReady => State == BlameState.Ready;
 
+    /// <summary>False in a window that does not show History of a commit yet.</summary>
+    public bool ShowCommitEnabled { get; set; } = true;
+
     public bool HasStateMessage => State != BlameState.Ready && State != BlameState.Idle;
 
     public bool CanAnnotateAnyway => State == BlameState.TooLarge;
@@ -125,6 +130,11 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
 
     public async Task OpenAsync(BlameTarget target)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         _navigation.Push(target, CurrentLine);
         UpdateNavigation();
         await LoadAsync(target, allowLarge: false);
@@ -180,6 +190,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     public void Reset()
     {
         CancelLoad();
+        CancelMessageReads();
         _navigation.Clear();
         UpdateNavigation();
         Model = null;
@@ -187,6 +198,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         CurrentLine = 0;
         State = BlameState.Idle;
         StateMessage = string.Empty;
+        ShowOptimizeHint = false;
         IsFindVisible = false;
         FindText = string.Empty;
         StatusText = string.Empty;
@@ -194,9 +206,19 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
 
     public void Dispose()
     {
-        CancelLoad();
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        Reset();
         _lifetime.Cancel();
         _lifetime.Dispose();
+        CloseRequested = null;
+        OptimizeRequested = null;
+        ScrollRequested = null;
+        CommitMessageLoaded = null;
     }
 
     /// <summary>
@@ -205,6 +227,11 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
     /// </summary>
     public string? GetCommitMessage(BlameCommit commit)
     {
+        if (_disposed)
+        {
+            return null;
+        }
+
         if (_messages.TryGetValue(commit.Sha, out var message))
         {
             return message;
@@ -212,13 +239,21 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
 
         if (!commit.IsUncommitted && _messageRequests.Add(commit.Sha))
         {
-            _ui.Observe(ReadMessageAsync(commit.Sha), "Read commit message");
+            var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+            _messageCancellations.Add(cancellation);
+            _ui.Observe(ReadMessageAsync(commit.Sha, cancellation), "Read commit message");
         }
 
         return null;
     }
 
-    public void ShowCommit(string sha) => _showCommit(sha);
+    public void ShowCommit(string sha)
+    {
+        if (ShowCommitEnabled)
+        {
+            _showCommit(sha);
+        }
+    }
 
     /// <summary>Selects a line (1-based) and scrolls to it. A number outside the file moves to the nearest line.</summary>
     public void GoToLine(int line) => SelectLine(line);
@@ -342,6 +377,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
             if (target.Sha is not null && _cache.TryGet(key, out var cached))
             {
                 await ignoreRevsTask;
+                token.ThrowIfCancellationRequested();
                 ShowResult(target, cached);
                 return;
             }
@@ -425,13 +461,16 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         try
         {
             await Task.Delay(SlowBlameDelay, token);
-            if (_run != run || run.IsFinished || token.IsCancellationRequested)
+            if (_disposed || _run != run || run.IsFinished || token.IsCancellationRequested)
             {
                 return;
             }
 
             var health = await new RepositoryHealthOps(_session.Runner).ReadAsync(_session.RepoPath, token);
-            ShowOptimizeHint = !health.HasChangedPathFilters && _run == run && !run.IsFinished;
+            if (!_disposed && _run == run && !run.IsFinished && !token.IsCancellationRequested)
+            {
+                ShowOptimizeHint = !health.HasChangedPathFilters;
+            }
         }
         catch (OperationCanceledException)
         {
@@ -607,11 +646,29 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private async Task ReadMessageAsync(string sha)
+    private void CancelMessageReads()
+    {
+        foreach (var cancellation in _messageCancellations)
+        {
+            try
+            {
+                cancellation.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+
+        _messageCancellations.Clear();
+        _messages.Clear();
+        _messageRequests.Clear();
+    }
+
+    private async Task ReadMessageAsync(string sha, CancellationTokenSource cancellation)
     {
         try
         {
-            var message = await _session.ReadBodyAsync(sha, _lifetime.Token);
+            var message = await _session.ReadBodyAsync(sha, cancellation.Token);
             _messages[sha] = message;
             CommitMessageLoaded?.Invoke(this, sha);
         }
@@ -621,6 +678,11 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         catch (GitException)
         {
             _messageRequests.Remove(sha);
+        }
+        finally
+        {
+            _messageCancellations.Remove(cancellation);
+            cancellation.Dispose();
         }
     }
 
