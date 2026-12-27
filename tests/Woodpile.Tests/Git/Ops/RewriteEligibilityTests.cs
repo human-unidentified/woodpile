@@ -52,7 +52,7 @@ public sealed class RewriteEligibilityTests
         var local = await operations.CheckEligibilityAsync(repo.RepoPath, Head(repo));
 
         Assert.False(published.CanRewrite);
-        Assert.Contains("remote", published.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Already pushed to a remote. Reword, Fixup and Drop are unavailable.", published.Reason);
         Assert.True(local.CanRewrite);
     }
 

@@ -33,7 +33,7 @@ public sealed class StaleViewGitTests
             _ => operations.DropAsync(repo.RepoPath, head, executable),
         });
 
-        Assert.Equal("Commit is already published to a remote.", error.Message);
+        Assert.Equal("Already pushed to a remote. Reword, Fixup and Drop are unavailable.", error.Message);
         Assert.Equal(head, Head(repo));
         Assert.Empty(await operations.ListBackupsAsync(repo.RepoPath));
     }
