@@ -455,14 +455,13 @@
                 </Button>
             </Grid>
         </Border>
-
         <!-- Toolbar -->
         <Border Grid.Row="2"
                 Padding="10,6"
                 Background="{DynamicResource WpCardBrush}"
                 BorderBrush="{DynamicResource WpBorderBrush}"
                 BorderThickness="0,1,0,1">
-            <Grid ColumnDefinitions="Auto,*,Auto">
+            <views:ResponsiveToolbarGrid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{StaticResource Space16}">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
                         <views:ToolbarButton Icon="{StaticResource IconCommit}"
@@ -491,6 +490,7 @@
                                              IsEnabled="{Binding CanRunCommands}"
                                              Click="OnFetchClick"
                                              ToolTip.Tip="Download new commits without changing your files (git fetch). Shortcut: Ctrl+Shift+F" />
+                        <views:ToolbarButton Icon="{StaticResource IconTreeView}" Label="Browse" IsEnabled="{Binding CanRunCommands}" Click="OnBrowseFilesClick" ToolTip.Tip="Browse files of the repository at this branch or commit. Shortcut: Ctrl+Shift+E" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
                         <views:ToolbarButton Icon="{StaticResource IconBranch}"
@@ -548,7 +548,7 @@
                                          Click="OnSettingsClick"
                                          ToolTip.Tip="Change the theme, fonts, git path and editor" />
                 </StackPanel>
-            </Grid>
+            </views:ResponsiveToolbarGrid>
         </Border>
 
         <!-- Status bar -->
