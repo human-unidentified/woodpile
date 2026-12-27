@@ -37,7 +37,7 @@ public sealed class SyntaxDiffActionsWindowTests(HeadlessApp app)
             var stage = buttons.Single(button => Equals(button.Content, tab.SelectedChangeActionLabel));
             var discard = buttons.Single(button => Equals(button.Content, tab.SelectedDiscardActionLabel));
             var canvas = view.GetVisualDescendants().OfType<Control>()
-                .First(control => control.Focusable && control.GetType().DeclaringType == typeof(DiffViewControl));
+                .First(control => control.Focusable && control is DiffCanvas);
             Assert.True(canvas.Focus());
 
             // All of this runs in one turn of the UI thread, so the diff of b.cs cannot be here yet.
