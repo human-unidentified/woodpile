@@ -577,10 +577,22 @@ public sealed class BlameViewControl : Decorator
             }
 
             _measurer ??= new ContentsTextMeasurer(_typeface, _fontSize);
-            var display = line.Length > ContentsLineLayout.MaxLineChars
+            var display = IsTooLongPlaceholder(lineIndex)
                 ? $"Line too long to display accurately. Select the line and press {Shortcuts.Modifier}+C to copy it."
                 : line;
             return ContentsLine.FromPixel(new ContentsLineLayout(display, _measurer));
+        }
+
+        private bool IsTooLongPlaceholder(int lineIndex)
+        {
+            if (lineIndex < 0 || lineIndex >= _lines.Count)
+            {
+                return false;
+            }
+
+            var line = _lines[lineIndex];
+            return line.Length > ContentsLineLayout.MaxLineChars &&
+                !(_isMonospace && MonoTextLine.CanUseAsciiCells(line));
         }
 
         private ContentsLine GetContentLine(int lineIndex)
@@ -714,6 +726,16 @@ public sealed class BlameViewControl : Decorator
                 return;
             }
 
+            if (IsTooLongPlaceholder(lineIndex))
+            {
+                if (_scrollViewer.Offset.X != 0)
+                {
+                    _scrollViewer.Offset = new Vector(0, _scrollViewer.Offset.Y);
+                }
+
+                return;
+            }
+
             GetContentRange(lineIndex, characterIndex, length, out var matchStart, out var matchEnd);
             if (_layoutFailed)
             {
@@ -753,6 +775,11 @@ public sealed class BlameViewControl : Decorator
             if (_showAuthorColumn || _layoutFailed || _scrollViewer is null || lineIndex < 0 || lineIndex >= _lines.Count)
             {
                 return false;
+            }
+
+            if (IsTooLongPlaceholder(lineIndex))
+            {
+                return _scrollViewer.Offset.X == 0;
             }
 
             GetContentRange(lineIndex, characterIndex, 1, out var startPixel, out _);

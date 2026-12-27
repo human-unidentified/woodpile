@@ -147,6 +147,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         get => _banner;
         private set
         {
+            _bannerFromSelection = false;
             if (SetField(ref _banner, value))
             {
                 OnPropertyChanged(nameof(HasBanner));
@@ -534,6 +535,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
             _commitSha = commit;
             _isAvailable = true;
             _banner = string.Empty;
+            _bannerFromSelection = false;
             PrepareRows(rows);
             published = true;
             NotifyPublication();
@@ -567,6 +569,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
                 : exception is GitException
                     ? $"The ref '{RefText}' was not found."
                     : "Could not read the files of this ref.";
+            _bannerFromSelection = false;
             PrepareRows([]);
             NotifyPublication();
         }

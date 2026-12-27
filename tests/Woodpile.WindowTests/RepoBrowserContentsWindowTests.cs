@@ -451,6 +451,45 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task FindInOversizedComplexLine_SelectsLineWithoutScrollingPlaceholderRight()
+    {
+        using var repo = new TempRepo();
+        var lines = Enumerable.Range(1, 45).Select(number => $"line {number}").ToList();
+        lines.Add("\u202e" + new string('A', ContentsLineLayout.MaxLineChars) + "RIGHT_NEEDLE" +
+                  new string('B', 80) + "\u202c");
+        repo.WriteFile("long-bidi.txt", string.Join('\n', lines) + "\n");
+        repo.Commit("First");
+        await app.RunAsync(async driver =>
+        {
+            var (browser, model) = await OpenBrowserAsync(driver, repo, commits: 1);
+            var contents = browser.FindControl<RepoContentsView>("ContentsView")!;
+            var control = contents.FindControl<BlameViewControl>("ContentsControl")!;
+            var findBox = contents.FindControl<TextBox>("FindBox")!;
+            browser.Width = browser.MinWidth;
+            await ClickTreeRowAsync(driver, browser, model, "long-bidi.txt");
+            await driver.WaitForAsync(() => !model.IsContentsLoading && model.HasContentsLines);
+            browser.UpdateLayout();
+            await driver.WaitForAsync(() => control.HorizontalExtent > control.HorizontalViewport + 1);
+            Assert.Contains("Line too long to display accurately", control.LineDisplayForTests(46));
+
+            WindowDriver.Press(browser, PhysicalKey.F, WindowDriver.PlatformModifier);
+            await driver.WaitForAsync(() => model.IsContentsFindVisible && findBox.IsFocused);
+            findBox.Text = "RIGHT_NEEDLE";
+            await driver.WaitForAsync(() => model.ContentsFindText == "RIGHT_NEEDLE");
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.CurrentContentsLine == 46 && model.ContentsFindStatus == "1 of 1");
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            browser.UpdateLayout();
+
+            Assert.Equal(46, model.CurrentContentsLine);
+            Assert.Contains("Line too long to display accurately", control.LineDisplayForTests(46));
+            Assert.Equal(0, control.HorizontalOffset);
+            Assert.True(control.IsCharacterVisible(46, 0));
+            Assert.True(control.ScrollViewerForTests.Offset.Y > 0);
+        });
+    }
+
+    [Fact]
     public async Task BlameControl_ReattachingPreservesDisplayedLines()
     {
         await app.RunAsync(driver =>
