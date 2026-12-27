@@ -7,4 +7,6 @@ public sealed record RepoBrowserDependencies(
     IUiDispatcher Ui,
     SyntaxService Syntax,
     DiffDisplayViewModel Diff,
-    Func<Task>? OptimizeAsync = null);
+    Func<Task>? OptimizeAsync = null,
+    bool HistoryFirstParent = false,
+    Action<bool>? SaveHistoryFirstParent = null);

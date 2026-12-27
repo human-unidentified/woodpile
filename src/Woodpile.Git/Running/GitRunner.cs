@@ -96,6 +96,83 @@ public sealed class GitRunner
         return new GitResult(string.Empty, result.StandardError, result.ExitCode);
     }
 
+    internal async Task<byte[]> ReadPatchAsync(
+        string repoPath,
+        IReadOnlyList<string> arguments,
+        PatchReadBudget budget,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(budget);
+        cancellationToken.ThrowIfCancellationRequested();
+        await StartGate.ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        ThrowIfPatchBudgetTerminal(budget);
+
+        var options = new GitOptions { BackgroundRead = true, KillOnCancel = true, ThrowOnError = true };
+        var fullArguments = BuildArguments(arguments);
+        var request = CreateRequest(repoPath, fullArguments, options);
+        using var destination = new PatchReadStream(budget);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, budget.TimeoutToken);
+        var watch = Stopwatch.StartNew();
+
+        ProcessResult result;
+        try
+        {
+            result = await _processRunner.RunToStreamAsync(
+                request,
+                destination,
+                MaxPatchStandardErrorBytes,
+                linked.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException exception)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                LogCancelled(repoPath, fullArguments, watch.Elapsed);
+                throw;
+            }
+
+            if (budget.IsTimedOut)
+            {
+                LogStopped(repoPath, fullArguments, watch.Elapsed, PatchTimeoutError);
+                throw new PatchReadTimedOutException();
+            }
+
+            LogStopped(repoPath, fullArguments, watch.Elapsed, exception.Message);
+            throw;
+        }
+        catch (PatchReadLimitException)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                LogCancelled(repoPath, fullArguments, watch.Elapsed);
+                throw new OperationCanceledException(cancellationToken);
+            }
+
+            LogStopped(repoPath, fullArguments, watch.Elapsed, PatchLimitError);
+            throw;
+        }
+        catch (PatchReadTimedOutException)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                LogCancelled(repoPath, fullArguments, watch.Elapsed);
+                throw new OperationCanceledException(cancellationToken);
+            }
+
+            LogStopped(repoPath, fullArguments, watch.Elapsed, PatchTimeoutError);
+            throw;
+        }
+        catch (Exception exception)
+        {
+            LogStopped(repoPath, fullArguments, watch.Elapsed, exception.Message);
+            throw;
+        }
+
+        CompletePatch(repoPath, fullArguments, result);
+        return destination.ToArray();
+    }
+
     /// <summary>A command that <paramref name="talk"/> feeds through its input while it reads the answers.</summary>
     internal async Task RunDialogAsync(
         string repoPath,
@@ -168,6 +245,51 @@ public sealed class GitRunner
             throw new GitException(_executablePath, arguments, repoPath, result.ExitCode, result.StandardError);
         }
     }
+
+    private void CompletePatch(
+        string repoPath,
+        IReadOnlyList<string> arguments,
+        ProcessResult result)
+    {
+        var stderr = result.StandardErrorTruncated
+            ? result.StandardError + (result.StandardError.Length > 0 ? "\n" : string.Empty) + "[stderr truncated]"
+            : result.StandardError;
+        _log?.Log(new CommandLogEntry(
+            _executablePath,
+            arguments,
+            repoPath,
+            result.Duration,
+            result.ExitCode,
+            result.ExitCode == 0 ? null : stderr));
+
+        if (result.ExitCode != 0)
+        {
+            throw new GitException(_executablePath, arguments, repoPath, result.ExitCode, result.StandardError)
+            {
+                StandardErrorTruncated = result.StandardErrorTruncated,
+            };
+        }
+    }
+
+    private void LogStopped(string repoPath, IReadOnlyList<string> arguments, TimeSpan elapsed, string error) =>
+        _log?.Log(new CommandLogEntry(_executablePath, arguments, repoPath, elapsed, null, error));
+
+    private static void ThrowIfPatchBudgetTerminal(PatchReadBudget budget)
+    {
+        if (budget.IsTimedOut)
+        {
+            throw new PatchReadTimedOutException();
+        }
+
+        if (budget.IsExhausted)
+        {
+            throw new PatchReadLimitException();
+        }
+    }
+
+    private const int MaxPatchStandardErrorBytes = 256 * 1024;
+    private const string PatchLimitError = "Diff input limit exceeded";
+    private const string PatchTimeoutError = "Diff timed out";
 
     private void LogCancelled(string repoPath, IReadOnlyList<string> arguments, TimeSpan elapsed) =>
         _log?.Log(new CommandLogEntry(_executablePath, arguments, repoPath, elapsed, null, "Cancelled"));

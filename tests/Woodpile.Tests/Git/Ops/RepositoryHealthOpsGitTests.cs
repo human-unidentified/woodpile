@@ -23,6 +23,8 @@ public sealed class RepositoryHealthOpsGitTests
         Assert.False(missing.FsmonitorEnabled);
         Assert.False(missing.UntrackedCacheEnabled);
         Assert.False(missing.HasCommitGraph);
+        Assert.False(missing.HasChangedPathFilters);
+        Assert.True(missing.HasChangedPathFiltersKnown);
 
         repo.Run("config", "--local", "core.fsmonitor", "true");
         repo.Run("config", "--local", "core.untrackedCache", "keep");
@@ -34,6 +36,61 @@ public sealed class RepositoryHealthOpsGitTests
         Assert.True(present.UntrackedCacheEnabled);
         Assert.True(present.HasCommitGraph);
         Assert.False(present.HasChangedPathFilters);
+        Assert.True(present.HasChangedPathFiltersKnown);
+    }
+
+    [Fact]
+    public async Task ReadAsync_CorruptCommitGraph_ReportsFiltersUnknown()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base");
+        var infoDir = Path.Combine(repo.RepoPath, ".git", "objects", "info");
+        Directory.CreateDirectory(infoDir);
+        File.WriteAllBytes(Path.Combine(infoDir, "commit-graph"), [1, 2, 3]);
+        var operations = new RepositoryHealthOps(repo.Runner);
+
+        var health = await operations.ReadAsync(repo.RepoPath);
+
+        Assert.False(health.HasChangedPathFilters);
+        Assert.False(health.HasChangedPathFiltersKnown);
+    }
+
+    [Fact]
+    public async Task ReadAsync_HeaderOnlyBloomTable_ReportsFiltersUnknown()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base");
+        var infoDir = Path.Combine(repo.RepoPath, ".git", "objects", "info");
+        Directory.CreateDirectory(infoDir);
+        File.WriteAllBytes(
+            Path.Combine(infoDir, "commit-graph"),
+            [
+                (byte)'C', (byte)'G', (byte)'P', (byte)'H', 1, 1, 1, 0,
+                (byte)'B', (byte)'I', (byte)'D', (byte)'X', 0, 0, 0, 0, 0, 0, 0, 32,
+            ]);
+        var operations = new RepositoryHealthOps(repo.Runner);
+
+        var health = await operations.ReadAsync(repo.RepoPath);
+
+        Assert.False(health.HasChangedPathFilters);
+        Assert.False(health.HasChangedPathFiltersKnown);
+    }
+
+    [Fact]
+    public async Task ReadAsync_CanceledToken_Throws()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base");
+        repo.Run("commit-graph", "write", "--reachable", "--changed-paths");
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var operations = new RepositoryHealthOps(repo.Runner);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            operations.ReadAsync(repo.RepoPath, cancellation.Token));
     }
 
     [Fact]

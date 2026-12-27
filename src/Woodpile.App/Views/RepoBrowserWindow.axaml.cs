@@ -179,6 +179,7 @@ public sealed partial class RepoBrowserWindow : Window
             viewModel.ContentsScrollRequested -= OnContentsScrollRequested;
             BlameHost.ViewModel = null;
             ContentsView.Cleanup();
+            HistoryView.Cleanup();
             DataContext = null;
             viewModel.Dispose();
             _viewModel = null;
@@ -291,6 +292,7 @@ public sealed partial class RepoBrowserWindow : Window
 
         if (_viewModel is { } viewModel)
         {
+            RequestFocus(PendingFocusTarget.History);
             viewModel.DetailMode = 1;
         }
     }
@@ -364,7 +366,9 @@ public sealed partial class RepoBrowserWindow : Window
 
         if (e.PropertyName is nameof(RepoBrowserViewModel.DetailMode)
             or nameof(RepoBrowserViewModel.IsContentsMode)
+            or nameof(RepoBrowserViewModel.IsHistoryMode)
             or nameof(RepoBrowserViewModel.IsBlameMode)
+            or nameof(RepoBrowserViewModel.History)
             or nameof(RepoBrowserViewModel.IsContentsLoading)
             or nameof(RepoBrowserViewModel.HasContentsLines)
             or nameof(RepoBrowserViewModel.HasContentsEntries)
@@ -522,6 +526,40 @@ public sealed partial class RepoBrowserWindow : Window
                 RetryOrCancelFocus();
             }
         }
+        else if (_pendingFocus == PendingFocusTarget.History)
+        {
+            if (!viewModel.IsHistoryMode)
+            {
+                CancelPendingFocus();
+                return;
+            }
+
+            if (FocusMovedByUser())
+            {
+                CancelPendingFocus();
+                return;
+            }
+
+            _settingFocus = true;
+            bool focused;
+            try
+            {
+                focused = HistoryView.TryFocusHistory();
+            }
+            finally
+            {
+                _settingFocus = false;
+            }
+
+            if (focused)
+            {
+                CancelPendingFocus();
+            }
+            else
+            {
+                RetryOrCancelFocus();
+            }
+        }
     }
 
     private bool FocusMovedByUser()
@@ -617,6 +655,7 @@ public sealed partial class RepoBrowserWindow : Window
             else if (e.KeyModifiers == modifier && e.Key is Key.D2 or Key.NumPad2)
             {
                 e.Handled = true;
+                RequestFocus(PendingFocusTarget.History);
                 viewModel.DetailMode = 1;
             }
             else if (e.KeyModifiers == modifier && e.Key is Key.D3 or Key.NumPad3)
@@ -663,7 +702,30 @@ public sealed partial class RepoBrowserWindow : Window
     {
         if (_viewModel is { } viewModel)
         {
+            var restoreTreeFocus = TreeList.IsKeyboardFocusWithin;
+            HistoryView.PrepareForRefresh();
             await viewModel.RefreshAsync();
+            if (restoreTreeFocus && !TreeList.IsKeyboardFocusWithin && _viewModel is not null)
+            {
+                var focused = FocusManager?.GetFocusedElement() as Control;
+                if (focused is null || focused is Window || !focused.IsEffectivelyVisible)
+                {
+                    if (viewModel.SelectedRow is { } row)
+                    {
+                        TreeList.ScrollIntoView(row);
+                        TreeList.UpdateLayout();
+                        if (TreeList.ContainerFromItem(row) is Control container)
+                        {
+                            container.Focus();
+                        }
+                    }
+
+                    if (!TreeList.IsKeyboardFocusWithin)
+                    {
+                        TreeList.Focus();
+                    }
+                }
+            }
         }
     }
 
@@ -671,6 +733,7 @@ public sealed partial class RepoBrowserWindow : Window
     {
         None,
         Contents,
+        History,
         Blame,
     }
 }

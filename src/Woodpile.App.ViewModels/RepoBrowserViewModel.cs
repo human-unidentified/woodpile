@@ -23,6 +23,9 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     private readonly Func<string, Exception, string> _describeError;
     private readonly Action<Task> _observeBackground;
     private readonly Action<Task> _observeChild;
+    private readonly Func<PathHistoryQuery, CancellationToken, IAsyncEnumerable<FileHistoryCommit>>? _historySource;
+    private readonly Func<string, string?, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? _commitDiff;
+    private readonly Func<string, string, string?, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? _comparisonDiff;
     private readonly string _repoName;
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _reload;
@@ -69,6 +72,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         RepoBrowserDependencies? dependencies = null)
     {
         _session = session;
+        _readHealth = token => new RepositoryHealthOps(session.Runner).ReadAsync(session.RepoPath, token);
         _ops = new RepoTreeOps(session.Runner);
         _cache = cache;
         _host = host;
@@ -76,6 +80,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         _published = reference;
         _requested = reference;
         _dependencies = dependencies;
+        _historyFirstParent = dependencies?.HistoryFirstParent ?? false;
         _tryRekey = tryRekey ?? (_ => true);
         _activateExisting = activateExisting ?? (_ => { });
         _resolve = (value, token) => _ops.ResolveCommitAsync(_session.RepoPath, value, token);
@@ -104,13 +109,20 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         Action<Task>? observeBackground = null,
         RepoBrowserDependencies? dependencies = null,
         Func<string, long, int, CancellationToken, Task<BlobContent>>? readBlob = null,
-        Action<Task>? observeChild = null)
+        Action<Task>? observeChild = null,
+        Func<PathHistoryQuery, CancellationToken, IAsyncEnumerable<FileHistoryCommit>>? historySource = null,
+        Func<CancellationToken, Task<RepositoryHealth>>? readHealth = null,
+        Func<string, string?, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? commitDiff = null,
+        Func<string, string, string?, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? comparisonDiff = null)
         : this(
             session, cache, host, repoName, reference, describeError, observeBackground,
             tryRekey: tryRekey, activateExisting: activateExisting, dependencies: dependencies)
     {
         _resolve = resolve;
         _list = list;
+        _historySource = historySource;
+        _commitDiff = commitDiff;
+        _comparisonDiff = comparisonDiff;
         if (readBlob is not null)
         {
             _readBlob = readBlob;
@@ -119,6 +131,11 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         if (observeChild is not null)
         {
             _observeChild = observeChild;
+        }
+
+        if (readHealth is not null)
+        {
+            _readHealth = readHealth;
         }
     }
 
@@ -157,7 +174,8 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
 
     public bool HasBanner => _banner.Length > 0;
 
-    public Task InitializeAsync() => RefreshAsync();
+    public Task InitializeAsync() =>
+        RequestAsync(_requested, RepoBrowserHistoryChange.Initial, restore: null);
 
     public Task RefreshAsync() => RequestAsync(_deferred?.Reference ?? _requested);
 
@@ -291,6 +309,16 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
 
     private Task RequestAsync(BrowserReference reference)
     {
+        var reason = reference == _published ? RepoBrowserHistoryChange.Refresh : RepoBrowserHistoryChange.ContextChanged;
+        var restore = reason == RepoBrowserHistoryChange.Refresh ? CaptureHistoryRestoreRequest() : null;
+        return RequestAsync(reference, reason, restore);
+    }
+
+    private Task RequestAsync(
+        BrowserReference reference,
+        RepoBrowserHistoryChange reason,
+        HistoryRestoreRequest? restore)
+    {
         if (_disposed)
         {
             return Task.CompletedTask;
@@ -301,14 +329,17 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         {
             _deferred?.Completion.TrySetResult();
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            _deferred = new DeferredRequest(reference, completion);
+            _deferred = new DeferredRequest(reference, completion, Reason: reason, Restore: restore);
             return completion.Task;
         }
 
-        return LoadAsync(reference);
+        return LoadAsync(reference, reason, restore);
     }
 
-    private async Task LoadAsync(BrowserReference reference)
+    private async Task LoadAsync(
+        BrowserReference reference,
+        RepoBrowserHistoryChange reason,
+        HistoryRestoreRequest? restore)
     {
         var generation = ++_generation;
         var previous = _reload;
@@ -318,6 +349,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         _loadFinished = finished;
         _requested = reference;
         var token = current.Token;
+        var historyHandled = false;
         try
         {
             previous?.Cancel();
@@ -326,6 +358,8 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
             {
                 return;
             }
+
+            BeginHistoryTransaction(reason, generation, restore);
 
             string commit;
             var rows = new List<RepoTreeRow>();
@@ -418,7 +452,9 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
                         if (IsCurrent(generation, token) && !head.IsDetached && head.Sha is null &&
                             reference.Value == $"refs/heads/{head.Branch}")
                         {
-                            Publish(reference, string.Empty, []);
+                            _historyTransactionActive = false;
+                            historyHandled = true;
+                            Publish(reference, string.Empty, [], reason, restore);
                             return;
                         }
                     }
@@ -436,12 +472,17 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
                 {
                     if (reference == _published)
                     {
+                        _historyTransactionActive = false;
+                        historyHandled = true;
                         PublishUnavailable(exception);
                     }
                     else
                     {
                         _requested = _published;
                         Banner = _describeError("Could not read the files of this ref.", exception);
+                        _historyQuery = null;
+                        _historyReference = null;
+                        _pendingHistoryRestore = null;
                     }
                 }
 
@@ -452,11 +493,24 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
             {
                 var target = resolvedReference.IsExpression ? BrowserReference.Snapshot(commit) : resolvedReference;
                 _requested = target;
-                Publish(target, commit, rows);
+                _historyTransactionActive = false;
+                historyHandled = true;
+                Publish(target, commit, rows, reason, restore);
             }
         }
         finally
         {
+            var restoreCancelledRefresh = reason == RepoBrowserHistoryChange.Refresh
+                && !historyHandled
+                && _historyTransactionActive
+                && _historyTransactionGeneration == generation
+                && !_disposed;
+            FinishHistoryTransaction(generation);
+            if (restoreCancelledRefresh)
+            {
+                RestoreHistoryAfterCancelledRefresh();
+            }
+
             if (ReferenceEquals(_reload, current))
             {
                 _reload = null;
@@ -496,6 +550,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         CancelAndDispose(_lifetime);
         ReleaseContents();
         ReleaseTree();
+        ReleaseHistory();
         PropertyChanged = null;
     }
 
@@ -517,7 +572,12 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     private bool IsCurrent(int generation, CancellationToken token) =>
         !_disposed && !token.IsCancellationRequested && generation == _generation;
 
-    private void Publish(BrowserReference reference, string commit, List<RepoTreeRow> rows)
+    private void Publish(
+        BrowserReference reference,
+        string commit,
+        List<RepoTreeRow> rows,
+        RepoBrowserHistoryChange reason,
+        HistoryRestoreRequest? restore)
     {
         _publishing = true;
         var published = false;
@@ -544,7 +604,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         {
             if (published)
             {
-                OnViewStateChanged();
+                OnViewStateChanged(reason, restore);
             }
 
             _publishing = false;
@@ -575,7 +635,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         }
         finally
         {
-            OnViewStateChanged();
+            OnViewStateChanged(RepoBrowserHistoryChange.ContextChanged, restore: null);
             _publishing = false;
             DrainDeferred();
         }
@@ -622,7 +682,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
             {
                 if (!_disposed)
                 {
-                    await LoadAsync(deferred.Reference);
+                    await LoadAsync(deferred.Reference, deferred.Reason, deferred.Restore);
                 }
             }
             deferred.Completion.TrySetResult();
@@ -633,7 +693,12 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         }
     }
 
-    private sealed record DeferredRequest(BrowserReference Reference, TaskCompletionSource Completion, string? Error = null);
+    private sealed record DeferredRequest(
+        BrowserReference Reference,
+        TaskCompletionSource Completion,
+        string? Error = null,
+        RepoBrowserHistoryChange Reason = RepoBrowserHistoryChange.ContextChanged,
+        HistoryRestoreRequest? Restore = null);
 
     private static bool IsExpected(Exception exception) =>
         exception is GitException or IOException or Win32Exception;

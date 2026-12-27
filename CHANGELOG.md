@@ -6,6 +6,7 @@
 - Browse files shows the contents of a selected file or folder, finds text in a file, and shows Blame at the selected commit.
 - `Browse` on the main toolbar opens the files of the current branch or commit. The `Repository > Browse files` menu item and `Ctrl+Shift+E` stay.
 - Syntax colors appear in `Browse files > Contents`, with the same settings and themes as diffs.
+- `Browse files > History` lists the commits of a file, a folder or the repository root, shows the changes of one commit or compares two, keeps a First-parent switch, and suggests Optimize when git has no changed-path filter. A commit opened from Blame keeps its historical path and diff, and `Return to history` restores the previous selection and scroll position.
 - Drag the border above **Files** in the commit details to resize the commit header. Double-click it to go back to the automatic height.
 
 ### Fixed

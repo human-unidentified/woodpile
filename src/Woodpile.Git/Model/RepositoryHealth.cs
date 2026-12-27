@@ -4,4 +4,5 @@ public sealed record RepositoryHealth(
     bool FsmonitorEnabled,
     bool UntrackedCacheEnabled,
     bool HasCommitGraph,
-    bool HasChangedPathFilters);
+    bool HasChangedPathFilters,
+    bool HasChangedPathFiltersKnown = true);

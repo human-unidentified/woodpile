@@ -41,6 +41,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly AskPass? _askPass;
     private GitRunner? _gitRunner;
     private bool _suppressSave;
+    private bool _browserHistoryFirstParent;
     // True from the start: the window can close, and save, before the first tab opens.
     private bool _isRestoringTabs = true;
     private readonly SettingsSaveGate _saveGate = new();
@@ -151,7 +152,7 @@ public partial class MainWindowViewModel : ViewModelBase
     internal bool IsSyntaxIdle => _syntax.IsIdle;
 
     internal RepoBrowserDependencies CreateBrowserDependencies(Func<Task>? optimizeAsync = null) =>
-        new(_ui, _syntax, Diff, optimizeAsync);
+        new(_ui, _syntax, Diff, optimizeAsync, _browserHistoryFirstParent, SaveBrowserHistoryFirstParent);
 
     // The overlays leave the diff under them on screen for Avalonia, but nobody sees it.
     public bool IsHistoryDiffCovered => IsChangesOverlayVisible || IsFileHistoryOverlayVisible || IsBlameOverlayVisible;
@@ -653,6 +654,7 @@ public partial class MainWindowViewModel : ViewModelBase
             Diff.Mode = ParseDiffMode(settings.Ui.DiffViewMode);
             Diff.IgnoreLineEndingChanges = settings.Ui.DiffIgnoreLineEndings;
             Diff.IgnoreWhitespaceChanges = settings.Ui.DiffIgnoreWhitespace;
+            _browserHistoryFirstParent = settings.Ui.BrowserHistoryFirstParent;
             BranchesAsTree = settings.Ui.BranchesAsTree;
             FilesAsTree = settings.Ui.FilesAsTree;
             HighlightRows = settings.Ui.HighlightRows;
@@ -1203,6 +1205,15 @@ public partial class MainWindowViewModel : ViewModelBase
     public void SaveBrowserWindow(BrowserWindowState state)
     {
         BrowserWindow = state;
+        if (!_suppressSave)
+        {
+            SaveSettings();
+        }
+    }
+
+    public void SaveBrowserHistoryFirstParent(bool value)
+    {
+        _browserHistoryFirstParent = value;
         if (!_suppressSave)
         {
             SaveSettings();
@@ -1873,6 +1884,7 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.DiffIgnoreWhitespace = Diff.IgnoreWhitespaceChanges;
             settings.Ui.ShowFullOutput = ShowFullOutput;
             settings.Ui.BrowserTreeWidth = BrowserWindow.TreeWidth;
+            settings.Ui.BrowserHistoryFirstParent = _browserHistoryFirstParent;
             settings.Ui.BranchesAsTree = BranchesAsTree;
             settings.Ui.FilesAsTree = FilesAsTree;
             settings.Ui.HighlightRows = HighlightRows;

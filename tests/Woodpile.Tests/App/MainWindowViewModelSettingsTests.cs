@@ -122,6 +122,49 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
     }
 
     [Fact]
+    public void BrowserHistoryFirstParent_LoadsAndSavesAtOnce()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        File.WriteAllText(path, """{ "ui": { "browserHistoryFirstParent": true } }""");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
+
+        viewModel.LoadPreferences();
+
+        var dependencies = viewModel.CreateBrowserDependencies();
+        Assert.True(dependencies.HistoryFirstParent);
+
+        dependencies.SaveHistoryFirstParent!(false);
+        Assert.False(new SettingsStore(path).Load().Ui.BrowserHistoryFirstParent);
+        Assert.False(viewModel.CreateBrowserDependencies().HistoryFirstParent);
+
+        dependencies.SaveHistoryFirstParent!(true);
+        Assert.True(new SettingsStore(path).Load().Ui.BrowserHistoryFirstParent);
+        Assert.True(viewModel.CreateBrowserDependencies().HistoryFirstParent);
+    }
+
+    [Fact]
+    public void BrowserDependencies_ShareTheMainWindowDiffAndSyntax()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
+        viewModel.LoadPreferences();
+
+        var first = viewModel.CreateBrowserDependencies();
+        var second = viewModel.CreateBrowserDependencies();
+        Assert.Same(viewModel.Diff, first.Diff);
+        Assert.Same(viewModel.Diff, second.Diff);
+        Assert.Same(first.Syntax, second.Syntax);
+
+        first.Diff.Mode = DiffViewMode.SideBySide;
+        first.Diff.Font = new FontSelection("Arial", 16, FontSelection.ParseWeight("Normal"));
+        Assert.Equal(DiffViewMode.SideBySide, viewModel.Diff.Mode);
+        Assert.Equal(16, second.Diff.Font.Size);
+        Assert.Equal("Arial", second.Diff.Font.Family);
+    }
+
+    [Fact]
     public void AnUnknownSyntaxTheme_IsTheDefaultInTheDialog()
     {
         var path = Path.Combine(_folder, "settings.json");

@@ -1,3 +1,6 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Logging;
 
@@ -256,6 +259,227 @@ public sealed class GitRunnerTests : IDisposable
             ["-c", "alias.slow=!sleep 2; exit 0", "slow"],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellation.Token));
+    }
+
+    [Fact]
+    public async Task ReadPatchAsync_Success_ReturnsBytesAndLogsOnce()
+    {
+        await InitRepositoryAsync();
+        var log = new MemoryCommandLog();
+        var runner = new GitRunner(_runner.ExecutablePath, log);
+        string[] arguments = ["show", "--no-show-signature", "--encoding=UTF-8", "--format=", "--patch", "HEAD"];
+        using var budget = new PatchReadBudget();
+
+        var bytes = await runner.ReadPatchAsync(_tempDirectory, arguments, budget);
+
+        var expected = await _runner.RunAsync(
+            _tempDirectory,
+            arguments,
+            new GitOptions { BackgroundRead = true });
+        Assert.Equal(Encoding.UTF8.GetBytes(expected.StandardOutput), bytes);
+        Assert.Equal(bytes.Length, budget.UsedOutputBytes);
+        var entry = Assert.Single(log.Entries);
+        Assert.Equal(_runner.ExecutablePath, entry.ExecutablePath);
+        Assert.Equal(_tempDirectory, entry.WorkingDirectory);
+        Assert.Contains("show", entry.Arguments);
+        Assert.Contains("core.quotepath=false", entry.Arguments);
+        Assert.Contains("color.ui=false", entry.Arguments);
+        Assert.Equal(0, entry.ExitCode);
+        Assert.Null(entry.Error);
+        Assert.True(entry.Duration > TimeSpan.Zero);
+    }
+
+    [Fact]
+    public async Task ReadPatchAsync_NonZeroExit_ThrowsGitExceptionAndLogsOnce()
+    {
+        await InitRepositoryAsync();
+        var log = new MemoryCommandLog();
+        var runner = new GitRunner(_runner.ExecutablePath, log);
+        using var budget = new PatchReadBudget();
+
+        var exception = await Assert.ThrowsAsync<GitException>(
+            () => runner.ReadPatchAsync(_tempDirectory, ["rev-parse", "--verify", "missing-ref"], budget));
+
+        Assert.NotEqual(0, exception.ExitCode);
+        Assert.Contains("fatal", exception.StandardError, StringComparison.OrdinalIgnoreCase);
+        Assert.False(exception.StandardErrorTruncated);
+        var entry = Assert.Single(log.Entries);
+        Assert.Equal(exception.ExitCode, entry.ExitCode);
+        Assert.Contains("fatal", entry.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.False(entry.IsNormalExit);
+    }
+
+    [Fact]
+    public async Task ReadPatchAsync_BudgetLimit_StopsProcessAndLogsOnce()
+    {
+        await InitRepositoryAsync("line one\nline two\nline three\n");
+        var log = new MemoryCommandLog();
+        var runner = new GitRunner(_runner.ExecutablePath, log);
+        using var budget = new PatchReadBudget(maxOutputBytes: 32, maxLineBytes: 4096);
+        string[] arguments = ["show", "--no-show-signature", "--format=", "--patch", "HEAD"];
+
+        await Assert.ThrowsAsync<PatchReadLimitException>(
+            () => runner.ReadPatchAsync(_tempDirectory, arguments, budget));
+
+        Assert.True(budget.IsExhausted);
+        Assert.False(budget.IsTimedOut);
+        var entry = Assert.Single(log.Entries);
+        Assert.Null(entry.ExitCode);
+        Assert.Equal("Diff input limit exceeded", entry.Error);
+        Assert.Contains("show", entry.Arguments);
+        Assert.True(entry.Duration >= TimeSpan.Zero);
+
+        await Assert.ThrowsAsync<PatchReadLimitException>(
+            () => runner.ReadPatchAsync(_tempDirectory, arguments, budget));
+        Assert.Single(log.Entries);
+    }
+
+    [Fact]
+    public async Task ReadPatchAsync_Timeout_StopsProcessAndLogsOnce()
+    {
+        await InitRepositoryAsync();
+        var log = new MemoryCommandLog();
+        var runner = new GitRunner(_runner.ExecutablePath, log);
+        using var budget = new PatchReadBudget(timeout: TimeSpan.FromSeconds(1));
+        var pidPath = Path.Combine(_tempDirectory, "pid");
+        var markerPath = Path.Combine(_tempDirectory, "marker");
+        string[] arguments = ["-c", "alias.slow=!echo $$ > pid; sleep 10; echo done > marker", "slow"];
+
+        var read = runner.ReadPatchAsync(_tempDirectory, arguments, budget);
+        await WaitForFileAsync(pidPath);
+
+        await Assert.ThrowsAsync<PatchReadTimedOutException>(() => read);
+
+        Assert.True(budget.IsTimedOut);
+        await WaitForProcessExitAsync(int.Parse(File.ReadAllText(pidPath).Trim(), System.Globalization.CultureInfo.InvariantCulture));
+        Assert.False(File.Exists(markerPath));
+        var entry = Assert.Single(log.Entries);
+        Assert.Null(entry.ExitCode);
+        Assert.Equal("Diff timed out", entry.Error);
+    }
+
+    [Fact]
+    public async Task ReadPatchAsync_CallerCancel_StopsProcessAndLogsCancelled()
+    {
+        await InitRepositoryAsync();
+        var log = new MemoryCommandLog();
+        var runner = new GitRunner(_runner.ExecutablePath, log);
+        using var budget = new PatchReadBudget();
+        using var cancellation = new CancellationTokenSource();
+        var pidPath = Path.Combine(_tempDirectory, "pid");
+        var markerPath = Path.Combine(_tempDirectory, "marker");
+        string[] arguments = ["-c", "alias.slow=!echo $$ > pid; echo first; sleep 10; echo done > marker", "slow"];
+
+        var read = runner.ReadPatchAsync(_tempDirectory, arguments, budget, cancellation.Token);
+        await WaitForFileAsync(pidPath);
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
+
+        await WaitForProcessExitAsync(int.Parse(File.ReadAllText(pidPath).Trim(), System.Globalization.CultureInfo.InvariantCulture));
+        Assert.False(File.Exists(markerPath));
+        var entry = Assert.Single(log.Entries);
+        Assert.Null(entry.ExitCode);
+        Assert.Equal("Cancelled", entry.Error);
+    }
+
+    [Fact]
+    public async Task ReadPatchAsync_HugeStandardError_IsBoundedAndMarksTruncation()
+    {
+        await InitRepositoryAsync();
+        var log = new MemoryCommandLog();
+        var runner = new GitRunner(_runner.ExecutablePath, log);
+        using var budget = new PatchReadBudget();
+        string[] arguments = ["-c", "alias.big=!yes error | head -c 400000 >&2; exit 1", "big"];
+
+        var exception = await Assert.ThrowsAsync<GitException>(
+            () => runner.ReadPatchAsync(_tempDirectory, arguments, budget));
+
+        Assert.True(exception.StandardErrorTruncated);
+        Assert.Equal(256 * 1024, Encoding.UTF8.GetByteCount(exception.StandardError));
+        var entry = Assert.Single(log.Entries);
+        Assert.Equal(exception.ExitCode, entry.ExitCode);
+        Assert.Contains("[stderr truncated]", entry.Error);
+        Assert.True(Encoding.UTF8.GetByteCount(entry.Error!) < (300 * 1024));
+    }
+
+    [Fact]
+    public async Task ReadPatchAsync_StartFailure_LogsOneFailedEntry()
+    {
+        await InitRepositoryAsync();
+        var log = new MemoryCommandLog();
+        var missing = Path.Combine(_tempDirectory, "missing-git");
+        var runner = new GitRunner(missing, log);
+        using var budget = new PatchReadBudget();
+
+        var exception = await Assert.ThrowsAnyAsync<Exception>(
+            () => runner.ReadPatchAsync(_tempDirectory, ["show", "HEAD"], budget));
+
+        var entry = Assert.Single(log.Entries);
+        Assert.Null(entry.ExitCode);
+        Assert.Equal(exception.Message, entry.Error);
+        Assert.Contains("show", entry.Arguments);
+        Assert.Equal(_tempDirectory, entry.WorkingDirectory);
+        Assert.DoesNotContain("diff --git", entry.Error);
+    }
+
+    private async Task InitRepositoryAsync(string content = "one\ntwo\nthree\n")
+    {
+        await _runner.RunAsync(_tempDirectory, ["init", "--quiet", "-b", "main"]);
+        await _runner.RunAsync(_tempDirectory, ["config", "user.name", "Woodpile Test"]);
+        await _runner.RunAsync(_tempDirectory, ["config", "user.email", "woodpile@example.invalid"]);
+        File.WriteAllText(Path.Combine(_tempDirectory, "file.txt"), content);
+        await _runner.RunAsync(_tempDirectory, ["add", "file.txt"]);
+        await _runner.RunAsync(_tempDirectory, ["commit", "--quiet", "-m", "First"]);
+    }
+
+    private static async Task WaitForFileAsync(string path)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!File.Exists(path))
+        {
+            if (DateTime.UtcNow >= deadline)
+            {
+                throw new TimeoutException($"File was not created: {Path.GetFileName(path)}");
+            }
+
+            await Task.Delay(10);
+        }
+    }
+
+    private static async Task WaitForProcessExitAsync(int pid)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (true)
+        {
+            bool alive;
+            try
+            {
+                using var process = Process.GetProcessById(pid);
+                alive = !process.HasExited;
+            }
+            catch (ArgumentException)
+            {
+                alive = false;
+            }
+            catch (Win32Exception)
+            {
+                // A process that is still exiting can deny a query handle for a moment.
+                alive = true;
+            }
+
+            if (!alive)
+            {
+                return;
+            }
+
+            if (DateTime.UtcNow >= deadline)
+            {
+                Assert.Fail($"Process {pid} is still alive.");
+            }
+
+            await Task.Delay(10);
+        }
     }
 
     public void Dispose() => TestDirectory.Delete(_tempDirectory);

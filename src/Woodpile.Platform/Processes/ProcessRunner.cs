@@ -83,6 +83,84 @@ public sealed class ProcessRunner
     }
 
     /// <summary>
+    /// Copies the raw standard output bytes to <paramref name="destination"/> with no text decoding and keeps
+    /// at most <paramref name="maxStandardErrorBytes"/> of standard error. The result has an empty standard output.
+    /// </summary>
+    public async Task<ProcessResult> RunToStreamAsync(
+        ProcessRequest request,
+        Stream destination,
+        int maxStandardErrorBytes,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maxStandardErrorBytes);
+        ArgumentNullException.ThrowIfNull(destination);
+        if (!destination.CanWrite)
+        {
+            throw new ArgumentException("Destination stream must be writable.", nameof(destination));
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        using var process = new Process { StartInfo = CreateStartInfo(request) };
+        var watch = Stopwatch.StartNew();
+
+        if (!process.Start())
+        {
+            throw new InvalidOperationException($"Failed to start '{request.FileName}'.");
+        }
+
+        TryApplyPriority(process, request.PriorityClass);
+        await using var killOnCancel = new KillOnCancel(process, cancellationToken).ConfigureAwait(false);
+        using var readCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var readToken = readCancellation.Token;
+        Task? stdoutTask = null;
+        Task<(string Text, bool Truncated)>? stderrTask = null;
+        Task? stdinTask = null;
+        var stderr = string.Empty;
+        var truncated = false;
+        try
+        {
+            stderrTask = ReadStandardErrorAsync(process.StandardError.BaseStream, maxStandardErrorBytes, readToken);
+            stdinTask = WriteStandardInputAsync(process, request.StandardInput, readToken);
+            stdoutTask = process.StandardOutput.BaseStream.CopyToAsync(destination, readToken);
+
+            await stdoutTask.ConfigureAwait(false);
+            await stdinTask.ConfigureAwait(false);
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            (stderr, truncated) = await stderrTask.ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch
+        {
+            process.TryKill();
+            await SilenceAsync(process.WaitForExitAsync(CancellationToken.None)).ConfigureAwait(false);
+            // A surviving child of the killed tree can keep a pipe open; the readers must end without it.
+            await SilenceAsync(readCancellation.CancelAsync()).ConfigureAwait(false);
+            if (stdoutTask is not null)
+            {
+                await SilenceAsync(stdoutTask).ConfigureAwait(false);
+            }
+
+            if (stderrTask is not null)
+            {
+                await SilenceAsync(stderrTask).ConfigureAwait(false);
+            }
+
+            if (stdinTask is not null)
+            {
+                await SilenceAsync(stdinTask).ConfigureAwait(false);
+            }
+
+            throw;
+        }
+
+        watch.Stop();
+        return new ProcessResult(string.Empty, stderr, process.ExitCode, watch.Elapsed)
+        {
+            StandardErrorTruncated = truncated,
+        };
+    }
+
+    /// <summary>
     /// Lets <paramref name="talk"/> write to the process and read its answers, then closes the input. An
     /// <see cref="IOException"/> of the talk is not reported when the process failed: its exit code says why.
     /// </summary>
@@ -282,6 +360,47 @@ public sealed class ProcessRunner
             catch (IOException)
             {
             }
+        }
+    }
+
+    private static async Task<(string Text, bool Truncated)> ReadStandardErrorAsync(
+        Stream source,
+        int maxBytes,
+        CancellationToken cancellationToken)
+    {
+        var buffer = new byte[8192];
+        using var collected = new MemoryStream();
+        var truncated = false;
+        int read;
+        while ((read = await source.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            var remaining = maxBytes - (int)collected.Length;
+            if (remaining >= read)
+            {
+                collected.Write(buffer, 0, read);
+                continue;
+            }
+
+            if (remaining > 0)
+            {
+                collected.Write(buffer, 0, remaining);
+            }
+
+            truncated = true;
+        }
+
+        var text = TextEncodings.Utf8NoBom.GetString(collected.GetBuffer(), 0, (int)collected.Length);
+        return (text, truncated);
+    }
+
+    private static async Task SilenceAsync(Task task)
+    {
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
         }
     }
 

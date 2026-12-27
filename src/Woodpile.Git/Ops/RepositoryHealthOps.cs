@@ -45,11 +45,16 @@ public sealed class RepositoryHealthOps
     {
         var fsmonitor = await ReadConfigValueAsync(repoPath, "core.fsmonitor", cancellationToken).ConfigureAwait(false);
         var untrackedCache = await ReadConfigValueAsync(repoPath, "core.untrackedCache", cancellationToken).ConfigureAwait(false);
+        var hasChangedPathFiltersKnown = CommitGraph.TryHasChangedPathFilters(
+            repoPath,
+            cancellationToken,
+            out var hasChangedPathFilters);
         return new RepositoryHealth(
             IsEnabledValue(fsmonitor),
             IsEnabledValue(untrackedCache),
             CommitGraph.Exists(repoPath),
-            CommitGraph.HasChangedPathFilters(repoPath));
+            hasChangedPathFilters,
+            hasChangedPathFiltersKnown);
     }
 
     public async Task<RepositoryHealthOptimizationResult> OptimizeAsync(

@@ -220,6 +220,64 @@ public sealed class FileHistoryOpsTests
     }
 
     [Fact]
+    public async Task ReadBoundedDiffs_CommitComparisonRenameAndRoot()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("old.txt", "one\ntwo\nthree\nfour\nfive\nsix\nseven\n");
+        repo.Commit("Add old");
+        var first = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        repo.Run("mv", "old.txt", "new.txt");
+        repo.WriteFile("new.txt", "one\ntwo\nthree\nfour\nfive\nsix\nchanged\n");
+        repo.Commit("Rename and edit");
+        var second = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        var operations = new FileHistoryOps(repo.Runner);
+
+        using (var budget = new PatchReadBudget())
+        {
+            var commit = await operations.ReadCommitDiffBoundedAsync(
+                repo.RepoPath,
+                second,
+                budget,
+                "new.txt",
+                "old.txt");
+            Assert.Equal(BoundedDiffStatus.Complete, commit.Status);
+            var file = Assert.Single(commit.Files);
+            Assert.True(file.IsRenamed);
+            Assert.Equal("old.txt", file.OldPath);
+            Assert.Equal("new.txt", file.NewPath);
+        }
+
+        using (var budget = new PatchReadBudget())
+        {
+            var comparison = await operations.ReadComparisonDiffBoundedAsync(
+                repo.RepoPath,
+                first,
+                second,
+                budget,
+                "new.txt",
+                "old.txt");
+            Assert.Equal(BoundedDiffStatus.Complete, comparison.Status);
+            Assert.Equal("new.txt", Assert.Single(comparison.Files).NewPath);
+        }
+
+        using (var budget = new PatchReadBudget())
+        {
+            var root = await operations.ReadCommitDiffBoundedAsync(repo.RepoPath, first, budget);
+            Assert.Equal(BoundedDiffStatus.Complete, root.Status);
+            var file = Assert.Single(root.Files);
+            Assert.Equal("old.txt", file.NewPath);
+            Assert.True(file.IsNewFile);
+        }
+
+        using (var limited = new PatchReadBudget(maxOutputBytes: 1, maxLineBytes: 4096))
+        {
+            var result = await operations.ReadCommitDiffBoundedAsync(repo.RepoPath, second, limited);
+            Assert.Equal(BoundedDiffStatus.LimitExceeded, result.Status);
+            Assert.Empty(result.Files);
+        }
+    }
+
+    [Fact]
     public async Task ReadHistoryAsync_RevisionLooksLikeOption_IsNotParsedAsOption()
     {
         using var repo = new TempRepo();

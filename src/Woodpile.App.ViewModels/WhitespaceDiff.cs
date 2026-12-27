@@ -36,7 +36,9 @@ internal static class WhitespaceDiff
         DiffLineKind.Context,
         null,
         null,
-        hidden ? $"Renamed from {oldPath}." : $"Renamed from {oldPath}. No content changes.");
+        hidden
+            ? $"Renamed from {DisplayText.EscapeForDisplay(oldPath)}."
+            : $"Renamed from {DisplayText.EscapeForDisplay(oldPath)}. No content changes.");
 
     public static string NoticeFor(DiffFile? visible) =>
         visible is { ChangesMode: true } ? ModeAndHiddenNotice : HiddenNotice;

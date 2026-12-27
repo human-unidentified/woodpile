@@ -70,10 +70,11 @@ internal static class ShortcutCatalog
         new(Blame, "[", "Previous revision of the current line", Surface.Local),
         new(Blame, "Alt+Left / Alt+Right", "Back / forward", Surface.Local),
 
-        new(BrowseFiles, "Up / Down", "Move through the file tree", Surface.Local),
+        new(BrowseFiles, "Ctrl+1 / Ctrl+2 / Ctrl+3", "Show Contents, History or Blame", Surface.Local),
+        new(BrowseFiles, "Up / Down / PgUp / PgDn / Home / End", "Move through the file tree or the history list", Surface.Local),
         new(BrowseFiles, "Right / Left", "Expand or collapse a folder; go to the first child or the parent", Surface.Local),
         new(BrowseFiles, "Enter", "Expand or collapse the selected folder", Surface.Local),
-        new(BrowseFiles, "F5", "Read the files again", Surface.Local),
+        new(BrowseFiles, "F5", "Read files and history again", Surface.Local),
         new(BrowseFiles, "Ctrl+W", "Close the window", Surface.Local),
     ];
 }

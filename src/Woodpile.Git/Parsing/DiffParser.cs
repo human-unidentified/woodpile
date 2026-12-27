@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Woodpile.Git.Model;
 using Woodpile.Git.Running;
+using Woodpile.Platform.Processes;
 
 namespace Woodpile.Git.Parsing;
 
@@ -53,6 +54,34 @@ public sealed class DiffParser
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return Parse(result.StandardOutput, whitespace);
+    }
+
+    public Task<BoundedDiffResult> ReadCommitDiffBoundedAsync(
+        string repoPath,
+        string sha,
+        PatchReadBudget budget,
+        string? path = null,
+        string? oldPath = null,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(budget);
+        List<string> arguments =
+        [
+            "show",
+            "--no-show-signature",
+            "--encoding=UTF-8",
+            "--format=",
+            "--patch",
+            ..DiffArgs.Patch,
+            ..DiffArgs.Whitespace(whitespace),
+            "--diff-merges=first-parent",
+            "-M",
+            sha,
+        ];
+
+        AddPathFilters(arguments, BuildPathFilter(path, oldPath));
+        return ReadBoundedAsync(repoPath, arguments, budget, whitespace, cancellationToken);
     }
 
     public Task<IReadOnlyList<DiffFile>> ReadWorkingDiffAsync(
@@ -163,6 +192,113 @@ public sealed class DiffParser
         return Parse(result.StandardOutput, whitespace);
     }
 
+    public Task<BoundedDiffResult> ReadComparisonDiffBoundedAsync(
+        string repoPath,
+        string fromSha,
+        string toSha,
+        PatchReadBudget budget,
+        string? path = null,
+        string? oldPath = null,
+        DiffWhitespace whitespace = DiffWhitespace.Exact,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(budget);
+        List<string> arguments =
+        [
+            "diff",
+            ..DiffArgs.Patch,
+            ..DiffArgs.Whitespace(whitespace),
+            "-M",
+            fromSha,
+            toSha,
+        ];
+
+        AddPathFilters(arguments, BuildPathFilter(path, oldPath));
+        return ReadBoundedAsync(repoPath, arguments, budget, whitespace, cancellationToken);
+    }
+
+    private async Task<BoundedDiffResult> ReadBoundedAsync(
+        string repoPath,
+        IReadOnlyList<string> arguments,
+        PatchReadBudget budget,
+        DiffWhitespace whitespace,
+        CancellationToken cancellationToken)
+    {
+        byte[] patch;
+        try
+        {
+            patch = await _runner.ReadPatchAsync(repoPath, arguments, budget, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (budget.IsTimedOut)
+            {
+                return new BoundedDiffResult(BoundedDiffStatus.TimedOut, []);
+            }
+
+            throw;
+        }
+        catch (PatchReadLimitException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return budget.IsTimedOut
+                ? new BoundedDiffResult(BoundedDiffStatus.TimedOut, [])
+                : new BoundedDiffResult(BoundedDiffStatus.LimitExceeded, []);
+        }
+        catch (PatchReadTimedOutException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return new BoundedDiffResult(BoundedDiffStatus.TimedOut, []);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (budget.IsTimedOut)
+        {
+            return new BoundedDiffResult(BoundedDiffStatus.TimedOut, []);
+        }
+
+        try
+        {
+            var text = TextEncodings.Utf8NoBom.GetString(patch);
+            var files = ParseBounded(text, whitespace, budget, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return budget.IsTimedOut
+                ? new BoundedDiffResult(BoundedDiffStatus.TimedOut, [])
+                : new BoundedDiffResult(BoundedDiffStatus.Complete, files);
+        }
+        catch (PatchReadTimedOutException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return new BoundedDiffResult(BoundedDiffStatus.TimedOut, []);
+        }
+    }
+
+    private static IReadOnlyList<DiffFile> ParseBounded(
+        string patch,
+        DiffWhitespace whitespace,
+        PatchReadBudget budget,
+        CancellationToken cancellationToken)
+    {
+        var timeoutToken = budget.TimeoutToken;
+        ThrowIfParseStopped(cancellationToken, timeoutToken);
+        var files = Parse(patch, cancellationToken, timeoutToken);
+        if (whitespace == DiffWhitespace.Exact)
+        {
+            return files;
+        }
+
+        var marked = new List<DiffFile>(files.Count);
+        foreach (var file in files)
+        {
+            ThrowIfParseStopped(cancellationToken, timeoutToken);
+            marked.Add(file with { IgnoresWhitespace = true });
+        }
+
+        ThrowIfParseStopped(cancellationToken, timeoutToken);
+        return marked;
+    }
+
     private static List<string> BuildPathFilter(string? path, string? oldPath)
     {
         var paths = new List<string>(2);
@@ -260,7 +396,13 @@ public sealed class DiffParser
             ? Parse(patch)
             : [.. Parse(patch).Select(file => file with { IgnoresWhitespace = true })];
 
-    public static IReadOnlyList<DiffFile> Parse(string patch)
+    public static IReadOnlyList<DiffFile> Parse(string patch) =>
+        Parse(patch, CancellationToken.None, CancellationToken.None);
+
+    private static IReadOnlyList<DiffFile> Parse(
+        string patch,
+        CancellationToken cancellationToken,
+        CancellationToken timeoutToken)
     {
         var files = new List<DiffFile>();
         FileBuilder? current = null;
@@ -268,6 +410,7 @@ public sealed class DiffParser
 
         while (start < patch.Length)
         {
+            ThrowIfParseStopped(cancellationToken, timeoutToken);
             var newline = patch.IndexOf('\n', start);
             string line;
             if (newline < 0)
@@ -338,13 +481,25 @@ public sealed class DiffParser
             current.ProcessHeader(line);
         }
 
+        ThrowIfParseStopped(cancellationToken, timeoutToken);
         if (current is not null)
         {
             current.FinishHunk();
             files.Add(current.Build());
         }
 
+        ThrowIfParseStopped(cancellationToken, timeoutToken);
         return files;
+    }
+
+    private static void ThrowIfParseStopped(CancellationToken cancellationToken, CancellationToken timeoutToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (timeoutToken.IsCancellationRequested)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new PatchReadTimedOutException();
+        }
     }
 
     private static string StripPrefix(string path, char prefix)
