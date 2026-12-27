@@ -88,6 +88,10 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
             : _ => { };
         _host.RefsChanged += OnRefsChanged;
         _host.Closed += OnHostClosed;
+        if (_dependencies is not null)
+        {
+            _dependencies.Syntax.SettingsChanged += OnSyntaxSettingsChanged;
+        }
     }
 
     internal RepoBrowserViewModel(
@@ -474,6 +478,11 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         ++_generation;
         _host.RefsChanged -= OnRefsChanged;
         _host.Closed -= OnHostClosed;
+        if (_dependencies is not null)
+        {
+            _dependencies.Syntax.SettingsChanged -= OnSyntaxSettingsChanged;
+        }
+
         CloseRequested = null;
         var reload = _reload;
         _reload = null;

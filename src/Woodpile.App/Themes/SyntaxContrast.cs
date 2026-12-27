@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using Woodpile.App.Highlighting;
 
 namespace Woodpile.App.Themes;
@@ -21,6 +22,13 @@ internal static class SyntaxContrast
             Blend(color.Green, backgrounds[0].G, color.Alpha),
             Blend(color.Blue, backgrounds[0].B, color.Alpha));
         return AccentColors.Readable(solid, dark, backgrounds);
+    }
+
+    /// <summary>The readable color as a brush color. Syntax theme colors are data, not a design token.</summary>
+    public static Color ReadableColor(SyntaxColor color, bool dark, IReadOnlyList<Rgb> backgrounds)
+    {
+        var readable = Readable(color, dark, backgrounds);
+        return Color.FromRgb(readable.R, readable.G, readable.B);
     }
 
     private static byte Blend(byte front, byte back, byte alpha) =>

@@ -6,11 +6,15 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.Utilities;
+using Woodpile.App.Highlighting;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 
 namespace Woodpile.App.Controls;
@@ -36,6 +40,10 @@ public sealed class BlameViewControl : Decorator
     /// <summary>False hides the age strip, the author column and every action of that column.</summary>
     public static readonly StyledProperty<bool> ShowAuthorColumnProperty =
         AvaloniaProperty.Register<BlameViewControl, bool>(nameof(ShowAuthorColumn), true);
+
+    /// <summary>The syntax colors of Contents. Null keeps plain text; the author column ignores them.</summary>
+    public static readonly StyledProperty<FileSyntax?> SyntaxProperty =
+        AvaloniaProperty.Register<BlameViewControl, FileSyntax?>(nameof(Syntax));
 
     /// <summary>The selected line, 1-based as in the number column. 0 means no line.</summary>
     public static readonly StyledProperty<int> CurrentLineProperty =
@@ -108,6 +116,12 @@ public sealed class BlameViewControl : Decorator
     {
         get => GetValue(ShowAuthorColumnProperty);
         set => SetValue(ShowAuthorColumnProperty, value);
+    }
+
+    public FileSyntax? Syntax
+    {
+        get => GetValue(SyntaxProperty);
+        set => SetValue(SyntaxProperty, value);
     }
 
     public int CurrentLine
@@ -197,6 +211,12 @@ public sealed class BlameViewControl : Decorator
 
     internal bool IsLineMeasuredForTests(int line) => _canvas.IsLineMeasured(line - 1);
 
+    internal int ColoredTextCount => _canvas.ColoredTextCount;
+
+    internal IReadOnlyCollection<SyntaxColor> DrawnSyntaxColors => _canvas.DrawnSyntaxColors;
+
+    internal int CachedColoredLayoutsForTests => _canvas.CachedColoredLayouts;
+
     internal void MeasureBatchForTests(int count) => _canvas.MeasureBatch(count, false);
 
     internal Action<string, string>? LayoutProbeForTests
@@ -230,6 +250,10 @@ public sealed class BlameViewControl : Decorator
             _scrollViewer.HorizontalScrollBarVisibility =
                 ShowAuthorColumn ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
             _canvas.SetShowAuthorColumn(ShowAuthorColumn);
+        }
+        else if (change.Property == SyntaxProperty)
+        {
+            _canvas.Syntax = Syntax;
         }
     }
 
@@ -276,6 +300,15 @@ public sealed class BlameViewControl : Decorator
         private readonly Dictionary<int, FormattedText> _numberCache = new();
         private readonly Dictionary<SliceKey, ContentSlice> _contentCache = new();
         private readonly Dictionary<ChunkKey, TextLayout> _chunkCache = new();
+        private readonly Dictionary<SliceKey, ColoredSlice> _coloredSliceCache = new();
+        private readonly Dictionary<ChunkKey, TextLayout> _coloredChunkCache = new();
+        private readonly Dictionary<int, SyntaxSpan[]> _lineSpans = new();
+        private readonly Dictionary<SyntaxColor, SyntaxRunStyle> _syntaxStyles = new();
+        private IReadOnlyList<Rgb> _syntaxBackgrounds = [];
+        private FileSyntax? _syntax;
+        private FileSyntax? _paletteSyntax;
+        private bool _paletteDark;
+        private SyntaxColor?[]? _palette;
         private readonly Dictionary<int, AuthorTexts> _authorCache = new();
         private readonly IBrush[] _ageBrushes = new IBrush[BlameAge.BucketCount];
         private readonly DispatcherTimer _toolTipTimer = new() { Interval = ToolTipDelay };
@@ -375,6 +408,28 @@ public sealed class BlameViewControl : Decorator
                 InvalidateVisual();
             }
         }
+
+        public FileSyntax? Syntax
+        {
+            set
+            {
+                if (ReferenceEquals(_syntax, value))
+                {
+                    return;
+                }
+
+                _syntax = value;
+                ClearColoredTextCaches();
+                InvalidateVisual();
+            }
+        }
+
+        public int ColoredTextCount { get; private set; }
+
+        public IReadOnlyCollection<SyntaxColor> DrawnSyntaxColors =>
+            _syntaxStyles.Values.Select(style => style.Drawn).Distinct().ToArray();
+
+        public int CachedColoredLayouts => _coloredSliceCache.Count + _coloredChunkCache.Count;
 
         public BlameModel? Model
         {
@@ -1070,6 +1125,11 @@ public sealed class BlameViewControl : Decorator
                     return;
                 }
 
+                if (TryDrawColoredCellSlice(context, cell, line, start, end, textY))
+                {
+                    return;
+                }
+
                 var key = new SliceKey(line, start, end);
                 if (!_contentCache.TryGetValue(key, out var cached))
                 {
@@ -1116,8 +1176,99 @@ public sealed class BlameViewControl : Decorator
             }
         }
 
+        private bool TryDrawColoredCellSlice(
+            DrawingContext context,
+            MonoTextLine cell,
+            int line,
+            int start,
+            int end,
+            double textY)
+        {
+            if (_syntax is null || cell.Cells == 0 || _charWidth <= 0)
+            {
+                return false;
+            }
+
+            var source = _lines[line];
+            if (source.Length > ContentsLineLayout.MaxLineChars)
+            {
+                return false;
+            }
+
+            var spans = LineSpans(line);
+            if (spans.Length == 0)
+            {
+                return false;
+            }
+
+            var key = new SliceKey(line, start, end);
+            if (_coloredSliceCache.TryGetValue(key, out var cached))
+            {
+                cached.Layout.Draw(context, new Point(_columns.TextLeft + (cached.StartCell * _charWidth), textY));
+                return true;
+            }
+
+            var slice = cell.Slice(start, end, out var actualStart);
+            if (slice.Length == 0)
+            {
+                return true;
+            }
+
+            var palette = CurrentPalette();
+            if (palette is null)
+            {
+                return false;
+            }
+
+            var actualEnd = actualStart + slice.Length;
+            List<ValueSpan<TextRunProperties>>? styles = null;
+            foreach (var span in spans)
+            {
+                var spanStartChar = Math.Clamp(span.Start, 0, source.Length);
+                var spanEndChar = Math.Clamp(span.Start + span.Length, 0, source.Length);
+                if (spanEndChar <= spanStartChar)
+                {
+                    continue;
+                }
+
+                var spanStart = cell.CellForCharacter(spanStartChar);
+                var spanEnd = cell.CellForCharacter(spanEndChar);
+                var clippedStart = Math.Max(spanStart, actualStart);
+                var clippedEnd = Math.Min(spanEnd, actualEnd);
+                if (clippedEnd <= clippedStart || span.ScopeId >= palette.Length ||
+                    palette[span.ScopeId] is not { } color)
+                {
+                    continue;
+                }
+
+                (styles ??= []).Add(new ValueSpan<TextRunProperties>(
+                    clippedStart - actualStart, clippedEnd - clippedStart, SyntaxRun(color).Style));
+            }
+
+            if (styles is null)
+            {
+                return false;
+            }
+
+            if (_coloredSliceCache.Count >= MaxCachedLines)
+            {
+                ClearColoredSliceLayouts();
+            }
+
+            var layout = new TextLayout(slice, _typeface, _fontSize, _foreground, textStyleOverrides: styles);
+            _coloredSliceCache.Add(key, new ColoredSlice(layout, actualStart));
+            ColoredTextCount++;
+            layout.Draw(context, new Point(_columns.TextLeft + (actualStart * _charWidth), textY));
+            return true;
+        }
+
         private TextLayout? GetChunkLayout(ContentsLineLayout pixel, int line, int chunk)
         {
+            if (_syntax is not null && TryGetColoredChunkLayout(pixel, line, chunk) is { } colored)
+            {
+                return colored;
+            }
+
             var key = new ChunkKey(line, chunk);
             if (_chunkCache.TryGetValue(key, out var cached))
             {
@@ -1140,6 +1291,135 @@ public sealed class BlameViewControl : Decorator
             return layout;
         }
 
+        private TextLayout? TryGetColoredChunkLayout(ContentsLineLayout pixel, int line, int chunk)
+        {
+            if (_lines[line].Length > ContentsLineLayout.MaxLineChars)
+            {
+                return null;
+            }
+
+            var spans = LineSpans(line);
+            if (spans.Length == 0)
+            {
+                return null;
+            }
+
+            pixel.GetChunkBounds(chunk, out var sourceStart, out var sourceEnd, out _, out _);
+            var overlaps = false;
+            foreach (var span in spans)
+            {
+                if (span.Start < sourceEnd && span.Start + span.Length > sourceStart)
+                {
+                    overlaps = true;
+                    break;
+                }
+            }
+
+            if (!overlaps)
+            {
+                return null;
+            }
+
+            var key = new ChunkKey(line, chunk);
+            if (_coloredChunkCache.TryGetValue(key, out var cached))
+            {
+                return cached;
+            }
+
+            var palette = CurrentPalette();
+            if (palette is null)
+            {
+                return null;
+            }
+
+            var display = pixel.BuildColoredChunkDisplay(chunk, spans, out _, out _, out var ranges);
+            if (display.Length == 0)
+            {
+                return null;
+            }
+
+            List<ValueSpan<TextRunProperties>>? styles = null;
+            foreach (var range in ranges)
+            {
+                if (range.ScopeId >= palette.Length || palette[range.ScopeId] is not { } color)
+                {
+                    continue;
+                }
+
+                (styles ??= []).Add(new ValueSpan<TextRunProperties>(range.Start, range.Length, SyntaxRun(color).Style));
+            }
+
+            if (styles is null)
+            {
+                return null;
+            }
+
+            if (_coloredChunkCache.Count >= MaxCachedChunks)
+            {
+                ClearColoredChunkLayouts();
+            }
+
+            var layout = new TextLayout(display, _typeface, _fontSize, _foreground, textStyleOverrides: styles);
+            _coloredChunkCache.Add(key, layout);
+            ColoredTextCount++;
+            return layout;
+        }
+
+        private SyntaxSpan[] LineSpans(int line)
+        {
+            if (_syntax is null || line < 0 || line >= _lines.Count)
+            {
+                return [];
+            }
+
+            if (_lineSpans.TryGetValue(line, out var cached))
+            {
+                return cached;
+            }
+
+            var spans = _syntax.SpansFor(line + 1, _lines[line]).ToArray();
+            if (_lineSpans.Count >= MaxCachedLines)
+            {
+                _lineSpans.Clear();
+            }
+
+            _lineSpans.Add(line, spans);
+            return spans;
+        }
+
+        private SyntaxColor?[]? CurrentPalette()
+        {
+            if (_syntax is null)
+            {
+                return null;
+            }
+
+            var dark = _cachedDarkTheme == true;
+            if (!ReferenceEquals(_paletteSyntax, _syntax) || _paletteDark != dark)
+            {
+                _paletteSyntax = _syntax;
+                _paletteDark = dark;
+                _palette = _syntax.Palette(dark);
+            }
+
+            return _palette;
+        }
+
+        private SyntaxRunStyle SyntaxRun(SyntaxColor color)
+        {
+            if (!_syntaxStyles.TryGetValue(color, out var cached))
+            {
+                var brush = new ImmutableSolidColorBrush(
+                    SyntaxContrast.ReadableColor(color, _cachedDarkTheme == true, _syntaxBackgrounds));
+                var readable = new SyntaxColor(brush.Color.R, brush.Color.G, brush.Color.B);
+                var properties = new GenericTextRunProperties(_typeface, _fontSize, foregroundBrush: brush);
+                cached = new SyntaxRunStyle(readable, properties);
+                _syntaxStyles.Add(color, cached);
+            }
+
+            return cached;
+        }
+
         private void ClearContentCaches()
         {
             _measurementVersion++;
@@ -1152,6 +1432,7 @@ public sealed class BlameViewControl : Decorator
             _setMeasuring(false);
             _contentCache.Clear();
             ClearChunkLayouts();
+            ClearColoredTextCaches();
             _contents.Clear();
             _measurer?.Clear();
         }
@@ -1190,6 +1471,37 @@ public sealed class BlameViewControl : Decorator
             }
 
             _chunkCache.Clear();
+        }
+
+        private void ClearColoredTextCaches()
+        {
+            ClearColoredSliceLayouts();
+            ClearColoredChunkLayouts();
+            _lineSpans.Clear();
+            _syntaxStyles.Clear();
+            _palette = null;
+            _paletteSyntax = null;
+            ColoredTextCount = 0;
+        }
+
+        private void ClearColoredSliceLayouts()
+        {
+            foreach (var entry in _coloredSliceCache.Values)
+            {
+                entry.Layout.Dispose();
+            }
+
+            _coloredSliceCache.Clear();
+        }
+
+        private void ClearColoredChunkLayouts()
+        {
+            foreach (var layout in _coloredChunkCache.Values)
+            {
+                layout.Dispose();
+            }
+
+            _coloredChunkCache.Clear();
         }
 
         private LineTexts GetLineTexts(int line)
@@ -1415,6 +1727,7 @@ public sealed class BlameViewControl : Decorator
             _numberCache.Clear();
             _contentCache.Clear();
             ClearChunkLayouts();
+            ClearColoredTextCaches();
             _foreground = FindBrush("WpTextBrush", Brushes.Black);
             _muted = FindBrush("WpMutedBrush", Brushes.Gray);
             _border = FindBrush("WpBorderBrush", Brushes.Gray);
@@ -1422,6 +1735,11 @@ public sealed class BlameViewControl : Decorator
             _selection = FindBrush("WpSelBrush", Brushes.Transparent);
             _pending = FindBrush("WpHunkBrush", Brushes.Transparent);
             _accent = FindBrush("WoodpileAccentBrush", Brushes.Gray);
+            _syntaxBackgrounds = SyntaxContrast.BackgroundKeys.Select(key =>
+            {
+                var color = (FindBrush(key, Brushes.White) as ISolidColorBrush)?.Color ?? Colors.White;
+                return new Rgb(color.R, color.G, color.B);
+            }).ToArray();
             for (var i = 0; i < _ageBrushes.Length; i++)
             {
                 _ageBrushes[i] = FindBrush($"WpBlameAge{i}Brush", Brushes.Gray);
@@ -1464,6 +1782,10 @@ public sealed class BlameViewControl : Decorator
         private readonly record struct LineTexts(FormattedText Number, FormattedText Body);
 
         private readonly record struct AuthorTexts(FormattedText Sha, FormattedText? Name, FormattedText? Date);
+
+        private readonly record struct SyntaxRunStyle(SyntaxColor Drawn, TextRunProperties Style);
+
+        private readonly record struct ColoredSlice(TextLayout Layout, int StartCell);
 
         private readonly record struct SliceKey(int Line, int StartCell, int EndCell);
 

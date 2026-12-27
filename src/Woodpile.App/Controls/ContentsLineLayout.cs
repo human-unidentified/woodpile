@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Woodpile.App.Highlighting;
 
 namespace Woodpile.App.Controls;
 
@@ -12,6 +13,9 @@ internal sealed class ContentsLineLayout
 {
     internal const int MaxLineChars = 4096;
     private const int ChunkChars = MaxLineChars;
+
+    /// <summary>A colored part of the drawn chunk, in UTF-16 units of the drawn text.</summary>
+    internal readonly record struct ColoredDisplaySpan(int Start, int Length, ushort ScopeId);
 
     private readonly string _text;
     private readonly ContentsTextMeasurer _measurer;
@@ -120,6 +124,100 @@ internal sealed class ContentsLineLayout
 
     public string BuildChunkDisplay(int chunkIndex, out int sourceStart, out int sourceEnd) =>
         BuildChunkDisplay(chunkIndex, sourceBoundary: -1, out sourceStart, out sourceEnd, out _);
+
+    /// <summary>
+    /// Builds the drawn text of one chunk and maps source spans to ranges of that text. A span covers
+    /// whole grapheme clusters, including expanded tabs and control escapes, so the shaping stays valid.
+    /// </summary>
+    public string BuildColoredChunkDisplay(
+        int chunkIndex,
+        ReadOnlySpan<SyntaxSpan> spans,
+        out int sourceStart,
+        out int sourceEnd,
+        out List<ColoredDisplaySpan> coloredSpans)
+    {
+        coloredSpans = [];
+        GetChunkBounds(chunkIndex, out sourceStart, out sourceEnd, out _, out _);
+        if (sourceStart == sourceEnd)
+        {
+            return string.Empty;
+        }
+
+        if (_asciiPlain)
+        {
+            AddAsciiSpans(sourceStart, sourceEnd, spans, coloredSpans);
+            return _text.Substring(sourceStart, sourceEnd - sourceStart);
+        }
+
+        var column = _chunkColumns is { } columns ? columns[chunkIndex] : 0;
+        var display = new StringBuilder(Math.Min(4096, (sourceEnd - sourceStart + 16) * 2));
+        var spanIndex = 0;
+        while (spanIndex < spans.Length && spans[spanIndex].Start + spans[spanIndex].Length <= sourceStart)
+        {
+            spanIndex++;
+        }
+
+        for (var i = sourceStart; i < sourceEnd;)
+        {
+            var length = Math.Min(MonoTextGrid.NextClusterLength(_text, i), sourceEnd - i);
+            var displayStart = display.Length;
+            AppendCluster(_text, i, length, ref column, display);
+            var displayLength = display.Length - displayStart;
+            while (spanIndex < spans.Length && spans[spanIndex].Start + spans[spanIndex].Length <= i)
+            {
+                spanIndex++;
+            }
+
+            if (displayLength > 0 && spanIndex < spans.Length &&
+                spans[spanIndex].Start < i + length &&
+                spans[spanIndex].Start + spans[spanIndex].Length > i)
+            {
+                var scopeId = spans[spanIndex].ScopeId;
+                if (coloredSpans.Count > 0 && coloredSpans[^1].ScopeId == scopeId &&
+                    coloredSpans[^1].Start + coloredSpans[^1].Length == displayStart)
+                {
+                    coloredSpans[^1] = coloredSpans[^1] with { Length = coloredSpans[^1].Length + displayLength };
+                }
+                else
+                {
+                    coloredSpans.Add(new ColoredDisplaySpan(displayStart, displayLength, scopeId));
+                }
+            }
+
+            i += length;
+        }
+
+        return display.ToString();
+    }
+
+    private void AddAsciiSpans(
+        int sourceStart,
+        int sourceEnd,
+        ReadOnlySpan<SyntaxSpan> spans,
+        List<ColoredDisplaySpan> coloredSpans)
+    {
+        foreach (var span in spans)
+        {
+            var start = Math.Max(span.Start, sourceStart);
+            var end = Math.Min(span.Start + span.Length, sourceEnd);
+            if (end <= start)
+            {
+                continue;
+            }
+
+            var displayStart = start - sourceStart;
+            var length = end - start;
+            if (coloredSpans.Count > 0 && coloredSpans[^1].ScopeId == span.ScopeId &&
+                coloredSpans[^1].Start + coloredSpans[^1].Length == displayStart)
+            {
+                coloredSpans[^1] = coloredSpans[^1] with { Length = coloredSpans[^1].Length + length };
+            }
+            else
+            {
+                coloredSpans.Add(new ColoredDisplaySpan(displayStart, length, span.ScopeId));
+            }
+        }
+    }
 
     public void GetRangePixels(int characterIndex, int length, out double startPixel, out double endPixel)
     {

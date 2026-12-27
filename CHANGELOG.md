@@ -5,6 +5,7 @@
 - Browse files can switch between refs and commits and navigate with a breadcrumb.
 - Browse files shows the contents of a selected file or folder, finds text in a file, and shows Blame at the selected commit.
 - `Browse` on the main toolbar opens the files of the current branch or commit. The `Repository > Browse files` menu item and `Ctrl+Shift+E` stay.
+- Syntax colors appear in `Browse files > Contents`, with the same settings and themes as diffs.
 - Drag the border above **Files** in the commit details to resize the commit header. Double-click it to go back to the automatic height.
 
 ### Fixed
