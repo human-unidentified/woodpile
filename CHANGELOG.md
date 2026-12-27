@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Browse files can switch between refs and commits and navigate with a breadcrumb.
 - Drag the border above **Files** in the commit details to resize the commit header. Double-click it to go back to the automatic height.
 
 ### Fixed

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 
@@ -11,6 +12,9 @@ namespace Woodpile.App.ViewModels;
 /// </summary>
 public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisposable
 {
+    private const string AmbiguousInputMessage =
+        "Ambiguous input: it is both a ref name and an object ID prefix. Choose the ref from the list, or enter a full ref name or full commit SHA.";
+
     private readonly RepoSession _session;
     private readonly RepoTreeOps _ops;
     private readonly RepoTreeCache _cache;
@@ -20,7 +24,18 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     private readonly string _repoName;
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _reload;
+    private TaskCompletionSource? _loadFinished;
+    private BrowserReference _published;
+    private BrowserReference _requested;
+    private bool _publishing;
+    private DeferredRequest? _deferred;
+    private readonly Func<BrowserReference, bool> _tryRekey;
+    private readonly Action<BrowserReference> _activateExisting;
+    private readonly Func<string, CancellationToken, Task<string>> _resolve;
+    private readonly Func<string, CancellationToken, Task<IReadOnlyList<TreeEntry>>> _list;
     private int _generation;
+    private long _intentVersion;
+    private long _publicationVersion;
     private bool _disposed;
     private string _commitSha = string.Empty;
     private bool _isAvailable = true;
@@ -34,17 +49,48 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         string reference,
         Func<string, Exception, string>? describeError = null,
         Action<Task>? observeBackground = null)
+        : this(session, cache, host, repoName, BrowserReference.FromInitialReference(reference), describeError, observeBackground)
+    {
+    }
+
+    public RepoBrowserViewModel(
+        RepoSession session,
+        RepoTreeCache cache,
+        IRepoBrowserHost host,
+        string repoName,
+        BrowserReference reference,
+        Func<string, Exception, string>? describeError = null,
+        Action<Task>? observeBackground = null,
+        Func<BrowserReference, bool>? tryRekey = null,
+        Action<BrowserReference>? activateExisting = null)
     {
         _session = session;
         _ops = new RepoTreeOps(session.Runner);
         _cache = cache;
         _host = host;
         _repoName = repoName;
-        Reference = reference;
+        _published = reference;
+        _requested = reference;
+        _tryRekey = tryRekey ?? (_ => true);
+        _activateExisting = activateExisting ?? (_ => { });
+        _resolve = (value, token) => _ops.ResolveCommitAsync(_session.RepoPath, value, token);
+        _list = (value, token) => _ops.ListAsync(_session.RepoPath, value, token);
         _describeError = describeError ?? ((summary, _) => summary);
         _observeBackground = observeBackground ?? (_ => { });
         _host.RefsChanged += OnRefsChanged;
         _host.Closed += OnHostClosed;
+    }
+
+    internal RepoBrowserViewModel(
+        RepoSession session, RepoTreeCache cache, IRepoBrowserHost host, string repoName,
+        BrowserReference reference, Func<BrowserReference, bool> tryRekey,
+        Func<string, CancellationToken, Task<string>> resolve,
+        Func<string, CancellationToken, Task<IReadOnlyList<TreeEntry>>> list,
+        Action<BrowserReference>? activateExisting = null)
+        : this(session, cache, host, repoName, reference, tryRekey: tryRekey, activateExisting: activateExisting)
+    {
+        _resolve = resolve;
+        _list = list;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -52,34 +98,20 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     /// <summary>Raised when the tab of this window closes. The window closes itself.</summary>
     public event Action? CloseRequested;
 
-    public string Reference { get; }
+    public string Reference => _published.Value;
 
-    public string RefText => IsFullSha(Reference) ? Reference[..7] : Reference;
+    public string RefText => _published.IsSnapshot ? Reference[..7] :
+        Reference.StartsWith("refs/heads/", StringComparison.Ordinal) ? Reference["refs/heads/".Length..] : Reference;
 
     public string RefTooltip => CommitSha.Length > 0 ? $"{Reference} ({CommitSha})" : Reference;
 
     public string Title => $"Browse: {_repoName} @ {RefText}";
 
-    public string CommitSha
-    {
-        get => _commitSha;
-        private set
-        {
-            if (SetField(ref _commitSha, value))
-            {
-                OnPropertyChanged(nameof(ShortSha));
-                OnPropertyChanged(nameof(RefTooltip));
-            }
-        }
-    }
+    public string CommitSha => _commitSha;
 
     public string ShortSha => _commitSha.Length > 7 ? _commitSha[..7] : _commitSha;
 
-    public bool IsAvailable
-    {
-        get => _isAvailable;
-        private set => SetField(ref _isAvailable, value);
-    }
+    public bool IsAvailable => _isAvailable;
 
     public string Banner
     {
@@ -97,51 +129,312 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
 
     public Task InitializeAsync() => RefreshAsync();
 
-    public async Task RefreshAsync()
+    public Task RefreshAsync() => RequestAsync(_deferred?.Reference ?? _requested);
+
+    public Task SelectReferenceAsync(BrowserReference reference) => RequestAsync(reference);
+
+    public IReadOnlyList<string> PickerRefs => _host.GetBrowserRefs()?
+        .Where(item => item.Kind is RefKind.LocalBranch or RefKind.RemoteBranch or RefKind.Tag)
+        .Select(FullRefName)
+        .OrderBy(name => name, StringComparer.Ordinal)
+        .ToArray() ?? [];
+
+    public string PickerHint => _host.GetBrowserRefs() is null ? "Reading refs…" : "Select a ref or enter a SHA or expression.";
+
+    public void UpdatePickerRefs()
+    {
+        OnPropertyChanged(nameof(PickerRefs));
+        OnPropertyChanged(nameof(PickerHint));
+    }
+
+    public Task<bool> SelectInputAsync(string input)
+    {
+        input = input.Trim();
+        if (input.Length == 0)
+        {
+            RejectInput("Enter a ref or commit.");
+            return Task.FromResult(false);
+        }
+
+        var operatorIndex = input.IndexOfAny(['^', '~', ':']);
+        var reflogIndex = input.IndexOf("@{", StringComparison.Ordinal);
+        if (reflogIndex >= 0 && (operatorIndex < 0 || reflogIndex < operatorIndex))
+        {
+            operatorIndex = reflogIndex;
+        }
+        var baseName = operatorIndex < 0 ? input : input[..operatorIndex];
+        if (input.StartsWith("refs/", StringComparison.Ordinal) && operatorIndex < 0)
+        {
+            return SelectInputReferenceAsync(BrowserReference.Named(input));
+        }
+
+        if (baseName.Length is >= 4 and <= 64 && baseName.All(Uri.IsHexDigit))
+        {
+            return SelectInputReferenceAsync(BrowserReference.HexInput(input, baseName));
+        }
+
+        var refs = _host.GetBrowserRefs();
+        if (refs is null)
+        {
+            RejectInput("Refs are still loading. Try again when they are available.");
+            return Task.FromResult(false);
+        }
+
+        var matches = FindShortRefs(refs, baseName);
+        if (matches.Length > 1 || (baseName == "HEAD" && matches.Length > 0))
+        {
+            RejectInput("This name matches more than one ref. Enter the full ref name.");
+            return Task.FromResult(false);
+        }
+
+        return SelectInputReferenceAsync(matches.Length == 1 && operatorIndex < 0
+            ? BrowserReference.Named(matches[0])
+            : BrowserReference.Expression(input));
+    }
+
+    private void RejectInput(string message, bool alreadyCounted = false)
     {
         if (_disposed)
         {
             return;
         }
 
+        if (!alreadyCounted)
+        {
+            ++_intentVersion;
+        }
+
+        if (_publishing)
+        {
+            _deferred?.Completion.TrySetResult();
+            _deferred = new DeferredRequest(_published,
+                new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), message);
+            return;
+        }
+
         var generation = ++_generation;
+        var previous = _reload;
+        _reload = null;
+        _loadFinished = null;
+        _requested = _published;
+        previous?.Cancel();
         CancelExpansions();
-        UpdateTreeHint(isLoading: Rows.Count == 0);
+        if (!_disposed && generation == _generation)
+        {
+            Banner = message;
+        }
+    }
+
+    private async Task<bool> SelectInputReferenceAsync(BrowserReference reference)
+    {
+        var intent = _intentVersion + 1;
+        var publication = _publicationVersion;
+        await RequestAsync(reference);
+        return !_disposed && intent == _intentVersion && publication != _publicationVersion;
+    }
+
+    private static string[] FindShortRefs(IReadOnlyList<RefInfo> refs, string name) =>
+        refs.Where(item => item.Kind is RefKind.LocalBranch or RefKind.RemoteBranch or RefKind.Tag)
+            .Where(item => MatchesShortRef(item, name))
+            .Select(FullRefName)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+    private static string FullRefName(RefInfo item) => item.Kind switch
+    {
+        RefKind.LocalBranch => $"refs/heads/{item.Name}",
+        RefKind.RemoteBranch => $"refs/remotes/{item.Name}",
+        RefKind.Tag => $"refs/tags/{item.Name}",
+        _ => throw new InvalidOperationException("Unsupported ref kind."),
+    };
+
+    private static bool MatchesShortRef(RefInfo item, string name)
+    {
+        var full = FullRefName(item);
+        return string.Equals(item.Name, name, StringComparison.Ordinal)
+            || string.Equals(full, $"refs/{name}", StringComparison.Ordinal)
+            || string.Equals(full, $"refs/heads/{name}", StringComparison.Ordinal)
+            || string.Equals(full, $"refs/tags/{name}", StringComparison.Ordinal)
+            || string.Equals(full, $"refs/remotes/{name}", StringComparison.Ordinal)
+            || string.Equals(full, $"refs/remotes/{name}/HEAD", StringComparison.Ordinal);
+    }
+
+    private Task RequestAsync(BrowserReference reference)
+    {
+        if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        ++_intentVersion;
+        if (_publishing)
+        {
+            _deferred?.Completion.TrySetResult();
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _deferred = new DeferredRequest(reference, completion);
+            return completion.Task;
+        }
+
+        return LoadAsync(reference);
+    }
+
+    private async Task LoadAsync(BrowserReference reference)
+    {
+        var generation = ++_generation;
         var previous = _reload;
         var current = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _reload = current;
-        CancelAndDispose(previous);
+        _loadFinished = finished;
+        _requested = reference;
         var token = current.Token;
         try
         {
-            var commit = await _ops.ResolveCommitAsync(_session.RepoPath, Reference, token);
-            if (generation != _generation)
+            previous?.Cancel();
+            CancelExpansions();
+            if (!IsCurrent(generation, token))
             {
                 return;
             }
 
+            string commit;
             var rows = new List<RepoTreeRow>();
-            var root = RootTreeish(commit);
-            await AppendChildrenAsync(root, root, string.Empty, 0, rows, token);
-            if (generation != _generation)
+            var resolvedReference = reference;
+            try
+            {
+                if (reference.HexPrefix is { } prefix)
+                {
+                    var objectIdLength = await _ops.ReadObjectIdLengthAsync(_session.RepoPath, token).WaitAsync(token);
+                    if (!IsCurrent(generation, token))
+                    {
+                        return;
+                    }
+
+                    if (prefix.Length == objectIdLength)
+                    {
+                        resolvedReference = BrowserReference.Expression(reference.Value);
+                    }
+                    else
+                    {
+                        var refs = _host.GetBrowserRefs();
+                        if (refs is null)
+                        {
+                            _requested = _published;
+                            Banner = "Refs are still loading. Try again when they are available.";
+                            return;
+                        }
+
+                        var matches = FindShortRefs(refs, prefix);
+                        var objectMatches = matches.Length == 1
+                            && await _ops.HasObjectPrefixAsync(_session.RepoPath, prefix, token).WaitAsync(token);
+                        if (!IsCurrent(generation, token))
+                        {
+                            return;
+                        }
+
+                        if (matches.Length > 1)
+                        {
+                            _requested = _published;
+                            Banner = "This name matches more than one ref. Enter the full ref name.";
+                            return;
+                        }
+
+                        if (objectMatches)
+                        {
+                            _requested = _published;
+                            Banner = AmbiguousInputMessage;
+                            return;
+                        }
+
+                        var suffix = reference.Value[prefix.Length..];
+                        resolvedReference = matches.Length == 1
+                            ? suffix.Length == 0 ? BrowserReference.Named(matches[0]) : BrowserReference.Expression(matches[0] + suffix)
+                            : BrowserReference.Expression(reference.Value);
+                    }
+                }
+
+                commit = await _resolve(resolvedReference.Value, token).WaitAsync(token);
+                token.ThrowIfCancellationRequested();
+                var root = RootTreeish(commit);
+                int selection;
+                do
+                {
+                    selection = _selectionVersion;
+                    var expanded = new HashSet<string>(_expanded, StringComparer.Ordinal);
+                    var path = _selectedPath;
+                    while (path is not null && path.LastIndexOf('/') is var slash && slash >= 0)
+                    {
+                        path = path[..slash];
+                        expanded.Add(path);
+                    }
+
+                    rows = [];
+                    await AppendChildrenAsync(root, root, string.Empty, 0, rows, expanded, token);
+                    token.ThrowIfCancellationRequested();
+                }
+                while (selection != _selectionVersion);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 return;
             }
-
-            CommitSha = commit;
-            IsAvailable = true;
-            Banner = string.Empty;
-            ReplaceRows(rows);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            if (generation == _generation)
+            catch (Exception exception) when (IsExpected(exception))
             {
-                MarkUnavailable(exception);
+                if (exception is GitException && reference.Value.StartsWith("refs/heads/", StringComparison.Ordinal))
+                {
+                    try
+                    {
+                        var head = await _session.ReadHeadAsync(token);
+                        if (IsCurrent(generation, token) && !head.IsDetached && head.Sha is null &&
+                            reference.Value == $"refs/heads/{head.Branch}")
+                        {
+                            Publish(reference, string.Empty, []);
+                            return;
+                        }
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (Exception headException) when (IsExpected(headException))
+                    {
+                        // The original failure describes the requested ref.
+                    }
+                }
+
+                if (IsCurrent(generation, token))
+                {
+                    if (reference == _published)
+                    {
+                        PublishUnavailable(exception);
+                    }
+                    else
+                    {
+                        _requested = _published;
+                        Banner = _describeError("Could not read the files of this ref.", exception);
+                    }
+                }
+
+                return;
             }
+
+            if (IsCurrent(generation, token))
+            {
+                var target = resolvedReference.IsExpression ? BrowserReference.Snapshot(commit) : resolvedReference;
+                _requested = target;
+                Publish(target, commit, rows);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_reload, current))
+            {
+                _reload = null;
+                _loadFinished = null;
+            }
+
+            current.Dispose();
+            finished.TrySetResult();
         }
     }
 
@@ -153,11 +446,18 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         }
 
         _disposed = true;
+        ++_generation;
         _host.RefsChanged -= OnRefsChanged;
         _host.Closed -= OnHostClosed;
         CloseRequested = null;
-        CancelAndDispose(_reload);
+        var reload = _reload;
         _reload = null;
+        _loadFinished?.TrySetResult();
+        _loadFinished = null;
+        _deferred?.Completion.TrySetResult();
+        _deferred = null;
+        reload?.Cancel();
+        CancelExpansions();
         CancelAndDispose(_lifetime);
         ReleaseTree();
         PropertyChanged = null;
@@ -167,58 +467,130 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     {
         if (!_disposed)
         {
-            _observeBackground(ReloadIfCommitChangedAsync());
+            UpdatePickerRefs();
+        }
+
+        if (!_disposed && !(_deferred?.Reference ?? _requested).IsSnapshot)
+        {
+            _observeBackground(RefreshAsync());
         }
     }
 
     private void OnHostClosed() => CloseRequested?.Invoke();
 
-    private async Task ReloadIfCommitChangedAsync()
+    private bool IsCurrent(int generation, CancellationToken token) =>
+        !_disposed && !token.IsCancellationRequested && generation == _generation;
+
+    private void Publish(BrowserReference reference, string commit, List<RepoTreeRow> rows)
     {
-        string commit;
+        _publishing = true;
         try
         {
-            commit = await _ops.ResolveCommitAsync(_session.RepoPath, Reference, _lifetime.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        catch (Exception exception) when (IsExpected(exception))
-        {
-            if (!_disposed && IsAvailable)
+            if (!_tryRekey(reference))
             {
-                await RefreshAsync();
+                _requested = _published;
+                _activateExisting(reference);
+                return;
             }
 
-            return;
+            _published = reference;
+            ++_publicationVersion;
+            _commitSha = commit;
+            _isAvailable = true;
+            _banner = string.Empty;
+            PrepareRows(rows);
+            NotifyPublication();
         }
-
-        if (!_disposed && (!IsAvailable || commit != CommitSha))
+        finally
         {
-            await RefreshAsync();
+            _publishing = false;
+            DrainDeferred();
         }
     }
 
-    private void MarkUnavailable(Exception exception)
+    private void PublishUnavailable(Exception exception)
     {
         if (exception is not GitException && Directory.Exists(_session.RepoPath))
         {
             _describeError("Could not read the files of this ref.", exception);
         }
 
-        IsAvailable = false;
-        ReplaceRows([]);
-        Banner = Directory.Exists(_session.RepoPath)
-            ? $"The ref '{RefText}' was not found."
-            : "The repository is not available.";
+        _publishing = true;
+        try
+        {
+            _commitSha = string.Empty;
+            _isAvailable = false;
+            _banner = !Directory.Exists(_session.RepoPath) || !Directory.Exists(_session.GitDir)
+                ? "The repository is not available."
+                : exception is GitException
+                    ? $"The ref '{RefText}' was not found."
+                    : "Could not read the files of this ref.";
+            PrepareRows([]);
+            NotifyPublication();
+        }
+        finally
+        {
+            _publishing = false;
+            DrainDeferred();
+        }
     }
+
+    private void NotifyPublication()
+    {
+        Rows.NotifyReset();
+        foreach (var name in new[] { nameof(Reference), nameof(RefText), nameof(RefTooltip), nameof(Title),
+                     nameof(CommitSha), nameof(ShortSha), nameof(IsAvailable), nameof(Banner), nameof(HasBanner),
+                     nameof(SelectedRow), nameof(HasSelection), nameof(IsRootSelected), nameof(SelectedTitle),
+                     nameof(SelectedDetails), nameof(Breadcrumbs), nameof(CurrentSelection), nameof(CanBlame),
+                     nameof(DetailMode), nameof(IsContentsMode), nameof(IsHistoryMode), nameof(IsBlameMode),
+                     nameof(TreeHint), nameof(HasTreeHint) })
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            OnPropertyChanged(name);
+        }
+    }
+
+    private void DrainDeferred()
+    {
+        var deferred = _deferred;
+        _deferred = null;
+        if (deferred is not null)
+        {
+            _observeBackground(CompleteDeferredAsync(deferred));
+        }
+    }
+
+    private async Task CompleteDeferredAsync(DeferredRequest deferred)
+    {
+        try
+        {
+            if (deferred.Error is { } error)
+            {
+                RejectInput(error, alreadyCounted: true);
+            }
+            else
+            {
+                if (!_disposed)
+                {
+                    await LoadAsync(deferred.Reference);
+                }
+            }
+            deferred.Completion.TrySetResult();
+        }
+        catch (Exception exception)
+        {
+            deferred.Completion.TrySetException(exception);
+        }
+    }
+
+    private sealed record DeferredRequest(BrowserReference Reference, TaskCompletionSource Completion, string? Error = null);
 
     private static bool IsExpected(Exception exception) =>
         exception is GitException or IOException or Win32Exception;
-
-    private static bool IsFullSha(string reference) =>
-        reference.Length == 40 && reference.All(Uri.IsHexDigit);
 
     private static void CancelAndDispose(CancellationTokenSource? source)
     {

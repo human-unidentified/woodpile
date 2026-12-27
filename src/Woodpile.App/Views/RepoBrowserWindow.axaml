@@ -22,17 +22,63 @@
                                      Size="14"
                                      Foreground="{DynamicResource WpMutedBrush}"
                                      VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1"
-                           Text="{Binding RefText}"
-                           Classes="item strong"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis"
-                           ToolTip.Tip="{Binding RefTooltip}" />
-                <TextBlock Grid.Column="2"
-                           Text="{Binding ShortSha}"
-                           Classes="mono meta muted"
-                           VerticalAlignment="Center"
-                           ToolTip.Tip="{Binding CommitSha}" />
+                <Button Grid.Column="1" x:Name="RefPickerButton"
+                        Classes="mini"
+                        MaxWidth="240"
+                        ToolTip.Tip="{Binding RefTooltip}">
+                    <TextBlock Text="{Binding RefText}" Classes="item strong"
+                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RefTooltip}" />
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedLeft" Opened="OnRefPickerOpened">
+                            <Grid Width="360" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="{StaticResource Space8}">
+                                <TextBox x:Name="RefInput"
+                                         Classes="compact"
+                                         PlaceholderText="Branch, tag, SHA, or expression"
+                                         ToolTip.Tip="Enter a full ref name, SHA, or Git revision expression."
+                                         KeyDown="OnRefInputKeyDown" />
+                                <TextBlock Grid.Row="1" Text="{Binding PickerHint}" Classes="caption muted"
+                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PickerHint}" />
+                                <TextBlock Grid.Row="2" Text="{Binding Banner}" Classes="caption warn"
+                                           IsVisible="{Binding HasBanner}" TextWrapping="Wrap" />
+                                <ListBox Grid.Row="3" x:Name="RefList"
+                                         MaxHeight="280"
+                                         ItemsSource="{Binding PickerRefs}"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         Tapped="OnRefListTapped">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{Binding}" Classes="item"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                <ScrollViewer Grid.Column="2"
+                              HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Breadcrumbs}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RepoBreadcrumb">
+                                <Button Classes="mini"
+                                        Content="{Binding Name}"
+                                        Tag="{Binding Path}"
+                                        ToolTip.Tip="{Binding Name}"
+                                        Click="OnBreadcrumbClick" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
                 <Button Grid.Column="3"
                         Classes="mini icon"
                         Click="OnRefreshClick"
@@ -132,6 +178,31 @@
                            IsVisible="{Binding !HasSelection}"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center" />
+                <Grid Grid.Row="1" IsVisible="{Binding HasSelection}" RowDefinitions="Auto,*">
+                    <Border Classes="seg" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
+                            <ToggleButton Classes="seg" Content="Contents"
+                                          IsChecked="{Binding IsContentsMode, Mode=OneWay}"
+                                          Click="OnContentsModeClick" />
+                            <ToggleButton Classes="seg" Content="History"
+                                          IsChecked="{Binding IsHistoryMode, Mode=OneWay}"
+                                          Click="OnHistoryModeClick" />
+                            <ToggleButton Classes="seg" Content="Blame"
+                                          IsChecked="{Binding IsBlameMode, Mode=OneWay}"
+                                          IsEnabled="{Binding CanBlame}"
+                                          Click="OnBlameModeClick" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Grid.Row="1" Text="Contents is not available yet." Classes="emptyHint"
+                               IsVisible="{Binding IsContentsMode}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="1" Text="History is not available yet." Classes="emptyHint"
+                               IsVisible="{Binding IsHistoryMode}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock Grid.Row="1" Text="Blame is not available yet." Classes="emptyHint"
+                               IsVisible="{Binding IsBlameMode}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
             </Grid>
         </Grid>
     </Grid>

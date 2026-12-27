@@ -257,7 +257,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
 
     public IEnumerable<string> LocalBranchNames => _allBranches.Select(branch => branch.Name);
 
-    public string BrowserReference => _lastStatus?.Branch is { Length: > 0 } branch ? branch : "HEAD";
+    public IReadOnlyList<RefInfo>? GetBrowserRefs() => _refsLoaded ? Array.AsReadOnly(_lastRefs.ToArray()) : null;
 
     public void Dispose()
     {

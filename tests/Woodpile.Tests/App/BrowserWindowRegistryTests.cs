@@ -90,4 +90,74 @@ public sealed class BrowserWindowRegistryTests
         Assert.Equal(0, registry.CacheCount);
         Assert.Equal(0, registry.Count);
     }
+
+    [Fact]
+    public void Refs_AreCaseSensitiveAndDifferentKindsRemainDistinct()
+    {
+        var registry = new BrowserWindowRegistry<object>();
+        var upper = registry.Add("/repo", "refs/heads/Feature", (_, _) => new object());
+        var lower = registry.Add("/repo", "refs/heads/feature", (_, _) => new object());
+        var tag = registry.Add("/repo", "refs/tags/Feature", (_, _) => new object());
+
+        Assert.True(registry.TryGet("/repo", "refs/heads/Feature", out var found));
+        Assert.Same(upper, found);
+        Assert.NotSame(upper, lower);
+        Assert.NotSame(upper, tag);
+        Assert.Equal(3, registry.Count);
+    }
+
+    [Fact]
+    public void Rekey_HandlesCollisionAndRemovalByWindowWithoutChangingCacheUsers()
+    {
+        var registry = new BrowserWindowRegistry<object>();
+        RepoTreeCache? cache = null;
+        var first = registry.Add("/repo", "a", (c, _) => { cache = c; return new object(); });
+        var second = registry.Add("/repo", "b", (_, _) => new object());
+        cache!.Set("oid", [new TreeEntry("100644", TreeEntryKind.Blob, "x", 1, "a")]);
+
+        Assert.False(registry.TryRekey(first, "b", out var existing));
+        Assert.Same(second, existing);
+        Assert.True(registry.TryGet("/repo", "a", out _));
+        Assert.True(registry.TryRekey(first, "c", out existing));
+        Assert.Null(existing);
+        Assert.False(registry.TryGet("/repo", "a", out _));
+        Assert.True(registry.TryGet("/repo", "c", out var moved));
+        Assert.Same(first, moved);
+
+        registry.Remove(first);
+        registry.Remove(first);
+        Assert.Equal(1, cache.Count);
+        registry.Remove(second);
+        Assert.Equal(0, cache.Count);
+        Assert.Equal(0, registry.CacheCount);
+    }
+
+    [Fact]
+    public void Add_ReentrantFactoryCannotOccupyPendingKey()
+    {
+        var registry = new BrowserWindowRegistry<object>();
+        var window = registry.Add("/repo", "main", (_, _) =>
+        {
+            Assert.Throws<InvalidOperationException>(
+                () => registry.Add("/repo", "main", (_, _) => new object()));
+            return new object();
+        });
+
+        registry.Remove(window);
+        Assert.Equal(0, registry.Count);
+        Assert.Equal(0, registry.CacheCount);
+    }
+
+    [Fact]
+    public void RepositoryPath_IsNormalizedButDifferentWorktreesRemainDistinct()
+    {
+        var registry = new BrowserWindowRegistry<object>();
+        var repo = Path.GetFullPath("repo");
+        var window = registry.Add(repo, "main", (_, _) => new object());
+        registry.Add(Path.Combine(repo, "other"), "main", (_, _) => new object());
+
+        Assert.True(registry.TryGet(Path.Combine(repo, "."), "main", out var found));
+        Assert.Same(window, found);
+        Assert.Equal(2, registry.CacheCount);
+    }
 }
