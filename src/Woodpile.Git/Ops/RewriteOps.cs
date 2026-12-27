@@ -1038,7 +1038,7 @@ public sealed class RewriteOps
 
         if (published)
         {
-            return new RewriteEligibility(false, "Commit is already published to a remote.", isRoot);
+            return new RewriteEligibility(false, "Already pushed to a remote. Reword, Fixup and Drop are unavailable.", isRoot);
         }
 
         var merges = await _runner.RunAsync(
