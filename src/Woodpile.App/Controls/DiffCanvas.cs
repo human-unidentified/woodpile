@@ -79,6 +79,7 @@ internal sealed partial class DiffCanvas : Control
     private Typeface _boldTypeface = new(FontSafety.DefaultDiffFamily, FontStyle.Normal, FontWeight.SemiBold);
     private double _fontSize = 13.0;
     private double _rowHeight = 18.0;
+    private DiffRowLayout _layout;
     private double _textHeight = 18.0;
     private double _gutterWidth = 48.0;
     private double _markerWidth = 8.0;
@@ -87,6 +88,7 @@ internal sealed partial class DiffCanvas : Control
 
     public DiffCanvas()
     {
+        _layout = new DiffRowLayout(0, _rowHeight);
         Focusable = true;
         ActualThemeVariantChanged += (_, _) => InvalidateVisual();
         PointerPressed += OnPointerPressed;
@@ -228,6 +230,7 @@ internal sealed partial class DiffCanvas : Control
             _numberDigits = NumberDigits(value);
             UpdateColumns();
             FindFileHeaders();
+            BuildLayout();
             SetSyntax((value as SyntaxDiffLines)?.Syntax);
             _selection.Clear();
             _textSelection.Clear();
@@ -280,6 +283,7 @@ internal sealed partial class DiffCanvas : Control
             }
 
             ClearTextCaches();
+            BuildLayout();
             FindChangeGroups();
             InvalidateMeasure();
             InvalidateVisual();
@@ -311,6 +315,7 @@ internal sealed partial class DiffCanvas : Control
             Brushes.Black).Width);
         _charWidth = null;
         UpdateColumns();
+        BuildLayout();
         ClearTextCaches();
         _changes.Forget();
         InvalidateMeasure();
@@ -408,8 +413,7 @@ internal sealed partial class DiffCanvas : Control
     protected override Size MeasureOverride(Size availableSize)
     {
         var width = double.IsInfinity(availableSize.Width) ? 0 : availableSize.Width;
-        var count = _mode == DiffViewMode.SideBySide ? _rows.Count : _lines.Count;
-        return new Size(width, count * _rowHeight);
+        return new Size(width, _layout.TotalHeight);
     }
 
     public override void Render(DrawingContext context)
@@ -428,18 +432,17 @@ internal sealed partial class DiffCanvas : Control
         // With the whole diff on screen nothing scrolls, so the arrows need a mark to show where they are.
         if (_changes.Current is { } current)
         {
-            context.DrawRectangle(
-                _currentChangeMarker,
-                null,
-                new Rect(0, current.Start * _rowHeight, 3, current.Count * _rowHeight));
+            var top = _layout.TopOf(current.Start);
+            var bottom = _layout.TopOf(current.Start + current.Count);
+            context.DrawRectangle(_currentChangeMarker, null, new Rect(0, top, 3, bottom - top));
         }
     }
 
-    public bool CanGoToChange(int direction) => _changes.CanMove(direction, ScrollOffset, MaxScrollOffset, _rowHeight);
+    public bool CanGoToChange(int direction) => _changes.CanMove(direction, ScrollOffset, MaxScrollOffset, _layout);
 
     public void GoToChange(int direction)
     {
-        if (_scrollViewer is null || _changes.Move(direction, ScrollOffset, MaxScrollOffset, _rowHeight) is not { } offset)
+        if (_scrollViewer is null || _changes.Move(direction, ScrollOffset, MaxScrollOffset, _layout) is not { } offset)
         {
             return;
         }
@@ -451,8 +454,8 @@ internal sealed partial class DiffCanvas : Control
 
     private double ScrollOffset => _scrollViewer?.Offset.Y ?? 0;
 
-    // From the row count, because the scroll viewer learns a new height only with the next layout.
-    private double MaxScrollOffset => Math.Max(0, (RowCount() * _rowHeight) - ViewportHeight());
+    // From the layout, because the scroll viewer learns a new height only with the next layout.
+    private double MaxScrollOffset => Math.Max(0, _layout.TotalHeight - ViewportHeight());
 
     private void FindChangeGroups()
     {
@@ -488,8 +491,7 @@ internal sealed partial class DiffCanvas : Control
 
         var offsetY = _scrollViewer?.Offset.Y ?? 0;
         var viewportHeight = ViewportHeight();
-        var first = Math.Max(0, (int)Math.Floor(offsetY / _rowHeight));
-        var last = Math.Min(_lines.Count - 1, (int)Math.Ceiling((offsetY + viewportHeight) / _rowHeight));
+        var (first, last) = RowsInView(offsetY, viewportHeight);
         var width = Bounds.Width;
         ShowSyntax(_lineHeaders, first, last);
         var hunkIndex = 0;
@@ -504,19 +506,20 @@ internal sealed partial class DiffCanvas : Control
         for (var i = first; i <= last; i++)
         {
             var line = _lines[i];
-            var y = i * _rowHeight;
+            var y = _layout.TopOf(i);
+            var height = _layout.HeightOf(i);
 
             if (line.Kind == DiffLineKind.Added)
             {
-                context.DrawRectangle(addedBackground, null, new Rect(0, y, width, _rowHeight));
+                context.DrawRectangle(addedBackground, null, new Rect(0, y, width, height));
             }
             else if (line.Kind == DiffLineKind.Removed)
             {
-                context.DrawRectangle(removedBackground, null, new Rect(0, y, width, _rowHeight));
+                context.DrawRectangle(removedBackground, null, new Rect(0, y, width, height));
             }
             else if (line.Kind is DiffLineKind.HunkHeader or DiffLineKind.FileHeader)
             {
-                context.DrawRectangle(hunkBackground, null, new Rect(0, y, width, _rowHeight));
+                context.DrawRectangle(hunkBackground, null, new Rect(0, y, width, height));
             }
 
             if (!_textCache.TryGetValue(i, out var texts))
@@ -541,20 +544,20 @@ internal sealed partial class DiffCanvas : Control
                 _textCache.Add(i, texts);
             }
 
-            var textY = y + ((_rowHeight - _textHeight) / 2);
+            var textY = y + ((height - _textHeight) / 2);
             var headerTextRight = width;
 
             if (texts.Marks is not null)
             {
-                using (context.PushClip(new Rect(_textLeft, y, Math.Max(0, width - _textLeft), _rowHeight)))
+                using (context.PushClip(new Rect(_textLeft, y, Math.Max(0, width - _textLeft), height)))
                 {
-                    DrawMarks(context, texts.Marks, line.Kind, _textLeft, y);
+                    DrawMarks(context, texts.Marks, line.Kind, _textLeft, y, height);
                 }
             }
 
             if (_selection.Contains(i))
             {
-                context.DrawRectangle(selectionBackground, null, new Rect(0, y, width, _rowHeight));
+                context.DrawRectangle(selectionBackground, null, new Rect(0, y, width, height));
             }
 
             if (line.Kind == DiffLineKind.Message)
@@ -571,7 +574,7 @@ internal sealed partial class DiffCanvas : Control
                 if (_showHunkButtons && hunk is not null)
                 {
                     var buttonY = y + 1;
-                    var buttonHeight = Math.Max(0, _rowHeight - 2);
+                    var buttonHeight = Math.Max(0, height - 2);
                     var discardLabel = CreateText("Discard hunk", foreground);
                     var stageLabel = CreateText(hunk.Label, foreground);
                     using var dimmed = context.PushOpacity(_hunkActionsBlockedReason is null ? 1 : 0.45);
@@ -604,7 +607,7 @@ internal sealed partial class DiffCanvas : Control
             }
 
             var textWidth = Math.Max(0, headerTextRight - _textLeft);
-            using (context.PushClip(new Rect(_textLeft, y, textWidth, _rowHeight)))
+            using (context.PushClip(new Rect(_textLeft, y, textWidth, height)))
             {
                 DrawTextSelection(context, i, 0, _textLeft, y);
                 DrawBody(context, texts.Body, texts.Colored, new Point(_textLeft, textY));
@@ -649,8 +652,7 @@ internal sealed partial class DiffCanvas : Control
 
         var offsetY = _scrollViewer?.Offset.Y ?? 0;
         var viewportHeight = ViewportHeight();
-        var first = Math.Max(0, (int)Math.Floor(offsetY / _rowHeight));
-        var last = Math.Min(_rows.Count - 1, (int)Math.Ceiling((offsetY + viewportHeight) / _rowHeight));
+        var (first, last) = RowsInView(offsetY, viewportHeight);
         var width = Bounds.Width;
         var columnWidth = Math.Floor(width / 2.0);
         var rightWidth = Math.Max(0, width - columnWidth);
@@ -661,11 +663,12 @@ internal sealed partial class DiffCanvas : Control
         for (var i = first; i <= last; i++)
         {
             var row = _rows[i];
-            var y = i * _rowHeight;
+            var y = _layout.TopOf(i);
+            var height = _layout.HeightOf(i);
 
             if (row.Left?.Kind is DiffLineKind.HunkHeader or DiffLineKind.FileHeader)
             {
-                context.DrawRectangle(hunkBackground, null, new Rect(0, y, width, _rowHeight));
+                context.DrawRectangle(hunkBackground, null, new Rect(0, y, width, height));
                 if (!_sideCache.TryGetValue(i, out var headerTexts))
                 {
                     if (_sideCache.Count >= MaxCachedLineSets)
@@ -689,8 +692,8 @@ internal sealed partial class DiffCanvas : Control
                 }
 
                 var headerText = headerTexts.LeftBody!;
-                var headerTextY = y + ((_rowHeight - _textHeight) / 2);
-                using (context.PushClip(new Rect(leftTextLeft, y, Math.Max(0, width - leftTextLeft), _rowHeight)))
+                var headerTextY = y + ((height - _textHeight) / 2);
+                using (context.PushClip(new Rect(leftTextLeft, y, Math.Max(0, width - leftTextLeft), height)))
                 {
                     DrawTextSelection(context, i, -1, leftTextLeft, y);
                     context.DrawText(headerText, new Point(leftTextLeft, headerTextY));
@@ -703,35 +706,35 @@ internal sealed partial class DiffCanvas : Control
             {
                 var messageText = CreateText(row.Left.Text, muted);
                 var messageX = Math.Max(0, (width - messageText.Width) / 2);
-                var messageY = y + ((_rowHeight - messageText.Height) / 2);
+                var messageY = y + ((height - messageText.Height) / 2);
                 context.DrawText(messageText, new Point(messageX, messageY));
                 continue;
             }
 
             if (row.Left is null)
             {
-                context.DrawRectangle(paneBackground, null, new Rect(0, y, columnWidth, _rowHeight));
+                context.DrawRectangle(paneBackground, null, new Rect(0, y, columnWidth, height));
             }
             else if (row.Left.Kind == DiffLineKind.Removed)
             {
-                context.DrawRectangle(removedBackground, null, new Rect(0, y, columnWidth, _rowHeight));
+                context.DrawRectangle(removedBackground, null, new Rect(0, y, columnWidth, height));
             }
             else if (row.Left.Kind == DiffLineKind.Added)
             {
-                context.DrawRectangle(addedBackground, null, new Rect(0, y, columnWidth, _rowHeight));
+                context.DrawRectangle(addedBackground, null, new Rect(0, y, columnWidth, height));
             }
 
             if (row.Right is null)
             {
-                context.DrawRectangle(paneBackground, null, new Rect(columnWidth, y, rightWidth, _rowHeight));
+                context.DrawRectangle(paneBackground, null, new Rect(columnWidth, y, rightWidth, height));
             }
             else if (row.Right.Kind == DiffLineKind.Added)
             {
-                context.DrawRectangle(addedBackground, null, new Rect(columnWidth, y, rightWidth, _rowHeight));
+                context.DrawRectangle(addedBackground, null, new Rect(columnWidth, y, rightWidth, height));
             }
             else if (row.Right.Kind == DiffLineKind.Removed)
             {
-                context.DrawRectangle(removedBackground, null, new Rect(columnWidth, y, rightWidth, _rowHeight));
+                context.DrawRectangle(removedBackground, null, new Rect(columnWidth, y, rightWidth, height));
             }
 
             if (!_sideCache.TryGetValue(i, out var texts))
@@ -761,7 +764,7 @@ internal sealed partial class DiffCanvas : Control
                 _sideCache.Add(i, texts);
             }
 
-            var textY = y + ((_rowHeight - _textHeight) / 2);
+            var textY = y + ((height - _textHeight) / 2);
 
             if (texts.LeftNumber is not null)
             {
@@ -780,9 +783,9 @@ internal sealed partial class DiffCanvas : Control
 
             if (texts.LeftBody is not null)
             {
-                using (context.PushClip(new Rect(leftTextLeft, y, Math.Max(0, columnWidth - leftTextLeft), _rowHeight)))
+                using (context.PushClip(new Rect(leftTextLeft, y, Math.Max(0, columnWidth - leftTextLeft), height)))
                 {
-                    DrawMarks(context, texts.LeftMarks, row.Left!.Kind, leftTextLeft, y);
+                    DrawMarks(context, texts.LeftMarks, row.Left!.Kind, leftTextLeft, y, height);
                     DrawTextSelection(context, i, 0, leftTextLeft, y);
                     DrawBody(context, texts.LeftBody, texts.LeftColored, new Point(leftTextLeft, textY));
                 }
@@ -795,9 +798,9 @@ internal sealed partial class DiffCanvas : Control
 
             if (texts.RightBody is not null)
             {
-                using (context.PushClip(new Rect(rightTextLeft, y, Math.Max(0, width - rightTextLeft), _rowHeight)))
+                using (context.PushClip(new Rect(rightTextLeft, y, Math.Max(0, width - rightTextLeft), height)))
                 {
-                    DrawMarks(context, texts.RightMarks, row.Right!.Kind, rightTextLeft, y);
+                    DrawMarks(context, texts.RightMarks, row.Right!.Kind, rightTextLeft, y, height);
                     DrawTextSelection(context, i, 1, rightTextLeft, y);
                     DrawBody(context, texts.RightBody, texts.RightColored, new Point(rightTextLeft, textY));
                 }
@@ -810,7 +813,13 @@ internal sealed partial class DiffCanvas : Control
         }
     }
 
-    private void DrawMarks(DrawingContext context, Rect[]? marks, DiffLineKind kind, double textLeft, double y)
+    private void DrawMarks(
+        DrawingContext context,
+        Rect[]? marks,
+        DiffLineKind kind,
+        double textLeft,
+        double y,
+        double height)
     {
         if (marks is null)
         {
@@ -820,8 +829,41 @@ internal sealed partial class DiffCanvas : Control
         var brush = kind == DiffLineKind.Removed ? _removedWordBackground : _addedWordBackground;
         foreach (var mark in marks)
         {
-            context.DrawRectangle(brush, null, new Rect(textLeft + mark.X, y, mark.Width, _rowHeight));
+            context.DrawRectangle(brush, null, new Rect(textLeft + mark.X, y, mark.Width, height));
         }
+    }
+
+    private (int First, int Last) RowsInView(double offsetY, double viewportHeight)
+    {
+        var count = _layout.RowCount;
+        if (count == 0)
+        {
+            return (0, -1);
+        }
+
+        var first = offsetY < 0 ? 0 : _layout.RowAt(offsetY);
+        if (first < 0)
+        {
+            first = count;
+        }
+
+        var bottom = offsetY + viewportHeight;
+        int last;
+        if (bottom <= 0)
+        {
+            last = 0;
+        }
+        else if (bottom >= _layout.TotalHeight)
+        {
+            last = count - 1;
+        }
+        else
+        {
+            var row = _layout.RowAt(bottom);
+            last = bottom > _layout.TopOf(row) ? row + 1 : row;
+        }
+
+        return (first, Math.Min(count - 1, last));
     }
 
     private double ViewportHeight()
@@ -914,6 +956,33 @@ internal sealed partial class DiffCanvas : Control
                 _rowHeaders.Add(i);
             }
         }
+    }
+
+    private void BuildLayout()
+    {
+        var special = new List<(int Row, double Height)>();
+        if (_mode == DiffViewMode.SideBySide)
+        {
+            for (var i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i].Left?.Kind is DiffLineKind.FileHeader or DiffLineKind.HunkHeader)
+                {
+                    special.Add((i, _rowHeight));
+                }
+            }
+        }
+        else
+        {
+            for (var i = 0; i < _lines.Count; i++)
+            {
+                if (_lines[i].Kind is DiffLineKind.FileHeader or DiffLineKind.HunkHeader)
+                {
+                    special.Add((i, _rowHeight));
+                }
+            }
+        }
+
+        _layout = new DiffRowLayout(RowCount(), _rowHeight, special);
     }
 
     private void ShowSyntax(List<int> headers, int first, int last)

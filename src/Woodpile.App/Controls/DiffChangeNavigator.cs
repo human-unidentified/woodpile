@@ -44,24 +44,24 @@ internal sealed class DiffChangeNavigator
         }
     }
 
-    public bool CanMove(int direction, double offset, double maxOffset, double rowHeight) =>
-        Find(direction, offset, maxOffset, rowHeight) >= 0;
+    public bool CanMove(int direction, double offset, double maxOffset, DiffRowLayout layout) =>
+        Find(direction, offset, maxOffset, layout) >= 0;
 
     /// <returns>The scroll offset of the group, or null when there is no more group in this direction.</returns>
-    public double? Move(int direction, double offset, double maxOffset, double rowHeight)
+    public double? Move(int direction, double offset, double maxOffset, DiffRowLayout layout)
     {
-        var target = Find(direction, offset, maxOffset, rowHeight);
+        var target = Find(direction, offset, maxOffset, layout);
         if (target < 0)
         {
             return null;
         }
 
         _current = target;
-        _offsetOfCurrent = OffsetOf(target, maxOffset, rowHeight);
+        _offsetOfCurrent = OffsetOf(target, maxOffset, layout);
         return _offsetOfCurrent;
     }
 
-    private int Find(int direction, double offset, double maxOffset, double rowHeight)
+    private int Find(int direction, double offset, double maxOffset, DiffRowLayout layout)
     {
         if (_current >= 0)
         {
@@ -74,7 +74,7 @@ internal sealed class DiffChangeNavigator
             // At the top, the first group counts also when it is already on screen.
             for (var i = 0; i < _groups.Count; i++)
             {
-                if (offset <= 0.5 || OffsetOf(i, maxOffset, rowHeight) > offset + 0.5)
+                if (offset <= 0.5 || OffsetOf(i, maxOffset, layout) > offset + 0.5)
                 {
                     return i;
                 }
@@ -85,7 +85,7 @@ internal sealed class DiffChangeNavigator
 
         for (var i = _groups.Count - 1; i >= 0; i--)
         {
-            if (OffsetOf(i, maxOffset, rowHeight) < offset - 0.5)
+            if (OffsetOf(i, maxOffset, layout) < offset - 0.5)
             {
                 return i;
             }
@@ -94,6 +94,6 @@ internal sealed class DiffChangeNavigator
         return -1;
     }
 
-    private double OffsetOf(int group, double maxOffset, double rowHeight) =>
-        Math.Clamp((_groups[group].Start - RowsAbove) * rowHeight, 0, Math.Max(0, maxOffset));
+    private double OffsetOf(int group, double maxOffset, DiffRowLayout layout) =>
+        Math.Clamp(layout.TopOf(Math.Max(0, _groups[group].Start - RowsAbove)), 0, Math.Max(0, maxOffset));
 }
