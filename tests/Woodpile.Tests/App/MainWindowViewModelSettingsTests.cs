@@ -84,7 +84,25 @@ public sealed class MainWindowViewModelSettingsTests : IDisposable
 
         Assert.True(viewModel.Diff.IgnoreWhitespaceChanges);
         Assert.False(viewModel.Diff.IgnoreLineEndingChanges);
+        Assert.False(viewModel.Diff.CompactLineHeight);
         Assert.Equal(DiffWhitespace.IgnoreAll, viewModel.Diff.Whitespace);
+    }
+
+    [Fact]
+    public void CompactDiffOption_LoadsAndSavesAtOnce()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        File.WriteAllText(path, """{ "ui": { "diffCompactLineHeight": true } }""");
+        var viewModel = new MainWindowViewModel(
+            new SettingsStore(path), null, new PlatformShell(), new InlineUiDispatcher(), new FakeDialogs(), Path.Combine(_folder, "cache"), ColorText.ToHex);
+
+        viewModel.LoadPreferences();
+
+        Assert.True(viewModel.Diff.CompactLineHeight);
+        viewModel.Diff.CompactLineHeight = false;
+        Assert.False(new SettingsStore(path).Load().Ui.DiffCompactLineHeight);
+        viewModel.Diff.CompactLineHeight = true;
+        Assert.True(new SettingsStore(path).Load().Ui.DiffCompactLineHeight);
     }
 
     [Fact]

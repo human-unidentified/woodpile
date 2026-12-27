@@ -79,4 +79,26 @@ public sealed class DiffChangeNavigatorTests
         Assert.Equal(370, navigator.Move(1, 300, 1000, layout));
         Assert.Equal(970, navigator.Move(1, 370, 1000, layout));
     }
+
+    [Fact]
+    public void Reanchor_KeepsTheCurrentGroupAtItsNewOffset()
+    {
+        var navigator = Create();
+        navigator.Move(1, 0, 800, Layout);
+        navigator.Move(1, 0, 800, Layout);
+        Assert.Equal((40, 1), navigator.Current);
+
+        var compact = new DiffRowLayout(100, 8);
+        navigator.Reanchor(640, compact);
+        Assert.Equal(40, navigator.CurrentStartRow);
+        Assert.Equal(296, navigator.OffsetForCurrent(640, compact));
+
+        navigator.Scrolled(296);
+        Assert.Equal((40, 1), navigator.Current);
+        navigator.AcknowledgeScroll(300);
+        navigator.Scrolled(300);
+        Assert.Equal((40, 1), navigator.Current);
+        navigator.Scrolled(400);
+        Assert.Null(navigator.Current);
+    }
 }

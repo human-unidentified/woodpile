@@ -42,6 +42,7 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         Assert.Equal(expectedEditor, settings.General.EditorCommand);
 
         Assert.Equal("Inline", settings.Ui.DiffViewMode);
+        Assert.False(settings.Ui.DiffCompactLineHeight);
         Assert.Equal("System", settings.Ui.Accent);
         Assert.Equal(".worktrees/{branch}", settings.Worktree.PathTemplate);
         Assert.Equal(string.Empty, settings.General.GitPath);
@@ -118,6 +119,22 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         var reloaded = CreateStore(path).Load();
 
         Assert.Equal(value, reloaded.Ui.BrowserHistoryFirstParent);
+    }
+
+    [Fact]
+    public void DiffCompactLineHeight_OldSettingsFile_LoadsOffAndAcceptsTheNewKeyOnSave()
+    {
+        var path = CopyGolden("v0.1.3");
+        var store = CreateStore(path);
+        var settings = store.Load();
+        Assert.False(settings.Ui.DiffCompactLineHeight);
+
+        settings.Ui.DiffCompactLineHeight = true;
+        store.Save(settings);
+        var reloaded = CreateStore(path).Load();
+
+        Assert.True(reloaded.Ui.DiffCompactLineHeight);
+        Assert.Equal("Inline", reloaded.Ui.DiffViewMode);
     }
 
     [Fact]
@@ -264,6 +281,7 @@ public sealed class SettingsStoreCompatibilityTests : IDisposable
         Assert.Null(settings.BrowserWindow.Height);
         Assert.Equal("System", settings.Ui.Theme);
         Assert.Equal("Inline", settings.Ui.DiffViewMode);
+        Assert.False(settings.Ui.DiffCompactLineHeight);
         Assert.Equal("Bottom", settings.Layout.Mode);
         Assert.Equal(120, settings.Layout.HistoryColumns.Graph);
         Assert.True(settings.Sidebar.Sections.WorkingCopy);

@@ -10,16 +10,46 @@ public sealed class DiffOptionSettingsTests : IDisposable
     public void Dispose() => TestDirectory.Delete(_folder);
 
     [Fact]
-    public void FileWithoutTheDiffOptions_LoadsWithBothOff()
+    public void FileWithoutTheDiffOptions_LoadsWithAllOffAndKeepsTheOldViewMode()
     {
         var path = Path.Combine(_folder, "settings.json");
         File.WriteAllText(path, """{ "ui": { "diffViewMode": "SideBySide" } }""");
 
         var ui = new SettingsStore(path).Load().Ui;
 
+        Assert.Equal("SideBySide", ui.DiffViewMode);
         Assert.False(ui.DiffIgnoreLineEndings);
         Assert.False(ui.DiffIgnoreWhitespace);
+        Assert.False(ui.DiffCompactLineHeight);
         Assert.False(ui.BrowserHistoryFirstParent);
+    }
+
+    [Fact]
+    public void DiffCompactLineHeight_TrueKey_LoadsAsTrue()
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        File.WriteAllText(path, """{ "ui": { "diffCompactLineHeight": true } }""");
+
+        var ui = new SettingsStore(path).Load().Ui;
+
+        Assert.True(ui.DiffCompactLineHeight);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DiffCompactLineHeight_RoundTripsThroughSettingsFile(bool value)
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        var store = new SettingsStore(path);
+        var settings = new Settings();
+        settings.Ui.DiffCompactLineHeight = value;
+
+        store.Save(settings);
+        var reloaded = store.Load();
+
+        Assert.Equal(value, reloaded.Ui.DiffCompactLineHeight);
+        Assert.Contains($"\"diffCompactLineHeight\": {value.ToString().ToLowerInvariant()}", File.ReadAllText(path));
     }
 
     [Fact]

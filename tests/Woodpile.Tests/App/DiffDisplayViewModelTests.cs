@@ -26,4 +26,19 @@ public sealed class DiffDisplayViewModelTests
 
         Assert.Equal(DiffWhitespace.Exact, display.Whitespace);
     }
+
+    [Fact]
+    public void CompactLineHeight_DoesNotHideChangesOrChangeTheOptionsAccessibleName()
+    {
+        var display = new DiffDisplayViewModel();
+
+        Assert.False(display.CompactLineHeight);
+
+        display.CompactLineHeight = true;
+
+        Assert.True(display.CompactLineHeight);
+        Assert.False(display.HidesChanges);
+        Assert.Equal("Diff options", display.OptionsToolTip);
+        Assert.Equal("Diff options", display.OptionsName);
+    }
 }

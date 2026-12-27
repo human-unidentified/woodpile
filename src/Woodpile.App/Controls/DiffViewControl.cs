@@ -38,6 +38,9 @@ public sealed class DiffViewControl : Decorator
     public static readonly StyledProperty<double> DiffFontSizeProperty =
         AvaloniaProperty.Register<DiffViewControl, double>(nameof(DiffFontSize), Settings.UiSettings.DefaultDiffFontSize);
 
+    public static readonly StyledProperty<bool> CompactLineHeightProperty =
+        AvaloniaProperty.Register<DiffViewControl, bool>(nameof(CompactLineHeight));
+
     public static readonly StyledProperty<IReadOnlyList<HunkItem>?> HunksProperty =
         AvaloniaProperty.Register<DiffViewControl, IReadOnlyList<HunkItem>?>(nameof(Hunks));
 
@@ -134,6 +137,12 @@ public sealed class DiffViewControl : Decorator
         set => SetValue(DiffFontSizeProperty, value);
     }
 
+    public bool CompactLineHeight
+    {
+        get => GetValue(CompactLineHeightProperty);
+        set => SetValue(CompactLineHeightProperty, value);
+    }
+
     public IReadOnlyList<HunkItem>? Hunks
     {
         get => GetValue(HunksProperty);
@@ -199,6 +208,30 @@ public sealed class DiffViewControl : Decorator
     /// <summary>The view drew the lines that it has now, for tests.</summary>
     internal bool HasDrawnItsLines => _canvas.HasDrawnItsLines;
 
+    /// <summary>The height of a regular row, for tests.</summary>
+    internal double RowHeight => _canvas.RowHeight;
+
+    /// <summary>The height of a hunk header row, for tests.</summary>
+    internal double HunkHeaderRowHeight => _canvas.HunkHeaderRowHeight;
+
+    /// <summary>The measured height of one line of diff text, for tests.</summary>
+    internal double TextHeight => _canvas.TextHeight;
+
+    /// <summary>The top of a row, for tests.</summary>
+    internal double RowTop(int row) => _canvas.RowTop(row);
+
+    /// <summary>The height of a row, for tests.</summary>
+    internal double RowHeightOf(int row) => _canvas.RowHeightOf(row);
+
+    /// <summary>The row at a vertical position, for tests.</summary>
+    internal int RowAt(double y) => _canvas.RowAt(y);
+
+    /// <summary>The changed rows that the arrows are on, for tests.</summary>
+    internal (int Start, int Count)? CurrentChange => _canvas.CurrentChange;
+
+    /// <summary>The drawn hunk button rectangles, for tests.</summary>
+    internal IReadOnlyList<Rect> HunkButtonRects => _canvas.HunkButtonRects;
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -238,6 +271,10 @@ public sealed class DiffViewControl : Decorator
         else if (change.Property == DiffTypefaceProperty || change.Property == DiffFontSizeProperty)
         {
             _canvas.SetFont(DiffTypeface, DiffFontSize);
+        }
+        else if (change.Property == CompactLineHeightProperty)
+        {
+            _canvas.CompactLineHeight = CompactLineHeight;
         }
     }
 }

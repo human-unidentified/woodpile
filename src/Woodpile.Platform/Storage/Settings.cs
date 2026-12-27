@@ -307,6 +307,8 @@ public sealed class Settings
 
         public bool DiffIgnoreWhitespace { get; set; }
 
+        public bool DiffCompactLineHeight { get; set; }
+
         public bool ShowFullOutput { get; set; }
 
         public double BrowserTreeWidth { get; set; }

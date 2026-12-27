@@ -654,6 +654,7 @@ public partial class MainWindowViewModel : ViewModelBase
             Diff.Mode = ParseDiffMode(settings.Ui.DiffViewMode);
             Diff.IgnoreLineEndingChanges = settings.Ui.DiffIgnoreLineEndings;
             Diff.IgnoreWhitespaceChanges = settings.Ui.DiffIgnoreWhitespace;
+            Diff.CompactLineHeight = settings.Ui.DiffCompactLineHeight;
             _browserHistoryFirstParent = settings.Ui.BrowserHistoryFirstParent;
             BranchesAsTree = settings.Ui.BranchesAsTree;
             FilesAsTree = settings.Ui.FilesAsTree;
@@ -1445,6 +1446,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
                 break;
             case nameof(DiffDisplayViewModel.Mode):
+            case nameof(DiffDisplayViewModel.CompactLineHeight):
                 break;
             default:
                 return;
@@ -1882,6 +1884,7 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Ui.DiffViewMode = Diff.IsSideBySide ? "SideBySide" : "Inline";
             settings.Ui.DiffIgnoreLineEndings = Diff.IgnoreLineEndingChanges;
             settings.Ui.DiffIgnoreWhitespace = Diff.IgnoreWhitespaceChanges;
+            settings.Ui.DiffCompactLineHeight = Diff.CompactLineHeight;
             settings.Ui.ShowFullOutput = ShowFullOutput;
             settings.Ui.BrowserTreeWidth = BrowserWindow.TreeWidth;
             settings.Ui.BrowserHistoryFirstParent = _browserHistoryFirstParent;
