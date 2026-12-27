@@ -1,3 +1,4 @@
+using Woodpile.App.Highlighting;
 using Woodpile.Git.Model;
 
 namespace Woodpile.App.ViewModels.Syntax;
@@ -28,6 +29,7 @@ public sealed class SyntaxService(
 
     // The diffs that wait for colors, the newest last. The running work is for the newest one.
     private readonly List<DiffSyntax> _wanted = [];
+    private readonly HashSet<CancellationTokenSource> _fileLoads = [];
     private IUiTimer? _pause;
     private CancellationTokenSource? _running;
 
@@ -42,6 +44,9 @@ public sealed class SyntaxService(
 
     internal SyntaxColorScheme Scheme => loader.Scheme;
 
+    /// <summary>The theme of one look of the app. Null when it does not load.</summary>
+    public ISyntaxTheme? Theme(bool isDark) => Scheme.Theme(isDark);
+
     /// <summary>
     /// Takes over the settings at once. A new theme only draws again. A new size limit or on/off also drops
     /// the colors of the diffs, and the diffs on screen ask again.
@@ -53,6 +58,7 @@ public sealed class SyntaxService(
         {
             _pause?.Stop();
             CancelRunning();
+            CancelFileLoads();
 
             // A diff that waits for these colors shows now.
             _wanted.ForEach(diff => diff.EndWait());
@@ -209,6 +215,143 @@ public sealed class SyntaxService(
         // Cancel kills a git process. That must not happen on the UI thread.
         _ = _running?.CancelAsync();
         _running = null;
+    }
+
+    private void CancelFileLoads()
+    {
+        CancellationTokenSource[] sources;
+        lock (_fileLoads)
+        {
+            sources = [.. _fileLoads];
+        }
+
+        foreach (var source in sources)
+        {
+            try
+            {
+                _ = source.CancelAsync();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+    }
+
+    /// <summary>
+    /// Loads the colors of one file by its blob id. The view shows the text first and calls this after it.
+    /// The work is in the same one-at-a-time queue as the diffs, and a setting change cancels it.
+    /// </summary>
+    public async Task<SyntaxSideColors?> LoadBlobAsync(
+        SyntaxRepository repository,
+        string path,
+        string oid,
+        int lines,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsEnabled || lines <= 0 || string.IsNullOrEmpty(path) || string.IsNullOrEmpty(oid))
+        {
+            return null;
+        }
+
+        var revision = Revision;
+        var run = new CancellationTokenSource();
+        lock (_fileLoads)
+        {
+            _fileLoads.Add(run);
+        }
+
+        using var callerRegistration = cancellationToken.Register(static state =>
+        {
+            try
+            {
+                _ = ((CancellationTokenSource)state!).CancelAsync();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }, run);
+        var token = run.Token;
+        var acquired = false;
+        var handedOff = false;
+        Task<SyntaxSideColors?>? work = null;
+        try
+        {
+            await _oneAtATime.WaitAsync(token);
+            acquired = true;
+            if (!IsEnabled || revision != Revision || token.IsCancellationRequested)
+            {
+                return null;
+            }
+
+            var source = new SyntaxFileSource(Old: null, new SyntaxSide(path, oid, DiskPath: null));
+            work = Task.Run(async () => (await loader.LoadAsync(repository, source, 0, lines, null, token)).New);
+            var colors = await work.WaitAsync(token);
+            token.ThrowIfCancellationRequested();
+            return IsEnabled && revision == Revision ? colors : null;
+        }
+        catch (OperationCanceledException)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+
+            return null;
+        }
+        catch (Exception exception)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw new OperationCanceledException(cancellationToken);
+            }
+
+            if (token.IsCancellationRequested)
+            {
+                return null;
+            }
+
+            warn($"No syntax colors: {exception.GetType().Name}: {exception.Message}".ReplaceLineEndings(" "));
+            return null;
+        }
+        finally
+        {
+            lock (_fileLoads)
+            {
+                _fileLoads.Remove(run);
+            }
+
+            if (acquired && work is { IsCompleted: false })
+            {
+                handedOff = true;
+                _ = ReleaseWhenDoneAsync(work, run);
+            }
+            else if (acquired)
+            {
+                _oneAtATime.Release();
+            }
+
+            if (!handedOff)
+            {
+                run.Dispose();
+            }
+        }
+    }
+
+    private async Task ReleaseWhenDoneAsync(Task work, CancellationTokenSource run)
+    {
+        // The caller stopped waiting, but the worker must finish before the next load starts.
+        try
+        {
+            await work;
+        }
+        catch (Exception)
+        {
+        }
+        finally
+        {
+            _oneAtATime.Release();
+            run.Dispose();
+        }
     }
 
     private void RestartPause()

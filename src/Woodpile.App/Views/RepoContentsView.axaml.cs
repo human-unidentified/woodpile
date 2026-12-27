@@ -96,6 +96,7 @@ public sealed partial class RepoContentsView : UserControl
     {
         EntryOpener = null;
         ContentsControl.Lines = null;
+        ContentsControl.Syntax = null;
         ContentsControl.Model = null;
         ContentsControl.CurrentLine = 0;
         FolderList.ItemsSource = null;

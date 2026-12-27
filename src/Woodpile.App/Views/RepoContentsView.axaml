@@ -93,6 +93,7 @@
                 <controls:BlameViewControl Grid.Row="1"
                                            x:Name="ContentsControl"
                                            Lines="{Binding ContentsLines}"
+                                           Syntax="{Binding ContentsSyntax}"
                                            CurrentLine="{Binding CurrentContentsLine, Mode=TwoWay}"
                                            DiffTypeface="{Binding Diff.Font, Converter={x:Static views:DiffFontConverters.Typeface}}"
                                            DiffFontSize="{Binding Diff.Font.Size}"

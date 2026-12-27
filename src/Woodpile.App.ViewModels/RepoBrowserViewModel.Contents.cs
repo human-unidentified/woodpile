@@ -1,3 +1,4 @@
+using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Blame;
 using Woodpile.Git.Model;
 
@@ -15,7 +16,14 @@ public sealed partial class RepoBrowserViewModel
     private readonly DiffDisplayViewModel _fallbackDiff = new();
     private Func<string, long, int, CancellationToken, Task<BlobContent>> _readBlob = null!;
     private CancellationTokenSource? _contentsCancellation;
+    private CancellationTokenSource? _syntaxCancellation;
     private IUiTimer? _loadingHintTimer;
+    private int _syntaxGeneration;
+    private int _syntaxRevision;
+    private string _contentsFilePath = string.Empty;
+    private string _contentsFileOid = string.Empty;
+    private int _contentsFileLines;
+    private FileSyntax? _contentsSyntax;
     private bool _showContentsLoading;
     private int _contentsGeneration;
     private IReadOnlyList<string>? _contentsLines;
@@ -37,6 +45,9 @@ public sealed partial class RepoBrowserViewModel
     public IReadOnlyList<string>? ContentsLines => _contentsLines;
 
     public bool HasContentsLines => _contentsLines is { Count: > 0 };
+
+    /// <summary>The syntax colors of the file in Contents, when they are ready. Null keeps plain text.</summary>
+    public FileSyntax? ContentsSyntax => _contentsSyntax;
 
     public IReadOnlyList<RepoTreeRow> ContentsEntries => _contentsEntries;
 
@@ -382,6 +393,7 @@ public sealed partial class RepoBrowserViewModel
             _contentsMessage = string.Empty;
             _contentsNotice = string.Empty;
             _contentsLines = null;
+            var lineCount = 0;
             switch (content.Kind)
             {
                 case BlobContentKind.Text:
@@ -393,6 +405,7 @@ public sealed partial class RepoBrowserViewModel
                     else
                     {
                         _contentsLines = lines;
+                        lineCount = lines.Length;
                     }
 
                     break;
@@ -408,12 +421,20 @@ public sealed partial class RepoBrowserViewModel
                 case BlobContentKind.LfsPointer:
                     _contentsNotice = LfsPointerNotice;
                     _contentsLines = SplitLines(content.Text);
+                    lineCount = _contentsLines.Count;
                     break;
             }
 
+            _contentsFilePath = lineCount > 0 ? path : string.Empty;
+            _contentsFileOid = lineCount > 0 ? oid : string.Empty;
+            _contentsFileLines = lineCount;
             _isContentsLoading = false;
             StopLoadingHint();
             NotifyContentsChanged();
+            if (lineCount > 0)
+            {
+                StartFileSyntaxLoad(path, oid, lineCount, generation);
+            }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -616,6 +637,7 @@ public sealed partial class RepoBrowserViewModel
 
     private void ClearContents()
     {
+        ClearFileSyntax();
         _contentsLines = null;
         _contentsEntries = [];
         _isContentsFolder = false;
@@ -632,6 +654,7 @@ public sealed partial class RepoBrowserViewModel
 
     private void SetContentsMessage(string message)
     {
+        ClearFileSyntax();
         _contentsLines = null;
         _contentsEntries = [];
         _contentsMessage = message;
@@ -664,12 +687,171 @@ public sealed partial class RepoBrowserViewModel
         OnPropertyChanged(nameof(ContentsFindStatus));
         OnPropertyChanged(nameof(CurrentContentsLine));
         OnPropertyChanged(nameof(CurrentContentsLineText));
+        OnPropertyChanged(nameof(ContentsSyntax));
+    }
+
+    private void StartFileSyntaxLoad(string path, string oid, int lines, int contentGeneration)
+    {
+        var service = _dependencies?.Syntax;
+        if (service is null)
+        {
+            return;
+        }
+
+        CancelSyntaxLoad();
+        var syntaxGeneration = ++_syntaxGeneration;
+        _contentsSyntax = null;
+        _syntaxRevision = service.Revision;
+        if (!service.IsEnabled || lines <= 0 || path.Length == 0 || oid.Length == 0)
+        {
+            return;
+        }
+
+        var source = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _syntaxCancellation = source;
+        var token = source.Token;
+        _observeChild(LoadFileSyntaxAsync(
+            service, path, oid, lines, contentGeneration, syntaxGeneration, source, token));
+    }
+
+    private async Task LoadFileSyntaxAsync(
+        SyntaxService service,
+        string path,
+        string oid,
+        int lines,
+        int contentGeneration,
+        int syntaxGeneration,
+        CancellationTokenSource source,
+        CancellationToken token)
+    {
+        try
+        {
+            var colors = await service.LoadBlobAsync(
+                new SyntaxRepository(_session.RepoPath, _session.Runner), path, oid, lines, token).WaitAsync(token);
+            token.ThrowIfCancellationRequested();
+            if (!IsCurrentSyntax(contentGeneration, syntaxGeneration, token))
+            {
+                return;
+            }
+
+            _syntaxRevision = service.Revision;
+            _contentsSyntax = colors is null
+                ? null
+                : new FileSyntax(colors, service.Theme(isDark: false), service.Theme(isDark: true));
+            NotifySyntaxChanged();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (IsContentsError(exception))
+        {
+            if (IsCurrentSyntax(contentGeneration, syntaxGeneration, token))
+            {
+                _contentsSyntax = null;
+                NotifySyntaxChanged();
+            }
+        }
+        finally
+        {
+            FinishSyntaxSource(source);
+        }
+    }
+
+    private bool IsCurrentSyntax(int contentGeneration, int syntaxGeneration, CancellationToken token) =>
+        !_disposed && !token.IsCancellationRequested && syntaxGeneration == _syntaxGeneration &&
+        contentGeneration == _contentsGeneration && _detailMode == 0 && _isAvailable &&
+        _contentsLines is { Count: > 0 };
+
+    private void OnSyntaxSettingsChanged()
+    {
+        if (_disposed || _dependencies is null || _detailMode != 0 || _isContentsFolder ||
+            _contentsLines is not { Count: > 0 } || _contentsFileLines <= 0 ||
+            _contentsFilePath.Length == 0 || _contentsFileOid.Length == 0)
+        {
+            return;
+        }
+
+        var service = _dependencies.Syntax;
+        if (!service.IsEnabled)
+        {
+            ClearFileSyntax(clearFile: false);
+            NotifySyntaxChanged();
+            return;
+        }
+
+        if (service.Revision != _syntaxRevision)
+        {
+            ClearFileSyntax(clearFile: false);
+            NotifySyntaxChanged();
+            StartFileSyntaxLoad(_contentsFilePath, _contentsFileOid, _contentsFileLines, _contentsGeneration);
+            return;
+        }
+
+        if (_contentsSyntax is { } syntax)
+        {
+            _contentsSyntax = new FileSyntax(syntax.Colors, service.Theme(isDark: false), service.Theme(isDark: true));
+            NotifySyntaxChanged();
+        }
+    }
+
+    private void ClearFileSyntax(bool clearFile = true)
+    {
+        CancelSyntaxLoad();
+        ++_syntaxGeneration;
+        _contentsSyntax = null;
+        _syntaxRevision = _dependencies?.Syntax.Revision ?? 0;
+        if (clearFile)
+        {
+            _contentsFilePath = string.Empty;
+            _contentsFileOid = string.Empty;
+            _contentsFileLines = 0;
+        }
+    }
+
+    private void CancelSyntaxLoad()
+    {
+        var source = _syntaxCancellation;
+        _syntaxCancellation = null;
+        if (source is null)
+        {
+            return;
+        }
+
+        try
+        {
+            source.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private void FinishSyntaxSource(CancellationTokenSource source)
+    {
+        if (ReferenceEquals(_syntaxCancellation, source))
+        {
+            _syntaxCancellation = null;
+        }
+
+        source.Dispose();
+    }
+
+    private void NotifySyntaxChanged()
+    {
+        OnPropertyChanged(nameof(ContentsSyntax));
     }
 
     private void ReleaseContents()
     {
         ++_contentsGeneration;
         CancelContentsLoad();
+        CancelSyntaxLoad();
+        ++_syntaxGeneration;
+        _contentsSyntax = null;
+        _contentsFilePath = string.Empty;
+        _contentsFileOid = string.Empty;
+        _contentsFileLines = 0;
+        _syntaxRevision = 0;
         _loadingHintTimer?.Stop();
         _showContentsLoading = false;
         DisposeBlame();
