@@ -5,9 +5,11 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
+using Avalonia.Threading;
 using Avalonia.Utilities;
 using Avalonia.VisualTree;
 using Avalonia.Styling;
@@ -78,7 +80,11 @@ internal sealed partial class DiffCanvas : Control
     private Typeface _typeface = new(FontSafety.DefaultDiffFamily);
     private Typeface _boldTypeface = new(FontSafety.DefaultDiffFamily, FontStyle.Normal, FontWeight.SemiBold);
     private double _fontSize = 13.0;
+    private double _normalRowHeight = 18.0;
     private double _rowHeight = 18.0;
+    private bool _compactLineHeight;
+    private (int Row, double Fraction, double Offset)? _scrollAnchor;
+    private bool _applyingScrollAnchor;
     private DiffRowLayout _layout;
     private double _textHeight = 18.0;
     private double _gutterWidth = 48.0;
@@ -112,6 +118,7 @@ internal sealed partial class DiffCanvas : Control
         });
         Cursor = new Cursor(StandardCursorType.Ibeam);
         ContextMenu = _contextMenu = BuildContextMenu();
+        SetFont(null, Settings.UiSettings.DefaultDiffFontSize);
     }
 
     public event EventHandler<HunkItem>? StageHunkRequested;
@@ -136,6 +143,22 @@ internal sealed partial class DiffCanvas : Control
     public IReadOnlyCollection<SyntaxColor> DrawnSyntaxColors => _syntaxStyles.Values.Select(style => style.Drawn).ToArray();
 
     public bool HasDrawnItsLines { get; private set; }
+
+    public double RowHeight => _rowHeight;
+
+    public double HunkHeaderRowHeight => _normalRowHeight;
+
+    public double TextHeight => _textHeight;
+
+    public double RowTop(int row) => _layout.TopOf(row);
+
+    public double RowHeightOf(int row) => _layout.HeightOf(row);
+
+    public int RowAt(double y) => _layout.RowAt(y);
+
+    public (int Start, int Count)? CurrentChange => _changes.Current;
+
+    public IReadOnlyList<Rect> HunkButtonRects => _hunkHitTargets.Select(target => target.Rect).ToArray();
 
     public bool SelectsLines
     {
@@ -216,6 +239,7 @@ internal sealed partial class DiffCanvas : Control
         {
             _lines = value;
             HasDrawnItsLines = false;
+            _scrollAnchor = null;
 
             // A click before the next render must not hit a button of the old lines.
             _hunkHitTargets.Clear();
@@ -276,6 +300,7 @@ internal sealed partial class DiffCanvas : Control
 
             _mode = value;
             _textSelection.Clear();
+            _scrollAnchor = null;
             if (_mode != DiffViewMode.Inline)
             {
                 _selection.Clear();
@@ -290,6 +315,34 @@ internal sealed partial class DiffCanvas : Control
         }
     }
 
+    public bool CompactLineHeight
+    {
+        get => _compactLineHeight;
+        set
+        {
+            if (_compactLineHeight == value)
+            {
+                return;
+            }
+
+            if (_scrollAnchor is null)
+            {
+                CaptureScrollAnchor();
+            }
+
+            _compactLineHeight = value;
+            UpdateRowHeight();
+            BuildLayout();
+            _changes.Reanchor(MaxScrollOffset, _layout);
+            _hunkHitTargets.Clear();
+            CloseBlockedToolTip();
+            InvalidateMeasure();
+            InvalidateVisual();
+            ScheduleScrollAnchor();
+            ChangeNavigationChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
     public void SetFont(Typeface? typeface, double fontSize)
     {
         var size = Math.Clamp(fontSize is > 0 and < 100 ? fontSize : Settings.UiSettings.DefaultDiffFontSize, 6.0, 48.0);
@@ -298,7 +351,6 @@ internal sealed partial class DiffCanvas : Control
             new Typeface(_typeface.FontFamily, FontStyle.Normal, FontWeight.SemiBold),
             FontSafety.DefaultDiffFamily);
         _fontSize = size;
-        _rowHeight = Math.Max(10.0, Math.Ceiling(size * 1.55));
         _textHeight = new FormattedText(
             "Ag",
             CultureInfo.InvariantCulture,
@@ -306,6 +358,9 @@ internal sealed partial class DiffCanvas : Control
             _typeface,
             _fontSize,
             Brushes.Black).Height;
+        _normalRowHeight = Math.Max(10.0, Math.Ceiling(size * 1.55));
+        UpdateRowHeight();
+        _scrollAnchor = null;
         _markerWidth = Math.Ceiling(new FormattedText(
             "+",
             CultureInfo.InvariantCulture,
@@ -317,10 +372,141 @@ internal sealed partial class DiffCanvas : Control
         UpdateColumns();
         BuildLayout();
         ClearTextCaches();
+        _hunkHitTargets.Clear();
+        CloseBlockedToolTip();
         _changes.Forget();
         InvalidateMeasure();
         InvalidateVisual();
         ChangeNavigationChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void UpdateRowHeight()
+    {
+        _rowHeight = _compactLineHeight
+            ? Math.Max(_textHeight, Math.Ceiling(_fontSize * 1.3))
+            : _normalRowHeight;
+    }
+
+    private void CaptureScrollAnchor()
+    {
+        if (_scrollViewer is null || _layout.RowCount == 0)
+        {
+            _scrollAnchor = null;
+            return;
+        }
+
+        var offset = _scrollViewer.Offset.Y;
+        if (offset <= 0)
+        {
+            _scrollAnchor = _changes.CurrentStartRow is not null ? (0, 0, 0) : null;
+            return;
+        }
+
+        var row = _layout.RowAt(offset);
+        if (row < 0)
+        {
+            _scrollAnchor = null;
+            return;
+        }
+
+        var height = _layout.HeightOf(row);
+        _scrollAnchor = (
+            row,
+            height > 0 ? Math.Clamp((offset - _layout.TopOf(row)) / height, 0, 1) : 0,
+            offset);
+    }
+
+    private void ScheduleScrollAnchor()
+    {
+        if (_scrollAnchor is not null)
+        {
+            Dispatcher.UIThread.Post(ApplyScrollAnchor, DispatcherPriority.Loaded);
+        }
+    }
+
+    private void ApplyScrollAnchor()
+    {
+        if (_scrollAnchor is not { } anchor || _scrollViewer is null || _applyingScrollAnchor)
+        {
+            return;
+        }
+
+        if (anchor.Row >= _layout.RowCount)
+        {
+            _scrollAnchor = null;
+            return;
+        }
+
+        var layoutHeight = _layout.TotalHeight;
+        var viewportHeight = _scrollViewer.Viewport.Height;
+        var extentHeight = _scrollViewer.Extent.Height;
+        var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+        var tolerance = (1.0 / Math.Max(scale, 0.01)) + 0.01;
+        var offset = _scrollViewer.Offset.Y;
+        var max = Math.Max(0, layoutHeight - viewportHeight);
+        if (Math.Abs(offset - anchor.Offset) > 0.5)
+        {
+            _scrollAnchor = null;
+            return;
+        }
+
+        var expectedExtent = Math.Max(layoutHeight, viewportHeight);
+        var settled = Math.Abs(extentHeight - expectedExtent) <= tolerance
+            || (layoutHeight <= viewportHeight + tolerance && extentHeight <= viewportHeight + tolerance);
+        if (!settled)
+        {
+            return;
+        }
+
+        var target = max <= 0
+            ? 0
+            : Math.Clamp(_layout.TopOf(anchor.Row) + (anchor.Fraction * _layout.HeightOf(anchor.Row)), 0, max);
+        if (_changes.CurrentStartRow is { } currentStart)
+        {
+            var rowTop = _layout.TopOf(currentStart);
+            var rowBottom = rowTop + _layout.HeightOf(currentStart);
+            if (rowTop < target - tolerance || rowBottom > target + viewportHeight + tolerance)
+            {
+                target = _changes.OffsetForCurrent(max, _layout) ?? target;
+            }
+        }
+
+        _scrollAnchor = null;
+        _changes.AcknowledgeScroll(target);
+        if (Math.Abs(offset - target) < 0.01)
+        {
+            return;
+        }
+
+        _applyingScrollAnchor = true;
+        try
+        {
+            _scrollViewer.Offset = new Vector(_scrollViewer.Offset.X, target);
+        }
+        finally
+        {
+            _applyingScrollAnchor = false;
+        }
+    }
+
+    private void OnScrollViewerOffsetChanged(ScrollViewer scrollViewer)
+    {
+        if (_scrollAnchor is not { } anchor || _applyingScrollAnchor)
+        {
+            return;
+        }
+
+        var offset = scrollViewer.Offset.Y;
+        if (Math.Abs(offset - anchor.Offset) <= 0.5)
+        {
+            return;
+        }
+
+        // The scroll viewer changes the offset after it updates the extent on a layout clamp.
+        var max = Math.Max(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
+        _scrollAnchor = Math.Abs(offset - Math.Clamp(anchor.Offset, 0, max)) <= 0.5
+            ? anchor with { Offset = offset }
+            : null;
     }
 
     // The number columns fit the largest number of the whole diff, so they do not move on scroll.
@@ -347,9 +533,22 @@ internal sealed partial class DiffCanvas : Control
     public void Attach(ScrollViewer scrollViewer)
     {
         _scrollViewer = scrollViewer;
+        scrollViewer.LayoutUpdated += (_, _) => ScheduleScrollAnchor();
+        scrollViewer.AddHandler(InputElement.PointerWheelChangedEvent, (_, _) => _scrollAnchor = null, RoutingStrategies.Tunnel);
+        scrollViewer.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == ScrollViewer.OffsetProperty)
+            {
+                OnScrollViewerOffsetChanged(scrollViewer);
+            }
+        };
         scrollViewer.ScrollChanged += (_, _) =>
         {
-            _changes.Scrolled(scrollViewer.Offset.Y);
+            if (_scrollAnchor is null)
+            {
+                _changes.Scrolled(scrollViewer.Offset.Y);
+            }
+
             ChangeNavigationChanged?.Invoke(this, EventArgs.Empty);
             CloseBlockedToolTip();
             InvalidateVisual();
@@ -442,6 +641,7 @@ internal sealed partial class DiffCanvas : Control
 
     public void GoToChange(int direction)
     {
+        _scrollAnchor = null;
         if (_scrollViewer is null || _changes.Move(direction, ScrollOffset, MaxScrollOffset, _layout) is not { } offset)
         {
             return;
@@ -967,7 +1167,8 @@ internal sealed partial class DiffCanvas : Control
             {
                 if (_rows[i].Left?.Kind is DiffLineKind.FileHeader or DiffLineKind.HunkHeader)
                 {
-                    special.Add((i, _rowHeight));
+                    var kind = _rows[i].Left!.Kind;
+                    special.Add((i, kind == DiffLineKind.HunkHeader ? _normalRowHeight : _rowHeight));
                 }
             }
         }
@@ -977,7 +1178,7 @@ internal sealed partial class DiffCanvas : Control
             {
                 if (_lines[i].Kind is DiffLineKind.FileHeader or DiffLineKind.HunkHeader)
                 {
-                    special.Add((i, _rowHeight));
+                    special.Add((i, _lines[i].Kind == DiffLineKind.HunkHeader ? _normalRowHeight : _rowHeight));
                 }
             }
         }

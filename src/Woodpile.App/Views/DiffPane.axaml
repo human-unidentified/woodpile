@@ -41,6 +41,7 @@
                               Lines="{Binding $parent[views:DiffPane].Lines}"
                               IsCovered="{Binding $parent[views:DiffPane].IsCovered}"
                               Mode="{Binding Mode}"
+                              CompactLineHeight="{Binding CompactLineHeight}"
                               DiffTypeface="{Binding Font, Converter={x:Static views:DiffFontConverters.Typeface}}"
                               DiffFontSize="{Binding Font.Size}" />
 </Grid>

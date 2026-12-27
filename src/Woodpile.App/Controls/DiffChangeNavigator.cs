@@ -12,6 +12,8 @@ internal sealed class DiffChangeNavigator
 
     public (int Start, int Count)? Current => _current >= 0 ? _groups[_current] : null;
 
+    public int? CurrentStartRow => _current >= 0 ? _groups[_current].Start : null;
+
     public void Reset(int rowCount, Func<int, bool> isChange)
     {
         _groups.Clear();
@@ -34,6 +36,27 @@ internal sealed class DiffChangeNavigator
     }
 
     public void Forget() => _current = -1;
+
+    /// <summary>Keeps the current group when the row heights change, at its new scroll offset.</summary>
+    public void Reanchor(double maxOffset, DiffRowLayout layout)
+    {
+        if (_current >= 0)
+        {
+            _offsetOfCurrent = OffsetOf(_current, maxOffset, layout);
+        }
+    }
+
+    public double? OffsetForCurrent(double maxOffset, DiffRowLayout layout) =>
+        _current >= 0 ? OffsetOf(_current, maxOffset, layout) : null;
+
+    /// <summary>The programmatic scroll of the layout change is not a scroll of the user.</summary>
+    public void AcknowledgeScroll(double offset)
+    {
+        if (_current >= 0)
+        {
+            _offsetOfCurrent = offset;
+        }
+    }
 
     /// <summary>A scroll of the user moves the start point to what is on screen.</summary>
     public void Scrolled(double offset)

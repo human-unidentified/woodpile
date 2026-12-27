@@ -44,6 +44,11 @@
                               Content="Ignore whitespace changes"
                               IsChecked="{Binding IgnoreWhitespaceChanges, Mode=TwoWay}"
                               ToolTip.Tip="Hide changes of spaces, tabs and line endings (git diff -w). Staging and discarding lines is off while this is on." />
+                    <CheckBox x:Name="CompactLineHeightOption"
+                              Content="Compact line height"
+                              IsChecked="{Binding CompactLineHeight, Mode=TwoWay}"
+                              AutomationProperties.Name="Compact line height"
+                              ToolTip.Tip="Show more diff lines on screen. Hunk headers keep their height for the Stage and Discard buttons." />
                 </StackPanel>
             </Flyout>
         </Button.Flyout>

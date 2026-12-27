@@ -25,6 +25,9 @@ public sealed partial class DiffDisplayViewModel : ViewModelBase
     private bool _ignoreWhitespaceChanges;
 
     [ObservableProperty]
+    private bool _compactLineHeight;
+
+    [ObservableProperty]
     private FontSelection _font = new(
         Settings.UiSettings.DefaultDiffFontFamily,
         Settings.UiSettings.DefaultDiffFontSize,

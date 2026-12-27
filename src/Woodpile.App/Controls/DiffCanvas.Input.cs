@@ -321,6 +321,7 @@ internal sealed partial class DiffCanvas : Control
         }
 
         var max = Math.Max(0, _scrollViewer.Extent.Height - viewport);
+        _scrollAnchor = null;
         _scrollViewer.Offset = new Vector(offset.X, Math.Clamp(y, 0, max));
     }
 
@@ -569,6 +570,7 @@ internal sealed partial class DiffCanvas : Control
 
         var offset = _scrollViewer.Offset;
         var max = Math.Max(0, _scrollViewer.Extent.Height - _scrollViewer.Viewport.Height);
+        _scrollAnchor = null;
         _scrollViewer.Offset = new Vector(offset.X, Math.Clamp(offset.Y + delta, 0, max));
     }
 
