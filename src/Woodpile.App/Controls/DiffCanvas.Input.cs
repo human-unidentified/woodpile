@@ -303,8 +303,8 @@ internal sealed partial class DiffCanvas : Control
             return;
         }
 
-        var top = index * _rowHeight;
-        var bottom = top + _rowHeight;
+        var top = _layout.TopOf(index);
+        var bottom = top + _layout.HeightOf(index);
         var offset = _scrollViewer.Offset;
         var y = offset.Y;
         if (top < y)
@@ -324,16 +324,7 @@ internal sealed partial class DiffCanvas : Control
         _scrollViewer.Offset = new Vector(offset.X, Math.Clamp(y, 0, max));
     }
 
-    private int RowIndexAt(double y)
-    {
-        if (_rowHeight <= 0)
-        {
-            return -1;
-        }
-
-        var index = (int)Math.Floor(y / _rowHeight);
-        return index >= 0 && index < RowCount() ? index : -1;
-    }
+    private int RowIndexAt(double y) => _layout.RowAt(y);
 
     private ContextMenu BuildContextMenu()
     {
@@ -507,14 +498,17 @@ internal sealed partial class DiffCanvas : Control
             return;
         }
 
-        context.DrawRectangle(_selectionBackground, null, new Rect(textLeft + (startColumn * charWidth), y, width, _rowHeight));
+        context.DrawRectangle(
+            _selectionBackground,
+            null,
+            new Rect(textLeft + (startColumn * charWidth), y, width, _layout.HeightOf(row)));
     }
 
     private int RowCount() => _mode == DiffViewMode.SideBySide ? _rows.Count : _lines.Count;
 
     private int DragTargetIndex(double y)
     {
-        var count = RowCount();
+        var count = _layout.RowCount;
         if (count == 0)
         {
             return -1;
@@ -526,21 +520,44 @@ internal sealed partial class DiffCanvas : Control
             var offset = _scrollViewer.Offset.Y;
             if (y < offset)
             {
-                ScrollBy(-_rowHeight);
-                return Math.Clamp((int)Math.Floor(_scrollViewer.Offset.Y / _rowHeight), 0, count - 1);
+                ScrollBy(-_layout.HeightOf(RowAtClamped(offset)));
+                return RowAtClamped(_scrollViewer.Offset.Y);
             }
 
             if (y >= offset + viewport)
             {
-                ScrollBy(_rowHeight);
-                return Math.Clamp(
-                    (int)Math.Ceiling((_scrollViewer.Offset.Y + viewport) / _rowHeight) - 1,
-                    0,
-                    count - 1);
+                ScrollBy(_layout.HeightOf(BottomRow(offset + viewport)));
+                return BottomRow(_scrollViewer.Offset.Y + viewport);
             }
         }
 
-        return Math.Clamp((int)Math.Floor(y / _rowHeight), 0, count - 1);
+        return RowAtClamped(y);
+    }
+
+    private int RowAtClamped(double y)
+    {
+        if (y < 0)
+        {
+            return 0;
+        }
+
+        return y >= _layout.TotalHeight ? _layout.RowCount - 1 : _layout.RowAt(y);
+    }
+
+    private int BottomRow(double y)
+    {
+        if (y <= 0)
+        {
+            return 0;
+        }
+
+        if (y >= _layout.TotalHeight)
+        {
+            return _layout.RowCount - 1;
+        }
+
+        var row = _layout.RowAt(y);
+        return y > _layout.TopOf(row) ? row : Math.Max(0, row - 1);
     }
 
     private void ScrollBy(double delta)
