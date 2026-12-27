@@ -32,7 +32,7 @@ internal static class ShortcutCatalog
         new(Tabs, "Ctrl+Shift+Tab", "Previous tab", Surface.Menu, "_Previous tab"),
 
         new(Repository, "Ctrl+Shift+B", "Switch branch or create a branch", Surface.MenuAndButton, "S_witch branch…"),
-        new(Repository, "Ctrl+Shift+E", "Browse files of the repository in a new window", Surface.Menu, "_Browse files"),
+        new(Repository, "Ctrl+Shift+E", "Browse files of the repository in a new window", Surface.MenuAndButton, "_Browse files"),
         new(Repository, "Ctrl+Shift+F", "Fetch", Surface.MenuAndButton, "_Fetch…"),
         new(Repository, "Ctrl+Shift+L", "Pull", Surface.MenuAndButton, "_Pull…"),
         new(Repository, "Ctrl+Shift+P", "Push", Surface.MenuAndButton, "P_ush…"),
