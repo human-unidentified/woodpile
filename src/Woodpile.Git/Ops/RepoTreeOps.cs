@@ -151,7 +151,8 @@ public sealed class RepoTreeOps
         string targetPath,
         CancellationToken cancellationToken = default)
     {
-        var temporaryPath = $"{targetPath}.{Guid.NewGuid():N}.tmp";
+        var directory = Path.GetDirectoryName(targetPath) ?? ".";
+        var temporaryPath = Path.Combine(directory, $".wp-{Guid.NewGuid():N}.tmp");
         try
         {
             await using (var output = new FileStream(
@@ -178,6 +179,14 @@ public sealed class RepoTreeOps
             throw;
         }
     }
+
+    /// <summary>Streams the exact bytes of a blob into an open stream owned by the caller.</summary>
+    public Task WriteBlobToStreamAsync(
+        string repoPath,
+        string oid,
+        Stream destination,
+        CancellationToken cancellationToken = default) =>
+        _runner.RunToStreamAsync(repoPath, ["cat-file", "blob", oid], destination, ReadOptions, cancellationToken);
 
     private static bool IsLfsPointer(string text)
     {

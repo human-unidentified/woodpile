@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Dialogs;
 
 namespace Woodpile.App.Views;
 
@@ -11,6 +12,9 @@ internal sealed class RepoBrowserWindows
     private readonly BrowserWindowRegistry<RepoBrowserWindow> _registry = new();
     private readonly Dictionary<RepoBrowserWindow, BrowserNavigationQueue> _navigation = [];
     private readonly BrowserRequestVersions _versions = new();
+
+    /// <summary>Creates the dialogs of one Browse files window so its dialogs are owned by that window.</summary>
+    internal Func<Func<Window>, IDialogs> DialogsFactory { get; set; } = window => new AvaloniaDialogs(window);
 
     public RepoBrowserWindows(MainWindowViewModel settingsOwner, Func<RepoTabViewModel, Task> optimizeAsync)
     {
@@ -127,11 +131,15 @@ internal sealed class RepoBrowserWindows
         RepoBrowserWindow? window = null;
         window = _registry.Add(repoPath, reference.Value, (cache, index) =>
         {
+            var dialogs = DialogsFactory(() => window!);
             viewModel = new RepoBrowserViewModel(
                 tab.Session, cache, tab, tab.Title, reference, ViewErrors.Failed,
                 task => App.FireAndForget(task, "Browse files refresh"),
                 target => _registry.TryRekey(window!, target.Value, out _),
-                dependencies: _settingsOwner.CreateBrowserDependencies(() => _optimizeAsync(tab)),
+                dependencies: _settingsOwner.CreateBrowserDependencies(
+                    () => _optimizeAsync(tab),
+                    dialogs,
+                    text => viewModel?.SetFileActionStatus(text)),
                 openRequest: next => Open(tab, next),
                 activateExistingVersioned: (target, version) =>
                 {

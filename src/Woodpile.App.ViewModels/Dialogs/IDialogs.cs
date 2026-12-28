@@ -27,5 +27,9 @@ public interface IDialogs
 
     Task<bool> ConfirmAsync(ConfirmRequest request);
 
+    /// <summary>Opens the system save picker.</summary>
+    /// <returns>The full path chosen by the user, or null when the user cancels.</returns>
+    Task<string?> PickSaveFileAsync(SaveFileDialogRequest request);
+
     Task ShowErrorAsync(string title, string message);
 }

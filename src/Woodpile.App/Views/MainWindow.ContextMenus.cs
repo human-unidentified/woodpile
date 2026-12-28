@@ -111,18 +111,50 @@ public sealed partial class MainWindow
 
         flyout.Items.Add(new MenuItem { Header = "File history", IsEnabled = false });
         var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
+        var commitSha = tab.IsComparingCommits ? string.Empty : tab.SelectedCommit?.Sha ?? string.Empty;
+        var snapshots = files
+            .Select(file => new RepositoryFileSnapshot(
+                tab.RepoPath, commitSha, file.BlobOid ?? string.Empty, file.Path, null, file.Kind, Mode: file.Mode))
+            .ToArray();
+        var headSha = tab.CurrentHeadSha();
         var openBlocked = DisabledActionRules.OpenFilesBlockedReason(files.Count);
+        if (openBlocked is null)
+        {
+            foreach (var snapshot in snapshots)
+            {
+                var check = RepositoryPathSafety.CheckWorkingFile(tab.RepoPath, snapshot.Path);
+                openBlocked = DisabledActionRules.OpenInEditorBlockedReason(snapshot, headSha, check);
+                if (openBlocked is not null)
+                {
+                    break;
+                }
+            }
+        }
+
         AddAction(
             openEditorLabel,
-            () => RunShellActionAsync(openEditorLabel, () =>
+            async () =>
             {
-                foreach (var file in files)
+                foreach (var snapshot in snapshots)
                 {
-                    _platformShell.OpenInEditor(viewModel.EditorCommand, ToRepoFullPath(tab, file.Path));
+                    await viewModel.FileActions.OpenInEditorAsync(
+                        tab.Session, viewModel.EditorCommand, snapshot, tab.LifetimeToken);
                 }
-            }),
+            },
             openBlocked is null);
-        SetDisabledHint(flyout, openBlocked);
+        if (flyout.Items[^1] is MenuItem editorItem)
+        {
+            var editorName = PlatformText.EditorName(viewModel.EditorCommand);
+            var editorTarget = editorName.Length > 0 ? editorName : "the editor";
+            ToolTip.SetTip(
+                editorItem,
+                openBlocked ?? $"Open the working files in {editorTarget}, not the version at the selected commit. They may include uncommitted changes.");
+            if (openBlocked is not null)
+            {
+                ToolTip.SetShowOnDisabled(editorItem, true);
+            }
+        }
+
         AddAction(
             "Copy paths",
             () => CopyTextAsync(string.Join(Environment.NewLine, files.Select(file => file.Path))));
@@ -191,21 +223,41 @@ public sealed partial class MainWindow
             return;
         }
 
-        var (path, isDeleted) = row?.DataContext switch
+        string? path;
+        var isDeleted = false;
+        RepositoryFileSnapshot snapshot;
+        switch (row?.DataContext)
         {
-            ChangeFileRow { File: var change } => (change.Path, change.IsDeleted),
-            CommitFileRow { File: var file } => (file.Path, file.IsDeleted),
-            _ => (null, false),
-        };
+            case ChangeFileRow { File: var change }:
+                path = change.Path;
+                isDeleted = change.IsDeleted;
+                snapshot = RepositoryFileSnapshot.WorkingCopy(tab.RepoPath, change.Path);
+                break;
+            case CommitFileRow { File: var file }:
+                path = file.Path;
+                isDeleted = file.IsDeleted;
+                snapshot = new RepositoryFileSnapshot(
+                    tab.RepoPath,
+                    tab.IsComparingCommits ? string.Empty : tab.SelectedCommit?.Sha ?? string.Empty,
+                    file.BlobOid ?? string.Empty,
+                    file.Path,
+                    null,
+                    file.Kind,
+                    Mode: file.Mode);
+                break;
+            default:
+                return;
+        }
+
         if (path is null || isDeleted || path.EndsWith('/') || path.EndsWith('\\'))
         {
             return;
         }
 
-        var fullPath = ToRepoFullPath(tab, path);
-        await RunShellActionAsync(
-            PlatformText.OpenInEditor(viewModel.EditorCommand),
-            () => _platformShell.OpenInEditor(viewModel.EditorCommand, fullPath));
+        await RunUiAsync(
+            () => viewModel.FileActions.OpenInEditorAsync(
+                tab.Session, viewModel.EditorCommand, snapshot, tab.LifetimeToken),
+            PlatformText.OpenInEditor(viewModel.EditorCommand));
     }
 
     private static string ToRepoFullPath(RepoTabViewModel tab, string path) =>
@@ -246,7 +298,87 @@ public sealed partial class MainWindow
             flyout.Items.Add(menuItem);
         }
 
-        var fullPath = ToRepoFullPath(tab, path);
+        MenuItem AddFileAction(string header, Func<Task> action, string tip, string? blockedReason)
+        {
+            var menuItem = new MenuItem { Header = header, IsEnabled = blockedReason is null };
+            ToolTip.SetTip(menuItem, blockedReason ?? tip);
+            if (blockedReason is not null)
+            {
+                ToolTip.SetShowOnDisabled(menuItem, true);
+            }
+
+            menuItem.Click += async (_, _) => await RunUiAsync(action, header);
+            flyout.Items.Add(menuItem);
+            return menuItem;
+        }
+
+        var isCommitFile = commitFile is not null;
+        var snapshot = isCommitFile
+            ? new RepositoryFileSnapshot(
+                tab.RepoPath,
+                comparison ? string.Empty : tab.SelectedCommit?.Sha ?? string.Empty,
+                commitFile!.BlobOid ?? string.Empty,
+                commitFile.Path,
+                null,
+                commitFile.Kind,
+                Mode: commitFile.Mode)
+            : RepositoryFileSnapshot.WorkingCopy(tab.RepoPath, path);
+        var workingCheck = RepositoryPathSafety.CheckWorkingFile(tab.RepoPath, path);
+        var actions = viewModel.FileActions;
+        var token = tab.LifetimeToken;
+        var openBlocked = isCommitFile
+            ? DisabledActionRules.OpenSnapshotBlockedReason(snapshot)
+            : DisabledActionRules.WorkingFileBlockedReason(workingCheck);
+        AddFileAction(
+            "Open",
+            () => isCommitFile
+                ? actions.OpenHistoricalAsync(tab.Session, snapshot, token)
+                : actions.OpenWorkingAsync(tab.RepoPath, path, token),
+            isCommitFile
+                ? "Save a temporary copy of the file at this commit and open it with the default app. A Git LFS file opens as its pointer file, not its content. Potentially executable files and unknown file types ask for confirmation."
+                : "Open the working file with the default app. It may include uncommitted changes. Potentially executable files and unknown file types ask for confirmation.",
+            openBlocked);
+        if (isCommitFile)
+        {
+            AddFileAction(
+                "Save as...",
+                () => actions.SaveAsAsync(tab.Session, snapshot, token),
+                "Save the exact bytes of the file at this commit to a path you choose. A Git LFS file saves the pointer file, not its content.",
+                DisabledActionRules.SaveAsBlockedReason(snapshot));
+        }
+
+        var editorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
+        var editorName = PlatformText.EditorName(viewModel.EditorCommand);
+        var editorTarget = editorName.Length > 0 ? editorName : "the editor";
+        AddFileAction(
+            editorLabel,
+            () => actions.OpenInEditorAsync(tab.Session, viewModel.EditorCommand, snapshot, token),
+            isCommitFile
+                ? $"Open the working file in {editorTarget}, not the file at this commit. It may include uncommitted changes."
+                : $"Open the working file in {editorTarget}. It may include uncommitted changes.",
+            DisabledActionRules.OpenInEditorBlockedReason(snapshot, tab.CurrentHeadSha(), workingCheck));
+        AddFileAction(
+            PlatformText.ShowInFolder,
+            () => actions.ShowInFolderAsync(tab.RepoPath, path, token),
+            isCommitFile
+                ? $"Show the working file in {PlatformText.FileManager}, not the file at this commit."
+                : $"Show the working file in {PlatformText.FileManager}.",
+            DisabledActionRules.WorkingFileBlockedReason(workingCheck));
+        AddFileAction(
+            "Copy path",
+            () => CopyTextAsync(snapshot.Path),
+            "Copy the repository-relative path of this file.",
+            null);
+        if (isCommitFile)
+        {
+            AddFileAction(
+                "Copy SHA",
+                () => CopyTextAsync(snapshot.CommitSha),
+                "Copy the full SHA of the selected commit.",
+                DisabledActionRules.CopyCommitShaBlockedReason(snapshot.CommitSha.Length > 0, comparison));
+        }
+
+        flyout.Items.Add(new Separator());
         AddAction("File history", () => tab.FileHistory.OpenAsync(path));
         if (commitFile is not null)
         {
@@ -267,19 +399,6 @@ public sealed partial class MainWindow
 
         AddBlameMenuItem(flyout, tab, change, commitFile, comparison);
         AddExternalDiffMenuItem(flyout, tab, change, commitFile);
-        var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
-        AddAction(openEditorLabel, () => RunShellActionAsync(openEditorLabel, () => _platformShell.OpenInEditor(viewModel.EditorCommand, fullPath)));
-        if (!comparison)
-        {
-            AddAction(PlatformText.ShowInFolder, () => RunShellActionAsync(PlatformText.ShowInFolder, () =>
-            {
-                var folder = Directory.Exists(fullPath)
-                    ? fullPath
-                    : Path.GetDirectoryName(fullPath) ?? tab.RepoPath;
-                _platformShell.OpenFolder(folder);
-            }));
-        }
-        AddAction("Copy path", () => CopyTextAsync(path));
         if (change is not null)
         {
             var discardBlocked = DisabledActionRules.DiscardBlockedReason(

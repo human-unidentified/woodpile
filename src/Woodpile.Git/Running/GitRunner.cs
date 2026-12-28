@@ -75,6 +75,8 @@ public sealed class GitRunner
         GitOptions? options = null,
         CancellationToken cancellationToken = default)
     {
+        await StartGate.ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         options ??= GitOptions.Default;
         var fullArguments = BuildArguments(arguments);
         var request = CreateRequest(repoPath, fullArguments, options);

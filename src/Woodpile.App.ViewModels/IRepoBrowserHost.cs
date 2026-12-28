@@ -10,4 +10,7 @@ public interface IRepoBrowserHost
     event Action? Closed;
 
     IReadOnlyList<RefInfo>? GetBrowserRefs() => null;
+
+    /// <summary>The HEAD commit SHA from the loaded refs. Null when it is not known.</summary>
+    string? HeadCommitSha => null;
 }

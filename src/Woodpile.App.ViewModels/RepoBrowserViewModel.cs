@@ -671,6 +671,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
                      nameof(CommitSha), nameof(ShortSha), nameof(IsAvailable), nameof(Banner), nameof(HasBanner),
                      nameof(SelectedRow), nameof(HasSelection), nameof(IsRootSelected), nameof(SelectedTitle),
                      nameof(SelectedDetails), nameof(Breadcrumbs), nameof(CurrentSelection), nameof(CanBlame),
+                     nameof(CanShowFileActions), nameof(FileActionsToolTip),
                      nameof(DetailMode), nameof(IsContentsMode), nameof(IsHistoryMode), nameof(IsBlameMode),
                      nameof(TreeHint), nameof(HasTreeHint) })
         {

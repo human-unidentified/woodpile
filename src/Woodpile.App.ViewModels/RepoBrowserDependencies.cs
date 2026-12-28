@@ -1,3 +1,4 @@
+using Woodpile.App.ViewModels.Flows;
 using Woodpile.App.ViewModels.Syntax;
 
 namespace Woodpile.App.ViewModels;
@@ -9,4 +10,7 @@ public sealed record RepoBrowserDependencies(
     DiffDisplayViewModel Diff,
     Func<Task>? OptimizeAsync = null,
     bool HistoryFirstParent = false,
-    Action<bool>? SaveHistoryFirstParent = null);
+    Action<bool>? SaveHistoryFirstParent = null,
+    FileActionsFlow? FileActions = null,
+    string EditorCommand = "",
+    Action<string>? ReportStatus = null);

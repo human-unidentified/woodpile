@@ -121,6 +121,22 @@ public sealed class RepoTreeOpsBlobTests
     }
 
     [Fact]
+    public async Task SaveBlobAsync_LongUnicodeTargetName_UsesAShortTemporaryName()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "a\n");
+        repo.Commit("First");
+        var ops = new RepoTreeOps(repo.Runner);
+        var entry = await FindAsync(ops, repo, "a.txt");
+        var target = Path.Combine(repo.RepoPath, new string('文', 80) + ".txt");
+
+        await ops.SaveBlobAsync(repo.RepoPath, entry.Oid, target);
+
+        Assert.Equal("a\n", await File.ReadAllTextAsync(target));
+        Assert.Empty(Directory.GetFiles(repo.RepoPath, "*.tmp"));
+    }
+
+    [Fact]
     public async Task SaveBlobAsync_UnknownObject_KeepsExistingTargetAndLeavesNoTempFile()
     {
         using var repo = new TempRepo();

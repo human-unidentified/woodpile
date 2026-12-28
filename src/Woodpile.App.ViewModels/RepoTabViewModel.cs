@@ -74,6 +74,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private bool _bulkInfoRefresh;
     private readonly object _worktreeMetadataGate = new();
     private readonly Dictionary<string, Task<WorktreeMetadata>> _worktreeMetadataReads = new(PathComparer);
+    private readonly CancellationTokenSource _lifetime = new();
     private bool _healthChecked;
     private bool _disposed;
     private int _statusGeneration;
@@ -271,6 +272,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         RefsChanged = null;
         RefreshFailed = null;
         _disposed = true;
+        _lifetime.Cancel();
         Queued.Drop();
         DialogCommands.Release();
         _refsGeneration++;
@@ -373,6 +375,9 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     public bool IsBusy => Progress.IsRunning || _pendingCommands.IsBusy;
 
     public bool IsClosed => _disposed;
+
+    /// <summary>Cancelled when the tab closes. File actions of this tab stop and start nothing after that.</summary>
+    public CancellationToken LifetimeToken => _lifetime.Token;
 
     public async Task WhenIdleAsync()
     {

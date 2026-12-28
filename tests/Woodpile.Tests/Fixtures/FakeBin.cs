@@ -11,13 +11,21 @@ public sealed class FakeBin : IPlatformShell
     /// <summary>Runs before a delete. It can throw.</summary>
     public Action<string>? BeforeDelete { get; set; }
 
-    public void OpenFolder(string path) { }
+    public List<string> OpenedFolders { get; } = [];
 
-    public void OpenFile(string path) { }
+    public List<string> OpenedFiles { get; } = [];
 
-    public void OpenUrl(string url) { }
+    public List<string> OpenedUrls { get; } = [];
 
-    public void OpenInEditor(string? command, string path) { }
+    public List<(string? Command, string Path)> EditedFiles { get; } = [];
+
+    public void OpenFolder(string path) => OpenedFolders.Add(path);
+
+    public void OpenFile(string path) => OpenedFiles.Add(path);
+
+    public void OpenUrl(string url) => OpenedUrls.Add(url);
+
+    public void OpenInEditor(string? command, string path) => EditedFiles.Add((command, path));
 
     public void OpenTerminal(string path, string? command = null) { }
 

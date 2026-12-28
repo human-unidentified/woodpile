@@ -46,6 +46,9 @@ internal sealed class FakeDialogs : IDialogs
     public Task<bool> ConfirmAsync(ConfirmRequest request) =>
         Task.FromResult((bool)Show(request, answer => answer is bool)!);
 
+    public Task<string?> PickSaveFileAsync(SaveFileDialogRequest request) =>
+        Task.FromResult((string?)Show(request, answer => answer is null or string));
+
     public Task ShowErrorAsync(string title, string message)
     {
         Show(new ShownError(title, message), answer => answer == Close);

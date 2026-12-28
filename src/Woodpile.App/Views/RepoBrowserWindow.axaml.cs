@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -245,7 +246,20 @@ public sealed partial class RepoBrowserWindow : Window
     {
         await UiErrorBoundary.RunUiAsync(this, async () =>
         {
-            if (_viewModel is not { SelectedRow: { } row } viewModel || e.KeyModifiers != KeyModifiers.None)
+            if (_viewModel is not { SelectedRow: { } row } viewModel)
+            {
+                return;
+            }
+
+            if ((e.Key == Key.Apps && e.KeyModifiers == KeyModifiers.None)
+                || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift))
+            {
+                e.Handled = true;
+                ShowFileActionsMenu(TreeList, viewModel, viewModel.CaptureFileSnapshot(), showAtPointer: false);
+                return;
+            }
+
+            if (e.KeyModifiers != KeyModifiers.None)
             {
                 return;
             }
@@ -340,6 +354,135 @@ public sealed partial class RepoBrowserWindow : Window
 
         RequestFocus(PendingFocusTarget.Contents);
         await viewModel.OpenContentsEntryAsync(row);
+    }
+
+    private void OnFileActionsClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control anchor && _viewModel is { } viewModel)
+        {
+            ShowFileActionsMenu(anchor, viewModel, viewModel.CaptureFileSnapshot(), showAtPointer: false);
+        }
+    }
+
+    private void OnTreeContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (_viewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        if (e.Source is Visual source
+            && source.FindAncestorOfType<ListBoxItem>()?.DataContext is RepoTreeRow row
+            && !ReferenceEquals(viewModel.SelectedRow, row))
+        {
+            // The row under the pointer gets the selection, so the menu acts on what the user sees.
+            viewModel.SelectedRow = row;
+        }
+
+        e.Handled = true;
+        ShowFileActionsMenu(TreeList, viewModel, viewModel.CaptureFileSnapshot(), showAtPointer: true);
+    }
+
+    private void ShowFileActionsMenu(
+        Control anchor,
+        RepoBrowserViewModel viewModel,
+        RepositoryFileSnapshot? snapshot,
+        bool showAtPointer)
+    {
+        var flyout = new MenuFlyout();
+        var actions = viewModel.FileActions;
+        var session = viewModel.Session;
+        var token = viewModel.LifetimeToken;
+        var editorCommand = viewModel.EditorCommand;
+        var workingCheck = snapshot is not null
+            ? RepositoryPathSafety.CheckWorkingFile(snapshot.RepoPath, snapshot.Path)
+            : WorkingFileCheck.Fail("Select a file first.");
+
+        void AddItem(string header, Func<Task> action, string tip, string? blockedReason)
+        {
+            var item = new MenuItem { Header = header, IsEnabled = blockedReason is null };
+            ToolTip.SetTip(item, blockedReason ?? tip);
+            if (blockedReason is not null)
+            {
+                ToolTip.SetShowOnDisabled(item, true);
+            }
+
+            item.Click += async (_, _) => await UiErrorBoundary.RunUiAsync(this, action, header);
+            flyout.Items.Add(item);
+        }
+
+        var openBlocked = snapshot is null
+            ? "Select a file first."
+            : DisabledActionRules.OpenSnapshotBlockedReason(snapshot, viewModel.IsAvailable);
+        AddItem(
+            "Open",
+            () => snapshot is null || actions is null
+                ? Task.CompletedTask
+                : actions.OpenHistoricalAsync(session, snapshot, token),
+            "Save a temporary copy of the file at this commit and open it with the default app. A Git LFS file opens as its pointer file, not its content. Potentially executable files and unknown file types ask for confirmation.",
+            openBlocked);
+        var saveBlocked = snapshot is null
+            ? "Select a file first."
+            : DisabledActionRules.SaveAsBlockedReason(snapshot, viewModel.IsAvailable);
+        AddItem(
+            "Save as...",
+            () => snapshot is null || actions is null
+                ? Task.CompletedTask
+                : actions.SaveAsAsync(session, snapshot, token),
+            "Save the exact bytes of the file at this commit to a path you choose. A Git LFS file saves the pointer file, not its content.",
+            saveBlocked);
+
+        var editorName = PlatformText.EditorName(editorCommand);
+        var editorTarget = editorName.Length > 0 ? editorName : "the editor";
+        var editorBlocked = snapshot is null
+            ? "Select a file first."
+            : DisabledActionRules.OpenInEditorBlockedReason(snapshot, viewModel.HeadSha, workingCheck, viewModel.IsAvailable);
+        AddItem(
+            PlatformText.OpenInEditor(editorCommand),
+            () => snapshot is null || actions is null
+                ? Task.CompletedTask
+                : actions.OpenInEditorAsync(session, editorCommand, snapshot, token),
+            $"Open the working file in {editorTarget}, not the file at this commit. It may include uncommitted changes.",
+            editorBlocked);
+        var showBlocked = snapshot is null
+            ? "Select a file first."
+            : DisabledActionRules.WorkingFileBlockedReason(workingCheck, viewModel.IsAvailable);
+        AddItem(
+            PlatformText.ShowInFolder,
+            () => snapshot is null || actions is null
+                ? Task.CompletedTask
+                : actions.ShowInFolderAsync(snapshot.RepoPath, snapshot.Path, token),
+            $"Show the working file in {PlatformText.FileManager}, not the file at this commit.",
+            showBlocked);
+        flyout.Items.Add(new Separator());
+        var isFile = snapshot is not null && snapshot.Path.Length > 0 && snapshot.Kind != TreeEntryKind.Tree;
+        AddItem(
+            "Copy path",
+            () => snapshot is null ? Task.CompletedTask : CopyTextAsync(snapshot.Path),
+            "Copy the repository-relative path of this file.",
+            isFile ? null : "Select a file first.");
+        AddItem(
+            "Copy SHA",
+            () => snapshot is null ? Task.CompletedTask : CopyTextAsync(snapshot.CommitSha),
+            "Copy the full SHA of the commit shown in this window.",
+            isFile && snapshot!.CommitSha.Length > 0 ? null : isFile ? "No commit is selected." : "Select a file first.");
+        flyout.ShowAt(anchor, showAtPointer: showAtPointer);
+    }
+
+    private async Task CopyTextAsync(string text)
+    {
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        try
+        {
+            await clipboard.SetTextAsync(text);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+        }
     }
 
     private void OnUserPointerPressed(object? sender, PointerPressedEventArgs e) => CancelPendingFocus();
