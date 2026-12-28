@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- Blame commit hashes now use seven characters like the rest of the app.
+
 ### Fixed
 - Worktree labels and `Woodpile status` updates no longer overwrite each other when they run at the same time.
 

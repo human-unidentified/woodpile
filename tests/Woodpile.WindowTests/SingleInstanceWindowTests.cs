@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Woodpile.App.Views;
+using Woodpile.Platform.Text;
 using Woodpile.WindowTests.Fixtures;
 
 namespace Woodpile.WindowTests;
@@ -26,7 +27,7 @@ public sealed class SingleInstanceWindowTests(HeadlessApp app)
             Assert.Equal("ok", answer);
 
             await driver.WaitForAsync(() => driver.ViewModel.Tabs.Count == 2);
-            await driver.WaitForAsync(() => SamePath(driver.ViewModel.ActiveTab?.RepoPath, second.RepoPath));
+            await driver.WaitForAsync(() => PathText.Same(driver.ViewModel.ActiveTab?.RepoPath, second.RepoPath));
         });
     }
 
@@ -74,7 +75,7 @@ public sealed class SingleInstanceWindowTests(HeadlessApp app)
             dialog.Close();
             await shown;
             await driver.WaitForAsync(() => driver.ViewModel.Tabs.Count == 2);
-            await driver.WaitForAsync(() => SamePath(driver.ViewModel.ActiveTab?.RepoPath, second.RepoPath));
+            await driver.WaitForAsync(() => PathText.Same(driver.ViewModel.ActiveTab?.RepoPath, second.RepoPath));
         });
     }
 
@@ -103,9 +104,9 @@ public sealed class SingleInstanceWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => driver.ViewModel.Tabs.Count == 3);
 
             Assert.Equal(3, driver.ViewModel.Tabs.Count);
-            Assert.True(SamePath(driver.ViewModel.Tabs[1].RepoPath, second.RepoPath));
-            Assert.True(SamePath(driver.ViewModel.Tabs[2].RepoPath, third.RepoPath));
-            await driver.WaitForAsync(() => SamePath(driver.ViewModel.ActiveTab?.RepoPath, third.RepoPath));
+            Assert.True(PathText.Same(driver.ViewModel.Tabs[1].RepoPath, second.RepoPath));
+            Assert.True(PathText.Same(driver.ViewModel.Tabs[2].RepoPath, third.RepoPath));
+            await driver.WaitForAsync(() => PathText.Same(driver.ViewModel.ActiveTab?.RepoPath, third.RepoPath));
             await driver.WaitForAsync(() => driver.ViewModel.Tabs.All(tab => tab.HistoryItems?.Count == 1));
         });
     }
@@ -128,7 +129,7 @@ public sealed class SingleInstanceWindowTests(HeadlessApp app)
 
             scope.Dispose();
             await driver.WaitForAsync(() => driver.ViewModel.Tabs.Count == 2);
-            await driver.WaitForAsync(() => SamePath(driver.ViewModel.ActiveTab?.RepoPath, second.RepoPath));
+            await driver.WaitForAsync(() => PathText.Same(driver.ViewModel.ActiveTab?.RepoPath, second.RepoPath));
         });
     }
 
@@ -146,8 +147,4 @@ public sealed class SingleInstanceWindowTests(HeadlessApp app)
             Assert.Null(answer);
         });
     }
-
-    private static bool SamePath(string? actual, string expected) =>
-        actual is not null
-        && string.Equals(Path.GetFullPath(actual), Path.GetFullPath(expected), StringComparison.OrdinalIgnoreCase);
 }

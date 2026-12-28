@@ -1,3 +1,5 @@
+using Woodpile.Platform.Text;
+
 namespace Woodpile.App.ViewModels;
 
 /// <summary>Checks repository-relative paths and chosen save paths before Woodpile touches the disk.</summary>
@@ -283,7 +285,7 @@ public static class RepositoryPathSafety
             }
 
             var parent = Path.GetDirectoryName(current);
-            if (string.IsNullOrEmpty(parent) || string.Equals(parent, current, PathComparison))
+            if (string.IsNullOrEmpty(parent) || PathText.Same(parent, current))
             {
                 break;
             }

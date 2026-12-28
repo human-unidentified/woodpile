@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels;
 
@@ -55,7 +56,7 @@ public partial class RepoTabViewModel
         var operations = new WorktreeOps(Session.Runner);
         foreach (var worktree in worktrees)
         {
-            if (PathsEqual(worktree.Path, RepoPath) || !Directory.Exists(worktree.Path))
+            if (PathText.Same(worktree.Path, RepoPath) || !Directory.Exists(worktree.Path))
             {
                 continue;
             }
@@ -139,7 +140,7 @@ public partial class RepoTabViewModel
         foreach (var worktree in linkedWorktrees)
         {
             var path = NormalizePath(worktree.Path);
-            var isCurrent = PathsEqual(path, RepoPath);
+            var isCurrent = PathText.Same(path, RepoPath);
             var pathExists = Directory.Exists(path);
             var monitor = pathExists ? GetOrCreateWorktreeMonitor(path) : null;
             var cachedCount = monitor?.LastChangesCount;
@@ -441,7 +442,7 @@ public partial class RepoTabViewModel
     private void QueueWorktreeStatusRefresh(string path)
     {
         // The status of the tab covers its own folder.
-        if (PathsEqual(path, RepoPath) || !_worktreeMonitors.TryGetValue(path, out var monitor))
+        if (PathText.Same(path, RepoPath) || !_worktreeMonitors.TryGetValue(path, out var monitor))
         {
             return;
         }
@@ -539,7 +540,7 @@ public partial class RepoTabViewModel
         {
             if (!worktree.IsMain
                 && !string.IsNullOrEmpty(worktree.Branch)
-                && !PathsEqual(worktree.Path, RepoPath))
+                && !PathText.Same(worktree.Path, RepoPath))
             {
                 _branchWorktrees[worktree.Branch] = worktree.Path;
             }

@@ -1,3 +1,5 @@
+using Woodpile.Platform.Text;
+
 namespace Woodpile.Git.Model;
 
 public sealed record Commit(
@@ -8,5 +10,5 @@ public sealed record Commit(
     DateTimeOffset AuthorDate,
     string Subject)
 {
-    public string ShortSha => Sha.Length > 8 ? Sha[..8] : Sha;
+    public string ShortSha => ShaText.ShortSha(Sha);
 }

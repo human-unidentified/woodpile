@@ -1,3 +1,5 @@
+using Woodpile.Platform.Text;
+
 namespace Woodpile.Git.Model;
 
 public sealed record RewriteBackup(
@@ -8,5 +10,5 @@ public sealed record RewriteBackup(
     string Subject,
     BackupKind Kind = BackupKind.Head)
 {
-    public string ShortSha => Sha.Length > 7 ? Sha[..7] : Sha;
+    public string ShortSha => ShaText.ShortSha(Sha);
 }

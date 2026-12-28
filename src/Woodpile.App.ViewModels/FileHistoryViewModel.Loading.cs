@@ -6,6 +6,7 @@ using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Logging;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels;
 
@@ -492,7 +493,7 @@ public sealed partial class FileHistoryViewModel
     private FileHistoryEntry ToEntry(FileHistoryCommit item)
     {
         var commit = item.Commit;
-        var shortSha = commit.Sha.Length > 7 ? commit.Sha[..7] : commit.Sha;
+        var shortSha = ShaText.ShortSha(commit.Sha);
         return new FileHistoryEntry(
             commit.Sha,
             shortSha,

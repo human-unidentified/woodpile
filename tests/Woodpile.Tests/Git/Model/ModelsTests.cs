@@ -5,7 +5,7 @@ namespace Woodpile.Tests.Git.Model;
 public sealed class ModelsTests
 {
     [Fact]
-    public void Commit_ShortSha_ReturnsFirstEightCharacters()
+    public void Commit_ShortSha_ReturnsFirstSevenCharacters()
     {
         var commit = new Commit(
             "0123456789abcdef0123456789abcdef01234567",
@@ -15,7 +15,24 @@ public sealed class ModelsTests
             DateTimeOffset.UnixEpoch,
             "Subject");
 
-        Assert.Equal("01234567", commit.ShortSha);
+        Assert.Equal("0123456", commit.ShortSha);
+    }
+
+    [Fact]
+    public void BlameCommit_ShortSha_ReturnsFirstSevenCharacters()
+    {
+        var commit = new BlameCommit(
+            "0123456789abcdef0123456789abcdef01234567",
+            "Author",
+            "author@example.com",
+            DateTimeOffset.UnixEpoch,
+            "Summary",
+            false,
+            null,
+            null,
+            "a.txt");
+
+        Assert.Equal("0123456", commit.ShortSha);
     }
 
     [Fact]

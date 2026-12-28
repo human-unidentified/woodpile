@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels;
 
@@ -182,7 +183,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
 
     public string Reference => _published.Value;
 
-    public string RefText => _published.IsSnapshot ? Reference[..7] :
+    public string RefText => _published.IsSnapshot ? ShaText.ShortSha(Reference) :
         Reference.StartsWith("refs/heads/", StringComparison.Ordinal) ? Reference["refs/heads/".Length..] : Reference;
 
     public string RefTooltip => CommitSha.Length > 0 ? $"{Reference} ({CommitSha})" : Reference;
@@ -191,7 +192,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
 
     public string CommitSha => _commitSha;
 
-    public string ShortSha => _commitSha.Length > 7 ? _commitSha[..7] : _commitSha;
+    public string ShortSha => ShaText.ShortSha(_commitSha);
 
     public bool IsAvailable => _isAvailable;
 

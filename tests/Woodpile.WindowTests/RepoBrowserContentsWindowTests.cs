@@ -1436,13 +1436,13 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => model.DetailMode == 2 && model.Blame is not null);
             var blame = model.Blame!;
             await driver.WaitForAsync(() => blame.State == BlameState.Ready);
-            Assert.Equal($"at {first[..8]}", blame.RevisionText);
+            Assert.Equal($"at {first[..7]}", blame.RevisionText);
             Assert.Equal(["old"], blame.Lines);
 
             await SelectRefTextAsync(driver, browser, model, second);
             await driver.WaitForAsync(() => model.Reference == second && model.CommitSha == second);
             await driver.WaitForAsync(() => model.Blame == blame && blame.State == BlameState.Ready &&
-                                          blame.RevisionText == $"at {second[..8]}");
+                                          blame.RevisionText == $"at {second[..7]}");
             Assert.Equal(["new"], blame.Lines);
             Assert.All(blame.Model!.Commits, commit => Assert.Equal(second, commit.Sha));
         });

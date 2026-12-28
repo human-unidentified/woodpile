@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Woodpile.Platform.Storage;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels;
 
@@ -655,7 +656,7 @@ public sealed class OpenedCopyStore
             }
 
             var parent = Path.GetDirectoryName(probe);
-            if (string.IsNullOrEmpty(parent) || string.Equals(parent, probe, PathComparison))
+            if (string.IsNullOrEmpty(parent) || PathText.Same(parent, probe))
             {
                 throw new IOException("The cache folder is not available.");
             }
@@ -1138,9 +1139,6 @@ public sealed class OpenedCopyStore
     private static bool IsFileError(Exception exception) =>
         exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
             or System.Security.SecurityException;
-
-    private static StringComparison PathComparison =>
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     private sealed record Metadata(
         string Folder,

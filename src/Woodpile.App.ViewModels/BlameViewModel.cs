@@ -6,6 +6,7 @@ using Woodpile.Git.Blame;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels;
 
@@ -383,7 +384,7 @@ public sealed partial class BlameViewModel : ViewModelBase, IDisposable
         var token = cancellation.Token;
 
         Path = target.Path;
-        RevisionText = target.Sha is null ? "working copy" : $"at {(target.Sha.Length > 8 ? target.Sha[..8] : target.Sha)}";
+        RevisionText = target.Sha is null ? "working copy" : $"at {ShaText.ShortSha(target.Sha)}";
         Model = null;
         Lines = null;
         CurrentLine = 0;

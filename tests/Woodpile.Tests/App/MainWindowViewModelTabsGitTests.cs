@@ -243,6 +243,23 @@ public sealed class MainWindowViewModelTabsGitTests : IDisposable
     }
 
     [Fact]
+    public async Task OpenRepository_WithATrailingSeparator_ActivatesTheExistingTab()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.LoadPreferences();
+        await viewModel.OpenRepositoryAsync(_repos[0].RepoPath);
+        await _ui.WaitForObservedAsync();
+        var tab = Assert.Single(viewModel.Tabs);
+
+        await viewModel.OpenRepositoryAsync(_repos[0].RepoPath + Path.DirectorySeparatorChar);
+        await _ui.WaitForObservedAsync();
+
+        Assert.Same(tab, Assert.Single(viewModel.Tabs));
+        Assert.Same(tab, viewModel.ActiveTab);
+        await CloseAllTabsAsync(viewModel);
+    }
+
+    [Fact]
     public async Task StartupFolder_SubfolderOfAnOpenRepository_ActivatesItsTab()
     {
         var store = SaveSessionWithTwoRepositories();

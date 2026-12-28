@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using Woodpile.Git.Model;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels;
 
@@ -47,7 +48,7 @@ public sealed class RepoTreeRow : IExpandableRow
 
     public bool IsSubmodule => Kind == TreeEntryKind.Submodule;
 
-    public string ShortOid => Oid.Length > 7 ? Oid[..7] : Oid;
+    public string ShortOid => ShaText.ShortSha(Oid);
 
     public bool ShowFolderIcon => IsFolder;
 

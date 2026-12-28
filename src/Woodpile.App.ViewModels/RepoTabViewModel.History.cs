@@ -4,6 +4,7 @@ using Woodpile.Git.Graph;
 using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 using Woodpile.Git.Search;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels;
 
@@ -771,7 +772,7 @@ public partial class RepoTabViewModel
 
         foreach (var worktree in worktrees)
         {
-            if (string.IsNullOrEmpty(worktree.HeadSha) || PathsEqual(worktree.Path, currentRepoPath))
+            if (string.IsNullOrEmpty(worktree.HeadSha) || PathText.Same(worktree.Path, currentRepoPath))
             {
                 continue;
             }

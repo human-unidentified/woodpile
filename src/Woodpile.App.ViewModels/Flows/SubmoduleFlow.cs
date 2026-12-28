@@ -1,6 +1,7 @@
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels.Flows;
 
@@ -28,5 +29,5 @@ public sealed class SubmoduleFlow(OperationRunner operations)
             : $"{lost.Count} submodules are on commits that no branch or tag has. The update checks out other commits, and these can be lost. To keep them, cancel, open the submodules in the list and create a branch in each one. Then update again to see if any are left.",
         "Update submodules",
         Dangerous: true,
-        [.. lost.Select(submodule => $"{submodule.Path} ({submodule.Sha[..7]})")]);
+        [.. lost.Select(submodule => $"{submodule.Path} ({ShaText.ShortSha(submodule.Sha)})")]);
 }

@@ -1,3 +1,5 @@
+using Woodpile.Platform.Text;
+
 namespace Woodpile.Git.Model;
 
 public sealed record BlameCommit(
@@ -15,5 +17,5 @@ public sealed record BlameCommit(
 
     public bool IsUncommitted => Sha.Length > 0 && Sha.AsSpan().IndexOfAnyExcept(ZeroDigit) < 0;
 
-    public string ShortSha => Sha.Length > 8 ? Sha[..8] : Sha;
+    public string ShortSha => ShaText.ShortSha(Sha);
 }

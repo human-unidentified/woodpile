@@ -1,13 +1,12 @@
 using System.Text.RegularExpressions;
 using Woodpile.Git.Model;
 using Woodpile.Git.Running;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.Git.Parsing;
 
 public sealed partial class OperationInfoReader
 {
-    private const int ShortShaLength = 7;
-
     private readonly GitRunner _runner;
 
     public OperationInfoReader(GitRunner runner)
@@ -144,7 +143,7 @@ public sealed partial class OperationInfoReader
             return null;
         }
 
-        return text.Length > ShortShaLength ? text[..ShortShaLength] : text;
+        return ShaText.ShortSha(text);
     }
 
     [GeneratedRegex(@"^Merge branch '[^']+' of ")]

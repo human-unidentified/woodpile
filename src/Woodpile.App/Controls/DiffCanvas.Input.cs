@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Media.TextFormatting;
@@ -587,20 +586,6 @@ internal sealed partial class DiffCanvas : Control
         SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private async Task CopyToClipboardAsync(string text)
-    {
-        if (text.Length == 0 || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
-        {
-            return;
-        }
-
-        try
-        {
-            await clipboard.SetTextAsync(text);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException
-            or System.Runtime.InteropServices.COMException)
-        {
-        }
-    }
+    private async Task CopyToClipboardAsync(string text) =>
+        await ClipboardCopy.TrySetTextAsync(this, text);
 }

@@ -4,6 +4,7 @@ using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels.Flows;
 
@@ -31,8 +32,6 @@ public sealed class FileActionsFlow
     private readonly Func<string, CancellationToken, Task>? _beforePublish;
     private readonly Func<string, CancellationToken, Task>? _beforeMove;
     private readonly Action<DateTimeOffset>? _cleanup;
-    private readonly StringComparison _pathComparison =
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     public FileActionsFlow(
         IDialogs dialogs,
@@ -243,7 +242,7 @@ public sealed class FileActionsFlow
 
                 var recheck = RepositoryPathSafety.CheckWorkingFile(repoPath, gitPath);
                 if (!recheck.IsSafe || recheck.FullPath is null
-                    || !string.Equals(recheck.FullPath, check.FullPath, _pathComparison))
+                    || !PathText.Same(recheck.FullPath, check.FullPath))
                 {
                     await FailAsync(OpenTitle, recheck.Reason ?? "The file changed before it could be opened.", null);
                     return;
@@ -331,7 +330,7 @@ public sealed class FileActionsFlow
         // Check the path again after the await and just before the shell starts.
         var recheck = RepositoryPathSafety.CheckWorkingFile(snapshot.RepoPath, snapshot.Path);
         if (!recheck.IsSafe || recheck.FullPath is null
-            || !string.Equals(recheck.FullPath, firstCheck.FullPath, _pathComparison))
+            || !PathText.Same(recheck.FullPath, firstCheck.FullPath))
         {
             await FailAsync(title, recheck.Reason ?? "The working file changed before it could be opened.", null);
             return;

@@ -186,33 +186,6 @@ public sealed class ConfirmDialog : DialogBase
 
     public bool IsOptionChecked { get; private set; }
 
-    private static Border CreateWarning(TextBlock text)
-    {
-        var icon = new Border
-        {
-            Child = new TextBlock
-            {
-                Text = "!",
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
-            Classes = { "warnDot" },
-        };
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            ColumnSpacing = UiTokens.Space(12),
-            Children = { icon, text },
-        };
-        Grid.SetColumn(text, 1);
-        return new Border
-        {
-            IsVisible = false,
-            Child = grid,
-            Classes = { "banner" },
-        };
-    }
-
     private StackPanel CreateOption(ConfirmOption option, out CheckBox checkBox)
     {
         var check = Option(option.Label, null, true, option.Tooltip);

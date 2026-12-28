@@ -258,6 +258,33 @@ public abstract class DialogBase : Window
         _bodyHost.Margin = new Thickness(0, UiTokens.Space(24), 0, 0);
     }
 
+    protected static Border CreateWarning(TextBlock text)
+    {
+        var icon = new Border
+        {
+            Child = new TextBlock
+            {
+                Text = "!",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+            Classes = { "warnDot" },
+        };
+        var grid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            ColumnSpacing = UiTokens.Space(12),
+            Children = { icon, text },
+        };
+        Grid.SetColumn(text, 1);
+        return new Border
+        {
+            IsVisible = false,
+            Child = grid,
+            Classes = { "banner" },
+        };
+    }
+
     protected StackPanel Form() => new() { Classes = { "form" } };
 
     protected Grid FormRows(int fillIndex, params Control[] rows)

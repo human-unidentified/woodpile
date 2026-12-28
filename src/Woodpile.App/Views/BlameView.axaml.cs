@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Woodpile.App.Controls;
@@ -267,22 +266,8 @@ public partial class BlameView : UserControl
         await new DiffPreviewDialog("Change", $"{commit.ShortSha}  {commit.Summary}", lines).ShowDialog(owner);
     }
 
-    private async Task CopyAsync(string? text)
-    {
-        if (text is null || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
-        {
-            return;
-        }
-
-        try
-        {
-            await clipboard.SetTextAsync(text);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or System.Runtime.InteropServices.COMException)
-        {
-            ViewModel?.ShowNotice("Could not copy to the clipboard.");
-        }
-    }
+    private async Task CopyAsync(string? text) =>
+        await ClipboardCopy.TrySetTextAsync(this, text, _ => ViewModel?.ShowNotice("Could not copy to the clipboard."));
 
     private void AttachViewModel(BlameViewModel? viewModel)
     {

@@ -525,25 +525,14 @@ public sealed partial class MainWindow : Window
         _settingsApplied = true;
     }
 
-    private async Task CopyTextAsync(string text)
-    {
-        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
-        {
-            return;
-        }
-
-        try
-        {
-            await clipboard.SetTextAsync(text);
-        }
-        catch (Exception exception)
+    private async Task CopyTextAsync(string text) =>
+        await ClipboardCopy.TrySetTextAsync(this, text, exception =>
         {
             if (DataContext is MainWindowViewModel viewModel)
             {
                 viewModel.StatusMessage = ViewErrors.Failed("Could not copy to the clipboard. Try again.", exception);
             }
-        }
-    }
+        });
 
     private void OnExitClick(object? sender, RoutedEventArgs e) => Close();
 

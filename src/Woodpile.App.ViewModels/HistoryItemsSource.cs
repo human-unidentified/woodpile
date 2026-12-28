@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using Woodpile.Git.Graph;
 using Woodpile.Git.Model;
 using Woodpile.Git.Search;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels;
 
@@ -83,7 +84,7 @@ public sealed class HistoryItemsSource : IList, INotifyCollectionChanged
             _index.GetAuthor(index),
             RelativeDateFormatter.Format(_index.GetDate(index), DateTimeOffset.Now),
             sha,
-            _index.GetShortSha(index, 7),
+            _index.GetShortSha(index, ShaText.ShortLength),
             graph,
             isHead,
             labels,
