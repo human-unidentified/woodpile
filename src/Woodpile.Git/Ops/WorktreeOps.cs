@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -12,6 +13,8 @@ namespace Woodpile.Git.Ops;
 public sealed class WorktreeOps
 {
     private const int DefaultMaxInitialActivityFiles = 2000;
+    private static readonly TimeSpan MetadataLockTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan MetadataLockRetryDelay = TimeSpan.FromMilliseconds(10);
 
     private readonly GitRunner _runner;
     private readonly WorktreeParser _worktreeParser;
@@ -461,6 +464,11 @@ public sealed class WorktreeOps
         CancellationToken cancellationToken = default)
     {
         var path = await GetMetadataPathAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+        return await ReadMetadataFileAsync(path, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<WorktreeMetadata> ReadMetadataFileAsync(string path, CancellationToken cancellationToken)
+    {
         string json;
         try
         {
@@ -503,12 +511,18 @@ public sealed class WorktreeOps
     {
         ArgumentNullException.ThrowIfNull(metadata);
         var path = await GetMetadataPathAsync(worktreePath, cancellationToken).ConfigureAwait(false);
-        var directory = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
+        await WithMetadataLockAsync(
+            path,
+            async () =>
+            {
+                await WriteMetadataFileAsync(path, metadata, cancellationToken).ConfigureAwait(false);
+                return true;
+            },
+            cancellationToken).ConfigureAwait(false);
+    }
 
+    private static async Task WriteMetadataFileAsync(string path, WorktreeMetadata metadata, CancellationToken cancellationToken)
+    {
         var json = JsonSerializer.Serialize(metadata, WorktreeMetadataJsonContext.Default.WorktreeMetadata);
         var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
         try
@@ -528,31 +542,38 @@ public sealed class WorktreeOps
         WorktreeMetadata edited,
         CancellationToken cancellationToken = default)
     {
-        // The file can change while the dialog is open, so only the fields that the user changed replace it.
-        var current = await ReadMetadataAsync(worktreePath, cancellationToken).ConfigureAwait(false);
-        if (IsEdited(original.Agent, edited.Agent))
-        {
-            current.Agent = edited.Agent;
-        }
+        var path = await GetMetadataPathAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+        return await WithMetadataLockAsync(
+            path,
+            async () =>
+            {
+                // The file can change while the dialog is open, so only the fields that the user changed replace it.
+                var current = await ReadMetadataFileAsync(path, cancellationToken).ConfigureAwait(false);
+                if (IsEdited(original.Agent, edited.Agent))
+                {
+                    current.Agent = edited.Agent;
+                }
 
-        if (IsEdited(original.Task, edited.Task))
-        {
-            current.Task = edited.Task;
-        }
+                if (IsEdited(original.Task, edited.Task))
+                {
+                    current.Task = edited.Task;
+                }
 
-        if (IsEdited(original.Note, edited.Note))
-        {
-            current.Note = edited.Note;
-        }
+                if (IsEdited(original.Note, edited.Note))
+                {
+                    current.Note = edited.Note;
+                }
 
-        if (IsEdited(original.Status, edited.Status))
-        {
-            current.Status = edited.Status;
-            current.StatusAt = edited.StatusAt;
-        }
+                if (IsEdited(original.Status, edited.Status))
+                {
+                    current.Status = edited.Status;
+                    current.StatusAt = edited.StatusAt;
+                }
 
-        await WriteMetadataAsync(worktreePath, current, cancellationToken).ConfigureAwait(false);
-        return current;
+                await WriteMetadataFileAsync(path, current, cancellationToken).ConfigureAwait(false);
+                return current;
+            },
+            cancellationToken).ConfigureAwait(false);
     }
 
     // The dialog trims its single-line fields, so a trimmed old value is not an edit.
@@ -563,11 +584,89 @@ public sealed class WorktreeOps
         string status,
         CancellationToken cancellationToken = default)
     {
-        var metadata = await ReadMetadataAsync(worktreePath, cancellationToken).ConfigureAwait(false);
-        metadata.Status = status;
-        metadata.StatusAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
-        await WriteMetadataAsync(worktreePath, metadata, cancellationToken).ConfigureAwait(false);
-        return metadata;
+        var path = await GetMetadataPathAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+        return await WithMetadataLockAsync(
+            path,
+            async () =>
+            {
+                var metadata = await ReadMetadataFileAsync(path, cancellationToken).ConfigureAwait(false);
+                metadata.Status = status;
+                metadata.StatusAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+                await WriteMetadataFileAsync(path, metadata, cancellationToken).ConfigureAwait(false);
+                return metadata;
+            },
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<T> WithMetadataLockAsync<T>(
+        string metadataPath,
+        Func<Task<T>> action,
+        CancellationToken cancellationToken)
+    {
+        var directory = Path.GetDirectoryName(metadataPath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var lockPath = metadataPath + ".lock";
+        var stream = await AcquireMetadataLockAsync(lockPath, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await action().ConfigureAwait(false);
+        }
+        finally
+        {
+            ReleaseMetadataLock(lockPath, stream);
+        }
+    }
+
+    private static async Task<FileStream> AcquireMetadataLockAsync(string lockPath, CancellationToken cancellationToken)
+    {
+        var started = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException exception)
+            {
+                if (Stopwatch.GetElapsedTime(started) >= MetadataLockTimeout)
+                {
+                    throw new IOException($"Timed out waiting for the worktree labels lock: {lockPath}", exception);
+                }
+            }
+
+            await Task.Delay(MetadataLockRetryDelay, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static void ReleaseMetadataLock(string lockPath, FileStream stream)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            stream.Dispose();
+            TryDeleteLockFile(lockPath);
+        }
+        else
+        {
+            // Unlink before closing: on Unix a holder that created a new lock file must not lose it to this delete.
+            TryDeleteLockFile(lockPath);
+            stream.Dispose();
+        }
+    }
+
+    private static void TryDeleteLockFile(string lockPath)
+    {
+        try
+        {
+            File.Delete(lockPath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     public async Task<DateTimeOffset?> GetInitialActivityAsync(
