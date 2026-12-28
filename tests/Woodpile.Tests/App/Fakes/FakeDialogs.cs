@@ -45,6 +45,15 @@ internal sealed class FakeDialogs : IDialogs
     public async Task<CheckoutRemoteDialogResult?> ShowCheckoutRemoteAsync(CheckoutRemoteDialogRequest request) =>
         (CheckoutRemoteDialogResult?)await ShowAsync(request, answer => answer is null or CheckoutRemoteDialogResult);
 
+    public async Task<NewTagDialogResult?> ShowNewTagAsync(NewTagDialogRequest request) =>
+        (NewTagDialogResult?)await ShowAsync(request, answer => answer is null or NewTagDialogResult);
+
+    public async Task<DeleteTagDialogResult?> ShowDeleteTagAsync(DeleteTagDialogRequest request) =>
+        (DeleteTagDialogResult?)await ShowAsync(request, answer => answer is null or DeleteTagDialogResult);
+
+    public async Task<StashDialogResult?> ShowStashAsync(StashDialogRequest request) =>
+        (StashDialogResult?)await ShowAsync(request, answer => answer is null or StashDialogResult);
+
     public async Task<WorktreeCreateDialogResult?> ShowWorktreeCreateAsync(WorktreeCreateDialogRequest request) =>
         (WorktreeCreateDialogResult?)await ShowAsync(request, answer => answer is null or WorktreeCreateDialogResult);
 

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Woodpile.App.Themes;
+using Woodpile.App.ViewModels.Dialogs;
 
 namespace Woodpile.App.Views;
 

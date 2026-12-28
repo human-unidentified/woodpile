@@ -609,6 +609,12 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
 
         public Task<CheckoutRemoteDialogResult?> ShowCheckoutRemoteAsync(CheckoutRemoteDialogRequest request) => throw new NotSupportedException();
 
+        public Task<NewTagDialogResult?> ShowNewTagAsync(NewTagDialogRequest request) => throw new NotSupportedException();
+
+        public Task<DeleteTagDialogResult?> ShowDeleteTagAsync(DeleteTagDialogRequest request) => throw new NotSupportedException();
+
+        public Task<StashDialogResult?> ShowStashAsync(StashDialogRequest request) => throw new NotSupportedException();
+
         public Task<WorktreeCreateDialogResult?> ShowWorktreeCreateAsync(WorktreeCreateDialogRequest request) => throw new NotSupportedException();
 
         public Task<DeleteWorktreeDialogResult?> ShowDeleteWorktreeAsync(DeleteWorktreeDialogRequest request) => throw new NotSupportedException();
