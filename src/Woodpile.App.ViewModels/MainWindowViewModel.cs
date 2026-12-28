@@ -432,6 +432,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Fetch = new FetchFlow(this, Operations, dialogs);
         Push = new PushFlow(this, Operations, dialogs);
         Pull = new PullFlow(this, Operations, dialogs);
+        Conflicts = new ConflictFlow(this, Operations, dialogs, LogCritical);
         Merge = new MergeFlow(this, Operations, dialogs);
         Worktree = new WorktreeFlow(this, Operations, dialogs, platformShell, LogCritical);
         Submodule = new SubmoduleFlow(Operations);
@@ -444,6 +445,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public PushFlow Push { get; }
 
     public PullFlow Pull { get; }
+
+    public ConflictFlow Conflicts { get; }
 
     public MergeFlow Merge { get; }
 

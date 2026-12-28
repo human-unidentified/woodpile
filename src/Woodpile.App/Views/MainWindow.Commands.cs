@@ -3,7 +3,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
-using Woodpile.Git.Ops;
 
 namespace Woodpile.App.Views;
 
@@ -42,7 +41,7 @@ public sealed partial class MainWindow
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
-                await viewModel.Operations.ConfirmAndAbortAsync(tab);
+                await viewModel.Conflicts.AbortAsync(tab);
             }
         }, "Abort operation");
     }
@@ -53,23 +52,7 @@ public sealed partial class MainWindow
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
-                var shown = tab.ShownOperation;
-                var operation = tab.SkipOperationNoun;
-                var loss = operation == "commit"
-                    ? "Resolved conflicts and all uncommitted changes in tracked files are lost."
-                    : "All edits in the conflicted files and all staged changes are lost.";
-                var confirm = await new ConfirmDialog(
-                    $"Skip {operation}",
-                    $"Skip this {operation}?",
-                    $"The {operation} is dropped. {loss}",
-                    $"Skip {operation}",
-                    dangerous: true).ShowDialog<bool>(this);
-                if (!confirm)
-                {
-                    return;
-                }
-
-                await RunProgressCommandAsync(tab, "Skip", (output, token) => tab.SkipOperationAsync(shown, output, token));
+                await viewModel.Conflicts.SkipAsync(tab);
             }
         }, "Skip operation");
     }
@@ -80,93 +63,19 @@ public sealed partial class MainWindow
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
-                var shown = tab.ShownOperation;
-                await RunProgressCommandAsync(tab, "Continue", (output, token) => tab.ContinueOperationAsync(shown, output, token));
+                await viewModel.Conflicts.ContinueAsync(tab);
             }
         }, "Continue operation");
-    }
-
-    private async Task ResolveConflictAsync(ConflictFileItem item, string action)
-    {
-        if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
-        {
-            var shown = tab.ShownOperation;
-            var allowConflictMarkers = false;
-            if (action == "resolved")
-            {
-                bool hasConflictMarkers;
-                try
-                {
-                    hasConflictMarkers = await tab.HasConflictMarkersAsync(item.Path);
-                }
-                catch (Exception exception)
-                {
-                    await ShowTabDialogAsync(tab, new ErrorDialog("Resolve conflict", exception.Message));
-                    return;
-                }
-
-                if (hasConflictMarkers)
-                {
-                    var confirm = await ConfirmConflictMarkersAsync(
-                        tab,
-                        $"\"{item.Path}\" still contains conflict markers. Mark it resolved anyway?",
-                        "Resolve anyway");
-                    if (!confirm)
-                    {
-                        return;
-                    }
-
-                    allowConflictMarkers = true;
-                }
-            }
-
-            if (action is "ours" or "theirs" && !await ConfirmTakeSideAsync(tab, item, action))
-            {
-                return;
-            }
-
-            await RunProgressCommandAsync(
-                tab,
-                "Resolve conflict",
-                (_, token) => action == "resolved"
-                    ? tab.MarkConflictResolvedAsync(item.Path, shown, allowConflictMarkers, token)
-                    : tab.TakeConflictSideAsync(item.Path, action == "ours", shown, token));
-        }
-    }
-
-    private async Task<bool> ConfirmTakeSideAsync(RepoTabViewModel tab, ConflictFileItem item, string action)
-    {
-        ConflictSides sides;
-        try
-        {
-            sides = await tab.ReadConflictSidesAsync(item.Path);
-        }
-        catch (Exception exception)
-        {
-            await ShowTabDialogAsync(tab, new ErrorDialog("Resolve conflict", ViewErrors.Failed("Could not read the conflict.", exception)));
-            return false;
-        }
-
-        var side = action == "ours" ? "our" : "their";
-        var sideExists = action == "ours" ? sides.HasOurs : sides.HasTheirs;
-        var (question, confirmText) = sideExists
-            ? ($"Replace the file with {side} version?", action == "ours" ? "Use ours" : "Use theirs")
-            : ($"Delete the file? {(action == "ours" ? "Our" : "Their")} side deleted it.", "Delete file");
-        return await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
-            "Resolve conflict",
-            question,
-            $"Your edits in \"{item.Path}\" are lost.",
-            confirmText,
-            dangerous: true));
     }
 
     private async void OnConflictOursClick(object? sender, RoutedEventArgs e)
     {
         await RunUiAsync(async () =>
         {
-            if (sender is Control { DataContext: ConflictFileItem item })
+            if (sender is Control { DataContext: ConflictFileItem item }
+                && DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
             {
-                await ResolveConflictAsync(item, "ours");
+                await viewModel.Conflicts.UseOursAsync(tab, item);
             }
         }, "Resolve conflict");
     }
@@ -175,9 +84,10 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (sender is Control { DataContext: ConflictFileItem item })
+            if (sender is Control { DataContext: ConflictFileItem item }
+                && DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
             {
-                await ResolveConflictAsync(item, "theirs");
+                await viewModel.Conflicts.UseTheirsAsync(tab, item);
             }
         }, "Resolve conflict");
     }
@@ -187,14 +97,9 @@ public sealed partial class MainWindow
         await RunUiAsync(async () =>
         {
             if (sender is Control { DataContext: ConflictFileItem item }
-                && DataContext is MainWindowViewModel { ActiveTab: { } tab })
+                && DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
             {
-                await RunProgressCommandAsync(tab, "Undo resolve", (output, token) => tab.UnresolveConflictAsync(item.Path, token));
-                if (DataContext is MainWindowViewModel viewModel
-                    && !tab.ConflictFiles.Any(file => file.IsOpen && file.Path == item.Path))
-                {
-                    viewModel.StatusMessage = $"Nothing to undo for {item.Path}.";
-                }
+                await viewModel.Conflicts.UndoResolvedAsync(tab, item);
             }
         }, "Undo resolve");
     }
@@ -203,9 +108,10 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            if (sender is Control { DataContext: ConflictFileItem item })
+            if (sender is Control { DataContext: ConflictFileItem item }
+                && DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
             {
-                await ResolveConflictAsync(item, "resolved");
+                await viewModel.Conflicts.MarkResolvedAsync(tab, item);
             }
         }, "Resolve conflict");
     }
