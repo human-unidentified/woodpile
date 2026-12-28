@@ -23,6 +23,22 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
     public Task<MergeDialogResult?> ShowMergeAsync(MergeDialogRequest request) =>
         new MergeDialog(request).ShowDialog<MergeDialogResult?>(Owner);
 
+    public Task<BranchDialogResult?> ShowBranchAsync(BranchDialogRequest request) =>
+        new BranchDialog(
+            request.SelectedShortSha,
+            request.SelectedSubject,
+            request.StartBranch,
+            request.StartLabelText,
+            request.ExistingBranchNames,
+            request.ValidateName).ShowDialog<BranchDialogResult?>(Owner);
+
+    public Task<CheckoutRemoteDialogResult?> ShowCheckoutRemoteAsync(CheckoutRemoteDialogRequest request) =>
+        new CheckoutRemoteDialog(
+            request.RemoteBranchName,
+            request.InitialLocalBranch,
+            request.ExistingLocalBranches,
+            request.ValidateName).ShowDialog<CheckoutRemoteDialogResult?>(Owner);
+
     public Task<WorktreeCreateDialogResult?> ShowWorktreeCreateAsync(WorktreeCreateDialogRequest request) =>
         new WorktreeCreateDialog(
             request.MainPath,

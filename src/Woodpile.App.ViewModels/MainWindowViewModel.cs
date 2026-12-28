@@ -434,6 +434,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Pull = new PullFlow(this, Operations, dialogs);
         Conflicts = new ConflictFlow(this, Operations, dialogs, LogCritical);
         Merge = new MergeFlow(this, Operations, dialogs);
+        Branches = new BranchFlow(this, Operations, dialogs);
         Worktree = new WorktreeFlow(this, Operations, dialogs, platformShell, LogCritical);
         Submodule = new SubmoduleFlow(Operations);
     }
@@ -449,6 +450,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public ConflictFlow Conflicts { get; }
 
     public MergeFlow Merge { get; }
+
+    public BranchFlow Branches { get; }
 
     public WorktreeFlow Worktree { get; }
 

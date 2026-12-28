@@ -111,7 +111,7 @@ public sealed partial class MainWindow
                     else
                     {
                         e.Handled = true;
-                        await DeleteBranchWithConfirmationAsync(tab, branch);
+                        await viewModel.Branches.DeleteAsync(tab, branch);
                     }
 
                     return;
@@ -199,7 +199,7 @@ public sealed partial class MainWindow
                 {
                     if (IsWithin(current, RemoteBranchesList))
                     {
-                        await CheckoutRemoteBranchWithDialogAsync(tab, enterRefLeaf.Name);
+                        await viewModel.Branches.CheckoutRemoteAsync(tab, enterRefLeaf.Name);
                     }
                     else if (IsWithin(current, TagsList) && !string.IsNullOrEmpty(enterRefLeaf.Sha))
                     {

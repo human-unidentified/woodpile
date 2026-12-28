@@ -638,7 +638,7 @@ public sealed partial class MainWindow
             isEnabled: !branch.IsCurrent);
         AddAction(
             "New branch from here...",
-            () => OpenCreateBranchDialogAsync(viewModel, tab, branch.Name));
+            () => viewModel.Branches.CreateAsync(tab, branch.Name));
         AddAction(
             "New worktree...",
             () => viewModel.Worktree.CreateAsync(tab, preselectedBranch: branch.Name));
@@ -666,7 +666,7 @@ public sealed partial class MainWindow
             gesture: new KeyGesture(Key.F2));
         AddAction(
             "Delete...",
-            () => DeleteBranchWithConfirmationAsync(tab, branch),
+            () => viewModel.Branches.DeleteAsync(tab, branch),
             isEnabled: !branch.IsCurrent,
             foreground: LookupBrush("WpDangerBrush"),
             gesture: new KeyGesture(Key.Delete));
@@ -744,7 +744,7 @@ public sealed partial class MainWindow
         AddAction("Copy SHA", () => CopyTextAsync(commit.Sha));
         AddAction("Browse files at this commit", () => BrowserFlow.OpenAtCommitAsync(tab, commit.Sha));
         AddAction("Create branch...",
-            () => OpenCreateBranchDialogAsync(viewModel, tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"));
+            () => viewModel.Branches.CreateAsync(tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"));
         AddAction("Create tag...", () => OpenCreateTagDialogAsync(viewModel, tab, commit.Sha, commit.ShortSha, commit.Subject));
         AddAction("Create worktree...", () => viewModel.Worktree.CreateAsync(tab, commit.Sha));
         AddAction("Checkout detached", async () =>

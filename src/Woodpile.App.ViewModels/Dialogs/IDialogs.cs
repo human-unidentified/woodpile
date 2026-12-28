@@ -17,6 +17,12 @@ public interface IDialogs
     Task<MergeDialogResult?> ShowMergeAsync(MergeDialogRequest request);
 
     /// <returns>Null when the user cancels.</returns>
+    Task<BranchDialogResult?> ShowBranchAsync(BranchDialogRequest request);
+
+    /// <returns>Null when the user cancels.</returns>
+    Task<CheckoutRemoteDialogResult?> ShowCheckoutRemoteAsync(CheckoutRemoteDialogRequest request);
+
+    /// <returns>Null when the user cancels.</returns>
     Task<WorktreeCreateDialogResult?> ShowWorktreeCreateAsync(WorktreeCreateDialogRequest request);
 
     /// <returns>Null when the user cancels.</returns>
