@@ -20,6 +20,7 @@ public sealed class WindowDriver(MainWindow window)
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(10);
+    private const int RecentGitCommandCount = 10;
 
     public static RawInputModifiers PlatformModifier =>
         OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
@@ -36,6 +37,25 @@ public sealed class WindowDriver(MainWindow window)
         return Directory.Exists(logs)
             ? Directory.EnumerateFiles(logs).SelectMany(ReadLogLines).Where(line => line.Contains("| ERROR | ui |", StringComparison.Ordinal)).ToList()
             : [];
+    }
+
+    public static IReadOnlyList<string> ReadRecentGitCommands()
+    {
+        var logs = Path.Combine(HeadlessApp.ProfileFolder, "logs");
+        return Directory.Exists(logs)
+            ? Directory.EnumerateFiles(logs)
+                .OrderBy(path => path, StringComparer.Ordinal)
+                .SelectMany(ReadLogLines)
+                .Where(IsGitCommandLogLine)
+                .TakeLast(RecentGitCommandCount)
+                .ToList()
+            : [];
+    }
+
+    private static bool IsGitCommandLogLine(string line)
+    {
+        var parts = line.Split(" | ", 4);
+        return parts.Length == 4 && parts[3].StartsWith("git ", StringComparison.Ordinal);
     }
 
     public static IEnumerable<string> ReadLogLines(string path)
@@ -225,11 +245,30 @@ public sealed class WindowDriver(MainWindow window)
             if (watch.Elapsed > Timeout)
             {
                 Assert.Fail($"Not true after {Timeout.TotalSeconds:0} s: {expected}. Now: {actual?.Invoke() ?? "no details"}. "
-                    + $"Status: '{ViewModel.StatusMessage}'. UI errors: {string.Join(Environment.NewLine, ReadUiErrors())}");
+                    + $"Status: '{ViewModel.StatusMessage}'. UI errors: {string.Join(Environment.NewLine, ReadUiErrors())}."
+                    + $"{Environment.NewLine}{Diagnostics()}");
             }
 
             await Task.Delay(PollInterval);
         }
+    }
+
+    internal string Diagnostics()
+    {
+        var activeWindow = Window.OwnedWindows.FirstOrDefault(owned => owned.IsActive) ?? Window;
+        var focused = Describe(activeWindow.FocusManager?.GetFocusedElement());
+        var selectedCommit = ViewModel.ActiveTab switch
+        {
+            null => "no tab",
+            { SelectedCommit: { } commit } => $"{commit.Sha} '{commit.Subject}'",
+            _ => "none",
+        };
+        var commands = ReadRecentGitCommands();
+        var commandText = commands.Count == 0
+            ? "  none"
+            : string.Join(Environment.NewLine, commands.Select(command => $"  {command}"));
+        return $"Focused: {focused}. Selected commit: {selectedCommit}. "
+            + $"Recent git commands:{Environment.NewLine}{commandText}";
     }
 
     public Task WaitForIdleAsync() => WaitForAsync(() => !ViewModel.Tabs.Any(tab => tab.IsBusy));
