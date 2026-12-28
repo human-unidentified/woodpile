@@ -25,6 +25,6 @@ public static class LayoutLimits
     public const double DiffMinHeight = 120;
     public const double ChangesListMinWidth = 280;
     public const double ChangesDiffMinWidth = 280;
-    public const double FileHistoryListMinWidth = 244;
+    public const double FileHistoryListMinWidth = 280;
     public const double FileHistoryDiffMinWidth = 260;
 }
