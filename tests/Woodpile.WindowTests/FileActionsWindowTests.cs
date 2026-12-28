@@ -605,6 +605,10 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
 
         public Task<MergeDialogResult?> ShowMergeAsync(MergeDialogRequest request) => throw new NotSupportedException();
 
+        public Task<BranchDialogResult?> ShowBranchAsync(BranchDialogRequest request) => throw new NotSupportedException();
+
+        public Task<CheckoutRemoteDialogResult?> ShowCheckoutRemoteAsync(CheckoutRemoteDialogRequest request) => throw new NotSupportedException();
+
         public Task<WorktreeCreateDialogResult?> ShowWorktreeCreateAsync(WorktreeCreateDialogRequest request) => throw new NotSupportedException();
 
         public Task<DeleteWorktreeDialogResult?> ShowDeleteWorktreeAsync(DeleteWorktreeDialogRequest request) => throw new NotSupportedException();

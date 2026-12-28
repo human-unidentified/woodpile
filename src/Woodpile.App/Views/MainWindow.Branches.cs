@@ -30,29 +30,6 @@ public sealed partial class MainWindow
             (output, token) => tab.RenameBranchAsync(branch.Name, newName, output, token));
     }
 
-    private async Task DeleteBranchWithConfirmationAsync(RepoTabViewModel tab, BranchItem branch)
-    {
-        if (branch.IsCurrent)
-        {
-            return;
-        }
-
-        var merged = await new WorktreeOps(tab.Session.Runner).IsBranchMergedAsync(tab.RepoPath, branch.Name, "HEAD");
-        var confirm = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
-            merged ? "Delete branch" : "Force delete branch",
-            merged ? $"Delete branch \"{branch.Name}\"?" : $"Branch '{branch.Name}' is not fully merged. Delete it anyway?",
-            null,
-            merged ? "Delete branch" : "Force delete",
-            dangerous: true));
-        if (!confirm)
-        {
-            return;
-        }
-
-        await RunProgressCommandAsync(tab, merged ? "Delete" : "Force delete", (output, token) =>
-            tab.DeleteBranchAsync(branch.Name, !merged, output, token));
-    }
-
     private async Task TrackBranchFromPromptAsync(
         RepoTabViewModel tab,
         BranchItem branch,
@@ -138,7 +115,7 @@ public sealed partial class MainWindow
         {
             if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
-                await OpenCreateBranchDialogAsync(viewModel, tab);
+                await viewModel.Branches.CreateAsync(tab);
             }
         }, "Create branch");
     }
@@ -172,7 +149,7 @@ public sealed partial class MainWindow
             entries.Add(new BranchPickEntry($"Remote: {name}", async () => await tab.SelectCommitByShaAsync(sha)));
         }
 
-        entries.Add(new BranchPickEntry("New branch...", async () => await OpenCreateBranchDialogAsync(viewModel, tab)));
+        entries.Add(new BranchPickEntry("New branch...", async () => await viewModel.Branches.CreateAsync(tab)));
         entries.Add(new BranchPickEntry("New worktree...", async () => await viewModel.Worktree.CreateAsync(tab)));
         ShowPickerFlyout(button, entries, "Search branches...");
     }
@@ -286,33 +263,6 @@ public sealed partial class MainWindow
 
         Refresh(string.Empty);
         flyout.ShowAt(button);
-    }
-
-    private async Task OpenCreateBranchDialogAsync(
-        MainWindowViewModel viewModel,
-        RepoTabViewModel tab,
-        string? startBranch = null,
-        string? startLabel = null)
-    {
-        var selected = startBranch is null ? tab.SelectedCommit : null;
-        var existingBranches = await tab.GetLocalBranchNamesAsync();
-        var branchOps = new BranchOps(tab.Session.Runner);
-        var dialog = new BranchDialog(
-            selected?.ShortSha,
-            selected?.Subject,
-            startBranch,
-            startLabel,
-            existingBranches,
-            (name, token) => branchOps.IsValidNameAsync(tab.RepoPath, name, token));
-        var result = await ShowTabDialogAsync<BranchDialogResult?>(tab, dialog);
-        if (result is null || string.IsNullOrWhiteSpace(result.Name))
-        {
-            return;
-        }
-
-        var startPoint = result.UseSelectedCommit ? selected?.Sha : startBranch;
-        await RunProgressCommandAsync(tab, "Create branch", (_, token) =>
-            viewModel.CreateBranchAsync(tab, result.Name, result.Checkout, startPoint, token));
     }
 
     private void OnSwitchBranchClick(object? sender, RoutedEventArgs e) => ShowBranchPicker(BranchButton);

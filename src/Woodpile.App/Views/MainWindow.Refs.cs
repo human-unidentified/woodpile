@@ -140,7 +140,7 @@ public sealed partial class MainWindow
         AddAction("Checkout (detached HEAD)", () => CheckoutTagDetachedAsync(tab, tagName, item.Sha));
         AddAction(
             "New branch from tag...",
-            () => OpenCreateBranchDialogAsync(viewModel, tab, item.Sha, $"From tag: {tagName}"));
+            () => viewModel.Branches.CreateAsync(tab, item.Sha, $"From tag: {tagName}"));
         AddAction(
             remote is null ? "Push tag" : $"Push to {remote}",
             async () =>
@@ -247,7 +247,7 @@ public sealed partial class MainWindow
             flyout.Items.Add(menuItem);
         }
 
-        AddAction("Checkout as local branch...", () => CheckoutRemoteBranchWithDialogAsync(tab, remoteBranchName));
+        AddAction("Checkout as local branch...", () => ((MainWindowViewModel)DataContext!).Branches.CheckoutRemoteAsync(tab, remoteBranchName));
         if (DataContext is MainWindowViewModel viewModel)
         {
             AddAction(
@@ -357,43 +357,8 @@ public sealed partial class MainWindow
             }
 
             e.Handled = true;
-            await CheckoutRemoteBranchWithDialogAsync(tab, item.Name);
+            await ((MainWindowViewModel)DataContext!).Branches.CheckoutRemoteAsync(tab, item.Name);
         }, "Checkout remote branch");
-    }
-
-    private async Task CheckoutRemoteBranchWithDialogAsync(RepoTabViewModel tab, string remoteBranchName)
-    {
-        var localBranches = await tab.GetLocalBranchNamesAsync();
-        var branchOps = new BranchOps(tab.Session.Runner);
-        var result = await ShowTabDialogAsync<CheckoutRemoteDialogResult?>(tab, new CheckoutRemoteDialog(
-            remoteBranchName,
-            // The remote can be removed from the config while its branches are still here.
-            RemoteBranchName.LocalName((await tab.GetRemotesAsync()).Select(remote => remote.Name), remoteBranchName),
-            localBranches,
-            (name, token) => branchOps.IsValidNameAsync(tab.RepoPath, name, token)));
-        if (result is null || string.IsNullOrWhiteSpace(result.LocalBranchName))
-        {
-            return;
-        }
-
-        if (result.CheckoutExisting && DataContext is MainWindowViewModel viewModel)
-        {
-            await RunProgressCommandAsync(
-                tab,
-                "Checkout remote branch",
-                (_, token) => viewModel.CheckoutBranchAsync(tab, result.LocalBranchName, token));
-            return;
-        }
-
-        await RunProgressCommandAsync(
-            tab,
-            "Checkout remote branch",
-            (output, token) => tab.CheckoutRemoteAsLocalAsync(
-                result.LocalBranchName,
-                remoteBranchName,
-                output,
-                result.Track,
-                token));
     }
 
     private async Task DeleteRemoteBranchWithConfirmationAsync(RepoTabViewModel tab, string remoteBranchName)
