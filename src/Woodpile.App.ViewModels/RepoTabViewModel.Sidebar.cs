@@ -45,16 +45,29 @@ public partial class RepoTabViewModel
     public bool HasSidebarRows { get; private set; }
 
     [ObservableProperty]
-    private ObservableCollection<StashEntry> _stashes = [];
+    private ObservableCollection<StashItem> _stashes = [];
 
     // Made at the first use: the object initializer sets SidebarFolders after the constructor.
     private SidebarFolderState FolderState => _folderState ??= new SidebarFolderState(SidebarFolders);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasChanges))]
+    [NotifyPropertyChangedFor(nameof(ChangesTooltip))]
+    [NotifyPropertyChangedFor(nameof(ChangesAccessibleName))]
     private int _changesCount;
 
     public bool HasChanges => ChangesCount > 0;
+
+    public string ChangesTooltip => SidebarHints.ChangesTooltip(ChangesCount);
+
+    public string ChangesAccessibleName => SidebarHints.ChangesAccessibleName(ChangesCount);
+
+    public string HistoryTooltip => SidebarHints.HistoryTooltip(HistoryCountText);
+
+    public string HistoryAccessibleName => SidebarHints.HistoryAccessibleName(HistoryCountText);
+
+    private string? HistoryCountText =>
+        HistorySummary.Length > 0 && char.IsAsciiDigit(HistorySummary[0]) ? HistorySummary : null;
 
     [ObservableProperty]
     private string _branchesHeader = "LOCAL BRANCHES";
@@ -142,16 +155,18 @@ public partial class RepoTabViewModel
                 continue;
             }
 
-            branch.CommitMark.IsAtSelectedCommit = IsShownCommit(branch.Sha, sha);
+            var marked = IsShownCommit(branch.Sha, sha);
+            if (branch.CommitMark.IsAtSelectedCommit == marked)
+            {
+                continue;
+            }
+
+            branch.CommitMark.IsAtSelectedCommit = marked;
+            branch.NotifyCommitMarkChanged();
         }
     }
 
-    private static string FormatChangesCount(int count) => count switch
-    {
-        0 => "0 changes",
-        1 => "1 change",
-        _ => $"{count} changes",
-    };
+    private static string FormatChangesCount(int count) => SidebarHints.ChangesCount(count);
 
     private static int CountChangedFiles(IReadOnlyList<FileChange> changes)
     {
@@ -544,7 +559,8 @@ public partial class RepoTabViewModel
             }
             else
             {
-                rows.Add(new SidebarRefItem(row.Label, shas![row.FullName!], row.FullName!, row.Depth));
+                var kind = section == RefTreeSection.Tags ? SidebarRefKind.Tag : SidebarRefKind.RemoteBranch;
+                rows.Add(new SidebarRefItem(row.Label, shas![row.FullName!], row.FullName!, row.Depth, kind));
             }
         }
 

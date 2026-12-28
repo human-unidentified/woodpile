@@ -9,6 +9,7 @@
 ### Changed
 - The main toolbar stays on one row and puts actions that do not fit in a More menu.
 - Blame commit hashes now use seven characters like the rest of the app.
+- Sidebar rows and section headers now have full tooltips and accessible names. Worktree, branch, tag, stash, submodule and working copy hints show full paths, counts, state and actions.
 
 ### Fixed
 - A terminal or editor opened from a Woodpile that a commit hook started no longer inherits `GIT_EDITOR=:`, so commits in that terminal use the configured editor.

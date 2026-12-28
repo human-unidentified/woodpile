@@ -457,14 +457,14 @@ public sealed partial class MainWindow
 
     private async void OnStashEntryClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: StashEntry entry }
+        if (sender is Button { DataContext: StashItem entry }
             && DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
             await RunDialogCommandAsync(() => ShowStashDiffAsync(tab, entry), "Stash");
         }
     }
 
-    private async Task ShowStashDiffAsync(RepoTabViewModel tab, StashEntry entry)
+    private async Task ShowStashDiffAsync(RepoTabViewModel tab, StashItem entry)
     {
         try
         {
@@ -481,7 +481,7 @@ public sealed partial class MainWindow
 
     private void OnStashContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is not Button { DataContext: StashEntry entry } button
+        if (sender is not Button { DataContext: StashItem entry } button
             || DataContext is not MainWindowViewModel viewModel
             || viewModel.ActiveTab is not { } tab)
         {
@@ -494,7 +494,7 @@ public sealed partial class MainWindow
 
     private void ShowStashContextMenu(
         Button button,
-        StashEntry entry,
+        StashItem entry,
         RepoTabViewModel tab,
         bool showAtPointer)
     {

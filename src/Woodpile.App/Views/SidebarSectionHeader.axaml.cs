@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
@@ -35,4 +37,20 @@ public sealed partial class SidebarSectionHeader : Button
     }
 
     protected override Type StyleKeyOverride => typeof(Button);
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == TitleProperty || change.Property == CountProperty || change.Property == IsExpandedProperty)
+        {
+            UpdateHint();
+        }
+    }
+
+    private void UpdateHint()
+    {
+        var hint = SidebarHints.SectionHeaderHint(Title ?? string.Empty, Count, IsExpanded);
+        ToolTip.SetTip(this, hint);
+        AutomationProperties.SetName(this, hint);
+    }
 }

@@ -1,3 +1,5 @@
+using System.ComponentModel;
+
 namespace Woodpile.App.ViewModels;
 
 public sealed record BranchItem(
@@ -10,8 +12,10 @@ public sealed record BranchItem(
     int Depth = 0,
     string? Upstream = null,
     int Ahead = 0,
-    int Behind = 0) : ITreeRow
+    int Behind = 0) : ITreeRow, INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public SelectedCommitMark CommitMark { get; init; } = new();
 
     public string Key => "leaf:" + Name;
@@ -43,6 +47,45 @@ public sealed record BranchItem(
 
             return string.Join(", ", parts);
         }
+    }
+
+    public string Tooltip => SidebarHints.BranchTooltip(this);
+
+    public string AccessibleName => SidebarHints.BranchAccessibleName(this);
+
+    public void NotifyCommitMarkChanged()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Tooltip)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AccessibleName)));
+    }
+
+    public bool Equals(BranchItem? other) =>
+        other is not null
+        && string.Equals(Name, other.Name, StringComparison.Ordinal)
+        && IsCurrent == other.IsCurrent
+        && string.Equals(DisplayLabel, other.DisplayLabel, StringComparison.Ordinal)
+        && string.Equals(WorktreePath, other.WorktreePath, StringComparison.Ordinal)
+        && string.Equals(WorktreeTooltip, other.WorktreeTooltip, StringComparison.Ordinal)
+        && string.Equals(Sha, other.Sha, StringComparison.Ordinal)
+        && Depth == other.Depth
+        && string.Equals(Upstream, other.Upstream, StringComparison.Ordinal)
+        && Ahead == other.Ahead
+        && Behind == other.Behind;
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Name, StringComparer.Ordinal);
+        hash.Add(IsCurrent);
+        hash.Add(DisplayLabel, StringComparer.Ordinal);
+        hash.Add(WorktreePath, StringComparer.Ordinal);
+        hash.Add(WorktreeTooltip, StringComparer.Ordinal);
+        hash.Add(Sha, StringComparer.Ordinal);
+        hash.Add(Depth);
+        hash.Add(Upstream, StringComparer.Ordinal);
+        hash.Add(Ahead);
+        hash.Add(Behind);
+        return hash.ToHashCode();
     }
 
     public override string ToString() => Name;

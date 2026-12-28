@@ -16,10 +16,14 @@ public sealed partial class WorktreeItem : ObservableObject
     public bool IsMain { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Tooltip))]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
     private string _name;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Subtitle))]
+    [NotifyPropertyChangedFor(nameof(Tooltip))]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
     private string _branchText = string.Empty;
 
     [ObservableProperty]
@@ -29,12 +33,18 @@ public sealed partial class WorktreeItem : ObservableObject
     private int _changesCount;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Tooltip))]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
     private string _changesText = "0 changes";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Tooltip))]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
     private bool _isLocked;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Tooltip))]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
     private bool _isPrunable;
 
     [ObservableProperty]
@@ -47,6 +57,8 @@ public sealed partial class WorktreeItem : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTask))]
     [NotifyPropertyChangedFor(nameof(Subtitle))]
+    [NotifyPropertyChangedFor(nameof(Tooltip))]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
     private string _task = string.Empty;
 
     [ObservableProperty]
@@ -58,6 +70,8 @@ public sealed partial class WorktreeItem : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasActivityText))]
+    [NotifyPropertyChangedFor(nameof(Tooltip))]
+    [NotifyPropertyChangedFor(nameof(AccessibleName))]
     private string _activityText = string.Empty;
 
     public bool HasAgent => !string.IsNullOrEmpty(Agent);
@@ -69,4 +83,8 @@ public sealed partial class WorktreeItem : ObservableObject
     public bool HasStatus => !string.IsNullOrEmpty(Status);
 
     public bool HasActivityText => !string.IsNullOrEmpty(ActivityText);
+
+    public string Tooltip => SidebarHints.WorktreeTooltip(this);
+
+    public string AccessibleName => SidebarHints.WorktreeAccessibleName(this);
 }

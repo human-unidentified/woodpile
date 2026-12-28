@@ -29,6 +29,10 @@ public sealed class SidebarFolderRow : IExpandableRow
 
     public string FullName => Key[(Key.IndexOf('/') + 1)..];
 
+    public string Tooltip => FullName;
+
+    public string AccessibleName => ContainsCurrent ? $"{FullName}, contains current branch" : FullName;
+
     public bool IsExpanded
     {
         get => _isExpanded;
@@ -49,7 +53,13 @@ public sealed class SidebarFolderRow : IExpandableRow
     public bool ContainsCurrent
     {
         get => _containsCurrent;
-        set => Set(ref _containsCurrent, value, nameof(ContainsCurrent));
+        set
+        {
+            if (Set(ref _containsCurrent, value, nameof(ContainsCurrent)))
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AccessibleName)));
+            }
+        }
     }
 
     // Screen readers take the row name from ToString.
