@@ -57,6 +57,26 @@ public sealed class RewriteEligibilityTests
     }
 
     [Fact]
+    public async Task Fixup_WhenParentIsPublished_IsBlocked()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one\n");
+        repo.Commit("First");
+        var first = Head(repo);
+        repo.WriteFile("file.txt", "two\n");
+        repo.Commit("Second");
+        var second = Head(repo);
+        repo.Run("update-ref", "refs/remotes/origin/main", first);
+        var operations = new RewriteOps(repo.Runner);
+
+        var blocked = await operations.ReadHistoryEditBlockAsync(repo.RepoPath, second, "fixup");
+        var reword = await operations.ReadHistoryEditBlockAsync(repo.RepoPath, second, "reword");
+
+        Assert.Equal("The previous commit is already pushed to a remote. Fixup is unavailable.", blocked);
+        Assert.Null(reword);
+    }
+
+    [Fact]
     public async Task CheckEligibility_CommitOnOtherBranchOrWithMergeBetween_IsNotRewritable()
     {
         using var repo = new TempRepo();
