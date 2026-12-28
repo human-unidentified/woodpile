@@ -74,12 +74,12 @@ public sealed class SyntaxDiffGitTests : IDisposable
 
         await tab.SelectCommitByShaAsync(sha);
         await _ui.WaitForObservedAsync();
-        await AssertCommentAsync(tab.DiffLines, file: 0, "first");
+        await AssertCommentAsync(tab.CommitDetails.DiffLines, file: 0, "first");
 
-        tab.SelectCommitRows(tab.CommitFileRows!.Cast<ITreeRow>().ToArray());
+        tab.CommitDetails.SelectCommitRows(tab.CommitDetails.CommitFileRows!.Cast<ITreeRow>().ToArray());
         await _ui.WaitForObservedAsync();
-        await AssertCommentAsync(tab.DiffLines, file: 0, "first");
-        await AssertCommentAsync(tab.DiffLines, file: 1, "second");
+        await AssertCommentAsync(tab.CommitDetails.DiffLines, file: 0, "first");
+        await AssertCommentAsync(tab.CommitDetails.DiffLines, file: 1, "second");
     });
 
     [Fact]

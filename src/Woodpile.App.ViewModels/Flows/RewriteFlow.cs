@@ -226,10 +226,10 @@ public sealed class RewriteFlow(
             return;
         }
 
-        var files = !tab.IsCommitFilesStale
-                && tab.CommitFiles.Count > 0
-                && string.Equals(tab.SelectedCommit?.Sha, commit.Sha, StringComparison.OrdinalIgnoreCase)
-            ? tab.CommitFiles.Select(file => file.Path).ToList()
+        var files = !tab.CommitDetails.IsCommitFilesStale
+                && tab.CommitDetails.CommitFiles.Count > 0
+                && string.Equals(tab.CommitDetails.SelectedCommit?.Sha, commit.Sha, StringComparison.OrdinalIgnoreCase)
+            ? tab.CommitDetails.CommitFiles.Select(file => file.Path).ToList()
             : (await tab.Session.ReadCommitFileChangesAsync(commit.Sha)).Select(change => change.Path).ToList();
         main.BeginDialog(tab);
         var confirm = await dialogs.ConfirmAsync(new ConfirmRequest(

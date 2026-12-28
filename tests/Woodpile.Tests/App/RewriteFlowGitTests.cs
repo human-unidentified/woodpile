@@ -532,7 +532,7 @@ public sealed class RewriteFlowGitTests : IDisposable
         var sha = _repo.Run("rev-parse", revision).StandardOutput.Trim();
         await _tab.LoadHistoryAsync();
         await _tab.SelectCommitByShaAsync(sha);
-        return Assert.IsType<HistoryRow>(_tab.SelectedCommit);
+        return Assert.IsType<HistoryRow>(_tab.CommitDetails.SelectedCommit);
     }
 
     private string Head() => _repo.Run("rev-parse", "HEAD").StandardOutput.Trim();

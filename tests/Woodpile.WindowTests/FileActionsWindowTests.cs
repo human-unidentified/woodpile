@@ -257,7 +257,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
             await driver.WaitForIdleAsync();
             await SelectCommitAsync(driver, "First");
             await SelectCommitFileAsync(driver, tab, "a.txt");
-            await driver.WaitForAsync(() => tab.DiffLines is not null);
+            await driver.WaitForAsync(() => tab.CommitDetails.DiffLines is not null);
             await driver.WaitForIdleAsync();
 
             // The menu state comes from memory and the disk, not from a git call that must finish.
@@ -344,7 +344,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
                 && list.GetRealizedContainers().Any(row => row.DataContext is ChangeFileRow { File.Path: "gone.txt" }));
 
             await SelectChangeFileAsync(driver, tab, list, "a.txt");
-            await driver.WaitForAsync(() => tab.DiffLines is not null);
+            await driver.WaitForAsync(() => tab.CommitDetails.DiffLines is not null);
             await driver.WaitForIdleAsync();
             var gate = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             tab.Session.Runner.StartGate = gate.Task;
@@ -402,8 +402,8 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
         {
             var tab = await driver.OpenAsync(repo, commits: 2);
             var rows = tab.HistoryItems!.Cast<HistoryRow>().ToArray();
-            await tab.ShowCommitComparisonAsync(rows[1], rows[0]);
-            await driver.WaitForAsync(() => tab.IsComparingCommits && !tab.IsCommitFilesStale && tab.CommitFileRows is not null);
+            await tab.CommitDetails.ShowCommitComparisonAsync(rows[1], rows[0]);
+            await driver.WaitForAsync(() => tab.CommitDetails.IsComparingCommits && !tab.CommitDetails.IsCommitFilesStale && tab.CommitDetails.CommitFileRows is not null);
             await SelectCommitFileAsync(driver, tab, "a.txt");
             OpenMainMenu(driver, "CommitFilesList");
             var open = await FindMenuItemAsync(driver, driver.Window, "Open");
@@ -415,12 +415,12 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
             Assert.True((await FindMenuItemAsync(driver, driver.Window, "Copy path")).IsEnabled);
 
             var second = tab.HistoryItems!.Cast<HistoryRow>().Single(row => row.Subject == "Second");
-            await tab.ShowSingleCommitAsync(second);
+            await tab.CommitDetails.ShowSingleCommitAsync(second);
             await driver.WaitForAsync(() =>
-                !tab.IsComparingCommits
-                && tab.SelectedCommit?.Subject == "Second"
-                && !tab.IsCommitFilesStale
-                && tab.CommitFileRows is not null);
+                !tab.CommitDetails.IsComparingCommits
+                && tab.CommitDetails.SelectedCommit?.Subject == "Second"
+                && !tab.CommitDetails.IsCommitFilesStale
+                && tab.CommitDetails.CommitFileRows is not null);
             await SelectCommitFileAsync(driver, tab, "gone.txt");
             OpenMainMenu(driver, "CommitFilesList");
             open = await FindMenuItemAsync(driver, driver.Window, "Open");
@@ -544,23 +544,23 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
             .Single(row => row.DataContext is HistoryRow item && item.Subject == subject);
         WindowDriver.Click(container);
         await driver.WaitForAsync(() =>
-            tab.SelectedCommit?.Subject == subject
-            && !tab.IsCommitFilesStale
-            && tab.CommitFileRows is not null);
+            tab.CommitDetails.SelectedCommit?.Subject == subject
+            && !tab.CommitDetails.IsCommitFilesStale
+            && tab.CommitDetails.CommitFileRows is not null);
     }
 
     private static async Task SelectCommitFileAsync(WindowDriver driver, RepoTabViewModel tab, string path)
     {
         CloseMenus(driver);
         await driver.WaitForAsync(() =>
-            !tab.IsCommitFilesStale
-            && tab.CommitFileRows is { } rows
+            !tab.CommitDetails.IsCommitFilesStale
+            && tab.CommitDetails.CommitFileRows is { } rows
             && rows.Cast<ITreeRow>().OfType<CommitFileRow>().Any(item => item.File.Path == path));
-        var row = tab.CommitFileRows!.Cast<ITreeRow>().OfType<CommitFileRow>().Single(item => item.File.Path == path);
-        tab.SelectCommitRows([row]);
+        var row = tab.CommitDetails.CommitFileRows!.Cast<ITreeRow>().OfType<CommitFileRow>().Single(item => item.File.Path == path);
+        tab.CommitDetails.SelectCommitRows([row]);
         await driver.WaitForAsync(() =>
-            tab.SelectedCommitRows.Count == 1
-            && tab.SelectedCommitRows[0] is CommitFileRow selected
+            tab.CommitDetails.SelectedCommitRows.Count == 1
+            && tab.CommitDetails.SelectedCommitRows[0] is CommitFileRow selected
             && selected.File.Path == path);
     }
 

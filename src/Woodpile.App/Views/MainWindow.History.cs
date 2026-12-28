@@ -121,7 +121,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var selected = tab.SelectedCommit is { } commit ? IndexOfShownCommit(commit.Sha) : -1;
+            var selected = tab.CommitDetails.SelectedCommit is { } commit ? IndexOfShownCommit(commit.Sha) : -1;
             HistoryList.SelectedIndex = selected;
             HistoryList.UpdateLayout();
             RestoreHistoryPlace(place);
@@ -144,7 +144,7 @@ public sealed partial class MainWindow
 
     private void OnHistorySelectionRestored()
     {
-        if (_historySelectionTab?.SelectedCommit is not { } commit
+        if (_historySelectionTab?.CommitDetails.SelectedCommit is not { } commit
             || HistoryList.ItemsSource is not IList
             || HistoryList.Selection.SelectedIndexes.Count > 0)
         {
@@ -190,7 +190,7 @@ public sealed partial class MainWindow
             || _historySelectionTab is not { } tab
             || DataContext is not MainWindowViewModel viewModel
             || !ReferenceEquals(viewModel.ActiveTab, tab)
-            || tab.IsComparingCommits)
+            || tab.CommitDetails.IsComparingCommits)
         {
             return;
         }
@@ -204,7 +204,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var row = tab.SelectedCommit;
+            var row = tab.CommitDetails.SelectedCommit;
             if (row is null)
             {
                 if (selectedItems.Count > 0)
@@ -225,7 +225,7 @@ public sealed partial class MainWindow
             if (HistoryList.ItemsSource is IList rows && rows.Contains(row))
             {
                 selectedItems.Add(row);
-                if (!tab.IsRestoringSelection)
+                if (!tab.CommitDetails.IsRestoringSelection)
                 {
                     RevealHistoryRow(rows.IndexOf(row));
                 }
@@ -318,15 +318,15 @@ public sealed partial class MainWindow
             var rows = list.ItemsSource as IList;
             var selection = HistorySelection.Resolve(
                 rows is null ? [] : list.Selection.SelectedIndexes,
-                () => rows!.IndexOf(tab.SelectedCommit));
+                () => rows!.IndexOf(tab.CommitDetails.SelectedCommit));
             var shown = RowAt(selection.Shown);
             if (shown is not null && RowAt(selection.Older) is { } older)
             {
-                await tab.ShowCommitComparisonAsync(older, shown);
+                await tab.CommitDetails.ShowCommitComparisonAsync(older, shown);
                 return;
             }
 
-            await tab.ShowSingleCommitAsync(shown);
+            await tab.CommitDetails.ShowSingleCommitAsync(shown);
 
             HistoryRow? RowAt(int? index) => index is { } i && i < rows!.Count ? rows[i] as HistoryRow : null;
         }, "Commit details");
@@ -336,7 +336,7 @@ public sealed partial class MainWindow
     {
         if (_currentLayout == "Off"
             && DataContext is MainWindowViewModel viewModel
-            && viewModel.ActiveTab?.SelectedCommit is not null)
+            && viewModel.ActiveTab?.CommitDetails.SelectedCommit is not null)
         {
             _offDetailsOpen = true;
             ApplyLayout(_currentLayout);
@@ -359,7 +359,7 @@ public sealed partial class MainWindow
         }
 
         var commit = focused is null ? null : FindContextItem<HistoryRow>(focused, null);
-        commit ??= tab.SelectedCommit;
+        commit ??= tab.CommitDetails.SelectedCommit;
         if (commit is null)
         {
             return;
@@ -473,7 +473,7 @@ public sealed partial class MainWindow
     {
         await RunUiAsync(async () =>
         {
-            var sha = (DataContext as MainWindowViewModel)?.ActiveTab?.SelectedCommit?.Sha;
+            var sha = (DataContext as MainWindowViewModel)?.ActiveTab?.CommitDetails.SelectedCommit?.Sha;
             if (string.IsNullOrEmpty(sha))
             {
                 return;

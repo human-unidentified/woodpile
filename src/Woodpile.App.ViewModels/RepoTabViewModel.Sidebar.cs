@@ -422,7 +422,7 @@ public partial class RepoTabViewModel
         RemotesCount = remotes.Matched;
         TagsHeader = $"TAGS ({tags.Matched})";
         TagsCount = tags.Matched;
-        UpdateSelectedCommitMarks(SelectedCommit?.Sha);
+        UpdateSelectedCommitMarks(CommitDetails.SelectedCommit?.Sha);
         HasSidebarRows = true;
         if (refsLoaded)
         {
@@ -489,12 +489,12 @@ public partial class RepoTabViewModel
             [.. _allBranches],
             [.. _allRemoteRefs],
             [.. _allTags],
-            new Dictionary<string, string>(_branchWorktrees, StringComparer.Ordinal),
+            WorktreeList.CaptureBranchWorktrees(),
             FolderState.Clone(),
             new HashSet<string>(_collapsedWhileFiltering, StringComparer.Ordinal),
             filter,
             BranchesAsTree,
-            SelectedCommit?.Sha);
+            CommitDetails.SelectedCommit?.Sha);
     }
 
     // Runs off the UI thread: it reads the snapshot only. A folder path limits the rows to that folder.

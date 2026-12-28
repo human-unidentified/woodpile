@@ -30,11 +30,11 @@ public sealed class UpdateSubmodulesWindowTests(HeadlessApp app)
         await app.RunAsync(async driver =>
         {
             var tab = await driver.OpenAsync(repo, commits: 2);
-            await driver.WaitForAsync(() => tab.HasSubmoduleChanges && tab.Submodules.Count == 2);
+            await driver.WaitForAsync(() => tab.WorktreeList.HasSubmoduleChanges && tab.WorktreeList.Submodules.Count == 2);
             if (fromASubmoduleThatIsNotInitialized)
             {
                 driver.ViewModel.SidebarSubmodulesExpanded = true;
-                var other = tab.Submodules.Single(item => item.IsUninitialized);
+                var other = tab.WorktreeList.Submodules.Single(item => item.IsUninitialized);
                 Button? Row() => driver.Window.GetVisualDescendants().OfType<Button>()
                     .SingleOrDefault(button => ReferenceEquals(button.DataContext, other) && button.Bounds.Width > 0);
                 await driver.WaitForAsync(() => Row() is not null);

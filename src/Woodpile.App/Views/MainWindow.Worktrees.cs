@@ -44,11 +44,11 @@ public sealed partial class MainWindow
         {
             var header = item.IsLocked ? "Unlock worktree" : "Lock worktree";
             menu.Item(header, () => RunProgressCommandAsync(
-                tab, header, (output, token) => tab.SetWorktreeLockedAsync(item.Path, !item.IsLocked, output, token),
+                tab, header, (output, token) => tab.WorktreeList.SetWorktreeLockedAsync(item.Path, !item.IsLocked, output, token),
                 closeOnSuccess: true));
         }
 
-        if (tab.HasPrunableWorktrees)
+        if (tab.WorktreeList.HasPrunableWorktrees)
         {
             menu.Item("Prune missing worktrees", () => RunDialogCommandAsync(() => worktreeFlow.PruneAsync(tab), "Prune worktrees"));
         }

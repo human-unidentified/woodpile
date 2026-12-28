@@ -37,13 +37,13 @@ public partial class RepoTabViewModel
     /// </summary>
     public (BlameTarget Target, string MenuText)? BlameTargetFor(CommitFileItem file)
     {
-        var sha = IsComparingCommits ? _comparisonToSha : SelectedCommit?.Sha;
+        var sha = CommitDetails.IsComparingCommits ? CommitDetails.ComparisonToSha : CommitDetails.SelectedCommit?.Sha;
         if (string.IsNullOrEmpty(sha))
         {
             return null;
         }
 
-        if (IsComparingCommits)
+        if (CommitDetails.IsComparingCommits)
         {
             return file.IsDeleted ? null : (new BlameTarget(file.Path, sha), "Blame at newer commit");
         }

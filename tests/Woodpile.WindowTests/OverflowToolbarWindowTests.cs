@@ -153,7 +153,7 @@ public sealed class OverflowToolbarWindowTests(HeadlessApp app)
         {
             var tab = await driver.OpenAsync(repo, commits: 2);
             await tab.SelectCommitByShaAsync(olderSha);
-            await driver.WaitForAsync(() => tab.SelectedCommit?.Sha == olderSha);
+            await driver.WaitForAsync(() => tab.CommitDetails.SelectedCommit?.Sha == olderSha);
             var more = await AtMinimumWidthAsync(driver);
             SetToolbarFont(driver, 28);
             var tag = OpenMore(more).Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Tag"));

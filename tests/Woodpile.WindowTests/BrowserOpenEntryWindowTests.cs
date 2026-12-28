@@ -155,8 +155,8 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
         {
             var tab = await driver.OpenAsync(repo, commits: 2);
             var rows = tab.HistoryItems!.Cast<HistoryRow>().ToArray();
-            await tab.ShowCommitComparisonAsync(rows[1], rows[0]);
-            await driver.WaitForAsync(() => tab.IsComparingCommits && !tab.IsCommitFilesStale && tab.CommitFileRows is not null);
+            await tab.CommitDetails.ShowCommitComparisonAsync(rows[1], rows[0]);
+            await driver.WaitForAsync(() => tab.CommitDetails.IsComparingCommits && !tab.CommitDetails.IsCommitFilesStale && tab.CommitDetails.CommitFileRows is not null);
             await SelectCommitFileAsync(driver, tab, "a.txt");
 
             driver.Find<ListBox>("CommitFilesList").RaiseEvent(new ContextRequestedEventArgs());
@@ -647,9 +647,9 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             .Single(row => row.DataContext is HistoryRow item && item.Subject == subject);
         WindowDriver.Click(container);
         await driver.WaitForAsync(() =>
-            tab.SelectedCommit?.Subject == subject
-            && !tab.IsCommitFilesStale
-            && tab.CommitFileRows is not null);
+            tab.CommitDetails.SelectedCommit?.Subject == subject
+            && !tab.CommitDetails.IsCommitFilesStale
+            && tab.CommitDetails.CommitFileRows is not null);
     }
 
     private static async Task ClickCommitFileMenuItemAsync(WindowDriver driver, RepoTabViewModel tab, string path)
@@ -664,14 +664,14 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
     private static async Task SelectCommitFileAsync(WindowDriver driver, RepoTabViewModel tab, string path)
     {
         await driver.WaitForAsync(() =>
-            !tab.IsCommitFilesStale
-            && tab.CommitFileRows is { } rows
+            !tab.CommitDetails.IsCommitFilesStale
+            && tab.CommitDetails.CommitFileRows is { } rows
             && rows.Cast<ITreeRow>().OfType<CommitFileRow>().Any(item => item.File.Path == path));
-        var row = tab.CommitFileRows!.Cast<ITreeRow>().OfType<CommitFileRow>().Single(item => item.File.Path == path);
-        tab.SelectCommitRows([row]);
+        var row = tab.CommitDetails.CommitFileRows!.Cast<ITreeRow>().OfType<CommitFileRow>().Single(item => item.File.Path == path);
+        tab.CommitDetails.SelectCommitRows([row]);
         await driver.WaitForAsync(() =>
-            tab.SelectedCommitRows.Count == 1
-            && tab.SelectedCommitRows[0] is CommitFileRow selected
+            tab.CommitDetails.SelectedCommitRows.Count == 1
+            && tab.CommitDetails.SelectedCommitRows[0] is CommitFileRow selected
             && selected.File.Path == path);
     }
 

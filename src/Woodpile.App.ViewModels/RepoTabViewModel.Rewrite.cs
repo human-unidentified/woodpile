@@ -25,7 +25,21 @@ public partial class RepoTabViewModel
     public bool HasRewriteBlockedReason => RewriteBlockedReason.Length > 0;
 
     public RewriteEligibility? GetCachedRewriteEligibility(HistoryRow row) =>
-        string.Equals(SelectedCommit?.Sha, row.Sha, StringComparison.Ordinal) ? _selectedRewriteEligibility : null;
+        string.Equals(CommitDetails.SelectedCommit?.Sha, row.Sha, StringComparison.Ordinal) ? _selectedRewriteEligibility : null;
+
+    private void StartEligibilityCheck(HistoryRow row)
+    {
+        ResetEligibility();
+        var cancellation = new CancellationTokenSource();
+        _eligibilityCancellation = cancellation;
+        _ = LoadEligibilityAsync(row, cancellation, cancellation.Token);
+    }
+
+    private void ResetEligibility()
+    {
+        _selectedRewriteEligibility = null;
+        UpdateRewriteState();
+    }
 
     private void UpdateRewriteState()
     {
@@ -195,7 +209,7 @@ public partial class RepoTabViewModel
             {
                 if (token.IsCancellationRequested
                     || !ReferenceEquals(_eligibilityCancellation, cancellation)
-                    || !string.Equals(_selectedSha, row.Sha, StringComparison.Ordinal))
+                    || !string.Equals(CommitDetails.SelectedSha, row.Sha, StringComparison.Ordinal))
                 {
                     return;
                 }

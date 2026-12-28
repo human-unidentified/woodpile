@@ -102,9 +102,9 @@ public sealed class WindowDriver(MainWindow window)
         await ViewModel.OpenRepositoryAsync(repo.RepoPath);
         var tab = Tab;
         // The status bar must be the same on a slow and on a fast machine.
-        tab.HealthSuggestionDismissed = true;
+        tab.Health.HealthSuggestionDismissed = true;
         await WaitForAsync(
-            () => tab.FirstLoad.IsCompleted && tab.HistoryItems?.Count == commits && (commits == 0 || tab.SelectedCommit is not null),
+            () => tab.FirstLoad.IsCompleted && tab.HistoryItems?.Count == commits && (commits == 0 || tab.CommitDetails.SelectedCommit is not null),
             () => $"{tab.HistoryItems?.Count} rows, {tab.HistorySummary}, first load {tab.FirstLoad.Status}");
         return tab;
     }
@@ -260,7 +260,7 @@ public sealed class WindowDriver(MainWindow window)
         var selectedCommit = ViewModel.ActiveTab switch
         {
             null => "no tab",
-            { SelectedCommit: { } commit } => $"{commit.Sha} '{commit.Subject}'",
+            { CommitDetails.SelectedCommit: { } commit } => $"{commit.Sha} '{commit.Subject}'",
             _ => "none",
         };
         var commands = ReadRecentGitCommands();

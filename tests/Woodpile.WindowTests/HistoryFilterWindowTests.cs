@@ -102,8 +102,8 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
 
             history.Click(clipped);
             await driver.WaitForAsync(
-                () => tab.SelectedCommit?.Sha == clippedRow.Sha,
-                () => tab.SelectedCommit?.Subject ?? "nothing");
+                () => tab.CommitDetails.SelectedCommit?.Sha == clippedRow.Sha,
+                () => tab.CommitDetails.SelectedCommit?.Subject ?? "nothing");
         });
     }
 
@@ -119,7 +119,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             var tab = await driver.OpenAsync(repo, commits: 3);
             var history = new HistoryView(driver);
             await driver.WaitForAsync(() => history.Rows.Count == 3, () => history.Place);
-            var selectedBefore = tab.SelectedCommit?.Sha;
+            var selectedBefore = tab.CommitDetails.SelectedCommit?.Sha;
             Assert.NotNull(selectedBefore);
 
             var (_, flyout, panel) = await OpenFilterPanelAsync(driver);
@@ -139,7 +139,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             Assert.True(driver.Find<Button>("HistoryClearFilterButton").IsVisible);
             Assert.True(flyout.IsOpen);
             // The selected commit is still present and stays selected.
-            Assert.Equal(selectedBefore, tab.SelectedCommit?.Sha);
+            Assert.Equal(selectedBefore, tab.CommitDetails.SelectedCommit?.Sha);
 
             driver.Press(PhysicalKey.Escape);
             await driver.WaitForAsync(() => !flyout.IsOpen);
@@ -152,7 +152,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             Assert.Equal("3 commits", tab.HistorySummary);
             Assert.Equal(string.Empty, tab.FilterSummary);
             Assert.Equal("Filter", tab.FilterButtonText);
-            Assert.Equal(selectedBefore, tab.SelectedCommit?.Sha);
+            Assert.Equal(selectedBefore, tab.CommitDetails.SelectedCommit?.Sha);
             Assert.False(clear.IsVisible);
         });
     }
@@ -258,13 +258,13 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             var row = ((IList)tab.HistoryItems!).Cast<HistoryRow>().Single();
             var history = new HistoryView(driver);
             history.Click(history.FullyVisibleRows.Single(item => ((HistoryRow)item.DataContext!).Sha == row.Sha));
-            await driver.WaitForAsync(() => tab.SelectedCommit?.Sha == row.Sha);
+            await driver.WaitForAsync(() => tab.CommitDetails.SelectedCommit?.Sha == row.Sha);
 
             await tab.LoadHistoryAsync();
             await driver.WaitForAsync(
                 () => tab.HasActiveFilter && tab.IsSearchActive && tab.HistorySummary == "Found 1"
-                    && tab.SelectedCommit?.Sha == row.Sha && ((IList)tab.HistoryItems!).Count == 1,
-                () => $"{tab.HistorySummary}; {tab.FilterSummary}; selected {tab.SelectedCommit?.Subject}");
+                    && tab.CommitDetails.SelectedCommit?.Sha == row.Sha && ((IList)tab.HistoryItems!).Count == 1,
+                () => $"{tab.HistorySummary}; {tab.FilterSummary}; selected {tab.CommitDetails.SelectedCommit?.Subject}");
             var reloaded = ((IList)tab.HistoryItems!).Cast<HistoryRow>().Single();
             Assert.Equal("Fix login", reloaded.Subject);
             Assert.Null(reloaded.Graph);
@@ -402,7 +402,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             var top = history.FullyVisibleRows.First(row => ((HistoryRow)row.DataContext!).Author == anchor.Author);
             var topRow = (HistoryRow)top.DataContext!;
             history.Click(top);
-            await driver.WaitForAsync(() => tab.SelectedCommit?.Sha == topRow.Sha);
+            await driver.WaitForAsync(() => tab.CommitDetails.SelectedCommit?.Sha == topRow.Sha);
             var beforePlace = history.Place;
 
             var (_, flyout, panel) = await OpenFilterPanelAsync(driver);
@@ -414,7 +414,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             await driver.WaitForAsync(
                 () => tab.HasActiveFilter
                     && ((IList)tab.HistoryItems!).Cast<HistoryRow>().All(row => row.Author == topRow.Author)
-                    && tab.SelectedCommit?.Sha == topRow.Sha,
+                    && tab.CommitDetails.SelectedCommit?.Sha == topRow.Sha,
                 () => $"{history.Place}; {tab.HistorySummary}");
             await driver.WaitForAsync(() => history.Place == beforePlace, () => $"{history.Place}; before: {beforePlace}");
             driver.Press(PhysicalKey.Escape);
@@ -437,7 +437,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             var selected = history.FullyVisibleRows[0];
             var selectedRow = (HistoryRow)selected.DataContext!;
             history.Click(selected);
-            await driver.WaitForAsync(() => tab.SelectedCommit?.Sha == selectedRow.Sha);
+            await driver.WaitForAsync(() => tab.CommitDetails.SelectedCommit?.Sha == selectedRow.Sha);
             var hiddenAuthor = selectedRow.Author == "Alice" ? "Bob" : "Alice";
 
             var (_, flyout, panel) = await OpenFilterPanelAsync(driver);
@@ -446,7 +446,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
                 .Single(box => ((HistoryFilterAuthor)box.DataContext!).Name == hiddenAuthor);
             author.Focus();
             driver.Press(PhysicalKey.Space);
-            await driver.WaitForAsync(() => tab.HasActiveFilter && tab.SelectedCommit is null && ((IList)tab.HistoryItems!).Count > 0);
+            await driver.WaitForAsync(() => tab.HasActiveFilter && tab.CommitDetails.SelectedCommit is null && ((IList)tab.HistoryItems!).Count > 0);
             Assert.DoesNotContain(
                 ((IList)tab.HistoryItems!).Cast<HistoryRow>(),
                 row => row.Sha == selectedRow.Sha);
@@ -454,8 +454,8 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => !flyout.IsOpen);
 
             tab.ClearHistoryFilter();
-            await driver.WaitForAsync(() => !tab.HasActiveFilter && ((IList)tab.HistoryItems!).Count == 140 && tab.SelectedCommit?.Sha == selectedRow.Sha,
-                () => $"{tab.SelectedCommit?.Sha}; {tab.HistorySummary}");
+            await driver.WaitForAsync(() => !tab.HasActiveFilter && ((IList)tab.HistoryItems!).Count == 140 && tab.CommitDetails.SelectedCommit?.Sha == selectedRow.Sha,
+                () => $"{tab.CommitDetails.SelectedCommit?.Sha}; {tab.HistorySummary}");
         });
     }
 
@@ -478,13 +478,13 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => tab.HasActiveFilter && ((IList)tab.HistoryItems!).Count == 2);
             driver.Press(PhysicalKey.Escape);
             await driver.WaitForAsync(() => !flyout.IsOpen);
-            var selectedSha = tab.SelectedCommit?.Sha;
+            var selectedSha = tab.CommitDetails.SelectedCommit?.Sha;
             Assert.NotNull(selectedSha);
 
             await tab.SetHistoryScopeAsync(true);
             await driver.WaitForAsync(() => tab.ShowAllBranches && tab.HasActiveFilter && ((IList)tab.HistoryItems!).Count == 2,
                 () => $"{tab.ShowAllBranches}; {tab.HistorySummary}");
-            Assert.Equal(selectedSha, tab.SelectedCommit?.Sha);
+            Assert.Equal(selectedSha, tab.CommitDetails.SelectedCommit?.Sha);
             Assert.All(((IList)tab.HistoryItems!).Cast<HistoryRow>(), row => Assert.Equal("Alice", row.Author));
             Assert.Equal("Filter: Alice", tab.FilterSummary);
 
@@ -495,7 +495,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             await tab.LoadHistoryAsync();
             await driver.WaitForAsync(() => tab.HasActiveFilter && ((IList)tab.HistoryItems!).Count == 3,
                 () => $"{tab.HistorySummary}; {tab.FilterSummary}");
-            Assert.Equal(selectedSha, tab.SelectedCommit?.Sha);
+            Assert.Equal(selectedSha, tab.CommitDetails.SelectedCommit?.Sha);
             Assert.All(((IList)tab.HistoryItems!).Cast<HistoryRow>(), row => Assert.Equal("Alice", row.Author));
             Assert.Equal("3 commits", tab.HistorySummary);
         });
@@ -679,16 +679,16 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             Assert.False(jump.IsCompleted);
             await tab.LoadHistoryAsync();
             await driver.WaitForAsync(
-                () => tab.HistoryItems?.Count == 1 && tab.SelectedCommit?.Sha == targetSha,
-                () => $"{tab.HistorySummary}; count {tab.HistoryItems?.Count}; selected {tab.SelectedCommit?.Sha}");
+                () => tab.HistoryItems?.Count == 1 && tab.CommitDetails.SelectedCommit?.Sha == targetSha,
+                () => $"{tab.HistorySummary}; count {tab.HistoryItems?.Count}; selected {tab.CommitDetails.SelectedCommit?.Sha}");
 
             releaseScan.TrySetResult();
             await jump;
             await driver.WaitForAsync(
                 () => tab.HasActiveFilter && tab.FilterSummary == "Filter: Alice"
-                    && tab.HistoryItems?.Count == 1 && tab.SelectedCommit?.Sha == targetSha
+                    && tab.HistoryItems?.Count == 1 && tab.CommitDetails.SelectedCommit?.Sha == targetSha
                     && SelectedListSha(driver) == targetSha,
-                () => $"{tab.FilterSummary}; count {tab.HistoryItems?.Count}; selected {tab.SelectedCommit?.Sha}; list {SelectedListSha(driver)}");
+                () => $"{tab.FilterSummary}; count {tab.HistoryItems?.Count}; selected {tab.CommitDetails.SelectedCommit?.Sha}; list {SelectedListSha(driver)}");
             tab.FilterScanGateForTests = null;
         });
     }
@@ -762,7 +762,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => !tab.HasActiveFilter && tab.HistoryItems?.Count == 140);
             var history = new HistoryView(driver);
             await history.PageDownAsync(pages: 2);
-            var selectedSha = tab.SelectedCommit?.Sha;
+            var selectedSha = tab.CommitDetails.SelectedCommit?.Sha;
             var beforePlace = history.Place;
             Assert.NotNull(selectedSha);
             var originalSource = tab.HistoryItems;
@@ -790,15 +790,15 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             Assert.True(tab.HasActiveFilter);
             Assert.Equal(140, tab.HistoryItems?.Count);
             Assert.Same(originalSource, tab.HistoryItems);
-            Assert.Equal(selectedSha, tab.SelectedCommit?.Sha);
+            Assert.Equal(selectedSha, tab.CommitDetails.SelectedCommit?.Sha);
             Assert.Equal(beforePlace, history.Place);
 
             releaseScan.TrySetResult();
             await filterScanTask;
             await driver.WaitForAsync(
                 () => tab.HasActiveFilter && tab.HistoryItems?.Count == 140
-                    && tab.SelectedCommit?.Sha == selectedSha && history.Place == beforePlace,
-                () => $"{tab.HistorySummary}; count {tab.HistoryItems?.Count}; selected {tab.SelectedCommit?.Sha}; {history.Place}; before {beforePlace}");
+                    && tab.CommitDetails.SelectedCommit?.Sha == selectedSha && history.Place == beforePlace,
+                () => $"{tab.HistorySummary}; count {tab.HistoryItems?.Count}; selected {tab.CommitDetails.SelectedCommit?.Sha}; {history.Place}; before {beforePlace}");
             Assert.NotSame(originalSource, tab.HistoryItems);
             var filtered = Assert.IsType<SearchResultsSource>(tab.HistoryItems);
             Assert.Equal(140, filtered.Count);
@@ -846,15 +846,15 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => firstBatch.Task.IsCompleted, () => $"{tab.HistorySummary}; {tab.ShowAllBranches}");
             var secondJump = tab.SelectCommitByShaAsync(mainSha);
             await secondJump;
-            Assert.Equal(mainSha, tab.SelectedCommit?.Sha);
+            Assert.Equal(mainSha, tab.CommitDetails.SelectedCommit?.Sha);
 
             releaseBatch.TrySetResult();
             await firstJump;
             await driver.WaitForAsync(
-                () => tab.ShowAllBranches && tab.SelectedCommit?.Sha == mainSha && SelectedListSha(driver) == mainSha
+                () => tab.ShowAllBranches && tab.CommitDetails.SelectedCommit?.Sha == mainSha && SelectedListSha(driver) == mainSha
                     && ((IList)tab.HistoryItems!).Cast<HistoryRow>().Any(row => row.Sha == featureSha),
-                () => $"{tab.HistorySummary}; selected {tab.SelectedCommit?.Sha}; list {SelectedListSha(driver)}");
-            Assert.Equal(mainSha, tab.SelectedCommit?.Sha);
+                () => $"{tab.HistorySummary}; selected {tab.CommitDetails.SelectedCommit?.Sha}; list {SelectedListSha(driver)}");
+            Assert.Equal(mainSha, tab.CommitDetails.SelectedCommit?.Sha);
             tab.HistoryBatchGateForTests = null;
         });
     }
@@ -909,9 +909,9 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             await jump;
             await driver.WaitForAsync(
                 () => tab.HasActiveFilter && tab.FilterSummary == "Filter: Alice, Bob"
-                    && tab.HistoryItems?.Count == 3 && tab.SelectedCommit?.Sha == bobSha
+                    && tab.HistoryItems?.Count == 3 && tab.CommitDetails.SelectedCommit?.Sha == bobSha
                     && SelectedListSha(driver) == bobSha,
-                () => $"{tab.FilterSummary}; count {tab.HistoryItems?.Count}; selected {tab.SelectedCommit?.Sha}; list {SelectedListSha(driver)}");
+                () => $"{tab.FilterSummary}; count {tab.HistoryItems?.Count}; selected {tab.CommitDetails.SelectedCommit?.Sha}; list {SelectedListSha(driver)}");
             tab.FilterScanGateForTests = null;
             tab.HistoryBatchGateForTests = null;
         });
@@ -1029,7 +1029,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => tab.HasActiveFilter && tab.HistoryItems?.Count == 70);
             var history = new HistoryView(driver);
             await history.PageDownAsync(pages: 2);
-            var selectedSha = tab.SelectedCommit?.Sha;
+            var selectedSha = tab.CommitDetails.SelectedCommit?.Sha;
             var beforePlace = history.Place;
             Assert.NotNull(selectedSha);
 
@@ -1053,8 +1053,8 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             releaseScan.TrySetResult();
             await driver.WaitForAsync(
                 () => tab.IsSearchActive && tab.HasActiveFilter && tab.HistorySummary == "Found 140"
-                    && tab.HistoryItems?.Count == 140 && tab.SelectedCommit?.Sha == selectedSha && history.Place == beforePlace,
-                () => $"{tab.HistorySummary}; count {tab.HistoryItems?.Count}; selected {tab.SelectedCommit?.Sha}; {history.Place}; before {beforePlace}");
+                    && tab.HistoryItems?.Count == 140 && tab.CommitDetails.SelectedCommit?.Sha == selectedSha && history.Place == beforePlace,
+                () => $"{tab.HistorySummary}; count {tab.HistoryItems?.Count}; selected {tab.CommitDetails.SelectedCommit?.Sha}; {history.Place}; before {beforePlace}");
             Assert.Equal(beforePlace, history.Place);
             tab.FilterScanGateForTests = null;
         });
@@ -1093,16 +1093,16 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             await tab.SelectCommitByShaAsync(aliceFeatureSha);
             await driver.WaitForAsync(
                 () => tab.HasActiveFilter && tab.FilterSummary == "Filter: Alice" && tab.ShowAllBranches
-                    && tab.HistoryItems?.Count == 2 && tab.SelectedCommit?.Sha == aliceFeatureSha
+                    && tab.HistoryItems?.Count == 2 && tab.CommitDetails.SelectedCommit?.Sha == aliceFeatureSha
                     && SelectedListSha(driver) == aliceFeatureSha,
-                () => $"{tab.FilterSummary}; scope all {tab.ShowAllBranches}; count {tab.HistoryItems?.Count}; selected {tab.SelectedCommit?.Sha}; list {SelectedListSha(driver)}");
+                () => $"{tab.FilterSummary}; scope all {tab.ShowAllBranches}; count {tab.HistoryItems?.Count}; selected {tab.CommitDetails.SelectedCommit?.Sha}; list {SelectedListSha(driver)}");
             Assert.All(((IList)tab.HistoryItems!).Cast<HistoryRow>(), row => Assert.Equal("Alice", row.Author));
 
             await tab.SelectCommitByShaAsync(bobFeatureSha);
             await driver.WaitForAsync(
                 () => !tab.HasActiveFilter && tab.HistoryItems?.Count == 4
-                    && tab.SelectedCommit?.Sha == bobFeatureSha && SelectedListSha(driver) == bobFeatureSha,
-                () => $"{tab.FilterSummary}; count {tab.HistoryItems?.Count}; selected {tab.SelectedCommit?.Sha}; list {SelectedListSha(driver)}");
+                    && tab.CommitDetails.SelectedCommit?.Sha == bobFeatureSha && SelectedListSha(driver) == bobFeatureSha,
+                () => $"{tab.FilterSummary}; count {tab.HistoryItems?.Count}; selected {tab.CommitDetails.SelectedCommit?.Sha}; list {SelectedListSha(driver)}");
             Assert.Contains(((IList)tab.HistoryItems!).Cast<HistoryRow>(), row => row.Sha == bobFeatureSha);
         });
     }
@@ -1125,8 +1125,8 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             await tab.SelectCommitByShaAsync(bobSha);
             await driver.WaitForAsync(
                 () => !tab.HasActiveFilter && tab.HistoryItems?.Count == 3
-                    && tab.SelectedCommit?.Sha == bobSha && SelectedListSha(driver) == bobSha,
-                () => $"{tab.FilterSummary}; selected {tab.SelectedCommit?.Sha}; list {SelectedListSha(driver)}");
+                    && tab.CommitDetails.SelectedCommit?.Sha == bobSha && SelectedListSha(driver) == bobSha,
+                () => $"{tab.FilterSummary}; selected {tab.CommitDetails.SelectedCommit?.Sha}; list {SelectedListSha(driver)}");
             Assert.Contains(((IList)tab.HistoryItems!).Cast<HistoryRow>(), row => row.Sha == bobSha);
 
             AuthorItem(tab, "Alice").IsSelected = true;
@@ -1134,8 +1134,8 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             await tab.SelectCommitByShaAsync(aliceSha);
             await driver.WaitForAsync(
                 () => tab.HasActiveFilter && tab.HistoryItems?.Count == 2
-                    && tab.SelectedCommit?.Sha == aliceSha && SelectedListSha(driver) == aliceSha,
-                () => $"{tab.FilterSummary}; selected {tab.SelectedCommit?.Sha}; list {SelectedListSha(driver)}");
+                    && tab.CommitDetails.SelectedCommit?.Sha == aliceSha && SelectedListSha(driver) == aliceSha,
+                () => $"{tab.FilterSummary}; selected {tab.CommitDetails.SelectedCommit?.Sha}; list {SelectedListSha(driver)}");
             var selected = driver.Find<ListBox>("HistoryList").SelectedItems!.OfType<HistoryRow>().Single();
             Assert.Equal(aliceSha, selected.Sha);
             Assert.Null(selected.Graph);
@@ -1157,7 +1157,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => tab.HasActiveFilter && tab.HistoryItems?.Count == 70);
             var history = new HistoryView(driver);
             await history.PageDownAsync(pages: 2);
-            var selectedSha = tab.SelectedCommit?.Sha;
+            var selectedSha = tab.CommitDetails.SelectedCommit?.Sha;
             var beforePlace = history.Place;
             Assert.NotNull(selectedSha);
 
@@ -1166,7 +1166,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             await driver.WaitForAsync(
                 () => tab.IsSearchActive && tab.HasActiveFilter && tab.HistorySummary == "Found 70" && tab.HistoryItems?.Count == 70,
                 () => $"{tab.HistorySummary}; count {tab.HistoryItems?.Count}; {history.Place}");
-            Assert.Equal(selectedSha, tab.SelectedCommit?.Sha);
+            Assert.Equal(selectedSha, tab.CommitDetails.SelectedCommit?.Sha);
             Assert.Equal(beforePlace, history.Place);
             var oldSource = Assert.IsType<SearchResultsSource>(tab.HistoryItems);
             var oldIndex = oldSource.Index;
@@ -1176,8 +1176,8 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
                 () => tab.IsSearchActive && tab.HasActiveFilter && tab.HistorySummary == "Found 70"
                     && tab.HistoryItems is SearchResultsSource current
                     && !ReferenceEquals(current, oldSource) && !ReferenceEquals(current.Index, oldIndex)
-                    && current.Count == 70 && tab.SelectedCommit?.Sha == selectedSha && history.Place == beforePlace,
-                () => $"{tab.HistorySummary}; count {tab.HistoryItems?.Count}; selected {tab.SelectedCommit?.Sha}; {history.Place}; before {beforePlace}; source {tab.HistoryItems}");
+                    && current.Count == 70 && tab.CommitDetails.SelectedCommit?.Sha == selectedSha && history.Place == beforePlace,
+                () => $"{tab.HistorySummary}; count {tab.HistoryItems?.Count}; selected {tab.CommitDetails.SelectedCommit?.Sha}; {history.Place}; before {beforePlace}; source {tab.HistoryItems}");
             Assert.Equal(beforePlace, history.Place);
             Assert.All(((IList)tab.HistoryItems!).Cast<HistoryRow>(), row => Assert.Equal("Alice", row.Author));
         });

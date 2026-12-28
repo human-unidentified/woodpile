@@ -13,7 +13,7 @@ public sealed class BranchFlow(MainWindowViewModel main, OperationRunner operati
         string? startBranch = null,
         string? startLabel = null)
     {
-        var selected = startBranch is null ? tab.SelectedCommit : null;
+        var selected = startBranch is null ? tab.CommitDetails.SelectedCommit : null;
         var existingBranches = await tab.GetLocalBranchNamesAsync();
         var branchOps = new BranchOps(tab.Session.Runner);
         var request = new BranchDialogRequest(

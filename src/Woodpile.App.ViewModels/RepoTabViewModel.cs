@@ -16,20 +16,15 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
 {
     private const int BatchSize = 500;
     private const int EligibilityDebounceMs = 300;
-    private const long HealthSuggestionThresholdMs = 500;
     private const int MultiFileMaxFiles = 50;
     private const int MultiFileMaxLines = 20000;
 
-    private readonly IUiTimer _activityTimer;
     private readonly IUiTimer _autoFetchTimer;
     private readonly IUiTimer _sidebarFilterTimer;
     private int _autoFetchMinutes;
     private CancellationTokenSource? _historyCancellation;
-    private CancellationTokenSource? _detailsCancellation;
     private CancellationTokenSource? _eligibilityCancellation;
     private CancellationTokenSource? _amendCancellation;
-    private CancellationTokenSource? _fileDiffCancellation;
-    private string? _selectedSha;
     private HistoryItemsSource? _historySource;
     private SearchResultsSource? _activeSearchSource;
     private CancellationTokenSource? _searchCancellation;
@@ -59,30 +54,21 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private string _sidebarFilter = string.Empty;
 
     private readonly RepoWatcher _watcher;
-    private readonly Dictionary<string, WorktreeItem> _worktreeItemsByPath = new(PathComparer);
-    private readonly Dictionary<string, WorktreeMonitor> _worktreeMonitors = new(PathComparer);
-    private readonly Dictionary<string, string> _branchWorktrees = new(StringComparer.Ordinal);
     private readonly IPlatformShell _platformShell;
     private readonly IUiDispatcher _ui;
     private readonly SyntaxService _syntax;
     private readonly FileLog? _fileLog;
     private readonly string _cacheDirectory;
     private readonly AutoFetchCoordinator _autoFetchCoordinator;
-    private readonly SemaphoreSlim _worktreeStatusSlots;
     private readonly PendingCommands _pendingCommands = new();
     private readonly RefreshQueue _refreshQueue = new();
     private RefreshMode _refreshMode;
     private bool _bulkInfoRefresh;
-    private readonly object _worktreeMetadataGate = new();
-    private readonly Dictionary<string, Task<WorktreeMetadata>> _worktreeMetadataReads = new(PathComparer);
     private readonly CancellationTokenSource _lifetime = new();
-    private bool _healthChecked;
     private bool _disposed;
     private int _statusGeneration;
     private int _shownStatusGeneration;
     private int _refsGeneration;
-    private int _worktreesGeneration;
-    private int _submodulesGeneration;
     private RepoStatus? _lastStatus;
     private string? _lastRefsOutput;
     private IReadOnlyList<RefInfo> _lastRefs = [];
@@ -107,7 +93,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         _cacheDirectory = cacheDirectory;
         _pathIndexCoordinator = pathIndexCoordinator;
         _autoFetchCoordinator = autoFetchCoordinator;
-        _worktreeStatusSlots = worktreeStatusSlots;
         Progress = new TabProgress(ui);
         DialogCommands = new DialogCommandGate(busy => Progress.IsPreparingDialog = busy);
         var trimmed = session.RepoPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -137,11 +122,33 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
                 OnPropertyChanged(nameof(IsFileHistoryView));
             }
         };
+        Health = new HealthViewModel(session, fileLog, ExecuteAndRefreshAsync);
+        CommitDetails = new CommitDetailsViewModel(
+            session,
+            ui,
+            syntax,
+            fileLog,
+            UpdateSelectedCommitMarks,
+            CancelEligibilityCheck,
+            ResetEligibility,
+            StartEligibilityCheck,
+            () => IsCommitDiffOnScreen,
+            () => FilesAsTree,
+            () => _diffWhitespace);
 
         _watcher = new RepoWatcher(session.RepoPath, session.GitDir, session.CommonDir, session.Runner, fileLog);
         _watcher.Changed += OnRepositoryChanged;
-        _activityTimer = ui.CreateTimer(TimeSpan.FromSeconds(30), UpdateAllWorktreeActivityDisplay);
-        _activityTimer.Start();
+        WorktreeList = new WorktreeListViewModel(
+            session,
+            ui,
+            fileLog,
+            worktreeStatusSlots,
+            () => _lastStatus,
+            () => IgnoreDirtySubmodules,
+            () => _refreshMode,
+            () => _refsLoaded && !_bulkInfoRefresh,
+            () => RebuildSidebarAsync(),
+            (action, token) => ExecuteAndRefreshAsync(action, token));
         _autoFetchTimer = ui.CreateTimer(TimeSpan.Zero, () => _ui.Observe(AutoFetchAsync(), "Auto fetch"));
         Drafts = new CommitDraftKeeper(
             ui,
@@ -196,7 +203,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
 
         if (isFaster)
         {
-            ResumeWorktreeStatus();
+            WorktreeList.ResumeWorktreeStatus();
         }
     }
 
@@ -277,16 +284,12 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         Queued.Drop();
         DialogCommands.Release();
         _refsGeneration++;
-        _worktreesGeneration++;
-        _submodulesGeneration++;
-        _activityTimer.Stop();
+        WorktreeList.Dispose();
         _autoFetchTimer.Stop();
         CancelAndDispose(ref _historyCancellation);
         CancelAndDispose(ref _historyLabelsCancellation);
-        CancelAndDispose(ref _detailsCancellation);
-        _staleDetails?.Stop();
+        CommitDetails.Dispose();
         _staleChangesDiff?.Stop();
-        CancelAndDispose(ref _fileDiffCancellation);
         FileHistory.Dispose();
         Blame.Dispose();
         CancelAndDispose(ref _changesDiffCancellation);
@@ -302,26 +305,14 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         _pathIndexDisposed = true;
         _pathIndexBuildRequested = false;
         _watcher.Dispose();
-        foreach (var monitor in _worktreeMonitors.Values)
-        {
-            monitor.Dispose();
-        }
-
-        _worktreeMonitors.Clear();
     }
 
     private static void CancelAndDispose(ref CancellationTokenSource? cancellation) =>
         CancellationSources.CancelAndDispose(ref cancellation);
 
-    public int WorktreeActiveThresholdMinutes { get; set; } = Settings.WorktreeSettings.DefaultActiveThresholdMinutes;
-
     public string BaseBranch { get; set; } = string.Empty;
 
     public bool IgnoreDirtySubmodules { get; set; }
-
-    private static StringComparer PathComparer => OperatingSystem.IsWindows()
-        ? StringComparer.OrdinalIgnoreCase
-        : StringComparer.Ordinal;
 
     public RepoSession Session { get; }
 

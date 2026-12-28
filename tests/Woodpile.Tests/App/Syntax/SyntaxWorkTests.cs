@@ -79,7 +79,7 @@ public sealed class SyntaxWorkTests : IDisposable
         await DelayEndsAsync();
         await _tab.RefreshInfoAsync();
         await _ui.WaitForObservedAsync();
-        Draw(_tab.DiffLines);
+        Draw(_tab.CommitDetails.DiffLines);
         await DelayEndsAsync();
 
         Assert.Equal((2, 3), (GitCalls, _counts.Parses));
@@ -219,7 +219,7 @@ public sealed class SyntaxWorkTests : IDisposable
     {
         await _tab!.SelectCommitByShaAsync(sha);
         await _ui.WaitForObservedAsync();
-        Draw(_tab.DiffLines);
+        Draw(_tab.CommitDetails.DiffLines);
     }
 
     // What the diff view does: the old diff leaves the screen, and each render shows the new one.
@@ -260,7 +260,7 @@ public sealed class SyntaxWorkTests : IDisposable
         }
 
         await work;
-        Draw(_tab!.DiffLines);
+        Draw(_tab!.CommitDetails.DiffLines);
     }
 
     private void AssertWork(int requests, int gitCalls, int parses) =>

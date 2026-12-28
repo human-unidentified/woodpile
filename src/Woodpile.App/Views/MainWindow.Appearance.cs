@@ -120,20 +120,20 @@ public sealed partial class MainWindow
         var error = await RunProgressCommandAsync(
             tab,
             "Optimizing repository",
-            (output, token) => tab.OptimizeRepositoryAsync(output, token));
+            (output, token) => tab.Health.OptimizeRepositoryAsync(output, token));
         if (error is not null || !viewModel.Tabs.Contains(tab))
         {
             return;
         }
 
-        if (!string.IsNullOrEmpty(tab.LastHealthReport))
+        if (!string.IsNullOrEmpty(tab.Health.LastHealthReport))
         {
-            viewModel.StatusMessage = tab.LastHealthReport;
+            viewModel.StatusMessage = tab.Health.LastHealthReport;
         }
 
-        if (tab.LastOptimizationRevertedFsmonitor)
+        if (tab.Health.LastOptimizationRevertedFsmonitor)
         {
-            tab.HealthSuggestionDismissed = true;
+            tab.Health.HealthSuggestionDismissed = true;
             viewModel.DismissRepositoryHealthSuggestion(tab.RepoPath);
         }
     }
@@ -146,7 +146,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        tab.DismissHealthSuggestion();
+        tab.Health.DismissHealthSuggestion();
         viewModel.DismissRepositoryHealthSuggestion(tab.RepoPath);
     }
 
@@ -155,7 +155,7 @@ public sealed partial class MainWindow
         SlowStatusButton.Flyout?.Hide();
         if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
         {
-            tab.CloseHealthBanner();
+            tab.Health.CloseHealthBanner();
         }
     }
 
@@ -214,7 +214,7 @@ public sealed partial class MainWindow
 
         foreach (var tab in viewModel.Tabs)
         {
-            tab.WorktreeActiveThresholdMinutes = viewModel.WorktreeActiveThresholdMinutes;
+            tab.WorktreeList.WorktreeActiveThresholdMinutes = viewModel.WorktreeActiveThresholdMinutes;
             tab.SetAutoFetchMinutes(viewModel.AutoFetchMinutes);
             var baseBranch = viewModel.GetRepositoryBaseBranch(tab.RepoPath);
             if (!string.Equals(tab.BaseBranch, baseBranch, StringComparison.Ordinal))

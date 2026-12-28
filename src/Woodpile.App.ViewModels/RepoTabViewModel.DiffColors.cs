@@ -7,7 +7,7 @@ public partial class RepoTabViewModel
 {
     /// <summary>The diff pane can still show the diff of an older selection. A key in it must not act then.</summary>
     public bool IsShownDiffOutdated =>
-        IsFileHistoryView ? FileHistory.IsDiffOutdated : IsChangesView ? IsChangesDiffOutdated : _isDiffStale;
+        IsFileHistoryView ? FileHistory.IsDiffOutdated : IsChangesView ? IsChangesDiffOutdated : CommitDetails.IsDiffStale;
 
     private bool IsCommitDiffOnScreen => !IsChangesView && !IsFileHistoryView && !IsBlameView;
 

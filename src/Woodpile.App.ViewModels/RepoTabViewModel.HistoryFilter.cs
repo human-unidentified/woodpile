@@ -308,7 +308,7 @@ public partial class RepoTabViewModel
         NotifyFilterChanged();
         if (!wasResultView && IsResultViewActive)
         {
-            _selectedBeforeSearch = SelectedCommit?.Sha;
+            _selectedBeforeSearch = CommitDetails.SelectedCommit?.Sha;
             _placeBeforeSearch = FirstVisibleRow?.Invoke();
             _selectedInSearch = null;
         }
@@ -606,7 +606,7 @@ public partial class RepoTabViewModel
             {
                 if (_searchSourcePublished)
                 {
-                    var selectedSha = SelectedCommit?.Sha;
+                    var selectedSha = CommitDetails.SelectedCommit?.Sha;
                     var place = FirstVisibleRow?.Invoke();
                     ReplaceSearchIndicesPreservingSelection(_activeSearchSource, FilteredSearchIndices(), selectedSha, place);
                     UpdateSearchSummary();
@@ -625,7 +625,7 @@ public partial class RepoTabViewModel
         {
             var resultSource = BuildFilterSource(source, _filterMatches);
             _filterSource = resultSource;
-            var selectedSha = SelectedCommit?.Sha;
+            var selectedSha = CommitDetails.SelectedCommit?.Sha;
             var place = FirstVisibleRow?.Invoke();
             ShowResultSource(resultSource, selectedSha, place);
             UpdateFilterCountSummary();
@@ -648,7 +648,7 @@ public partial class RepoTabViewModel
                 && ReferenceEquals(_activeSearchSource.Index, _historySource.Index);
             if (_searchSourcePublished && isCurrentSearchSource)
             {
-                var selectedSha = SelectedCommit?.Sha;
+                var selectedSha = CommitDetails.SelectedCommit?.Sha;
                 var place = FirstVisibleRow?.Invoke();
                 ReplaceSearchIndicesPreservingSelection(_activeSearchSource!, _searchMatches, selectedSha, place);
                 UpdateSearchSummary();
@@ -786,17 +786,17 @@ public partial class RepoTabViewModel
         HistoryRowsReplacing?.Invoke();
         try
         {
-            ResetCommitComparison();
+            CommitDetails.ResetCommitComparison();
             HistoryItems = source;
             if (selectedSha is not null
                 && IndexOfSourceSha(source, selectedSha) is var index and >= 0
                 && source[index] is HistoryRow row)
             {
-                SelectReloadedCommit(row);
+                CommitDetails.SelectReloadedCommit(row);
             }
             else
             {
-                SelectedCommit = null;
+                CommitDetails.SelectedCommit = null;
             }
         }
         finally
@@ -814,18 +814,18 @@ public partial class RepoTabViewModel
         HistoryRowsReplacing?.Invoke();
         try
         {
-            ResetCommitComparison();
+            CommitDetails.ResetCommitComparison();
             source.ReplaceIndices(indices);
             HistoryItems = source;
             if (selectedSha is not null
                 && source.IndexOfSha(selectedSha) is var index and >= 0
                 && source[index] is HistoryRow row)
             {
-                SelectReloadedCommit(row);
+                CommitDetails.SelectReloadedCommit(row);
             }
             else
             {
-                SelectedCommit = null;
+                CommitDetails.SelectedCommit = null;
             }
         }
         finally

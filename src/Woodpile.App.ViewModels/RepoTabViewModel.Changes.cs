@@ -91,9 +91,6 @@ public partial class RepoTabViewModel
     public string SelectedDiscardActionLabel => SelectedChangesAllUntracked ? "Delete" : "Discard";
 
     [ObservableProperty]
-    private bool _hasSubmoduleChanges;
-
-    [ObservableProperty]
     private string _commitMessage = string.Empty;
 
     [ObservableProperty]

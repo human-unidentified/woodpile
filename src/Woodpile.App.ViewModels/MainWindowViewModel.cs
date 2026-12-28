@@ -1595,16 +1595,16 @@ public partial class MainWindowViewModel : ViewModelBase
             var tab = new RepoTabViewModel(session, _platformShell, _ui, _fileLog, _cacheDirectory, _pathIndexCoordinator, _autoFetchCoordinator, _worktreeStatusSlots, _syntax)
             {
                 SubjectLimit = CommitGuideColumn,
-                WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes,
                 BaseBranch = repository.BaseBranch,
                 IgnoreDirtySubmodules = repository.IgnoreDirtySubmodules,
-                HealthSuggestionDismissed = repository.HealthSuggestionDismissed,
                 HasCustomGraphWidth = repository.HistoryGraphWidth > 0,
                 BranchesAsTree = BranchesAsTree,
                 FilesAsTree = FilesAsTree,
                 DiffWhitespace = Diff.Whitespace,
                 SidebarFolders = new() { Expanded = [.. repository.SidebarFolders.Expanded], Collapsed = [.. repository.SidebarFolders.Collapsed] },
             };
+            tab.Health.HealthSuggestionDismissed = repository.HealthSuggestionDismissed;
+            tab.WorktreeList.WorktreeActiveThresholdMinutes = WorktreeActiveThresholdMinutes;
             tab.CommitSucceeded += message =>
             {
                 GetOrCreateRepositorySettings(GetRepositorySettingsKey(session)).RememberCommitMessage(message);

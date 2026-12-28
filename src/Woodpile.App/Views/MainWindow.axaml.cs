@@ -265,9 +265,10 @@ public sealed partial class MainWindow : Window
             _historySelectionTab.FirstVisibleRow = () => firstVisible;
             _historySelectionTab.SidebarRowsChanging -= OnActiveTabSidebarRowsChanging;
             _historySelectionTab.SidebarRowsChanged -= OnActiveTabSidebarRowsChanged;
-            _historySelectionTab.CommitSelectionChanged -= OnCommitSelectionChanged;
-            _historySelectionTab.CommitRowsShown -= ShowCommitRows;
-            _historySelectionTab.CommitRowsClearing -= OnCommitRowsClearing;
+            _historySelectionTab.CommitDetails.PropertyChanged -= OnCommitDetailsPropertyChanged;
+            _historySelectionTab.CommitDetails.CommitSelectionChanged -= OnCommitSelectionChanged;
+            _historySelectionTab.CommitDetails.CommitRowsShown -= ShowCommitRows;
+            _historySelectionTab.CommitDetails.CommitRowsClearing -= OnCommitRowsClearing;
             _historySelectionTab.ChangeRowsChanging -= OnChangeRowsChanging;
             _historySelectionTab.ChangeRowsChanged -= OnChangeRowsChanged;
         }
@@ -290,9 +291,10 @@ public sealed partial class MainWindow : Window
             SubscribeSidebarFilterPlace(tab);
             tab.SidebarRowsChanging += OnActiveTabSidebarRowsChanging;
             tab.SidebarRowsChanged += OnActiveTabSidebarRowsChanged;
-            tab.CommitSelectionChanged += OnCommitSelectionChanged;
-            tab.CommitRowsShown += ShowCommitRows;
-            tab.CommitRowsClearing += OnCommitRowsClearing;
+            tab.CommitDetails.PropertyChanged += OnCommitDetailsPropertyChanged;
+            tab.CommitDetails.CommitSelectionChanged += OnCommitSelectionChanged;
+            tab.CommitDetails.CommitRowsShown += ShowCommitRows;
+            tab.CommitDetails.CommitRowsClearing += OnCommitRowsClearing;
             tab.ChangeRowsChanging += OnChangeRowsChanging;
             tab.ChangeRowsChanged += OnChangeRowsChanged;
             ApplyGraphColumnWidth(tab);
@@ -321,7 +323,7 @@ public sealed partial class MainWindow : Window
                 tab,
                 new TabPlace(
                     FirstVisibleHistoryRow(),
-                    tab.SelectedCommit?.Sha,
+                    tab.CommitDetails.SelectedCommit?.Sha,
                     SidebarScrollViewer.Offset.Y,
                     SidebarScrollViewer.Offset.Y > 0 ? FirstVisibleSidebarRow() : null));
         }
@@ -337,7 +339,7 @@ public sealed partial class MainWindow : Window
         SyncHistorySelectionFromViewModel();
         if (_tabPlaces.TryGetValue(tab, out var place))
         {
-            if (place.CanRestoreHistory(tab.SelectedCommit?.Sha, IndexOfShownCommit))
+            if (place.CanRestoreHistory(tab.CommitDetails.SelectedCommit?.Sha, IndexOfShownCommit))
             {
                 RestoreHistoryPlace(place.History);
             }
@@ -358,13 +360,17 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnActiveTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnCommitDetailsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(RepoTabViewModel.SelectedCommit))
+        if (e.PropertyName == nameof(CommitDetailsViewModel.SelectedCommit))
         {
             SyncHistorySelectionFromViewModel();
         }
-        else if (e.PropertyName == nameof(RepoTabViewModel.HistoryItems))
+    }
+
+    private void OnActiveTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(RepoTabViewModel.HistoryItems))
         {
             Dispatcher.UIThread.Post(SyncHistorySelectionFromViewModel);
         }

@@ -616,13 +616,13 @@
                     <!-- In the status bar, so that it covers and moves nothing. -->
                     <Button x:Name="SlowStatusButton"
                             Classes="flat status"
-                            Content="{Binding ActiveTab.HealthButtonText}"
-                            IsVisible="{Binding ActiveTab.IsHealthBannerVisible, FallbackValue=False}"
-                            ToolTip.Tip="{Binding ActiveTab.HealthBannerText}">
+                            Content="{Binding ActiveTab.Health.HealthButtonText}"
+                            IsVisible="{Binding ActiveTab.Health.IsHealthBannerVisible, FallbackValue=False}"
+                            ToolTip.Tip="{Binding ActiveTab.Health.HealthBannerText}">
                         <Button.Flyout>
                             <Flyout Placement="TopEdgeAlignedRight">
                                 <StackPanel Classes="healthNotice" Spacing="{StaticResource Space8}">
-                                    <TextBlock Text="{Binding ActiveTab.HealthBannerText}"
+                                    <TextBlock Text="{Binding ActiveTab.Health.HealthBannerText}"
                                                Classes="caption muted"
                                                TextWrapping="Wrap" />
                                     <StackPanel Orientation="Horizontal"
@@ -631,11 +631,11 @@
                                         <Button Classes="outline"
                                                 Content="Optimize"
                                                 Click="OnOptimizeRepositoryClick"
-                                                IsVisible="{Binding ActiveTab.IsHealthSuggestion}" />
+                                                IsVisible="{Binding ActiveTab.Health.IsHealthSuggestion}" />
                                         <Button Classes="flat mini"
                                                 Content="Don't suggest again"
                                                 Click="OnDismissHealthSuggestionClick"
-                                                IsVisible="{Binding ActiveTab.IsHealthSuggestion}" />
+                                                IsVisible="{Binding ActiveTab.Health.IsHealthSuggestion}" />
                                         <Button Classes="flat mini"
                                                 Content="Close"
                                                 Click="OnCloseHealthBannerClick" />
@@ -645,13 +645,13 @@
                         </Button.Flyout>
                     </Button>
                     <Button Classes="flat status"
-                            Content="{Binding ActiveTab.FsmonitorStatus}"
-                            IsVisible="{Binding ActiveTab.HasFsmonitorStatus}"
+                            Content="{Binding ActiveTab.Health.FsmonitorStatus}"
+                            IsVisible="{Binding ActiveTab.Health.HasFsmonitorStatus}"
                             ToolTip.Tip="Git status can be faster with the file system monitor."
                             Click="OnFsmonitorStatusClick" />
                     <Button Classes="flat status"
-                            Content="{Binding ActiveTab.CommitGraphStatus}"
-                            IsVisible="{Binding ActiveTab.HasCommitGraphStatus}"
+                            Content="{Binding ActiveTab.Health.CommitGraphStatus}"
+                            IsVisible="{Binding ActiveTab.Health.HasCommitGraphStatus}"
                             ToolTip.Tip="File history and blame can be faster in this repository."
                             Click="OnCommitGraphStatusClick" />
                     <Button Classes="flat status"
@@ -824,12 +824,12 @@
                                 <Panel HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <controls:StrokeIcon Data="{StaticResource IconFolder}" Size="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <Border Classes="badge"
-                                            IsVisible="{Binding ActiveTab.HasActiveWorktrees}"
+                                            IsVisible="{Binding ActiveTab.WorktreeList.HasActiveWorktrees}"
                                             HorizontalAlignment="Right"
                                             VerticalAlignment="Top"
                                             Margin="0,2,-2,0"
                                             ToolTip.Tip="Active worktrees">
-                                        <TextBlock Text="{Binding ActiveTab.ActiveWorktreesCount}"
+                                        <TextBlock Text="{Binding ActiveTab.WorktreeList.ActiveWorktreesCount}"
                                                    Classes="badge onAccent"
                                                    HorizontalAlignment="Center" />
                                     </Border>
@@ -1115,7 +1115,7 @@
 
                                     <views:SidebarSectionHeader Grid.Row="2"
                                                                 Title="WORKTREES"
-                                                                Count="{Binding ActiveTab.WorktreesCount}"
+                                                                Count="{Binding ActiveTab.WorktreeList.WorktreesCount}"
                                                                 IsExpanded="{Binding SidebarWorktreesExpanded}"
                                                                 Click="OnSidebarSectionClick"
                                                                 Tag="Worktrees" />
@@ -1123,7 +1123,7 @@
                                                 IsVisible="{Binding SidebarWorktreesExpanded}"
                                                 Margin="{StaticResource WpListBlock}"
                                                 Spacing="{StaticResource Space2}">
-                                    <ItemsControl ItemsSource="{Binding ActiveTab.Worktrees}">
+                                    <ItemsControl ItemsSource="{Binding ActiveTab.WorktreeList.Worktrees}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:WorktreeItem">
                                                 <Button Classes="it caption"
@@ -1222,7 +1222,7 @@
                                     <Button Classes="it caption"
                                             Click="OnPruneWorktreesClick"
                                             Content="Prune missing"
-                                            IsVisible="{Binding ActiveTab.HasPrunableWorktrees}"
+                                            IsVisible="{Binding ActiveTab.WorktreeList.HasPrunableWorktrees}"
                                             HorizontalContentAlignment="Left"
                                             ToolTip.Tip="Remove worktree records whose folders are gone (git worktree prune)" />
                                     </StackPanel>
@@ -1308,13 +1308,13 @@
 
                                     <views:SidebarSectionHeader Grid.Row="10"
                                                                 Title="SUBMODULES"
-                                                                Count="{Binding ActiveTab.SubmodulesCount}"
+                                                                Count="{Binding ActiveTab.WorktreeList.SubmodulesCount}"
                                                                 IsExpanded="{Binding SidebarSubmodulesExpanded}"
                                                                 Click="OnSidebarSectionClick"
                                                                 Tag="Submodules" />
                                     <ItemsControl Grid.Row="11"
                                                   IsVisible="{Binding SidebarSubmodulesExpanded}"
-                                                  ItemsSource="{Binding ActiveTab.Submodules}">
+                                                  ItemsSource="{Binding ActiveTab.WorktreeList.Submodules}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:SubmoduleItem">
                                                 <Button Classes="it caption nested"
@@ -1710,7 +1710,7 @@
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Center"
                                         Spacing="{StaticResource Space4}"
-                                        IsVisible="{Binding ActiveTab.ShowDetailsPlaceholder}">
+                                        IsVisible="{Binding ActiveTab.CommitDetails.ShowDetailsPlaceholder}">
                                 <TextBlock Text="Select a commit to see its details"
                                            Classes="item muted"
                                            HorizontalAlignment="Center" />
@@ -1721,7 +1721,7 @@
                             <Grid x:Name="DetailsInnerGrid"
                                   Grid.Row="1"
                                   ColumnDefinitions="320,Auto,*"
-                                  IsVisible="{Binding !ActiveTab.ShowDetailsPlaceholder}">
+                                  IsVisible="{Binding !ActiveTab.CommitDetails.ShowDetailsPlaceholder}">
                                 <Border x:Name="FilesBorder"
                                         Classes="lineRight"
                                         ClipToBounds="True">
@@ -1733,8 +1733,8 @@
                                                   RowSpacing="{StaticResource Space2}">
                                                 <SelectableTextBlock x:Name="CommitSubjectText"
                                                                      Grid.Row="0"
-                                                                     Text="{Binding ActiveTab.CommitSubject}"
-                                                                     ToolTip.Tip="{Binding ActiveTab.CommitSubject}"
+                                                                     Text="{Binding ActiveTab.CommitDetails.CommitSubject}"
+                                                                     ToolTip.Tip="{Binding ActiveTab.CommitDetails.CommitSubject}"
                                                                      ContextFlyout="{x:Null}"
                                                                      ContextRequested="OnCommitMessageContextRequested"
                                                                      Classes="subtitle"
@@ -1745,15 +1745,15 @@
                                                       Grid.Row="1"
                                                       ColumnDefinitions="*,Auto,Auto"
                                                       ColumnSpacing="{StaticResource Space8}"
-                                                      IsVisible="{Binding ActiveTab.ShowCommitMeta}">
+                                                      IsVisible="{Binding ActiveTab.CommitDetails.ShowCommitMeta}">
                                                     <TextBlock Grid.Column="0"
-                                                               Text="{Binding ActiveTab.CommitMeta}"
-                                                               ToolTip.Tip="{Binding ActiveTab.CommitMeta}"
+                                                               Text="{Binding ActiveTab.CommitDetails.CommitMeta}"
+                                                               ToolTip.Tip="{Binding ActiveTab.CommitDetails.CommitMeta}"
                                                                Classes="caption muted"
                                                                VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Grid.Column="1"
-                                                               Text="{Binding ActiveTab.SelectedCommit.ShortSha}"
+                                                               Text="{Binding ActiveTab.CommitDetails.SelectedCommit.ShortSha}"
                                                                Classes="mono muted"
                                                                VerticalAlignment="Center" />
                                                     <Button Grid.Column="2"
@@ -1767,13 +1767,13 @@
                                                            Grid.Row="2"
                                                            Background="Transparent"
                                                            HorizontalSpacing="{StaticResource Space4}"
-                                                           ToolTip.Tip="{Binding ActiveTab.CommitParentsTooltip}"
-                                                           IsVisible="{Binding ActiveTab.ShowCommitMeta}">
+                                                           ToolTip.Tip="{Binding ActiveTab.CommitDetails.CommitParentsTooltip}"
+                                                           IsVisible="{Binding ActiveTab.CommitDetails.ShowCommitMeta}">
                                                     <TextBlock DockPanel.Dock="Left"
-                                                               Text="{Binding ActiveTab.CommitParentsLabel}"
+                                                               Text="{Binding ActiveTab.CommitDetails.CommitParentsLabel}"
                                                                Classes="caption muted"
                                                                VerticalAlignment="Center" />
-                                                    <ItemsControl ItemsSource="{Binding ActiveTab.CommitParents}"
+                                                    <ItemsControl ItemsSource="{Binding ActiveTab.CommitDetails.CommitParents}"
                                                                   ClipToBounds="True">
                                                         <ItemsControl.ItemsPanel>
                                                             <ItemsPanelTemplate>
@@ -1797,9 +1797,9 @@
                                                               Padding="{DynamicResource WpScrollBarGutter}"
                                                               HorizontalScrollBarVisibility="Disabled"
                                                               VerticalScrollBarVisibility="Auto"
-                                                              IsVisible="{Binding ActiveTab.ShowCommitMeta}">
+                                                              IsVisible="{Binding ActiveTab.CommitDetails.ShowCommitMeta}">
                                                     <SelectableTextBlock x:Name="CommitBodyText"
-                                                                         Text="{Binding ActiveTab.CommitBody}"
+                                                                         Text="{Binding ActiveTab.CommitDetails.CommitBody}"
                                                                          ContextFlyout="{x:Null}"
                                                                          ContextRequested="OnCommitMessageContextRequested"
                                                                          Classes="caption muted"
@@ -1808,7 +1808,7 @@
                                                 <DockPanel x:Name="CommitActionsRow"
                                                            Grid.Row="4"
                                                            HorizontalSpacing="{StaticResource Space8}"
-                                                           IsVisible="{Binding ActiveTab.ShowCommitMeta}">
+                                                           IsVisible="{Binding ActiveTab.CommitDetails.ShowCommitMeta}">
                                                     <controls:SingleRowPanel DockPanel.Dock="Left"
                                                                               ShrinkToFit="True"
                                                                               Spacing="{StaticResource Space4}"
@@ -1874,8 +1874,8 @@
                                                  Padding="{DynamicResource WpScrollBarGutter}"
                                                  Grid.Row="3"
                                                  Classes="flat"
-                                                 ItemsSource="{Binding ActiveTab.CommitFileRows}"
-                                                 IsHitTestVisible="{Binding !ActiveTab.IsCommitFilesStale}"
+                                                 ItemsSource="{Binding ActiveTab.CommitDetails.CommitFileRows}"
+                                                 IsHitTestVisible="{Binding !ActiveTab.CommitDetails.IsCommitFilesStale}"
                                                  AutoScrollToSelectedItem="False"
                                                  SelectionMode="Multiple"
                                                  SelectionChanged="OnCommitFilesSelectionChanged"
@@ -1892,10 +1892,10 @@
 
                                 <views:DiffPane x:Name="DiffGrid"
                                                 Grid.Column="2"
-                                                Title="{Binding ActiveTab.DiffHeader}"
+                                                Title="{Binding ActiveTab.CommitDetails.DiffHeader}"
                                                 Display="{Binding Diff}"
-                                                Lines="{Binding ActiveTab.DiffLines}"
-                                                HiddenNotice="{Binding ActiveTab.DiffHiddenNotice}"
+                                                Lines="{Binding ActiveTab.CommitDetails.DiffLines}"
+                                                HiddenNotice="{Binding ActiveTab.CommitDetails.DiffHiddenNotice}"
                                                 IsCovered="{Binding IsHistoryDiffCovered}" />
                             </Grid>
                             </Grid>
@@ -2199,7 +2199,7 @@
                                                         Classes="outline"
                                                         Content="Update submodules"
                                                         Click="OnUpdateSubmodulesClick"
-                                                        IsVisible="{Binding ActiveTab.HasSubmoduleChanges}" />
+                                                        IsVisible="{Binding ActiveTab.WorktreeList.HasSubmoduleChanges}" />
                                             </WrapPanel>
                                             <views:DiffToolbar x:Name="ChangesDiffToolbar"
                                                                Grid.Column="2"

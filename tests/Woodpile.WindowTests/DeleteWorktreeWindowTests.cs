@@ -329,8 +329,8 @@ public sealed class DeleteWorktreeWindowTests(HeadlessApp app)
     }
 
     private static Button? WorktreeButton(WindowDriver driver, RepoTabViewModel tab) =>
-        tab.Worktrees.Count == 1
-            ? driver.Window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button => ReferenceEquals(button.DataContext, tab.Worktrees[0]) && button.Classes.Contains("it"))
+        tab.WorktreeList.Worktrees.Count == 1
+            ? driver.Window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button => ReferenceEquals(button.DataContext, tab.WorktreeList.Worktrees[0]) && button.Classes.Contains("it"))
             : null;
 
     private static MenuItem? FindDeleteItem(WindowDriver driver) =>

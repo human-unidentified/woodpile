@@ -628,7 +628,7 @@ public sealed class DiffCompactLineHeightWindowTests(HeadlessApp app)
             var tab = await driver.OpenAsync(repo, commits: 1);
             var pane = driver.Find<DiffPane>("DiffGrid");
             var paneView = pane.FindControl<DiffViewControl>("DiffView")!;
-            await driver.WaitForAsync(() => tab.DiffLines is not null && paneView.HasDrawnItsLines);
+            await driver.WaitForAsync(() => tab.CommitDetails.DiffLines is not null && paneView.HasDrawnItsLines);
             Assert.False(driver.ViewModel.Diff.CompactLineHeight);
             Assert.False(paneView.CompactLineHeight);
 
@@ -673,7 +673,7 @@ public sealed class DiffCompactLineHeightWindowTests(HeadlessApp app)
             var tab = await driver.OpenAsync(repo, commits: 1);
             var pane = driver.Find<DiffPane>("DiffGrid");
             var paneView = pane.FindControl<DiffViewControl>("DiffView")!;
-            await driver.WaitForAsync(() => tab.DiffLines is not null && paneView.HasDrawnItsLines);
+            await driver.WaitForAsync(() => tab.CommitDetails.DiffLines is not null && paneView.HasDrawnItsLines);
             Assert.True(paneView.CompactLineHeight);
             Assert.True(driver.Find<DiffViewControl>("ChangesDiffView").CompactLineHeight);
 
@@ -705,7 +705,7 @@ public sealed class DiffCompactLineHeightWindowTests(HeadlessApp app)
             var tab = await driver.OpenAsync(repo, commits: 1);
             var pane = driver.Find<DiffPane>("DiffGrid");
             var view = pane.FindControl<DiffViewControl>("DiffView")!;
-            await driver.WaitForAsync(() => tab.DiffLines is not null && view.HasDrawnItsLines);
+            await driver.WaitForAsync(() => tab.CommitDetails.DiffLines is not null && view.HasDrawnItsLines);
             Assert.Equal(DiffViewMode.SideBySide, view.Mode);
             Assert.False(view.CompactLineHeight);
             Assert.Equal(21, view.RowHeight);

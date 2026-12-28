@@ -159,7 +159,7 @@ public sealed partial class MainWindow
 
             if (e.Key == Key.C)
             {
-                var paths = tab.SelectedCommitFiles.Select(file => file.Path).ToList();
+                var paths = tab.CommitDetails.SelectedCommitFiles.Select(file => file.Path).ToList();
                 if (paths.Count > 0)
                 {
                     e.Handled = true;

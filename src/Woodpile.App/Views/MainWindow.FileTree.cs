@@ -22,14 +22,14 @@ public sealed partial class MainWindow
         folder.IsStaged is { } isStaged ? ChangeTree(tab, isStaged) : CommitTree(tab);
 
     private TreeList? CommitTree(RepoTabViewModel tab) =>
-        tab.IsCommitFilesStale || tab.CommitFileRows is not { } rows
+        tab.CommitDetails.IsCommitFilesStale || tab.CommitDetails.CommitFileRows is not { } rows
             ? null
             : new TreeList(
                 CommitFilesList,
                 rows,
-                tab.SetCommitFolderExpanded,
-                tab.CommitFolderExpansion,
-                row => tab.SelectCommitRows([row]));
+                tab.CommitDetails.SetCommitFolderExpanded,
+                tab.CommitDetails.CommitFolderExpansion,
+                row => tab.CommitDetails.SelectCommitRows([row]));
 
     private bool IsRowInView(ListBox list, int index, double viewHeight) =>
         list.ContainerFromIndex(index) is { } container
