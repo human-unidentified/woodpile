@@ -11,6 +11,7 @@
 
 ### Fixed
 - A terminal or editor opened from a Woodpile that a commit hook started no longer inherits `GIT_EDITOR=:`, so commits in that terminal use the configured editor.
+- `Browse files` no longer shows the Refresh button with a filled background when the window opens.
 - A file watcher callback that throws now writes the error to the log instead of closing the app.
 - Worktree labels and `Woodpile status` updates no longer overwrite each other when they run at the same time.
 - Pressing Escape or Enter in a text field while a command runs no longer stops or continues it; Escape clears the field selection instead. Use the progress button or press Escape outside a field.
