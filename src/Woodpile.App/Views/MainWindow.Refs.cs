@@ -327,17 +327,11 @@ public sealed partial class MainWindow
         bool showAtPointer)
     {
         var flyout = new MenuFlyout();
-        void AddAction(string header, Func<Task> action)
-        {
-            var item = new MenuItem { Header = header };
-            item.Click += async (_, _) => await RunUiAsync(action, header);
-            flyout.Items.Add(item);
-        }
-
-        AddAction("Show changes", () => viewModel.Stashes.ShowDiffAsync(tab, entry));
-        AddAction("Apply", () => viewModel.Stashes.ApplyAsync(tab, entry));
-        AddAction("Pop", () => viewModel.Stashes.PopAsync(tab, entry));
-        AddAction("Drop...", () => viewModel.Stashes.DropAsync(tab, entry));
+        var menu = new MenuBuilder(flyout, RunUiAsync);
+        menu.Item("Show changes", () => viewModel.Stashes.ShowDiffAsync(tab, entry));
+        menu.Item("Apply", () => viewModel.Stashes.ApplyAsync(tab, entry));
+        menu.Item("Pop", () => viewModel.Stashes.PopAsync(tab, entry));
+        menu.Item("Drop...", () => viewModel.Stashes.DropAsync(tab, entry));
         flyout.ShowAt(button, showAtPointer: showAtPointer);
     }
 }
