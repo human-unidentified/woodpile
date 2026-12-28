@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -541,6 +542,21 @@ public abstract class DialogBase : Window
             _ => "outline",
         });
         button.Click += (_, _) => onClick();
+        if (kind == DialogButtonKind.Danger)
+        {
+            // Enter must never confirm a dangerous action, even when its button has focus.
+            button.AddHandler(
+                InputElement.KeyDownEvent,
+                (_, e) =>
+                {
+                    if (e.Key == Key.Enter)
+                    {
+                        e.Handled = true;
+                    }
+                },
+                RoutingStrategies.Tunnel);
+        }
+
         return button;
     }
 

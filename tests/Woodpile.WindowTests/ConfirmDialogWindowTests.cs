@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Woodpile.App.Views;
@@ -77,6 +78,86 @@ public sealed class ConfirmDialogWindowTests(HeadlessApp app)
                     error.Close();
                 }
 
+                if (dialog.IsVisible)
+                {
+                    dialog.Close(false);
+                }
+            }
+        });
+    }
+
+    [Fact]
+    public async Task DangerousQuestion_EnterOnDangerButton_KeepsItOpen_AndEnterOnCancelCancels()
+    {
+        await app.RunAsync(async driver =>
+        {
+            var dialog = new ConfirmDialog(
+                "Confirm test",
+                "Delete the file?",
+                null,
+                "Delete",
+                dangerous: true);
+            var result = dialog.ShowDialog<bool>(driver.Window);
+            try
+            {
+                var shown = await driver.WaitForDialogAsync<ConfirmDialog>();
+                Assert.Same(dialog, shown);
+                var cancel = ButtonWithText(dialog, "Cancel");
+                var danger = ButtonWithText(dialog, "Delete");
+                await driver.WaitForAsync(() => cancel.IsFocused);
+                Assert.True(cancel.IsDefault);
+
+                WindowDriver.Press(dialog, PhysicalKey.Tab);
+                await driver.WaitForAsync(() => danger.IsFocused);
+
+                WindowDriver.Press(dialog, PhysicalKey.Enter);
+                Assert.True(dialog.IsVisible);
+                Assert.False(result.IsCompleted);
+                Assert.True(danger.IsFocused);
+
+                WindowDriver.Press(dialog, PhysicalKey.Tab, RawInputModifiers.Shift);
+                await driver.WaitForAsync(() => cancel.IsFocused);
+
+                WindowDriver.Press(dialog, PhysicalKey.Enter);
+                Assert.False(await result);
+                Assert.False(dialog.IsVisible);
+            }
+            finally
+            {
+                if (dialog.IsVisible)
+                {
+                    dialog.Close(false);
+                }
+            }
+        });
+    }
+
+    [Fact]
+    public async Task NonDangerousQuestion_EnterConfirms()
+    {
+        await app.RunAsync(async driver =>
+        {
+            var dialog = new ConfirmDialog(
+                "Confirm test",
+                "Proceed with the test action?",
+                null,
+                "Proceed",
+                dangerous: false);
+            var result = dialog.ShowDialog<bool>(driver.Window);
+            try
+            {
+                var shown = await driver.WaitForDialogAsync<ConfirmDialog>();
+                Assert.Same(dialog, shown);
+                var confirm = ButtonWithText(dialog, "Proceed");
+                await driver.WaitForAsync(() => confirm.IsFocused);
+                Assert.True(confirm.IsDefault);
+
+                WindowDriver.Press(dialog, PhysicalKey.Enter);
+                Assert.True(await result);
+                Assert.False(dialog.IsVisible);
+            }
+            finally
+            {
                 if (dialog.IsVisible)
                 {
                     dialog.Close(false);
