@@ -17,8 +17,25 @@ internal static class MachineAbilities
         MachineAbility.DenyNewFile when !OperatingSystem.IsWindows() =>
             "Only on Windows can a folder deny a new file and allow a deletion.",
         MachineAbility.GitLastModified => GitLastModifiedReason(),
+        MachineAbility.GitReftable => GitReftableReason(),
         _ => Works(ability) ? null : $"This account or shell cannot test it: {ability} has no effect.",
     };
+
+    private static string? GitReftableReason()
+    {
+        try
+        {
+            var location = new GitLocator().LocateAsync().GetAwaiter().GetResult();
+            var result = new GitRunner(location.ExecutablePath).RunAsync(
+                RepositoryRoot.Locate(), ["refs", "migrate", "-h"], new GitOptions { ThrowOnError = false }).GetAwaiter().GetResult();
+            return (result.StandardOutput + result.StandardError).Contains("--ref-format", StringComparison.Ordinal)
+                ? null : "This Git does not support reftable migration.";
+        }
+        catch (Exception exception) when (exception is GitNotFoundException or GitException or IOException)
+        {
+            return "Git reftable migration is unavailable.";
+        }
+    }
 
     private static string? GitLastModifiedReason()
     {

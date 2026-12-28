@@ -107,6 +107,10 @@ public sealed class MergeOps
             _ => throw new InvalidOperationException("There is no merge, rebase, am, cherry-pick or revert to abort."),
         };
         await new OverwriteCheck(_runner).ForAbortAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
+        if (state == RepoState.Merging)
+        {
+            await new OverwriteCheck(_runner).ForMergeAutostashAsync(repoPath, abort: true, cancellationToken).ConfigureAwait(false);
+        }
         await _runner.RunAsync(repoPath, arguments, cancellationToken: cancellationToken, onOutput: onOutput).ConfigureAwait(false);
 
         // Git exits with 0 also when it cannot delete the state file, and a later commit would record the unfinished operation.
@@ -183,6 +187,7 @@ public sealed class MergeOps
         if (state == RepoState.CherryPicking)
         {
             await ThrowIfNothingStagedAsync(repoPath, "cherry-pick", cancellationToken).ConfigureAwait(false);
+            await new OverwriteCheck(_runner).ForSequencerContinueAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
             await _runner.RunAsync(
                 repoPath,
                 ["cherry-pick", "--continue"],
@@ -195,6 +200,7 @@ public sealed class MergeOps
         if (state == RepoState.Reverting)
         {
             await ThrowIfNothingStagedAsync(repoPath, "revert", cancellationToken).ConfigureAwait(false);
+            await new OverwriteCheck(_runner).ForSequencerContinueAsync(repoPath, state, cancellationToken).ConfigureAwait(false);
             await _runner.RunAsync(
                 repoPath,
                 ["revert", "--continue"],
@@ -223,6 +229,10 @@ public sealed class MergeOps
         var (encoding, strip) = !hasMessage && state == RepoState.Merging
             ? await new MergeCommitEncoding(_runner).ForContinueAsync(repoPath, cancellationToken).ConfigureAwait(false)
             : ([], false);
+        if (state == RepoState.Merging)
+        {
+            await new OverwriteCheck(_runner).ForMergeAutostashAsync(repoPath, abort: false, cancellationToken).ConfigureAwait(false);
+        }
         await _runner.RunAsync(
             repoPath,
             hasMessage ? ["-c", "i18n.commitEncoding=UTF-8", "commit", "-F", "-"]
