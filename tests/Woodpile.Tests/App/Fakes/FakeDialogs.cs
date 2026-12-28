@@ -63,11 +63,20 @@ internal sealed class FakeDialogs : IDialogs
     public async Task<WorktreeMetadata?> ShowWorktreeLabelsAsync(WorktreeLabelsDialogRequest request) =>
         (WorktreeMetadata?)await ShowAsync(request, answer => answer is null or WorktreeMetadata);
 
+    public async Task<RewriteBackupsDialogResult?> ShowRewriteBackupsAsync(RewriteBackupsDialogRequest request) =>
+        (RewriteBackupsDialogResult?)await ShowAsync(request, answer => answer is null or RewriteBackupsDialogResult);
+
+    public async Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) =>
+        (string?)await ShowAsync(request, answer => answer is null or string);
+
     public Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request) =>
         ShowAsync(request, answer => answer == Close);
 
     public async Task<bool> ConfirmAsync(ConfirmRequest request) =>
         (bool)(await ShowAsync(request, answer => answer is bool))!;
+
+    public async Task<ConfirmOptionResult> ConfirmOptionAsync(ConfirmOptionRequest request) =>
+        (ConfirmOptionResult)(await ShowAsync(request, answer => answer is ConfirmOptionResult))!;
 
     public async Task<string?> PickSaveFileAsync(SaveFileDialogRequest request) =>
         (string?)await ShowAsync(request, answer => answer is null or string);

@@ -621,6 +621,10 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
 
         public Task<WorktreeMetadata?> ShowWorktreeLabelsAsync(WorktreeLabelsDialogRequest request) => throw new NotSupportedException();
 
+        public Task<RewriteBackupsDialogResult?> ShowRewriteBackupsAsync(RewriteBackupsDialogRequest request) => throw new NotSupportedException();
+
+        public Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) => throw new NotSupportedException();
+
         public Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request) => throw new NotSupportedException();
 
         public Task<bool> ConfirmAsync(ConfirmRequest request)
@@ -628,6 +632,8 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
             Shown.Add(request);
             return Task.FromResult(ConfirmAnswer);
         }
+
+        public Task<ConfirmOptionResult> ConfirmOptionAsync(ConfirmOptionRequest request) => throw new NotSupportedException();
 
         public Task<string?> PickSaveFileAsync(SaveFileDialogRequest request)
         {

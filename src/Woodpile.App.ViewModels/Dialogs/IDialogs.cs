@@ -40,9 +40,17 @@ public interface IDialogs
     /// <returns>Null when the user cancels.</returns>
     Task<WorktreeMetadata?> ShowWorktreeLabelsAsync(WorktreeLabelsDialogRequest request);
 
+    /// <returns>Null when the user closes the dialog.</returns>
+    Task<RewriteBackupsDialogResult?> ShowRewriteBackupsAsync(RewriteBackupsDialogRequest request);
+
+    /// <returns>Null when the user cancels.</returns>
+    Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request);
+
     Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request);
 
     Task<bool> ConfirmAsync(ConfirmRequest request);
+
+    Task<ConfirmOptionResult> ConfirmOptionAsync(ConfirmOptionRequest request);
 
     /// <summary>Opens the system save picker.</summary>
     /// <returns>The full path chosen by the user, or null when the user cancels.</returns>

@@ -26,14 +26,6 @@ public sealed class AsyncVoidGuardTests
     [
         new("src/Woodpile.App/Views/MainWindow.Appearance.cs", "OnSettingsClick",
             "It calls ShowSettingsDialogAsync, and that method calls RunUiAsync."),
-        new("src/Woodpile.App/Views/MainWindow.Rewrite.cs", "OnHistoryEditsClick",
-            "It calls OpenHistoryEditsAsync, and that method calls RunUiAsync."),
-        new("src/Woodpile.App/Views/MainWindow.Rewrite.cs", "OnRewordCommitClick",
-            "It calls RewordCommitAsync, and that method calls RunUiAsync."),
-        new("src/Woodpile.App/Views/MainWindow.Rewrite.cs", "OnFixupCommitClick",
-            "It calls FixupCommitAsync, and that method calls RunUiAsync."),
-        new("src/Woodpile.App/Views/MainWindow.Rewrite.cs", "OnDropCommitClick",
-            "It calls DropCommitAsync, and that method calls RunUiAsync."),
     ];
 
     [Fact]
