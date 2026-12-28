@@ -26,6 +26,10 @@ public sealed class AppPaths
         OperatingSystem.IsMacOS(),
         File.Exists);
 
+    /// <summary>Uses <paramref name="cacheDirectory"/> as the cache folder. Tests use it to keep files out of the profile.</summary>
+    public static AppPaths ForCacheDirectory(string cacheDirectory) =>
+        new(false, string.Empty, string.Empty, cacheDirectory);
+
     public static AppPaths Create(
         string baseDirectory,
         Func<string, string?> getEnvironmentVariable,

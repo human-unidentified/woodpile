@@ -131,11 +131,11 @@ public sealed class DiffParser
     {
         var result = await _runner.RunAsync(
             repoPath,
-            ["show", "--no-show-signature", "--encoding=UTF-8", "--format=", "--name-status", "-z", "-M", "--diff-merges=first-parent", sha],
+            ["show", "--no-show-signature", "--encoding=UTF-8", "--format=", "--raw", "--no-abbrev", "-z", "-M", "--diff-merges=first-parent", sha],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        return ParseNameStatus(result.StandardOutput);
+        return ParseRaw(result.StandardOutput);
     }
 
     public async Task<IReadOnlyList<FileChange>> ReadComparisonFileChangesAsync(
@@ -146,11 +146,11 @@ public sealed class DiffParser
     {
         var result = await _runner.RunAsync(
             repoPath,
-            ["diff", "--name-status", "-z", "-M", fromSha, toSha],
+            ["diff", "--raw", "--no-abbrev", "-z", "-M", fromSha, toSha],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        return ParseNameStatus(result.StandardOutput);
+        return ParseRaw(result.StandardOutput);
     }
 
     public Task<IReadOnlyList<DiffFile>> ReadComparisonDiffAsync(
@@ -336,6 +336,91 @@ public sealed class DiffParser
         arguments.Add("--");
         arguments.AddRange(filtered);
     }
+
+    /// <summary>Parses the output of <c>git show --raw -z -M</c> or <c>git diff --raw -z -M</c>.</summary>
+    public static IReadOnlyList<FileChange> ParseRaw(string output)
+    {
+        var changes = new List<FileChange>();
+        var tokens = output.Split('\0');
+        var i = 0;
+
+        while (i < tokens.Length)
+        {
+            var meta = tokens[i++];
+            if (meta.Length == 0)
+            {
+                continue;
+            }
+
+            if (!meta.StartsWith(':'))
+            {
+                break;
+            }
+
+            var fields = meta[1..].Split(' ');
+            if (fields.Length < 5)
+            {
+                break;
+            }
+
+            var oldMode = NonZero(fields[0]);
+            var newMode = NonZero(fields[1]);
+            var oldOid = NonZero(fields[2]);
+            var newOid = NonZero(fields[3]);
+            var status = fields[4];
+            var code = status.Length > 0 ? status[0] : 'M';
+            if (code is 'R' or 'C')
+            {
+                if (i + 1 >= tokens.Length)
+                {
+                    break;
+                }
+
+                var oldPath = tokens[i++];
+                var newPath = tokens[i++];
+                changes.Add(new FileChange(
+                    newPath,
+                    oldPath,
+                    code == 'R' ? FileChangeStatus.Renamed : FileChangeStatus.Copied,
+                    IsStaged: false)
+                {
+                    OldOid = oldOid,
+                    NewOid = newOid,
+                    OldMode = oldMode,
+                    NewMode = newMode,
+                });
+            }
+            else
+            {
+                if (i >= tokens.Length)
+                {
+                    break;
+                }
+
+                var path = tokens[i++];
+                var kind = code switch
+                {
+                    'A' => FileChangeStatus.Added,
+                    'D' => FileChangeStatus.Deleted,
+                    'T' => FileChangeStatus.TypeChanged,
+                    'U' => FileChangeStatus.Unmerged,
+                    _ => FileChangeStatus.Modified,
+                };
+                changes.Add(new FileChange(path, null, kind, IsStaged: false)
+                {
+                    OldOid = oldOid,
+                    NewOid = newOid,
+                    OldMode = oldMode,
+                    NewMode = newMode,
+                });
+            }
+        }
+
+        return changes;
+    }
+
+    private static string? NonZero(string value) =>
+        value.Length == 0 || value.All(character => character == '0') ? null : value;
 
     public static IReadOnlyList<FileChange> ParseNameStatus(string output)
     {

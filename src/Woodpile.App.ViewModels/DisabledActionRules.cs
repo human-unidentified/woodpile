@@ -69,4 +69,87 @@ public static class DisabledActionRules
         isComparison ? FileHistoryComparisonHint
         : !hasCommit ? "The selected commit is not available."
         : null;
+
+    public static string? OpenSnapshotBlockedReason(RepositoryFileSnapshot? snapshot, bool repositoryAvailable = true)
+    {
+        if (!repositoryAvailable)
+        {
+            return "The repository is not available.";
+        }
+
+        if (snapshot is null)
+        {
+            return "Select a file first.";
+        }
+
+        if (snapshot.IsWorkingCopy)
+        {
+            return null;
+        }
+
+        if (snapshot.CommitSha.Length == 0)
+        {
+            return snapshot.Kind == TreeEntryKind.Tree ? "Select a file, not a folder." : "This file is not shown at one commit. Select one commit.";
+        }
+
+        return snapshot.Kind switch
+        {
+            TreeEntryKind.Tree => "Select a file, not a folder.",
+            TreeEntryKind.Submodule => "Submodules are not opened as files.",
+            TreeEntryKind.Symlink => "Symbolic links are not opened as files.",
+            _ when snapshot.Oid.Length == 0 || snapshot.Path.Length == 0 => "This file does not exist at this commit.",
+            _ => null,
+        };
+    }
+
+    public static string? SaveAsBlockedReason(RepositoryFileSnapshot? snapshot, bool repositoryAvailable = true) =>
+        OpenSnapshotBlockedReason(snapshot, repositoryAvailable);
+
+    public static string? WorkingFileBlockedReason(WorkingFileCheck check, bool repositoryAvailable = true) =>
+        !repositoryAvailable ? "The repository is not available."
+        : check.IsSafe ? null
+        : check.Reason ?? RepositoryPathSafety.MissingFileReason;
+
+    public static string? OpenInEditorBlockedReason(
+        RepositoryFileSnapshot? snapshot,
+        string? headSha,
+        WorkingFileCheck workingFile,
+        bool repositoryAvailable = true)
+    {
+        if (!repositoryAvailable)
+        {
+            return "The repository is not available.";
+        }
+
+        if (snapshot is null)
+        {
+            return "Select a file first.";
+        }
+
+        if (!snapshot.IsWorkingCopy)
+        {
+            var snapshotBlocked = OpenSnapshotBlockedReason(snapshot, repositoryAvailable);
+            if (snapshotBlocked is not null)
+            {
+                return snapshotBlocked;
+            }
+
+            if (snapshot.CommitSha.Length == 0)
+            {
+                return "Select a commit first.";
+            }
+
+            if (string.IsNullOrEmpty(headSha) || !string.Equals(snapshot.CommitSha, headSha, StringComparison.Ordinal))
+            {
+                return "Open in editor opens the working file at the current HEAD. This file is from another commit. Select the HEAD commit or use Changes.";
+            }
+        }
+
+        return workingFile.IsSafe ? null : workingFile.Reason ?? RepositoryPathSafety.MissingFileReason;
+    }
+
+    public static string? CopyCommitShaBlockedReason(bool hasCommitSha, bool isComparison) =>
+        isComparison ? "Copy SHA is available for one commit. Select one commit."
+        : !hasCommitSha ? "No commit is selected."
+        : null;
 }

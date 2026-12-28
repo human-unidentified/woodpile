@@ -23,6 +23,9 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly SettingsStore _settingsStore;
     private readonly FileLog? _fileLog;
     private readonly IPlatformShell _platformShell;
+    private readonly IDialogs _dialogs;
+    private readonly OpenedCopyStore _openedCopies;
+    private FileActionsFlow? _fileActions;
     private readonly IUiDispatcher _ui;
     private readonly SyntaxService _syntax;
     private readonly Func<string, string?> _toHexColor;
@@ -152,7 +155,38 @@ public partial class MainWindowViewModel : ViewModelBase
     internal bool IsSyntaxIdle => _syntax.IsIdle;
 
     internal RepoBrowserDependencies CreateBrowserDependencies(Func<Task>? optimizeAsync = null) =>
-        new(_ui, _syntax, Diff, optimizeAsync, _browserHistoryFirstParent, SaveBrowserHistoryFirstParent);
+        new(
+            _ui,
+            _syntax,
+            Diff,
+            optimizeAsync,
+            _browserHistoryFirstParent,
+            SaveBrowserHistoryFirstParent,
+            FileActions,
+            EditorCommand);
+
+    internal RepoBrowserDependencies CreateBrowserDependencies(
+        Func<Task>? optimizeAsync,
+        IDialogs browserDialogs,
+        Action<string> reportStatus) =>
+        new(
+            _ui,
+            _syntax,
+            Diff,
+            optimizeAsync,
+            _browserHistoryFirstParent,
+            SaveBrowserHistoryFirstParent,
+            CreateFileActions(browserDialogs, reportStatus),
+            EditorCommand,
+            reportStatus);
+
+    internal FileActionsFlow CreateFileActions(IDialogs dialogs, Action<string>? reportStatus) =>
+        new(
+            dialogs,
+            _platformShell,
+            _openedCopies,
+            logCritical: LogCritical,
+            reportStatus: reportStatus);
 
     // The overlays leave the diff under them on screen for Avalonia, but nobody sees it.
     public bool IsHistoryDiffCovered => IsChangesOverlayVisible || IsFileHistoryOverlayVisible || IsBlameOverlayVisible;
@@ -381,6 +415,8 @@ public partial class MainWindowViewModel : ViewModelBase
         _settingsStore = settingsStore;
         _fileLog = fileLog;
         _platformShell = platformShell;
+        _dialogs = dialogs;
+        _openedCopies = new OpenedCopyStore(cacheDirectory);
         _ui = ui;
         _syntax = new SyntaxService(ui, SyntaxLoader.Create(WarnSyntax), WarnSyntax);
         _cacheDirectory = cacheDirectory;
@@ -410,6 +446,9 @@ public partial class MainWindowViewModel : ViewModelBase
     public WorktreeFlow Worktree { get; }
 
     public SubmoduleFlow Submodule { get; }
+
+    public FileActionsFlow FileActions =>
+        _fileActions ??= CreateFileActions(_dialogs, text => StatusMessage = text);
 
     public ObservableCollection<RepoTabViewModel> Tabs { get; } = [];
 

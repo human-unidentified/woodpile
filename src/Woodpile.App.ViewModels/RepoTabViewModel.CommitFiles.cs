@@ -112,7 +112,17 @@ public partial class RepoTabViewModel
                 change.Path,
                 change.OldPath,
                 $"{StatusLetter(change.Status)}  {change.Path}",
-                change.Status))
+                change.Status)
+            {
+                BlobOid = change.NewOid,
+                Kind = change.NewMode switch
+                {
+                    "160000" => TreeEntryKind.Submodule,
+                    "120000" => TreeEntryKind.Symlink,
+                    _ => TreeEntryKind.Blob,
+                },
+                Mode = change.NewMode,
+            })
             .ToList();
 
         // Closed folders stay closed only while the same commit or pair is shown.

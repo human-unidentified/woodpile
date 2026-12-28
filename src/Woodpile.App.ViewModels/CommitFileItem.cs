@@ -4,6 +4,13 @@ namespace Woodpile.App.ViewModels;
 
 public sealed record CommitFileItem(string Path, string? OldPath, string Label, FileChangeStatus Status)
 {
+    /// <summary>The blob id at the selected commit side. Null for a file deleted in the commit.</summary>
+    public string? BlobOid { get; init; }
+
+    public TreeEntryKind Kind { get; init; } = TreeEntryKind.Blob;
+
+    public string? Mode { get; init; }
+
     public string DisplayPath => IsRenamed && !string.IsNullOrEmpty(OldPath)
         ? $"{OldPath} -> {Path}"
         : Path;

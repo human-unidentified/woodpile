@@ -52,8 +52,11 @@ public partial class RepoTabViewModel
     private HistoryTips? ReadCurrentTips() =>
         HistoryTips.Create(ShowAllBranches, _lastRefs, CurrentHeadSha(), ReadShallowStamp());
 
-    private string? CurrentHeadSha() =>
+    /// <summary>The HEAD commit SHA from the loaded refs, or from the status of a detached HEAD.</summary>
+    public string? CurrentHeadSha() =>
         _lastRefs.FirstOrDefault(reference => reference.IsCurrent)?.TargetSha ?? (HeadSha.Length > 0 ? HeadSha : null);
+
+    string? IRepoBrowserHost.HeadCommitSha => CurrentHeadSha();
 
     private string ReadShallowStamp()
     {

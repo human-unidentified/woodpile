@@ -80,6 +80,47 @@ public sealed class DisabledActionRulesTests
         Assert.NotNull(DisabledActionRules.FileHistoryAtCommitBlockedReason(isComparison: false, hasCommit: false));
     }
 
+    [Fact]
+    public void OpenSnapshot_ExplainsFoldersSubmodulesLinksAndMissingCommit()
+    {
+        var folder = new RepositoryFileSnapshot("/repo", "sha", "oid", "dir", null, TreeEntryKind.Tree);
+        var submodule = folder with { Kind = TreeEntryKind.Submodule };
+        var link = folder with { Kind = TreeEntryKind.Symlink };
+        var deleted = folder with { Kind = TreeEntryKind.Blob, Path = "a.txt", Oid = string.Empty };
+        var comparison = folder with { Kind = TreeEntryKind.Blob, Path = "a.txt", CommitSha = string.Empty };
+        var file = folder with { Kind = TreeEntryKind.Blob, Path = "a.txt" };
+
+        Assert.Contains("Select a file", DisabledActionRules.OpenSnapshotBlockedReason(folder)!);
+        Assert.Contains("Submodules", DisabledActionRules.OpenSnapshotBlockedReason(submodule)!);
+        Assert.Contains("Symbolic links", DisabledActionRules.OpenSnapshotBlockedReason(link)!);
+        Assert.Contains("does not exist at this commit", DisabledActionRules.OpenSnapshotBlockedReason(deleted)!);
+        Assert.Contains("Select one commit", DisabledActionRules.OpenSnapshotBlockedReason(comparison)!);
+        Assert.Null(DisabledActionRules.OpenSnapshotBlockedReason(file));
+        Assert.Contains("not available", DisabledActionRules.OpenSnapshotBlockedReason(file, repositoryAvailable: false)!);
+    }
+
+    [Fact]
+    public void OpenInEditor_NeedsTheHeadCommitAndASafeWorkingFile()
+    {
+        var snapshot = new RepositoryFileSnapshot("/repo", "head", "oid", "a.txt", null, TreeEntryKind.Blob);
+        var working = WorkingFileCheck.Ok("/repo/a.txt");
+        var missing = WorkingFileCheck.Fail(RepositoryPathSafety.MissingFileReason);
+
+        Assert.Null(DisabledActionRules.OpenInEditorBlockedReason(snapshot, "head", working));
+        Assert.Contains("current HEAD", DisabledActionRules.OpenInEditorBlockedReason(snapshot, "other", working)!);
+        Assert.Equal(RepositoryPathSafety.MissingFileReason, DisabledActionRules.OpenInEditorBlockedReason(snapshot, "head", missing));
+        Assert.Null(DisabledActionRules.OpenInEditorBlockedReason(
+            RepositoryFileSnapshot.WorkingCopy("/repo", "a.txt"), "anything", working));
+    }
+
+    [Fact]
+    public void CopyCommitSha_IsBlockedForAComparisonOrWithoutACommit()
+    {
+        Assert.Null(DisabledActionRules.CopyCommitShaBlockedReason(hasCommitSha: true, isComparison: false));
+        Assert.NotNull(DisabledActionRules.CopyCommitShaBlockedReason(hasCommitSha: true, isComparison: true));
+        Assert.NotNull(DisabledActionRules.CopyCommitShaBlockedReason(hasCommitSha: false, isComparison: false));
+    }
+
     [Theory]
     [InlineData(false, false, "text", null, "No files are staged. Stage a file first.")]
     [InlineData(true, false, "  ", null, "Write a commit message first.")]

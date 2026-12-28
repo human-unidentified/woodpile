@@ -66,6 +66,8 @@ public sealed partial class RepoBrowserViewModel
             OnPropertyChanged(nameof(Breadcrumbs));
             OnPropertyChanged(nameof(CurrentSelection));
             OnPropertyChanged(nameof(CanBlame));
+            OnPropertyChanged(nameof(CanShowFileActions));
+            OnPropertyChanged(nameof(FileActionsToolTip));
             OnViewStateChanged(RepoBrowserHistoryChange.ContextChanged, restore: null);
         }
     }
@@ -104,6 +106,8 @@ public sealed partial class RepoBrowserViewModel
         OnPropertyChanged(nameof(Breadcrumbs));
         OnPropertyChanged(nameof(CurrentSelection));
         OnPropertyChanged(nameof(CanBlame));
+        OnPropertyChanged(nameof(CanShowFileActions));
+        OnPropertyChanged(nameof(FileActionsToolTip));
         OnViewStateChanged(RepoBrowserHistoryChange.ContextChanged, restore: null);
     }
 

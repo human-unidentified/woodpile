@@ -18,6 +18,7 @@ public sealed class RepoTreeRow : IExpandableRow
         Kind = entry.Kind;
         Oid = entry.Oid;
         Size = entry.Size;
+        Mode = entry.Mode;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -33,6 +34,8 @@ public sealed class RepoTreeRow : IExpandableRow
     public TreeEntryKind Kind { get; }
 
     public string Oid { get; }
+
+    public string Mode { get; }
 
     public long? Size { get; }
 

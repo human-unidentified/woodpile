@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Platform.Storage;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Model;
 
@@ -54,6 +55,17 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
     public Task<bool> ConfirmAsync(ConfirmRequest request) =>
         new ConfirmDialog(request.Title, request.Question, request.Detail, request.ConfirmText, request.Dangerous, request.Items)
             .ShowDialog<bool>(Owner);
+
+    public async Task<string?> PickSaveFileAsync(SaveFileDialogRequest request)
+    {
+        var storage = Owner.StorageProvider;
+        var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = request.Title,
+            SuggestedFileName = request.SuggestedFileName,
+        });
+        return file?.TryGetLocalPath();
+    }
 
     public Task ShowErrorAsync(string title, string message) => new ErrorDialog(title, message).ShowDialog(Owner);
 }
