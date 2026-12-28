@@ -6,8 +6,6 @@ namespace Woodpile.Tests.Git.Ops;
 
 public sealed class WatcherTimerErrorTests : IDisposable
 {
-    private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(15);
     private readonly string _root = Directory.CreateTempSubdirectory("woodpile-watcher-error-").FullName;
 
     public void Dispose() => TestDirectory.Delete(_root);
@@ -15,17 +13,17 @@ public sealed class WatcherTimerErrorTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ThrowingSubscriber_IsCaughtAndLogged(bool worktreeWatcher)
+    public void ThrowingSubscriber_IsCaughtAndLogged(bool worktreeWatcher)
     {
-        var tree = Path.Combine(_root, $"repo-{worktreeWatcher}");
-        Directory.CreateDirectory(tree);
+        var tree = Path.Combine(_root, $"missing-{worktreeWatcher}");
         var log = new FileLog(Path.Combine(_root, $"logs-{worktreeWatcher}"));
-        using var watcher = new Watcher(tree, worktreeWatcher, log);
+        var time = new ManualTimeProvider();
+        using var watcher = new Watcher(tree, worktreeWatcher, log, time);
         var error = new InvalidOperationException("Subscriber failed.");
         watcher.Subscribe(() => throw error, out var unsubscribeThrowing);
-        var file = Path.Combine(tree, "file.txt");
 
-        await WriteUntilAsync(file, () => ReadLog(log).Contains("Subscriber failed.", StringComparison.Ordinal));
+        watcher.Change();
+        time.Advance(TimeSpan.FromMilliseconds(EventPause.Milliseconds));
 
         var text = ReadLog(log);
         Assert.Contains("| ERROR | app |", text);
@@ -34,23 +32,9 @@ public sealed class WatcherTimerErrorTests : IDisposable
         unsubscribeThrowing();
         var raised = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         watcher.Subscribe(() => raised.TrySetResult(true), out _);
-        await WriteUntilAsync(file, () => raised.Task.IsCompleted);
-        Assert.True(await raised.Task);
-    }
-
-    private static async Task WriteUntilAsync(string file, Func<bool> condition)
-    {
-        var end = DateTime.UtcNow + Limit;
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < end, "The watcher did not finish the expected callback.");
-            File.WriteAllText(file, Guid.NewGuid().ToString());
-            var attemptEnd = DateTime.UtcNow + AttemptTimeout;
-            while (!condition() && DateTime.UtcNow < attemptEnd)
-            {
-                await Task.Delay(25);
-            }
-        }
+        watcher.Change();
+        time.Advance(TimeSpan.FromMilliseconds(EventPause.Milliseconds));
+        Assert.True(raised.Task.IsCompletedSuccessfully);
     }
 
     private static string ReadLog(FileLog log)
@@ -69,16 +53,38 @@ public sealed class WatcherTimerErrorTests : IDisposable
     {
         private readonly RepoWatcher? _repoWatcher;
         private readonly WorktreeWatcher? _worktreeWatcher;
+        private readonly string _tree;
 
-        public Watcher(string watcherTree, bool worktreeWatcher, FileLog log)
+        public Watcher(string tree, bool worktreeWatcher, FileLog log, TimeProvider time)
         {
+            _tree = tree;
             if (worktreeWatcher)
             {
-                _worktreeWatcher = new WorktreeWatcher(watcherTree, log: log);
+                _worktreeWatcher = new WorktreeWatcher(tree, null, WorkingTreeChanges.DefaultCheckLimit, time, log);
             }
             else
             {
-                _repoWatcher = new RepoWatcher(watcherTree, Path.Combine(watcherTree, ".git"), log: log);
+                _repoWatcher = new RepoWatcher(
+                    tree,
+                    Path.Combine(tree, ".git"),
+                    null,
+                    null,
+                    WorkingTreeChanges.DefaultCheckLimit,
+                    time,
+                    log);
+            }
+        }
+
+        public void Change()
+        {
+            var path = Path.Combine(_tree, "src", "a.txt");
+            if (_worktreeWatcher is not null)
+            {
+                _worktreeWatcher.HandleChange(path, WatcherChangeTypes.Changed);
+            }
+            else
+            {
+                _repoWatcher?.HandleWorkingChange(path, WatcherChangeTypes.Changed);
             }
         }
 
