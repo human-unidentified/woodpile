@@ -17,6 +17,18 @@ public partial class RepoTabViewModel
 
     public event Action<string?>? SearchStatusChanged;
 
+    private List<int> _searchMatches = [];
+    private HashSet<int> _searchMatchSet = [];
+    private bool _searchIncomplete;
+    private bool _searchStopped;
+    private string? _searchUnavailableMessage;
+    private bool _searchSourcePublished;
+    private bool _searchResultsReady;
+    private int _activeSearchSourceGeneration;
+
+    // Test seam (InternalsVisibleTo): true when search results wait for a pending filter scan.
+    internal bool HasPendingSearchResultsForTests => _searchResultsReady && !_searchSourcePublished;
+
     partial void OnSearchTextChanged(string value) => ScheduleSearch(value);
 
     public void ScheduleSearch(string? rawQuery)
@@ -68,6 +80,37 @@ public partial class RepoTabViewModel
         _activeSearchSource = null;
         IsSearchActive = false;
         IsFileSearch = false;
+        _searchIncomplete = false;
+        _searchStopped = false;
+        _searchUnavailableMessage = null;
+        _searchSourcePublished = false;
+        _searchResultsReady = false;
+        _activeSearchSourceGeneration = 0;
+        _searchMatches = [];
+        _searchMatchSet = [];
+        if (HasActiveFilter)
+        {
+            var source = _historySource;
+            if (!_filterAwaitingApply && source is not null && ReferenceEquals(_filterMatchSource, source))
+            {
+                var filterSource = BuildFilterSource(source, _filterMatches);
+                _filterSource = filterSource;
+                var selectedSha = SelectedCommit?.Sha;
+                var place = FirstVisibleRow?.Invoke();
+                ShowResultSource(filterSource, selectedSha, place);
+                UpdateFilterCountSummary();
+            }
+            else if (!_filterAwaitingApply && source is not null)
+            {
+                ScheduleFilterApply();
+            }
+
+            _selectedInSearch = null;
+            OnPropertyChanged(nameof(HistoryEmptyMessage));
+            SearchStatusChanged?.Invoke(null);
+            return;
+        }
+
         if (wasActive && _historySource is not null)
         {
             ShowHistoryAfterSearch(_historySource);
@@ -79,10 +122,11 @@ public partial class RepoTabViewModel
 
         if (_historySource is not null)
         {
-            HistorySummary = _historySource.Count == 1 ? "1 commit" : $"{_historySource.Count:N0} commits";
+            SetFullHistorySummary();
         }
 
         ForgetPlaceBeforeSearch();
+        OnPropertyChanged(nameof(HistoryEmptyMessage));
         SearchStatusChanged?.Invoke(null);
     }
 
@@ -136,28 +180,34 @@ public partial class RepoTabViewModel
 
         try
         {
+            var wasResultView = IsResultViewActive;
             if (IsSearchActive)
             {
-                // The new results have no selection. The choice in the old ones still counts.
+                // The choice in the old results still counts when the new ones arrive.
                 _selectedInSearch = SelectedCommit?.Sha ?? _selectedInSearch;
             }
-            else
+            else if (!wasResultView)
             {
                 _selectedBeforeSearch = SelectedCommit?.Sha;
                 _placeBeforeSearch = FirstVisibleRow?.Invoke();
+                _selectedInSearch = null;
             }
 
             IsSearchActive = true;
-            var resultSource = new SearchResultsSource(source);
-            _activeSearchSource = resultSource;
-            HistoryItems = resultSource;
-            ResetCommitComparison();
-            SelectedCommit = null;
-            HistorySummary = "Found 0";
             IsFileSearch = query.Field == SearchField.File;
+            _searchIncomplete = false;
+            _searchStopped = false;
+            _searchUnavailableMessage = null;
+            _searchSourcePublished = false;
+            _searchResultsReady = false;
             if (query.Field == SearchField.File)
             {
-                await SearchFilesByPathIndexAsync(query, resultSource, source.Index, generation, token).ConfigureAwait(false);
+                var fileResultSource = new SearchResultsSource(source);
+                _activeSearchSource = fileResultSource;
+                _activeSearchSourceGeneration = generation;
+                _searchMatches = [];
+                _searchMatchSet = [];
+                await SearchFilesByPathIndexAsync(query, fileResultSource, source.Index, generation, token).ConfigureAwait(false);
                 return;
             }
 
@@ -167,20 +217,38 @@ public partial class RepoTabViewModel
                 return;
             }
 
+            SearchResultsSource? resultSource = null;
             await _ui.InvokeAsync(() =>
             {
-                if (token.IsCancellationRequested || generation != _searchGeneration || !ReferenceEquals(_activeSearchSource, resultSource))
+                if (token.IsCancellationRequested || generation != _searchGeneration
+                    || !ReferenceEquals(_historySource, source) || !IsSearchActive)
                 {
                     return;
                 }
 
-                foreach (var index in matches)
+                resultSource = new SearchResultsSource(source);
+                _activeSearchSource = resultSource;
+                _activeSearchSourceGeneration = generation;
+                _searchMatches = [];
+                _searchMatchSet = [];
+                AddSearchPositions(resultSource, matches);
+                _searchResultsReady = true;
+                if (_filterAwaitingApply)
                 {
-                    resultSource.AddIndex(index);
+                    return;
                 }
 
-                HistorySummary = $"Found {resultSource.Count}";
+                var selectedSha = wasResultView ? SelectedCommit?.Sha : null;
+                var place = wasResultView ? FirstVisibleRow?.Invoke() : null;
+                ShowResultSource(resultSource, selectedSha, place);
+                _searchSourcePublished = true;
+                UpdateSearchSummary();
             });
+
+            if (resultSource is null || token.IsCancellationRequested || generation != _searchGeneration)
+            {
+                return;
+            }
 
             if (query.Field == SearchField.All && !string.IsNullOrWhiteSpace(query.Text))
             {
@@ -203,6 +271,65 @@ public partial class RepoTabViewModel
                 });
             }
         }
+    }
+
+    private void AddSearchPositions(SearchResultsSource resultSource, IReadOnlyList<int> positions)
+    {
+        var filterLookup = _filterMatchLookup;
+        var filterPending = _filterAwaitingApply;
+        foreach (var position in positions)
+        {
+            if (!_searchMatchSet.Add(position))
+            {
+                continue;
+            }
+
+            _searchMatches.Add(position);
+            var canShow = !HasActiveFilter
+                || (!filterPending && filterLookup is not null && filterLookup.Contains(position));
+            if (canShow)
+            {
+                resultSource.AddIndex(position);
+            }
+        }
+    }
+
+    private bool TryPublishSearchResultSource(SearchResultsSource resultSource)
+    {
+        if (_searchSourcePublished || _filterAwaitingApply || !IsSearchActive
+            || _activeSearchSourceGeneration != _searchGeneration
+            || !ReferenceEquals(_activeSearchSource, resultSource)
+            || _historySource is null || !ReferenceEquals(resultSource.Index, _historySource.Index))
+        {
+            return false;
+        }
+
+        var selectedSha = SelectedCommit?.Sha;
+        var place = FirstVisibleRow?.Invoke();
+        resultSource.ReplaceIndices(FilteredSearchIndices());
+        ShowResultSource(resultSource, selectedSha, place);
+        _searchSourcePublished = true;
+        UpdateSearchSummary();
+        return true;
+    }
+
+    private void UpdateSearchSummary()
+    {
+        if (!IsSearchActive || !_searchSourcePublished)
+        {
+            return;
+        }
+
+        if (_searchUnavailableMessage is not null)
+        {
+            HistorySummary = _searchUnavailableMessage;
+            return;
+        }
+
+        var count = _activeSearchSource?.Count ?? 0;
+        HistorySummary = _searchIncomplete
+            ? $"Found {count} (incomplete)"
+            : CommitSearch.Summary(count, _searchStopped);
     }
 
     private async Task SearchBodiesAsync(
@@ -254,10 +381,7 @@ public partial class RepoTabViewModel
     {
         var completed = await CommitSearch.ReadAsync(lines, index.TryGetIndex, positions => ShowAsync(positions, stopped: false))
             .ConfigureAwait(false);
-        if (!completed)
-        {
-            await ShowAsync([], stopped: true).ConfigureAwait(false);
-        }
+        await ShowAsync([], stopped: !completed).ConfigureAwait(false);
 
         async Task ShowAsync(IReadOnlyList<int> positions, bool stopped) =>
             await _ui.InvokeAsync(() =>
@@ -267,12 +391,13 @@ public partial class RepoTabViewModel
                     return;
                 }
 
-                foreach (var position in positions)
+                AddSearchPositions(resultSource, positions);
+                _searchStopped = stopped;
+                _searchResultsReady = true;
+                if (!TryPublishSearchResultSource(resultSource) && _searchSourcePublished)
                 {
-                    resultSource.AddIndex(position);
+                    UpdateSearchSummary();
                 }
-
-                HistorySummary = CommitSearch.Summary(resultSource.Count, stopped);
             });
     }
 
@@ -427,7 +552,9 @@ public partial class RepoTabViewModel
                 {
                     if (generation == _searchGeneration && ReferenceEquals(_activeSearchSource, resultSource))
                     {
-                        HistorySummary = "The file list is not available. Use Search via git.";
+                        _searchUnavailableMessage = "The file list is not available. Use Search via git.";
+                        _searchResultsReady = true;
+                        TryPublishSearchResultSource(resultSource);
                     }
                 });
                 return;
@@ -452,14 +579,13 @@ public partial class RepoTabViewModel
                     return;
                 }
 
-                foreach (var position in matches)
+                AddSearchPositions(resultSource, matches);
+                _searchIncomplete = !complete;
+                _searchResultsReady = true;
+                if (!TryPublishSearchResultSource(resultSource) && _searchSourcePublished)
                 {
-                    resultSource.AddIndex(position);
+                    UpdateSearchSummary();
                 }
-
-                HistorySummary = complete
-                    ? $"Found {resultSource.Count}"
-                    : $"Found {resultSource.Count} (incomplete)";
             });
         }
         catch (OperationCanceledException)
@@ -487,6 +613,9 @@ public partial class RepoTabViewModel
         var token = _searchCancellation?.Token ?? CancellationToken.None;
         try
         {
+            _searchIncomplete = false;
+            _searchStopped = false;
+            _searchUnavailableMessage = null;
             SearchStatusChanged?.Invoke("Searching files via git...");
             List<string> arguments =
             [

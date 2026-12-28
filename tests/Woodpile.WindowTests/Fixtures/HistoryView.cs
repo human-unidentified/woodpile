@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
@@ -18,6 +19,9 @@ internal sealed class HistoryView(WindowDriver driver)
         .OrderBy(Top)
         .ToList();
 
+    /// <summary>Rows whose whole height is inside the list viewport, so their center is a safe click point.</summary>
+    public IReadOnlyList<ListBoxItem> FullyVisibleRows => Rows.Where(IsFullyVisible).ToList();
+
     /// <summary>The first row in view with its position, and the selected commit.</summary>
     public string Place => Rows is [var first, ..]
         ? $"{Subject(first)} at {Top(first):0}, selected {driver.Tab.SelectedCommit?.Subject ?? "nothing"}, "
@@ -33,11 +37,39 @@ internal sealed class HistoryView(WindowDriver driver)
 
     public int IndexOf(ListBoxItem row) => _list.IndexFromContainer(row);
 
+    public bool IsFullyVisible(ListBoxItem row)
+    {
+        var top = Top(row);
+        return row.IsVisible && top >= -0.5 && top + row.Bounds.Height <= _list.Bounds.Height + 0.5;
+    }
+
+    /// <summary>Clicks inside the visible part of a row, even when its center is clipped by the list viewport.</summary>
+    public void Click(ListBoxItem row)
+    {
+        var top = Top(row);
+        var visibleTop = Math.Max(top, 0);
+        var visibleBottom = Math.Min(top + row.Bounds.Height, _list.Bounds.Height);
+        if (visibleBottom <= visibleTop)
+        {
+            throw new InvalidOperationException($"The history row '{Subject(row)}' is not visible in the list.");
+        }
+
+        var window = WindowDriver.WindowOf(_list);
+        var point = _list.TranslatePoint(
+            new Point(_list.Bounds.Width / 2, (visibleTop + visibleBottom) / 2),
+            window) ?? throw new InvalidOperationException("The history list is not in its window.");
+        window.MouseMove(point);
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        window.MouseMove(default);
+    }
+
     /// <summary>Selects a row in the middle of the history and moves it out of view.</summary>
     public async Task GoToAPlaceAwayFromTheSelectionAsync()
     {
         await PageDownAsync(pages: 3);
-        WindowDriver.Click(Rows[5]);
+        var rows = FullyVisibleRows;
+        Click(rows[Math.Min(5, rows.Count - 1)]);
         await PageDownAsync(pages: 2);
         Assert.DoesNotContain(driver.Tab.SelectedCommit!.Subject, Rows.Select(Subject));
     }
@@ -46,7 +78,7 @@ internal sealed class HistoryView(WindowDriver driver)
     {
         if (!_list.IsKeyboardFocusWithin)
         {
-            WindowDriver.Click(Rows[0]);
+            Click(FullyVisibleRows[0]);
         }
 
         for (var page = 0; page < pages; page++)

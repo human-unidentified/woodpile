@@ -11,7 +11,7 @@ public sealed class CompactCommitStore
 
     private byte[] _shas = new byte[ShaLength * InitialCapacity];
     private int[] _authorIds = new int[InitialCapacity];
-    private int[] _dates = new int[InitialCapacity];
+    private long[] _dates = new long[InitialCapacity];
     private int[] _subjectOffsets = new int[InitialCapacity + 1];
     private byte[] _subjectBytes = new byte[64 * 1024];
     private int[] _parentOffsets = new int[InitialCapacity + 1];
@@ -99,7 +99,7 @@ public sealed class CompactCommitStore
         }
 
         _authorIds[_count] = authorId;
-        _dates[_count] = (int)Math.Clamp(unixSeconds, int.MinValue, int.MaxValue);
+        _dates[_count] = unixSeconds;
 
         _subjectOffsets[_count] = _subjectByteCount;
         var required = checked(_subjectByteCount + Encoding.UTF8.GetByteCount(subject));
@@ -193,6 +193,8 @@ public sealed class CompactCommitStore
     public DateTimeOffset GetDate(int index) => DateTimeOffset.FromUnixTimeSeconds(_dates[index]);
 
     public string GetAuthor(int index) => _authors[_authorIds[index]];
+
+    public string[] GetAuthors() => _authors.ToArray();
 
     public string GetSubject(int index)
     {

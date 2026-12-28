@@ -60,6 +60,57 @@ public sealed class SearchResultsSource : IList, INotifyCollectionChanged
                 position));
     }
 
+    public void AddIndices(IReadOnlyList<int> indices)
+    {
+        var added = new List<int>(indices.Count);
+        foreach (var index in indices)
+        {
+            if (_seen.Add(index))
+            {
+                added.Add(index);
+            }
+        }
+
+        if (added.Count == 0)
+        {
+            return;
+        }
+
+        var position = _indices.Count;
+        _indices.AddRange(added);
+        CollectionChanged?.Invoke(
+            this,
+            new NotifyCollectionChangedEventArgs(
+                NotifyCollectionChangedAction.Add,
+                new object?[added.Count],
+                position));
+    }
+
+    public void ReplaceIndices(IReadOnlyList<int> indices)
+    {
+        var next = new List<int>(indices.Count);
+        var seen = new HashSet<int>();
+        foreach (var index in indices)
+        {
+            if (seen.Add(index))
+            {
+                next.Add(index);
+            }
+        }
+
+        _indices.Clear();
+        _indices.AddRange(next);
+        _seen.Clear();
+        foreach (var index in next)
+        {
+            _seen.Add(index);
+        }
+
+        CollectionChanged?.Invoke(
+            this,
+            new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+    }
+
     public IEnumerator GetEnumerator()
     {
         for (var i = 0; i < _indices.Count; i++)

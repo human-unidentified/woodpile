@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Woodpile.App.ViewModels"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="340"
+             x:Class="Woodpile.App.Views.HistoryFilterPanel"
+             x:DataType="vm:RepoTabViewModel">
+    <Border Classes="card" Width="340">
+        <StackPanel Spacing="{StaticResource Space8}">
+            <TextBlock Text="Filter history" Classes="subtitle" />
+            <TextBlock Text="Dates use the author date in local calendar days. After a rebase the author date does not change."
+                       Classes="caption muted"
+                       TextWrapping="Wrap" />
+
+            <TextBlock Text="Authors" Classes="title" />
+            <Border Background="Transparent"
+                    IsVisible="{Binding HasFilteredAuthors}"
+                    ToolTip.Tip="Filter the list of authors by part of a name.">
+                <TextBox x:Name="AuthorSearchBox"
+                         Classes="compact"
+                         PlaceholderText="e.g. Alex Morgan"
+                         Text="{Binding FilterAuthorSearchText, Mode=TwoWay}"
+                         ToolTip.Tip="Filter the list of authors by part of a name. This does not change the commit history."
+                         AutomationProperties.Name="Filter authors by name" />
+            </Border>
+            <TextBlock Text="No authors in the loaded history."
+                       Classes="caption muted"
+                       IsVisible="{Binding !HasFilteredAuthors}" />
+            <TextBlock Text="No author matches the filter."
+                       Classes="caption muted"
+                       IsVisible="{Binding HasNoMatchingFilterAuthors}" />
+            <Border Background="Transparent"
+                    IsVisible="{Binding HasFilteredAuthors}"
+                    ToolTip.Tip="Include only commits by the checked authors. Several authors are combined with OR.">
+                <ScrollViewer MaxHeight="120"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="{StaticResource WpScrollBarGutter}">
+                    <ItemsControl ItemsSource="{Binding FilterAuthorItems}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:HistoryFilterAuthor">
+                                <Border Background="Transparent" ToolTip.Tip="{Binding ToolTip}">
+                                    <CheckBox Classes="compact"
+                                              IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                              MinWidth="0"
+                                              HorizontalAlignment="Stretch"
+                                              AutomationProperties.Name="{Binding AccessibilityName}"
+                                              ToolTip.Tip="{Binding ToolTip}">
+                                        <TextBlock Text="{Binding Name}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip.Tip="{Binding Name}" />
+                                    </CheckBox>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+
+            <TextBlock Text="Author date" Classes="title" />
+            <Border Background="Transparent"
+                    ToolTip.Tip="Choose a date range for author dates. Presets use local calendar days and include both the first and last day.">
+                <ComboBox x:Name="DatePresetBox"
+                          ItemsSource="{Binding DatePresetLabels}"
+                          SelectedIndex="{Binding FilterDatePresetIndex, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="Author date range"
+                          ToolTip.Tip="Choose a date range for author dates. Presets use local calendar days and include both the first and last day." />
+            </Border>
+            <Border Background="Transparent"
+                    ToolTip.Tip="Show commits whose local author date is in these days, both included. Choose a preset or pick custom From and To dates.">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space8}">
+                    <StackPanel Spacing="{StaticResource Space4}">
+                        <TextBlock Text="From" Classes="caption muted" />
+                        <CalendarDatePicker x:Name="FilterFromPicker"
+                                            SelectedDate="{Binding FilterFromDate, Mode=TwoWay}"
+                                            SelectedDateFormat="Custom"
+                                            CustomDateFormatString="yyyy-MM-dd"
+                                            PlaceholderText="Any date"
+                                            HorizontalAlignment="Stretch"
+                                            AutomationProperties.Name="From author date"
+                                            ToolTip.Tip="First day of the author date range, included. Dates use the author date; after a rebase it does not change." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="{StaticResource Space4}">
+                        <TextBlock Text="To" Classes="caption muted" />
+                        <CalendarDatePicker x:Name="FilterToPicker"
+                                            SelectedDate="{Binding FilterToDate, Mode=TwoWay}"
+                                            SelectedDateFormat="Custom"
+                                            CustomDateFormatString="yyyy-MM-dd"
+                                            PlaceholderText="Any date"
+                                            HorizontalAlignment="Stretch"
+                                            AutomationProperties.Name="To author date"
+                                            ToolTip.Tip="Last day of the author date range, included. Dates use the author date; after a rebase it does not change." />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <TextBlock Text="The start date is after the end date. No commit can match."
+                       Classes="caption danger"
+                       TextWrapping="Wrap"
+                       IsVisible="{Binding IsFilterDateRangeInvalid}" />
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+                <TextBlock Text="{Binding FilterSummary}"
+                           Classes="caption muted"
+                           VerticalAlignment="Center"
+                           TextWrapping="Wrap" />
+                <Button Grid.Column="1"
+                        Classes="outline"
+                        Content="Clear filter"
+                        Click="OnClearFilterClick"
+                        IsEnabled="{Binding HasActiveFilter}"
+                        ToolTip.ShowOnDisabled="True"
+                        ToolTip.Tip="Remove the author and date filter and show all commits." />
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>
