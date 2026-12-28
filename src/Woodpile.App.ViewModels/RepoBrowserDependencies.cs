@@ -13,4 +13,5 @@ public sealed record RepoBrowserDependencies(
     Action<bool>? SaveHistoryFirstParent = null,
     FileActionsFlow? FileActions = null,
     string EditorCommand = "",
-    Action<string>? ReportStatus = null);
+    Action<string>? ReportStatus = null,
+    bool SupportsLastModified = false);

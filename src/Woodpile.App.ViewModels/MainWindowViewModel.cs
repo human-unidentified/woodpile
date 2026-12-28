@@ -1560,7 +1560,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var tabFolder = Path.GetFileName(fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             var tabRunner = _fileLog is null
                 ? runner
-                : new GitRunner(runner.ExecutablePath, new TabCommandLog(_fileLog, string.IsNullOrEmpty(tabFolder) ? fullPath : tabFolder), _askPass);
+                : new GitRunner(runner.ExecutablePath, new TabCommandLog(_fileLog, string.IsNullOrEmpty(tabFolder) ? fullPath : tabFolder), _askPass, runner.Version);
             // OpenAsync looks for the folder before its first await, and a dead share blocks there.
             var session = await Task.Run(() => RepoSession.OpenAsync(tabRunner, fullPath, mutatingGateFactory: GetOrCreateMutatingGate));
             var openTab = Tabs.FirstOrDefault(tab => PathsEqual(tab.RepoPath, session.RepoPath));
@@ -1717,7 +1717,8 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         var location = await CreateGitLocator().LocateAsync(string.IsNullOrWhiteSpace(GitPath) ? null : GitPath);
-        _gitRunner = new GitRunner(location.ExecutablePath, _fileLog, _askPass);
+        _gitRunner = new GitRunner(location.ExecutablePath, _fileLog, _askPass,
+            GitVersion.TryParse(location.Version, out var version) ? version : null);
         return _gitRunner;
     }
 

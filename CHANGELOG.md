@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Browse files shows an experimental Last change column for folder contents with Git 2.54 or later.
 - Browse files can switch between refs and commits and navigate with a breadcrumb.
 - Browse files shows the contents of a selected file or folder, finds text in a file, and shows Blame at the selected commit.
 - `Browse` on the main toolbar opens the files of the current branch or commit. The `Repository > Browse files` menu item and `Ctrl+Shift+E` stay.

@@ -4,6 +4,18 @@ namespace Woodpile.Tests.Git.Running;
 
 public sealed class GitVersionTests
 {
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("unknown", false)]
+    [InlineData("2.53.9", false)]
+    [InlineData("2.54.0", true)]
+    [InlineData("2.56.1.windows.2", true)]
+    public void LastModifiedRequiresKnownGit254(string? text, bool expected)
+    {
+        GitVersion? version = GitVersion.TryParse(text, out var parsed) ? parsed : null;
+        Assert.Equal(expected, GitVersionRequirement.SupportsLastModified(version));
+    }
+
     [Fact]
     public void Parse_ComparesMinorNumbersNumerically()
     {

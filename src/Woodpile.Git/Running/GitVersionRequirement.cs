@@ -11,6 +11,8 @@ public static class GitVersionRequirement
 
     public static bool IsSupported(GitVersion version) => version >= MinimumVersion;
 
+    public static bool SupportsLastModified(GitVersion? version) => version is { } known && known >= new GitVersion(2, 54, 0);
+
     public static string TooOldMessage(string version, string executablePath) =>
         $"Woodpile found Git {version} at {executablePath}. Woodpile needs Git {MinimumVersionText} or later. Update Git, then start Woodpile again.";
 

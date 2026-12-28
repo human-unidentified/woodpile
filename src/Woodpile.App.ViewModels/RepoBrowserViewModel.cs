@@ -584,6 +584,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         _deferred?.Completion.TrySetResult();
         _deferred = null;
         reload?.Cancel();
+        CancelLastChange();
         CancelExpansions();
         CancelAndDispose(_lifetime);
         ReleaseContents();
@@ -640,6 +641,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
 
             _published = reference;
             ++_publicationVersion;
+            _isShallowForLastChange = false;
             _commitSha = commit;
             _isAvailable = true;
             _banner = string.Empty;
