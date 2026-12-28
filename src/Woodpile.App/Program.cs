@@ -27,6 +27,7 @@ sealed class Program
             return cliExitCode;
         }
 
+        GitRepositoryVariables.RemoveHookEditorMarkerFromThisProcess();
         var paths = AppPaths.ForCurrentProcess();
         var folderPath = StartupArguments.ReadFolder(args, Environment.CurrentDirectory);
         var shell = new PlatformShell();

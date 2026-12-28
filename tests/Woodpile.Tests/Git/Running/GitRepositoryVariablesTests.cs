@@ -52,4 +52,15 @@ public sealed class GitRepositoryVariablesTests
 
         Assert.Equal(expected, GitRepositoryVariables.NamesToRemove(name => variables.GetValueOrDefault(name)));
     }
+
+    [Theory]
+    [InlineData(":", true)]
+    [InlineData("nano", false)]
+    [InlineData("", false)]
+    [InlineData(" :", false)]
+    [InlineData(null, false)]
+    public void IsHookEditorMarker_MatchesOnlyTheGitNoEditorValue(string? value, bool expected)
+    {
+        Assert.Equal(expected, GitRepositoryVariables.IsHookEditorMarker(value));
+    }
 }

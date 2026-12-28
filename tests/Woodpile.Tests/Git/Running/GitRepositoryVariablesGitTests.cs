@@ -19,11 +19,12 @@ public sealed class GitRepositoryVariablesGitTests
         Assert.Empty(listed.Except(GitRepositoryVariables.Names).Except(kept));
     }
 
-    // git sets the three author variables and GIT_INDEX_FILE for the hooks of "git commit". The rule in
-    // NamesToRemove depends on it, so a new git version must not change it silently. The commit below
-    // runs with no inherited author variables, so a value in the hook can only come from git itself.
+    // git sets the three author variables and GIT_INDEX_FILE for the hooks of "git commit", and GIT_EDITOR=:
+    // when a message is given. The rules in GitRepositoryVariables depend on it, so a new git version must not
+    // change it silently. The commit below runs with no inherited author variables, so a value in the hook can
+    // only come from git itself.
     [Fact]
-    public async Task PreCommitHook_GitSetsTheAuthorVariablesAndTheIndexFile()
+    public async Task PreCommitHook_GitSetsTheAuthorVariablesTheIndexFileAndTheEditorMarker()
     {
         using var repo = new TempRepo();
         var environmentFile = Path.Combine(repo.RepoPath, ".git", "hook-environment.txt");
@@ -36,7 +37,8 @@ public sealed class GitRepositoryVariablesGitTests
             + $"printf 'GIT_AUTHOR_NAME=%s\\n' \"$GIT_AUTHOR_NAME\" > '{target}'\n"
             + $"printf 'GIT_AUTHOR_EMAIL=%s\\n' \"$GIT_AUTHOR_EMAIL\" >> '{target}'\n"
             + $"printf 'GIT_AUTHOR_DATE=%s\\n' \"$GIT_AUTHOR_DATE\" >> '{target}'\n"
-            + $"printf 'GIT_INDEX_FILE=%s\\n' \"$GIT_INDEX_FILE\" >> '{target}'\n");
+            + $"printf 'GIT_INDEX_FILE=%s\\n' \"$GIT_INDEX_FILE\" >> '{target}'\n"
+            + $"printf 'GIT_EDITOR=%s\\n' \"$GIT_EDITOR\" >> '{target}'\n");
         if (!OperatingSystem.IsWindows())
         {
             File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -69,6 +71,8 @@ public sealed class GitRepositoryVariablesGitTests
                 string.IsNullOrEmpty(variables.GetValueOrDefault(name)),
                 $"git did not set {name} for the hook.");
         }
+
+        Assert.Equal(":", variables.GetValueOrDefault("GIT_EDITOR"));
     }
 
     // The variables of a git alias or hook of one repository, and Woodpile works in another one.
