@@ -654,18 +654,12 @@ public sealed partial class MainWindow : Window
 
         e.Handled = true;
         var flyout = new MenuFlyout();
-        void AddAction(string header, Func<Task> action, bool isEnabled = true)
-        {
-            var item = new MenuItem { Header = header, IsEnabled = isEnabled };
-            item.Click += async (_, _) => await RunUiAsync(action, header);
-            flyout.Items.Add(item);
-        }
-
-        AddAction("Rename tab...", () => RenameTabAsync(viewModel, tab));
-        AddAction("Copy path", () => CopyTextAsync(tab.RepoPath));
-        AddAction(PlatformText.ShowInFolder, () => RunShellActionAsync(PlatformText.ShowInFolder, () => _platformShell.OpenFolder(tab.RepoPath)));
-        AddAction("Close", () => RequestCloseTabAsync(viewModel, tab));
-        AddAction("Close other tabs", async () =>
+        var menu = new MenuBuilder(flyout, RunUiAsync);
+        menu.Item("Rename tab...", () => RenameTabAsync(viewModel, tab));
+        menu.Item("Copy path", () => CopyTextAsync(tab.RepoPath));
+        menu.Item(PlatformText.ShowInFolder, () => RunShellActionAsync(PlatformText.ShowInFolder, () => _platformShell.OpenFolder(tab.RepoPath)));
+        menu.Item("Close", () => RequestCloseTabAsync(viewModel, tab));
+        menu.Item("Close other tabs", async () =>
         {
             foreach (var other in viewModel.Tabs.Where(candidate => !ReferenceEquals(candidate, tab)).ToList())
             {
