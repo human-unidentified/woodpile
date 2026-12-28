@@ -413,7 +413,7 @@ public partial class RepoTabViewModel
             return existing;
         }
 
-        var watcher = new WorktreeWatcher(path, Session.Runner);
+        var watcher = new WorktreeWatcher(path, Session.Runner, _fileLog);
         watcher.Activity += (_, _) => OnWorktreeActivity(path);
         var monitor = new WorktreeMonitor(path, watcher);
         _worktreeMonitors[path] = monitor;

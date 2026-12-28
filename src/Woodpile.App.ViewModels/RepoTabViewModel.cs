@@ -138,7 +138,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
             }
         };
 
-        _watcher = new RepoWatcher(session.RepoPath, session.GitDir, session.CommonDir, session.Runner);
+        _watcher = new RepoWatcher(session.RepoPath, session.GitDir, session.CommonDir, session.Runner, fileLog);
         _watcher.Changed += OnRepositoryChanged;
         _activityTimer = ui.CreateTimer(TimeSpan.FromSeconds(30), UpdateAllWorktreeActivityDisplay);
         _activityTimer.Start();

@@ -1,11 +1,13 @@
 using System.IO;
 using Woodpile.Git.Running;
+using Woodpile.Platform.Logging;
 
 namespace Woodpile.Git.Ops;
 
 public sealed class WorktreeWatcher : IDisposable
 {
     private readonly string _worktreePath;
+    private readonly FileLog? _log;
     private readonly FileSystemWatcher? _watcher;
     private readonly FileSystemWatcher? _indexWatcher;
     private readonly WorkingTreeChanges _workingChanges;
@@ -16,13 +18,14 @@ public sealed class WorktreeWatcher : IDisposable
     private bool _disposed;
 
     /// <summary>With a runner, a change of an ignored path raises no event.</summary>
-    public WorktreeWatcher(string worktreePath, GitRunner? runner = null)
-        : this(worktreePath, runner, WorkingTreeChanges.DefaultCheckLimit)
+    public WorktreeWatcher(string worktreePath, GitRunner? runner = null, FileLog? log = null)
+        : this(worktreePath, runner, WorkingTreeChanges.DefaultCheckLimit, log)
     {
     }
 
-    internal WorktreeWatcher(string worktreePath, GitRunner? runner, TimeSpan checkLimit)
+    internal WorktreeWatcher(string worktreePath, GitRunner? runner, TimeSpan checkLimit, FileLog? log = null)
     {
+        _log = log;
         _worktreePath = Path.GetFullPath(worktreePath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         _timer = new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
         _workingChanges = new WorkingTreeChanges(_worktreePath, runner, Schedule, checkLimit);
@@ -184,27 +187,36 @@ public sealed class WorktreeWatcher : IDisposable
 
     private async void OnTimer(object? state)
     {
-        bool raise;
-        lock (_gate)
+        try
         {
-            if (_disposed)
+            bool raise;
+            lock (_gate)
             {
-                return;
+                if (_disposed)
+                {
+                    return;
+                }
+
+                _pause.Reset();
+                raise = _raise;
+                _raise = false;
             }
 
-            _pause.Reset();
-            raise = _raise;
-            _raise = false;
-        }
+            if (raise)
+            {
+                _workingChanges.Clear();
+            }
 
-        if (raise)
-        {
-            _workingChanges.Clear();
+            if ((raise || await _workingChanges.TakeVisibleAsync().ConfigureAwait(false)) && !_disposed)
+            {
+                Activity?.Invoke(this, EventArgs.Empty);
+            }
         }
-
-        if ((raise || await _workingChanges.TakeVisibleAsync().ConfigureAwait(false)) && !_disposed)
+        catch (Exception exception)
         {
-            Activity?.Invoke(this, EventArgs.Empty);
+            ReportError(exception);
         }
     }
+
+    private void ReportError(Exception exception) => _log?.Error("app", $"Worktree watcher: {exception}");
 }

@@ -9,6 +9,7 @@
 - Blame commit hashes now use seven characters like the rest of the app.
 
 ### Fixed
+- A file watcher callback that throws now writes the error to the log instead of closing the app.
 - Worktree labels and `Woodpile status` updates no longer overwrite each other when they run at the same time.
 - Pressing Escape or Enter in a text field while a command runs no longer stops or continues it; Escape clears the field selection instead. Use the progress button or press Escape outside a field.
 - Branch rename, new worktree and checkout-remote dialogs now check the branch name in git and disable the action for an invalid or existing name.
