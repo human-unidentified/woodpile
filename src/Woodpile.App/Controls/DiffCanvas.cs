@@ -54,6 +54,13 @@ internal sealed partial class DiffCanvas : Control
     private bool _dragging;
     private IReadOnlyList<DiffLine> _lines = [];
     private IReadOnlyList<SideBySideRow> _rows = [];
+    private readonly Dictionary<int, List<TextRange>> _findMatches = [];
+    private readonly Dictionary<DiffLine, int> _lineIndexes = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<DiffLine, int> _findRows = new(ReferenceEqualityComparer.Instance);
+    private IBrush _findBackground = Brushes.Transparent;
+    private IBrush _findCurrentBrush = Brushes.Transparent;
+    private (int Line, int Start, int Length)? _currentFind;
+    private readonly List<Rect> _drawnFindMarks = [];
     private DiffWordMarks _wordMarks = new([], []);
     private IBrush _addedWordBackground = Brushes.Transparent;
     private IBrush _removedWordBackground = Brushes.Transparent;
@@ -137,6 +144,8 @@ internal sealed partial class DiffCanvas : Control
 
     public IEnumerable<Rect> DrawnWordMarks => _textCache.Values.SelectMany(texts => texts.Marks ?? [])
         .Concat(_sideCache.Values.SelectMany(texts => (texts.LeftMarks ?? []).Concat(texts.RightMarks ?? [])));
+
+    public IReadOnlyList<Rect> DrawnFindMarks => _drawnFindMarks;
 
     public double NumberColumnWidth => _gutterWidth;
 
@@ -250,6 +259,9 @@ internal sealed partial class DiffCanvas : Control
 
             CloseBlockedToolTip();
             _rows = SideBySideBuilder.Build(value);
+            _lineIndexes.Clear();
+            _findRows.Clear();
+            _findMatches.Clear();
             _wordMarks = new DiffWordMarks(value, _rows);
             _numberDigits = NumberDigits(value);
             UpdateColumns();
@@ -617,6 +629,7 @@ internal sealed partial class DiffCanvas : Control
 
     public override void Render(DrawingContext context)
     {
+        _drawnFindMarks.Clear();
         base.Render(context);
 
         if (_mode == DiffViewMode.SideBySide)
@@ -638,6 +651,81 @@ internal sealed partial class DiffCanvas : Control
     }
 
     public bool CanGoToChange(int direction) => _changes.CanMove(direction, ScrollOffset, MaxScrollOffset, _layout);
+
+    public void SetFindMatches(IReadOnlyList<(int Line, int Start, int Length)> matches, int current)
+    {
+        _findMatches.Clear();
+        _currentFind = current >= 0 && current < matches.Count ? matches[current] : null;
+        if (matches.Count > 0 && _lineIndexes.Count == 0)
+        {
+            for (var index = 0; index < _lines.Count; index++)
+            {
+                _lineIndexes.TryAdd(_lines[index], index);
+            }
+
+            for (var row = 0; row < _rows.Count; row++)
+            {
+                if (_rows[row].Left is { } left)
+                {
+                    _findRows.TryAdd(left, row);
+                }
+
+                if (_rows[row].Right is { } right)
+                {
+                    _findRows.TryAdd(right, row);
+                }
+            }
+        }
+
+        foreach (var (line, start, length) in matches)
+        {
+            if (!_findMatches.TryGetValue(line, out var ranges))
+            {
+                ranges = [];
+                _findMatches.Add(line, ranges);
+            }
+
+            ranges.Add(new TextRange(start, length));
+        }
+
+        InvalidateVisual();
+    }
+
+    public void SetCurrentFind((int Line, int Start, int Length) match)
+    {
+        _currentFind = match;
+        InvalidateVisual();
+    }
+
+    public void ShowFindLine(int line)
+    {
+        if (_scrollViewer is null || line < 0 || line >= _lines.Count)
+        {
+            return;
+        }
+
+        var row = _mode == DiffViewMode.Inline ? line : _findRows.GetValueOrDefault(_lines[line], -1);
+        if (row < 0)
+        {
+            return;
+        }
+
+        _scrollAnchor = null;
+        var top = _layout.TopOf(row);
+        var bottom = top + _layout.HeightOf(row);
+        var offset = _scrollViewer.Offset.Y;
+        if (top < offset)
+        {
+            offset = top;
+        }
+        else if (bottom > offset + ViewportHeight())
+        {
+            offset = bottom - ViewportHeight();
+        }
+
+        _scrollViewer.Offset = new Vector(_scrollViewer.Offset.X, Math.Clamp(offset, 0, MaxScrollOffset));
+        InvalidateVisual();
+    }
 
     public void GoToChange(int direction)
     {
@@ -763,6 +851,7 @@ internal sealed partial class DiffCanvas : Control
             if (line.Kind == DiffLineKind.Message)
             {
                 var messageX = Math.Max(0, (width - texts.Body.Width) / 2);
+                DrawFindMatches(context, line, i, messageX, y, height);
                 context.DrawText(texts.Body, new Point(messageX, textY));
                 continue;
             }
@@ -809,6 +898,7 @@ internal sealed partial class DiffCanvas : Control
             var textWidth = Math.Max(0, headerTextRight - _textLeft);
             using (context.PushClip(new Rect(_textLeft, y, textWidth, height)))
             {
+                DrawFindMatches(context, line, i, _textLeft, y, height);
                 DrawTextSelection(context, i, 0, _textLeft, y);
                 DrawBody(context, texts.Body, texts.Colored, new Point(_textLeft, textY));
             }
@@ -895,6 +985,7 @@ internal sealed partial class DiffCanvas : Control
                 var headerTextY = y + ((height - _textHeight) / 2);
                 using (context.PushClip(new Rect(leftTextLeft, y, Math.Max(0, width - leftTextLeft), height)))
                 {
+                    DrawFindMatches(context, row.Left, FindLineIndex(row.Left), leftTextLeft, y, height);
                     DrawTextSelection(context, i, -1, leftTextLeft, y);
                     context.DrawText(headerText, new Point(leftTextLeft, headerTextY));
                 }
@@ -907,6 +998,7 @@ internal sealed partial class DiffCanvas : Control
                 var messageText = CreateText(row.Left.Text, muted);
                 var messageX = Math.Max(0, (width - messageText.Width) / 2);
                 var messageY = y + ((height - messageText.Height) / 2);
+                DrawFindMatches(context, row.Left, FindLineIndex(row.Left), messageX, y, height);
                 context.DrawText(messageText, new Point(messageX, messageY));
                 continue;
             }
@@ -986,6 +1078,7 @@ internal sealed partial class DiffCanvas : Control
                 using (context.PushClip(new Rect(leftTextLeft, y, Math.Max(0, columnWidth - leftTextLeft), height)))
                 {
                     DrawMarks(context, texts.LeftMarks, row.Left!.Kind, leftTextLeft, y, height);
+                    DrawFindMatches(context, row.Left, FindLineIndex(row.Left), leftTextLeft, y, height);
                     DrawTextSelection(context, i, 0, leftTextLeft, y);
                     DrawBody(context, texts.LeftBody, texts.LeftColored, new Point(leftTextLeft, textY));
                 }
@@ -1001,6 +1094,7 @@ internal sealed partial class DiffCanvas : Control
                 using (context.PushClip(new Rect(rightTextLeft, y, Math.Max(0, width - rightTextLeft), height)))
                 {
                     DrawMarks(context, texts.RightMarks, row.Right!.Kind, rightTextLeft, y, height);
+                    DrawFindMatches(context, row.Right, FindLineIndex(row.Right), rightTextLeft, y, height);
                     DrawTextSelection(context, i, 1, rightTextLeft, y);
                     DrawBody(context, texts.RightBody, texts.RightColored, new Point(rightTextLeft, textY));
                 }
@@ -1030,6 +1124,36 @@ internal sealed partial class DiffCanvas : Control
         foreach (var mark in marks)
         {
             context.DrawRectangle(brush, null, new Rect(textLeft + mark.X, y, mark.Width, height));
+        }
+    }
+
+    private int FindLineIndex(DiffLine line) => _lineIndexes.GetValueOrDefault(line, -1);
+
+    private void DrawFindMatches(DrawingContext context, DiffLine line, int index, double x, double y, double height)
+    {
+        if (!_findMatches.TryGetValue(index, out var ranges))
+        {
+            return;
+        }
+
+        var typeface = line.Kind == DiffLineKind.FileHeader ? _boldTypeface : _typeface;
+        using var layout = new TextLayout(DrawnText(line.Text), typeface, _fontSize, _foreground);
+        var drawnRanges = DrawnRanges(line.Text, ranges);
+        foreach (var mark in MarkGeometry.Of(layout.TextLines[0], drawnRanges))
+        {
+            var rect = new Rect(x + mark.X, y, mark.Width, height);
+            _drawnFindMarks.Add(rect);
+            context.DrawRectangle(_findBackground, null, rect);
+        }
+
+        if (_currentFind is { } current && current.Line == index)
+        {
+            var currentRange = new TextRange(current.Start, current.Length);
+            foreach (var mark in MarkGeometry.Of(layout.TextLines[0], DrawnRanges(line.Text, [currentRange])))
+            {
+                var rect = new Rect(x + mark.X, y, mark.Width, height);
+                context.DrawRectangle(null, new Pen(_findCurrentBrush), rect);
+            }
         }
     }
 
@@ -1090,6 +1214,8 @@ internal sealed partial class DiffCanvas : Control
         _removedWordBackground = FindBrush("WpDelWordBgBrush", Brushes.Transparent);
         _hunkBackground = FindBrush("WpHunkBrush", Brushes.Transparent);
         _selectionBackground = FindBrush("WpSelectionBrush", Brushes.Transparent);
+        _findBackground = FindBrush("WpDiffFindBrush", Brushes.Transparent);
+        _findCurrentBrush = FindBrush("WpDiffFindCurrentBrush", Brushes.Transparent);
         _paneBackground = FindBrush("WpPaneBrush", Brushes.Transparent);
         _borderBrush = FindBrush("WpBorderBrush", Brushes.Gray);
         _buttonBackground = FindBrush("WpCardBrush", Brushes.White);

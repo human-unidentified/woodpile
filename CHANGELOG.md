@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Search in a focused diff with Ctrl+F, with match highlights and keyboard navigation.
+
 ### Changed
 - Blame commit hashes now use seven characters like the rest of the app.
 

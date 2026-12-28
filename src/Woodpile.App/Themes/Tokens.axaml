@@ -46,6 +46,8 @@
             <SolidColorBrush x:Key="WpAddWordBgBrush" Color="#B4E6BD" />
             <SolidColorBrush x:Key="WpDelWordBgBrush" Color="#F9CBCE" />
             <SolidColorBrush x:Key="WpSelectionBrush" Color="#40005FB8" />
+            <SolidColorBrush x:Key="WpDiffFindBrush" Color="#70FFD54F" />
+            <SolidColorBrush x:Key="WpDiffFindCurrentBrush" Color="#805400" />
             <SolidColorBrush x:Key="WpHunkBrush" Color="#EEF1F6" />
             <SolidColorBrush x:Key="WpOkBrush" Color="#0E7A0E" />
             <SolidColorBrush x:Key="WpWarnBrush" Color="#8A5300" />
@@ -94,6 +96,8 @@
             <SolidColorBrush x:Key="WpAddWordBgBrush" Color="#1F4E2D" />
             <SolidColorBrush x:Key="WpDelWordBgBrush" Color="#6A2B2A" />
             <SolidColorBrush x:Key="WpSelectionBrush" Color="#4060CDFF" />
+            <SolidColorBrush x:Key="WpDiffFindBrush" Color="#707E5B00" />
+            <SolidColorBrush x:Key="WpDiffFindCurrentBrush" Color="#FFDA70" />
             <SolidColorBrush x:Key="WpHunkBrush" Color="#2F3642" />
             <SolidColorBrush x:Key="WpOkBrush" Color="#6CCB5F" />
             <SolidColorBrush x:Key="WpWarnBrush" Color="#FCE100" />

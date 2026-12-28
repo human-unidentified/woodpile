@@ -53,7 +53,7 @@ Not there yet: interactive rebase, clone, init, remote management (add, rename, 
 | `Ctrl+T` / `Ctrl+W` | Open repository / close tab |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
 | `Ctrl+Shift+G` / `Ctrl+Shift+H` | Show Changes / History |
-| `Ctrl+F` | Search history |
+| `Ctrl+F` | Search the focused diff, the blame file, or history |
 | `Ctrl+Shift+B` | Switch or create a branch |
 | `Ctrl+Shift+E` | Browse files of the repository in a new window |
 | `Ctrl+Shift+A` | Blame the selected file |
@@ -71,6 +71,7 @@ Not there yet: interactive rebase, clone, init, remote management (add, rename, 
 | `Ctrl+1` / `2` / `3` | Layout: details at the bottom / on the right / off |
 | `Ctrl+B` | Pin or auto-hide the sidebar |
 | `F7` / `Shift+F7` | Next / previous change in the diff |
+| `Enter` / `Shift+Enter` | Next / previous match in diff search |
 | `F5` | Refresh |
 | `Esc` | Clear selection or search, close blame or details, or ask to stop a running git command (in a text field, Esc clears the selection instead of stopping the command) |
 

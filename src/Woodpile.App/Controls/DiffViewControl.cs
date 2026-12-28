@@ -15,6 +15,7 @@ using Woodpile.App.Highlighting;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Syntax;
+using Woodpile.App.Views;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Platform.Storage;
@@ -72,6 +73,9 @@ public sealed class DiffViewControl : Decorator
             control => control.CanGoToNextChange);
 
     private readonly DiffCanvas _canvas;
+    private readonly DiffFindBar _findBar;
+    private IReadOnlyList<(int Line, int Start, int Length)> _matches = [];
+    private int _currentMatch = -1;
     private IReadOnlyList<int> _selectedLineIndexes = [];
     private bool _canGoToPreviousChange;
     private bool _canGoToNextChange;
@@ -103,7 +107,64 @@ public sealed class DiffViewControl : Decorator
         };
 
         _canvas.Attach(scrollViewer);
-        Child = scrollViewer;
+        _findBar = new DiffFindBar { IsVisible = false };
+        _findBar.TextChanged += (_, _) => UpdateFind();
+        _findBar.NavigateRequested += (_, direction) => NavigateFind(direction);
+        _findBar.CloseRequested += (_, _) => CloseFind();
+        var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
+        grid.Children.Add(_findBar);
+        Grid.SetRow(scrollViewer, 1);
+        grid.Children.Add(scrollViewer);
+        Child = grid;
+    }
+
+    public void OpenFind()
+    {
+        _findBar.IsVisible = true;
+        UpdateFind();
+        _findBar.FocusSearch();
+    }
+
+    private void CloseFind()
+    {
+        _findBar.IsVisible = false;
+        _canvas.SetFindMatches([], -1);
+        _canvas.Focus();
+    }
+
+    private void UpdateFind(bool navigate = true)
+    {
+        _matches = DiffFind.FindMatches(Lines ?? [], _findBar.SearchText, matchCase: false);
+        _currentMatch = _matches.Count == 0 ? -1 : navigate ? 0 : Math.Clamp(_currentMatch, 0, _matches.Count - 1);
+        _findBar.SetStatus(_currentMatch + 1, _matches.Count);
+        _canvas.SetFindMatches(_matches, _currentMatch);
+        if (navigate && _currentMatch >= 0)
+        {
+            _canvas.ShowFindLine(_matches[_currentMatch].Line);
+        }
+    }
+
+    private void NavigateFind(int direction)
+    {
+        if (_matches.Count == 0)
+        {
+            return;
+        }
+
+        _currentMatch = (_currentMatch + direction + _matches.Count) % _matches.Count;
+        _findBar.SetStatus(_currentMatch + 1, _matches.Count);
+        _canvas.SetCurrentFind(_matches[_currentMatch]);
+        _canvas.ShowFindLine(_matches[_currentMatch].Line);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!e.Handled && e.Key == Key.F && e.KeyModifiers == Shortcuts.PlatformModifier)
+        {
+            OpenFind();
+            e.Handled = true;
+        }
     }
 
     public IReadOnlyList<DiffLine>? Lines
@@ -199,6 +260,8 @@ public sealed class DiffViewControl : Decorator
     /// <summary>The word marks of the drawn rows, from the start of each text, for tests.</summary>
     internal IReadOnlyList<Rect> DrawnWordMarks => _canvas.DrawnWordMarks.ToList();
 
+    internal IReadOnlyList<Rect> DrawnFindMarks => _canvas.DrawnFindMarks;
+
     /// <summary>The width of one line number column, for tests.</summary>
     internal double NumberColumnWidth => _canvas.NumberColumnWidth;
 
@@ -239,6 +302,10 @@ public sealed class DiffViewControl : Decorator
         if (change.Property == LinesProperty)
         {
             _canvas.Lines = Lines ?? [];
+            if (_findBar.IsVisible)
+            {
+                UpdateFind(navigate: false);
+            }
         }
         else if (change.Property == HunksProperty)
         {
