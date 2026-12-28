@@ -160,16 +160,22 @@ public sealed class SyntaxWindowTests(HeadlessApp app)
             var tab = await driver.OpenAsync(repo, commits: 2);
             var view = driver.Find<DiffPane>("DiffGrid").GetVisualDescendants().OfType<DiffViewControl>().Single();
             await tab.SelectCommitByShaAsync(repo.Run("rev-parse", "HEAD").StandardOutput.Trim());
-            await driver.WaitForAsync(() => view.ColoredTextCount == 3);
+            await driver.WaitForAsync(() => tab.DiffLines is not null && view.ColoredTextCount == 3 && view.HasDrawnItsLines);
+            await driver.WaitForAsync(() => driver.ViewModel.IsSyntaxIdle);
+            var reads = ColorGitCalls();
+
             var session = driver.ViewModel.BeginSettingsPreview(null, _ => { });
             var shown = driver.ViewModel.CreateSettingsDialogResult(null);
 
             session.Change(shown with { Syntax = shown.Syntax with { Enabled = false } });
-            await driver.WaitForAsync(() => view.ColoredTextCount == 0 && view.HasDrawnItsLines);
-            var reads = ColorGitCalls();
+            await driver.WaitForAsync(() => view.ColoredTextCount == 0 && view.HasDrawnItsLines, () => $"{view.ColoredTextCount} colored texts");
+            await driver.WaitForAsync(() => driver.ViewModel.IsSyntaxIdle);
+            Assert.Equal(reads, ColorGitCalls());
+
             var otherTab = await driver.OpenAsync(other, commits: 2);
             await otherTab.SelectCommitByShaAsync(other.Run("rev-parse", "HEAD").StandardOutput.Trim());
-            await driver.WaitForAsync(() => view.HasDrawnItsLines && driver.ViewModel.IsSyntaxIdle);
+            await driver.WaitForAsync(() => otherTab.DiffLines is not null && view.HasDrawnItsLines);
+            await driver.WaitForAsync(() => driver.ViewModel.IsSyntaxIdle);
             Assert.Equal(reads, ColorGitCalls());
             Assert.Equal(0, view.ColoredTextCount);
 
