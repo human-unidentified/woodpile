@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Woodpile.App.ViewModels.Dialogs;
 
 namespace Woodpile.App.Views;
 
