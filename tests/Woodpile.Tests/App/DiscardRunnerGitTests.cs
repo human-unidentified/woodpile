@@ -74,7 +74,7 @@ public sealed class DiscardRunnerGitTests : IDisposable
 
         _repo.WriteFile("ghost.txt", "new");
         _repo.Run("add", "-N", "ghost.txt");
-        File.Delete(Path.Combine(_repo.RepoPath, "ghost.txt"));
+        TestFileSystem.DeleteFile(Path.Combine(_repo.RepoPath, "ghost.txt"));
         var written = File.GetLastWriteTimeUtc(Path.Combine(_repo.RepoPath, "a.txt"));
         var shown = new Dictionary<string, FileStamp?> { ["a.txt"] = new FileStamp("edited".Length, written) };
         void SaveDuringTheDiscard(string output)

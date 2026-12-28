@@ -117,7 +117,7 @@ public sealed class HistorySidebarGitTests : IDisposable
         var savedGitDir = Path.Combine(
             Path.GetDirectoryName(_repo.RepoPath)!,
             $"woodpile-git-saved-{Guid.NewGuid():N}");
-        Directory.Move(gitDir, savedGitDir);
+        TestFileSystem.MoveDirectory(gitDir, savedGitDir);
         try
         {
             // Every git read fails now, the refs read included.
@@ -127,7 +127,7 @@ public sealed class HistorySidebarGitTests : IDisposable
         }
         finally
         {
-            Directory.Move(savedGitDir, gitDir);
+            TestFileSystem.MoveDirectory(savedGitDir, gitDir);
         }
 
         _repo.Branch("later");
