@@ -96,7 +96,12 @@
             <TextBlock Text="{Binding Banner}" Classes="caption" TextWrapping="Wrap" />
         </Border>
 
-        <Grid Grid.Row="2" x:Name="BodyGrid" ColumnDefinitions="280,6,*">
+        <Grid Grid.Row="2" x:Name="BodyGrid">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280" />
+                <ColumnDefinition Width="6" />
+                <ColumnDefinition Width="*" MinWidth="260" />
+            </Grid.ColumnDefinitions>
             <Grid Grid.Column="0" RowDefinitions="Auto,*">
                 <Border Grid.Row="0" Padding="{StaticResource WpPanePadding}">
                     <TextBox x:Name="FilterBox"

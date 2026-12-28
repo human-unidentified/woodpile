@@ -9,7 +9,7 @@ public sealed class IntegrationTraitTests
 
     // These files name a marker type but never start a process.
     private static readonly string[] NoProcessFiles =
-        ["Git/Running/GitLocatorTests.cs", "Git/Ops/ConflictMarkerTests.cs"];
+        ["Git/Running/GitLocatorTests.cs", "Git/Ops/ConflictMarkerTests.cs", "Git/Ops/LastModifiedOpsTests.cs"];
 
     [Fact]
     public void FilesThatStartProcesses_HaveTheIntegrationTrait()

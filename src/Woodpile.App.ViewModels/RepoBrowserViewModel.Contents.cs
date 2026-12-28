@@ -316,6 +316,7 @@ public sealed partial class RepoBrowserViewModel
         }
 
         ++_contentsGeneration;
+        CancelLastChange();
         CancelContentsLoad();
         ResetBlame();
         ClearContents();
@@ -436,6 +437,7 @@ public sealed partial class RepoBrowserViewModel
             _isContentsLoading = false;
             StopLoadingHint();
             NotifyContentsChanged();
+            StartLastChange(parentPath, rows, generation);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -774,6 +776,7 @@ public sealed partial class RepoBrowserViewModel
         OnPropertyChanged(nameof(HasContentsLines));
         OnPropertyChanged(nameof(ContentsEntries));
         OnPropertyChanged(nameof(HasContentsEntries));
+        OnPropertyChanged(nameof(ShowLastChangeColumn));
         OnPropertyChanged(nameof(IsContentsFolder));
         OnPropertyChanged(nameof(IsContentsLoading));
         OnPropertyChanged(nameof(ShowContentsLoading));

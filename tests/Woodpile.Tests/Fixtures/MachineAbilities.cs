@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Woodpile.Git.Running;
 
 namespace Woodpile.Tests.Fixtures;
 
@@ -15,8 +16,31 @@ internal static class MachineAbilities
         MachineAbility.LockFile => null,
         MachineAbility.DenyNewFile when !OperatingSystem.IsWindows() =>
             "Only on Windows can a folder deny a new file and allow a deletion.",
+        MachineAbility.GitLastModified => GitLastModifiedReason(),
         _ => Works(ability) ? null : $"This account or shell cannot test it: {ability} has no effect.",
     };
+
+    private static string? GitLastModifiedReason()
+    {
+        try
+        {
+            var location = new GitLocator().LocateAsync().GetAwaiter().GetResult();
+            if (!GitVersion.TryParse(location.Version, out var version) || version < new GitVersion(2, 54, 0))
+            {
+                return "Git 2.54 or later is required for last-modified.";
+            }
+
+            var runner = new GitRunner(location.ExecutablePath);
+            var result = runner.RunAsync(RepositoryRoot.Locate(), ["last-modified", "-h"],
+                new GitOptions { ThrowOnError = false }).GetAwaiter().GetResult();
+            return (result.StandardOutput + result.StandardError).Contains("--max-depth", StringComparison.Ordinal)
+                ? null : "This Git does not support last-modified --max-depth.";
+        }
+        catch (Exception exception) when (exception is GitNotFoundException or GitException or IOException)
+        {
+            return "Git last-modified is unavailable.";
+        }
+    }
 
     // An administrator in Git Bash has the backup privilege on, and root ignores the rights too. Then Windows still
     // denies a new file, but not a new folder or a list. So each right has its own probe.

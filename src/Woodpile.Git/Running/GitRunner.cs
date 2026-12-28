@@ -12,7 +12,7 @@ public sealed class GitRunner
     private readonly AskPass? _askPass;
     private readonly ProcessRunner _processRunner = new();
 
-    public GitRunner(string executablePath, ICommandLog? log = null, AskPass? askPass = null)
+    public GitRunner(string executablePath, ICommandLog? log = null, AskPass? askPass = null, GitVersion? version = null)
     {
         if (string.IsNullOrWhiteSpace(executablePath))
         {
@@ -22,9 +22,12 @@ public sealed class GitRunner
         _executablePath = executablePath;
         _log = log;
         _askPass = askPass;
+        Version = version;
     }
 
     public string ExecutablePath => _executablePath;
+
+    public GitVersion? Version { get; }
 
     // For the window tests: git starts only after this task, so a test can change the window during a read.
     internal Task StartGate { get; set; } = Task.CompletedTask;

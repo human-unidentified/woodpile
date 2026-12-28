@@ -9,6 +9,10 @@ public sealed class RepoTreeRow : IExpandableRow
 {
     private bool _isExpanded;
     private bool _isLoading;
+    private bool _showLastChange;
+    private string _lastChange = string.Empty;
+    private string _lastChangeSubject = string.Empty;
+    private string _lastChangeDate = string.Empty;
 
     public RepoTreeRow(TreeEntry entry, string path, int depth)
     {
@@ -58,6 +62,38 @@ public sealed class RepoTreeRow : IExpandableRow
     };
 
     public string ToolTipText => Path;
+
+    public bool ShowLastChange
+    {
+        get => _showLastChange;
+        internal set
+        {
+            if (_showLastChange != value)
+            {
+                _showLastChange = value;
+                OnPropertyChanged(nameof(ShowLastChange));
+            }
+        }
+    }
+
+    public string LastChange => _lastChange;
+
+    public string LastChangeSubject => _lastChangeSubject;
+
+    public string LastChangeDate => _lastChangeDate;
+
+    public string LastChangeDisplay => _lastChangeDate.Length == 0 ? _lastChangeSubject : $"{_lastChangeDate} · {_lastChangeSubject}";
+
+    internal void SetLastChange(string subject, string date)
+    {
+        _lastChangeSubject = subject;
+        _lastChangeDate = date;
+        _lastChange = date.Length == 0 ? subject : $"{subject} · {date}";
+        OnPropertyChanged(nameof(LastChangeSubject));
+        OnPropertyChanged(nameof(LastChangeDate));
+        OnPropertyChanged(nameof(LastChangeDisplay));
+        OnPropertyChanged(nameof(LastChange));
+    }
 
     public string ToggleText => _isExpanded ? "Collapse" : "Expand";
 

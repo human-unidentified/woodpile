@@ -3,6 +3,7 @@
              xmlns:vm="using:Woodpile.App.ViewModels"
              xmlns:views="using:Woodpile.App.Views"
              xmlns:controls="using:Woodpile.App.Controls"
+             xmlns:conv="using:Woodpile.App.Converters"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="700" d:DesignHeight="500"
@@ -31,7 +32,14 @@
                    TextWrapping="Wrap"
                    IsVisible="{Binding HasContentsNotice}" />
         <Grid Grid.Row="2">
-            <ListBox x:Name="FolderList"
+            <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasContentsEntries}">
+              <Grid ColumnDefinitions="16,2*,*" ColumnSpacing="{StaticResource Space4}"
+                    Margin="{StaticResource WpHistoryHeaderMargin}" IsVisible="{Binding ShowLastChangeColumn}">
+                  <TextBlock Grid.Column="2" x:Name="LastChangeHeader" Text="Last change" Classes="caption muted"
+                             TextTrimming="CharacterEllipsis" ToolTip.Tip="Last change"
+                             AutomationProperties.Name="Last change column" />
+              </Grid>
+              <ListBox Grid.Row="1" x:Name="FolderList"
                      Classes="flat"
                      Padding="{DynamicResource WpScrollBarGutter}"
                      ItemsSource="{Binding ContentsEntries}"
@@ -46,11 +54,16 @@
                 </ListBox.ItemsPanel>
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:RepoTreeRow">
-                        <Grid ColumnDefinitions="16,*,Auto"
+                        <Grid
                               ColumnSpacing="{StaticResource Space4}"
                               MinHeight="28"
                               Background="Transparent"
                               ToolTip.Tip="{Binding Path}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="{Binding ShowLastChange, Converter={x:Static conv:LastChangeColumnWidth.Width}}" />
+                            </Grid.ColumnDefinitions>
                             <controls:StrokeIcon Data="{StaticResource IconFolder}"
                                                  Size="14"
                                                  IsVisible="{Binding IsFolder}"
@@ -60,20 +73,31 @@
                                                  Foreground="{DynamicResource WpMutedBrush}"
                                                  IsVisible="{Binding ShowFileIcon}"
                                                  VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1"
+                            <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}">
+                              <TextBlock
                                        Text="{Binding Name}"
                                        Classes="item"
                                        VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="2"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding Path}" />
+                              <TextBlock Grid.Column="1"
                                        Text="{Binding Details}"
                                        Classes="meta muted"
                                        VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" />
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding Details}" />
+                            </Grid>
+                            <TextBlock Grid.Column="2" Text="{Binding LastChangeDisplay}" Classes="meta muted"
+                                       IsVisible="{Binding ShowLastChange}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding LastChange}"
+                                       AutomationProperties.Name="{Binding LastChange}" />
                         </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
-            </ListBox>
+              </ListBox>
+            </Grid>
             <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasContentsLines}">
                 <Grid>
                     <TextBlock Text=" " Classes="caption" />

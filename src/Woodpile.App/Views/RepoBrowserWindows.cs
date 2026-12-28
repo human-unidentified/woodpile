@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Running;
 
 namespace Woodpile.App.Views;
 
@@ -139,7 +140,8 @@ internal sealed class RepoBrowserWindows
                 dependencies: _settingsOwner.CreateBrowserDependencies(
                     () => _optimizeAsync(tab),
                     dialogs,
-                    text => viewModel?.SetFileActionStatus(text)),
+                    text => viewModel?.SetFileActionStatus(text)) with
+                    { SupportsLastModified = GitVersionRequirement.SupportsLastModified(tab.Session.Runner.Version) },
                 openRequest: next => Open(tab, next),
                 activateExistingVersioned: (target, version) =>
                 {
