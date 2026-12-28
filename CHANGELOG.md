@@ -7,6 +7,7 @@
 
 ### Fixed
 - Worktree labels and `Woodpile status` updates no longer overwrite each other when they run at the same time.
+- Pressing Escape or Enter in a text field while a command runs no longer stops or continues it; Escape clears the field selection instead. Use the progress button or press Escape outside a field.
 
 ## [0.5.0] - 2026-12-28
 

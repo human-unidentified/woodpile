@@ -35,7 +35,7 @@ public sealed partial class MainWindow
             var modifier = PlatformModifier;
             if (viewModel.ActiveTab is { Progress.IsVisible: true } progressTab)
             {
-                if (e.Key == Key.Escape)
+                if (e.Key == Key.Escape && !ShortcutFocusRule.SkipProgressKey(e, GetFocusedControl()))
                 {
                     e.Handled = true;
                     if (progressTab.Progress.IsRunning)
@@ -50,7 +50,7 @@ public sealed partial class MainWindow
                     return;
                 }
 
-                if (e.Key == Key.Enter)
+                if (e.Key == Key.Enter && !ShortcutFocusRule.SkipProgressKey(e, GetFocusedControl()))
                 {
                     e.Handled = true;
                     if (!progressTab.Progress.IsRunning)
