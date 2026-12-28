@@ -119,7 +119,18 @@ public sealed class WorktreeFlow(
         var branch = string.IsNullOrWhiteSpace(item.BranchName) ? null : item.BranchName;
         var branchMerged = branch is not null
             && await worktreeOps.IsBranchMergedAsync(tab.RepoPath, branch, baseBranch);
-        var submodules = await losses.ReadSubmodulesAsync(tab.RepoPath, item.Path);
+        IReadOnlyList<WorktreeSubmodule> submodules;
+        IReadOnlyList<string> gitlinks;
+        try
+        {
+            submodules = await losses.ReadSubmodulesAsync(tab.RepoPath, item.Path);
+            gitlinks = await losses.ReadGitlinkSnapshotAsync(item.Path, submodules);
+        }
+        catch (InvalidOperationException exception)
+        {
+            await ShowErrorAsync(tab, "Delete worktree", exception);
+            return;
+        }
         try
         {
             if (folderExists)
@@ -169,7 +180,7 @@ public sealed class WorktreeFlow(
                 commandTab,
                 item,
                 result,
-                queuedToken => losses.ThrowIfChangedAsync(mainPath, item.Path, submodules, changes, queuedToken),
+                queuedToken => losses.ThrowIfChangedAsync(mainPath, item.Path, submodules, changes, gitlinks, queuedToken),
                 kept => backup = kept,
                 output,
                 token),
@@ -448,8 +459,9 @@ public sealed class WorktreeFlow(
             {
                 await sourceTab.RunMutatingAsync(async queuedToken =>
                 {
-                    await throwIfChanged(queuedToken);
-                    onBackup(await worktreeOps.RemoveAsync(mainPath, item.Path, request.Force, output, cancellationToken: queuedToken));
+                    onBackup(await worktreeOps.RemoveAsync(mainPath, item.Path, request.Force, output,
+                        beforeRemove: throwIfChanged,
+                        cancellationToken: queuedToken));
                     if (request.DeleteBranch && !string.IsNullOrWhiteSpace(item.BranchName))
                     {
                         await new BranchOps(sourceTab.Session.Runner).DeleteAsync(mainPath, item.BranchName, force: false, output, cancellationToken: queuedToken);

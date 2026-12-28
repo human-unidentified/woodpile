@@ -127,6 +127,7 @@ public sealed class WorktreeOps
         string worktreePath,
         bool force,
         Action<string>? onOutput = null,
+        Func<CancellationToken, Task>? beforeRemove = null,
         CancellationToken cancellationToken = default)
     {
         var arguments = new List<string> { "worktree", "remove" };
@@ -137,11 +138,43 @@ public sealed class WorktreeOps
 
         arguments.Add(worktreePath);
         var folderExists = Directory.Exists(worktreePath);
-        var backup = await ReadLostHeadAsync(repoPath, worktreePath, cancellationToken).ConfigureAwait(false) is { } head
+        var initialHead = await ReadDetachedHeadAsync(repoPath, worktreePath, cancellationToken).ConfigureAwait(false);
+        var backup = initialHead is { } head && await IsOnNoRefAsync(repoPath, head, [], cancellationToken).ConfigureAwait(false)
             ? await new RewriteOps(_runner)
                 .CreateRefBackupAsync(repoPath, BackupKind.Branch, head, DetachedBackupName(worktreePath), cancellationToken)
                 .ConfigureAwait(false)
             : null;
+        try
+        {
+            if (beforeRemove is not null)
+            {
+                await beforeRemove(cancellationToken).ConfigureAwait(false);
+            }
+            if (await ReadDetachedHeadAsync(repoPath, worktreePath, cancellationToken).ConfigureAwait(false) != initialHead)
+            {
+                throw new InvalidOperationException("Nothing was deleted. The worktree's detached HEAD changed. Delete it again to check its commits.");
+            }
+            if (backup is null
+                && initialHead is { } capturedHead
+                && await IsOnNoRefAsync(repoPath, capturedHead, [], cancellationToken).ConfigureAwait(false))
+            {
+                throw new InvalidOperationException("Nothing was deleted. The worktree's detached HEAD is no longer kept by any ref. Delete it again to back it up.");
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch
+        {
+            if (backup is not null
+                && Directory.Exists(worktreePath) == folderExists
+                && await TryReadDetachedHeadAsync(repoPath, worktreePath).ConfigureAwait(false) == backup.Sha)
+            {
+                await new RewriteOps(_runner)
+                    .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+            throw;
+        }
+
         try
         {
             await _runner.RunAsync(
