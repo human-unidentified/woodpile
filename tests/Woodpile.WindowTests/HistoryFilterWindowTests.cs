@@ -69,6 +69,45 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task HistoryView_ClickHandlesPartiallyClippedTopRow()
+    {
+        var commits = Enumerable.Range(1, 20)
+            .Select(number => ("Alice", Today.AddDays(-(20 - number)), $"Commit {number:000}"))
+            .ToArray();
+        using var repo = CreateRepo(commits);
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 20);
+            var history = new HistoryView(driver);
+            var list = driver.Find<ListBox>("HistoryList");
+            await driver.WaitForAsync(() => history.Rows.Count >= 3 && list.Scroll is not null, () => history.Place);
+            var rowHeight = history.Rows[0].Bounds.Height;
+            list.Scroll!.Offset = new Vector(0, rowHeight * 1.7);
+            driver.Window.UpdateLayout();
+            await driver.WaitForAsync(
+                () => history.Rows.Count > 0
+                    && history.Rows[0].TranslatePoint(default, list) is { } point
+                    && point.Y < -rowHeight * 0.6,
+                () => history.Place);
+            var clipped = history.Rows[0];
+            var clippedRow = (HistoryRow)clipped.DataContext!;
+            var center = clipped.TranslatePoint(new Point(clipped.Bounds.Width / 2, clipped.Bounds.Height / 2), list)!.Value;
+            Assert.True(center.Y < -0.5, $"Expected the clipped row center above the list, got {center.Y:0.0}.");
+            Assert.DoesNotContain(clipped, history.FullyVisibleRows);
+            Assert.All(history.FullyVisibleRows, row =>
+            {
+                var top = row.TranslatePoint(default, list)!.Value.Y;
+                Assert.InRange(top + (row.Bounds.Height / 2), 0, list.Bounds.Height);
+            });
+
+            history.Click(clipped);
+            await driver.WaitForAsync(
+                () => tab.SelectedCommit?.Sha == clippedRow.Sha,
+                () => tab.SelectedCommit?.Subject ?? "nothing");
+        });
+    }
+
+    [Fact]
     public async Task AuthorFilter_ShowsOnlyMatchingRowsWithoutGraph_AndClearRestoresFullHistory()
     {
         using var repo = CreateRepo(
@@ -218,7 +257,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => tab.IsSearchActive && tab.HistorySummary == "Found 1");
             var row = ((IList)tab.HistoryItems!).Cast<HistoryRow>().Single();
             var history = new HistoryView(driver);
-            WindowDriver.Click(history.Rows.Single(item => ((HistoryRow)item.DataContext!).Sha == row.Sha));
+            history.Click(history.FullyVisibleRows.Single(item => ((HistoryRow)item.DataContext!).Sha == row.Sha));
             await driver.WaitForAsync(() => tab.SelectedCommit?.Sha == row.Sha);
 
             await tab.LoadHistoryAsync();
@@ -359,9 +398,10 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             var tab = await driver.OpenAsync(repo, commits: 140);
             var history = new HistoryView(driver);
             await history.GoToAPlaceAwayFromTheSelectionAsync();
-            var top = history.Rows[0];
+            var anchor = (HistoryRow)history.Rows[0].DataContext!;
+            var top = history.FullyVisibleRows.First(row => ((HistoryRow)row.DataContext!).Author == anchor.Author);
             var topRow = (HistoryRow)top.DataContext!;
-            WindowDriver.Click(top);
+            history.Click(top);
             await driver.WaitForAsync(() => tab.SelectedCommit?.Sha == topRow.Sha);
             var beforePlace = history.Place;
 
@@ -394,9 +434,9 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             var tab = await driver.OpenAsync(repo, commits: 140);
             var history = new HistoryView(driver);
             await history.GoToAPlaceAwayFromTheSelectionAsync();
-            var selected = history.Rows[0];
+            var selected = history.FullyVisibleRows[0];
             var selectedRow = (HistoryRow)selected.DataContext!;
-            WindowDriver.Click(selected);
+            history.Click(selected);
             await driver.WaitForAsync(() => tab.SelectedCommit?.Sha == selectedRow.Sha);
             var hiddenAuthor = selectedRow.Author == "Alice" ? "Bob" : "Alice";
 
