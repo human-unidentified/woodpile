@@ -13,41 +13,43 @@ namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow
 {
-    private async void OnCreateTagClick(object? sender, RoutedEventArgs e)
+    private async void OnCreateTagClick(object? sender, RoutedEventArgs e) =>
+        await RunDialogCommandAsync(() => CreateTagAsync(useSelectedCommit: true), "New tag");
+
+    private async void OnCreateHeadTagClick(object? sender, RoutedEventArgs e) =>
+        await RunDialogCommandAsync(() => CreateTagAsync(useSelectedCommit: false), "New tag");
+
+    private async Task CreateTagAsync(bool useSelectedCommit)
     {
-        await RunDialogCommandAsync(async () =>
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
         {
-            if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+            return;
+        }
+
+        if (useSelectedCommit && tab.SelectedCommit is { } selected)
+        {
+            await OpenCreateTagDialogAsync(viewModel, tab, selected.Sha, selected.ShortSha, selected.Subject);
+            return;
+        }
+
+        try
+        {
+            var head = await tab.Session.ReadHeadAsync();
+            if (string.IsNullOrEmpty(head.Sha))
             {
+                await ShowTabDialogAsync(tab, new ErrorDialog("New tag", "Repository has no commits."));
                 return;
             }
 
-            var selected = sender is Button ? null : tab.SelectedCommit;
-            if (selected is not null)
-            {
-                await OpenCreateTagDialogAsync(viewModel, tab, selected.Sha, selected.ShortSha, selected.Subject);
-                return;
-            }
-
-            try
-            {
-                var head = await tab.Session.ReadHeadAsync();
-                if (string.IsNullOrEmpty(head.Sha))
-                {
-                    await ShowTabDialogAsync(tab, new ErrorDialog("New tag", "Repository has no commits."));
-                    return;
-                }
-
-                var body = await tab.Session.ReadBodyAsync(head.Sha);
-                var subject = body.Split('\n')[0].TrimEnd('\r');
-                var shortSha = ShaText.ShortSha(head.Sha);
-                await OpenCreateTagDialogAsync(viewModel, tab, head.Sha, shortSha, subject);
-            }
-            catch (GitException exception)
-            {
-                await ShowTabDialogAsync(tab, new ErrorDialog("New tag", FormatError(exception)));
-            }
-        }, "New tag");
+            var body = await tab.Session.ReadBodyAsync(head.Sha);
+            var subject = body.Split('\n')[0].TrimEnd('\r');
+            var shortSha = ShaText.ShortSha(head.Sha);
+            await OpenCreateTagDialogAsync(viewModel, tab, head.Sha, shortSha, subject);
+        }
+        catch (GitException exception)
+        {
+            await ShowTabDialogAsync(tab, new ErrorDialog("New tag", FormatError(exception)));
+        }
     }
 
     private async Task OpenCreateTagDialogAsync(
@@ -439,12 +441,6 @@ public sealed partial class MainWindow
                 return;
             }
 
-            if (sender is Button { DataContext: StashEntry entry })
-            {
-                await ShowStashDiffAsync(tab, entry);
-                return;
-            }
-
             var dialog = new StashDialog();
             var result = await dialog.ShowDialog<StashDialogResult?>(this);
             if (result is null)
@@ -457,6 +453,15 @@ public sealed partial class MainWindow
                 "Stashing",
                 (output, token) => tab.CreateStashAsync(result.Message, result.IncludeUntracked, output, token));
         }, "Stash");
+    }
+
+    private async void OnStashEntryClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: StashEntry entry }
+            && DataContext is MainWindowViewModel { ActiveTab: { } tab })
+        {
+            await RunDialogCommandAsync(() => ShowStashDiffAsync(tab, entry), "Stash");
+        }
     }
 
     private async Task ShowStashDiffAsync(RepoTabViewModel tab, StashEntry entry)

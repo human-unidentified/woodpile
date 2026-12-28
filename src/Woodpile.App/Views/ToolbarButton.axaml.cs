@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 
 namespace Woodpile.App.Views;
@@ -17,6 +18,9 @@ public sealed partial class ToolbarButton : Button
 
     public static readonly StyledProperty<bool> HasCountProperty =
         AvaloniaProperty.Register<ToolbarButton, bool>(nameof(HasCount));
+
+    public static readonly StyledProperty<KeyGesture?> OverflowGestureProperty =
+        AvaloniaProperty.Register<ToolbarButton, KeyGesture?>(nameof(OverflowGesture));
 
     public ToolbarButton() => InitializeComponent();
 
@@ -42,6 +46,12 @@ public sealed partial class ToolbarButton : Button
     {
         get => GetValue(HasCountProperty);
         set => SetValue(HasCountProperty, value);
+    }
+
+    public KeyGesture? OverflowGesture
+    {
+        get => GetValue(OverflowGestureProperty);
+        set => SetValue(OverflowGestureProperty, value);
     }
 
     protected override Type StyleKeyOverride => typeof(Button);

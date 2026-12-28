@@ -35,6 +35,7 @@ public sealed class BrowseFilesEntryWindowTests(HeadlessApp app)
             Assert.Equal(Key.E, gesture.Key);
             Assert.True(gesture.KeyModifiers.HasFlag(KeyModifiers.Shift));
             Assert.True(gesture.KeyModifiers.HasFlag(KeyModifiers.Control) || gesture.KeyModifiers.HasFlag(KeyModifiers.Meta));
+            Assert.Equal(gesture, button.OverflowGesture);
             return Task.CompletedTask;
         });
     }
@@ -64,32 +65,46 @@ public sealed class BrowseFilesEntryWindowTests(HeadlessApp app)
     [Fact]
     public async Task ToolbarButtons_FitAtNormalAndMinimumWidth()
     {
-        await app.RunAsync(driver =>
+        using var repo = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
         {
+            await driver.OpenAsync(repo, commits: 1);
             var window = driver.Window;
+            var toolbar = driver.Find<OverflowToolbar>("MainToolbar");
+            var workspace = driver.Find<Grid>("WorkspaceGrid");
+            var more = driver.Find<ToolbarButton>("MoreButton");
+            var fileManager = driver.ViewModel.FileManagerLabel;
             window.Width = 1400;
             window.Height = 860;
-            window.UpdateLayout();
+            await driver.WaitForAsync(() => window.ClientSize.Width == 1400 && !more.IsVisible);
             var normal = ToolbarRects(driver);
-            Assert.Contains(normal, item => item.Label == "Browse");
-            Assert.All(normal, item => Assert.True(item.Rect.Width > 0 && item.Rect.Height > 0,
-                $"{item.Label} has no size at normal width."));
-            AssertNoOverlap(normal);
-            Assert.Single(normal.Select(item => item.Rect.Y).Distinct());
+            Assert.Equal(
+                ["Commit", "Pull", "Push", "Fetch", "Browse", "Branch", "Merge", "Stash", "Worktree", "Tag", "Discard",
+                    "Remote", "Terminal", fileManager, "Settings"],
+                normal.Select(item => item.Label));
+            AssertRow(driver, toolbar, normal);
+            Assert.False(more.IsTabStop);
+            Assert.True(normal[4].Rect.X - normal[3].Rect.Right > normal[1].Rect.X - normal[0].Rect.Right);
+            Assert.True(normal[10].Rect.X - normal[9].Rect.Right > normal[9].Rect.X - normal[8].Rect.Right);
+            var normalHeight = toolbar.Bounds.Height;
+            var workspaceTop = workspace.TranslatePoint(default, window)?.Y;
 
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
-            window.UpdateLayout();
+            await driver.WaitForAsync(() => window.ClientSize.Width == window.MinWidth && more is { IsVisible: true, Bounds.Width: > 0 });
             var minimum = ToolbarRects(driver);
-            foreach (var item in minimum)
-            {
-                Assert.True(item.Rect.X >= -0.5, $"{item.Label} starts left of the window.");
-                Assert.True(item.Rect.Right <= window.ClientSize.Width + 0.5,
-                    $"{item.Label} ends at {item.Rect.Right:F1}, past the window width {window.ClientSize.Width:F1}.");
-            }
+            Assert.Equal(normal.Take(11).Select(item => item.Label).Append("More"), minimum.Select(item => item.Label));
+            AssertRow(driver, toolbar, minimum);
+            Assert.Equal(normalHeight, toolbar.Bounds.Height);
+            Assert.Equal(workspaceTop, workspace.TranslatePoint(default, window)?.Y);
+            Assert.True(more.IsTabStop);
+            Assert.All(normal.Skip(11), item => Assert.False(FindToolbarButton(driver, item.Label).IsTabStop));
 
-            AssertNoOverlap(minimum);
-            return Task.CompletedTask;
+            window.Width = 1400;
+            await driver.WaitForAsync(() => window.ClientSize.Width == 1400 && !more.IsVisible);
+            Assert.Equal(normal.Select(item => item.Label), ToolbarRects(driver).Select(item => item.Label));
+            Assert.False(more.IsTabStop);
+            Assert.All(normal.Skip(11), item => Assert.True(FindToolbarButton(driver, item.Label).IsTabStop));
         });
     }
 
@@ -98,9 +113,8 @@ public sealed class BrowseFilesEntryWindowTests(HeadlessApp app)
 
     private static List<(string Label, Rect Rect)> ToolbarRects(WindowDriver driver)
     {
-        var buttons = driver.Window.GetVisualDescendants().OfType<ToolbarButton>().ToList();
-        Assert.All(buttons, button => Assert.True(button.IsEffectivelyVisible, $"{button.Label} is hidden."));
-        return buttons
+        return driver.Window.GetVisualDescendants().OfType<ToolbarButton>()
+            .Where(button => button.IsVisible)
             .Select(button =>
             {
                 var origin = button.TranslatePoint(new Point(0, 0), driver.Window)
@@ -110,18 +124,22 @@ public sealed class BrowseFilesEntryWindowTests(HeadlessApp app)
             .ToList();
     }
 
-    private static void AssertNoOverlap(IReadOnlyList<(string Label, Rect Rect)> rects)
+    private static void AssertRow(WindowDriver driver, OverflowToolbar toolbar, IReadOnlyList<(string Label, Rect Rect)> rects)
     {
-        for (var i = 0; i < rects.Count; i++)
+        Assert.Single(rects.Select(item => item.Rect.Y).Distinct());
+        var toolbarRight = toolbar.TranslatePoint(new Point(toolbar.Bounds.Width, 0), driver.Window)?.X;
+        Assert.NotNull(toolbarRight);
+        Assert.Equal(toolbarRight.Value, rects[^1].Rect.Right, precision: 1);
+        foreach (var (label, rect) in rects)
         {
-            for (var j = i + 1; j < rects.Count; j++)
-            {
-                var (first, a) = rects[i];
-                var (second, b) = rects[j];
-                var apart = a.Right <= b.X + 0.5 || b.Right <= a.X + 0.5
-                    || a.Bottom <= b.Y + 0.5 || b.Bottom <= a.Y + 0.5;
-                Assert.True(apart, $"{first} and {second} overlap at the minimum window width.");
-            }
+            Assert.True(rect.Width > 0 && rect.Height > 0, $"{label} has no size.");
+            Assert.InRange(rect.X, 0, driver.Window.ClientSize.Width);
+            Assert.InRange(rect.Right, 0, driver.Window.ClientSize.Width);
+        }
+
+        foreach (var (left, right) in rects.Zip(rects.Skip(1)))
+        {
+            Assert.True(left.Rect.Right <= right.Rect.X + 0.5, $"{left.Label} overlaps {right.Label}.");
         }
     }
 
