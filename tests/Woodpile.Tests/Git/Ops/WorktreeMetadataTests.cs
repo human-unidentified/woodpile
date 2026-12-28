@@ -139,4 +139,93 @@ public sealed class WorktreeMetadataTests
         Assert.Equal("then", loaded.CreatedAt);
         Assert.Equal(["woodpile.json"], Directory.GetFiles(Path.Combine(repo.RepoPath, ".git"), "woodpile*").Select(Path.GetFileName));
     }
+
+    [Fact]
+    public async Task ConcurrentUpdates_KeepEveryField()
+    {
+        using var repo = CreateRepo();
+        var operations = new WorktreeOps(repo.Runner);
+        var initial = new WorktreeMetadata
+        {
+            Agent = "base-agent",
+            Task = "base-task",
+            Note = "base-note",
+            Status = "idle",
+            StatusAt = "base-status-time",
+            CreatedAt = "base-created-time",
+        };
+        await operations.WriteMetadataAsync(repo.RepoPath, initial);
+        var opened = await operations.ReadMetadataAsync(repo.RepoPath);
+        var gitDirectory = Path.Combine(repo.RepoPath, ".git");
+
+        for (var round = 0; round < 10; round++)
+        {
+            await operations.WriteMetadataAsync(repo.RepoPath, initial);
+            await Task.WhenAll(
+                operations.UpdateMetadataAsync(repo.RepoPath, opened, new WorktreeMetadata
+                {
+                    Agent = "next-agent",
+                    Task = opened.Task,
+                    Note = opened.Note,
+                    Status = opened.Status,
+                    StatusAt = opened.StatusAt,
+                    CreatedAt = opened.CreatedAt,
+                }),
+                operations.UpdateMetadataAsync(repo.RepoPath, opened, new WorktreeMetadata
+                {
+                    Agent = opened.Agent,
+                    Task = "next-task",
+                    Note = opened.Note,
+                    Status = opened.Status,
+                    StatusAt = opened.StatusAt,
+                    CreatedAt = opened.CreatedAt,
+                }),
+                operations.UpdateMetadataAsync(repo.RepoPath, opened, new WorktreeMetadata
+                {
+                    Agent = opened.Agent,
+                    Task = opened.Task,
+                    Note = "next-note",
+                    Status = opened.Status,
+                    StatusAt = opened.StatusAt,
+                    CreatedAt = opened.CreatedAt,
+                }),
+                operations.UpdateStatusAsync(repo.RepoPath, "running tests"));
+
+            var loaded = await operations.ReadMetadataAsync(repo.RepoPath);
+            Assert.Equal("next-agent", loaded.Agent);
+            Assert.Equal("next-task", loaded.Task);
+            Assert.Equal("next-note", loaded.Note);
+            Assert.Equal("running tests", loaded.Status);
+            Assert.Equal(opened.CreatedAt, loaded.CreatedAt);
+        }
+
+        Assert.Equal(["woodpile.json"], Directory.GetFiles(gitDirectory, "woodpile*").Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task UpdateStatusAsync_LockHeld_WaitsThenCancelsAndSucceedsAfterRelease()
+    {
+        using var repo = CreateRepo();
+        var operations = new WorktreeOps(repo.Runner);
+        var lockPath = MetadataPath(repo) + ".lock";
+        var held = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        try
+        {
+            using var cancellation = new CancellationTokenSource();
+            var pending = operations.UpdateStatusAsync(repo.RepoPath, "running tests", cancellation.Token);
+            await Task.Delay(200);
+            Assert.False(pending.IsCompleted);
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        }
+        finally
+        {
+            held.Dispose();
+        }
+
+        var updated = await operations.UpdateStatusAsync(repo.RepoPath, "running tests");
+        Assert.Equal("running tests", updated.Status);
+        Assert.False(File.Exists(lockPath));
+        Assert.Equal(["woodpile.json"], Directory.GetFiles(Path.Combine(repo.RepoPath, ".git"), "woodpile*").Select(Path.GetFileName));
+    }
 }

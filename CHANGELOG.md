@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Worktree labels and `Woodpile status` updates no longer overwrite each other when they run at the same time.
+
 ## [0.5.0] - 2026-12-28
 
 Woodpile 0.5.0 helps you read the history of any file and take a copy without switching branches.
