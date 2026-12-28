@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
-using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Woodpile.App.Themes;
@@ -471,126 +470,63 @@ public sealed partial class MainWindow
         var hasRemoteParts = remoteParts is not null;
         var (remote, remoteBranch) = remoteParts ?? (string.Empty, string.Empty);
         var flyout = new MenuFlyout();
+        var menu = new MenuBuilder(flyout, RunUiAsync);
 
-        void AddAction(
-            string header,
-            Func<Task> action,
-            bool isEnabled = true,
-            IBrush? foreground = null,
-            KeyGesture? gesture = null,
-            string? title = null)
+        menu.Header(new TextBlock
         {
-            var item = new MenuItem { Header = header, IsEnabled = isEnabled };
-            if (foreground is not null)
-            {
-                item.Foreground = foreground;
-            }
-
-            if (gesture is not null)
-            {
-                item.InputGesture = gesture;
-            }
-
-            item.Click += async (_, _) => await RunUiAsync(action, title ?? header);
-            flyout.Items.Add(item);
-        }
-
-        void AddCommand(
-            string header,
-            Func<Action<string>, CancellationToken, Task<string?>> action,
-            bool isEnabled = true,
-            string? title = null,
-            KeyGesture? gesture = null,
-            ProgressKind kind = ProgressKind.Local)
-        {
-            var item = new MenuItem { Header = header, IsEnabled = isEnabled };
-            if (gesture is not null)
-            {
-                item.InputGesture = gesture;
-            }
-
-            item.Click += async (_, _) => await RunUiAsync(() => RunProgressCommandAsync(tab, title ?? header, action, kind: kind), title ?? header);
-            flyout.Items.Add(item);
-        }
-
-        MenuItem AddSubmenu(string header, bool isEnabled = true)
-        {
-            var item = new MenuItem { Header = header, IsEnabled = isEnabled };
-            flyout.Items.Add(item);
-            return item;
-        }
-
-        void AddChildAction(MenuItem parent, string header, Func<Task> action)
-        {
-            var item = new MenuItem { Header = header };
-            item.Click += async (_, _) => await RunUiAsync(action, header);
-            parent.Items.Add(item);
-        }
-
-        void AddChildCommand(
-            MenuItem parent,
-            string header,
-            Func<Action<string>, CancellationToken, Task<string?>> action,
-            ProgressKind kind = ProgressKind.Local)
-        {
-            var item = new MenuItem { Header = header };
-            item.Click += async (_, _) => await RunUiAsync(() => RunProgressCommandAsync(tab, header, action, kind: kind), header);
-            parent.Items.Add(item);
-        }
-
-        flyout.Items.Add(new MenuItem
-        {
-            Header = new TextBlock
-            {
-                Text = branch.Name,
-                FontFamily = UiTokens.MonoFontFamily,
-            },
-            IsEnabled = false,
+            Text = branch.Name,
+            FontFamily = UiTokens.MonoFontFamily,
         });
-        flyout.Items.Add(new Separator());
+        menu.Separator();
 
-        AddCommand(
+        menu.Item(
             "Checkout",
-            (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token),
+            () => RunProgressCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token)),
             isEnabled: !branch.IsCurrent);
-        AddAction(
+        menu.Item(
             $"Merge into {currentBranch}...",
             () => viewModel.Merge.ConfirmAndMergeAsync(tab, branch.Name),
             isEnabled: !branch.IsCurrent);
-        AddAction(
+        menu.Item(
             $"Rebase {currentBranch} onto this branch...",
             () => ConfirmAndRebaseBranchAsync(tab, branch.Name, branch.Name),
             isEnabled: !branch.IsCurrent);
-        flyout.Items.Add(new Separator());
+        menu.Separator();
 
-        AddAction(
+        menu.Item(
             hasUpstream ? $"Pull {upstream}" : "Pull",
             () => viewModel.Pull.RunUpstreamAsync(tab),
             isEnabled: branch.IsCurrent && hasUpstream && !upstreamDeleted,
+            disabledTip: branch.IsCurrent && upstreamDeleted ? DisabledActionRules.DeletedUpstreamReason(upstream) : null,
             title: "Pull");
-        SetDisabledHint(flyout, branch.IsCurrent && upstreamDeleted ? DisabledActionRules.DeletedUpstreamReason(upstream) : null);
-        AddCommand(
+        menu.Item(
             hasUpstream ? $"Fast-forward to {upstream}" : "Fast-forward",
-            (output, token) => hasRemoteParts
-                ? tab.FastForwardBranchAsync(remote, remoteBranch, branch.Name, output, token)
-                : Task.FromResult<string?>(null),
+            () => RunProgressCommandAsync(
+                tab,
+                "Fast-forward",
+                (output, token) => hasRemoteParts
+                    ? tab.FastForwardBranchAsync(remote, remoteBranch, branch.Name, output, token)
+                    : Task.FromResult<string?>(null),
+                kind: ProgressKind.Network),
             isEnabled: !branch.IsCurrent && hasRemoteParts && branch.Behind > 0 && branch.Ahead == 0,
-            title: "Fast-forward",
-            kind: ProgressKind.Network);
-        AddCommand(
+            title: "Fast-forward");
+        menu.Item(
             hasUpstream ? $"Push to {upstream}" : "Push",
-            (output, token) => hasRemoteParts
-                ? tab.PushAsync(new PushOptions(remote, branch.Name, remoteBranch, Track: true), output, token)
-                : Task.FromResult<string?>(null),
+            () => RunProgressCommandAsync(
+                tab,
+                "Push",
+                (output, token) => hasRemoteParts
+                    ? tab.PushAsync(new PushOptions(remote, branch.Name, remoteBranch, Track: true), output, token)
+                    : Task.FromResult<string?>(null),
+                kind: ProgressKind.Network),
             isEnabled: hasRemoteParts,
-            title: "Push",
-            kind: ProgressKind.Network);
+            title: "Push");
 
-        var pushToItem = AddSubmenu("Push to...", isEnabled: remotes.Count > 0);
+        var pushToItem = menu.Submenu("Push to...", isEnabled: remotes.Count > 0);
         foreach (var remoteItem in remotes)
         {
             var selectedRemote = remoteItem.Name;
-            AddChildAction(
+            menu.ChildItem(
                 pushToItem,
                 selectedRemote,
                 () => RunUiAsync(() => viewModel.Push.RunAsync(tab, branch.Name, selectedRemote), "Push"));
@@ -601,7 +537,7 @@ public sealed partial class MainWindow
             pushToItem.Items.Add(new MenuItem { Header = "No remotes", IsEnabled = false });
         }
 
-        var trackItem = AddSubmenu("Track remote branch");
+        var trackItem = menu.Submenu("Track remote branch");
         foreach (var reference in refs
                      .Where(reference => reference.Kind == RefKind.RemoteBranch
                          && !reference.Name.EndsWith("/HEAD", StringComparison.Ordinal)
@@ -609,25 +545,31 @@ public sealed partial class MainWindow
                      .OrderBy(reference => reference.Name, StringComparer.OrdinalIgnoreCase))
         {
             var upstreamName = reference.Name;
-            AddChildCommand(
+            menu.ChildItem(
                 trackItem,
                 upstreamName,
-                (output, token) => tab.TrackBranchAsync(branch.Name, upstreamName, output, token));
+                () => RunProgressCommandAsync(
+                    tab,
+                    upstreamName,
+                    (output, token) => tab.TrackBranchAsync(branch.Name, upstreamName, output, token)));
         }
 
-        AddChildAction(trackItem, "Other...", () => TrackBranchFromPromptAsync(tab, branch, remotes));
+        menu.ChildItem(trackItem, "Other...", () => TrackBranchFromPromptAsync(tab, branch, remotes));
         if (hasUpstream)
         {
-            trackItem.Items.Add(new Separator());
-            AddChildCommand(
+            menu.ChildSeparator(trackItem);
+            menu.ChildItem(
                 trackItem,
                 "Stop tracking",
-                (output, token) => tab.UntrackBranchAsync(branch.Name, output, token));
+                () => RunProgressCommandAsync(
+                    tab,
+                    "Stop tracking",
+                    (output, token) => tab.UntrackBranchAsync(branch.Name, output, token)));
         }
 
-        flyout.Items.Add(new Separator());
+        menu.Separator();
 
-        AddAction(
+        menu.Item(
             $"Compare with {currentBranch}",
             () => viewModel.Worktree.ShowBranchDiffAsync(
                 tab,
@@ -636,41 +578,37 @@ public sealed partial class MainWindow
                 "Compare branches",
                 "Compare branches"),
             isEnabled: !branch.IsCurrent);
-        AddAction(
+        menu.Item(
             "New branch from here...",
             () => viewModel.Branches.CreateAsync(tab, branch.Name));
-        AddAction(
+        menu.Item(
             "New worktree...",
             () => viewModel.Worktree.CreateAsync(tab, preselectedBranch: branch.Name));
-        flyout.Items.Add(new Separator());
+        menu.Separator();
 
         var prIsBaseBranch = PullRequestBranchRule.IsBaseBranch(
             branch.Name,
             ResolveBaseBranchName(viewModel, tab));
-        AddAction(
+        menu.Item(
             "Create pull request...",
             () => CreatePullRequestAsync(viewModel, tab, remote, branch.Name),
-            isEnabled: hasRemoteParts && !prIsBaseBranch);
-        if (prIsBaseBranch && flyout.Items[^1] is MenuItem prItem)
-        {
-            ToolTip.SetShowOnDisabled(prItem, true);
-            ToolTip.SetTip(prItem, PullRequestBranchRule.BaseBranchHint(branch.Name));
-        }
+            isEnabled: hasRemoteParts && !prIsBaseBranch,
+            disabledTip: prIsBaseBranch ? PullRequestBranchRule.BaseBranchHint(branch.Name) : null);
 
-        AddAction("Copy branch name", () => CopyTextAsync(branch.Name));
-        flyout.Items.Add(new Separator());
+        menu.Item("Copy branch name", () => CopyTextAsync(branch.Name));
+        menu.Separator();
 
-        AddAction(
+        menu.Item(
             "Rename...",
             () => RenameBranchWithPromptAsync(tab, branch),
             gesture: new KeyGesture(Key.F2));
-        AddAction(
+        menu.Item(
             "Delete...",
             () => viewModel.Branches.DeleteAsync(tab, branch),
             isEnabled: !branch.IsCurrent,
-            foreground: LookupBrush("WpDangerBrush"),
-            gesture: new KeyGesture(Key.Delete));
-        SetDisabledHint(flyout, DisabledActionRules.DeleteBranchBlockedReason(branch.IsCurrent));
+            disabledTip: DisabledActionRules.DeleteBranchBlockedReason(branch.IsCurrent),
+            gesture: new KeyGesture(Key.Delete),
+            foreground: LookupBrush("WpDangerBrush"));
 
         flyout.ShowAt(anchor, showAtPointer: showAtPointer);
     }
