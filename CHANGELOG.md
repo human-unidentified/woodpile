@@ -17,6 +17,7 @@
 
 ### Fixed
 - Deleting a worktree now protects files in uninitialized submodule folders, even when forced.
+- Merge, rebase, cherry-pick and revert now protect ignored files from merge and rebase autostash, pending sequencer steps and directory renames.
 - Browse files no longer opens stale filter results or changes selection after a new search or ref refresh.
 - `Prune missing` and `Prune missing worktrees` no longer lose the commits of a missing worktree on a detached HEAD. Woodpile asks first and keeps commits that no branch or tag has in `Actions > Backups`. The question also lists the submodules of missing worktrees that have commits on no remote branch or stashes, because a prune deletes their git folders.
 - `Update submodules` now asks first when it would leave a commit that no branch or tag has. The question lists the submodules, also nested ones, with these commits. Before, such a commit was left with no word.
