@@ -60,7 +60,7 @@ public partial class MainWindow
                 new TextBlock { Text = "Optimize runs these commands:", Classes = { "caption", "muted" } },
                 new TextBlock
                 {
-                    Text = string.Join('\n', tab.OptimizeCommands),
+                    Text = string.Join('\n', tab.Health.OptimizeCommands),
                     Classes = { "mono", "meta" },
                     TextWrapping = TextWrapping.Wrap,
                 },

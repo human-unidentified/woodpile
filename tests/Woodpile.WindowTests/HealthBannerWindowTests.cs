@@ -39,9 +39,9 @@ public sealed class HealthBannerWindowTests(HeadlessApp app)
             var rowPlace = WindowDriver.CenterOf(row);
             var commitPlace = WindowDriver.CenterOf(commit);
 
-            tab.HealthBannerText = "Git status takes 900 ms";
-            tab.IsHealthSuggestion = true;
-            tab.IsHealthBannerVisible = true;
+            tab.Health.HealthBannerText = "Git status takes 900 ms";
+            tab.Health.IsHealthSuggestion = true;
+            tab.Health.IsHealthBannerVisible = true;
             var notice = driver.Find<Button>("SlowStatusButton");
             await driver.WaitForAsync(() => notice.IsEffectivelyVisible && notice.Bounds.Width > 0);
             driver.Window.UpdateLayout();
@@ -59,7 +59,7 @@ public sealed class HealthBannerWindowTests(HeadlessApp app)
 
             WindowDriver.ClickAtOnce(close);
 
-            Assert.False(tab.IsHealthBannerVisible);
+            Assert.False(tab.Health.IsHealthBannerVisible);
             await driver.WaitForAsync(() => !notice.Flyout.IsOpen);
         });
     }

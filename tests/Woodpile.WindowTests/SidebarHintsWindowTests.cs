@@ -43,13 +43,13 @@ public sealed class SidebarHintsWindowTests(HeadlessApp app)
             driver.ViewModel.SidebarStashExpanded = true;
             driver.ViewModel.SidebarSubmodulesExpanded = true;
             await driver.WaitForAsync(
-                () => tab.Worktrees.Count == 1
+                () => tab.WorktreeList.Worktrees.Count == 1
                     && tab.Stashes.Count == 1
-                    && tab.Submodules.Count == 1
+                    && tab.WorktreeList.Submodules.Count == 1
                     && tab.Branches.Count >= 3
                     && tab.RemoteBranches.Count > 0
                     && tab.Tags.Count > 0,
-                () => $"worktrees {tab.Worktrees.Count}, stashes {tab.Stashes.Count}, submodules {tab.Submodules.Count}, "
+                () => $"worktrees {tab.WorktreeList.Worktrees.Count}, stashes {tab.Stashes.Count}, submodules {tab.WorktreeList.Submodules.Count}, "
                     + $"branches {tab.Branches.Count}, remotes {tab.RemoteBranches.Count}, tags {tab.Tags.Count}");
 
             var changesButton = driver.Find<Button>("SidebarChangesButton");

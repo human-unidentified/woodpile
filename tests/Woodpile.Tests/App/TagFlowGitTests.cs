@@ -62,7 +62,7 @@ public sealed class TagFlowGitTests : IDisposable
         _repo.Commit("Second commit");
         await _tab.LoadHistoryAsync();
         await _tab.SelectCommitByShaAsync(first);
-        var selected = _tab.SelectedCommit!;
+        var selected = _tab.CommitDetails.SelectedCommit!;
         Assert.Equal(first, selected.Sha);
         var settings = ReadSettings();
         _dialogs.Answer(null);
@@ -91,7 +91,7 @@ public sealed class TagFlowGitTests : IDisposable
         var head = _repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
         await _tab.LoadHistoryAsync();
         await _tab.SelectCommitByShaAsync(first);
-        Assert.Equal(first, _tab.SelectedCommit?.Sha);
+        Assert.Equal(first, _tab.CommitDetails.SelectedCommit?.Sha);
         _dialogs.Answer(new NewTagDialogResult("v1", "Release 1", PushToRemote: false));
 
         await _main.Tags.CreateAsync(_tab, useSelectedCommit: false);

@@ -229,7 +229,7 @@ public sealed partial class MainWindow
                 ApplyLayout(_currentLayout);
                 e.Handled = true;
             }
-            else if (e.Key == Key.Enter && _currentLayout == "Off" && viewModel.ActiveTab?.SelectedCommit is not null)
+            else if (e.Key == Key.Enter && _currentLayout == "Off" && viewModel.ActiveTab?.CommitDetails.SelectedCommit is not null)
             {
                 _offDetailsOpen = true;
                 ApplyLayout(_currentLayout);

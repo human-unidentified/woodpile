@@ -11,7 +11,7 @@ public sealed class TagFlow(MainWindowViewModel main, OperationRunner operations
 {
     public async Task CreateAsync(RepoTabViewModel tab, bool useSelectedCommit)
     {
-        if (useSelectedCommit && tab.SelectedCommit is { } selected)
+        if (useSelectedCommit && tab.CommitDetails.SelectedCommit is { } selected)
         {
             await CreateAsync(tab, selected.Sha, selected.ShortSha, selected.Subject);
             return;

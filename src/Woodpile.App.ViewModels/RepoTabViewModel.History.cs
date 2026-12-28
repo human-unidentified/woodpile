@@ -102,13 +102,13 @@ public partial class RepoTabViewModel
             var headTask = TryReadHeadAsync(token);
             var refsTask = TryReadRefsAsync(token);
             var unpushedTask = TryReadUnpushedAsync(token);
-            var worktreesTask = TryReadWorktreesAsync(token);
+            var worktreesTask = WorktreeList.TryReadWorktreesAsync(token);
             var head = await headTask.ConfigureAwait(false);
             var refsSnapshot = await refsTask.ConfigureAwait(false);
             IReadOnlyList<RefInfo> refs = refsSnapshot?.Refs ?? [];
             var unpushed = await unpushedTask.ConfigureAwait(false);
             var worktrees = await worktreesTask.ConfigureAwait(false);
-            var worktreeAgents = await ReadWorktreeAgentMapAsync(worktrees, token).ConfigureAwait(false);
+            var worktreeAgents = await WorktreeList.ReadWorktreeAgentMapAsync(worktrees, token).ConfigureAwait(false);
             var labelsBySha = BuildRefLabels(refs, head, worktrees, RepoPath, worktreeAgents);
             var source = new HistoryItemsSource(historyIndex, head?.Sha, labelsBySha, HistoryColumns, unpushed);
             string? selectedSha = null;
@@ -123,7 +123,7 @@ public partial class RepoTabViewModel
                 if (jumpGeneration is { } generation && generation != _jumpGeneration && revealSha is not null)
                 {
                     revealSha = null;
-                    selectedSha = SelectedCommit?.Sha ?? _shaToReselect;
+                    selectedSha = CommitDetails.SelectedCommit?.Sha ?? _shaToReselect;
                 }
             }
 
@@ -145,7 +145,7 @@ public partial class RepoTabViewModel
                 HistoryRowsReplacing?.Invoke();
                 try
                 {
-                    ResetCommitComparison();
+                    CommitDetails.ResetCommitComparison();
                     HistoryItems = source;
                     isSelectionPending = !TrySelectCommit();
                 }
@@ -159,7 +159,7 @@ public partial class RepoTabViewModel
             {
                 DropStaleReveal();
                 var isReveal = revealSha is not null && !isRevealed;
-                if (!TrySelect(isReveal ? revealSha : SelectedCommit?.Sha ?? selectedSha))
+                if (!TrySelect(isReveal ? revealSha : CommitDetails.SelectedCommit?.Sha ?? selectedSha))
                 {
                     return false;
                 }
@@ -180,7 +180,7 @@ public partial class RepoTabViewModel
                     return false;
                 }
 
-                SelectReloadedCommit(row);
+                CommitDetails.SelectReloadedCommit(row);
                 return true;
             }
 
@@ -199,7 +199,7 @@ public partial class RepoTabViewModel
                         source.Count,
                         sha => _historySource?.IndexOfSha(sha) ?? -1,
                         revealSha,
-                        SelectedCommit?.Sha ?? selectedSha,
+                        CommitDetails.SelectedCommit?.Sha ?? selectedSha,
                         FirstVisibleRow?.Invoke()?.Sha))
                     {
                         return;
@@ -242,12 +242,12 @@ public partial class RepoTabViewModel
                     }
 
                     DropStaleReveal();
-                    selectedSha = revealSha ?? SelectedCommit?.Sha ?? _shaToReselect;
+                    selectedSha = revealSha ?? CommitDetails.SelectedCommit?.Sha ?? _shaToReselect;
                     _shaToReselect = selectedSha;
                     _historyVersion = (refsSnapshot?.RawOutput ?? string.Empty, head is { IsDetached: true } ? head.Sha ?? string.Empty : string.Empty);
                     _historyTips = tips;
                     if (_historySource is { Count: > 0 }
-                        && (IsSearchActive || HasActiveFilter || (!IsComparingCommits && ReferenceEquals(HistoryItems, _historySource))))
+                        && (IsSearchActive || HasActiveFilter || (!CommitDetails.IsComparingCommits && ReferenceEquals(HistoryItems, _historySource))))
                     {
                         isShown = false;
                         _loadingSource = source;
@@ -267,8 +267,8 @@ public partial class RepoTabViewModel
                     IsSearchActive = false;
                     ForgetPlaceBeforeSearch();
                     SearchStatusChanged?.Invoke(null);
-                    ResetCommitComparison();
-                    SelectedCommit = null;
+                    CommitDetails.ResetCommitComparison();
+                    CommitDetails.SelectedCommit = null;
                     MaxGraphLane = -1;
                     _filterMatchSource = source;
                     _filterMatches = [];
@@ -304,7 +304,7 @@ public partial class RepoTabViewModel
                         if (!IsSearchActive && !HasActiveFilter)
                         {
                             selectedSha = null;
-                            SelectedCommit = null;
+                            CommitDetails.SelectedCommit = null;
                         }
 
                         ShowNewRows();
@@ -414,9 +414,9 @@ public partial class RepoTabViewModel
                     if (isSelectionPending)
                     {
                         // The commit is not in the new history. After a failed reveal the old commit can be there.
-                        if (SelectedCommit is null || !TrySelect(SelectedCommit.Sha))
+                        if (CommitDetails.SelectedCommit is null || !TrySelect(CommitDetails.SelectedCommit.Sha))
                         {
-                            SelectedCommit = null;
+                            CommitDetails.SelectedCommit = null;
                             if (!showAllBranches)
                             {
                                 TrySelect(head?.Sha);
@@ -427,21 +427,21 @@ public partial class RepoTabViewModel
                     }
 
                     HistorySummary = FormatHistoryCount(source.Count);
-                    if (selectedSha is not null && SelectedCommit is null)
+                    if (selectedSha is not null && CommitDetails.SelectedCommit is null)
                     {
                         var selectedIndex = source.IndexOfSha(selectedSha);
                         if (selectedIndex >= 0 && selectedIndex < source.Count)
                         {
-                            SelectedCommit = source[selectedIndex] as HistoryRow;
+                            CommitDetails.SelectedCommit = source[selectedIndex] as HistoryRow;
                         }
                     }
 
-                    if (SelectedCommit is null && !showAllBranches && head?.Sha is { } headSha)
+                    if (CommitDetails.SelectedCommit is null && !showAllBranches && head?.Sha is { } headSha)
                     {
                         var headIndex = source.IndexOfSha(headSha);
                         if (headIndex >= 0 && headIndex < source.Count)
                         {
-                            SelectedCommit = source[headIndex] as HistoryRow;
+                            CommitDetails.SelectedCommit = source[headIndex] as HistoryRow;
                         }
                     }
 
@@ -506,8 +506,8 @@ public partial class RepoTabViewModel
         try
         {
             var unpushedTask = TryReadUnpushedAsync(token);
-            var worktrees = await TryReadWorktreesAsync(token).ConfigureAwait(false);
-            var worktreeAgents = await ReadWorktreeAgentMapAsync(worktrees, token).ConfigureAwait(false);
+            var worktrees = await WorktreeList.TryReadWorktreesAsync(token).ConfigureAwait(false);
+            var worktreeAgents = await WorktreeList.ReadWorktreeAgentMapAsync(worktrees, token).ConfigureAwait(false);
             var unpushed = await unpushedTask.ConfigureAwait(false);
             var labelsBySha = BuildRefLabels(refs, head: null, worktrees, RepoPath, worktreeAgents);
             await _ui.InvokeAsync(() =>
@@ -521,13 +521,13 @@ public partial class RepoTabViewModel
                 _historySource?.UpdateLabels(headSha, labelsBySha, unpushed);
                 _loadingSource?.UpdateLabels(headSha, labelsBySha, unpushed);
                 HistoryLabelsUpdated?.Invoke();
-                if (!IsComparingCommits
-                    && SelectedCommit is { } selected
+                if (!CommitDetails.IsComparingCommits
+                    && CommitDetails.SelectedCommit is { } selected
                     && HistoryItems is IList shown
                     && IndexOfSourceSha(shown, selected.Sha) is var index and >= 0
                     && shown[index] is HistoryRow row)
                 {
-                    SelectReloadedCommit(row);
+                    CommitDetails.SelectReloadedCommit(row);
                 }
             });
         }
@@ -549,7 +549,7 @@ public partial class RepoTabViewModel
             if (IsSearchActive)
             {
                 // The end of the search then shows this commit, not the place from before the search.
-                SelectedCommit = null;
+                CommitDetails.SelectedCommit = null;
                 _selectedInSearch = sha;
             }
 
@@ -599,7 +599,7 @@ public partial class RepoTabViewModel
         var row = DisplayedRowForSha(sha);
         if (row is not null)
         {
-            SelectedCommit = row;
+            CommitDetails.SelectedCommit = row;
         }
     }
 
@@ -635,9 +635,9 @@ public partial class RepoTabViewModel
     public void CancelHistoryLoad()
     {
         CancelAndDispose(ref _historyCancellation);
-        CancelAndDispose(ref _detailsCancellation);
+        CommitDetails.CancelDetails();
         CancelEligibilityCheck();
-        CancelAndDispose(ref _fileDiffCancellation);
+        CommitDetails.CancelFileDiff();
     }
 
     private async Task<HeadInfo?> TryReadHeadAsync(CancellationToken cancellationToken)

@@ -93,9 +93,9 @@ public partial class RepoTabViewModel
     private Task RefreshPartAsync(RepoChangeKind part, CancellationToken cancellationToken) => part switch
     {
         RepoChangeKind.Status => RefreshStatusAsync(cancellationToken),
-        RepoChangeKind.Worktrees => RefreshWorktreesAsync(cancellationToken),
+        RepoChangeKind.Worktrees => WorktreeList.RefreshWorktreesAsync(cancellationToken),
         RepoChangeKind.Refs => RefreshRefsAsync(cancellationToken),
-        _ => RefreshSubmodulesAsync(cancellationToken),
+        _ => WorktreeList.RefreshSubmodulesAsync(cancellationToken),
     };
 
     /// <summary>Refreshes every part, then throws the first error.</summary>
@@ -219,13 +219,9 @@ public partial class RepoTabViewModel
             return;
         }
 
-        UpdateCurrentWorktreeStatus(status);
+        WorktreeList.UpdateCurrentWorktreeStatus(status);
         UpdateRewriteState();
-        if (!_healthChecked)
-        {
-            _healthChecked = true;
-            _ui.Observe(CheckRepositoryHealthAsync(statusWatch.ElapsedMilliseconds), "Repository health check");
-        }
+        _ui.Observe(Health.CheckOnceAsync(statusWatch.ElapsedMilliseconds), "Repository health check");
 
         bool IsOutdated() =>
             _disposed || generation < _shownStatusGeneration;
@@ -413,60 +409,6 @@ public partial class RepoTabViewModel
         SidebarRowsChanged?.Invoke();
     }
 
-    private void UpdateCurrentWorktreeStatus(RepoStatus status)
-    {
-        var path = NormalizePath(RepoPath);
-        if (!_worktreeItemsByPath.TryGetValue(path, out var item))
-        {
-            return;
-        }
-
-        var changesCount = CountChangedFiles(status.Changes);
-        item.ChangesCount = changesCount;
-        item.ChangesText = FormatChangesCount(changesCount);
-        if (_worktreeMonitors.TryGetValue(path, out var monitor))
-        {
-            monitor.LastChangesCount = changesCount;
-            monitor.LastStatusUtc = DateTime.UtcNow;
-        }
-    }
-
-    public async Task RefreshWorktreesAsync(CancellationToken cancellationToken = default)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        var generation = ++_worktreesGeneration;
-        var worktrees = await Session.ReadWorktreesAsync(cancellationToken);
-        if (generation != _worktreesGeneration)
-        {
-            return;
-        }
-
-        var status = _lastStatus;
-        if (status is null)
-        {
-            status = await Session.ReadStatusAsync(IgnoreDirtySubmodules, cancellationToken);
-            if (generation != _worktreesGeneration)
-            {
-                return;
-            }
-        }
-
-        await UpdateWorktreeItemsAsync(worktrees, _lastStatus ?? status, generation, cancellationToken);
-        if (generation != _worktreesGeneration)
-        {
-            return;
-        }
-
-        if (UpdateBranchWorktreeMap(worktrees) && _refsLoaded && !_bulkInfoRefresh)
-        {
-            await RebuildSidebarAsync();
-        }
-    }
-
     public async Task<bool> RefreshRefsAsync(CancellationToken cancellationToken = default)
     {
         if (_disposed)
@@ -555,7 +497,7 @@ public partial class RepoTabViewModel
                 return;
             }
 
-            UpdateBranchWorktreeMap(worktrees);
+            WorktreeList.UpdateBranchWorktreeMap(worktrees);
             applied = ApplyRefSnapshot(snapshot);
         }
 
@@ -617,39 +559,4 @@ public partial class RepoTabViewModel
         StashCount = Stashes.Count;
     }
 
-    private async Task RefreshSubmodulesAsync(CancellationToken cancellationToken = default)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        var generation = ++_submodulesGeneration;
-        try
-        {
-            var submodules = await Session.ReadSubmodulesAsync(cancellationToken);
-            if (generation != _submodulesGeneration)
-            {
-                return;
-            }
-
-            var items = submodules
-                .Select(submodule => new SubmoduleItem(submodule.Path, submodule.Sha, submodule.State))
-                .ToList();
-            Submodules = new ObservableCollection<SubmoduleItem>(items);
-            SubmodulesHeader = $"SUBMODULES ({Submodules.Count})";
-            SubmodulesCount = Submodules.Count;
-            HasSubmoduleChanges = submodules.Any(submodule =>
-                submodule.State is SubmoduleState.Modified or SubmoduleState.Conflict);
-        }
-        catch (GitException)
-        {
-            if (generation != _submodulesGeneration)
-            {
-                return;
-            }
-
-            HasSubmoduleChanges = false;
-        }
-    }
 }

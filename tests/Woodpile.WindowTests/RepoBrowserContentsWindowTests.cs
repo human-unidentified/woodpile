@@ -1642,7 +1642,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             Assert.Same(secondTab, driver.ViewModel.ActiveTab);
 
             blame.OptimizeCommand.Execute(null);
-            await driver.WaitForAsync(() => firstTab.LastHealthReport.StartsWith("Repository optimized", StringComparison.Ordinal));
+            await driver.WaitForAsync(() => firstTab.Health.LastHealthReport.StartsWith("Repository optimized", StringComparison.Ordinal));
             Assert.Same(firstTab, driver.ViewModel.ActiveTab);
 
             driver.ViewModel.CloseTab(firstTab);

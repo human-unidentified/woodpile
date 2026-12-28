@@ -306,7 +306,7 @@ public sealed class HistoryWindowTests(HeadlessApp app, ITestOutputHelper output
             await driver.WaitForAsync(() => history.Rows.Count >= 3, () => history.Place);
             // A late resize moves the splitter away from the pointer. The late first selection scrolls the list to the top.
             await driver.WaitForAsync(
-                () => window.ClientSize == new Size(1400, 1000) && driver.Tab.SelectedCommit is not null,
+                () => window.ClientSize == new Size(1400, 1000) && driver.Tab.CommitDetails.SelectedCommit is not null,
                 () => $"{window.ClientSize}, {history.Place}");
             window.UpdateLayout();
             var rowHeight = history.Rows[0].Bounds.Height;

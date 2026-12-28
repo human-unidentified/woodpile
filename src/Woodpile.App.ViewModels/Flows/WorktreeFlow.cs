@@ -456,7 +456,7 @@ public sealed class WorktreeFlow(
                 return DisabledActionRules.WorktreeTabBusyHint + ".";
             }
 
-            sourceTab.StopWorktreeMonitor(item.Path);
+            sourceTab.WorktreeList.StopWorktreeMonitor(item.Path);
             main.CloseTabsForPath(item.Path);
             try
             {

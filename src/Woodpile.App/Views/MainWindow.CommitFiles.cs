@@ -22,20 +22,21 @@ public sealed partial class MainWindow
         }
 
         var selected = list.Selection.SelectedIndexes.Select(rows.RowAt).ToList();
-        tab.SetSelectedCommitRows(selected, list.SelectedItem as ITreeRow);
+        tab.CommitDetails.SetSelectedCommitRows(selected, list.SelectedItem as ITreeRow);
     }
 
     private void OnCommitSelectionChanged() => ApplyCommitSelection();
 
     private void ApplyCommitSelection()
     {
-        if (_historySelectionTab is not { CommitFileRows: { } rows } tab
+        if (_historySelectionTab is not { } tab
+            || tab.CommitDetails.CommitFileRows is not { } rows
             || !ReferenceEquals(CommitFilesList.ItemsSource, rows))
         {
             return;
         }
 
-        var wanted = tab.SelectedCommitRows.ToHashSet();
+        var wanted = tab.CommitDetails.SelectedCommitRows.ToHashSet();
         var selection = CommitFilesList.Selection;
         if (selection.SelectedIndexes.Select(rows.RowAt).ToHashSet().SetEquals(wanted))
         {
@@ -67,13 +68,14 @@ public sealed partial class MainWindow
     {
         if (_historySelectionTab is { } tab && CommitFilesList.Scroll is { } scroll)
         {
-            tab.CommitListOffset = scroll.Offset.Y;
+            tab.CommitDetails.CommitListOffset = scroll.Offset.Y;
         }
     }
 
     private void ShowCommitRows(double? offset, bool reveal)
     {
-        if (_historySelectionTab is not { CommitFileRows: { } rows }
+        if (_historySelectionTab is not { } tab
+            || tab.CommitDetails.CommitFileRows is not { } rows
             || !ReferenceEquals(CommitFilesList.ItemsSource, rows))
         {
             return;

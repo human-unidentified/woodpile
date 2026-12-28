@@ -95,7 +95,7 @@ public partial class RepoTabViewModel
             {
                 var filterSource = BuildFilterSource(source, _filterMatches);
                 _filterSource = filterSource;
-                var selectedSha = SelectedCommit?.Sha;
+                var selectedSha = CommitDetails.SelectedCommit?.Sha;
                 var place = FirstVisibleRow?.Invoke();
                 ShowResultSource(filterSource, selectedSha, place);
                 UpdateFilterCountSummary();
@@ -133,21 +133,21 @@ public partial class RepoTabViewModel
     private void ShowHistoryAfterSearch(HistoryItemsSource source)
     {
         var (sha, isReveal) = SearchReturn.Resolve(
-            SelectedCommit?.Sha ?? _selectedInSearch,
+            CommitDetails.SelectedCommit?.Sha ?? _selectedInSearch,
             _selectedBeforeSearch,
             source.IndexOfSha);
         HistoryRowsReplacing?.Invoke();
         try
         {
-            ResetCommitComparison();
+            CommitDetails.ResetCommitComparison();
             HistoryItems = source;
             if (sha is not null && source[source.IndexOfSha(sha)] is HistoryRow row)
             {
-                SelectReloadedCommit(row);
+                CommitDetails.SelectReloadedCommit(row);
             }
             else
             {
-                SelectedCommit = null;
+                CommitDetails.SelectedCommit = null;
             }
         }
         finally
@@ -184,11 +184,11 @@ public partial class RepoTabViewModel
             if (IsSearchActive)
             {
                 // The choice in the old results still counts when the new ones arrive.
-                _selectedInSearch = SelectedCommit?.Sha ?? _selectedInSearch;
+                _selectedInSearch = CommitDetails.SelectedCommit?.Sha ?? _selectedInSearch;
             }
             else if (!wasResultView)
             {
-                _selectedBeforeSearch = SelectedCommit?.Sha;
+                _selectedBeforeSearch = CommitDetails.SelectedCommit?.Sha;
                 _placeBeforeSearch = FirstVisibleRow?.Invoke();
                 _selectedInSearch = null;
             }
@@ -238,7 +238,7 @@ public partial class RepoTabViewModel
                     return;
                 }
 
-                var selectedSha = wasResultView ? SelectedCommit?.Sha : null;
+                var selectedSha = wasResultView ? CommitDetails.SelectedCommit?.Sha : null;
                 var place = wasResultView ? FirstVisibleRow?.Invoke() : null;
                 ShowResultSource(resultSource, selectedSha, place);
                 _searchSourcePublished = true;
@@ -304,7 +304,7 @@ public partial class RepoTabViewModel
             return false;
         }
 
-        var selectedSha = SelectedCommit?.Sha;
+        var selectedSha = CommitDetails.SelectedCommit?.Sha;
         var place = FirstVisibleRow?.Invoke();
         resultSource.ReplaceIndices(FilteredSearchIndices());
         ShowResultSource(resultSource, selectedSha, place);

@@ -12,9 +12,6 @@ public partial class RepoTabViewModel
     [ObservableProperty]
     private string? _changesDiffHiddenNotice;
 
-    [ObservableProperty]
-    private string? _diffHiddenNotice;
-
     public DiffWhitespace DiffWhitespace
     {
         get => _diffWhitespace;
@@ -42,11 +39,7 @@ public partial class RepoTabViewModel
             _ui.Observe(LoadWorkingDiffSelectionAsync(_selectedChanges), "Load working diff");
         }
 
-        if (_selectedCommitFiles.Count > 0)
-        {
-            _ui.Observe(LoadCommitFilesDiffAsync(_selectedCommitFiles), "Load commit diff");
-        }
-
+        CommitDetails.ReloadDiff();
         FileHistory.Whitespace = _diffWhitespace;
     }
 }

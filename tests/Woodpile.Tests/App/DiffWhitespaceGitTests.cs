@@ -205,15 +205,15 @@ public sealed class DiffWhitespaceGitTests : IDisposable
         await _ui.WaitForObservedAsync();
 
         // The first file of the commit has only hidden changes. It stays in the list.
-        Assert.Equal(2, tab.CommitFileRows!.Count);
-        Assert.Empty(tab.DiffLines!);
-        Assert.NotNull(tab.DiffHiddenNotice);
+        Assert.Equal(2, tab.CommitDetails.CommitFileRows!.Count);
+        Assert.Empty(tab.CommitDetails.DiffLines!);
+        Assert.NotNull(tab.CommitDetails.DiffHiddenNotice);
 
-        tab.SelectCommitRows(tab.CommitFileRows!.Cast<ITreeRow>().ToArray());
+        tab.CommitDetails.SelectCommitRows(tab.CommitDetails.CommitFileRows!.Cast<ITreeRow>().ToArray());
         await _ui.WaitForObservedAsync();
-        Assert.Contains(tab.DiffLines!, line => line.Text == "Only whitespace changes. They are hidden.");
-        Assert.Contains(tab.DiffLines!, line => line.Text == "TWO");
-        Assert.NotNull(tab.DiffHiddenNotice);
+        Assert.Contains(tab.CommitDetails.DiffLines!, line => line.Text == "Only whitespace changes. They are hidden.");
+        Assert.Contains(tab.CommitDetails.DiffLines!, line => line.Text == "TWO");
+        Assert.NotNull(tab.CommitDetails.DiffHiddenNotice);
 
         await tab.FileHistory.OpenAsync("a.txt");
         await tab.FileHistory.ShowSelectionAsync([tab.FileHistory.Entries[0]]);
@@ -225,9 +225,9 @@ public sealed class DiffWhitespaceGitTests : IDisposable
 
         tab.DiffWhitespace = DiffWhitespace.Exact;
         await _ui.WaitForObservedAsync();
-        Assert.Null(tab.DiffHiddenNotice);
+        Assert.Null(tab.CommitDetails.DiffHiddenNotice);
         Assert.Null(tab.FileHistory.DiffHiddenNotice);
-        Assert.Contains(tab.DiffLines!, line => line.Text == "  one");
+        Assert.Contains(tab.CommitDetails.DiffLines!, line => line.Text == "  one");
         Assert.Contains(tab.FileHistory.DiffLines!, line => line.Text == "  one");
     });
 

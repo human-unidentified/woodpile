@@ -57,7 +57,7 @@ public sealed class SyntaxFirstPaintTests : IDisposable
     {
         await OpenHistoryAsync();
         _loader.Close();
-        Assert.Null(_tab!.DiffLines);
+        Assert.Null(_tab!.CommitDetails.DiffLines);
         var shown = TrackCommitDiff();
 
         var select = _tab.SelectCommitByShaAsync(Sha("HEAD"));
@@ -99,14 +99,14 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         var select = _tab!.SelectCommitByShaAsync(Sha("HEAD"));
         Deadline.Tick();
         await select;
-        await ShownAsync(() => _tab.DiffLines is not null);
+        await ShownAsync(() => _tab.CommitDetails.DiffLines is not null);
 
         // The gate is closed, so a second limit would keep the pane empty.
         Assert.Equal([false], shown);
         Assert.DoesNotContain(_ui.Timers, timer => timer.Interval == SyntaxService.MaxWait && timer.IsEnabled);
 
-        var other = _tab.CommitFileRows!.OfType<CommitFileRow>().Single(row => row.File.Path == "b.cs");
-        _tab.SetSelectedCommitRows([other], other);
+        var other = _tab.CommitDetails.CommitFileRows!.OfType<CommitFileRow>().Single(row => row.File.Path == "b.cs");
+        _tab.CommitDetails.SetSelectedCommitRows([other], other);
         Assert.True(Deadline.IsEnabled);
         _loader.Release();
         await _ui.WaitForObservedAsync();
@@ -215,14 +215,14 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         await _tab!.SelectCommitByShaAsync(Sha("HEAD~1"));
         await _ui.WaitForObservedAsync();
         EndThePause();
-        var old = _tab.DiffLines;
+        var old = _tab.CommitDetails.DiffLines;
         Assert.NotNull(old);
         _loader.Close();
         var shown = TrackCommitDiff();
 
         var select = _tab.SelectCommitByShaAsync(Sha("HEAD"));
         await _loader.StartedAsync();
-        Assert.Same(old, _tab.DiffLines);
+        Assert.Same(old, _tab.CommitDetails.DiffLines);
         Assert.True(_tab.IsShownDiffOutdated);
         if (colorsInTime)
         {
@@ -234,7 +234,7 @@ public sealed class SyntaxFirstPaintTests : IDisposable
         }
 
         await select;
-        while (ReferenceEquals(_tab.DiffLines, old))
+        while (ReferenceEquals(_tab.CommitDetails.DiffLines, old))
         {
             await Task.Delay(10);
         }
@@ -364,17 +364,17 @@ public sealed class SyntaxFirstPaintTests : IDisposable
 
         var select = _tab!.SelectCommitByShaAsync(Sha("HEAD"));
         await _loader.StartedAsync();
-        Assert.Null(_tab.DiffLines);
+        Assert.Null(_tab.CommitDetails.DiffLines);
         var limit = Deadline;
         var starts = limit.StartCount;
 
-        var other = _tab.CommitFileRows!.OfType<CommitFileRow>().Single(row => row.File.Path == "b.cs");
-        _tab.SetSelectedCommitRows([other], other);
+        var other = _tab.CommitDetails.CommitFileRows!.OfType<CommitFileRow>().Single(row => row.File.Path == "b.cs");
+        _tab.CommitDetails.SetSelectedCommitRows([other], other);
         await select;
         await _ui.WaitForObservedAsync();
 
-        Assert.Equal("b.cs", _tab.DiffHeader);
-        Assert.NotNull(_tab.DiffLines);
+        Assert.Equal("b.cs", _tab.CommitDetails.DiffHeader);
+        Assert.NotNull(_tab.CommitDetails.DiffLines);
         Assert.Equal(starts, limit.StartCount);
     });
 
@@ -442,7 +442,7 @@ public sealed class SyntaxFirstPaintTests : IDisposable
 
         // The history selects the newest commit by itself. A test starts with that done and the pane empty.
         await _ui.WaitForObservedAsync();
-        _tab.SelectedCommit = null;
+        _tab.CommitDetails.SelectedCommit = null;
         EndThePause();
     }
 
@@ -463,9 +463,9 @@ public sealed class SyntaxFirstPaintTests : IDisposable
     private List<bool> TrackCommitDiff()
     {
         var shown = new List<bool>();
-        _tab!.PropertyChanged += (_, args) =>
+        _tab!.CommitDetails.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName == nameof(RepoTabViewModel.DiffLines) && _tab.DiffLines is { } lines)
+            if (args.PropertyName == nameof(CommitDetailsViewModel.DiffLines) && _tab.CommitDetails.DiffLines is { } lines)
             {
                 shown.Add((lines as SyntaxDiffLines)?.Syntax.ColorsOf(0) is not null);
             }

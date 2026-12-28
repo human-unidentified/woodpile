@@ -96,9 +96,9 @@ public sealed class BranchFlowGitTests : IAsyncLifetime
         Assert.NotEqual(first, head);
         await _tab.LoadHistoryAsync();
         await _tab.SelectCommitByShaAsync(first);
-        Assert.Equal(first, _tab.SelectedCommit?.Sha);
-        var selectedShortSha = _tab.SelectedCommit!.ShortSha;
-        var selectedSubject = _tab.SelectedCommit!.Subject;
+        Assert.Equal(first, _tab.CommitDetails.SelectedCommit?.Sha);
+        var selectedShortSha = _tab.CommitDetails.SelectedCommit!.ShortSha;
+        var selectedSubject = _tab.CommitDetails.SelectedCommit!.Subject;
         _dialogs.Answer(new BranchDialogResult("feature/demo", checkout, UseSelectedCommit: true));
 
         await _main.Branches.CreateAsync(_tab);

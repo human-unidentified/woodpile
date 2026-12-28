@@ -17,7 +17,7 @@ public sealed partial class MainWindow
     {
         if (DataContext is MainWindowViewModel viewModel
             && viewModel.ActiveTab is { } tab
-            && tab.SelectedCommit is { } commit)
+            && tab.CommitDetails.SelectedCommit is { } commit)
         {
             await RunUiAsync(() => viewModel.Rewrite.RewordAsync(tab, commit), "Reword commit");
         }
@@ -27,7 +27,7 @@ public sealed partial class MainWindow
     {
         if (DataContext is MainWindowViewModel viewModel
             && viewModel.ActiveTab is { } tab
-            && tab.SelectedCommit is { } commit)
+            && tab.CommitDetails.SelectedCommit is { } commit)
         {
             await RunUiAsync(() => viewModel.Rewrite.FixupAsync(tab, commit), "Fixup commit");
         }
@@ -37,9 +37,10 @@ public sealed partial class MainWindow
     {
         if (DataContext is MainWindowViewModel viewModel
             && viewModel.ActiveTab is { } tab
-            && tab.SelectedCommit is { } commit)
+            && tab.CommitDetails.SelectedCommit is { } commit)
         {
             await RunUiAsync(() => viewModel.Rewrite.DropAsync(tab, commit), "Drop commit");
         }
     }
+
 }

@@ -24,7 +24,7 @@ internal sealed class HistoryView(WindowDriver driver)
 
     /// <summary>The first row in view with its position, and the selected commit.</summary>
     public string Place => Rows is [var first, ..]
-        ? $"{Subject(first)} at {Top(first):0}, selected {driver.Tab.SelectedCommit?.Subject ?? "nothing"}, "
+        ? $"{Subject(first)} at {Top(first):0}, selected {driver.Tab.CommitDetails.SelectedCommit?.Subject ?? "nothing"}, "
             + $"marked {string.Join(", ", _list.SelectedItems!.OfType<HistoryRow>().Select(row => row.Subject))}"
         : "no rows";
 
@@ -70,7 +70,7 @@ internal sealed class HistoryView(WindowDriver driver)
         var rows = FullyVisibleRows;
         Click(rows[Math.Min(5, rows.Count - 1)]);
         await PageDownAsync(pages: 2);
-        Assert.DoesNotContain(driver.Tab.SelectedCommit!.Subject, Rows.Select(Subject));
+        Assert.DoesNotContain(driver.Tab.CommitDetails.SelectedCommit!.Subject, Rows.Select(Subject));
     }
 
     public async Task PageDownAsync(int pages)

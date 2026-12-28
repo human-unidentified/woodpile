@@ -46,30 +46,30 @@ public sealed partial class MainWindow
         if (sender is not Control anchor
             || DataContext is not MainWindowViewModel viewModel
             || viewModel.ActiveTab is not { } tab
-            || tab.IsCommitFilesStale)
+            || tab.CommitDetails.IsCommitFilesStale)
         {
             return;
         }
 
-        var row = FindContextItem(e.Source, tab.SelectedCommitRows.FirstOrDefault());
+        var row = FindContextItem(e.Source, tab.CommitDetails.SelectedCommitRows.FirstOrDefault());
         if (row is null)
         {
             return;
         }
 
         e.Handled = true;
-        if (!tab.SelectedCommitRows.Contains(row))
+        if (!tab.CommitDetails.SelectedCommitRows.Contains(row))
         {
-            tab.SelectCommitRows([row]);
+            tab.CommitDetails.SelectCommitRows([row]);
         }
 
-        if (tab.SelectedCommitRows is [CommitFileRow { File: var file }])
+        if (tab.CommitDetails.SelectedCommitRows is [CommitFileRow { File: var file }])
         {
-            ShowFileContextMenu(anchor, tab, file.Path, viewModel, comparison: tab.IsComparingCommits, commitFile: file);
+            ShowFileContextMenu(anchor, tab, file.Path, viewModel, comparison: tab.CommitDetails.IsComparingCommits, commitFile: file);
         }
         else
         {
-            ShowMultiCommitFileContextMenu(anchor, tab, tab.SelectedCommitFiles, row as FileFolderRow, viewModel);
+            ShowMultiCommitFileContextMenu(anchor, tab, tab.CommitDetails.SelectedCommitFiles, row as FileFolderRow, viewModel);
         }
     }
 
@@ -86,7 +86,7 @@ public sealed partial class MainWindow
         var copy = new MenuItem { Header = "Copy", IsEnabled = text.CanCopy };
         copy.Click += (_, _) => text.Copy();
         flyout.Items.Add(copy);
-        var message = tab.CommitFullMessage;
+        var message = tab.CommitDetails.CommitFullMessage;
         var copyMessage = new MenuItem { Header = "Copy message", IsEnabled = message.Length > 0 };
         copyMessage.Click += async (_, _) => await RunUiAsync(() => CopyTextAsync(message), "Copy message");
         flyout.Items.Add(copyMessage);
@@ -110,7 +110,7 @@ public sealed partial class MainWindow
 
         flyout.Items.Add(new MenuItem { Header = "File history", IsEnabled = false });
         var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
-        var commitSha = tab.IsComparingCommits ? string.Empty : tab.SelectedCommit?.Sha ?? string.Empty;
+        var commitSha = tab.CommitDetails.IsComparingCommits ? string.Empty : tab.CommitDetails.SelectedCommit?.Sha ?? string.Empty;
         var snapshots = files
             .Select(file => new RepositoryFileSnapshot(
                 tab.RepoPath, commitSha, file.BlobOid ?? string.Empty, file.Path, null, file.Kind, Mode: file.Mode))
@@ -237,7 +237,7 @@ public sealed partial class MainWindow
                 isDeleted = file.IsDeleted;
                 snapshot = new RepositoryFileSnapshot(
                     tab.RepoPath,
-                    tab.IsComparingCommits ? string.Empty : tab.SelectedCommit?.Sha ?? string.Empty,
+                    tab.CommitDetails.IsComparingCommits ? string.Empty : tab.CommitDetails.SelectedCommit?.Sha ?? string.Empty,
                     file.BlobOid ?? string.Empty,
                     file.Path,
                     null,
@@ -315,7 +315,7 @@ public sealed partial class MainWindow
         var snapshot = isCommitFile
             ? new RepositoryFileSnapshot(
                 tab.RepoPath,
-                comparison ? string.Empty : tab.SelectedCommit?.Sha ?? string.Empty,
+                comparison ? string.Empty : tab.CommitDetails.SelectedCommit?.Sha ?? string.Empty,
                 commitFile!.BlobOid ?? string.Empty,
                 commitFile.Path,
                 null,
@@ -381,7 +381,7 @@ public sealed partial class MainWindow
         AddAction("File history", () => tab.FileHistory.OpenAsync(path));
         if (commitFile is not null)
         {
-            var snapshotSha = comparison ? null : tab.SelectedCommit?.Sha;
+            var snapshotSha = comparison ? null : tab.CommitDetails.SelectedCommit?.Sha;
             var blocked = DisabledActionRules.FileHistoryAtCommitBlockedReason(comparison, snapshotSha is not null);
             AddAction(
                 "File history at this commit in Browse files",
@@ -638,7 +638,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var commit = FindContextItem<HistoryRow>(e.Source, tab.SelectedCommit);
+            var commit = FindContextItem<HistoryRow>(e.Source, tab.CommitDetails.SelectedCommit);
             if (commit is null)
             {
                 return;

@@ -90,7 +90,7 @@ public sealed class HardResetWindowTests(HeadlessApp app)
         var list = driver.Find<ListBox>("HistoryList");
         await driver.WaitForAsync(() => list.GetRealizedContainers().Count(IsTarget) == 1);
         WindowDriver.Click(list.GetRealizedContainers().Single(IsTarget));
-        await driver.WaitForAsync(() => driver.Tab.SelectedCommit?.Subject == "Add notes");
+        await driver.WaitForAsync(() => driver.Tab.CommitDetails.SelectedCommit?.Subject == "Add notes");
         list.RaiseEvent(new ContextRequestedEventArgs());
         await driver.WaitForAsync(() => FindResetItem(driver) is not null);
         FindResetItem(driver)!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));

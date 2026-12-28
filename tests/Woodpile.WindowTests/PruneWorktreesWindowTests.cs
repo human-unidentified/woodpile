@@ -28,7 +28,7 @@ public sealed class PruneWorktreesWindowTests(HeadlessApp app)
         {
             var tab = await driver.OpenAsync(repo, commits: 1);
             driver.ViewModel.SidebarWorktreesExpanded = true;
-            await driver.WaitForAsync(() => tab.HasPrunableWorktrees);
+            await driver.WaitForAsync(() => tab.WorktreeList.HasPrunableWorktrees);
             if (fromTheMenu)
             {
                 await driver.WaitForAsync(() => WorktreeButton() is { Bounds.Width: > 0 });
@@ -53,9 +53,9 @@ public sealed class PruneWorktreesWindowTests(HeadlessApp app)
             await driver.WaitForIdleAsync();
             Assert.Contains("linked", repo.Run("worktree", "list").StandardOutput);
 
-            Button? WorktreeButton() => tab.Worktrees.Count == 1
+            Button? WorktreeButton() => tab.WorktreeList.Worktrees.Count == 1
                 ? driver.Window.GetVisualDescendants().OfType<Button>()
-                    .SingleOrDefault(button => ReferenceEquals(button.DataContext, tab.Worktrees[0]) && button.Classes.Contains("it"))
+                    .SingleOrDefault(button => ReferenceEquals(button.DataContext, tab.WorktreeList.Worktrees[0]) && button.Classes.Contains("it"))
                 : null;
             MenuItem? MenuItemOf() => driver.Window.GetVisualDescendants().OfType<MenuItem>()
                 .SingleOrDefault(item => Equals(item.Header, "Prune missing worktrees"));

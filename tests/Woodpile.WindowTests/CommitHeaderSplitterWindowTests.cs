@@ -30,7 +30,7 @@ public sealed class CommitHeaderSplitterWindowTests(HeadlessApp app)
             Assert.Equal(automatic - 40, SavedHeight());
 
             driver.Find<ListBox>("HistoryList").SelectedIndex = 1;
-            await driver.WaitForAsync(() => driver.Tab.CommitSubject == "First");
+            await driver.WaitForAsync(() => driver.Tab.CommitDetails.CommitSubject == "First");
             view.Layout();
             Assert.Equal(automatic - 40, view.Height);
 

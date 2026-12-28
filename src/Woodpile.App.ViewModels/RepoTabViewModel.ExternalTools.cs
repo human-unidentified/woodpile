@@ -9,14 +9,14 @@ public partial class RepoTabViewModel
 
     public ExternalDiffRequest? ExternalDiffRequestFor(CommitFileItem file)
     {
-        if (IsComparingCommits)
+        if (CommitDetails.IsComparingCommits)
         {
-            return _comparisonFromSha is { } from && _comparisonToSha is { } to
+            return CommitDetails.ComparisonFromSha is { } from && CommitDetails.ComparisonToSha is { } to
                 ? ExternalDiffRequest.Comparison(file.Path, file.OldPath, from, to)
                 : null;
         }
 
-        return SelectedCommit is { } commit
+        return CommitDetails.SelectedCommit is { } commit
             ? ExternalDiffRequest.Commit(file.Path, file.OldPath, commit.Sha)
             : null;
     }
@@ -40,6 +40,6 @@ public partial class RepoTabViewModel
             return ToolChange is { } change ? ExternalDiffRequestFor(change) : null;
         }
 
-        return !IsCommitFilesStale && SelectedCommitFile is { } file ? ExternalDiffRequestFor(file) : null;
+        return !CommitDetails.IsCommitFilesStale && CommitDetails.SelectedCommitFile is { } file ? ExternalDiffRequestFor(file) : null;
     }
 }
