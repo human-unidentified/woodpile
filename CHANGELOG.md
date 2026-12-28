@@ -6,6 +6,7 @@
 - Search in a focused diff with Ctrl+F, with match highlights and keyboard navigation.
 
 ### Changed
+- The main toolbar stays on one row and puts actions that do not fit in a More menu.
 - Blame commit hashes now use seven characters like the rest of the app.
 
 ### Fixed

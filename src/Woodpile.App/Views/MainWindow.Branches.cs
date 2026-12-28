@@ -186,9 +186,11 @@ public sealed partial class MainWindow
                 return;
             }
 
-            var anchor = sender as Button ?? BranchButton;
             if (await viewModel.Merge.ReadCandidatesAsync(tab) is { } candidates)
             {
+                var anchor = sender is Button { IsEffectivelyVisible: true } button
+                    ? button
+                    : sender is ToolbarButton && MoreButton.IsEffectivelyVisible ? MoreButton : BranchButton;
                 var entries = candidates
                     .Select(candidate => new BranchPickEntry(candidate.Label, () => viewModel.Merge.ConfirmAndMergeAsync(tab, candidate.SourceRef)))
                     .ToList();
