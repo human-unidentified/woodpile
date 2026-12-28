@@ -171,17 +171,20 @@ public sealed class ProcessRunnerTests
         try
         {
             var git = (await new GitLocator().LocateAsync()).ExecutablePath;
+            var probe = new ShellPidProbe(folder);
             var request = new ProcessRequest(
                 git,
-                ["-c", "alias.fail=!echo $$ > pid; echo first; sleep 10; echo done > marker", "fail"],
+                ["-c", ShellPidProbe.Alias("fail", "echo first; sleep 10 && echo done > marker"), "fail"],
                 folder);
             var watch = System.Diagnostics.Stopwatch.StartNew();
 
-            await Assert.ThrowsAsync<IOException>(
-                () => new ProcessRunner().RunToStreamAsync(request, new ThrowOnWriteStream(), 1024));
+            var run = new ProcessRunner().RunToStreamAsync(request, new ThrowOnWriteStream(), 1024);
+            await probe.WaitForProcessAsync();
+            probe.Release();
+            await Assert.ThrowsAsync<IOException>(() => run);
 
             Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
-            await WaitForProcessExitAsync(await ReadPidAsync(folder));
+            await probe.WaitForExitAsync();
             Assert.False(File.Exists(Path.Combine(folder, "marker")));
         }
         finally
@@ -197,22 +200,25 @@ public sealed class ProcessRunnerTests
         try
         {
             var git = (await new GitLocator().LocateAsync()).ExecutablePath;
+            var probe = new ShellPidProbe(folder);
             var request = new ProcessRequest(
                 git,
-                ["-c", "alias.wait=!echo $$ > pid; echo first; sleep 10; echo done > marker", "wait"],
+                ["-c", ShellPidProbe.Alias("wait", "echo first; sleep 10 && echo done > marker"), "wait"],
                 folder);
             using var cancellation = new CancellationTokenSource();
             var watch = System.Diagnostics.Stopwatch.StartNew();
 
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => new ProcessRunner().RunToStreamAsync(
-                    request,
-                    new CancelOnWriteStream(cancellation),
-                    1024,
-                    cancellation.Token));
+            var run = new ProcessRunner().RunToStreamAsync(
+                request,
+                new CancelOnWriteStream(cancellation),
+                1024,
+                cancellation.Token);
+            await probe.WaitForProcessAsync();
+            probe.Release();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
 
             Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
-            await WaitForProcessExitAsync(await ReadPidAsync(folder));
+            await probe.WaitForExitAsync();
             Assert.False(File.Exists(Path.Combine(folder, "marker")));
         }
         finally
@@ -251,20 +257,23 @@ public sealed class ProcessRunnerTests
         try
         {
             var git = (await new GitLocator().LocateAsync()).ExecutablePath;
+            var probe = new ShellPidProbe(folder);
             var request = new ProcessRequest(
                 git,
-                ["-c", "alias.fail=!echo $$ > pid; echo first; sleep 10; echo done > marker", "fail"],
+                ["-c", ShellPidProbe.Alias("fail", "echo first; sleep 10 && echo done > marker"), "fail"],
                 folder);
             var destination = new SyncThrowOnWriteStream();
             var watch = System.Diagnostics.Stopwatch.StartNew();
 
-            var exception = await Assert.ThrowsAsync<IOException>(
-                () => new ProcessRunner().RunToStreamAsync(request, destination, 1024));
+            var run = new ProcessRunner().RunToStreamAsync(request, destination, 1024);
+            await probe.WaitForProcessAsync();
+            probe.Release();
+            var exception = await Assert.ThrowsAsync<IOException>(() => run);
 
             Assert.Equal("Destination failed.", exception.Message);
             Assert.False(destination.Disposed);
             Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
-            await WaitForProcessExitAsync(await ReadPidAsync(folder));
+            await probe.WaitForExitAsync();
             Assert.False(File.Exists(Path.Combine(folder, "marker")));
         }
         finally
@@ -284,53 +293,6 @@ public sealed class ProcessRunnerTests
         var location = await new GitLocator().LocateAsync();
         var command = $"!yes error | head -c {bytes} >&2; exit 0";
         return new ProcessRequest(location.ExecutablePath, ["-c", $"alias.stderr={command}", "stderr"], Path.GetTempPath());
-    }
-
-    private static async Task<int> ReadPidAsync(string folder)
-    {
-        var path = Path.Combine(folder, "pid");
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (!File.Exists(path))
-        {
-            if (DateTime.UtcNow >= deadline)
-            {
-                throw new TimeoutException("The helper shell did not start.");
-            }
-
-            await Task.Delay(10);
-        }
-
-        return int.Parse(File.ReadAllText(path).Trim(), System.Globalization.CultureInfo.InvariantCulture);
-    }
-
-    private static async Task WaitForProcessExitAsync(int pid)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (true)
-        {
-            bool alive;
-            try
-            {
-                using var process = System.Diagnostics.Process.GetProcessById(pid);
-                alive = !process.HasExited;
-            }
-            catch (ArgumentException)
-            {
-                alive = false;
-            }
-
-            if (!alive)
-            {
-                return;
-            }
-
-            if (DateTime.UtcNow >= deadline)
-            {
-                Assert.Fail($"Process {pid} is still alive.");
-            }
-
-            await Task.Delay(10);
-        }
     }
 
     private sealed class ThrowOnWriteStream : Stream
