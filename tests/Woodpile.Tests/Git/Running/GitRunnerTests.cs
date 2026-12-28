@@ -1,5 +1,3 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Text;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Logging;
@@ -340,18 +338,19 @@ public sealed class GitRunnerTests : IDisposable
         await InitRepositoryAsync();
         var log = new MemoryCommandLog();
         var runner = new GitRunner(_runner.ExecutablePath, log);
-        using var budget = new PatchReadBudget(timeout: TimeSpan.FromSeconds(1));
-        var pidPath = Path.Combine(_tempDirectory, "pid");
+        using var budget = new PatchReadBudget(timeout: TimeSpan.FromSeconds(3));
         var markerPath = Path.Combine(_tempDirectory, "marker");
-        string[] arguments = ["-c", "alias.slow=!echo $$ > pid; sleep 10; echo done > marker", "slow"];
+        var probe = new ShellPidProbe(_tempDirectory);
+        string[] arguments = ["-c", ShellPidProbe.Alias("slow", "sleep 10 && echo done > marker"), "slow"];
 
         var read = runner.ReadPatchAsync(_tempDirectory, arguments, budget);
-        await WaitForFileAsync(pidPath);
+        await probe.WaitForProcessAsync();
+        probe.Release();
 
         await Assert.ThrowsAsync<PatchReadTimedOutException>(() => read);
 
         Assert.True(budget.IsTimedOut);
-        await WaitForProcessExitAsync(int.Parse(File.ReadAllText(pidPath).Trim(), System.Globalization.CultureInfo.InvariantCulture));
+        await probe.WaitForExitAsync();
         Assert.False(File.Exists(markerPath));
         var entry = Assert.Single(log.Entries);
         Assert.Null(entry.ExitCode);
@@ -366,17 +365,17 @@ public sealed class GitRunnerTests : IDisposable
         var runner = new GitRunner(_runner.ExecutablePath, log);
         using var budget = new PatchReadBudget();
         using var cancellation = new CancellationTokenSource();
-        var pidPath = Path.Combine(_tempDirectory, "pid");
         var markerPath = Path.Combine(_tempDirectory, "marker");
-        string[] arguments = ["-c", "alias.slow=!echo $$ > pid; echo first; sleep 10; echo done > marker", "slow"];
+        var probe = new ShellPidProbe(_tempDirectory);
+        string[] arguments = ["-c", ShellPidProbe.Alias("slow", "echo first; sleep 10 && echo done > marker"), "slow"];
 
         var read = runner.ReadPatchAsync(_tempDirectory, arguments, budget, cancellation.Token);
-        await WaitForFileAsync(pidPath);
+        await probe.WaitForProcessAsync();
+        probe.Release();
         await cancellation.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
-
-        await WaitForProcessExitAsync(int.Parse(File.ReadAllText(pidPath).Trim(), System.Globalization.CultureInfo.InvariantCulture));
+        await probe.WaitForExitAsync();
         Assert.False(File.Exists(markerPath));
         var entry = Assert.Single(log.Entries);
         Assert.Null(entry.ExitCode);
@@ -431,55 +430,6 @@ public sealed class GitRunnerTests : IDisposable
         File.WriteAllText(Path.Combine(_tempDirectory, "file.txt"), content);
         await _runner.RunAsync(_tempDirectory, ["add", "file.txt"]);
         await _runner.RunAsync(_tempDirectory, ["commit", "--quiet", "-m", "First"]);
-    }
-
-    private static async Task WaitForFileAsync(string path)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (!File.Exists(path))
-        {
-            if (DateTime.UtcNow >= deadline)
-            {
-                throw new TimeoutException($"File was not created: {Path.GetFileName(path)}");
-            }
-
-            await Task.Delay(10);
-        }
-    }
-
-    private static async Task WaitForProcessExitAsync(int pid)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (true)
-        {
-            bool alive;
-            try
-            {
-                using var process = Process.GetProcessById(pid);
-                alive = !process.HasExited;
-            }
-            catch (ArgumentException)
-            {
-                alive = false;
-            }
-            catch (Win32Exception)
-            {
-                // A process that is still exiting can deny a query handle for a moment.
-                alive = true;
-            }
-
-            if (!alive)
-            {
-                return;
-            }
-
-            if (DateTime.UtcNow >= deadline)
-            {
-                Assert.Fail($"Process {pid} is still alive.");
-            }
-
-            await Task.Delay(10);
-        }
     }
 
     public void Dispose() => TestDirectory.Delete(_tempDirectory);

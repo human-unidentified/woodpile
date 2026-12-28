@@ -40,6 +40,297 @@ public sealed class WorktreeLossGitTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UninitializedGitlink_WithFileIsUnsafeRegardlessOfMetadata(bool metadata)
+    {
+        if (metadata)
+        {
+            Directory.CreateDirectory(Path.Combine(_repo.RepoPath, ".git", "worktrees", "linked", "modules"));
+        }
+        Directory.CreateDirectory(Path.Combine(_submodule, "nested"));
+        Assert.Empty(await _reader.ReadUnsafeGitlinksAsync(_path, []));
+        File.WriteAllText(Path.Combine(_submodule, "nested", "ignored.txt"), "keep");
+        File.WriteAllText(Path.Combine(_repo.RepoPath, ".git", "info", "exclude"), "*.txt\n");
+
+        Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, []));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, [], (1, 1)));
+        Assert.Contains("libs/child", error.Message);
+        Assert.Equal("keep", File.ReadAllText(Path.Combine(_submodule, "nested", "ignored.txt")));
+    }
+
+    [Fact]
+    public async Task InitializedGitlink_IsSafeOnlyWhenDisclosed()
+    {
+        InitializeSubmodule();
+        var submodules = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+
+        Assert.Empty(await _reader.ReadUnsafeGitlinksAsync(_path, submodules));
+        Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, []));
+    }
+
+    [NeedsFact(MachineAbility.SymbolicLink)]
+    public async Task SymlinkInsideUninitializedGitlink_IsUnsafe()
+    {
+        Directory.CreateDirectory(_submodule);
+        File.CreateSymbolicLink(Path.Combine(_submodule, "link"), "missing-target");
+
+        Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, []));
+    }
+
+    [Fact]
+    public void InvalidUtf8Gitlink_IsRefusedBeforeFilesystemLookup()
+    {
+        byte[] entry = [.. "160000 abc 0\tlib"u8, 0xff, 0];
+        var error = Assert.Throws<InvalidOperationException>(() => WorktreeLossReader.ParseGitlinks(entry));
+        Assert.Contains("6C6962FF", error.Message);
+        Assert.Equal(["lib\uFFFD"], WorktreeLossReader.ParseGitlinks([.. "160000 abc 0\tlib\uFFFD\0"u8]));
+    }
+
+    [Fact]
+    public async Task RegularFileReplacingGitlink_IsAChangeRatherThanAnUnsafeDirectory()
+    {
+        Directory.Delete(_submodule);
+        File.WriteAllText(_submodule, "replacement");
+        Assert.Empty(await _reader.ReadUnsafeGitlinksAsync(_path, []));
+        Assert.True((await _reader.ReadChangesAsync(_path, [])).Files > 0);
+    }
+
+    [Fact]
+    public async Task AssumedUnchangedGitlinkReplacedByFile_IsCounted()
+    {
+        _repo.Run("-C", _path, "update-index", "--assume-unchanged", "libs/child");
+        Directory.Delete(_submodule);
+        File.WriteAllText(_submodule, "replacement");
+        Assert.Empty(_repo.Run("-C", _path, "status", "--porcelain").StandardOutput);
+        Assert.Equal((1, 1), await _reader.ReadChangesAsync(_path, []));
+    }
+
+    [Fact]
+    public async Task SuffixOfAnotherStatusPath_DoesNotHideAReplacement()
+    {
+        var sha = _child.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        _repo.Run("-C", _path, "update-index", "--add", "--cacheinfo", $"160000,{sha},child");
+        _repo.Run("-C", _path, "update-index", "--assume-unchanged", "child");
+        File.WriteAllText(Path.Combine(_path, "child"), "keep");
+        _repo.Run("-C", _path, "submodule", "--quiet", "add", _child.RepoPath, "other child");
+        _repo.Run("-C", _path, "commit", "--quiet", "-am", "Add gitlinks");
+        File.WriteAllText(Path.Combine(_path, "other child", "child.txt"), "changed");
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+
+        Assert.Contains("other child", _repo.Run("-C", _path, "status", "--porcelain").StandardOutput);
+        Assert.True((await _reader.ReadChangesAsync(_path, shown)).Files > 0);
+    }
+
+    [Fact]
+    public void EmptyDirectoryScan_ObservesCancellation()
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        Assert.Throws<OperationCanceledException>(() => WorktreeLossReader.ContainsFilesOrLinks(_submodule, source.Token));
+    }
+
+    [Theory]
+    [InlineData("name\n\n", "name\n")]
+    [InlineData("name\r\n", "name\r")]
+    [InlineData("name\n", "name")]
+    public void LineTerminator_PreservesPathCharacters(string output, string expected) =>
+        Assert.Equal(expected, WorktreeLossReader.RemoveLineTerminator(output));
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public async Task GitDirectoryPointer_WithLineEnding_IsReadLikeGit(string lineEnding)
+    {
+        var gitFile = Path.Combine(_path, ".git");
+        var pointer = File.ReadAllText(gitFile).TrimEnd('\r', '\n');
+        var attributes = File.GetAttributes(gitFile);
+        File.SetAttributes(gitFile, attributes & ~(FileAttributes.Hidden | FileAttributes.ReadOnly | FileAttributes.System));
+        File.WriteAllText(gitFile, pointer + lineEnding);
+
+        Assert.NotEmpty(_repo.Run("-C", _path, "rev-parse", "--git-dir").StandardOutput);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        Assert.Empty(shown);
+        Assert.Contains("libs/child", await _reader.ReadGitlinkSnapshotAsync(_path, shown));
+    }
+
+    [NeedsFact(MachineAbility.SymbolicLink)]
+    public async Task GitlinkSymlink_IsNotTraversedByMetadataDiscovery()
+    {
+        Directory.Delete(_submodule);
+        Directory.CreateSymbolicLink(_submodule, _child.RepoPath);
+
+        Assert.Empty(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
+        Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, []));
+    }
+
+    [NeedsFact(MachineAbility.SymbolicLink)]
+    public async Task MetadataSymlink_IsRefused()
+    {
+        var modules = Path.Combine(_repo.RepoPath, ".git", "worktrees", "linked", "modules");
+        Directory.CreateSymbolicLink(modules, Path.Combine(_child.RepoPath, ".git"));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
+        Assert.Contains("cannot be verified", error.Message);
+    }
+
+    [NeedsFact(MachineAbility.SymbolicLink)]
+    public async Task GitDirectoryPointerThroughSymlink_IsRefusedBeforeDiscovery()
+    {
+        InitializeSubmodule();
+        var link = Path.Combine(_repo.RepoPath, ".git", "linked-target");
+        Directory.CreateSymbolicLink(link, Path.Combine(_child.RepoPath, ".git"));
+        MoveCheckoutGitEntry();
+        File.WriteAllText(Path.Combine(_submodule, ".git"), $"gitdir: {link}\n");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
+        Assert.Contains("link", error.Message);
+        Assert.Equal("one", File.ReadAllText(Path.Combine(_submodule, "child.txt")));
+    }
+
+    [NeedsFact(MachineAbility.SymbolicLink)]
+    public async Task GitDirectoryPointerThroughLinkThenParent_IsRefused()
+    {
+        InitializeSubmodule();
+        MoveCheckoutGitEntry();
+        var parent = Path.Combine(_repo.RepoPath, ".git");
+        var link = Path.Combine(parent, "hop");
+        Directory.CreateSymbolicLink(link, _child.RepoPath);
+        File.WriteAllText(Path.Combine(_submodule, ".git"),
+            $"gitdir: {Path.Combine(parent, "hop", "..", "saved-submodule")}\n");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
+        Assert.Contains("link", error.Message);
+        Assert.Equal("one", File.ReadAllText(Path.Combine(_submodule, "child.txt")));
+    }
+
+    [Fact]
+    public async Task StaleMetadataDoesNotDiscloseAnotherGitDirectory()
+    {
+        InitializeSubmodule();
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        MoveCheckoutGitEntry();
+        File.WriteAllText(Path.Combine(_submodule, ".git"), $"gitdir: {Path.Combine(_child.RepoPath, ".git")}\n");
+
+        Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, shown));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
+    }
+
+    [Theory]
+    [InlineData("lib ")]
+    [InlineData("lib\n")]
+    [InlineData("lib\r")]
+    public async Task InitializedSubmoduleWithTrailingCharacter_IsDisclosed(string name)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        _repo.Run("-C", _path, "submodule", "--quiet", "add", "--name", "test-module", _child.RepoPath, name);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+
+        Assert.Contains(shown, submodule => submodule.Path == name);
+        Assert.Empty(await _reader.ReadUnsafeGitlinksAsync(_path, shown));
+    }
+
+    [NeedsFact(MachineAbility.DenyList)]
+    public async Task UnreadableGitlink_IsUnsafe()
+    {
+        Directory.CreateDirectory(_submodule);
+        FolderAccess.DenyList(_submodule);
+        try
+        {
+            Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, []));
+        }
+        finally
+        {
+            FolderAccess.Reset(_submodule);
+        }
+    }
+
+    [Fact]
+    public async Task InitializedSibling_DoesNotHideFilesInUninitializedGitlink()
+    {
+        _repo.Run("-C", _path, "submodule", "--quiet", "add", _child.RepoPath, "sibling");
+        Directory.CreateDirectory(_submodule);
+        File.WriteAllText(Path.Combine(_submodule, "keep"), "original");
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+
+        Assert.Contains(shown, submodule => submodule.Path == "sibling");
+        Assert.Equal(["libs/child"], await _reader.ReadUnsafeGitlinksAsync(_path, shown));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NestedGitlink_HandlesUninitializedAndLegacyCheckouts(bool initialized)
+    {
+        InitializeSubmodule();
+        _repo.Run("-C", _submodule, "submodule", "--quiet", "add", _child.RepoPath, "nested");
+        var nested = Path.Combine(_submodule, "nested");
+        if (initialized)
+        {
+            _repo.Run("-C", _submodule, "submodule", "deinit", "--force", "--", "nested");
+            Directory.Delete(nested);
+            _repo.Run("clone", "--quiet", _child.RepoPath, nested);
+        }
+        else
+        {
+            _repo.Run("-C", _submodule, "submodule", "deinit", "--force", "--", "nested");
+            File.WriteAllText(Path.Combine(nested, "keep"), "original");
+        }
+
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        Assert.Contains(shown, submodule => submodule.Path == "libs/child");
+        Assert.Equal(initialized, shown.Any(submodule => submodule.Path == "libs/child/nested"));
+        var unsafePaths = await _reader.ReadUnsafeGitlinksAsync(_path, shown);
+        Assert.Equal(initialized ? [] : ["libs/child/nested"], unsafePaths);
+    }
+
+    [Fact]
+    public async Task NestedGitlinkRemovedFromIndex_RemainsInSnapshot()
+    {
+        InitializeSubmodule();
+        var sha = _child.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        _repo.Run("-C", _submodule, "update-index", "--add", "--cacheinfo", $"160000,{sha},nested");
+        var nested = Path.Combine(_submodule, "nested");
+        Directory.CreateDirectory(nested);
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        var snapshot = await _reader.ReadGitlinkSnapshotAsync(_path, shown);
+        Assert.Contains("libs/child/nested", snapshot);
+        _repo.Run("-C", _submodule, "rm", "--cached", "-f", "--", "nested");
+        Directory.CreateDirectory(nested);
+        var file = Path.Combine(nested, "keep");
+        File.WriteAllText(file, "original");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (1, 1), snapshot));
+
+        Assert.Contains("libs/child/nested", error.Message);
+        Assert.Equal("original", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public async Task NestedVerifiedCheckoutRemovedFromIndex_IsRefused()
+    {
+        InitializeSubmodule();
+        _repo.Run("-C", _submodule, "submodule", "--quiet", "add", _child.RepoPath, "nested");
+        var nested = Path.Combine(_submodule, "nested");
+        var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
+        var snapshot = await _reader.ReadGitlinkSnapshotAsync(_path, shown);
+        Assert.Contains("libs/child/nested", snapshot);
+        _repo.Run("-C", _submodule, "rm", "--cached", "-f", "--", "nested");
+        var file = Path.Combine(nested, "keep.txt");
+        File.WriteAllText(file, "original");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (1, 1), snapshot));
+
+        Assert.Contains("libs/child/nested", error.Message);
+        Assert.Equal("original", File.ReadAllText(file));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task SubmoduleInitThatFails_NeedsForceAlthoughNothingIsLost(bool realInit)
@@ -78,7 +369,7 @@ public sealed class WorktreeLossGitTests : IDisposable
         TestDirectory.Delete(_path);
 
         var shown = await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path);
-        Assert.Equal([new WorktreeSubmodule("libs/child", 1, 1)], shown);
+        Assert.Equal([new WorktreeSubmodule("libs/child", 1, 1)], WithoutGitDirectory(shown));
         await _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, shown, (0, 0));
         await Assert.ThrowsAsync<InvalidOperationException>(() => _reader.ThrowIfChangedAsync(_repo.RepoPath, _path, [], (0, 0)));
 
@@ -192,7 +483,7 @@ public sealed class WorktreeLossGitTests : IDisposable
     public async Task CleanWorktree_ShowsWhatOnlyItsSubmoduleHas()
     {
         InitializeSubmodule();
-        Assert.Equal([new WorktreeSubmodule("libs/child", 0, 0)], await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
+        Assert.Equal([new WorktreeSubmodule("libs/child", 0, 0)], WithoutGitDirectory(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path)));
 
         RunInSubmodule("switch", "--quiet", "-c", "local");
         CommitInSubmodule("On a branch");
@@ -205,7 +496,7 @@ public sealed class WorktreeLossGitTests : IDisposable
         _repo.Run("-C", _path, "commit", "--quiet", "-am", "Move the submodule");
 
         Assert.Equal(0, await _reader.CountChangesAsync(_path));
-        Assert.Equal([new WorktreeSubmodule("libs/child", 2, 2)], await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
+        Assert.Equal([new WorktreeSubmodule("libs/child", 2, 2)], WithoutGitDirectory(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path)));
         // git refuses here, and only "--force" deletes the submodule.
         await Assert.ThrowsAsync<GitException>(() => new WorktreeOps(_repo.Runner).RemoveAsync(_repo.RepoPath, _path, force: false));
     }
@@ -226,7 +517,7 @@ public sealed class WorktreeLossGitTests : IDisposable
         _repo.Run("clone", "--quiet", _child.RepoPath, Path.Combine(_path, "own"));
         _repo.Run("-C", _path, "add", "own");
 
-        Assert.Equal([new WorktreeSubmodule("own", 0, 0)], await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path));
+        Assert.Equal([new WorktreeSubmodule("own", 0, 0)], WithoutGitDirectory(await _reader.ReadSubmodulesAsync(_repo.RepoPath, _path)));
     }
 
     [Theory]
@@ -242,7 +533,7 @@ public sealed class WorktreeLossGitTests : IDisposable
             File.Delete(Path.Combine(_path, ".git"));
             Assert.Equal(
                 [new WorktreeSubmodule(Path.GetFullPath(_submodule), 1, 0)],
-                await _reader.ReadLostPruneSubmodulesAsync(_repo.RepoPath));
+                WithoutGitDirectory(await _reader.ReadLostPruneSubmodulesAsync(_repo.RepoPath)));
             return;
         }
 
@@ -303,6 +594,23 @@ public sealed class WorktreeLossGitTests : IDisposable
 
         Assert.Equal(refused, error is InvalidOperationException);
         Assert.True(error is null || error.Message.StartsWith("Nothing was deleted. ", StringComparison.Ordinal), error?.Message);
+    }
+
+    private static IReadOnlyList<WorktreeSubmodule> WithoutGitDirectory(IReadOnlyList<WorktreeSubmodule> submodules) =>
+        submodules.Select(submodule => submodule with { GitDirectory = null }).ToList();
+
+    private void MoveCheckoutGitEntry()
+    {
+        var git = Path.Combine(_submodule, ".git");
+        var saved = Path.Combine(_repo.RepoPath, ".git", "saved-submodule");
+        if (Directory.Exists(git))
+        {
+            Directory.Move(git, saved);
+        }
+        else
+        {
+            File.Move(git, saved);
+        }
     }
 
     private void InitializeSubmodule() => _repo.Run("-C", _path, "submodule", "--quiet", "update", "--init");

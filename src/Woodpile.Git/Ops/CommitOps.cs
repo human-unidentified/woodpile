@@ -25,6 +25,7 @@ public sealed class CommitOps
             throw new ArgumentException("Commit message is required.", nameof(message));
         }
 
+        await new OverwriteCheck(_runner).ForMergeAutostashAsync(repoPath, abort: false, cancellationToken).ConfigureAwait(false);
         var reader = new StoredMessageReader(_runner);
         var stored = amend
             ? await reader.ReadAsync(repoPath, "HEAD", cancellationToken).ConfigureAwait(false)
