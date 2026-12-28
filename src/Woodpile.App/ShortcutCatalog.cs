@@ -71,9 +71,11 @@ internal static class ShortcutCatalog
         new(Blame, "Alt+Left / Alt+Right", "Back / forward", Surface.Local),
 
         new(BrowseFiles, "Ctrl+1 / Ctrl+2 / Ctrl+3", "Show Contents, History or Blame", Surface.Local),
-        new(BrowseFiles, "Up / Down / PgUp / PgDn / Home / End", "Move through the file tree or the history list", Surface.Local),
+        new(BrowseFiles, "Ctrl+P", "Focus the file filter", Surface.Local),
+        new(BrowseFiles, "Up / Down / PgUp / PgDn / Home / End", "Move through the file tree, the filter results or the history list", Surface.Local),
         new(BrowseFiles, "Right / Left", "Expand or collapse a folder; go to the first child or the parent", Surface.Local),
-        new(BrowseFiles, "Enter", "Expand or collapse the selected folder", Surface.Local),
+        new(BrowseFiles, "Enter", "Expand or collapse a folder, or go to the file in the filter results", Surface.Local),
+        new(BrowseFiles, "Esc", "Clear the file filter and return focus to the tree", Surface.Local),
         new(BrowseFiles, "F5", "Read files and history again", Surface.Local),
         new(BrowseFiles, "Ctrl+W", "Close the window", Surface.Local),
     ];

@@ -183,4 +183,38 @@ public sealed class RepoTreeOpsTests
 
         Assert.Equal(["dir one/a+b [1].txt", "root.txt", "папка/файл.txt"], paths.Order(StringComparer.Ordinal).ToArray());
     }
+
+    [Fact]
+    public async Task ResolveTreeAsync_ReturnsTheRootTreeOid_AndListAllPathsAcceptsIt()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("src/a.txt", "a\n");
+        repo.WriteFile("папка/файл.txt", "b\n");
+        repo.Commit("First");
+        var commit = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        var expectedTree = repo.Run("rev-parse", "HEAD^{tree}").StandardOutput.Trim();
+        var ops = new RepoTreeOps(repo.Runner);
+
+        var tree = await ops.ResolveTreeAsync(repo.RepoPath, commit);
+
+        Assert.Equal(expectedTree, tree);
+        var paths = new List<string>();
+        await foreach (var path in ops.ListAllPathsAsync(repo.RepoPath, tree))
+        {
+            paths.Add(path);
+        }
+
+        Assert.Equal(["src/a.txt", "папка/файл.txt"], paths.Order(StringComparer.Ordinal).ToArray());
+    }
+
+    [Fact]
+    public async Task ResolveTreeAsync_UnknownCommit_Throws()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "a\n");
+        repo.Commit("First");
+        var ops = new RepoTreeOps(repo.Runner);
+
+        await Assert.ThrowsAsync<GitException>(() => ops.ResolveTreeAsync(repo.RepoPath, "0000000000000000000000000000000000000000"));
+    }
 }

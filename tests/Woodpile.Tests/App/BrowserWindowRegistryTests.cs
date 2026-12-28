@@ -41,6 +41,28 @@ public sealed class BrowserWindowRegistryTests
     }
 
     [Fact]
+    public void Remove_LastWindowOfARepository_ClearsPathListCache()
+    {
+        var registry = new BrowserWindowRegistry<object>();
+        RepoTreeCache? cache = null;
+        registry.Add("/repo", "main", (c, _) =>
+        {
+            cache = c;
+            return new object();
+        });
+        registry.Add("/repo", "dev", (_, _) => new object());
+        cache!.SetPathList("tree-oid", ["src/a.cs"]);
+
+        registry.Remove("/repo", "main");
+        Assert.Equal(1, cache.PathListCount);
+
+        registry.Remove("/repo", "dev");
+        Assert.Equal(0, cache.PathListCount);
+        Assert.False(cache.TryGetPathList("tree-oid", out _));
+        Assert.Equal(0, registry.CacheCount);
+    }
+
+    [Fact]
     public void Remove_SameWindowTwice_ReleasesTheCacheOnce()
     {
         var registry = new BrowserWindowRegistry<object>();

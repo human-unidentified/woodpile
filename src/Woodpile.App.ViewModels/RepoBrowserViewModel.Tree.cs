@@ -13,6 +13,7 @@ public sealed partial class RepoBrowserViewModel
     private int _selectionVersion;
     private int _navigationVersion;
     private int _detailMode;
+    private int _detailModeVersion;
     private string _treeHint = string.Empty;
     private bool _bannerFromSelection;
 
@@ -168,6 +169,7 @@ public sealed partial class RepoBrowserViewModel
                 return;
             }
 
+            ++_detailModeVersion;
             if (_detailMode != value)
             {
                 _detailMode = value;

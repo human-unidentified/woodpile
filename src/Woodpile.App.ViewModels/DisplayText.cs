@@ -10,7 +10,7 @@ internal static class DisplayText
         var needsEscape = false;
         foreach (var ch in value)
         {
-            if (ch < ' ' || ch == '\u007F')
+            if (ch == '\\' || char.IsControl(ch) || char.GetUnicodeCategory(ch) == UnicodeCategory.Format)
             {
                 needsEscape = true;
                 break;
@@ -27,6 +27,9 @@ internal static class DisplayText
         {
             switch (ch)
             {
+                case '\\':
+                    builder.Append("\\\\");
+                    break;
                 case '\r':
                     builder.Append("\\r");
                     break;
@@ -37,7 +40,7 @@ internal static class DisplayText
                     builder.Append("\\t");
                     break;
                 default:
-                    if (ch < ' ' || ch == '\u007F')
+                    if (char.IsControl(ch) || char.GetUnicodeCategory(ch) == UnicodeCategory.Format)
                     {
                         builder.Append("\\u").Append(((int)ch).ToString("X4", CultureInfo.InvariantCulture));
                     }

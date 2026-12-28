@@ -28,6 +28,15 @@ public sealed partial class RepoBrowserWindow : Window
     private bool _focusApplyQueued;
     private bool _settingFocus;
     private int _focusApplyAttempts;
+    private bool _wasFilterActive;
+    private bool _suppressFilterTreeRestore;
+    private int _filterFocusVersion;
+    private bool _filterClickMayContinue;
+    private double? _treeScrollBeforeFilter;
+    private string? _treeSelectionPathBeforeFilter;
+    private bool _treeRootBeforeFilter;
+    private double _filterScrollOffset;
+    private bool _restoringFilterScroll;
 
     internal async Task<BrowserPathSelection> SelectRequestAsync(
         BrowserNavigationRequest request,
@@ -58,9 +67,13 @@ public sealed partial class RepoBrowserWindow : Window
     {
         InitializeComponent();
         TreeList.AddHandler(KeyDownEvent, OnTreeKeyDown, RoutingStrategies.Tunnel);
+        FilterBox.AddHandler(KeyDownEvent, OnFilterKeyDown, RoutingStrategies.Tunnel);
+        FilterList.AddHandler(KeyDownEvent, OnFilterListKeyDown, RoutingStrategies.Tunnel);
+        FilterList.AddHandler(ScrollViewer.ScrollChangedEvent, OnFilterListScrollChanged);
         // ListBox marks Enter handled before a bubble handler on it can run.
         RefList.AddHandler(KeyDownEvent, OnRefListKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnUserPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyDownEvent, OnFilterShortcutKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnUserKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(GotFocusEvent, OnWindowGotFocus, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
     }
@@ -178,6 +191,12 @@ public sealed partial class RepoBrowserWindow : Window
         if (_viewModel is { } viewModel)
         {
             CancelPendingFocus();
+            _wasFilterActive = false;
+            _suppressFilterTreeRestore = false;
+            ++_filterFocusVersion;
+            _treeScrollBeforeFilter = null;
+            _treeSelectionPathBeforeFilter = null;
+            _filterScrollOffset = 0;
             if (_watchedBlame is not null)
             {
                 _watchedBlame.PropertyChanged -= OnBlamePropertyChanged;
@@ -485,9 +504,28 @@ public sealed partial class RepoBrowserWindow : Window
         }
     }
 
-    private void OnUserPointerPressed(object? sender, PointerPressedEventArgs e) => CancelPendingFocus();
+    private void OnUserPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_filterClickMayContinue)
+        {
+            _filterClickMayContinue = false;
+            if (e.ClickCount > 1 && e.Source is Visual source
+                && (ReferenceEquals(source, TreeList) || source.FindAncestorOfType<ListBox>() == TreeList))
+            {
+                e.Handled = true;
+                return;
+            }
+        }
 
-    private void OnUserKeyDown(object? sender, KeyEventArgs e) => CancelPendingFocus();
+        ++_filterFocusVersion;
+        CancelPendingFocus();
+    }
+
+    private void OnUserKeyDown(object? sender, KeyEventArgs e)
+    {
+        ++_filterFocusVersion;
+        CancelPendingFocus();
+    }
 
     private void OnWindowGotFocus(object? sender, FocusChangedEventArgs e)
     {
@@ -509,6 +547,14 @@ public sealed partial class RepoBrowserWindow : Window
         if (e.PropertyName == nameof(RepoBrowserViewModel.Blame))
         {
             WatchBlame(_viewModel?.Blame);
+        }
+        else if (e.PropertyName == nameof(RepoBrowserViewModel.IsFilterActive))
+        {
+            OnFilterActiveChanged();
+        }
+        else if (e.PropertyName == nameof(RepoBrowserViewModel.FilterResults))
+        {
+            RestoreFilterScroll();
         }
 
         if (_pendingFocus == PendingFocusTarget.None)
@@ -778,6 +824,305 @@ public sealed partial class RepoBrowserWindow : Window
         }
     }
 
+    private void OnFilterShortcutKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.Key != Key.P || e.KeyModifiers != Shortcuts.PlatformModifier
+            || _viewModel is not { IsAvailable: true })
+        {
+            return;
+        }
+
+        e.Handled = true;
+        CancelPendingFocus();
+        FilterBox.Focus();
+        FilterBox.SelectAll();
+    }
+
+    private async void OnFilterKeyDown(object? sender, KeyEventArgs e)
+    {
+        await UiErrorBoundary.RunUiAsync(this, async () =>
+        {
+            if (e.Handled || _viewModel is not { } viewModel)
+            {
+                return;
+            }
+
+            if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+            {
+                e.Handled = true;
+                await ClearFilterAndFocusTreeAsync();
+            }
+            else if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
+            {
+                e.Handled = true;
+                await ActivateFilterMatchAsync(viewModel.FilterSelectedMatch ?? viewModel.FilterResults.FirstOrDefault());
+            }
+            else if (e.Key == Key.Down && e.KeyModifiers == KeyModifiers.None && viewModel.FilterResults.Count > 0)
+            {
+                e.Handled = true;
+                viewModel.FilterSelectedMatch ??= viewModel.FilterResults[0];
+                await FocusFilterListSelectionAsync(viewModel);
+            }
+        }, "Browse files");
+    }
+
+    private async void OnFilterListKeyDown(object? sender, KeyEventArgs e)
+    {
+        await UiErrorBoundary.RunUiAsync(this, async () =>
+        {
+            if (_viewModel is not { } viewModel)
+            {
+                return;
+            }
+
+            if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
+            {
+                e.Handled = true;
+                await ActivateFilterMatchAsync(viewModel.FilterSelectedMatch ?? viewModel.FilterResults.FirstOrDefault());
+            }
+            else if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+            {
+                e.Handled = true;
+                await ClearFilterAndFocusTreeAsync();
+            }
+        }, "Browse files");
+    }
+
+    private async void OnFilterResultTapped(object? sender, TappedEventArgs e)
+    {
+        await UiErrorBoundary.RunUiAsync(this, async () =>
+        {
+            if (_viewModel is not { } viewModel || !viewModel.IsFilterActive)
+            {
+                return;
+            }
+
+            if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>() is { DataContext: RepoFileMatch match })
+            {
+                e.Handled = true;
+                _filterClickMayContinue = true;
+                await ActivateFilterMatchAsync(match);
+            }
+        }, "Browse files");
+    }
+
+    private async void OnFilterRetryClick(object? sender, RoutedEventArgs e)
+    {
+        await UiErrorBoundary.RunUiAsync(this, () =>
+        {
+            _viewModel?.RetryFilter();
+            return Task.CompletedTask;
+        }, "Browse files");
+    }
+
+    private void OnFilterListScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        if (!_restoringFilterScroll && FilterList.Scroll is { } scroll)
+        {
+            _filterScrollOffset = scroll.Offset.Y;
+        }
+    }
+
+    private Task ClearFilterAndFocusTreeAsync()
+    {
+        if (_viewModel is not { } viewModel)
+        {
+            return Task.CompletedTask;
+        }
+
+        CancelPendingFocus();
+        var wasActive = viewModel.IsFilterActive;
+        viewModel.ClearFilter();
+        if (!wasActive)
+        {
+            FocusTreeWithoutScrolling(viewModel);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task ActivateFilterMatchAsync(RepoFileMatch? match)
+    {
+        if (_viewModel is not { } viewModel || match is null || !viewModel.IsFilterActive)
+        {
+            return;
+        }
+
+        var focusVersion = _filterFocusVersion;
+        var focusOrigin = FocusManager?.GetFocusedElement();
+        var generation = viewModel.CurrentSelection?.Generation;
+        _suppressFilterTreeRestore = true;
+        Task<bool> activation;
+        try
+        {
+            activation = viewModel.ActivateFilterResultAsync(match);
+        }
+        finally
+        {
+            _suppressFilterTreeRestore = false;
+        }
+
+        var activated = await activation;
+        if (activated && ReferenceEquals(_viewModel, viewModel))
+        {
+            await FocusSelectedTreeAfterActivationAsync(viewModel, focusVersion, focusOrigin, generation);
+        }
+    }
+
+    private async Task FocusSelectedTreeAfterActivationAsync(
+        RepoBrowserViewModel viewModel, int focusVersion, IInputElement? focusOrigin, int? generation)
+    {
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+        var focused = FocusManager?.GetFocusedElement();
+        if (!ReferenceEquals(_viewModel, viewModel) || viewModel.IsFilterActive || focusVersion != _filterFocusVersion
+            || generation is null || viewModel.CurrentSelection?.Generation != generation
+            || (focused is Control { IsEffectivelyVisible: true } && !ReferenceEquals(focused, focusOrigin)
+                && !TreeList.IsKeyboardFocusWithin))
+        {
+            return;
+        }
+
+        TreeList.UpdateLayout();
+        if (viewModel.SelectedRow is { } row)
+        {
+            TreeList.ScrollIntoView(row);
+            TreeList.UpdateLayout();
+            if (TreeList.ContainerFromItem(row) is Control container && container.Focus())
+            {
+                return;
+            }
+        }
+
+        TreeList.Focus();
+    }
+
+    private void OnFilterActiveChanged()
+    {
+        if (_viewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        var active = viewModel.IsFilterActive;
+        if (active == _wasFilterActive)
+        {
+            return;
+        }
+
+        _wasFilterActive = active;
+        if (active)
+        {
+            _treeScrollBeforeFilter = TreeList.Scroll?.Offset.Y;
+            _treeSelectionPathBeforeFilter = viewModel.SelectedRow?.Path;
+            _treeRootBeforeFilter = viewModel.IsRootSelected;
+            _filterScrollOffset = 0;
+            _restoringFilterScroll = false;
+            return;
+        }
+
+        if (!_suppressFilterTreeRestore)
+        {
+            RestoreTreeAfterFilter(viewModel);
+        }
+    }
+
+    private void RestoreTreeAfterFilter(RepoBrowserViewModel viewModel)
+    {
+        var offset = _treeScrollBeforeFilter;
+        var path = _treeSelectionPathBeforeFilter;
+        var root = _treeRootBeforeFilter;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!ReferenceEquals(_viewModel, viewModel) || viewModel.IsFilterActive)
+            {
+                return;
+            }
+
+            TreeList.UpdateLayout();
+            var sameSelection = viewModel.IsRootSelected == root
+                && string.Equals(viewModel.SelectedRow?.Path, path, StringComparison.Ordinal);
+            if (sameSelection && offset is { } y && TreeList.Scroll is { } scroll)
+            {
+                var max = Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);
+                scroll.Offset = new Vector(scroll.Offset.X, Math.Clamp(y, 0, max));
+                TreeList.UpdateLayout();
+            }
+
+            FocusTreeWithoutScrolling(viewModel);
+            _treeScrollBeforeFilter = null;
+            _treeSelectionPathBeforeFilter = null;
+        }, DispatcherPriority.Loaded);
+    }
+
+    private void FocusTreeWithoutScrolling(RepoBrowserViewModel viewModel)
+    {
+        TreeList.UpdateLayout();
+        if (viewModel.SelectedRow is { } row && TreeList.ContainerFromItem(row) is Control container &&
+            container.IsEffectivelyVisible)
+        {
+            var point = container.TranslatePoint(default, TreeList);
+            if (point is { } place && place.Y >= -1 && place.Y + container.Bounds.Height <= TreeList.Bounds.Height + 1
+                && container.Focus())
+            {
+                return;
+            }
+        }
+
+        if (TreeList.ItemCount > 0 && TreeList.ContainerFromIndex(0) is Control first && first.Focus())
+        {
+            return;
+        }
+
+        TreeList.Focus();
+    }
+
+    private async Task FocusFilterListSelectionAsync(RepoBrowserViewModel viewModel)
+    {
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+        if (!ReferenceEquals(_viewModel, viewModel) || !viewModel.IsFilterActive)
+        {
+            return;
+        }
+
+        FilterList.UpdateLayout();
+        if (viewModel.FilterSelectedMatch is { } match)
+        {
+            FilterList.ScrollIntoView(match);
+            FilterList.UpdateLayout();
+            if (FilterList.ContainerFromItem(match) is Control container && container.Focus())
+            {
+                return;
+            }
+        }
+
+        FilterList.Focus();
+    }
+
+    private void RestoreFilterScroll()
+    {
+        if (!FilterList.IsVisible || FilterList.Scroll is null)
+        {
+            return;
+        }
+
+        var offset = _filterScrollOffset;
+        _restoringFilterScroll = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_viewModel is not { IsFilterActive: true } || FilterList.Scroll is not { } scroll)
+            {
+                _restoringFilterScroll = false;
+                return;
+            }
+
+            FilterList.UpdateLayout();
+            var max = Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);
+            scroll.Offset = new Vector(scroll.Offset.X, Math.Clamp(offset, 0, max));
+            FilterList.UpdateLayout();
+            _restoringFilterScroll = false;
+        }, DispatcherPriority.Loaded);
+    }
+
     private async void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
         await UiErrorBoundary.RunUiAsync(this, async () =>
@@ -817,7 +1162,14 @@ public sealed partial class RepoBrowserWindow : Window
             }
             else if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
             {
-                if (viewModel.IsBlameMode && viewModel.Blame is { IsFindVisible: true })
+                if (viewModel.IsFilterActive
+                    && (FilterBox.IsKeyboardFocusWithin || FilterList.IsKeyboardFocusWithin
+                        || FocusManager?.GetFocusedElement() is not TextBox))
+                {
+                    e.Handled = true;
+                    await ClearFilterAndFocusTreeAsync();
+                }
+                else if (viewModel.IsBlameMode && viewModel.Blame is { IsFindVisible: true })
                 {
                     e.Handled = true;
                     BlameHost.TryCloseFind();
