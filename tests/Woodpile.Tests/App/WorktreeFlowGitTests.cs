@@ -53,6 +53,21 @@ public sealed class WorktreeFlowGitTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateRequest_ValidatesNewBranchNamesInGit()
+    {
+        await OpenAsync();
+        _dialogs.Answer(null);
+
+        await _main.Worktree.CreateAsync(_tab);
+
+        var request = Assert.IsType<WorktreeCreateDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.NotNull(request.ValidateName);
+        Assert.True(await request.ValidateName!("feature/demo", CancellationToken.None));
+        Assert.False(await request.ValidateName!("bad..name", CancellationToken.None));
+        Assert.False(await request.ValidateName!("bad name", CancellationToken.None));
+    }
+
+    [Fact]
     public async Task ConfirmedCreate_AddsTheWorktreeWithItsLabelsAndOpensItsTab()
     {
         await OpenAsync();

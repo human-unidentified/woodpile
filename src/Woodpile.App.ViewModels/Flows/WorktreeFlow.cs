@@ -33,6 +33,7 @@ public sealed class WorktreeFlow(
         }
 
         var branches = await tab.GetLocalBranchNamesAsync();
+        var branchOps = new BranchOps(tab.Session.Runner);
         var request = new WorktreeCreateDialogRequest(
             mainPath,
             tab.BranchName == "detached HEAD" ? null : tab.BranchName,
@@ -42,7 +43,8 @@ public sealed class WorktreeFlow(
             main.WorktreePathTemplate,
             main.WorktreeInitSubmodules,
             main.WorktreeOpenInVsCode,
-            main.EditorCommand);
+            main.EditorCommand,
+            (name, token) => branchOps.IsValidNameAsync(tab.RepoPath, name, token));
         main.BeginDialog(tab);
         var result = await dialogs.ShowWorktreeCreateAsync(request);
         if (result is null)

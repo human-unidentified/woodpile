@@ -29,7 +29,8 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
             request.PathTemplate,
             request.InitSubmodules,
             request.OpenInVsCode,
-            request.EditorCommand).ShowDialog<WorktreeCreateDialogResult?>(Owner);
+            request.EditorCommand,
+            request.ValidateName).ShowDialog<WorktreeCreateDialogResult?>(Owner);
 
     public Task<DeleteWorktreeDialogResult?> ShowDeleteWorktreeAsync(DeleteWorktreeDialogRequest request) =>
         new DeleteWorktreeDialog(

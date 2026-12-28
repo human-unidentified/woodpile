@@ -17,8 +17,8 @@ public sealed partial class MainWindow
 {
     private async Task RenameBranchWithPromptAsync(RepoTabViewModel tab, BranchItem branch)
     {
-        var newName = await new TextPromptDialog("Rename branch", $"New name for '{branch.Name}':", branch.Name, "Rename")
-            .ShowDialog<string?>(this);
+        var newName = await new RenameBranchDialog(branch.Name, await tab.GetLocalBranchNamesAsync(), (name, token) =>
+            new BranchOps(tab.Session.Runner).IsValidNameAsync(tab.RepoPath, name, token)).ShowDialog<string?>(this);
         if (string.IsNullOrWhiteSpace(newName))
         {
             return;
