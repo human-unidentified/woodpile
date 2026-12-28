@@ -658,34 +658,15 @@ public sealed partial class MainWindow
     {
         var eligibility = tab.GetCachedRewriteEligibility(commit);
         var flyout = new MenuFlyout();
-        void AddAction(string header, Func<Task> action, bool isEnabled = true)
-        {
-            var item = new MenuItem { Header = header, IsEnabled = isEnabled };
-            item.Click += async (_, _) => await RunUiAsync(action, header);
-            flyout.Items.Add(item);
-        }
+        var menu = new MenuBuilder(flyout, RunUiAsync);
 
-        MenuItem AddSubmenu(string header)
-        {
-            var item = new MenuItem { Header = header };
-            flyout.Items.Add(item);
-            return item;
-        }
-
-        void AddChildAction(MenuItem parent, string header, Func<Task> action, bool isEnabled = true)
-        {
-            var item = new MenuItem { Header = header, IsEnabled = isEnabled };
-            item.Click += async (_, _) => await RunUiAsync(action, header);
-            parent.Items.Add(item);
-        }
-
-        AddAction("Copy SHA", () => CopyTextAsync(commit.Sha));
-        AddAction("Browse files at this commit", () => BrowserFlow.OpenAtCommitAsync(tab, commit.Sha));
-        AddAction("Create branch...",
+        menu.Item("Copy SHA", () => CopyTextAsync(commit.Sha));
+        menu.Item("Browse files at this commit", () => BrowserFlow.OpenAtCommitAsync(tab, commit.Sha));
+        menu.Item("Create branch...",
             () => viewModel.Branches.CreateAsync(tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"));
-        AddAction("Create tag...", () => viewModel.Tags.CreateAsync(tab, commit.Sha, commit.ShortSha, commit.Subject));
-        AddAction("Create worktree...", () => viewModel.Worktree.CreateAsync(tab, commit.Sha));
-        AddAction("Checkout detached", async () =>
+        menu.Item("Create tag...", () => viewModel.Tags.CreateAsync(tab, commit.Sha, commit.ShortSha, commit.Subject));
+        menu.Item("Create worktree...", () => viewModel.Worktree.CreateAsync(tab, commit.Sha));
+        menu.Item("Checkout detached", async () =>
         {
             var ok = await new ConfirmDialog(
                 "Checkout detached",
@@ -703,10 +684,10 @@ public sealed partial class MainWindow
                 "Checkout detached",
                 (output, token) => tab.CheckoutDetachedAsync(commit.Sha, output, token));
         }, isEnabled: !commit.IsHead);
-        AddAction("Merge into current…",
+        menu.Item("Merge into current…",
             () => viewModel.Merge.ConfirmAndMergeAsync(tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"),
             isEnabled: !commit.IsHead);
-        AddAction("Cherry-pick", async () =>
+        menu.Item("Cherry-pick", async () =>
         {
             var ok = await new ConfirmDialog(
                 "Cherry-pick",
@@ -721,7 +702,7 @@ public sealed partial class MainWindow
 
             await RunProgressCommandAsync(tab, "Cherry-pick", (output, token) => tab.CherryPickAsync(commit.Sha, output, token));
         }, isEnabled: !commit.IsHead);
-        AddAction("Revert", async () =>
+        menu.Item("Revert", async () =>
         {
             var ok = await new ConfirmDialog(
                 "Revert",
@@ -737,33 +718,26 @@ public sealed partial class MainWindow
             await RunProgressCommandAsync(tab, "Revert", (output, token) => tab.RevertAsync(commit.Sha, output, token));
         });
         var commitLabel = $"{commit.ShortSha} ({commit.Subject})";
-        AddAction("Reset soft", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Soft, "Changes stay staged."));
-        AddAction("Reset mixed", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Mixed, "Changes stay in the working tree."));
-        AddAction("Reset hard...", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Hard, "Changes are discarded."));
+        menu.Item("Reset soft", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Soft, "Changes stay staged."));
+        menu.Item("Reset mixed", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Mixed, "Changes stay in the working tree."));
+        menu.Item("Reset hard...", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Hard, "Changes are discarded."));
         if (eligibility is null or { CanRewrite: true })
         {
             var rewriteBlocked = DisabledActionRules.RewriteBlockedReason(tab.HasOperationBanner);
             var rewriteAllowed = rewriteBlocked is null;
-            var editHistory = AddSubmenu("Edit history");
-            AddChildAction(editHistory, "Reword...", () => viewModel.Rewrite.RewordAsync(tab, commit), rewriteAllowed);
-            AddChildAction(
+            var editHistory = menu.Submenu("Edit history");
+            menu.ChildItem(editHistory, "Reword...", () => viewModel.Rewrite.RewordAsync(tab, commit), rewriteAllowed, disabledTip: rewriteBlocked);
+            menu.ChildItem(
                 editHistory,
                 "Fixup into previous",
                 () => viewModel.Rewrite.FixupAsync(tab, commit),
-                isEnabled: rewriteAllowed && eligibility is not { IsRoot: true });
-            AddChildAction(editHistory, "Drop...", () => viewModel.Rewrite.DropAsync(tab, commit), rewriteAllowed);
-            foreach (var editItem in editHistory.Items.OfType<MenuItem>())
-            {
-                SetDisabledHint(editItem, rewriteBlocked);
-            }
-
-            if (rewriteAllowed && eligibility is { IsRoot: true })
-            {
-                SetDisabledHint(editHistory.Items.OfType<MenuItem>().ElementAt(1), DisabledActionRules.FixupRootCommitHint);
-            }
+                isEnabled: rewriteAllowed && eligibility is not { IsRoot: true },
+                disabledTip: rewriteBlocked
+                    ?? (rewriteAllowed && eligibility is { IsRoot: true } ? DisabledActionRules.FixupRootCommitHint : null));
+            menu.ChildItem(editHistory, "Drop...", () => viewModel.Rewrite.DropAsync(tab, commit), rewriteAllowed, disabledTip: rewriteBlocked);
         }
 
-        AddAction("Backups...", () => viewModel.Rewrite.OpenBackupsAsync(tab));
+        menu.Item("Backups...", () => viewModel.Rewrite.OpenBackupsAsync(tab));
         flyout.ShowAt(control, showAtPointer: showAtPointer);
     }
 
