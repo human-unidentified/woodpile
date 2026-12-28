@@ -77,7 +77,7 @@ public sealed partial class MainWindow
                     e.Handled = true;
                     ShowSidebarFolderMenu(menuRow, tab, menuList, menuFolder, showAtPointer: false);
                 }
-                else if (menuRow.DataContext is StashEntry menuStash && menuRow is Button stashButton)
+                else if (menuRow.DataContext is StashItem menuStash && menuRow is Button stashButton)
                 {
                     e.Handled = true;
                     ShowStashContextMenu(stashButton, menuStash, tab, showAtPointer: false);

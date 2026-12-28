@@ -1,8 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Woodpile.App.Controls;
+using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
-using Woodpile.Git.Model;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 
@@ -55,7 +55,7 @@ public sealed class StashDiffWindowTests(HeadlessApp app)
         });
     }
 
-    private static Button? StashButton(WindowDriver driver, StashEntry entry) =>
+    private static Button? StashButton(WindowDriver driver, StashItem entry) =>
         driver.Window.GetVisualDescendants().OfType<Button>()
             .FirstOrDefault(button => ReferenceEquals(button.DataContext, entry));
 }

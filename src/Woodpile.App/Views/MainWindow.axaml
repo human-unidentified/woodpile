@@ -923,9 +923,12 @@
                                     <StackPanel Grid.Row="3"
                                                 IsVisible="{Binding SidebarWorkingCopyExpanded}"
                                                 Margin="{StaticResource WpListBlock}">
-                                        <Button Classes="it"
+                                        <Button x:Name="SidebarChangesButton"
+                                                Classes="it"
                                                 Classes.selected="{Binding ActiveTab.IsChangesView}"
                                                 Click="OnShowChangesClick"
+                                                ToolTip.Tip="{Binding ActiveTab.ChangesTooltip}"
+                                                AutomationProperties.Name="{Binding ActiveTab.ChangesAccessibleName}"
                                                 HorizontalContentAlignment="Stretch">
                                             <Grid ColumnDefinitions="Auto,*,Auto">
                                                 <controls:StrokeIcon Data="{StaticResource IconFile}"
@@ -941,9 +944,12 @@
                                                            VerticalAlignment="Center" />
                                             </Grid>
                                         </Button>
-                                        <Button Classes="it"
+                                        <Button x:Name="SidebarHistoryButton"
+                                                Classes="it"
                                                 Classes.selected="{Binding !ActiveTab.IsChangesView}"
-                                                Click="OnShowHistoryClick">
+                                                Click="OnShowHistoryClick"
+                                                ToolTip.Tip="{Binding ActiveTab.HistoryTooltip}"
+                                                AutomationProperties.Name="{Binding ActiveTab.HistoryAccessibleName}">
                                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                                                 <controls:StrokeIcon Data="{StaticResource IconClock}"
                                                                      Size="14"
@@ -961,7 +967,8 @@
                                     <DataTemplate x:DataType="vm:BranchItem">
                                         <Button Classes="it treeRow"
                                                 Focusable="False"
-                                                ToolTip.Tip="{Binding Name}"
+                                                ToolTip.Tip="{Binding Tooltip}"
+                                                AutomationProperties.Name="{Binding AccessibleName}"
                                                 Click="OnBranchClick"
                                                 DoubleTapped="OnBranchDoubleTapped"
                                                 ContextRequested="OnBranchContextRequested"
@@ -972,6 +979,7 @@
                                                                      Size="14"
                                                                      Foreground="{DynamicResource WoodpileAccentTextBrush}"
                                                                      IsVisible="{Binding IsCurrent}"
+                                                                     AutomationProperties.AccessibilityView="Raw"
                                                                      HorizontalAlignment="Left"
                                                                      VerticalAlignment="Center" />
                                                 <TextBlock Grid.Column="1"
@@ -988,6 +996,7 @@
                                                                 Spacing="{StaticResource Space4}"
                                                                 IsVisible="{Binding HasUpstreamDelta}"
                                                                 ToolTip.Tip="{Binding UpstreamDeltaTooltip}"
+                                                                AutomationProperties.AccessibilityView="Raw"
                                                                 VerticalAlignment="Center">
                                                         <controls:StrokeIcon Data="{StaticResource IconPush}"
                                                                              Size="12"
@@ -1032,7 +1041,8 @@
                                     </DataTemplate>
                                     <DataTemplate x:DataType="vm:SidebarRefItem">
                                         <Border Classes="treeRow"
-                                                ToolTip.Tip="{Binding Name}"
+                                                ToolTip.Tip="{Binding Tooltip}"
+                                                AutomationProperties.Name="{Binding AccessibleName}"
                                                 Tapped="OnSidebarRefTapped"
                                                 DoubleTapped="OnRemoteBranchDoubleTapped"
                                                 ContextRequested="OnSidebarRefContextRequested">
@@ -1049,6 +1059,8 @@
                                     </DataTemplate>
                                     <DataTemplate x:DataType="vm:SidebarFolderRow">
                                         <Border Classes="treeRow folder"
+                                                ToolTip.Tip="{Binding Tooltip}"
+                                                AutomationProperties.Name="{Binding AccessibleName}"
                                                 DoubleTapped="OnSidebarFolderDoubleTapped"
                                                 ContextRequested="OnSidebarFolderContextRequested">
                                             <Grid ColumnDefinitions="16,*,Auto"
@@ -1059,14 +1071,14 @@
                                                            Text="{Binding Label}"
                                                            Margin="4,0,0,0"
                                                            VerticalAlignment="Center"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           ToolTip.Tip="{Binding FullName}" />
+                                                           TextTrimming="CharacterEllipsis" />
                                                 <controls:StrokeIcon Grid.Column="2"
                                                                      Data="{StaticResource IconCheck}"
                                                                      Size="14"
                                                                      Margin="4,0,0,0"
                                                                      Foreground="{DynamicResource WoodpileAccentTextBrush}"
                                                                      IsVisible="{Binding ContainsCurrent}"
+                                                                     AutomationProperties.AccessibilityView="Raw"
                                                                      VerticalAlignment="Center" />
                                             </Grid>
                                         </Border>
@@ -1119,18 +1131,21 @@
                                                         ContextRequested="OnWorktreeContextRequested"
                                                         HorizontalContentAlignment="Stretch"
                                                         Padding="10,6"
-                                                        ToolTip.Tip="{Binding Path}">
+                                                        ToolTip.Tip="{Binding Tooltip}"
+                                                        AutomationProperties.Name="{Binding AccessibleName}">
                                                     <Grid ColumnDefinitions="14,*,Auto"
                                                           RowDefinitions="Auto,Auto,Auto">
                                                         <Panel Grid.Row="0"
                                                                Grid.Column="0"
                                                                Width="14"
                                                                Height="14"
-                                                               VerticalAlignment="Center">
+                                                               VerticalAlignment="Center"
+                                                               AutomationProperties.AccessibilityView="Raw">
                                                             <Ellipse Width="8"
                                                                      Height="8"
                                                                      Fill="{DynamicResource WpOkBrush}"
                                                                      IsVisible="{Binding IsActive}"
+                                                                     AutomationProperties.AccessibilityView="Raw"
                                                                      HorizontalAlignment="Center"
                                                                      VerticalAlignment="Center" />
                                                             <Border Width="8"
@@ -1138,6 +1153,7 @@
                                                                     CornerRadius="2"
                                                                     Background="{DynamicResource WpWarnBrush}"
                                                                     IsVisible="{Binding !IsActive}"
+                                                                    AutomationProperties.AccessibilityView="Raw"
                                                                     HorizontalAlignment="Center"
                                                                     VerticalAlignment="Center" />
                                                         </Panel>
@@ -1187,10 +1203,12 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <Button Classes="it caption"
+                                    <Button x:Name="NewWorktreeButton"
+                                            Classes="it caption"
                                             Click="OnCreateWorktreeClick"
                                             Foreground="{DynamicResource WoodpileAccentTextBrush}"
-                                            HorizontalContentAlignment="Left">
+                                            HorizontalContentAlignment="Left"
+                                            ToolTip.Tip="{x:Static vm:SidebarHints.NewWorktreeTooltip}">
                                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space8}">
                                             <controls:StrokeIcon Data="{StaticResource IconPlus}"
                                                                  Size="14"
@@ -1267,12 +1285,13 @@
                                                   IsVisible="{Binding SidebarStashExpanded}"
                                                   ItemsSource="{Binding ActiveTab.Stashes}">
                                         <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="model:StashEntry">
+                                            <DataTemplate x:DataType="vm:StashItem">
                                                 <Button Classes="it caption nested"
                                                         Click="OnStashEntryClick"
                                                         ContextRequested="OnStashContextRequested"
                                                         HorizontalContentAlignment="Stretch"
-                                                        ToolTip.Tip="{Binding Display}">
+                                                        ToolTip.Tip="{Binding Tooltip}"
+                                                        AutomationProperties.Name="{Binding AccessibleName}">
                                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
                                                         <TextBlock Grid.Column="0"
                                                                    Text="{Binding Message}"
@@ -1302,7 +1321,8 @@
                                                         DoubleTapped="OnSubmoduleDoubleTapped"
                                                         ContextRequested="OnSubmoduleContextRequested"
                                                         HorizontalContentAlignment="Stretch"
-                                                        ToolTip.Tip="{Binding Path}">
+                                                        ToolTip.Tip="{Binding Tooltip}"
+                                                        AutomationProperties.Name="{Binding AccessibleName}">
                                                     <Grid ColumnDefinitions="*,Auto">
                                                         <TextBlock Grid.Column="0"
                                                                    Text="{Binding Path}"

@@ -13,4 +13,8 @@ public sealed record SubmoduleItem(
     public bool IsClean => State == SubmoduleState.Ok;
 
     public bool IsUninitialized => State == SubmoduleState.Uninitialized;
+
+    public string Tooltip => SidebarHints.SubmoduleTooltip(this);
+
+    public string AccessibleName => SidebarHints.SubmoduleAccessibleName(this);
 }

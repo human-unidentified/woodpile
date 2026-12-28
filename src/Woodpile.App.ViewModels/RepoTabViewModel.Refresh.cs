@@ -612,7 +612,7 @@ public partial class RepoTabViewModel
             return;
         }
 
-        Stashes = new ObservableCollection<StashEntry>(stashes);
+        Stashes = new ObservableCollection<StashItem>(stashes.Select(entry => new StashItem(entry)));
         StashHeader = $"STASH ({Stashes.Count})";
         StashCount = Stashes.Count;
     }

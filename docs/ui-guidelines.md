@@ -102,6 +102,8 @@ Do not add a line to hide a new violation. Fix the view.
 - A window or banner has one main button. It names the action. `Close`, `OK` and `Cancel` are never the main button. One exception: Settings shows every change at once as a preview, and its main button is `OK`. `OK` saves the changes. `Cancel`, `Esc` and the window close button undo them.
 - Arrows and shapes, such as an up arrow, a right arrow or a dot, do not replace icons. Use `StrokeIcon` or words.
 - A button without text has `ToolTip.Tip` and `AutomationProperties.Name`.
+- A sidebar row has a tooltip on the whole row and an `AutomationProperties.Name` with its full name and state, not only on a trimmed text. A decorative state icon is hidden from the automation tree when the row already says the state.
+- A worktree row shows activity with color and words. The indicator keeps `WpWarnBrush` for idle and `WpOkBrush` for active, and the row text, tooltip and accessible name say `active` or `idle` when the time is known. Do not add a spinner, a check mark or animation.
 - A placeholder shows an example value, not the label. A tooltip adds new information.
 - Do not show raw exception text. Say what failed and what to do. Write details to the log file (`UiErrors.Failed`).
 - Do not write `(s)`. Use the right plural form.

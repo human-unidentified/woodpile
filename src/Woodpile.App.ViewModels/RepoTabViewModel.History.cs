@@ -25,7 +25,12 @@ public partial class RepoTabViewModel
 
     public bool IsHistoryEmpty => HistorySummary is not "Loading history..." && HistoryItems is not { Count: > 0 };
 
-    partial void OnHistorySummaryChanged(string value) => OnPropertyChanged(nameof(IsHistoryEmpty));
+    partial void OnHistorySummaryChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsHistoryEmpty));
+        OnPropertyChanged(nameof(HistoryTooltip));
+        OnPropertyChanged(nameof(HistoryAccessibleName));
+    }
 
     partial void OnHistoryItemsChanged(System.Collections.IList? value) => OnPropertyChanged(nameof(IsHistoryEmpty));
 
