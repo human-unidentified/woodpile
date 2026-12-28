@@ -4,6 +4,7 @@ using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels.Flows;
 
@@ -166,7 +167,7 @@ public sealed class WorktreeFlow(
 
         // Run the removal on the main repository tab. Closing the deleted worktree's own tab cancels its progress.
         await main.OpenRepositoryAsync(mainPath);
-        var commandTab = main.Tabs.FirstOrDefault(candidate => MainWindowViewModel.PathsEqual(candidate.RepoPath, mainPath));
+        var commandTab = main.Tabs.FirstOrDefault(candidate => PathText.Same(candidate.RepoPath, mainPath));
         if (commandTab is null)
         {
             return;
@@ -241,7 +242,7 @@ public sealed class WorktreeFlow(
             "Prune",
             Dangerous: true,
             // The dialog cuts a long list, so the items that are lost for good come first.
-            [.. submodules.Select(FormatLostSubmodule), .. heads.Select(head => $"{head.Path} ({head.HeadSha[..7]})")]);
+            [.. submodules.Select(FormatLostSubmodule), .. heads.Select(head => $"{head.Path} ({ShaText.ShortSha(head.HeadSha)})")]);
     }
 
     private static string FormatLostSubmodule(WorktreeSubmodule submodule)
@@ -471,8 +472,8 @@ public sealed class WorktreeFlow(
             finally
             {
                 var remainingTabs = main.Tabs
-                    .Where(tab => MainWindowViewModel.PathsEqual(tab.Session.CommonDir, sourceTab.Session.CommonDir)
-                        && !MainWindowViewModel.PathsEqual(tab.RepoPath, item.Path))
+                    .Where(tab => PathText.Same(tab.Session.CommonDir, sourceTab.Session.CommonDir)
+                        && !PathText.Same(tab.RepoPath, item.Path))
                     .ToList();
                 foreach (var remaining in remainingTabs)
                 {

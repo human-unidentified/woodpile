@@ -486,7 +486,7 @@ public sealed class RepoBrowserContentsTests
         await WaitUntilAsync(() => blame.State == BlameState.Ready);
         Assert.True(blame.ShowCommitEnabled);
         Assert.Equal("a.txt", blame.Path);
-        Assert.Equal($"at {first[..8]}", blame.RevisionText);
+        Assert.Equal($"at {first[..7]}", blame.RevisionText);
         Assert.Equal(["old"], blame.Lines);
         Assert.All(blame.Model!.Commits, commit => Assert.Equal(first, commit.Sha));
 
@@ -521,14 +521,14 @@ public sealed class RepoBrowserContentsTests
         Assert.True(await viewModel.SelectInputAsync(second));
         await WaitUntilAsync(() => viewModel.CommitSha == second);
         await WaitUntilAsync(() => viewModel.Blame == blame && blame.State == BlameState.Ready &&
-                                  blame.RevisionText == $"at {second[..8]}");
+                                  blame.RevisionText == $"at {second[..7]}");
         Assert.Equal(["new"], blame.Lines);
         Assert.All(blame.Model!.Commits, commit => Assert.Equal(second, commit.Sha));
 
         Assert.True(await viewModel.SelectInputAsync(first));
         await WaitUntilAsync(() => viewModel.CommitSha == first);
         await WaitUntilAsync(() => viewModel.Blame == blame && blame.State == BlameState.Ready &&
-                                  blame.RevisionText == $"at {first[..8]}");
+                                  blame.RevisionText == $"at {first[..7]}");
         Assert.Equal(first, viewModel.Reference);
         Assert.Equal(["old"], blame.Lines);
 

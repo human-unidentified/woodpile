@@ -1,3 +1,5 @@
+using Woodpile.Platform.Text;
+
 namespace Woodpile.App.ViewModels;
 
 /// <summary>The current branch as the status bar shows it.</summary>
@@ -7,7 +9,7 @@ public sealed record BranchStatus(string Label, string Tooltip, string Accessibl
     {
         if (branch is null)
         {
-            var sha = headSha.Length > 7 ? headSha[..7] : headSha;
+            var sha = ShaText.ShortSha(headSha);
             var text = sha.Length > 0 ? $"Detached HEAD at {sha}" : "Detached HEAD";
             return new BranchStatus(
                 sha.Length > 0 ? sha : "detached HEAD",

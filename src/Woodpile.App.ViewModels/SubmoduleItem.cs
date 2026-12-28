@@ -1,4 +1,5 @@
 using Woodpile.Git.Model;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels;
 
@@ -7,7 +8,7 @@ public sealed record SubmoduleItem(
     string Sha,
     SubmoduleState State)
 {
-    public string ShortSha => Sha.Length > 7 ? Sha[..7] : Sha;
+    public string ShortSha => ShaText.ShortSha(Sha);
 
     public bool IsClean => State == SubmoduleState.Ok;
 

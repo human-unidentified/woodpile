@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Woodpile.App.Themes;
@@ -132,22 +131,8 @@ public sealed class AboutDialog : DialogBase
         }
     }
 
-    private async Task CopyVersionTextAsync()
-    {
-        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (clipboard is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await clipboard.SetTextAsync(BuildCopyText());
-        }
-        catch (Exception)
-        {
-        }
-    }
+    private async Task CopyVersionTextAsync() =>
+        await ClipboardCopy.TrySetTextAsync(this, BuildCopyText());
 
     private string BuildCopyText() =>
         $"Woodpile {_version}, git {_gitVersion}, {DescribeOperatingSystem()}";

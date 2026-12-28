@@ -1,8 +1,6 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -193,20 +191,6 @@ public sealed partial class RepoContentsView : UserControl
         }, "Browse files");
     }
 
-    private async Task CopyCurrentLineAsync(RepoBrowserViewModel viewModel)
-    {
-        var text = viewModel.CurrentContentsLineText;
-        if (text is null || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
-        {
-            return;
-        }
-
-        try
-        {
-            await clipboard.SetTextAsync(text);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or COMException)
-        {
-        }
-    }
+    private async Task CopyCurrentLineAsync(RepoBrowserViewModel viewModel) =>
+        await ClipboardCopy.TrySetTextAsync(this, viewModel.CurrentContentsLineText);
 }

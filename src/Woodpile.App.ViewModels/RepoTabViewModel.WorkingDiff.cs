@@ -5,6 +5,7 @@ using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels;
 
@@ -279,8 +280,8 @@ public partial class RepoTabViewModel
             {
                 var submoduleChange = await submoduleOps.ReadChangeAsync(RepoPath, change.Path, change.IsStaged, token);
                 token.ThrowIfCancellationRequested();
-                var oldShort = submoduleChange.OldSha.Length >= 7 ? submoduleChange.OldSha[..7] : submoduleChange.OldSha;
-                var newShort = submoduleChange.NewSha.Length >= 7 ? submoduleChange.NewSha[..7] : submoduleChange.NewSha;
+                var oldShort = ShaText.ShortSha(submoduleChange.OldSha);
+                var newShort = ShaText.ShortSha(submoduleChange.NewSha);
                 var submoduleLines = new List<DiffLine>
                 {
                     new(DiffLineKind.Added, null, null, $"submodule pointer: {submoduleChange.OldSha} -> {submoduleChange.NewSha}"),

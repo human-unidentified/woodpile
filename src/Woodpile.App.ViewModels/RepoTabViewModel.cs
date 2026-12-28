@@ -8,6 +8,7 @@ using Woodpile.Git.Search;
 using Woodpile.Platform.Logging;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.ViewModels;
 
@@ -112,7 +113,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         var trimmed = session.RepoPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var name = Path.GetFileName(trimmed);
         var folderName = string.IsNullOrEmpty(name) ? session.RepoPath : name;
-        IsWorktree = !PathsEqual(session.GitDir, session.CommonDir);
+        IsWorktree = !PathText.Same(session.GitDir, session.CommonDir);
         if (IsWorktree)
         {
             var commonTrimmed = session.CommonDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -321,11 +322,6 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
     private static StringComparer PathComparer => OperatingSystem.IsWindows()
         ? StringComparer.OrdinalIgnoreCase
         : StringComparer.Ordinal;
-
-    private static bool PathsEqual(string first, string second) => string.Equals(
-        NormalizePath(first),
-        NormalizePath(second),
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     public RepoSession Session { get; }
 

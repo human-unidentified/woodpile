@@ -1,3 +1,5 @@
+using Woodpile.Platform.Text;
+
 namespace Woodpile.App.ViewModels;
 
 public sealed partial class FileHistoryViewModel
@@ -29,7 +31,7 @@ public sealed partial class FileHistoryViewModel
             var path = DisplayText.EscapeForDisplay(CurrentPath);
             if (FixedCommitSha is { } sha)
             {
-                var shortSha = sha.Length > 7 ? sha[..7] : sha;
+                var shortSha = ShaText.ShortSha(sha);
                 return $"Open the history of {path} at commit {shortSha} in Browse files.";
             }
 

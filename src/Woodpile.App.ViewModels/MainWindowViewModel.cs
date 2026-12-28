@@ -10,6 +10,7 @@ using Woodpile.Git.Search;
 using Woodpile.Platform.Logging;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
+using Woodpile.Platform.Text;
 using Woodpile.Platform.Tools;
 
 namespace Woodpile.App.ViewModels;
@@ -781,7 +782,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             foreach (var path in settings.RecentRepositories)
             {
-                if (!string.IsNullOrWhiteSpace(path) && !RecentRepositories.Any(existing => PathsEqual(existing.Path, path)))
+                if (!string.IsNullOrWhiteSpace(path) && !RecentRepositories.Any(existing => PathText.Same(existing.Path, path)))
                 {
                     RecentRepositories.Add(new RecentRepoItem(path, GetFolderName(path)));
                 }
@@ -812,7 +813,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
             if (!string.IsNullOrWhiteSpace(settings.ActiveRepository))
             {
-                ActiveTab = Tabs.FirstOrDefault(tab => PathsEqual(tab.RepoPath, settings.ActiveRepository))
+                ActiveTab = Tabs.FirstOrDefault(tab => PathText.Same(tab.RepoPath, settings.ActiveRepository))
                     ?? Tabs.FirstOrDefault();
             }
             else
@@ -858,7 +859,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         settings.ActiveRepository = tab.RepoPath;
-        if (!settings.OpenRepositories.Any(path => PathsEqual(path, tab.RepoPath)))
+        if (!settings.OpenRepositories.Any(path => PathText.Same(path, tab.RepoPath)))
         {
             // A new list: InitializeAsync still walks the old one.
             settings.OpenRepositories = [.. settings.OpenRepositories, tab.RepoPath];
@@ -1113,7 +1114,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private string GetRepositorySettingsKey(string repoPath)
     {
         var fullPath = TryGetFullPath(repoPath);
-        var tab = Tabs.FirstOrDefault(tab => PathsEqual(tab.RepoPath, fullPath));
+        var tab = Tabs.FirstOrDefault(tab => PathText.Same(tab.RepoPath, fullPath));
         return tab is not null ? GetRepositorySettingsKey(tab.Session) : fullPath;
     }
 
@@ -1133,7 +1134,7 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     private string? FindRepositorySettingsKey(string key) =>
-        _repositorySettings.Keys.FirstOrDefault(existing => PathsEqual(existing, key));
+        _repositorySettings.Keys.FirstOrDefault(existing => PathText.Same(existing, key));
 
     private void UpdateRepositorySettings(
         string repoPath,
@@ -1288,7 +1289,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Tabs.RemoveAt(index);
         tab.Dispose();
         // The tabs of its worktrees share the index.
-        if (!Tabs.Any(other => PathsEqual(other.Session.CommonDir, tab.Session.CommonDir)))
+        if (!Tabs.Any(other => PathText.Same(other.Session.CommonDir, tab.Session.CommonDir)))
         {
             _pathIndexCoordinator.Release(tab.Session.CommonDir);
         }
@@ -1335,7 +1336,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         var key = FindRepositorySettingsKey(GetRepositorySettingsKey(tab.Session));
         var drafts = key is null ? null : select(_repositorySettings[key]);
-        var draftKey = drafts?.Keys.FirstOrDefault(existing => PathsEqual(existing, tab.RepoPath));
+        var draftKey = drafts?.Keys.FirstOrDefault(existing => PathText.Same(existing, tab.RepoPath));
         return draftKey is null ? null : drafts![draftKey];
     }
 
@@ -1354,7 +1355,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
             var repository = _repositorySettings[existingKey];
             var drafts = select(repository);
-            var stored = drafts.Keys.FirstOrDefault(existing => PathsEqual(existing, draftKey));
+            var stored = drafts.Keys.FirstOrDefault(existing => PathText.Same(existing, draftKey));
             if (stored is null)
             {
                 return;
@@ -1377,7 +1378,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         var values = select(target);
-        var existingDraft = values.Keys.FirstOrDefault(existing => PathsEqual(existing, draftKey));
+        var existingDraft = values.Keys.FirstOrDefault(existing => PathText.Same(existing, draftKey));
         values[existingDraft ?? draftKey] = draft;
     }
 
@@ -1550,7 +1551,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var fullPath = TryGetFullPath(path);
         try
         {
-            var existing = Tabs.FirstOrDefault(tab => PathsEqual(tab.RepoPath, fullPath));
+            var existing = Tabs.FirstOrDefault(tab => PathText.Same(tab.RepoPath, fullPath));
             if (existing is not null)
             {
                 return existing;
@@ -1563,7 +1564,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 : new GitRunner(runner.ExecutablePath, new TabCommandLog(_fileLog, string.IsNullOrEmpty(tabFolder) ? fullPath : tabFolder), _askPass, runner.Version);
             // OpenAsync looks for the folder before its first await, and a dead share blocks there.
             var session = await Task.Run(() => RepoSession.OpenAsync(tabRunner, fullPath, mutatingGateFactory: GetOrCreateMutatingGate));
-            var openTab = Tabs.FirstOrDefault(tab => PathsEqual(tab.RepoPath, session.RepoPath));
+            var openTab = Tabs.FirstOrDefault(tab => PathText.Same(tab.RepoPath, session.RepoPath));
             if (openTab is not null)
             {
                 return openTab;
@@ -1641,7 +1642,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var insertIndex = Tabs.Count;
             for (var i = 0; i < Tabs.Count; i++)
             {
-                if (PathsEqual(Tabs[i].Session.CommonDir, session.CommonDir))
+                if (PathText.Same(Tabs[i].Session.CommonDir, session.CommonDir))
                 {
                     insertIndex = i + 1;
                 }
@@ -1782,7 +1783,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void AddRecent(string path)
     {
-        var existing = RecentRepositories.FirstOrDefault(item => PathsEqual(item.Path, path));
+        var existing = RecentRepositories.FirstOrDefault(item => PathText.Same(item.Path, path));
         if (existing is not null)
         {
             RecentRepositories.Remove(existing);
@@ -1807,7 +1808,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private void AddFailedRepository(string path)
     {
         var fullPath = TryGetFullPath(path);
-        if (FailedRepositories.Any(item => PathsEqual(item.Path, fullPath)))
+        if (FailedRepositories.Any(item => PathText.Same(item.Path, fullPath)))
         {
             return;
         }
@@ -1819,7 +1820,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         for (var i = FailedRepositories.Count - 1; i >= 0; i--)
         {
-            if (PathsEqual(FailedRepositories[i].Path, path))
+            if (PathText.Same(FailedRepositories[i].Path, path))
             {
                 FailedRepositories.RemoveAt(i);
             }
@@ -1856,7 +1857,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 var openRepositories = Tabs.Select(tab => tab.RepoPath).ToList();
                 foreach (var failed in FailedRepositories)
                 {
-                    if (!openRepositories.Any(existing => PathsEqual(existing, failed.Path)))
+                    if (!openRepositories.Any(existing => PathText.Same(existing, failed.Path)))
                     {
                         openRepositories.Add(failed.Path);
                     }
@@ -1865,7 +1866,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 settings.OpenRepositories = openRepositories;
                 // A start without tabs opens nothing. The last active repository is then in the failed list.
                 settings.ActiveRepository = ActiveTab?.RepoPath
-                    ?? FailedRepositories.FirstOrDefault(failed => settings.ActiveRepository is { } last && PathsEqual(failed.Path, last))?.Path;
+                    ?? FailedRepositories.FirstOrDefault(failed => settings.ActiveRepository is { } last && PathText.Same(failed.Path, last))?.Path;
             }
 
             settings.RecentRepositories = RecentRepositories.Select(item => item.Path).ToList();
@@ -2027,9 +2028,4 @@ public partial class MainWindowViewModel : ViewModelBase
         "rebase" => "rebase",
         _ => Settings.RepositorySettings.DefaultPullBehavior,
     };
-
-    internal static bool PathsEqual(string first, string second) => string.Equals(
-        TryGetFullPath(first),
-        TryGetFullPath(second),
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 }

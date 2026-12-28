@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Ops;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.Views;
 
@@ -57,7 +58,7 @@ public sealed class WorktreeCreateDialog : DialogBase
 
         if (!string.IsNullOrWhiteSpace(selectedCommitSha))
         {
-            var shortSha = selectedCommitSha.Length > 7 ? selectedCommitSha[..7] : selectedCommitSha;
+            var shortSha = ShaText.ShortSha(selectedCommitSha);
             basePoints.Add(($"Commit {shortSha}", selectedCommitSha));
         }
 

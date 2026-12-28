@@ -1,5 +1,6 @@
 using System.Text;
 using Woodpile.Git.Model;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.Git.Search;
 
@@ -141,7 +142,7 @@ public sealed class CompactCommitStore
         return new ParentShas(parents);
     }
 
-    public string GetShortSha(int index, int length = 8) // 7 chars in the history list, 8 in older spikes.
+    public string GetShortSha(int index, int length = ShaText.ShortLength)
     {
         if (length < 1 || length > ShaLength * 2)
         {

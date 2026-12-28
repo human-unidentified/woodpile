@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Woodpile.App.Themes;
 
@@ -42,21 +41,7 @@ public sealed class ErrorDialog : DialogBase
         SetBody(body);
 
         var copyButton = AddFooterLeftButton("Copy", () => { });
-        copyButton.Click += async (_, _) =>
-        {
-            if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
-            {
-                return;
-            }
-
-            try
-            {
-                await clipboard.SetTextAsync(message);
-            }
-            catch (Exception)
-            {
-            }
-        };
+        copyButton.Click += async (_, _) => await ClipboardCopy.TrySetTextAsync(this, message);
         AddCancelButton("Close", () => Close(), isDefault: true);
     }
 }

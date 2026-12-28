@@ -7,6 +7,7 @@ using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.App.Views;
 
@@ -39,7 +40,7 @@ public sealed partial class MainWindow
 
                 var body = await tab.Session.ReadBodyAsync(head.Sha);
                 var subject = body.Split('\n')[0].TrimEnd('\r');
-                var shortSha = head.Sha.Length > 7 ? head.Sha[..7] : head.Sha;
+                var shortSha = ShaText.ShortSha(head.Sha);
                 await OpenCreateTagDialogAsync(viewModel, tab, head.Sha, shortSha, subject);
             }
             catch (GitException exception)

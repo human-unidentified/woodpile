@@ -1,4 +1,5 @@
 using Woodpile.Git.Model;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.Git.Search;
 
@@ -51,7 +52,7 @@ public sealed class HistoryIndex
         }
     }
 
-    public string GetShortSha(int index, int length = 7)
+    public string GetShortSha(int index, int length = ShaText.ShortLength)
     {
         lock (_gate)
         {

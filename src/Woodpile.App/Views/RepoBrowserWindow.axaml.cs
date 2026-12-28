@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -488,21 +487,8 @@ public sealed partial class RepoBrowserWindow : Window
         flyout.ShowAt(anchor, showAtPointer: showAtPointer);
     }
 
-    private async Task CopyTextAsync(string text)
-    {
-        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
-        {
-            return;
-        }
-
-        try
-        {
-            await clipboard.SetTextAsync(text);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or System.Runtime.InteropServices.COMException)
-        {
-        }
-    }
+    private async Task CopyTextAsync(string text) =>
+        await ClipboardCopy.TrySetTextAsync(this, text);
 
     private void OnUserPointerPressed(object? sender, PointerPressedEventArgs e)
     {

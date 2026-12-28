@@ -7,6 +7,7 @@ using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Processes;
 using Woodpile.Platform.Storage;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.Git.Ops;
 
@@ -290,10 +291,8 @@ public sealed class WorktreeOps
         if (!Directory.Exists(worktreePath))
         {
             // git still knows the HEAD of a worktree whose folder is gone.
-            var path = Path.GetFullPath(worktreePath);
-            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             return (await ListAsync(repoPath, cancellationToken).ConfigureAwait(false))
-                .FirstOrDefault(worktree => string.Equals(worktree.Path, path, comparison)) is { Branch: null, HeadSha.Length: > 0 } gone
+                .FirstOrDefault(worktree => PathText.Same(worktree.Path, worktreePath)) is { Branch: null, HeadSha.Length: > 0 } gone
                 ? gone.HeadSha
                 : null;
         }

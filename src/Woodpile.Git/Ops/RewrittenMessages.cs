@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Unicode;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.Git.Ops;
 
@@ -34,7 +35,7 @@ internal sealed record RewrittenMessages(string? BlockedReason, string? OwnEncod
                 continue;
             }
 
-            var commit = Encoding.ASCII.GetString(sha).Trim()[..7];
+            var commit = ShaText.ShortSha(Encoding.ASCII.GetString(sha).Trim());
             var encoding = NormalizeEncoding(Encoding.ASCII.GetString(header));
             if (!Utf8.IsValid(message))
             {

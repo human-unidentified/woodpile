@@ -1,6 +1,7 @@
 using System.Text;
 using Woodpile.Git.Model;
 using Woodpile.Git.Running;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.Git.Ops;
 
@@ -257,8 +258,7 @@ public sealed class WorktreeLossReader
                     }
                     if ((attributes & FileAttributes.Directory) == 0)
                     {
-                        if (!wasCurrent
-                            || !string.Equals(folder, Path.GetFullPath(Path.Combine(worktreePath, path)), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                        if (!wasCurrent || !PathText.Same(folder, Path.Combine(worktreePath, path)))
                         {
                             unsafePaths.Add(path);
                         }
@@ -276,7 +276,7 @@ public sealed class WorktreeLossReader
                 if (TryGetAttributes(gitFile, out _))
                 {
                     var target = ResolveGitDirectory(gitFile);
-                    if (submodules.Any(submodule => submodule.Path == path && PathsEqual(submodule.GitDirectory, target)))
+                    if (submodules.Any(submodule => submodule.Path == path && PathText.Same(submodule.GitDirectory, target)))
                     {
                         if (!wasCurrent)
                         {
@@ -412,7 +412,7 @@ public sealed class WorktreeLossReader
         {
             var worktreeLink = Path.Combine(worktreePath, ".git");
             var target = ResolveGitDirectory(worktreeLink);
-            if (!PathsEqual(worktreeLink, target))
+            if (!PathText.Same(worktreeLink, target))
             {
                 var backLink = Path.Combine(target, "gitdir");
                 if (!TryGetAttributes(backLink, out _))
@@ -421,7 +421,7 @@ public sealed class WorktreeLossReader
                 }
                 RefuseLink(backLink);
                 var registeredLink = Path.GetFullPath(Path.Combine(target, RemovePointerLineEnding(File.ReadAllText(backLink))));
-                if (!PathsEqual(Path.GetFullPath(worktreeLink), registeredLink))
+                if (!PathText.Same(worktreeLink, registeredLink))
                 {
                     throw new InvalidOperationException("Nothing was deleted. The worktree Git directory does not match its registration.");
                 }
@@ -442,8 +442,7 @@ public sealed class WorktreeLossReader
             return null;
         }
 
-        var link = Path.GetFullPath(Path.Combine(worktreePath, ".git"));
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var link = Path.Combine(worktreePath, ".git");
         foreach (var folder in Directory.EnumerateDirectories(worktrees))
         {
             RefuseLink(folder);
@@ -454,12 +453,11 @@ public sealed class WorktreeLossReader
                 RefuseLink(file);
             }
             if (File.Exists(file)
-                && string.Equals(
-                    Path.GetFullPath(Path.Combine(folder, RemovePointerLineEnding(await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false)))),
-                    link,
-                    comparison))
+                && PathText.Same(
+                    Path.Combine(folder, RemovePointerLineEnding(await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false))),
+                    link))
             {
-                if (IsWorktree(worktreePath) && !PathsEqual(ResolveGitDirectory(Path.Combine(worktreePath, ".git")), folder))
+                if (IsWorktree(worktreePath) && !PathText.Same(ResolveGitDirectory(Path.Combine(worktreePath, ".git")), folder))
                 {
                     throw new InvalidOperationException("Nothing was deleted. The worktree Git directory does not match its registration.");
                 }
@@ -533,18 +531,18 @@ public sealed class WorktreeLossReader
 
             var target = ResolveGitDirectory(git);
             var allowedRoots = places.Select(place => Path.Combine(place, "modules")).Prepend(Path.Combine(gitDir, "modules"));
-            if (!PathsEqual(target, git) && !allowedRoots.Any(root => IsWithin(root, target)))
+            if (!PathText.Same(target, git) && !allowedRoots.Any(root => IsWithin(root, target)))
             {
                 throw new InvalidOperationException($"Nothing was deleted. The submodule Git directory cannot be verified: {path}");
             }
-            if (!PathsEqual(target, git))
+            if (!PathText.Same(target, git))
             {
                 var configPath = Path.Combine(target, "config");
                 RefuseLink(configPath);
                 var config = await _runner.RunAsync(worktreePath, ["config", "--null", "--file", configPath, "core.worktree"],
                     new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
                     cancellationToken: cancellationToken).ConfigureAwait(false);
-                if (config.ExitCode != 0 || !PathsEqual(Path.GetFullPath(Path.Combine(target, config.StandardOutput.TrimEnd('\0'))), folder))
+                if (config.ExitCode != 0 || !PathText.Same(Path.GetFullPath(Path.Combine(target, config.StandardOutput.TrimEnd('\0'))), folder))
                 {
                     throw new InvalidOperationException($"Nothing was deleted. The submodule Git directory does not match its checkout: {path}");
                 }
@@ -562,8 +560,7 @@ public sealed class WorktreeLossReader
         var top = await _runner.RunAsync(folder, ["rev-parse", "--show-toplevel"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (top.ExitCode != 0 || !PathsEqual(Path.TrimEndingDirectorySeparator(Path.GetFullPath(RemoveLineTerminator(top.StandardOutput))),
-            Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder))))
+        if (top.ExitCode != 0 || !PathText.Same(RemoveLineTerminator(top.StandardOutput), folder))
         {
             return false;
         }
@@ -571,7 +568,7 @@ public sealed class WorktreeLossReader
         var git = await _runner.RunAsync(folder, ["rev-parse", "--absolute-git-dir"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        return git.ExitCode == 0 && PathsEqual(Path.GetFullPath(RemoveLineTerminator(git.StandardOutput)), target);
+        return git.ExitCode == 0 && PathText.Same(RemoveLineTerminator(git.StandardOutput), target);
     }
 
     internal static string RemoveLineTerminator(string output) => output.EndsWith('\n') ? output[..^1] : output;
@@ -683,9 +680,6 @@ public sealed class WorktreeLossReader
         }
         return Path.GetFullPath(current);
     }
-
-    private static bool PathsEqual(string? first, string? second) =>
-        string.Equals(first, second, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     private static bool IsWithin(string root, string path)
     {
