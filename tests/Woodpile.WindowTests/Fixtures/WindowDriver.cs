@@ -2,10 +2,12 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Microsoft.Win32.SafeHandles;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
@@ -107,11 +109,26 @@ public sealed class WindowDriver(MainWindow window)
         ?? throw new InvalidOperationException($"{control} is not in its window.");
 
     /// <summary>Clicks in the window of the control. It can be another window than the main window.</summary>
-    public static void Click(Control control, MouseButton button = MouseButton.Left, int times = 1)
+    public static void Click(Control control, MouseButton button = MouseButton.Left, int times = 1) =>
+        ClickAt(control, () => CenterOf(control), button, times);
+
+    /// <summary>
+    /// Clicks at a point of the control. The point is computed again after the mouse moves, and the control must be
+    /// under it then; otherwise the test fails here instead of missing the click and timing out later.
+    /// </summary>
+    public static void ClickAt(Control control, Func<Point> pointOf, MouseButton button = MouseButton.Left, int times = 1)
     {
         var target = WindowOf(control);
-        var point = CenterOf(control);
-        target.MouseMove(point);
+        target.MouseMove(pointOf());
+        var point = pointOf();
+        var hit = target.InputHitTest(point);
+        if (!IsUnder(control, hit))
+        {
+            Assert.Fail(
+                $"Expected click target {Describe(control)} at {point} in {Describe(target)}, "
+                + $"but under the point is {Describe(hit)}.");
+        }
+
         for (var click = 0; click < times; click++)
         {
             target.MouseDown(point, button);
@@ -121,6 +138,63 @@ public sealed class WindowDriver(MainWindow window)
         // A row under the pointer has a hover state, and that changes how the list reuses it.
         target.MouseMove(default);
     }
+
+    private static bool IsUnder(Control control, IInputElement? hit)
+    {
+        for (var visual = hit as Visual; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (ReferenceEquals(visual, control))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    internal static string Describe(IInputElement? element)
+    {
+        if (element is null)
+        {
+            return "nothing";
+        }
+
+        var text = element.GetType().Name;
+        if (element is not Control control)
+        {
+            return text;
+        }
+
+        if (!string.IsNullOrEmpty(control.Name))
+        {
+            text += $" '{control.Name}'";
+        }
+
+        var automationName = AutomationProperties.GetName(control);
+        if (!string.IsNullOrEmpty(automationName) && automationName != control.Name)
+        {
+            text += $" ({Shorten(automationName)})";
+        }
+
+        if (control is TextBlock { Text: { Length: > 0 } content })
+        {
+            text += $" \"{Shorten(content)}\"";
+        }
+
+        text += DescribeContext(control.DataContext);
+        return text;
+    }
+
+    private static string DescribeContext(object? context) => context switch
+    {
+        null => string.Empty,
+        HistoryRow row => $" [{row.ShortSha} {Shorten(row.Subject)}]",
+        _ => context.ToString() is { Length: > 0 } text && text != context.GetType().FullName
+            ? $" [{Shorten(text)}]"
+            : string.Empty,
+    };
+
+    private static string Shorten(string text) => text.Length <= 80 ? text : text[..80] + "...";
 
     /// <summary>
     /// Clicks with no run of the UI queue, so no read can end and no dialog can open before the next line of the test.
