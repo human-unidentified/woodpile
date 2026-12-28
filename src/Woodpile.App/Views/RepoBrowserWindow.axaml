@@ -97,64 +97,148 @@
         </Border>
 
         <Grid Grid.Row="2" x:Name="BodyGrid" ColumnDefinitions="280,6,*">
-            <ListBox x:Name="TreeList"
-                     Grid.Column="0"
-                     Classes="flat"
-                     Padding="{DynamicResource WpScrollBarGutter}"
-                     ItemsSource="{Binding Rows}"
-                     SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
-                     SelectionMode="Single"
-                     IsEnabled="{Binding IsAvailable}"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     ContextRequested="OnTreeContextRequested"
-                     DoubleTapped="OnTreeDoubleTapped">
-                <ListBox.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <VirtualizingStackPanel />
-                    </ItemsPanelTemplate>
-                </ListBox.ItemsPanel>
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:RepoTreeRow">
-                        <Grid ColumnDefinitions="16,16,*,Auto"
-                              ColumnSpacing="{StaticResource Space4}"
-                              MinHeight="28"
-                              Background="Transparent"
-                              Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}"
-                              ToolTip.Tip="{Binding ToolTipText}">
-                            <views:TreeChevron IconSize="12"
-                                               Click="OnChevronClick"
-                                               IsVisible="{Binding IsFolder}" />
-                            <controls:StrokeIcon Grid.Column="1"
-                                                 Data="{StaticResource IconFolder}"
-                                                 Size="14"
-                                                 IsVisible="{Binding ShowFolderIcon}"
-                                                 VerticalAlignment="Center" />
-                            <controls:StrokeIcon Grid.Column="1"
-                                                 Data="{StaticResource IconFile}"
-                                                 Size="14"
-                                                 Foreground="{DynamicResource WpMutedBrush}"
-                                                 IsVisible="{Binding ShowFileIcon}"
-                                                 VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="2"
-                                       Text="{Binding Name}"
-                                       Classes="item"
+            <Grid Grid.Column="0" RowDefinitions="Auto,*">
+                <Border Grid.Row="0" Padding="{StaticResource WpPanePadding}">
+                    <TextBox x:Name="FilterBox"
+                             Classes="compact"
+                             PlaceholderText="Filter files…"
+                             Text="{Binding FilterText, Mode=TwoWay}"
+                             IsEnabled="{Binding CanFilterFiles}"
+                             AutomationProperties.Name="Filter files"
+                             ToolTip.Tip="Filter files by part of the path. Press Enter to open the first match and Esc to clear the filter." />
+                </Border>
+                <Grid Grid.Row="1">
+                    <Grid IsVisible="{Binding !IsFilterActive}">
+                        <ListBox x:Name="TreeList"
+                                 Classes="flat"
+                                 Padding="{DynamicResource WpScrollBarGutter}"
+                                 ItemsSource="{Binding Rows}"
+                                 SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                                 SelectionMode="Single"
+                                 IsEnabled="{Binding IsAvailable}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ContextRequested="OnTreeContextRequested"
+                                 DoubleTapped="OnTreeDoubleTapped">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RepoTreeRow">
+                                    <Grid ColumnDefinitions="16,16,*,Auto"
+                                          ColumnSpacing="{StaticResource Space4}"
+                                          MinHeight="28"
+                                          Background="Transparent"
+                                          Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}"
+                                          ToolTip.Tip="{Binding ToolTipText}">
+                                        <views:TreeChevron IconSize="12"
+                                                           Click="OnChevronClick"
+                                                           IsVisible="{Binding IsFolder}" />
+                                        <controls:StrokeIcon Grid.Column="1"
+                                                             Data="{StaticResource IconFolder}"
+                                                             Size="14"
+                                                             IsVisible="{Binding ShowFolderIcon}"
+                                                             VerticalAlignment="Center" />
+                                        <controls:StrokeIcon Grid.Column="1"
+                                                             Data="{StaticResource IconFile}"
+                                                             Size="14"
+                                                             Foreground="{DynamicResource WpMutedBrush}"
+                                                             IsVisible="{Binding ShowFileIcon}"
+                                                             VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding Name}"
+                                                   Classes="item"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="3"
+                                                   Text="{Binding ShortOid}"
+                                                   Classes="mono meta muted"
+                                                   IsVisible="{Binding IsSubmodule}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="{Binding TreeHint}"
+                                   Classes="emptyHint"
+                                   IsVisible="{Binding HasTreeHint}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                    <Grid IsVisible="{Binding IsFilterActive}" RowDefinitions="Auto,*">
+                        <TextBlock Grid.Row="0"
+                                   Text="{Binding FilterMoreText}"
+                                   Classes="caption muted"
+                                   Margin="{StaticResource WpPanePadding}"
+                                   TextWrapping="Wrap"
+                                   IsVisible="{Binding HasFilterMoreMatches}" />
+                        <Grid Grid.Row="1">
+                            <ListBox x:Name="FilterList"
+                                     Classes="flat"
+                                     Padding="{DynamicResource WpScrollBarGutter}"
+                                     ItemsSource="{Binding FilterResults}"
+                                     SelectedItem="{Binding FilterSelectedMatch, Mode=TwoWay}"
+                                     SelectionMode="Single"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     AutomationProperties.Name="Filtered files"
+                                     Tapped="OnFilterResultTapped"
+                                     DoubleTapped="OnFilterResultTapped">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <VirtualizingStackPanel />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:RepoFileMatch">
+                                        <Grid ColumnDefinitions="16,*"
+                                              ColumnSpacing="{StaticResource Space4}"
+                                              MinHeight="28"
+                                              Background="Transparent"
+                                              ToolTip.Tip="{Binding PathToolTip}"
+                                              AutomationProperties.Name="{Binding DisplayPath}">
+                                            <controls:StrokeIcon Data="{StaticResource IconFile}"
+                                                                 Size="14"
+                                                                 Foreground="{DynamicResource WpMutedBrush}"
+                                                                 VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding DisplayPath}"
+                                                       Classes="item"
+                                                       VerticalAlignment="Center"
+                                                       TextTrimming="PrefixCharacterEllipsis"
+                                                       ToolTip.Tip="{Binding PathToolTip}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="{Binding FilterLoadingText}"
+                                       Classes="emptyHint"
+                                       IsVisible="{Binding IsFilterLoading}"
+                                       HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="3"
-                                       Text="{Binding ShortOid}"
-                                       Classes="mono meta muted"
-                                       IsVisible="{Binding IsSubmodule}"
-                                       VerticalAlignment="Center" />
+                                       Margin="{StaticResource WpPanePadding}" />
+                            <TextBlock Text="{Binding FilterNoMatchText}"
+                                       Classes="emptyHint"
+                                       IsVisible="{Binding HasNoFilterMatches}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Margin="{StaticResource WpPanePadding}" />
+                            <StackPanel IsVisible="{Binding HasFilterError}"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Spacing="{StaticResource Space8}"
+                                        Margin="{StaticResource WpPanePadding}">
+                                <TextBlock Text="{Binding FilterErrorText}" Classes="emptyHint" />
+                                <Button Classes="mini"
+                                        Content="Retry"
+                                        IsEnabled="{Binding CanRetryFilter}"
+                                        Click="OnFilterRetryClick"
+                                        ToolTip.Tip="Read the file list again" />
+                            </StackPanel>
                         </Grid>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-            <TextBlock Grid.Column="0"
-                       Text="{Binding TreeHint}"
-                       Classes="emptyHint"
-                       IsVisible="{Binding HasTreeHint}"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center" />
+                    </Grid>
+                </Grid>
+            </Grid>
             <Border Grid.Column="1"
                     Width="1"
                     HorizontalAlignment="Center"

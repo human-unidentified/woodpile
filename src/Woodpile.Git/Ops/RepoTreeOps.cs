@@ -47,6 +47,22 @@ public sealed class RepoTreeOps
         return result.StandardOutput.Trim();
     }
 
+    /// <summary>Returns the root tree oid of a commit. The commit must resolve to a commit object.</summary>
+    public async Task<string> ResolveTreeAsync(
+        string repoPath,
+        string commitSha,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _runner
+            .RunAsync(
+                repoPath,
+                ["rev-parse", "--verify", "--end-of-options", $"{commitSha}^{{tree}}"],
+                ReadOptions,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        return result.StandardOutput.Trim();
+    }
+
     public async Task<int> ReadObjectIdLengthAsync(string repoPath, CancellationToken cancellationToken = default)
     {
         var result = await _runner.RunAsync(
@@ -263,14 +279,14 @@ public sealed class RepoTreeOps
         }
     }
 
-    /// <summary>Streams the paths of all files and submodules in a commit.</summary>
+    /// <summary>Streams the paths of all files and submodules in a tree or other tree-ish.</summary>
     public async IAsyncEnumerable<string> ListAllPathsAsync(
         string repoPath,
-        string commitSha,
+        string treeish,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         await foreach (var path in _runner
-            .StreamAsync(repoPath, ["ls-tree", "-r", "-z", "--name-only", commitSha], '\0', ReadOptions, cancellationToken)
+            .StreamAsync(repoPath, ["ls-tree", "-r", "-z", "--name-only", "--end-of-options", treeish], '\0', ReadOptions, cancellationToken)
             .ConfigureAwait(false))
         {
             yield return path;

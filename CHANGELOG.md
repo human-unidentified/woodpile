@@ -12,8 +12,10 @@
 - Drag the border above **Files** in the commit details to resize the commit header. Double-click it to go back to the automatic height.
 - The diff options menu has **Compact line height**, which fits more lines on screen in every diff, including Changes. Hunk headers keep their height for the Stage and Discard buttons.
 - History has a filter for authors and author-date ranges. It combines with text search, keeps the graph off for filtered rows, stays in the tab across refreshes and scope switches, and clears on request.
+- `Browse files` has a file filter: `Ctrl+P` focuses it, typing lists matching file paths of the selected commit, and Enter or a click reveals the file in the tree and opens its Contents. Esc clears the filter and returns to the tree.
 
 ### Fixed
+- Browse files no longer opens stale filter results or changes selection after a new search or ref refresh.
 - `Prune missing` and `Prune missing worktrees` no longer lose the commits of a missing worktree on a detached HEAD. Woodpile asks first and keeps commits that no branch or tag has in `Actions > Backups`. The question also lists the submodules of missing worktrees that have commits on no remote branch or stashes, because a prune deletes their git folders.
 - `Update submodules` now asks first when it would leave a commit that no branch or tag has. The question lists the submodules, also nested ones, with these commits. Before, such a commit was left with no word.
 - The reason shown in commit details for a published commit now says that the commit is already pushed to a remote and that Reword, Fixup and Drop are unavailable. Before, it said only that the commit was already published to a remote.

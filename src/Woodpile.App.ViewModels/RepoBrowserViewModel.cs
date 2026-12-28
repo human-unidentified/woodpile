@@ -41,6 +41,8 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     private readonly Func<long>? _reserveRequestVersion;
     private readonly Func<string, CancellationToken, Task<string>> _resolve;
     private readonly Func<string, CancellationToken, Task<IReadOnlyList<TreeEntry>>> _list;
+    private readonly Func<string, CancellationToken, Task<string>> _resolveTree;
+    private readonly Func<string, CancellationToken, IAsyncEnumerable<string>> _listAllPaths;
     private int _generation;
     private long _intentVersion;
     private long _publicationVersion;
@@ -94,6 +96,9 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         _reserveRequestVersion = reserveRequestVersion;
         _resolve = (value, token) => _ops.ResolveCommitAsync(_session.RepoPath, value, token);
         _list = (value, token) => _ops.ListAsync(_session.RepoPath, value, token);
+        _resolveTree = (value, token) => _ops.ResolveTreeAsync(_session.RepoPath, value, token);
+        _listAllPaths = (tree, token) => _ops.ListAllPathsAsync(_session.RepoPath, tree, token);
+        _filterUi = dependencies?.Ui;
         _readBlob = (oid, size, maxBytes, token) => _ops.ReadBlobAsync(_session.RepoPath, oid, size, maxBytes, token);
         _describeError = describeError ?? ((summary, _) => summary);
         _observeBackground = observeBackground ?? (_ => { });
@@ -125,7 +130,10 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         Func<string, string, string?, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? comparisonDiff = null,
         Action<BrowserOpenRequest>? openRequest = null,
         Action<BrowserReference, long>? activateExistingVersioned = null,
-        Func<long>? reserveRequestVersion = null)
+        Func<long>? reserveRequestVersion = null,
+        Func<string, CancellationToken, Task<string>>? resolveTree = null,
+        Func<string, CancellationToken, IAsyncEnumerable<string>>? listAllPaths = null,
+        IUiDispatcher? ui = null)
         : this(
             session, cache, host, repoName, reference, describeError, observeBackground,
             tryRekey: tryRekey, activateExisting: activateExisting, dependencies: dependencies, openRequest: openRequest,
@@ -133,6 +141,21 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     {
         _resolve = resolve;
         _list = list;
+        if (resolveTree is not null)
+        {
+            _resolveTree = resolveTree;
+        }
+
+        if (listAllPaths is not null)
+        {
+            _listAllPaths = listAllPaths;
+        }
+
+        if (ui is not null)
+        {
+            _filterUi = ui;
+        }
+
         _historySource = historySource;
         _commitDiff = commitDiff;
         _comparisonDiff = comparisonDiff;
@@ -354,6 +377,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         RepoBrowserHistoryChange reason,
         HistoryRestoreRequest? restore)
     {
+        CancelFilterReveal();
         var requestVersion = _reserveRequestVersion?.Invoke() ?? 0;
         var generation = ++_generation;
         var previous = _reload;
@@ -565,6 +589,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         ReleaseContents();
         ReleaseTree();
         ReleaseHistory();
+        ReleaseFilter();
         PropertyChanged = null;
     }
 
@@ -620,6 +645,11 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
             _banner = string.Empty;
             _bannerFromSelection = false;
             PrepareRows(rows);
+            ResetFilterForCommitChange();
+            if (commit.Length == 0)
+            {
+                ClearFilterTextOnUnavailable();
+            }
             published = true;
             NotifyPublication();
         }
@@ -631,6 +661,11 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
             }
 
             _publishing = false;
+            if (published)
+            {
+                ResumeFilterAfterPublication();
+            }
+
             DrainDeferred();
         }
     }
@@ -654,6 +689,8 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
                     : "Could not read the files of this ref.";
             _bannerFromSelection = false;
             PrepareRows([]);
+            ResetFilterForCommitChange();
+            ClearFilterTextOnUnavailable();
             NotifyPublication();
         }
         finally
@@ -668,12 +705,18 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
     {
         Rows.NotifyReset();
         foreach (var name in new[] { nameof(Reference), nameof(RefText), nameof(RefTooltip), nameof(Title),
-                     nameof(CommitSha), nameof(ShortSha), nameof(IsAvailable), nameof(Banner), nameof(HasBanner),
+                     nameof(CommitSha), nameof(ShortSha), nameof(IsAvailable), nameof(CanFilterFiles), nameof(Banner), nameof(HasBanner),
                      nameof(SelectedRow), nameof(HasSelection), nameof(IsRootSelected), nameof(SelectedTitle),
                      nameof(SelectedDetails), nameof(Breadcrumbs), nameof(CurrentSelection), nameof(CanBlame),
                      nameof(CanShowFileActions), nameof(FileActionsToolTip),
                      nameof(DetailMode), nameof(IsContentsMode), nameof(IsHistoryMode), nameof(IsBlameMode),
-                     nameof(TreeHint), nameof(HasTreeHint) })
+                     nameof(TreeHint), nameof(HasTreeHint),
+                     nameof(IsFilterActive), nameof(IsFilterLoading), nameof(FilterLoadingText),
+                     nameof(HasFilterError), nameof(FilterErrorText), nameof(CanRetryFilter),
+                     nameof(HasNoFilterMatches), nameof(FilterNoMatchText),
+                     nameof(HasFilterMoreMatches), nameof(FilterMoreText),
+                     nameof(FilterResults), nameof(HasFilterResults), nameof(FilterSelectedMatch),
+                     nameof(FilterText) })
         {
             if (_disposed)
             {
