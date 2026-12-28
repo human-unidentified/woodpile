@@ -437,6 +437,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Branches = new BranchFlow(this, Operations, dialogs);
         Tags = new TagFlow(this, Operations, dialogs);
         Stashes = new StashFlow(this, Operations, dialogs);
+        Rewrite = new RewriteFlow(this, Operations, dialogs, LogCritical);
         Worktree = new WorktreeFlow(this, Operations, dialogs, platformShell, LogCritical);
         Submodule = new SubmoduleFlow(Operations);
     }
@@ -458,6 +459,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public TagFlow Tags { get; }
 
     public StashFlow Stashes { get; }
+
+    public RewriteFlow Rewrite { get; }
 
     public WorktreeFlow Worktree { get; }
 

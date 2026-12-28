@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.App.Views;
 using Woodpile.WindowTests.Fixtures;
 

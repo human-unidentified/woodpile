@@ -1,0 +1,401 @@
+using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
+
+namespace Woodpile.App.ViewModels.Flows;
+
+/// <summary>History edits of one commit and the backup restore actions.</summary>
+// No ConfigureAwait(false) here: the dialogs and the bound properties need the UI thread.
+public sealed class RewriteFlow(
+    MainWindowViewModel main,
+    OperationRunner operations,
+    IDialogs dialogs,
+    Action<string, Exception> logCritical,
+    Func<string>? executablePath = null)
+{
+    private const string CollisionsText =
+        "The reset replaces these files that are not in git. Woodpile always puts them into a stash first.";
+
+    private static ConfirmOption StashBeforeResetOption { get; } = new(
+        "Stash local changes first",
+        "Puts your uncommitted changes and untracked files into a stash before the reset (git stash push --include-untracked).",
+        "Uncommitted changes will be lost.");
+
+    private readonly Func<string> _executablePath = executablePath ?? GetWoodpileExecutablePath;
+
+    public async Task OpenBackupsAsync(RepoTabViewModel tab)
+    {
+        var backups = await tab.GetRewriteBackupsAsync();
+        var localBranches = tab.LocalBranchNames.ToList();
+        var request = new RewriteBackupsDialogRequest(
+            backups,
+            localBranches,
+            await tab.ReadRestoreBlockedReasonAsync(),
+            tab.ReadRestoreBlockedReasonAsync);
+        main.BeginDialog(tab);
+        var action = await dialogs.ShowRewriteBackupsAsync(request);
+        if (action is null)
+        {
+            return;
+        }
+
+        if (action.Kind == RewriteBackupActionKind.DeleteOld)
+        {
+            var items = action.Backups
+                .Select(backup => $"{(backup.Kind == BackupKind.Head ? backup.Branch : $"{RewriteBackupText.KindText(backup)}: {backup.Branch}")}  {backup.ShortSha}  {backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm}")
+                .ToList();
+            main.BeginDialog(tab);
+            var confirmDeleteOld = await dialogs.ConfirmAsync(new ConfirmRequest(
+                "Delete old backups",
+                action.Backups.Count == 1
+                    ? "Delete 1 backup older than 30 days?"
+                    : $"Delete {action.Backups.Count} backups older than 30 days?",
+                "Commits that only these backups keep can be lost when git cleans up the repository.",
+                "Delete",
+                Dangerous: true,
+                items));
+            if (confirmDeleteOld)
+            {
+                var refNames = action.Backups.Select(backup => backup.RefName).ToList();
+                await operations.RunAsync(tab, "Delete old backups", (output, token) =>
+                    tab.DeleteRewriteBackupsAsync(refNames, output, token));
+            }
+
+            return;
+        }
+
+        var selected = action.Backups[0];
+        if (action.Kind == RewriteBackupActionKind.Restore && selected.Kind != BackupKind.Head)
+        {
+            // Creating a branch or a stash entry loses nothing, so no dialog asks first.
+            var isBranch = selected.Kind == BackupKind.Branch;
+            var error = await operations.RunAsync(tab, isBranch ? "Restore branch" : "Restore stash", (output, token) =>
+                tab.RestoreRefBackupAsync(selected.RefName, output, token));
+            if (error is null)
+            {
+                main.StatusMessage = isBranch
+                    ? $"Restored branch {selected.Branch}."
+                    : $"Restored the stash \"{selected.Branch}\".";
+            }
+        }
+        else if (action.Kind == RewriteBackupActionKind.Restore)
+        {
+            var scan = await tab.ScanRestoreAsync(selected.RefName, stashLocalChanges: true);
+            var hasLocalChanges = await tab.HasLocalChangesAsync();
+            main.BeginDialog(tab);
+            var dialog = await dialogs.ConfirmOptionAsync(new ConfirmOptionRequest(
+                "Restore backup",
+                $"Reset the current branch and working tree to backup {selected.ShortSha} ({selected.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
+                scan.Files.Count > 0 ? CollisionsText : null,
+                "Restore",
+                Dangerous: true,
+                scan.Files,
+                Option: hasLocalChanges ? StashBeforeResetOption : null,
+                BlockedReason: scan.Refusal,
+                ReadBlockedReason: stash => tab.ReadRestoreRefusalAsync(selected.RefName, stash)));
+            if (!dialog.Confirmed)
+            {
+                return;
+            }
+
+            // A clean tree has no check box. Changes that appear after the dialog are stashed.
+            await ResetToBackupAsync(tab, "Restore backup", selected.RefName, dialog.OptionChecked);
+        }
+        else
+        {
+            main.BeginDialog(tab);
+            var confirm = await dialogs.ConfirmAsync(new ConfirmRequest(
+                "Delete backup",
+                $"Delete backup {selected.ShortSha} ({selected.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
+                null,
+                "Delete",
+                Dangerous: true));
+            if (confirm)
+            {
+                await operations.RunAsync(tab, "Delete backup", (output, token) =>
+                    tab.DeleteRewriteBackupAsync(selected.RefName, output, token));
+            }
+        }
+    }
+
+    public async Task RewordAsync(RepoTabViewModel tab, HistoryRow commit)
+    {
+        if (await EnsureRewriteReadyAsync(tab, commit) is null)
+        {
+            return;
+        }
+
+        RewordCheck check;
+        try
+        {
+            check = await tab.ReadRewordCheckAsync(commit.Sha);
+        }
+        catch (GitException exception)
+        {
+            main.BeginDialog(tab);
+            await dialogs.ShowErrorAsync("Reword commit", UiErrors.Format(exception));
+            return;
+        }
+
+        main.BeginDialog(tab);
+        var result = await dialogs.ShowCommitMessageAsync(new CommitMessageDialogRequest(
+            "Reword commit",
+            check.Message.Text,
+            main.CommitGuideColumn,
+            main.ShowCommitGuide,
+            main.Diff.Font,
+            check.BlockedReason));
+        if (result is null || CommitMessageRules.IsUnchanged(check.Message, result))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(result))
+        {
+            main.BeginDialog(tab);
+            await dialogs.ShowErrorAsync("Reword commit", "Commit message is required.");
+            return;
+        }
+
+        var error = await operations.RunAsync(
+            tab,
+            "Reword commit",
+            (output, token) => tab.RewordCommitAsync(commit.Sha, result.TrimEnd(), _executablePath(), output, token),
+            kind: ProgressKind.Rewrite);
+        if (string.IsNullOrEmpty(error))
+        {
+            await ShowRewriteUndoAsync(tab, "Reword commit");
+        }
+    }
+
+    public async Task FixupAsync(RepoTabViewModel tab, HistoryRow commit)
+    {
+        var eligibility = await EnsureRewriteReadyAsync(tab, commit);
+        if (eligibility is null)
+        {
+            return;
+        }
+
+        if (eligibility.IsRoot)
+        {
+            main.BeginDialog(tab);
+            await dialogs.ShowErrorAsync("Fixup with previous", DisabledActionRules.FixupRootCommitHint);
+            return;
+        }
+
+        if (await tab.ReadHistoryEditBlockAsync(commit.Sha, "fixup") is { } reason)
+        {
+            main.StatusMessage = reason;
+            return;
+        }
+
+        main.BeginDialog(tab);
+        var confirm = await dialogs.ConfirmAsync(new ConfirmRequest(
+            "Fixup with previous",
+            $"Squash commit {commit.ShortSha} '{commit.Subject}' into its previous commit?",
+            "The previous commit message is kept.",
+            "Fixup",
+            Dangerous: false));
+        if (!confirm)
+        {
+            return;
+        }
+
+        var error = await operations.RunAsync(
+            tab,
+            "Fixup commit",
+            (output, token) => tab.FixupCommitAsync(commit.Sha, _executablePath(), output, token),
+            kind: ProgressKind.Rewrite);
+        if (string.IsNullOrEmpty(error))
+        {
+            await ShowRewriteUndoAsync(tab, "Fixup commit");
+        }
+    }
+
+    public async Task DropAsync(RepoTabViewModel tab, HistoryRow commit)
+    {
+        if (await EnsureRewriteReadyAsync(tab, commit) is null)
+        {
+            return;
+        }
+
+        if (await tab.ReadHistoryEditBlockAsync(commit.Sha, "drop") is { } reason)
+        {
+            main.StatusMessage = reason;
+            return;
+        }
+
+        var files = !tab.IsCommitFilesStale
+                && tab.CommitFiles.Count > 0
+                && string.Equals(tab.SelectedCommit?.Sha, commit.Sha, StringComparison.OrdinalIgnoreCase)
+            ? tab.CommitFiles.Select(file => file.Path).ToList()
+            : (await tab.Session.ReadCommitFileChangesAsync(commit.Sha)).Select(change => change.Path).ToList();
+        main.BeginDialog(tab);
+        var confirm = await dialogs.ConfirmAsync(new ConfirmRequest(
+            "Drop commit",
+            $"Drop commit {commit.ShortSha} '{commit.Subject}'?",
+            files.Count == 0 ? "This commit has no file changes." : "Files changed by this commit:",
+            "Drop commit",
+            Dangerous: true,
+            files.Count == 0 ? null : files));
+        if (!confirm)
+        {
+            return;
+        }
+
+        var error = await operations.RunAsync(
+            tab,
+            "Drop commit",
+            (output, token) => tab.DropCommitAsync(commit.Sha, _executablePath(), output, token),
+            kind: ProgressKind.Rewrite);
+        if (string.IsNullOrEmpty(error))
+        {
+            await ShowRewriteUndoAsync(tab, "Drop commit");
+        }
+    }
+
+    private async Task ShowRewriteUndoAsync(RepoTabViewModel tab, string operation)
+    {
+        if (operations.CloseAfterOperations || tab.Progress.IsClosing || !ReferenceEquals(main.ActiveTab, tab))
+        {
+            return;
+        }
+
+        var result = tab.LastRewriteResult;
+        if (result is null)
+        {
+            return;
+        }
+
+        if (result.HasConflicts)
+        {
+            if (!tab.HasOperationBanner)
+            {
+                return;
+            }
+
+            main.BeginDialog(tab);
+            await dialogs.ShowErrorAsync(
+                "History rewrite conflict",
+                "The rebase stopped with conflicts. Resolve them and press Continue or Abort in the banner.");
+            return;
+        }
+
+        var blockedReason = await tab.ReadRestoreBlockedReasonAsync();
+        main.BeginDialog(tab);
+        var undo = await dialogs.ConfirmOptionAsync(new ConfirmOptionRequest(
+            operation,
+            $"{operation} completed. Undo the rewrite and return to {result.Backup.ShortSha}?",
+            null,
+            "Undo",
+            Dangerous: false,
+            BlockedReason: blockedReason,
+            ReadBlockedReason: _ => tab.ReadRestoreBlockedReasonAsync()));
+        if (!undo.Confirmed)
+        {
+            main.StatusMessage = $"{operation} completed. Backup: {result.Backup.RefName}";
+            return;
+        }
+
+        var stashLocalChanges = true;
+        try
+        {
+            var head = await tab.Session.ReadHeadAsync();
+            var dirty = await tab.HasLocalChangesAsync();
+            var changed = dirty || !string.Equals(head.Sha, result.HeadSha, StringComparison.OrdinalIgnoreCase);
+            var scan = await tab.ScanRestoreAsync(result.Backup.RefName, stashLocalChanges: true);
+            if (changed || scan.Files.Count > 0 || scan.Refusal is not null)
+            {
+                var resetText = changed ? "Reset hard to the backup? New commits stay in a new backup." : null;
+                var collisionsText = scan.Files.Count > 0 ? CollisionsText : null;
+                main.BeginDialog(tab);
+                var dialog = await dialogs.ConfirmOptionAsync(new ConfirmOptionRequest(
+                    "Undo history edit",
+                    changed ? "There are new commits or changes since the rewrite." : $"Reset hard to {result.Backup.ShortSha}?",
+                    string.Join(" ", new[] { resetText, collisionsText }.OfType<string>()),
+                    "Undo",
+                    Dangerous: true,
+                    scan.Files,
+                    Option: dirty ? StashBeforeResetOption : null,
+                    BlockedReason: scan.Refusal,
+                    ReadBlockedReason: stash => tab.ReadRestoreRefusalAsync(result.Backup.RefName, stash)));
+                if (!dialog.Confirmed)
+                {
+                    return;
+                }
+
+                stashLocalChanges = dialog.OptionChecked;
+            }
+        }
+        catch (GitException exception)
+        {
+            main.BeginDialog(tab);
+            await dialogs.ShowErrorAsync("Undo history edit", UiErrors.Format(exception));
+            return;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logCritical("Undo history edit", exception);
+            main.BeginDialog(tab);
+            await dialogs.ShowErrorAsync("Undo history edit", UiErrors.Format(exception));
+            return;
+        }
+
+        await ResetToBackupAsync(tab, "Undo history edit", result.Backup.RefName, stashLocalChanges);
+    }
+
+    private async Task ResetToBackupAsync(
+        RepoTabViewModel tab,
+        string title,
+        string backupRef,
+        bool stashLocalChanges)
+    {
+        string? stash = null;
+        var error = await operations.RunAsync(tab, title, (output, token) =>
+            tab.UndoRewriteAsync(backupRef, stashLocalChanges, name => stash = name, output, token));
+        if (stash is not null)
+        {
+            var content = stashLocalChanges ? "Your local changes are" : "The replaced files are";
+            main.StatusMessage = error is null
+                ? $"{content} in the stash \"{stash}\"."
+                : $"{title} failed. Your changes are in the stash \"{stash}\".";
+        }
+    }
+
+    private async Task<RewriteEligibility?> EnsureRewriteReadyAsync(RepoTabViewModel tab, HistoryRow commit)
+    {
+        await tab.RefreshStatusAsync();
+        if (tab.HasOperationBanner)
+        {
+            main.BeginDialog(tab);
+            await dialogs.ShowErrorAsync("Rewrite history", DisabledActionRules.RewriteBlockedReason(true)!);
+            return null;
+        }
+
+        var eligibility = await tab.CheckRewriteEligibilityAsync(commit);
+        if (!eligibility.CanRewrite)
+        {
+            main.BeginDialog(tab);
+            await dialogs.ShowErrorAsync(
+                "Rewrite history",
+                eligibility.Reason ?? "This commit cannot be rewritten.");
+            return null;
+        }
+
+        return eligibility;
+    }
+
+    private static string GetWoodpileExecutablePath()
+    {
+        var processPath = Environment.ProcessPath;
+        if (!string.IsNullOrEmpty(processPath)
+            && !string.Equals(Path.GetFileNameWithoutExtension(processPath), "dotnet", StringComparison.OrdinalIgnoreCase))
+        {
+            return processPath;
+        }
+
+        var fileName = OperatingSystem.IsWindows() ? "Woodpile.exe" : "Woodpile";
+        return Path.Combine(AppContext.BaseDirectory, fileName);
+    }
+}

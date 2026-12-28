@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 
@@ -13,13 +14,13 @@ namespace Woodpile.App.Views;
 
 public sealed class RewriteBackupsDialog : DialogBase
 {
-    public RewriteBackupsDialog(
-        IReadOnlyList<RewriteBackup> backups,
-        IReadOnlyList<string> localBranches,
-        string? operationReason,
-        Func<Task<string?>> readOperationReason)
+    public RewriteBackupsDialog(RewriteBackupsDialogRequest request)
         : base("Backups", new DialogSizing(880, 480, 640, 360, DialogResize.Both))
     {
+        var backups = request.Backups;
+        var localBranches = request.LocalBranches;
+        var operationReason = request.OperationReason;
+        var readOperationReason = request.ReadOperationReason;
         var list = new ListBox
         {
             ItemsSource = backups.Select(CreateRow).ToList(),
@@ -79,7 +80,7 @@ public sealed class RewriteBackupsDialog : DialogBase
                 return;
             }
 
-            Close(new RewriteBackupAction(RewriteBackupActionKind.Restore, [selected]));
+            Close(new RewriteBackupsDialogResult(RewriteBackupActionKind.Restore, [selected]));
         }, DialogButtonKind.Outline);
         restoreButton.IsEnabled = false;
         ToolTip.SetShowOnDisabled(restoreButton, true);
@@ -87,14 +88,14 @@ public sealed class RewriteBackupsDialog : DialogBase
         {
             if (list.SelectedIndex >= 0 && list.SelectedIndex < backups.Count)
             {
-                Close(new RewriteBackupAction(RewriteBackupActionKind.Delete, [backups[list.SelectedIndex]]));
+                Close(new RewriteBackupsDialogResult(RewriteBackupActionKind.Delete, [backups[list.SelectedIndex]]));
             }
         });
         deleteButton.IsEnabled = false;
         var old = RewriteOps.SelectOldBackups(backups, DateTimeOffset.Now - RewriteOps.OldBackupAge);
         var deleteOldButton = AddFooterLeftButton(
             "Delete old backups…",
-            () => Close(new RewriteBackupAction(RewriteBackupActionKind.DeleteOld, old)));
+            () => Close(new RewriteBackupsDialogResult(RewriteBackupActionKind.DeleteOld, old)));
         deleteOldButton.IsEnabled = old.Count > 0;
         ToolTip.SetShowOnDisabled(deleteOldButton, true);
         ToolTip.SetTip(
@@ -121,13 +122,6 @@ public sealed class RewriteBackupsDialog : DialogBase
         };
     }
 
-    public static string KindText(RewriteBackup backup) => backup.Kind switch
-    {
-        BackupKind.Branch => "Branch deleted",
-        BackupKind.Stash => "Stash dropped",
-        _ => backup.Branch,
-    };
-
     private static Control CreateRow(RewriteBackup backup)
     {
         var grid = new Grid
@@ -136,7 +130,7 @@ public sealed class RewriteBackupsDialog : DialogBase
             ColumnSpacing = UiTokens.Space(12),
         };
         var date = new TextBlock { Text = backup.CreatedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) };
-        var kind = new TextBlock { Text = KindText(backup), TextTrimming = TextTrimming.CharacterEllipsis };
+        var kind = new TextBlock { Text = RewriteBackupText.KindText(backup), TextTrimming = TextTrimming.CharacterEllipsis };
         var sha = new TextBlock { Text = backup.ShortSha, Classes = { "mono" } };
         // The deleted branch is named here, because the second column says what happened to it.
         var description = backup.Kind == BackupKind.Branch ? $"{backup.Branch}: {backup.Subject}" : backup.Subject;
@@ -148,7 +142,7 @@ public sealed class RewriteBackupsDialog : DialogBase
         grid.Children.Add(kind);
         grid.Children.Add(sha);
         grid.Children.Add(subject);
-        ToolTip.SetTip(grid, $"{date.Text}  {KindText(backup)}  {backup.ShortSha}\n{description}");
+        ToolTip.SetTip(grid, $"{date.Text}  {RewriteBackupText.KindText(backup)}  {backup.ShortSha}\n{description}");
         return grid;
     }
 }

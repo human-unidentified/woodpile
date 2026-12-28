@@ -745,13 +745,13 @@ public sealed partial class MainWindow
             var rewriteBlocked = DisabledActionRules.RewriteBlockedReason(tab.HasOperationBanner);
             var rewriteAllowed = rewriteBlocked is null;
             var editHistory = AddSubmenu("Edit history");
-            AddChildAction(editHistory, "Reword...", () => RewordCommitAsync(viewModel, tab, commit), rewriteAllowed);
+            AddChildAction(editHistory, "Reword...", () => viewModel.Rewrite.RewordAsync(tab, commit), rewriteAllowed);
             AddChildAction(
                 editHistory,
                 "Fixup into previous",
-                () => FixupCommitAsync(viewModel, tab, commit),
+                () => viewModel.Rewrite.FixupAsync(tab, commit),
                 isEnabled: rewriteAllowed && eligibility is not { IsRoot: true });
-            AddChildAction(editHistory, "Drop...", () => DropCommitAsync(viewModel, tab, commit), rewriteAllowed);
+            AddChildAction(editHistory, "Drop...", () => viewModel.Rewrite.DropAsync(tab, commit), rewriteAllowed);
             foreach (var editItem in editHistory.Items.OfType<MenuItem>())
             {
                 SetDisabledHint(editItem, rewriteBlocked);
@@ -763,7 +763,7 @@ public sealed partial class MainWindow
             }
         }
 
-        AddAction("Backups...", () => OpenHistoryEditsAsync(viewModel, tab));
+        AddAction("Backups...", () => viewModel.Rewrite.OpenBackupsAsync(tab));
         flyout.ShowAt(control, showAtPointer: showAtPointer);
     }
 

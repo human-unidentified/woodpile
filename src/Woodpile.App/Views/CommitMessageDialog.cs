@@ -3,37 +3,32 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Woodpile.App.Controls;
+using Woodpile.App.ViewModels.Dialogs;
 
 namespace Woodpile.App.Views;
 
 public sealed class CommitMessageDialog : DialogBase
 {
-    public CommitMessageDialog(
-        string title,
-        string initialMessage,
-        int guideColumn,
-        bool showGuide,
-        FontFamily messageFontFamily,
-        double messageFontSize,
-        Func<string, string?> blockedReason)
-        : base(title, new DialogSizing(640, 420, 560, 320, DialogResize.Both))
+    public CommitMessageDialog(CommitMessageDialogRequest request)
+        : base(request.Title, new DialogSizing(640, 420, 560, 320, DialogResize.Both))
     {
         var messageBox = new TextBox
         {
-            Text = initialMessage,
+            Text = request.InitialMessage,
             AcceptsReturn = true,
             MinHeight = 120,
             TextWrapping = TextWrapping.Wrap,
             Classes = { "mono" },
         };
-        messageBox.FontFamily = messageFontFamily;
-        messageBox.FontSize = messageFontSize;
+        var typeface = request.Font.ToTypeface();
+        messageBox.FontFamily = typeface.FontFamily;
+        messageBox.FontSize = request.Font.Size;
         var guide = new ColumnGuideLine
         {
             Target = messageBox,
-            Column = guideColumn,
+            Column = request.GuideColumn,
             [!ColumnGuideLine.BrushProperty] = new DynamicResourceExtension("WpGuideBrush"),
-            IsVisible = showGuide,
+            IsVisible = request.ShowGuide,
         };
         var reasonText = new TextBlock { Classes = { "caption", "warn" }, TextWrapping = TextWrapping.Wrap };
         SetBody(FormRows(0, LabeledFill("Commit message", new Grid { Children = { messageBox, guide } }), reasonText));
@@ -42,8 +37,8 @@ public sealed class CommitMessageDialog : DialogBase
         void UpdateCounter()
         {
             var subject = (messageBox.Text ?? string.Empty).Split('\n')[0].TrimEnd('\r');
-            SetFooterText($"{subject.Length}/{guideColumn}", isError: subject.Length > guideColumn);
-            var reason = blockedReason(messageBox.Text ?? string.Empty);
+            SetFooterText($"{subject.Length}/{request.GuideColumn}", isError: subject.Length > request.GuideColumn);
+            var reason = request.BlockedReason(messageBox.Text ?? string.Empty);
             reasonText.Text = reason;
             reasonText.IsVisible = reason is not null;
             if (save is not null)

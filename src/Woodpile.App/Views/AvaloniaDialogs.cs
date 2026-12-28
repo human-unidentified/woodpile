@@ -84,12 +84,34 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
     public Task<WorktreeMetadata?> ShowWorktreeLabelsAsync(WorktreeLabelsDialogRequest request) =>
         new WorktreeMetadataDialog(request.Current).ShowDialog<WorktreeMetadata?>(Owner);
 
+    public Task<RewriteBackupsDialogResult?> ShowRewriteBackupsAsync(RewriteBackupsDialogRequest request) =>
+        new RewriteBackupsDialog(request).ShowDialog<RewriteBackupsDialogResult?>(Owner);
+
+    public Task<string?> ShowCommitMessageAsync(CommitMessageDialogRequest request) =>
+        new CommitMessageDialog(request).ShowDialog<string?>(Owner);
+
     public Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request) =>
         new DiffPreviewDialog(request.Title, request.Header, request.Lines).ShowDialog(Owner);
 
     public Task<bool> ConfirmAsync(ConfirmRequest request) =>
         new ConfirmDialog(request.Title, request.Question, request.Detail, request.ConfirmText, request.Dangerous, request.Items)
             .ShowDialog<bool>(Owner);
+
+    public async Task<ConfirmOptionResult> ConfirmOptionAsync(ConfirmOptionRequest request)
+    {
+        var dialog = new ConfirmDialog(
+            request.Title,
+            request.Question,
+            request.Detail,
+            request.ConfirmText,
+            request.Dangerous,
+            request.Items,
+            request.Option,
+            request.BlockedReason,
+            request.ReadBlockedReason);
+        var confirmed = await dialog.ShowDialog<bool>(Owner);
+        return new ConfirmOptionResult(confirmed, !dialog.HasOption || dialog.IsOptionChecked);
+    }
 
     public async Task<string?> PickSaveFileAsync(SaveFileDialogRequest request)
     {
