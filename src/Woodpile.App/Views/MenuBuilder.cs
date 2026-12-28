@@ -25,9 +25,10 @@ internal sealed class MenuBuilder(MenuFlyout flyout, Func<Func<Task>, string, Ta
         string header,
         Func<Task> action,
         bool isEnabled = true,
-        string? title = null)
+        string? title = null,
+        string? disabledTip = null)
     {
-        var item = CreateItem(header, action, isEnabled, disabledTip: null, title, gesture: null, foreground: null);
+        var item = CreateItem(header, action, isEnabled, disabledTip, title, gesture: null, foreground: null);
         parent.Items.Add(item);
         return item;
     }
