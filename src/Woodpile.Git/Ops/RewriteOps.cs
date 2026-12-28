@@ -28,6 +28,9 @@ public sealed class RewriteOps
         _runner = runner;
     }
 
+    // Test seam (InternalsVisibleTo): another process creates the ref after its name is chosen.
+    internal Action<string>? BeforeCreateRefBackupForTests { get; set; }
+
     public static string FormatEditorCommand(string executablePath, string mode)
     {
         var normalized = executablePath.Replace('\\', '/');
@@ -435,19 +438,42 @@ public sealed class RewriteOps
             BackupKind.Stash => $"{BackupPrefix}{StashBackupFolder}{timestamp}{(number.Length > 0 ? "-" : "")}{number}",
             _ => $"{BackupPrefix}{timestamp}-{SanitizeBranch(label)}{(number.Length > 0 ? "-" : "")}{number}",
         };
+        const string noOldValue = "0000000000000000000000000000000000000000";
         var refName = RefName(string.Empty);
         var suffix = 2;
-        while (await RefExistsAsync(repoPath, refName, cancellationToken).ConfigureAwait(false))
+        while (true)
         {
-            refName = RefName(suffix.ToString(CultureInfo.InvariantCulture));
-            suffix++;
-        }
+            if (await RefExistsAsync(repoPath, refName, cancellationToken).ConfigureAwait(false))
+            {
+                refName = RefName(suffix.ToString(CultureInfo.InvariantCulture));
+                suffix++;
+                continue;
+            }
 
-        await _runner.RunAsync(
-            repoPath,
-            ["update-ref", "--create-reflog", "-m", $"{MessagePrefix(kind)}{label}", refName, sha],
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-        return new RewriteBackup(refName, sha, now, label, subject, kind);
+            if (BeforeCreateRefBackupForTests is { } beforeCreate)
+            {
+                beforeCreate(refName);
+            }
+
+            try
+            {
+                await _runner.RunAsync(
+                    repoPath,
+                    ["update-ref", "--create-reflog", "-m", $"{MessagePrefix(kind)}{label}", refName, sha, noOldValue],
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                return new RewriteBackup(refName, sha, now, label, subject, kind);
+            }
+            catch (GitException)
+            {
+                if (!await RefExistsAsync(repoPath, refName, cancellationToken).ConfigureAwait(false))
+                {
+                    throw;
+                }
+
+                refName = RefName(suffix.ToString(CultureInfo.InvariantCulture));
+                suffix++;
+            }
+        }
     }
 
     public async Task<RewriteBackup> ResetWithBackupAsync(

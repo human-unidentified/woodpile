@@ -27,6 +27,38 @@ public sealed class RefBackupTests
     }
 
     [Fact]
+    public async Task CreateRefBackup_WhenAnotherProcessTakesTheName_RetriesWithoutOverwriting()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base\n");
+        repo.Commit("Base");
+        var first = Sha(repo, "HEAD");
+        repo.WriteFile("file.txt", "next\n");
+        repo.Commit("Next");
+        var second = Sha(repo, "HEAD");
+        var operations = new RewriteOps(repo.Runner);
+        string? competingRef = null;
+        operations.BeforeCreateRefBackupForTests = refName =>
+        {
+            if (competingRef is not null)
+            {
+                return;
+            }
+
+            competingRef = refName;
+            repo.Run("update-ref", refName, second);
+        };
+
+        var backup = await operations.CreateRefBackupAsync(repo.RepoPath, BackupKind.Head, first, "main");
+
+        Assert.NotNull(competingRef);
+        Assert.NotEqual(competingRef, backup.RefName);
+        Assert.Equal(second, Sha(repo, competingRef));
+        Assert.Equal(first, backup.Sha);
+        Assert.Equal(first, Sha(repo, backup.RefName));
+    }
+
+    [Fact]
     public async Task DeleteMergedBranch_WithoutForce_KeepsNoBackup()
     {
         using var repo = new TempRepo();
@@ -72,6 +104,42 @@ public sealed class RefBackupTests
         var restored = Assert.Single(await stashes.ListAsync(repo.RepoPath));
         Assert.Equal(entry.Sha, restored.Sha);
         Assert.Equal(entry.Message, restored.Message);
+    }
+
+    [Fact]
+    public async Task DropStash_BlocksExternalPushBetweenBackupAndDrop()
+    {
+        using var repo = new TempRepo();
+        var stashes = new StashOps(repo.Runner);
+        await CreateStashAsync(repo, stashes, "work in progress");
+        var entry = Assert.Single(await stashes.ListAsync(repo.RepoPath));
+        stashes.AfterBackupBeforeDropForTests = async token =>
+        {
+            repo.WriteFile("file.txt", "newer\n");
+            await Assert.ThrowsAsync<GitException>(
+                () => stashes.CreateAsync(repo.RepoPath, "newer", cancellationToken: token));
+        };
+
+        await stashes.DropAsync(repo.RepoPath, entry.RefName, expectedSha: entry.Sha);
+
+        Assert.Empty(await stashes.ListAsync(repo.RepoPath));
+        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        Assert.Equal(entry.Sha, backup.Sha);
+    }
+
+    [Fact]
+    public async Task DropStash_WithoutEntry_FailsWithoutDeleting()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base\n");
+        repo.Commit("Base");
+        var stashes = new StashOps(repo.Runner);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => stashes.DropAsync(repo.RepoPath, "stash@{0}"));
+
+        Assert.Equal("Stash list changed. Refresh and try again.", error.Message);
+        Assert.Empty(await stashes.ListAsync(repo.RepoPath));
     }
 
     [Fact]

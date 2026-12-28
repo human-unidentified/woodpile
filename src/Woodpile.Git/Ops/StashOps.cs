@@ -13,6 +13,9 @@ public sealed class StashOps
         _runner = runner;
     }
 
+    // Test seam (InternalsVisibleTo): runs after the backup and before the drop.
+    internal Func<CancellationToken, Task>? AfterBackupBeforeDropForTests { get; set; }
+
     public async Task<IReadOnlyList<StashEntry>> ListAsync(
         string repoPath,
         CancellationToken cancellationToken = default)
@@ -100,32 +103,88 @@ public sealed class StashOps
         string? expectedSha = null,
         CancellationToken cancellationToken = default)
     {
-        await VerifyStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
-        var backup = await BackUpStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
+        var indexLockPath = await GetIndexLockPathAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        var indexLock = AcquireIndexLock(indexLockPath);
         try
         {
-            await _runner.RunAsync(
-                repoPath,
-                ["stash", "drop", stashRef],
-                cancellationToken: backup is null ? cancellationToken : CancellationToken.None,
-                onOutput: onOutput).ConfigureAwait(false);
-        }
-        catch (GitException) when (backup is not null)
-        {
-            // The backup is extra only while the entry still holds the same commit.
-            var current = await _runner.RunAsync(
-                repoPath,
-                ["rev-parse", "--verify", "--quiet", stashRef],
-                new GitOptions { BackgroundRead = true, ThrowOnError = false },
-                cancellationToken: CancellationToken.None).ConfigureAwait(false);
-            if (current.StandardOutput.Trim() == backup.Sha)
+            await VerifyStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
+            var backup = await BackUpStashAsync(repoPath, stashRef, expectedSha, cancellationToken).ConfigureAwait(false);
+            if (backup is null)
             {
-                await new RewriteOps(_runner)
-                    .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
-                    .ConfigureAwait(false);
+                throw new InvalidOperationException("Stash list changed. Refresh and try again.");
             }
 
-            throw;
+            // The index lock stops external stash pushes from shifting the selector while we verify and drop.
+            if (AfterBackupBeforeDropForTests is { } afterBackup)
+            {
+                await afterBackup(cancellationToken).ConfigureAwait(false);
+            }
+
+            await VerifyStashAsync(repoPath, stashRef, backup.Sha, CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                await _runner.RunAsync(
+                    repoPath,
+                    ["stash", "drop", stashRef],
+                    cancellationToken: CancellationToken.None,
+                    onOutput: onOutput).ConfigureAwait(false);
+            }
+            catch (GitException)
+            {
+                // The backup is extra only while the entry still holds the same commit.
+                var current = await _runner.RunAsync(
+                    repoPath,
+                    ["rev-parse", "--verify", "--quiet", stashRef],
+                    new GitOptions { BackgroundRead = true, ThrowOnError = false },
+                    cancellationToken: CancellationToken.None).ConfigureAwait(false);
+                if (current.StandardOutput.Trim() == backup.Sha)
+                {
+                    await new RewriteOps(_runner)
+                        .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+
+                throw;
+            }
+        }
+        finally
+        {
+            indexLock.Dispose();
+            TryDeleteFile(indexLockPath);
+        }
+    }
+
+    private async Task<string> GetIndexLockPathAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["rev-parse", "--git-path", "index"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var index = result.StandardOutput.Trim();
+        return (Path.IsPathRooted(index) ? index : Path.Combine(repoPath, index)) + ".lock";
+    }
+
+    private static FileStream AcquireIndexLock(string lockPath)
+    {
+        try
+        {
+            return new FileStream(lockPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException("Another Git process is using the repository. Try again.", exception);
+        }
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
         }
     }
 
