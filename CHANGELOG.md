@@ -4,6 +4,7 @@
 
 ### Added
 - Search in a focused diff with Ctrl+F, with match highlights and keyboard navigation.
+- Previous and next match buttons next to the match counter in the Contents search bar of Browse files.
 
 ### Changed
 - The main toolbar stays on one row and puts actions that do not fit in a More menu.

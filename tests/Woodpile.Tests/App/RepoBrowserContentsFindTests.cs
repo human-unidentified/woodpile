@@ -154,6 +154,128 @@ public sealed class RepoBrowserContentsFindTests
         Assert.Equal(before + 2, targets.Count);
     }
 
+    [Fact]
+    public async Task FindButtons_StateFollowsQueryContentSearchResultsAndFileSwitch()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "needle needle\nother\n");
+        repo.WriteFile("b.txt", "beta\n");
+        repo.WriteFile("empty.txt", string.Empty);
+        repo.Commit("First");
+        await using var browser = await OpenAsync(repo);
+        var model = browser.Model;
+        var changed = new List<string>();
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(model.CanFindPreviousInContents) or nameof(model.CanFindNextInContents))
+            {
+                changed.Add(e.PropertyName);
+            }
+        };
+
+        Assert.False(model.HasContentsLines);
+        model.ContentsFindText = "needle";
+        Assert.False(model.CanFindPreviousInContents);
+        Assert.False(model.CanFindNextInContents);
+
+        changed.Clear();
+        await SelectAsync(model, "a.txt");
+        Assert.Contains(nameof(model.CanFindPreviousInContents), changed);
+        Assert.Contains(nameof(model.CanFindNextInContents), changed);
+        Assert.False(model.CanFindPreviousInContents);
+        Assert.False(model.CanFindNextInContents);
+
+        changed.Clear();
+        model.ContentsFindText = "needle";
+        Assert.Contains(nameof(model.CanFindPreviousInContents), changed);
+        Assert.Contains(nameof(model.CanFindNextInContents), changed);
+        Assert.True(model.CanFindPreviousInContents);
+        Assert.True(model.CanFindNextInContents);
+        Assert.Equal(string.Empty, model.ContentsFindStatus);
+
+        changed.Clear();
+        model.FindInContents(forward: true);
+        Assert.Equal("1 of 2", model.ContentsFindStatus);
+        Assert.True(model.CanFindPreviousInContents);
+        Assert.True(model.CanFindNextInContents);
+        Assert.Contains(nameof(model.CanFindPreviousInContents), changed);
+        Assert.Contains(nameof(model.CanFindNextInContents), changed);
+
+        model.FindInContents(forward: false);
+        Assert.Equal("2 of 2", model.ContentsFindStatus);
+        Assert.True(model.CanFindPreviousInContents);
+        Assert.True(model.CanFindNextInContents);
+
+        changed.Clear();
+        model.ContentsFindText = "absent";
+        Assert.Contains(nameof(model.CanFindPreviousInContents), changed);
+        Assert.Contains(nameof(model.CanFindNextInContents), changed);
+        Assert.Equal(string.Empty, model.ContentsFindStatus);
+        Assert.True(model.CanFindPreviousInContents);
+        Assert.True(model.CanFindNextInContents);
+
+        changed.Clear();
+        model.FindInContents(forward: true);
+        Assert.Equal("No matches", model.ContentsFindStatus);
+        Assert.False(model.CanFindPreviousInContents);
+        Assert.False(model.CanFindNextInContents);
+        Assert.Contains(nameof(model.CanFindPreviousInContents), changed);
+        Assert.Contains(nameof(model.CanFindNextInContents), changed);
+
+        model.ContentsFindText = "beta";
+        Assert.True(model.CanFindPreviousInContents);
+        Assert.True(model.CanFindNextInContents);
+        model.FindInContents(forward: true);
+        Assert.Equal("No matches", model.ContentsFindStatus);
+        Assert.False(model.CanFindPreviousInContents);
+        Assert.False(model.CanFindNextInContents);
+
+        model.ContentsFindText = "other";
+        Assert.True(model.CanFindPreviousInContents);
+        Assert.True(model.CanFindNextInContents);
+        model.FindInContents(forward: true);
+        Assert.Equal("1 of 1", model.ContentsFindStatus);
+        Assert.True(model.CanFindPreviousInContents);
+        Assert.True(model.CanFindNextInContents);
+
+        model.ContentsFindText = string.Empty;
+        Assert.False(model.CanFindPreviousInContents);
+        Assert.False(model.CanFindNextInContents);
+        model.FindInContents(forward: true);
+        Assert.Equal(string.Empty, model.ContentsFindStatus);
+        Assert.False(model.CanFindPreviousInContents);
+        Assert.False(model.CanFindNextInContents);
+
+        model.OpenContentsFind();
+        model.ContentsFindText = "needle";
+        Assert.True(model.CanFindPreviousInContents);
+        Assert.True(model.CanFindNextInContents);
+        changed.Clear();
+        model.CloseContentsFind();
+        Assert.Contains(nameof(model.CanFindPreviousInContents), changed);
+        Assert.Contains(nameof(model.CanFindNextInContents), changed);
+        changed.Clear();
+        model.OpenContentsFind();
+        Assert.Contains(nameof(model.CanFindPreviousInContents), changed);
+        Assert.Contains(nameof(model.CanFindNextInContents), changed);
+
+        changed.Clear();
+        await SelectAsync(model, "b.txt");
+        Assert.Contains(nameof(model.CanFindPreviousInContents), changed);
+        Assert.Contains(nameof(model.CanFindNextInContents), changed);
+        Assert.Equal(string.Empty, model.ContentsFindText);
+        Assert.False(model.CanFindPreviousInContents);
+        Assert.False(model.CanFindNextInContents);
+
+        var empty = model.Rows.Cast<RepoTreeRow>().Single(row => row.Path == "empty.txt");
+        model.SelectedRow = empty;
+        await WaitUntilAsync(() => !model.IsContentsLoading && model.SelectedRow == empty && model.HasContentsMessage);
+        Assert.False(model.HasContentsLines);
+        model.ContentsFindText = "beta";
+        Assert.False(model.CanFindPreviousInContents);
+        Assert.False(model.CanFindNextInContents);
+    }
+
     private static (int Line, int Column, int Length) LastTarget(List<RepoContentsScrollTarget> targets) =>
         targets.Count > 0 ? (targets[^1].Line, targets[^1].Column, targets[^1].Length) : (0, 0, 0);
 
