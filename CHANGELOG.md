@@ -16,6 +16,7 @@ Woodpile 0.5.0 helps you read the history of any file and take a copy without sw
 - **History filter.** Filter history by authors and author-date ranges together with text search.
 - **Easier reading.** Use compact line height in diffs and resize the commit details to fit your work.
 - **Clearer published commits.** Commit details now explain why Reword, Fixup and Drop are unavailable.
+- **Safer file handling.** Deleting a worktree keeps files in uninitialized submodule folders, and merge operations protect ignored files from autostash and renamed folders.
 
 ### Added
 - Browse files shows an experimental Last change column for folder contents with Git 2.54 or later.
