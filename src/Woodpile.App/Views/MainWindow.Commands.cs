@@ -13,29 +13,10 @@ public sealed partial class MainWindow
     {
         await RunDialogCommandAsync(async () =>
         {
-            if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
-                return;
+                await viewModel.Fetch.RunAsync(tab);
             }
-
-            var dialog = new FetchDialog(
-                viewModel.FetchFromAllRemotes,
-                viewModel.FetchPrune,
-                viewModel.FetchAllTags,
-                viewModel.FetchOverwriteTags);
-            var result = await dialog.ShowDialog<FetchDialogResult?>(this);
-            if (result is null)
-            {
-                return;
-            }
-
-            viewModel.FetchFromAllRemotes = result.FetchAllRemotes;
-            viewModel.FetchPrune = result.Prune;
-            viewModel.FetchAllTags = result.FetchAllTags;
-            viewModel.FetchOverwriteTags = result.ForceTags;
-            viewModel.PersistPreferences();
-            var options = new FetchOptions(result.FetchAllRemotes, result.Prune, result.FetchAllTags, result.ForceTags);
-            await RunProgressCommandAsync(tab, "Fetching", (output, token) => tab.FetchAsync(options, output, token), kind: ProgressKind.Network);
         }, "Fetch");
     }
 

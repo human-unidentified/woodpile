@@ -597,6 +597,8 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
 
         public List<object> Shown { get; } = [];
 
+        public Task<FetchDialogResult?> ShowFetchAsync(FetchDialogRequest request) => throw new NotSupportedException();
+
         public Task<PushDialogResult?> ShowPushAsync(PushDialogRequest request) => throw new NotSupportedException();
 
         public Task<PullDialogResult?> ShowPullAsync(PullDialogRequest request) => throw new NotSupportedException();

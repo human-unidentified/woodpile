@@ -19,6 +19,9 @@ internal sealed class FakeDialogs : IDialogs
     /// <param name="whileOpen">What happens in the app before the user answers.</param>
     public void Answer(object? answer, Action? whileOpen = null) => _answers.Enqueue((answer, whileOpen));
 
+    public Task<FetchDialogResult?> ShowFetchAsync(FetchDialogRequest request) =>
+        Task.FromResult((FetchDialogResult?)Show(request, answer => answer is null or FetchDialogResult));
+
     public Task<PushDialogResult?> ShowPushAsync(PushDialogRequest request) =>
         Task.FromResult((PushDialogResult?)Show(request, answer => answer is null or PushDialogResult));
 
