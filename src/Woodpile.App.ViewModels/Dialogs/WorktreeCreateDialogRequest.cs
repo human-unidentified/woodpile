@@ -9,4 +9,5 @@ public sealed record WorktreeCreateDialogRequest(
     string? PathTemplate,
     bool InitSubmodules,
     bool OpenInVsCode,
-    string? EditorCommand);
+    string? EditorCommand,
+    Func<string, CancellationToken, Task<bool>>? ValidateName = null);

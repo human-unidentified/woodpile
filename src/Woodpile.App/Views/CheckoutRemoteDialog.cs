@@ -1,9 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Avalonia.Media;
 using Woodpile.App.Themes;
-using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
@@ -17,7 +15,22 @@ public sealed class CheckoutRemoteDialog : DialogBase
         : base("Checkout remote branch", DialogSizing.WidthOnly(520))
     {
         var remoteBranchBox = new TextBox { Text = remoteBranchName, IsReadOnly = true };
-        var localBranchBox = new TextBox { Text = initialLocalBranch, PlaceholderText = "feature/my-task" };
+        Button? checkoutButton = null;
+        var localBranchBox = new RefNameField(
+            existingLocalBranches,
+            validateName,
+            allowExisting: true,
+            text: initialLocalBranch,
+            acceptChanged: enabled =>
+            {
+                if (checkoutButton is not null)
+                {
+                    checkoutButton.IsEnabled = enabled;
+                }
+            })
+        {
+            PlaceholderText = "feature/my-task",
+        };
         var existingHint = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
@@ -44,123 +57,33 @@ public sealed class CheckoutRemoteDialog : DialogBase
         });
         SetInitialFocus(localBranchBox, selectAll: true);
 
-        var existingNames = existingLocalBranches.ToHashSet(StringComparer.Ordinal);
-        Button? checkoutButton = null;
-        var validation = new NameValidationState(enabled =>
+        void UpdateValidation()
         {
-            if (checkoutButton is not null)
-            {
-                checkoutButton.IsEnabled = enabled;
-            }
-        });
-        CancellationTokenSource? pending = null;
-
-        void CancelPending()
-        {
-            pending?.Cancel();
-            pending?.Dispose();
-            pending = null;
-        }
-
-        bool IsExisting() => existingNames.Contains(localBranchBox.Text?.Trim() ?? string.Empty);
-
-        void ApplyValidation(string? error, string name, bool exists)
-        {
-            var formValid = error is null && name.Length > 0;
-            if (error is null)
-            {
-                localBranchBox.Classes.Remove("error");
-            }
-            else
-            {
-                localBranchBox.Classes.Add("error");
-            }
-
+            var error = localBranchBox.VisibleError;
+            localBranchBox.Classes.Set("error", error is not null);
             SetFooterText(error, isError: error is not null);
-            existingHint.IsVisible = exists;
-            existingHint.Text = exists ? $"Branch '{name}' already exists. Checkout switches to it." : string.Empty;
-            trackBox.IsEnabled = !exists && formValid;
-            validation.SetResult(formValid);
+            existingHint.IsVisible = localBranchBox.IsExisting;
+            existingHint.Text = localBranchBox.IsExisting
+                ? $"Branch '{localBranchBox.TrimmedName}' already exists. Checkout switches to it."
+                : string.Empty;
+            trackBox.IsEnabled = !localBranchBox.IsExisting && localBranchBox.IsValid;
         }
 
-        async Task ValidateNameAsync()
-        {
-            CancelPending();
-            var name = localBranchBox.Text?.Trim() ?? string.Empty;
-            if (name.Length == 0)
-            {
-                ApplyValidation("Enter a branch name.", name, exists: false);
-                return;
-            }
-
-            if (existingNames.Contains(name))
-            {
-                ApplyValidation(null, name, exists: true);
-                return;
-            }
-
-            if (validateName is not null)
-            {
-                var cts = new CancellationTokenSource();
-                pending = cts;
-                validation.BeginCheck();
-                existingHint.IsVisible = false;
-                try
-                {
-                    var valid = await validateName(name, cts.Token);
-                    if (cts.IsCancellationRequested || !string.Equals(name, localBranchBox.Text?.Trim(), StringComparison.Ordinal))
-                    {
-                        return;
-                    }
-
-                    ApplyValidation(valid ? null : "Branch name is not valid.", name, exists: false);
-                    return;
-                }
-                catch (OperationCanceledException)
-                {
-                    if (!cts.IsCancellationRequested)
-                    {
-                        ApplyValidation("Branch name is not valid.", name, exists: false);
-                    }
-
-                    return;
-                }
-                catch (Exception)
-                {
-                    if (!cts.IsCancellationRequested)
-                    {
-                        ApplyValidation("Branch name is not valid.", name, exists: false);
-                    }
-
-                    return;
-                }
-                finally
-                {
-                    if (ReferenceEquals(pending, cts))
-                    {
-                        pending = null;
-                        cts.Dispose();
-                    }
-                }
-            }
-
-            ApplyValidation(null, name, exists: false);
-        }
-
-        localBranchBox.TextChanged += (_, _) => _ = ValidateNameAsync();
-        Closed += (_, _) => CancelPending();
+        localBranchBox.Changed += UpdateValidation;
+        Closed += (_, _) => localBranchBox.CancelPending();
         AddCancelButton("Cancel", () => Close(null));
         checkoutButton = AddPrimaryButton("Checkout", () =>
         {
-            if (validation.CanAccept)
+            if (localBranchBox.CanAccept)
             {
                 Close(new CheckoutRemoteDialogResult(
-                    localBranchBox.Text?.Trim() ?? string.Empty,
+                    localBranchBox.TrimmedName,
                     trackBox.IsChecked == true,
-                    IsExisting()));
+                    localBranchBox.IsExisting));
             }
         });
         checkoutButton.IsEnabled = false;
-        _ = ValidateNameAsync();
+        UpdateValidation();
+        _ = localBranchBox.ValidateInitialAsync();
     }
 }

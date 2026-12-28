@@ -16,7 +16,7 @@ public sealed class WorktreeCreateDialog : DialogBase
 
     private readonly string _mainPath;
     private readonly string? _pathTemplate;
-    private readonly TextBox _newBranchBox;
+    private readonly RefNameField _newBranchBox;
     private readonly ComboBox _existingBranchBox;
     private readonly ComboBox _basePointBox;
     private readonly TextBlock _pathPreview;
@@ -40,7 +40,8 @@ public sealed class WorktreeCreateDialog : DialogBase
         string? pathTemplate,
         bool defaultInitSubmodules,
         bool defaultOpenInVsCode,
-        string? editorCommand)
+        string? editorCommand,
+        Func<string, CancellationToken, Task<bool>>? validateName = null)
         : base("New worktree", DialogSizing.Fixed(600))
     {
         _mainPath = mainPath;
@@ -67,7 +68,13 @@ public sealed class WorktreeCreateDialog : DialogBase
         _existingMode = !string.IsNullOrWhiteSpace(preselectedExistingBranch)
             && localBranches.Contains(preselectedExistingBranch, StringComparer.Ordinal);
 
-        _newBranchBox = new TextBox { PlaceholderText = "feature/my-task" };
+        _newBranchBox = new RefNameField(
+            localBranches,
+            validateName,
+            emptyMessage: "Enter a new branch name.")
+        {
+            PlaceholderText = "feature/my-task",
+        };
         _existingBranchBox = new ComboBox
         {
             ItemsSource = localBranches,
@@ -176,11 +183,13 @@ public sealed class WorktreeCreateDialog : DialogBase
             _edited = true;
             UpdateState();
         };
+        _newBranchBox.Changed += UpdateState;
         _existingBranchBox.SelectionChanged += (_, _) =>
         {
             _edited = true;
             UpdateState();
         };
+        Closed += (_, _) => _newBranchBox.CancelPending();
 
         UpdateMode();
     }
@@ -192,43 +201,53 @@ public sealed class WorktreeCreateDialog : DialogBase
         UpdateState();
     }
 
-    private (string Branch, string Path, string? Error) Validate()
+    private (string Branch, string? Error) Validate()
     {
-        var branch = _existingMode
-            ? _existingBranchBox.SelectedItem as string ?? string.Empty
-            : _newBranchBox.Text?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(branch))
+        if (_existingMode)
         {
-            return (branch, string.Empty, _existingMode ? "Choose an existing branch." : "Enter a new branch name.");
+            var existingBranch = _existingBranchBox.SelectedItem as string ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(existingBranch))
+            {
+                return (existingBranch, "Choose an existing branch.");
+            }
+
+            var existingPath = WorktreeOps.BuildWorktreePath(_mainPath, existingBranch, _pathTemplate);
+            return (existingBranch, Directory.Exists(existingPath) ? $"Folder already exists: {existingPath}" : null);
+        }
+
+        var branch = _newBranchBox.TrimmedName;
+        if (branch.Length == 0)
+        {
+            return (branch, _newBranchBox.Error ?? "Enter a new branch name.");
+        }
+
+        if (_newBranchBox.Error is not null)
+        {
+            return (branch, _newBranchBox.Error);
         }
 
         var path = WorktreeOps.BuildWorktreePath(_mainPath, branch, _pathTemplate);
-        if (Directory.Exists(path))
-        {
-            return (branch, path, $"Folder already exists: {path}");
-        }
-
-        return (branch, path, null);
+        return (branch, Directory.Exists(path) ? $"Folder already exists: {path}" : null);
     }
 
     private void UpdateState()
     {
         var validation = Validate();
-        var showError = _edited && validation.Error is not null;
+        var error = _existingMode
+            ? (_edited ? validation.Error : null)
+            : _newBranchBox.VisibleError ?? (_edited ? validation.Error : null);
+        var showError = error is not null;
         if (!_existingMode && showError)
         {
-            if (!_newBranchBox.Classes.Contains("error"))
-            {
-                _newBranchBox.Classes.Add("error");
-            }
+            _newBranchBox.Classes.Set("error", true);
         }
         else
         {
-            _newBranchBox.Classes.Remove("error");
+            _newBranchBox.Classes.Set("error", false);
         }
 
-        SetFooterText(showError ? validation.Error : null, isError: showError);
-        _createButton.IsEnabled = validation.Error is null;
+        SetFooterText(error, isError: showError);
+        _createButton.IsEnabled = validation.Error is null && (_existingMode || _newBranchBox.IsValid);
         _pathPreview.Text = validation.Branch.Length > 0
             ? WorktreeOps.BuildWorktreePath(_mainPath, validation.Branch, _pathTemplate)
             : WorktreeOps.BuildWorktreePath(_mainPath, "<branch>", _pathTemplate);
@@ -237,7 +256,7 @@ public sealed class WorktreeCreateDialog : DialogBase
     private void Submit()
     {
         var validation = Validate();
-        if (validation.Error is not null)
+        if (validation.Error is not null || (!_existingMode && !_newBranchBox.CanAccept))
         {
             UpdateState();
             return;

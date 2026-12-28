@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Woodpile.App.Themes;
-using Woodpile.App.ViewModels;
 
 namespace Woodpile.App.Views;
 
@@ -16,7 +15,23 @@ public sealed class NewTagDialog : DialogBase
         Func<string, CancellationToken, Task<bool>>? validateName = null)
         : base("New tag", new DialogSizing(520, null, 520, null, DialogResize.Both))
     {
-        var nameBox = new TextBox { PlaceholderText = "v1.2.0" };
+        Button? createButton = null;
+        var nameBox = new RefNameField(
+            existingTagNames,
+            validateName,
+            emptyMessage: "Enter a tag name.",
+            invalidMessage: "Tag name is not valid.",
+            existingMessage: name => $"Tag \"{name}\" already exists.",
+            acceptChanged: enabled =>
+            {
+                if (createButton is not null)
+                {
+                    createButton.IsEnabled = enabled;
+                }
+            })
+        {
+            PlaceholderText = "v1.2.0",
+        };
         var messageBox = new TextBox
         {
             PlaceholderText = "Release 1.2.0",
@@ -50,115 +65,23 @@ public sealed class NewTagDialog : DialogBase
 
         SetBody(body);
         AddCancelButton("Cancel", () => Close(null));
-        Button? createButton = null;
-        var validation = new NameValidationState(enabled =>
-        {
-            if (createButton is not null)
-            {
-                createButton.IsEnabled = enabled;
-            }
-        });
         createButton = AddPrimaryButton("Create", () =>
         {
-            if (validation.CanAccept)
+            if (nameBox.CanAccept)
             {
                 Close(new NewTagDialogResult(
-                    nameBox.Text?.Trim() ?? string.Empty,
+                    nameBox.TrimmedName,
                     messageBox.Text?.Trim() ?? string.Empty,
                     pushBox.IsChecked == true));
             }
         });
         createButton.IsEnabled = false;
-
-        var existingNames = (existingTagNames ?? []).ToHashSet(StringComparer.Ordinal);
-        CancellationTokenSource? pending = null;
-
-        void CancelPending()
+        nameBox.Changed += () =>
         {
-            pending?.Cancel();
-            pending?.Dispose();
-            pending = null;
-        }
-
-        void ApplyValidation(string? error)
-        {
-            if (error is null)
-            {
-                nameBox.Classes.Remove("error");
-            }
-            else
-            {
-                nameBox.Classes.Add("error");
-            }
-
+            var error = nameBox.VisibleError;
+            nameBox.Classes.Set("error", error is not null);
             SetFooterText(error, isError: error is not null);
-            validation.SetResult(error is null);
-        }
-
-        async Task ValidateNameAsync()
-        {
-            CancelPending();
-            var name = nameBox.Text?.Trim() ?? string.Empty;
-            if (name.Length == 0)
-            {
-                ApplyValidation("Enter a tag name.");
-                return;
-            }
-
-            if (existingNames.Contains(name))
-            {
-                ApplyValidation($"Tag \"{name}\" already exists.");
-                return;
-            }
-
-            if (validateName is not null)
-            {
-                var cts = new CancellationTokenSource();
-                pending = cts;
-                validation.BeginCheck();
-                try
-                {
-                    var valid = await validateName(name, cts.Token);
-                    if (cts.IsCancellationRequested || !string.Equals(name, nameBox.Text?.Trim(), StringComparison.Ordinal))
-                    {
-                        return;
-                    }
-
-                    ApplyValidation(valid ? null : "Tag name is not valid.");
-                    return;
-                }
-                catch (OperationCanceledException)
-                {
-                    if (!cts.IsCancellationRequested)
-                    {
-                        ApplyValidation("Tag name is not valid.");
-                    }
-
-                    return;
-                }
-                catch (Exception)
-                {
-                    if (!cts.IsCancellationRequested)
-                    {
-                        ApplyValidation("Tag name is not valid.");
-                    }
-
-                    return;
-                }
-                finally
-                {
-                    if (ReferenceEquals(pending, cts))
-                    {
-                        pending = null;
-                        cts.Dispose();
-                    }
-                }
-            }
-
-            ApplyValidation(null);
-        }
-
-        nameBox.TextChanged += (_, _) => _ = ValidateNameAsync();
-        Closed += (_, _) => CancelPending();
+        };
+        Closed += (_, _) => nameBox.CancelPending();
     }
 }
