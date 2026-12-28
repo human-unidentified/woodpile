@@ -55,6 +55,15 @@ public sealed class ShortcutCatalogTests
     }
 
     [Fact]
+    public void DiffSearchShortcuts_AreInTheDiffGroup()
+    {
+        var entries = ShortcutCatalog.Entries.Where(entry => entry.Group == ShortcutCatalog.Diff).ToList();
+
+        Assert.Contains(entries, entry => entry.Keys == "Ctrl+F" && entry.Action == "Find in the focused diff");
+        Assert.Contains(entries, entry => entry.Keys == "Enter / Shift+Enter" && entry.Action == "Next / previous diff search match");
+    }
+
+    [Fact]
     public void EveryMenuShortcut_HasAMenuItemWithTheMatchingHeaderAndGesture()
     {
         var items = XDocument.Parse(MenuXaml).Descendants()

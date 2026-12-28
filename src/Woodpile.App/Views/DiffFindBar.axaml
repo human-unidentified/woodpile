@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Woodpile.App.Views.DiffFindBar">
+    <Border Classes="paneBar">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
+            <TextBox x:Name="FindBox"
+                     Classes="compact"
+                     PlaceholderText="Find in diff"
+                     AutomationProperties.Name="Find in diff"
+                     ToolTip.Tip="Find text in the diff. Enter finds the next match, Shift+Enter the previous match, and Esc closes search" />
+            <TextBlock x:Name="FindStatus"
+                       Grid.Column="1"
+                       Classes="meta muted"
+                       VerticalAlignment="Center"
+                       Text="0 of 0" />
+            <Button x:Name="CloseButton"
+                    Grid.Column="2"
+                    Classes="mini"
+                    Content="Close"
+                    ToolTip.Tip="Close diff search (Esc)" />
+        </Grid>
+    </Border>
+</UserControl>
