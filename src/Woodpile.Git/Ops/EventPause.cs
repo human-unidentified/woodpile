@@ -14,5 +14,13 @@ public sealed class EventPause
         return (int)Math.Clamp(_firstEvent.Value + MaxMilliseconds - now, 0, Milliseconds);
     }
 
+    public int Next(TimeProvider time)
+    {
+        var timestamp = time.GetTimestamp();
+        var frequency = time.TimestampFrequency;
+        var now = timestamp / frequency * 1000 + timestamp % frequency * 1000 / frequency;
+        return Next(now);
+    }
+
     public void Reset() => _firstEvent = null;
 }

@@ -11,7 +11,8 @@ public sealed class WorktreeWatcher : IDisposable
     private readonly FileSystemWatcher? _watcher;
     private readonly FileSystemWatcher? _indexWatcher;
     private readonly WorkingTreeChanges _workingChanges;
-    private readonly Timer _timer;
+    private readonly TimeProvider _time;
+    private readonly ITimer _timer;
     private readonly EventPause _pause = new();
     private readonly object _gate = new();
     private bool _raise;
@@ -19,16 +20,22 @@ public sealed class WorktreeWatcher : IDisposable
 
     /// <summary>With a runner, a change of an ignored path raises no event.</summary>
     public WorktreeWatcher(string worktreePath, GitRunner? runner = null, FileLog? log = null)
-        : this(worktreePath, runner, WorkingTreeChanges.DefaultCheckLimit, log)
+        : this(worktreePath, runner, WorkingTreeChanges.DefaultCheckLimit, TimeProvider.System, log)
     {
     }
 
-    internal WorktreeWatcher(string worktreePath, GitRunner? runner, TimeSpan checkLimit, FileLog? log = null)
+    internal WorktreeWatcher(
+        string worktreePath,
+        GitRunner? runner,
+        TimeSpan checkLimit,
+        TimeProvider? time = null,
+        FileLog? log = null)
     {
         _log = log;
+        _time = time ?? TimeProvider.System;
         _worktreePath = Path.GetFullPath(worktreePath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        _timer = new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
-        _workingChanges = new WorkingTreeChanges(_worktreePath, runner, Schedule, checkLimit);
+        _timer = _time.CreateTimer(OnTimer, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _workingChanges = new WorkingTreeChanges(_worktreePath, runner, Schedule, checkLimit, _time);
         _watcher = TryCreateWatcher(_worktreePath);
         if (_watcher is not null)
         {
@@ -123,9 +130,12 @@ public sealed class WorktreeWatcher : IDisposable
         }
     }
 
-    private void OnChanged(object sender, FileSystemEventArgs e)
+    private void OnChanged(object sender, FileSystemEventArgs e) => HandleChange(e.FullPath, e.ChangeType);
+
+    // Test seam (InternalsVisibleTo): tests deliver changes without a file system event.
+    internal void HandleChange(string fullPath, WatcherChangeTypes change)
     {
-        if (!IsIgnored(e.FullPath) && _workingChanges.Add(e.FullPath, e.ChangeType))
+        if (!IsIgnored(fullPath) && _workingChanges.Add(fullPath, change))
         {
             Schedule();
         }
@@ -181,7 +191,7 @@ public sealed class WorktreeWatcher : IDisposable
                 return;
             }
 
-            _timer.Change(_pause.Next(Environment.TickCount64), Timeout.Infinite);
+            _timer.Change(TimeSpan.FromMilliseconds(_pause.Next(_time)), Timeout.InfiniteTimeSpan);
         }
     }
 

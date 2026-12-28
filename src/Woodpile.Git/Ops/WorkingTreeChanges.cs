@@ -20,7 +20,7 @@ internal sealed class WorkingTreeChanges : IDisposable
     private readonly TimeSpan _checkLimit;
     private readonly object _gate = new();
     private readonly CancellationTokenSource _cancellation = new();
-    private readonly Timer _reuseTimer;
+    private readonly ITimer _reuseTimer;
     // A path with "/" at the end is a folder.
     private HashSet<string> _pending = new(StringComparer.Ordinal);
     private HashSet<string> _hidden = new(StringComparer.Ordinal);
@@ -28,13 +28,22 @@ internal sealed class WorkingTreeChanges : IDisposable
     private bool _disposed;
 
     /// <param name="schedule">Asks the watcher to call <see cref="TakeVisibleAsync"/> soon.</param>
-    public WorkingTreeChanges(string root, GitRunner? runner, Action schedule, TimeSpan checkLimit)
+    public WorkingTreeChanges(
+        string root,
+        GitRunner? runner,
+        Action schedule,
+        TimeSpan checkLimit,
+        TimeProvider? time = null)
     {
         _checkLimit = checkLimit;
         _root = root;
         _runner = runner;
         _schedule = schedule;
-        _reuseTimer = new Timer(_ => OnReuseEnd(), null, Timeout.Infinite, Timeout.Infinite);
+        _reuseTimer = (time ?? TimeProvider.System).CreateTimer(
+            _ => OnReuseEnd(),
+            null,
+            Timeout.InfiniteTimeSpan,
+            Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>False when the event needs no check now.</summary>

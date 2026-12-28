@@ -15,7 +15,8 @@ public sealed class RepoWatcher : IDisposable
     private readonly FileSystemWatcher? _gitWatcher;
     private readonly FileSystemWatcher? _commonWatcher;
     private readonly WorkingTreeChanges _workingChanges;
-    private readonly Timer _timer;
+    private readonly TimeProvider _time;
+    private readonly ITimer _timer;
     private readonly EventPause _pause = new();
     private readonly object _gate = new();
     private RepoChangeKind _pending;
@@ -23,19 +24,27 @@ public sealed class RepoWatcher : IDisposable
 
     /// <summary>With a runner, a change of an ignored path raises no event.</summary>
     public RepoWatcher(string repoPath, string gitDir, string? commonDir = null, GitRunner? runner = null, FileLog? log = null)
-        : this(repoPath, gitDir, commonDir, runner, WorkingTreeChanges.DefaultCheckLimit, log)
+        : this(repoPath, gitDir, commonDir, runner, WorkingTreeChanges.DefaultCheckLimit, TimeProvider.System, log)
     {
     }
 
-    internal RepoWatcher(string repoPath, string gitDir, string? commonDir, GitRunner? runner, TimeSpan checkLimit, FileLog? log = null)
+    internal RepoWatcher(
+        string repoPath,
+        string gitDir,
+        string? commonDir,
+        GitRunner? runner,
+        TimeSpan checkLimit,
+        TimeProvider? time = null,
+        FileLog? log = null)
     {
         _log = log;
+        _time = time ?? TimeProvider.System;
         _repoPath = Path.GetFullPath(repoPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         _gitDir = Path.GetFullPath(gitDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
         // Events can arrive as soon as a watcher is enabled, so the timer exists first.
-        _timer = new Timer(OnTimer, null, Timeout.Infinite, Timeout.Infinite);
-        _workingChanges = new WorkingTreeChanges(_repoPath, runner, () => Schedule(RepoChangeKind.None), checkLimit);
+        _timer = _time.CreateTimer(OnTimer, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _workingChanges = new WorkingTreeChanges(_repoPath, runner, () => Schedule(RepoChangeKind.None), checkLimit, _time);
         _workingWatcher = TryCreateWatcher(_repoPath);
         _gitWatcher = TryCreateWatcher(_gitDir);
         var resolvedCommonDir = _gitDir;
@@ -134,18 +143,21 @@ public sealed class RepoWatcher : IDisposable
         }
     }
 
-    private void OnWorkingChanged(object sender, FileSystemEventArgs e)
+    private void OnWorkingChanged(object sender, FileSystemEventArgs e) => HandleWorkingChange(e.FullPath, e.ChangeType);
+
+    // Test seam (InternalsVisibleTo): tests deliver changes without a file system event.
+    internal void HandleWorkingChange(string fullPath, WatcherChangeTypes change)
     {
-        if (IsIgnoredWorkingPath(e.FullPath))
+        if (IsIgnoredWorkingPath(fullPath))
         {
             return;
         }
 
-        if (IsGitmodulesPath(e.FullPath))
+        if (IsGitmodulesPath(fullPath))
         {
             Schedule(RepoChangeKind.Status | RepoChangeKind.Submodules);
         }
-        else if (_workingChanges.Add(e.FullPath, e.ChangeType))
+        else if (_workingChanges.Add(fullPath, change))
         {
             Schedule(RepoChangeKind.None);
         }
@@ -199,24 +211,27 @@ public sealed class RepoWatcher : IDisposable
         return normalized.StartsWith(Path.Combine(_repoPath, ".worktrees") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
-    private void OnGitChanged(object sender, FileSystemEventArgs e)
+    private void OnGitChanged(object sender, FileSystemEventArgs e) => HandleGitChange(e.FullPath, e.ChangeType);
+
+    // Test seam (InternalsVisibleTo): tests deliver changes without a file system event.
+    internal void HandleGitChange(string fullPath, WatcherChangeTypes change)
     {
         // A folder gets "Changed" when an entry in it changes, and the entry has its own event. Windows can report it
         // late, when the next git command opens the folder, also a command that only reads.
-        if (IsIgnoredGitPath(e.FullPath) || (e.ChangeType == WatcherChangeTypes.Changed && Directory.Exists(e.FullPath)))
+        if (IsIgnoredGitPath(fullPath) || (change == WatcherChangeTypes.Changed && Directory.Exists(fullPath)))
         {
             return;
         }
 
-        if (IsWorktreesPath(e.FullPath))
+        if (IsWorktreesPath(fullPath))
         {
             Schedule(RepoChangeKind.Status | RepoChangeKind.Worktrees);
         }
-        else if (IsSubmoduleHeadPath(e.FullPath))
+        else if (IsSubmoduleHeadPath(fullPath))
         {
             Schedule(RepoChangeKind.Status | RepoChangeKind.Submodules);
         }
-        else if (IsRefPath(e.FullPath))
+        else if (IsRefPath(fullPath))
         {
             Schedule(RepoChangeKind.Status | RepoChangeKind.Refs);
         }
@@ -315,8 +330,8 @@ public sealed class RepoWatcher : IDisposable
 
             _pending |= kind;
             // A git command of another program ends with a pause, so a change in the git folder waits for it.
-            var delay = _pending == RepoChangeKind.None ? _pause.Next(Environment.TickCount64) : EventPause.Milliseconds;
-            _timer.Change(delay, Timeout.Infinite);
+            var delay = _pending == RepoChangeKind.None ? _pause.Next(_time) : EventPause.Milliseconds;
+            _timer.Change(TimeSpan.FromMilliseconds(delay), Timeout.InfiniteTimeSpan);
         }
     }
 
