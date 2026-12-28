@@ -80,7 +80,7 @@
                     </ItemsControl>
                 </ScrollViewer>
                 <Button Grid.Column="3"
-                        Classes="mini icon"
+                        Classes="flat mini icon"
                         Click="OnRefreshClick"
                         ToolTip.Tip="Read the files again (F5)"
                         AutomationProperties.Name="Refresh">
