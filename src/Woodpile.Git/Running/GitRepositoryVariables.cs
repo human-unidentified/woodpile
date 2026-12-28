@@ -47,4 +47,18 @@ public static class GitRepositoryVariables
             Environment.SetEnvironmentVariable(name, null);
         }
     }
+
+    /// <summary>
+    /// Git sets GIT_EDITOR to ":" for the hooks of a commit with a message. A hook can start Woodpile, whose
+    /// terminal and editors must get the user's editor, not this marker. Any other value is the user's choice.
+    /// </summary>
+    public static void RemoveHookEditorMarkerFromThisProcess()
+    {
+        if (IsHookEditorMarker(Environment.GetEnvironmentVariable("GIT_EDITOR")))
+        {
+            Environment.SetEnvironmentVariable("GIT_EDITOR", null);
+        }
+    }
+
+    internal static bool IsHookEditorMarker(string? value) => string.Equals(value, ":", StringComparison.Ordinal);
 }
