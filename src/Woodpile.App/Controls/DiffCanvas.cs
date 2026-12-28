@@ -1133,6 +1133,7 @@ internal sealed partial class DiffCanvas : Control
     private void OnSyntaxChanged()
     {
         ClearTextCaches();
+        HasDrawnItsLines = false;
         InvalidateVisual();
     }
 
