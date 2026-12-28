@@ -143,6 +143,25 @@ public sealed class RefBackupTests
     }
 
     [Fact]
+    public async Task RestoreBackup_WhenAnUntrackedFileAppearsBeforeReset_RefusesAndKeepsIt()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("late.txt", "old\n");
+        repo.Commit("Base");
+        var operations = new RewriteOps(repo.Runner);
+        var backup = await operations.CreateBackupAsync(repo.RepoPath, null);
+        repo.Run("rm", "--quiet", "late.txt");
+        repo.Commit("Remove late");
+        operations.BeforeResetForTests = () => repo.WriteFile("late.txt", "new\n");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => operations.UndoBackupAsync(repo.RepoPath, backup.RefName, stashLocalChanges: false));
+
+        Assert.Equal("Not all files in the way went into the stash. The branch was not reset.", error.Message);
+        Assert.Equal("new\n", File.ReadAllText(Path.Combine(repo.RepoPath, "late.txt")));
+    }
+
+    [Fact]
     public async Task ListBackupsAsync_ReturnsKindDateAndNameOfEveryKind()
     {
         using var repo = new TempRepo();

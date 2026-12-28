@@ -31,6 +31,9 @@ public sealed class RewriteOps
     // Test seam (InternalsVisibleTo): another process creates the ref after its name is chosen.
     internal Action<string>? BeforeCreateRefBackupForTests { get; set; }
 
+    // Test seam (InternalsVisibleTo): another process creates a file just before the final reset check.
+    internal Action? BeforeResetForTests { get; set; }
+
     public static string FormatEditorCommand(string executablePath, string mode)
     {
         var normalized = executablePath.Replace('\\', '/');
@@ -338,6 +341,22 @@ public sealed class RewriteOps
         // A fixup writes the parent again, with the parent's message.
         if (action == "fixup")
         {
+            bool parentPublished;
+            try
+            {
+                parentPublished = await new PublishedCheck(_runner)
+                    .IsPublishedAsync(repoPath, $"{sha}^", cancellationToken).ConfigureAwait(false);
+            }
+            catch (GitException)
+            {
+                return new RewrittenMessages("Cannot check if the previous commit is already published.", null, null);
+            }
+
+            if (parentPublished)
+            {
+                return new RewrittenMessages("The previous commit is already pushed to a remote. Fixup is unavailable.", null, null);
+            }
+
             ranges.Add(["-1", $"{sha}^"]);
         }
 
@@ -751,13 +770,11 @@ public sealed class RewriteOps
             }
         }
 
-        if (scan.Files.Count > 0)
+        BeforeResetForTests?.Invoke();
+        var left = await ScanLostByResetAsync(repoPath, backupRef, CancellationToken.None).ConfigureAwait(false);
+        if (left.Refusal is not null || left.Files.Count > 0)
         {
-            var left = await ScanLostByResetAsync(repoPath, backupRef, CancellationToken.None).ConfigureAwait(false);
-            if (left.Refusal is not null || left.Files.Count > 0)
-            {
-                throw new InvalidOperationException("Not all files in the way went into the stash. The branch was not reset.");
-            }
+            throw new InvalidOperationException("Not all files in the way went into the stash. The branch was not reset.");
         }
 
         await _runner.RunAsync(

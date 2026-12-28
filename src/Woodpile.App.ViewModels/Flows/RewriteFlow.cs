@@ -289,7 +289,7 @@ public sealed class RewriteFlow(
             $"{operation} completed. Undo the rewrite and return to {result.Backup.ShortSha}?",
             null,
             "Undo",
-            Dangerous: false,
+            Dangerous: true,
             BlockedReason: blockedReason,
             ReadBlockedReason: _ => tab.ReadRestoreBlockedReasonAsync()));
         if (!undo.Confirmed)
