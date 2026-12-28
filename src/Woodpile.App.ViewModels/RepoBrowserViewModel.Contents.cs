@@ -11,6 +11,7 @@ public sealed partial class RepoBrowserViewModel
     private const string EmptyContentsMessage = "The file is empty.";
     private const string TooLargeContentsMessage = "File is larger than 2 MB";
     private const string LfsPointerNotice = "Git LFS pointer. The content is not downloaded.";
+    private const string NoContentsMatchesStatus = "No matches";
     private static readonly TimeSpan LoadingHintDelay = TimeSpan.FromMilliseconds(150);
 
     private readonly DiffDisplayViewModel _fallbackDiff = new();
@@ -122,6 +123,7 @@ public sealed partial class RepoBrowserViewModel
             {
                 ResetContentsFindMatch();
                 ContentsFindStatus = string.Empty;
+                NotifyContentsFindNavigationChanged();
             }
         }
     }
@@ -137,6 +139,14 @@ public sealed partial class RepoBrowserViewModel
             }
         }
     }
+
+    public bool CanFindPreviousInContents => CanNavigateContentsMatches;
+
+    public bool CanFindNextInContents => CanNavigateContentsMatches;
+
+    private bool CanNavigateContentsMatches =>
+        _contentsLines is { Count: > 0 } && _contentsFindText.Length > 0 &&
+        _contentsFindStatus != NoContentsMatchesStatus;
 
     /// <summary>The Blame model while the Blame tab of this window is open on a file.</summary>
     public BlameViewModel? Blame => _blameActive ? _blame : null;
@@ -163,6 +173,7 @@ public sealed partial class RepoBrowserViewModel
 
         IsContentsFindVisible = true;
         ContentsFindStatus = string.Empty;
+        NotifyContentsFindNavigationChanged();
     }
 
     public void CloseContentsFind()
@@ -170,6 +181,7 @@ public sealed partial class RepoBrowserViewModel
         if (!_disposed)
         {
             IsContentsFindVisible = false;
+            NotifyContentsFindNavigationChanged();
         }
     }
 
@@ -183,6 +195,7 @@ public sealed partial class RepoBrowserViewModel
         if (_disposed || _detailMode != 0 || lines is null || lines.Count == 0 || _contentsFindText.Length == 0)
         {
             ContentsFindStatus = string.Empty;
+            NotifyContentsFindNavigationChanged();
             return;
         }
 
@@ -260,7 +273,8 @@ public sealed partial class RepoBrowserViewModel
         if (total == 0)
         {
             ResetContentsFindMatch();
-            ContentsFindStatus = "No matches";
+            ContentsFindStatus = NoContentsMatchesStatus;
+            NotifyContentsFindNavigationChanged();
             return;
         }
 
@@ -273,6 +287,7 @@ public sealed partial class RepoBrowserViewModel
         _contentsFindMatchLine = target.Line;
         _contentsFindMatchColumn = target.Column;
         ContentsFindStatus = $"{targetOrdinal} of {total}";
+        NotifyContentsFindNavigationChanged();
         SelectContentsLine(target.Line + 1, target.Column, needle.Length);
     }
 
@@ -788,6 +803,7 @@ public sealed partial class RepoBrowserViewModel
         OnPropertyChanged(nameof(IsContentsFindVisible));
         OnPropertyChanged(nameof(ContentsFindText));
         OnPropertyChanged(nameof(ContentsFindStatus));
+        NotifyContentsFindNavigationChanged();
         OnPropertyChanged(nameof(CurrentContentsLine));
         OnPropertyChanged(nameof(CurrentContentsLineText));
         OnPropertyChanged(nameof(ContentsSyntax));
@@ -942,6 +958,12 @@ public sealed partial class RepoBrowserViewModel
     private void NotifySyntaxChanged()
     {
         OnPropertyChanged(nameof(ContentsSyntax));
+    }
+
+    private void NotifyContentsFindNavigationChanged()
+    {
+        OnPropertyChanged(nameof(CanFindPreviousInContents));
+        OnPropertyChanged(nameof(CanFindNextInContents));
     }
 
     private void ReleaseContents()

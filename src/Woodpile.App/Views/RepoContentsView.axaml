@@ -13,7 +13,7 @@
              AutomationProperties.Name="Contents">
     <Grid RowDefinitions="Auto,Auto,*">
         <Border Grid.Row="0" Classes="paneBar" IsVisible="{Binding IsContentsFindVisible}">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space8}">
                 <TextBox x:Name="FindBox"
                          Classes="compact"
                          PlaceholderText="Find in file"
@@ -23,6 +23,27 @@
                            Text="{Binding ContentsFindStatus}"
                            Classes="meta muted"
                            VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            Spacing="{StaticResource Space2}"
+                            VerticalAlignment="Center">
+                    <Button x:Name="PreviousMatchButton"
+                            Classes="mini icon"
+                            IsEnabled="{Binding CanFindPreviousInContents}"
+                            Click="OnPreviousMatchClick"
+                            ToolTip.Tip="Previous match (Shift+Enter, Shift+F3)"
+                            AutomationProperties.Name="Previous match">
+                        <controls:StrokeIcon Data="{StaticResource IconChangeUp}" Size="12" />
+                    </Button>
+                    <Button x:Name="NextMatchButton"
+                            Classes="mini icon"
+                            IsEnabled="{Binding CanFindNextInContents}"
+                            Click="OnNextMatchClick"
+                            ToolTip.Tip="Next match (Enter, F3)"
+                            AutomationProperties.Name="Next match">
+                        <controls:StrokeIcon Data="{StaticResource IconChangeDown}" Size="12" />
+                    </Button>
+                </StackPanel>
             </Grid>
         </Border>
         <TextBlock Grid.Row="1"

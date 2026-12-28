@@ -1251,6 +1251,175 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
         });
     }
 
+    [Fact]
+    public async Task ContentsFindButtons_UseMouseAndKeyboardAndKeepFindFocus()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("notes.txt", "alpha\nneedle one\nbeta\nneedle two\nneedle three\n");
+        repo.Commit("First");
+        await app.RunAsync(async driver =>
+        {
+            var (browser, model) = await OpenBrowserAsync(driver, repo, commits: 1);
+            var contents = browser.FindControl<RepoContentsView>("ContentsView")!;
+            var control = contents.FindControl<BlameViewControl>("ContentsControl")!;
+            var findBox = contents.FindControl<TextBox>("FindBox")!;
+            var previous = contents.FindControl<Button>("PreviousMatchButton")!;
+            var next = contents.FindControl<Button>("NextMatchButton")!;
+            await ClickTreeRowAsync(driver, browser, model, "notes.txt");
+            await driver.WaitForAsync(() => !model.IsContentsLoading && model.HasContentsLines);
+            browser.UpdateLayout();
+
+            WindowDriver.Press(browser, PhysicalKey.F, WindowDriver.PlatformModifier);
+            await driver.WaitForAsync(() => model.IsContentsFindVisible && findBox.IsFocused);
+            Assert.True(previous.IsEffectivelyVisible);
+            Assert.True(next.IsEffectivelyVisible);
+            Assert.Equal("Previous match", AutomationProperties.GetName(previous));
+            Assert.Equal("Next match", AutomationProperties.GetName(next));
+            Assert.Equal("Previous match (Shift+Enter, Shift+F3)", ToolTip.GetTip(previous));
+            Assert.Equal("Next match (Enter, F3)", ToolTip.GetTip(next));
+            Assert.False(previous.IsEffectivelyEnabled);
+            Assert.False(next.IsEffectivelyEnabled);
+
+            findBox.Text = "needle";
+            await driver.WaitForAsync(() => model.ContentsFindText == "needle");
+            Assert.True(previous.IsEffectivelyEnabled);
+            Assert.True(next.IsEffectivelyEnabled);
+
+            Assert.True(findBox.Focus());
+            await driver.WaitForAsync(() => findBox.IsFocused);
+            WindowDriver.Press(browser, PhysicalKey.Tab);
+            await driver.WaitForAsync(() => previous.IsFocused);
+            WindowDriver.Press(browser, PhysicalKey.Tab);
+            await driver.WaitForAsync(() => next.IsFocused);
+            Assert.True(findBox.Focus());
+            await driver.WaitForAsync(() => findBox.IsFocused);
+
+            WindowDriver.Click(next);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "1 of 3" && model.CurrentContentsLine == 2);
+            Assert.True(findBox.IsFocused);
+
+            WindowDriver.Click(next);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "2 of 3" && model.CurrentContentsLine == 4);
+            Assert.True(findBox.IsFocused);
+
+            WindowDriver.Click(previous);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "1 of 3" && model.CurrentContentsLine == 2);
+            Assert.True(findBox.IsFocused);
+
+            Assert.True(previous.Focus());
+            await driver.WaitForAsync(() => previous.IsFocused);
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "3 of 3" && model.CurrentContentsLine == 5);
+            Assert.True(previous.IsFocused);
+
+            Assert.True(next.Focus());
+            await driver.WaitForAsync(() => next.IsFocused);
+            WindowDriver.Press(browser, PhysicalKey.Space);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "1 of 3" && model.CurrentContentsLine == 2);
+            Assert.True(next.IsFocused);
+
+            WindowDriver.Press(browser, PhysicalKey.F3);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "2 of 3" && model.CurrentContentsLine == 4);
+            Assert.True(next.IsFocused);
+            WindowDriver.Press(browser, PhysicalKey.F3, RawInputModifiers.Shift);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "1 of 3" && model.CurrentContentsLine == 2);
+            Assert.True(next.IsFocused);
+
+            Assert.True(findBox.Focus());
+            await driver.WaitForAsync(() => findBox.IsFocused);
+            WindowDriver.Press(browser, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "2 of 3" && model.CurrentContentsLine == 4);
+            WindowDriver.Press(browser, PhysicalKey.Enter, RawInputModifiers.Shift);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "1 of 3" && model.CurrentContentsLine == 2);
+            Assert.True(findBox.IsFocused);
+
+            Assert.True(next.Focus());
+            await driver.WaitForAsync(() => next.IsFocused);
+            WindowDriver.Press(browser, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => !model.IsContentsFindVisible && control.IsFocused);
+        });
+    }
+
+    [Fact]
+    public async Task ContentsFindButtons_StateFollowsQueryMatchesAndFileSwitch()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("notes.txt", "alpha\nneedle one\nbeta\nneedle two\n");
+        repo.WriteFile("other.txt", "gamma\n");
+        repo.Commit("First");
+        await app.RunAsync(async driver =>
+        {
+            var (browser, model) = await OpenBrowserAsync(driver, repo, commits: 1);
+            var contents = browser.FindControl<RepoContentsView>("ContentsView")!;
+            var findBox = contents.FindControl<TextBox>("FindBox")!;
+            var previous = contents.FindControl<Button>("PreviousMatchButton")!;
+            var next = contents.FindControl<Button>("NextMatchButton")!;
+            await ClickTreeRowAsync(driver, browser, model, "notes.txt");
+            await driver.WaitForAsync(() => !model.IsContentsLoading && model.HasContentsLines);
+            browser.UpdateLayout();
+            WindowDriver.Press(browser, PhysicalKey.F, WindowDriver.PlatformModifier);
+            await driver.WaitForAsync(() => model.IsContentsFindVisible && findBox.IsFocused);
+            Assert.False(previous.IsEffectivelyEnabled);
+            Assert.False(next.IsEffectivelyEnabled);
+
+            findBox.Text = "absent";
+            await driver.WaitForAsync(() => model.ContentsFindText == "absent");
+            Assert.True(previous.IsEffectivelyEnabled);
+            Assert.True(next.IsEffectivelyEnabled);
+            WindowDriver.Click(next);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "No matches");
+            Assert.False(previous.IsEffectivelyEnabled);
+            Assert.False(next.IsEffectivelyEnabled);
+            Assert.True(findBox.IsFocused);
+
+            findBox.Text = "beta";
+            await driver.WaitForAsync(() => model.ContentsFindText == "beta");
+            Assert.Equal(string.Empty, model.ContentsFindStatus);
+            Assert.True(previous.IsEffectivelyEnabled);
+            Assert.True(next.IsEffectivelyEnabled);
+            WindowDriver.Click(next);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "1 of 1" && model.CurrentContentsLine == 3);
+            Assert.True(previous.IsEffectivelyEnabled);
+            Assert.True(next.IsEffectivelyEnabled);
+            WindowDriver.Click(next);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "1 of 1");
+            Assert.True(findBox.IsFocused);
+
+            findBox.Text = "needle";
+            await driver.WaitForAsync(() => model.ContentsFindText == "needle");
+            WindowDriver.Click(next);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "2 of 2" && model.CurrentContentsLine == 4);
+            Assert.True(previous.IsEffectivelyEnabled);
+            Assert.True(next.IsEffectivelyEnabled);
+
+            findBox.Text = string.Empty;
+            await driver.WaitForAsync(() => model.ContentsFindText == string.Empty);
+            Assert.False(previous.IsEffectivelyEnabled);
+            Assert.False(next.IsEffectivelyEnabled);
+
+            findBox.Text = "needle";
+            await driver.WaitForAsync(() => model.ContentsFindText == "needle");
+            WindowDriver.Click(next);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "1 of 2");
+
+            await ClickTreeRowAsync(driver, browser, model, "other.txt");
+            await driver.WaitForAsync(() => model.SelectedRow?.Path == "other.txt" && !model.IsContentsLoading &&
+                                          model.HasContentsLines && !model.IsContentsFindVisible);
+            WindowDriver.Press(browser, PhysicalKey.F, WindowDriver.PlatformModifier);
+            await driver.WaitForAsync(() => model.IsContentsFindVisible && findBox.IsFocused);
+            Assert.Equal(string.Empty, model.ContentsFindText);
+            Assert.False(previous.IsEffectivelyEnabled);
+            Assert.False(next.IsEffectivelyEnabled);
+
+            findBox.Text = "gamma";
+            await driver.WaitForAsync(() => model.ContentsFindText == "gamma");
+            WindowDriver.Click(next);
+            await driver.WaitForAsync(() => model.ContentsFindStatus == "1 of 1" && model.CurrentContentsLine == 1);
+            Assert.True(previous.IsEffectivelyEnabled);
+            Assert.True(next.IsEffectivelyEnabled);
+        });
+    }
+
     private static async Task FocusTreeRowAsync(
         WindowDriver driver, RepoBrowserWindow browser, ListBox tree, RepoTreeRow row)
     {

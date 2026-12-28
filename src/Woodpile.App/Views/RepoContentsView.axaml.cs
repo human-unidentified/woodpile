@@ -11,11 +11,15 @@ namespace Woodpile.App.Views;
 
 public sealed partial class RepoContentsView : UserControl
 {
+    private bool _keepFindFocusOnMatchClick;
+
     public RepoContentsView()
     {
         InitializeComponent();
         FolderList.AddHandler(KeyDownEvent, OnFolderListKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
         FindBox.KeyDown += OnFindBoxKeyDown;
+        AddHandler(PointerPressedEvent, OnViewPointerPressed, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, OnViewPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
     private RepoBrowserViewModel? ViewModel => DataContext as RepoBrowserViewModel;
@@ -105,6 +109,40 @@ public sealed partial class RepoContentsView : UserControl
         ContentsControl.CurrentLine = 0;
         FolderList.ItemsSource = null;
         FindBox.Text = string.Empty;
+    }
+
+    private void OnViewPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        var source = e.Source as Visual;
+        var button = source as Button ?? source?.FindAncestorOfType<Button>();
+        _keepFindFocusOnMatchClick = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed &&
+            (ReferenceEquals(button, PreviousMatchButton) || ReferenceEquals(button, NextMatchButton)) &&
+            FindBox.IsKeyboardFocusWithin;
+    }
+
+    private void OnViewPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _keepFindFocusOnMatchClick = false;
+    }
+
+    private void OnPreviousMatchClick(object? sender, RoutedEventArgs e) => NavigateMatch(forward: false);
+
+    private void OnNextMatchClick(object? sender, RoutedEventArgs e) => NavigateMatch(forward: true);
+
+    private void NavigateMatch(bool forward)
+    {
+        var restoreFindFocus = _keepFindFocusOnMatchClick;
+        _keepFindFocusOnMatchClick = false;
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        viewModel.FindInContents(forward);
+        if (restoreFindFocus)
+        {
+            FindBox.Focus();
+        }
     }
 
     private void OnFindBoxKeyDown(object? sender, KeyEventArgs e)
