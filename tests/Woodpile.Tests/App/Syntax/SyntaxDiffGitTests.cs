@@ -20,7 +20,7 @@ public sealed class SyntaxDiffGitTests : IDisposable
     public void Dispose() => _repo.Dispose();
 
     [Fact]
-    public async Task WorkingDiffs_OfOneFile_GetColors()
+    public Task WorkingDiffs_OfOneFile_GetColors() => UiThread.Run(async () =>
     {
         Commit("int before = 1;\n", "a.cs", "b.cs");
         _repo.WriteFile("a.cs", "// staged\n");
@@ -42,10 +42,10 @@ public sealed class SyntaxDiffGitTests : IDisposable
 
             await AssertCommentAsync(tab.ChangesDiffLines, file: 0, word);
         }
-    }
+    });
 
     [Fact]
-    public async Task WorkingDiff_OfSeveralFiles_GetsColorsByFile()
+    public Task WorkingDiff_OfSeveralFiles_GetsColorsByFile() => UiThread.Run(async () =>
     {
         Commit("int before = 1;\n", "a.cs");
         _repo.WriteFile("a.cs", "// tracked\n");
@@ -59,10 +59,10 @@ public sealed class SyntaxDiffGitTests : IDisposable
 
         await AssertCommentAsync(tab.ChangesDiffLines, file: 0, "tracked");
         await AssertCommentAsync(tab.ChangesDiffLines, file: 1, "untracked");
-    }
+    });
 
     [Fact]
-    public async Task CommitDiffs_GetColors()
+    public Task CommitDiffs_GetColors() => UiThread.Run(async () =>
     {
         Commit("int before = 1;\n", "a.cs", "b.cs");
         _repo.WriteFile("a.cs", "// first\n");
@@ -80,10 +80,10 @@ public sealed class SyntaxDiffGitTests : IDisposable
         await _ui.WaitForObservedAsync();
         await AssertCommentAsync(tab.DiffLines, file: 0, "first");
         await AssertCommentAsync(tab.DiffLines, file: 1, "second");
-    }
+    });
 
     [Fact]
-    public async Task FileHistoryDiff_GetsColors()
+    public Task FileHistoryDiff_GetsColors() => UiThread.Run(async () =>
     {
         Commit("int before = 1;\n", "a.cs");
         _repo.WriteFile("a.cs", "// history\n");
@@ -94,7 +94,7 @@ public sealed class SyntaxDiffGitTests : IDisposable
         await tab.FileHistory.ShowSelectionAsync([tab.FileHistory.Entries[0]]);
 
         await AssertCommentAsync(tab.FileHistory.DiffLines, file: 0, "history");
-    }
+    });
 
     private void Commit(string content, params string[] paths)
     {

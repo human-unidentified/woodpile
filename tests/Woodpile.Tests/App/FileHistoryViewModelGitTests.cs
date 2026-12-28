@@ -15,7 +15,7 @@ public sealed class FileHistoryViewModelGitTests : IDisposable
     public void Dispose() => _repo.Dispose();
 
     [Fact]
-    public async Task Selection_ComparesTwoCommits_AndCloseClearsTheModel()
+    public Task Selection_ComparesTwoCommits_AndCloseClearsTheModel() => UiThread.Run(async () =>
     {
         foreach (var text in new[] { "one", "two", "three" })
         {
@@ -56,7 +56,7 @@ public sealed class FileHistoryViewModelGitTests : IDisposable
         Assert.Empty(history.Entries);
         Assert.Null(history.SelectedEntry);
         Assert.Equal("Select a commit", history.DiffHeader);
-    }
+    });
 
     [Fact]
     public async Task RenameHistory_UsesBoundedDiffWithOldAndNewPaths()

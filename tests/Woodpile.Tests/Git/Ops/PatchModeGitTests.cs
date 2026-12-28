@@ -65,7 +65,7 @@ public sealed class PatchModeGitTests
     }
 
     [Fact]
-    public async Task ChangedLinkInIndex_TheTabTurnsOffLineActions()
+    public Task ChangedLinkInIndex_TheTabTurnsOffLineActions() => UiThread.Run(async () =>
     {
         using var repo = NewRepo();
         CommitEntry(repo, "120000", "link", "target");
@@ -84,7 +84,7 @@ public sealed class PatchModeGitTests
         Assert.False(tab.CanApplySelectedLines);
         Assert.Equal(PartialChangeOps.LinkLinesReason, tab.LineActionsBlockedReason);
         Assert.Null(tab.PartialActionsBlockedReason);
-    }
+    });
 
     private static TempRepo NewRepo()
     {

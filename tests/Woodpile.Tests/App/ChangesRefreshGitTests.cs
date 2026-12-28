@@ -29,7 +29,7 @@ public sealed class ChangesRefreshGitTests : IDisposable
     }
 
     [Fact]
-    public async Task UntrackedFile_ShowsTheNewText()
+    public Task UntrackedFile_ShowsTheNewText() => UiThread.Run(async () =>
     {
         Write("new.txt", "before\n");
         await SelectAsync("new.txt");
@@ -39,10 +39,10 @@ public sealed class ChangesRefreshGitTests : IDisposable
         await RefreshAsync();
 
         Assert.Equal(["after!"], Texts);
-    }
+    });
 
     [Fact]
-    public async Task UntrackedFile_ThatGrowsOverTheLimit_AndShrinksAgain()
+    public Task UntrackedFile_ThatGrowsOverTheLimit_AndShrinksAgain() => UiThread.Run(async () =>
     {
         Write("new.txt", "small\n");
         await SelectAsync("new.txt");
@@ -56,10 +56,10 @@ public sealed class ChangesRefreshGitTests : IDisposable
         await RefreshAsync();
         Assert.Equal("new.txt", _tab.ChangesDiffHeader);
         Assert.Equal(["small again"], Texts);
-    }
+    });
 
     [Fact]
-    public async Task UntrackedFolder_StaysTheSame()
+    public Task UntrackedFolder_StaysTheSame() => UiThread.Run(async () =>
     {
         Write("folder/a.txt", "a\n");
         await SelectAsync("folder/");
@@ -70,12 +70,12 @@ public sealed class ChangesRefreshGitTests : IDisposable
 
         Assert.Equal("folder/ (untracked folder)", _tab.ChangesDiffHeader);
         Assert.Same(lines, _tab.ChangesDiffLines);
-    }
+    });
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task BinaryFile_ShowsTheNewSize(bool tracked)
+    public Task BinaryFile_ShowsTheNewSize(bool tracked) => UiThread.Run(async () =>
     {
         if (tracked)
         {
@@ -91,10 +91,10 @@ public sealed class ChangesRefreshGitTests : IDisposable
         await RefreshAsync();
 
         Assert.Equal(["Binary file, 7 bytes"], Texts);
-    }
+    });
 
     [Fact]
-    public async Task Submodule_ShowsTheNewCommit()
+    public Task Submodule_ShowsTheNewCommit() => UiThread.Run(async () =>
     {
         using var child = SubmoduleTestHelpers.CreateChild();
         using var parent = SubmoduleTestHelpers.CreateParentWithSubmodule(child);
@@ -123,10 +123,10 @@ public sealed class ChangesRefreshGitTests : IDisposable
             "commit", "--quiet", "--allow-empty", "-m", "Local work");
         await RefreshAsync();
         Assert.Contains(Texts, text => text.EndsWith("Local work", StringComparison.Ordinal));
-    }
+    });
 
     [Fact]
-    public async Task Conflict_ShowsTheEditedFile()
+    public Task Conflict_ShowsTheEditedFile() => UiThread.Run(async () =>
     {
         Write("a.txt", "base\n");
         _repo.Commit("Base");
@@ -144,10 +144,10 @@ public sealed class ChangesRefreshGitTests : IDisposable
         await RefreshAsync();
 
         Assert.Equal(["resolved"], Texts);
-    }
+    });
 
     [Fact]
-    public async Task RenamedFile_ShowsTheNewStagedText()
+    public Task RenamedFile_ShowsTheNewStagedText() => UiThread.Run(async () =>
     {
         Write("old.txt", "one\ntwo\nthree\nfour\nfive\n");
         _repo.Commit("Add a file");
@@ -160,12 +160,12 @@ public sealed class ChangesRefreshGitTests : IDisposable
         await RefreshAsync();
 
         Assert.Contains("FIVE", Texts);
-    }
+    });
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TextFile_ShowsTheNewText(bool isStaged)
+    public Task TextFile_ShowsTheNewText(bool isStaged) => UiThread.Run(async () =>
     {
         Write("a.txt", "one\n");
         _repo.Commit("Add a file");
@@ -185,12 +185,12 @@ public sealed class ChangesRefreshGitTests : IDisposable
                 _repo.Run("add", "a.txt");
             }
         }
-    }
+    });
 
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task FailedLoad_ShowsTheFileWhenItCanBeRead(int files)
+    public Task FailedLoad_ShowsTheFileWhenItCanBeRead(int files) => UiThread.Run(async () =>
     {
         Write("a.txt", "a\n");
         Write("b.txt", "b\n");
@@ -204,12 +204,12 @@ public sealed class ChangesRefreshGitTests : IDisposable
         await RefreshAsync();
 
         Assert.Contains("a", Texts);
-    }
+    });
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task SeveralFiles_ReadOnlyTheChangedOne(bool isStaged)
+    public Task SeveralFiles_ReadOnlyTheChangedOne(bool isStaged) => UiThread.Run(async () =>
     {
         await SelectManyAsync(8, isStaged);
         _git.Clear();
@@ -226,10 +226,10 @@ public sealed class ChangesRefreshGitTests : IDisposable
         Assert.Equal(8, _tab!.ChangesDiffLines!.Count(line => line.Kind == DiffLineKind.FileHeader));
         // One asks whether it is a submodule, one reads the diff.
         Assert.Equal(2, _git.Reads.Count);
-    }
+    });
 
     [Fact]
-    public async Task SeveralFiles_WithoutAChange_StartNoGit()
+    public Task SeveralFiles_WithoutAChange_StartNoGit() => UiThread.Run(async () =>
     {
         await SelectManyAsync(40);
         var lines = _tab!.ChangesDiffLines;
@@ -240,13 +240,13 @@ public sealed class ChangesRefreshGitTests : IDisposable
 
         Assert.Empty(_git.Reads);
         Assert.Same(lines, _tab.ChangesDiffLines);
-    }
+    });
 
     [Theory]
     [InlineData("new.txt")]
     [InlineData("data.bin")]
     [InlineData("a.txt")]
-    public async Task OneFile_WithoutAChange_StartsNoGit_AndATouchKeepsTheLines(string path)
+    public Task OneFile_WithoutAChange_StartsNoGit_AndATouchKeepsTheLines(string path) => UiThread.Run(async () =>
     {
         WriteOneOfEach();
         await SelectAsync(path);
@@ -270,7 +270,7 @@ public sealed class ChangesRefreshGitTests : IDisposable
         _git.Clear();
         await RefreshAsync();
         Assert.Empty(_git.Reads);
-    }
+    });
 
     [Fact]
     public Task RefreshesDuringARun_AskForOneMoreRun() => UiThread.Run(async () =>
@@ -359,7 +359,7 @@ public sealed class ChangesRefreshGitTests : IDisposable
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task RefreshByTheUser_ReadsAFileThatLooksTheSame(int files)
+    public Task RefreshByTheUser_ReadsAFileThatLooksTheSame(int files) => UiThread.Run(async () =>
     {
         WriteOneOfEach();
         await SelectAsync(files == 1 ? ["a.txt"] : ["a.txt", "new.txt"]);
@@ -372,7 +372,7 @@ public sealed class ChangesRefreshGitTests : IDisposable
         await _ui.WaitForObservedAsync();
         Assert.DoesNotContain("two", Texts);
         Assert.Contains(Texts, text => text.StartsWith("Binary file", StringComparison.Ordinal));
-    }
+    });
 
     [Theory]
     [InlineData(true)]

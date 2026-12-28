@@ -19,7 +19,7 @@ public sealed class DiscardShownFileGitTests : IDisposable
     [Theory]
     [InlineData("a.txt")]
     [InlineData("new.txt")]
-    public async Task EditedAfterThePaneShowedIt_GivesOneNotice_AndShowsTheNewText(string path)
+    public Task EditedAfterThePaneShowedIt_GivesOneNotice_AndShowsTheNewText(string path) => UiThread.Run(async () =>
     {
         _repo.WriteFile("a.txt", "one\n");
         _repo.Commit("Add a file");
@@ -40,10 +40,10 @@ public sealed class DiscardShownFileGitTests : IDisposable
         Assert.Equal($"{path} changed after you looked at it. The diff now shows the new content.", notice);
         Assert.Contains(tab.ChangesDiffLines!, line => line.Text == "important work");
         Assert.Null(await tab.ReadDiscardNoticeAsync(tab.SelectedChanges));
-    }
+    });
 
     [Fact]
-    public async Task TrackedBinaryEditedAfterThePaneShowedIt_GivesTheSizeNotice_AndF5ClearsIt()
+    public Task TrackedBinaryEditedAfterThePaneShowedIt_GivesTheSizeNotice_AndF5ClearsIt() => UiThread.Run(async () =>
     {
         WriteBinary("a.bin", 1);
         _repo.Commit("Add a binary file");
@@ -68,13 +68,13 @@ public sealed class DiscardShownFileGitTests : IDisposable
 
         void WriteBinary(string path, byte value) =>
             File.WriteAllBytes(Path.Combine(_repo.RepoPath, path), [0, value, value, value, value, value]);
-    }
+    });
 
     [Theory]
     [InlineData("new.bin")]
     [InlineData("big.txt")]
     [InlineData("new.txt")]
-    public async Task NewFileEditedAfterThePaneShowedIt_GivesTheNoticeAfterARefresh(string path)
+    public Task NewFileEditedAfterThePaneShowedIt_GivesTheNoticeAfterARefresh(string path) => UiThread.Run(async () =>
     {
         _repo.WriteFile("a.txt", "one\n");
         _repo.Commit("Add a file");
@@ -116,12 +116,12 @@ public sealed class DiscardShownFileGitTests : IDisposable
                 File.WriteAllText(fullPath, "one\ntwo\n");
             }
         }
-    }
+    });
 
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task ConflictedFile_KeepsTheShownState_AloneOrWithOtherFiles(int files)
+    public Task ConflictedFile_KeepsTheShownState_AloneOrWithOtherFiles(int files) => UiThread.Run(async () =>
     {
         _repo.Run("config", "core.autocrlf", "false");
         _repo.WriteFile("a.txt", "base\n");
@@ -151,7 +151,7 @@ public sealed class DiscardShownFileGitTests : IDisposable
         Assert.Equal(
             "a.txt changed after you looked at it. The diff now shows the new content, but not the line ending changes.",
             notice);
-    }
+    });
 
     // The filler keeps the hidden change outside the shown hunk.
     [Theory]
@@ -159,7 +159,7 @@ public sealed class DiscardShownFileGitTests : IDisposable
     [InlineData("ONE\n", 2)]
     [InlineData("one  \n", 1)]
     [InlineData("one  \n", 2)]
-    public async Task HiddenWhitespaceEdit_GivesTheNotice_AlsoAfterARefresh_AndKeepsTheLines(string firstLine, int files)
+    public Task HiddenWhitespaceEdit_GivesTheNotice_AlsoAfterARefresh_AndKeepsTheLines(string firstLine, int files) => UiThread.Run(async () =>
     {
         const string filler = "2\n3\n4\n5\n6\n7\n8\n9\n";
         _repo.Run("config", "core.autocrlf", "false");
@@ -208,13 +208,13 @@ public sealed class DiscardShownFileGitTests : IDisposable
             await tab.RefreshStatusAsync();
             await _ui.WaitForObservedAsync();
         }
-    }
+    });
 
     [Theory]
     [InlineData("new.txt", false)]
     [InlineData("folder/", false)]
     [InlineData("new.txt", true)]
-    public async Task NewFileSavedWhileTheQuestionIsOpen_IsNotDiscarded(string row, bool intentToAdd)
+    public Task NewFileSavedWhileTheQuestionIsOpen_IsNotDiscarded(string row, bool intentToAdd) => UiThread.Run(async () =>
     {
         var path = row == "folder/" ? "folder/new.txt" : row;
         _repo.WriteFile("a.txt", "one\n");
@@ -240,7 +240,7 @@ public sealed class DiscardShownFileGitTests : IDisposable
 
         await tab.DiscardChangesAsync(selection, await tab.ReadStampsAsync(selection, items));
         Assert.Equal([Path.GetFileName(path)], bin.Deleted);
-    }
+    });
 
     // It only takes notes. A test never uses the bin of the system.
     private sealed class Bin : IPlatformShell

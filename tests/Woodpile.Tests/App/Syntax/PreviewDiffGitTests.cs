@@ -33,7 +33,7 @@ public sealed class PreviewDiffGitTests : IDisposable
     private int GitCalls => _log.Entries.Count(entry => entry.Arguments.Contains("cat-file"));
 
     [Fact]
-    public async Task StashDiff_ColorsEachSide_AlsoForAnUntrackedFile_AndReadsItOnce()
+    public Task StashDiff_ColorsEachSide_AlsoForAnUntrackedFile_AndReadsItOnce() => UiThread.Run(async () =>
     {
         Commit("a.cs", Code);
         _repo.WriteFile("a.cs", Commented);
@@ -56,10 +56,10 @@ public sealed class PreviewDiffGitTests : IDisposable
 
         AssertComment(again, DiffLineKind.Added, "int value = 2;", expected: true);
         Assert.Equal((calls, 3), (GitCalls, _counts.Parses));
-    }
+    });
 
     [Fact]
-    public async Task Compare_TakesTheOldSideFromTheCommitThatGitCompares()
+    public Task Compare_TakesTheOldSideFromTheCommitThatGitCompares() => UiThread.Run(async () =>
     {
         Commit("a.cs", Code);
         _repo.Run("switch", "-c", "feature");
@@ -85,10 +85,10 @@ public sealed class PreviewDiffGitTests : IDisposable
 
         AssertComment(twoDot, DiffLineKind.Removed, "int value = 1;", expected: true);
         AssertComment(twoDot, DiffLineKind.Added, "int value = 2;", expected: true);
-    }
+    });
 
     [Fact]
-    public async Task BlameChange_GetsColors()
+    public Task BlameChange_GetsColors() => UiThread.Run(async () =>
     {
         Commit("a.cs", Code);
         Commit("a.cs", Commented);
@@ -101,7 +101,7 @@ public sealed class PreviewDiffGitTests : IDisposable
 
         AssertComment(lines, DiffLineKind.Added, "int value = 2;", expected: true);
         AssertComment(lines, DiffLineKind.Removed, "int value = 1;", expected: false);
-    }
+    });
 
     private Task<RepoTabViewModel> OpenAsync() =>
         TestTab.OpenAsync(_repo, _ui, _syntax, new GitRunner(_repo.Runner.ExecutablePath, _log));

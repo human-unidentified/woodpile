@@ -8,7 +8,7 @@ using Woodpile.Tests.Fixtures;
 namespace Woodpile.Tests.App;
 
 [Trait("Category", "Integration")]
-public sealed class OperationRunnerGitTests : IAsyncLifetime
+public sealed class OperationRunnerGitTests : IDisposable
 {
     private readonly TempRepo _repo = new();
     private readonly string _folder = Directory.CreateTempSubdirectory("woodpile-runner-").FullName;
@@ -19,38 +19,45 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
     private RepoTabViewModel _tab = null!;
     private OperationRunner _runner = null!;
 
-    public async Task InitializeAsync()
+    public OperationRunnerGitTests()
     {
         _repo.WriteFile("a.txt", "first");
         _repo.Commit("Add a file");
+    }
+
+    public void Dispose()
+    {
+        _tab.Dispose();
+        _repo.Dispose();
+        TestDirectory.Delete(_folder);
+    }
+
+    private async Task OpenTabAsync()
+    {
         _main = TestMainViewModel.Create(new SettingsStore(Path.Combine(_folder, "settings.json")), _ui, _dialogs);
         _runner = new OperationRunner(_main, _dialogs, (context, exception) => _logged.Add((context, exception)));
         _tab = await TestTab.OpenAsync(_repo, _ui);
         _main.Tabs.Add(_tab);
     }
 
-    public Task DisposeAsync()
-    {
-        _tab.Dispose();
-        _repo.Dispose();
-        TestDirectory.Delete(_folder);
-        return Task.CompletedTask;
-    }
-
     [Fact]
-    public async Task Run_Success_ClosesTheSheet()
+    public Task Run_Success_ClosesTheSheet() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         var error = await _runner.RunAsync(_tab, "Pushing", Succeed);
 
         Assert.Null(error);
         Assert.False(_tab.Progress.IsVisible);
         Assert.False(_tab.Progress.IsRunning);
         Assert.Empty(_dialogs.Shown);
-    }
+    });
 
     [Fact]
-    public async Task Run_Success_WithFullOutput_KeepsTheSheet()
+    public Task Run_Success_WithFullOutput_KeepsTheSheet() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         _main.ShowFullOutput = true;
 
         await _runner.RunAsync(_tab, "Pushing", Succeed, detail: "to origin");
@@ -58,23 +65,27 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         Assert.True(_tab.Progress.IsVisible);
         Assert.Equal("Pushing", _tab.Progress.Title);
         Assert.Equal("to origin", _tab.Progress.Detail);
-    }
+    });
 
     [Fact]
-    public async Task Run_Success_WithCloseOnSuccess_ClosesTheSheetWithFullOutput()
+    public Task Run_Success_WithCloseOnSuccess_ClosesTheSheetWithFullOutput() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         _main.ShowFullOutput = true;
 
         await _runner.RunAsync(_tab, "Pushing", Succeed, closeOnSuccess: true);
 
         Assert.False(_tab.Progress.IsVisible);
-    }
+    });
 
     [Theory]
     [InlineData(false, "Operation cancelled.")]
     [InlineData(true, "Skipped.")]
-    public async Task RunSteps_Stop_SkipsTheNextStepsAndKeepsTheTitle(bool done, string expected)
+    public Task RunSteps_Stop_SkipsTheNextStepsAndKeepsTheTitle(bool done, string expected) => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         var next = false;
         OperationStep[] steps =
         [
@@ -88,13 +99,15 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         Assert.False(next);
         Assert.Equal("Creating worktree", _tab.Progress.Title);
         Assert.Empty(_dialogs.Shown);
-    }
+    });
 
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, false)]
-    public async Task RunSteps_FailedStep_IsAWarningOnlyWhenItIsOptionalAndTheChangeExists(bool done, bool runsNext)
+    public Task RunSteps_FailedStep_IsAWarningOnlyWhenItIsOptionalAndTheChangeExists(bool done, bool runsNext) => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         var next = false;
         OperationStep[] steps =
         [
@@ -107,11 +120,13 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         Assert.Equal(runsNext, next);
         Assert.Contains("broken", error);
         Assert.Equal(runsNext, error!.StartsWith("First failed: ", StringComparison.Ordinal));
-    }
+    });
 
     [Fact]
-    public async Task Run_GitError_ShowsTheTextOfGit()
+    public Task Run_GitError_ShowsTheTextOfGit() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         var error = await _runner.RunAsync(_tab, "Pushing", (_, _) => throw GitError("  rejected\n"));
 
         Assert.Equal("rejected", error);
@@ -119,21 +134,25 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         Assert.Equal("rejected", _tab.Progress.Error);
         Assert.True(_tab.Progress.IsVisible);
         Assert.Empty(_logged);
-    }
+    });
 
     [Fact]
-    public async Task Run_Cancelled_SaysSo()
+    public Task Run_Cancelled_SaysSo() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         var error = await _runner.RunAsync(_tab, "Fetching", (_, _) => throw new OperationCanceledException());
 
         Assert.Equal("Operation cancelled.", error);
         Assert.Equal("Fetch cancelled", _tab.Progress.Title);
         Assert.Empty(_logged);
-    }
+    });
 
     [Fact]
-    public async Task Run_UnexpectedException_IsLogged()
+    public Task Run_UnexpectedException_IsLogged() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         var thrown = new InvalidOperationException("broken");
 
         var error = await _runner.RunAsync(_tab, "Checkout", (_, _) => throw thrown);
@@ -141,7 +160,7 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         Assert.Equal("broken", error);
         Assert.Equal("Checkout failed", _tab.Progress.Title);
         Assert.Equal([("Checkout", (Exception)thrown)], _logged);
-    }
+    });
 
     [Theory]
     [InlineData("Pushing", "Push failed", "Push cancelled")]
@@ -150,19 +169,23 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
     [InlineData("Committing", "Commit failed", "Commit cancelled")]
     [InlineData("Abort", "Abort failed", "Abort cancelled")]
     [InlineData("Delete failed", "Delete failed", "Delete cancelled")]
-    public async Task Run_NamesTheResultInTheTitle(string title, string failed, string cancelled)
+    public Task Run_NamesTheResultInTheTitle(string title, string failed, string cancelled) => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         await _runner.RunAsync(_tab, title, (_, _) => Task.FromResult<string?>("no"));
         Assert.Equal(failed, _tab.Progress.Title);
         _tab.Progress.Dismiss();
 
         await _runner.RunAsync(_tab, title, (_, _) => throw new OperationCanceledException());
         Assert.Equal(cancelled, _tab.Progress.Title);
-    }
+    });
 
     [Fact]
-    public async Task Run_WhileAnotherOperationRuns_DoesNotStart()
+    public Task Run_WhileAnotherOperationRuns_DoesNotStart() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         var gate = new TaskCompletionSource<string?>();
         var first = _runner.RunAsync(_tab, "Pulling", (_, _) => gate.Task);
         var started = false;
@@ -178,11 +201,13 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         Assert.Equal("Pulling", _tab.Progress.Title);
         gate.SetResult(null);
         await first;
-    }
+    });
 
     [Fact]
-    public async Task Run_WhileTheWindowCloses_DoesNotStart()
+    public Task Run_WhileTheWindowCloses_DoesNotStart() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         var started = false;
         _runner.CloseAfterOperations = true;
 
@@ -200,13 +225,15 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         Assert.Equal("Woodpile is closing.", error);
         Assert.False(started);
         Assert.False(_tab.Progress.IsVisible);
-    }
+    });
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Run_StoppedDuringAMerge_AsksToAbortIt(bool abort)
+    public Task Run_StoppedDuringAMerge_AsksToAbortIt(bool abort) => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         await StartConflictingMergeAsync();
         _dialogs.Answer(abort);
 
@@ -225,13 +252,15 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         {
             Assert.Null(_tab.Progress.Error);
         }
-    }
+    });
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Abort_OfATabThatClosesDuringTheQuestion_RunsNothing(bool gone)
+    public Task Abort_OfATabThatClosesDuringTheQuestion_RunsNothing(bool gone) => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         await StartConflictingMergeAsync();
         _dialogs.Answer(true, () =>
         {
@@ -248,11 +277,13 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         await _runner.ConfirmAndAbortAsync(_tab);
 
         Assert.True(File.Exists(Path.Combine(_repo.RepoPath, ".git", "MERGE_HEAD")));
-    }
+    });
 
     [Fact]
-    public async Task Run_StoppedWhileTheTabCloses_AsksNothing()
+    public Task Run_StoppedWhileTheTabCloses_AsksNothing() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         await StartConflictingMergeAsync();
 
         await _runner.RunAsync(_tab, "Pulling", (output, token) =>
@@ -262,11 +293,13 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         });
 
         Assert.Empty(_dialogs.Shown);
-    }
+    });
 
     [Fact]
-    public async Task Run_StoppedWhileTheWindowCloses_AsksNothing()
+    public Task Run_StoppedWhileTheWindowCloses_AsksNothing() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         await StartConflictingMergeAsync();
 
         await _runner.RunAsync(_tab, "Pulling", (output, token) =>
@@ -276,58 +309,70 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         });
 
         Assert.Empty(_dialogs.Shown);
-    }
+    });
 
     [Fact]
-    public async Task Run_StoppedNetworkOperation_AsksNothing()
+    public Task Run_StoppedNetworkOperation_AsksNothing() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         await StartConflictingMergeAsync();
 
         await _runner.RunAsync(_tab, "Fetching", StopThenFinish, kind: ProgressKind.Network);
 
         Assert.Empty(_dialogs.Shown);
-    }
+    });
 
     [Fact]
-    public async Task Run_StoppedRewrite_PointsToTheBackup()
+    public Task Run_StoppedRewrite_PointsToTheBackup() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         await _runner.RunAsync(_tab, "Drop commit", StopThenFinish, kind: ProgressKind.Rewrite);
 
         Assert.Equal("Git finished. To undo, restore the backup in Actions > Backups….", _main.StatusMessage);
         Assert.Empty(_dialogs.Shown);
-    }
+    });
 
     [Fact]
-    public async Task Run_RewriteStoppedBeforeTheStart_HasNoBackupToPointTo()
+    public Task Run_RewriteStoppedBeforeTheStart_HasNoBackupToPointTo() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         await _runner.RunAsync(_tab, "Drop commit", StopBeforeStart, kind: ProgressKind.Rewrite);
 
         Assert.Equal(string.Empty, _main.StatusMessage);
-    }
+    });
 
     [Fact]
-    public async Task Run_StoppedAfterTheStep_SaysSo()
+    public Task Run_StoppedAfterTheStep_SaysSo() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         await _runner.RunAsync(_tab, "Pulling", StopThenFinish);
 
         Assert.True(_tab.Progress.IsVisible);
         Assert.Equal(ProgressStopText.StoppedAfterStep, _tab.Progress.Detail);
         Assert.Contains("Stop requested. Git finished the current command.\n", _tab.Progress.Log);
-    }
+    });
 
     [Theory]
     [InlineData(ProgressKind.Local, ProgressStopText.StoppedMessage)]
     [InlineData(ProgressKind.Network, "Operation cancelled.")]
-    public async Task Run_StoppedBeforeTheStart_SaysWhy(ProgressKind kind, string expected)
+    public Task Run_StoppedBeforeTheStart_SaysWhy(ProgressKind kind, string expected) => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         var error = await _runner.RunAsync(_tab, "Pulling", StopBeforeStart, kind: kind);
 
         Assert.Equal(expected, error);
-    }
+    });
 
     [Fact]
-    public async Task RunQuiet_ShowsTheStatusUntilItEnds()
+    public Task RunQuiet_ShowsTheStatusUntilItEnds() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         _main.ActiveTab = _tab;
         var during = string.Empty;
 
@@ -340,11 +385,13 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         Assert.Equal("Stage all…", during);
         Assert.Equal(string.Empty, _main.StatusMessage);
         Assert.Equal(0, _runner.QuietFailures);
-    }
+    });
 
     [Fact]
-    public async Task RunQuiet_OfAnotherTab_LeavesTheStatus()
+    public Task RunQuiet_OfAnotherTab_LeavesTheStatus() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         _main.StatusMessage = "Refreshed";
         var during = string.Empty;
 
@@ -356,11 +403,13 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
 
         Assert.Equal("Refreshed", during);
         Assert.Equal("Refreshed", _main.StatusMessage);
-    }
+    });
 
     [Fact]
-    public async Task RunQuiet_EndOfAnOlderCommand_KeepsTheStatusOfTheNewerOne()
+    public Task RunQuiet_EndOfAnOlderCommand_KeepsTheStatusOfTheNewerOne() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         _main.ActiveTab = _tab;
         var older = new TaskCompletionSource();
         var newer = new TaskCompletionSource();
@@ -374,11 +423,13 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         newer.SetResult();
         await second;
         Assert.Equal(string.Empty, _main.StatusMessage);
-    }
+    });
 
     [Fact]
-    public async Task RunQuiet_CountsEachFailureAndShowsIt()
+    public Task RunQuiet_CountsEachFailureAndShowsIt() => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         var thrown = new InvalidOperationException("broken");
         _dialogs.Answer(FakeDialogs.Close);
         _dialogs.Answer(FakeDialogs.Close);
@@ -391,13 +442,15 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
             [new ShownError("Stage all failed", "index.lock exists"), new ShownError("Discard failed", "broken")],
             _dialogs.Shown);
         Assert.Equal([("Discard", (Exception)thrown)], _logged);
-    }
+    });
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RunningCommand_ReleasesTheGateOfItsTab(bool quiet)
+    public Task RunningCommand_ReleasesTheGateOfItsTab(bool quiet) => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         var git = new TaskCompletionSource();
         var first = _tab.DialogCommands.RunAsync(() => quiet
             ? _runner.RunQuietAsync(_tab, "Discard", _ => git.Task)
@@ -417,13 +470,15 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         Assert.True(opened);
         git.SetResult();
         await first;
-    }
+    });
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task CommandWithoutTheGate_KeepsTheGateOfTheCommandThatReads(bool quiet)
+    public Task CommandWithoutTheGate_KeepsTheGateOfTheCommandThatReads(bool quiet) => UiThread.Run(async () =>
     {
+        await OpenTabAsync();
+
         var read = new TaskCompletionSource();
         var reading = _tab.DialogCommands.RunAsync(() => read.Task);
         if (quiet)
@@ -449,7 +504,7 @@ public sealed class OperationRunnerGitTests : IAsyncLifetime
         await reading;
         await _tab.DialogCommands.RunAsync(OpenAsync);
         Assert.Equal(1, opened);
-    }
+    });
 
     private static Task<string?> Succeed(Action<string> output, CancellationToken token) => Task.FromResult<string?>(null);
 

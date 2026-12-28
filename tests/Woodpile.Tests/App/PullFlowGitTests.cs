@@ -9,7 +9,7 @@ using Woodpile.Tests.Git.Ops;
 namespace Woodpile.Tests.App;
 
 [Trait("Category", "Integration")]
-public sealed class PullFlowGitTests : IAsyncLifetime
+public sealed class PullFlowGitTests : IDisposable
 {
     private readonly TempRepo _repo = new();
     private readonly TempRepo _other = new();
@@ -25,26 +25,20 @@ public sealed class PullFlowGitTests : IAsyncLifetime
     {
         _remotePath = RemoteTestHelpers.CreateBareRemote();
         _store = new SettingsStore(Path.Combine(_folder, "settings.json"));
-    }
-
-    public Task InitializeAsync()
-    {
         RemoteTestHelpers.SeedRemote(_repo, _other, _remotePath);
-        return Task.CompletedTask;
     }
 
-    public Task DisposeAsync()
+    public void Dispose()
     {
         _tab?.Dispose();
         _repo.Dispose();
         _other.Dispose();
         RemoteTestHelpers.DeleteDirectory(_remotePath);
         TestDirectory.Delete(_folder);
-        return Task.CompletedTask;
     }
 
     [Fact]
-    public async Task CancelledDialog_PullsNothingAndSavesNothing()
+    public Task CancelledDialog_PullsNothingAndSavesNothing() => UiThread.Run(async () =>
     {
         PushRemoteCommit();
         _repo.Run("fetch", "--quiet");
@@ -64,12 +58,12 @@ public sealed class PullFlowGitTests : IAsyncLifetime
         Assert.Equal(head, Head(_repo));
         Assert.Equal(settings, ReadSettings());
         Assert.Equal(string.Empty, _tab.Progress.Title);
-    }
+    });
 
     [Theory]
     [InlineData(false, ProgressKind.Local)]
     [InlineData(true, ProgressKind.Rewrite)]
-    public async Task ConfirmedDialog_PullsAndSavesTheChoice(bool rebase, ProgressKind kind)
+    public Task ConfirmedDialog_PullsAndSavesTheChoice(bool rebase, ProgressKind kind) => UiThread.Run(async () =>
     {
         PushRemoteCommit();
         await OpenAsync();
@@ -82,10 +76,10 @@ public sealed class PullFlowGitTests : IAsyncLifetime
         Assert.Equal(kind, _tab.Progress.Kind);
         var pull = _store.Load().Pull;
         Assert.Equal(("origin", false, true, false, rebase), (pull.Remote, pull.CommitMerged, pull.IncludeMessages, pull.NoFastForward, pull.Rebase));
-    }
+    });
 
     [Fact]
-    public async Task RemoteBranchFromTheMenu_IsSelectedEvenWithNoTrackingRef()
+    public Task RemoteBranchFromTheMenu_IsSelectedEvenWithNoTrackingRef() => UiThread.Run(async () =>
     {
         await OpenAsync();
         _dialogs.Answer(null);
@@ -96,12 +90,12 @@ public sealed class PullFlowGitTests : IAsyncLifetime
         Assert.Equal(("origin", "new", (int?)null), (request.SelectedRemote, request.SelectedRemoteBranch, request.Behind));
         Assert.Equal(["main", "new"], request.RemoteBranches);
         Assert.Equal(["main", "new"], await request.ReadKnownBranches("origin"));
-    }
+    });
 
     [Theory]
     [InlineData("gone/main", "The selected branch has no configured remote.")]
     [InlineData(null, "No remote repository configured.")]
-    public async Task UnusableRemote_ShowsTheError(string? remoteBranch, string message)
+    public Task UnusableRemote_ShowsTheError(string? remoteBranch, string message) => UiThread.Run(async () =>
     {
         if (remoteBranch is null)
         {
@@ -114,12 +108,12 @@ public sealed class PullFlowGitTests : IAsyncLifetime
         await _main.Pull.RunAsync(_tab, remoteBranch);
 
         Assert.Equal([new ShownError("Pull", message)], _dialogs.Shown);
-    }
+    });
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TabThatIsNotActiveAfterTheRead_OpensNoDialog(bool hasRemote)
+    public Task TabThatIsNotActiveAfterTheRead_OpensNoDialog(bool hasRemote) => UiThread.Run(async () =>
     {
         if (!hasRemote)
         {
@@ -132,10 +126,10 @@ public sealed class PullFlowGitTests : IAsyncLifetime
         await Assert.ThrowsAsync<OperationCanceledException>(() => _main.Pull.RunAsync(_tab));
 
         Assert.Empty(_dialogs.Shown);
-    }
+    });
 
     [Fact]
-    public async Task Upstream_IgnoresTheLastRebaseChoice()
+    public Task Upstream_IgnoresTheLastRebaseChoice() => UiThread.Run(async () =>
     {
         PushRemoteCommit();
         CommitLocal();
@@ -149,12 +143,12 @@ public sealed class PullFlowGitTests : IAsyncLifetime
         Assert.Equal("Pull failed", _tab.Progress.Title);
         Assert.Equal(ProgressKind.Local, _tab.Progress.Kind);
         Assert.Empty(_dialogs.Shown);
-    }
+    });
 
     [Theory]
     [InlineData("merge", ProgressKind.Local, 2)]
     [InlineData("rebase", ProgressKind.Rewrite, 1)]
-    public async Task Upstream_UsesTheSettingOfTheRepository(string behavior, ProgressKind kind, int parents)
+    public Task Upstream_UsesTheSettingOfTheRepository(string behavior, ProgressKind kind, int parents) => UiThread.Run(async () =>
     {
         PushRemoteCommit();
         CommitLocal();
@@ -169,7 +163,7 @@ public sealed class PullFlowGitTests : IAsyncLifetime
         Assert.True(File.Exists(Path.Combine(_repo.RepoPath, "remote.txt")));
         Assert.Equal(kind, _tab.Progress.Kind);
         Assert.Equal(parents, _repo.Run("rev-list", "--parents", "-n", "1", "HEAD").StandardOutput.Trim().Split(' ').Length - 1);
-    }
+    });
 
     private async Task OpenAsync()
     {

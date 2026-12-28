@@ -40,7 +40,7 @@ public sealed class SubmoduleFlowGitTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task UpdateThatLeavesACommit_Asks(bool confirm)
+    public Task UpdateThatLeavesACommit_Asks(bool confirm) => UiThread.Run(async () =>
     {
         var head = CommitInSubmodule();
         await OpenAsync();
@@ -54,10 +54,10 @@ public sealed class SubmoduleFlowGitTests : IDisposable
         Assert.Equal([$"{SubmodulePath} ({head[..7]})"], request.Items);
         Assert.False(sheetIsOpen);
         Assert.Equal(confirm ? _recorded : head, Head());
-    }
+    });
 
     [Fact]
-    public async Task UpdateThatLeavesSeveralCommits_SaysHowToFindThoseThatTheListCuts()
+    public Task UpdateThatLeavesSeveralCommits_SaysHowToFindThoseThatTheListCuts() => UiThread.Run(async () =>
     {
         _repo.Run("submodule", "--quiet", "add", _child.RepoPath, "libs/other");
         _repo.Run("-C", "libs/other", "switch", "--quiet", "--detach");
@@ -71,10 +71,10 @@ public sealed class SubmoduleFlowGitTests : IDisposable
         var request = Assert.IsType<ConfirmRequest>(Assert.Single(_dialogs.Shown));
         Assert.Equal(2, request.Items!.Count);
         Assert.EndsWith("open the submodules in the list and create a branch in each one. Then update again to see if any are left.", request.Detail);
-    }
+    });
 
     [Fact]
-    public async Task UpdateThatLeavesNothing_AsksNothing()
+    public Task UpdateThatLeavesNothing_AsksNothing() => UiThread.Run(async () =>
     {
         CommitInSubmodule();
         _repo.Run("-C", SubmodulePath, "branch", "kept");
@@ -84,12 +84,12 @@ public sealed class SubmoduleFlowGitTests : IDisposable
 
         Assert.Empty(_dialogs.Shown);
         Assert.Equal(_recorded, Head());
-    }
+    });
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task CheckBeforeTheUpdate_ShowsTheProgressAndCanBeStopped(bool stop)
+    public Task CheckBeforeTheUpdate_ShowsTheProgressAndCanBeStopped(bool stop) => UiThread.Run(async () =>
     {
         var head = CommitInSubmodule();
         await OpenAsync();
@@ -114,10 +114,10 @@ public sealed class SubmoduleFlowGitTests : IDisposable
         Assert.Equal(stop ? 0 : 1, _dialogs.Shown.Count);
         Assert.Equal(stop, _tab.Progress.HasError);
         Assert.Equal(head, Head());
-    }
+    });
 
     [Fact]
-    public async Task CommitDuringTheQuestion_StopsTheUpdate()
+    public Task CommitDuringTheQuestion_StopsTheUpdate() => UiThread.Run(async () =>
     {
         CommitInSubmodule();
         await OpenAsync();
@@ -128,7 +128,7 @@ public sealed class SubmoduleFlowGitTests : IDisposable
 
         Assert.StartsWith("Nothing was updated. ", _tab.Progress.Error);
         Assert.Equal(late, Head());
-    }
+    });
 
     private async Task OpenAsync()
     {

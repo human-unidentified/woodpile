@@ -24,7 +24,7 @@ public sealed class DiffWhitespaceGitTests : IDisposable
     [InlineData("one\r\ntwo\r\n", DiffWhitespace.IgnoreLineEndings)]
     [InlineData("one\r\ntwo\r\n", DiffWhitespace.IgnoreAll)]
     [InlineData("  one\ntwo  \n", DiffWhitespace.IgnoreAll)]
-    public async Task FileWithOnlyHiddenChanges_StaysInTheList_AndSaysWhy(string changed, DiffWhitespace whitespace)
+    public Task FileWithOnlyHiddenChanges_StaysInTheList_AndSaysWhy(string changed, DiffWhitespace whitespace) => UiThread.Run(async () =>
     {
         Commit("one\ntwo\n", "a.txt");
         _repo.WriteFile("a.txt", changed);
@@ -37,10 +37,10 @@ public sealed class DiffWhitespaceGitTests : IDisposable
         Assert.Equal("Only whitespace changes. They are hidden.", tab.ChangesDiffHiddenNotice);
         Assert.Null(tab.CaptureShownDiff());
         Assert.Empty(tab.WorkingDiffHunks);
-    }
+    });
 
     [Fact]
-    public async Task SpaceChange_IsNotHidden_ByTheLineEndingOption()
+    public Task SpaceChange_IsNotHidden_ByTheLineEndingOption() => UiThread.Run(async () =>
     {
         Commit("one\ntwo\n", "a.txt");
         _repo.WriteFile("a.txt", "  one\ntwo\n");
@@ -50,10 +50,10 @@ public sealed class DiffWhitespaceGitTests : IDisposable
 
         Assert.Null(tab.ChangesDiffHiddenNotice);
         Assert.Contains(tab.ChangesDiffLines!, line => line.Kind == DiffLineKind.Added);
-    }
+    });
 
     [Fact]
-    public async Task MixedFile_ShowsTheOtherChanges_AndRefusesHunksAndLines()
+    public Task MixedFile_ShowsTheOtherChanges_AndRefusesHunksAndLines() => UiThread.Run(async () =>
     {
         Commit("one\ntwo\n", "a.txt");
         _repo.WriteFile("a.txt", "one  \nTWO\n");
@@ -87,10 +87,10 @@ public sealed class DiffWhitespaceGitTests : IDisposable
         // A whole file action takes all changes.
         await tab.StageFilesAsync(["a.txt"]);
         Assert.Equal("one  \nTWO\n", _repo.Run("show", ":a.txt").StandardOutput);
-    }
+    });
 
     [Fact]
-    public async Task DiffWithIgnoredChanges_NeverBecomesAPatch()
+    public Task DiffWithIgnoredChanges_NeverBecomesAPatch() => UiThread.Run(async () =>
     {
         Commit("one\ntwo\n", "a.txt");
         _repo.WriteFile("a.txt", "one  \nTWO\n");
@@ -105,10 +105,10 @@ public sealed class DiffWhitespaceGitTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => operations.DiscardAsync(_repo.RepoPath, file, groups));
         Assert.Empty(_repo.Run("diff", "--cached").StandardOutput);
         Assert.Equal("one  \nTWO\n", Read("a.txt"));
-    }
+    });
 
     [Fact]
-    public async Task RenamedFileWithHiddenChanges_KeepsItsText()
+    public Task RenamedFileWithHiddenChanges_KeepsItsText() => UiThread.Run(async () =>
     {
         Commit("one\ntwo\nthree\nfour\n", "a.txt");
         _repo.Run("mv", "a.txt", "b.txt");
@@ -120,12 +120,12 @@ public sealed class DiffWhitespaceGitTests : IDisposable
 
         Assert.Equal("Renamed from a.txt.", Assert.Single(tab.ChangesDiffLines!).Text);
         Assert.NotNull(tab.ChangesDiffHiddenNotice);
-    }
+    });
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RealEditAfterTheNotice_ShowsUpOnTheNextStatusRefresh(bool twoFiles)
+    public Task RealEditAfterTheNotice_ShowsUpOnTheNextStatusRefresh(bool twoFiles) => UiThread.Run(async () =>
     {
         string[] paths = twoFiles ? ["a.txt", "b.txt"] : ["a.txt"];
         Commit("one\ntwo\n", paths);
@@ -154,10 +154,10 @@ public sealed class DiffWhitespaceGitTests : IDisposable
 
         Assert.Contains(tab.ChangesDiffLines!, line => line.Text == "REAL WORK");
         Assert.Equal(twoFiles, tab.ChangesDiffHiddenNotice is not null);
-    }
+    });
 
     [Fact]
-    public async Task ModeChangeWithHiddenChanges_KeepsItsText()
+    public Task ModeChangeWithHiddenChanges_KeepsItsText() => UiThread.Run(async () =>
     {
         Commit("one\ntwo\n", "a.sh", "b.sh");
         _repo.WriteFile("a.sh", "one  \ntwo\n");
@@ -168,10 +168,10 @@ public sealed class DiffWhitespaceGitTests : IDisposable
         await SelectAsync(tab, tab.StagedChanges.Single());
 
         Assert.Equal("The file mode changed. Whitespace changes are hidden.", tab.ChangesDiffHiddenNotice);
-    }
+    });
 
     [Fact]
-    public async Task LineActions_ComeBack_WhenTheOptionsAreOffAgain()
+    public Task LineActions_ComeBack_WhenTheOptionsAreOffAgain() => UiThread.Run(async () =>
     {
         Commit("one\ntwo\n", "a.txt");
         _repo.WriteFile("a.txt", "one  \nTWO\n");
@@ -189,10 +189,10 @@ public sealed class DiffWhitespaceGitTests : IDisposable
         Assert.True(tab.CanDiscardSelectedLines);
         await tab.ApplySelectedLinesAsync(tab.CaptureShownDiff()!);
         Assert.Equal("one  \nTWO\n", _repo.Run("show", ":a.txt").StandardOutput);
-    }
+    });
 
     [Fact]
-    public async Task CommitAndFileHistoryDiffs_FollowTheOptions()
+    public Task CommitAndFileHistoryDiffs_FollowTheOptions() => UiThread.Run(async () =>
     {
         Commit("one\ntwo\n", "a.txt", "b.txt");
         _repo.WriteFile("a.txt", "  one\ntwo\n");
@@ -229,10 +229,10 @@ public sealed class DiffWhitespaceGitTests : IDisposable
         Assert.Null(tab.FileHistory.DiffHiddenNotice);
         Assert.Contains(tab.DiffLines!, line => line.Text == "  one");
         Assert.Contains(tab.FileHistory.DiffLines!, line => line.Text == "  one");
-    }
+    });
 
     [Fact]
-    public async Task ChangedOption_ReadsAndParsesNoColorsAgain()
+    public Task ChangedOption_ReadsAndParsesNoColorsAgain() => UiThread.Run(async () =>
     {
         Commit("int one = 1;\nint two = 2;\n", "a.cs");
         _repo.WriteFile("a.cs", "int one = 1;  \nint two = 3;\n");
@@ -252,7 +252,7 @@ public sealed class DiffWhitespaceGitTests : IDisposable
 
         Assert.DoesNotContain(tab.FileHistory.DiffLines!, line => line is { Kind: DiffLineKind.Added, Text: "int one = 1;  " });
         Assert.Equal(parses, counts.Parses);
-    }
+    });
 
     private async Task ShowColorsAsync(SyntaxService service, IReadOnlyList<DiffLine>? lines)
     {

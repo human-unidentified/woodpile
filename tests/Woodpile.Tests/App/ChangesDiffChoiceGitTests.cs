@@ -28,7 +28,7 @@ public sealed class ChangesDiffChoiceGitTests : IDisposable
     }
 
     [Fact]
-    public async Task StagedCopy_ShowsAndUnstagesTheSelectedFile()
+    public Task StagedCopy_ShowsAndUnstagesTheSelectedFile() => UiThread.Run(async () =>
     {
         _repo.Run("config", "diff.renames", "copies");
         _repo.Run("config", "status.renames", "copies");
@@ -46,10 +46,10 @@ public sealed class ChangesDiffChoiceGitTests : IDisposable
         }
 
         Assert.Equal(Lines + "changed\n", _repo.Run("show", ":a.txt").StandardOutput);
-    }
+    });
 
     [Fact]
-    public async Task StagedRenameWithStatusRenamesOff_ShowsDiffOfBothRows()
+    public Task StagedRenameWithStatusRenamesOff_ShowsDiffOfBothRows() => UiThread.Run(async () =>
     {
         _repo.Run("config", "status.renames", "false");
         _repo.WriteFile("a.txt", Lines);
@@ -66,13 +66,13 @@ public sealed class ChangesDiffChoiceGitTests : IDisposable
         await SelectAsync("a.txt", staged: true);
         Assert.Equal("a.txt", _tab!.ChangesDiffHeader);
         Assert.Contains(_tab.ChangesDiffLines!, line => line.Kind == DiffLineKind.Removed && line.Text == "three");
-    }
+    });
 
     [Theory]
     [InlineData("120000", false)]
     [InlineData("120000", true)]
     [InlineData("100644", true)]
-    public async Task TypeChange_TurnsOffHunkAndLineActions(string oldMode, bool staged)
+    public Task TypeChange_TurnsOffHunkAndLineActions(string oldMode, bool staged) => UiThread.Run(async () =>
     {
         _repo.Run("config", "core.symlinks", "true");
         AddEntry(oldMode, "target");
@@ -97,10 +97,10 @@ public sealed class ChangesDiffChoiceGitTests : IDisposable
         Assert.False(_tab.CanApplySelectedLines);
         await Record.ExceptionAsync(() => _tab.ApplyHunkAsync(_tab.CaptureShownDiff()!, 0));
         Assert.Equal(before, _repo.Run("ls-files", "-s").StandardOutput);
-    }
+    });
 
     [Fact]
-    public async Task Link_RefusesDiscardOfSelectedLines()
+    public Task Link_RefusesDiscardOfSelectedLines() => UiThread.Run(async () =>
     {
         _repo.Run("config", "core.symlinks", "false");
         AddEntry("120000", "target");
@@ -112,10 +112,10 @@ public sealed class ChangesDiffChoiceGitTests : IDisposable
         Assert.True(_tab.ShowDiscardSelectedLines);
         Assert.False(_tab.CanDiscardSelectedLines);
         Assert.Equal(PartialChangeOps.LinkLinesReason, _tab.LineDiscardBlockedReason);
-    }
+    });
 
     [Fact]
-    public async Task Submodule_HasNoLinesToDiscard()
+    public Task Submodule_HasNoLinesToDiscard() => UiThread.Run(async () =>
     {
         using var library = new TempRepo();
         library.WriteFile("lib.txt", "lib\n");
@@ -130,7 +130,7 @@ public sealed class ChangesDiffChoiceGitTests : IDisposable
         Assert.False(_tab.HasSelectedLines);
         Assert.False(_tab.CanDiscardSelectedLines);
         Assert.Null(_tab.CaptureShownDiff());
-    }
+    });
 
     private void AddEntry(string mode, string content)
     {

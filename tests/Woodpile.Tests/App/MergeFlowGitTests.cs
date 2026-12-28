@@ -31,7 +31,7 @@ public sealed class MergeFlowGitTests : IDisposable
     }
 
     [Fact]
-    public async Task CancelledDialog_MergesNothing()
+    public Task CancelledDialog_MergesNothing() => UiThread.Run(async () =>
     {
         AddFeatureBranch();
         await OpenAsync();
@@ -43,13 +43,13 @@ public sealed class MergeFlowGitTests : IDisposable
         Assert.Equal([new MergeDialogRequest("feature", "main")], _dialogs.Shown);
         Assert.Equal(head, Head());
         Assert.Equal(string.Empty, _tab.Progress.Title);
-    }
+    });
 
     [Theory]
     [InlineData(MergeMode.Default, 1, true)]
     [InlineData(MergeMode.NoFastForward, 2, true)]
     [InlineData(MergeMode.Squash, 0, false)]
-    public async Task ConfirmedDialog_MergesInTheChosenMode(MergeMode mode, int parents, bool headMoves)
+    public Task ConfirmedDialog_MergesInTheChosenMode(MergeMode mode, int parents, bool headMoves) => UiThread.Run(async () =>
     {
         AddFeatureBranch();
         await OpenAsync();
@@ -62,10 +62,10 @@ public sealed class MergeFlowGitTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_repo.RepoPath, "feature.txt")));
         Assert.Equal(headMoves, head != Head());
         Assert.Equal(parents, _repo.Run("rev-list", "--parents", "-n", "1", "HEAD").StandardOutput.Trim().Split(' ').Length - 1);
-    }
+    });
 
     [Fact]
-    public async Task Candidates_AreTheOtherBranches()
+    public Task Candidates_AreTheOtherBranches() => UiThread.Run(async () =>
     {
         AddFeatureBranch();
         await OpenAsync();
@@ -74,10 +74,10 @@ public sealed class MergeFlowGitTests : IDisposable
 
         Assert.Equal([new MergeCandidate("feature", "feature")], candidates);
         Assert.Empty(_dialogs.Shown);
-    }
+    });
 
     [Fact]
-    public async Task NoOtherBranch_ShowsTheError()
+    public Task NoOtherBranch_ShowsTheError() => UiThread.Run(async () =>
     {
         await OpenAsync();
         _dialogs.Answer(FakeDialogs.Close);
@@ -85,10 +85,10 @@ public sealed class MergeFlowGitTests : IDisposable
         Assert.Null(await _main.Merge.ReadCandidatesAsync(_tab));
 
         Assert.Equal([new ShownError("Merge", "No branches available to merge.")], _dialogs.Shown);
-    }
+    });
 
     [Fact]
-    public async Task TabThatIsNotActiveAfterTheRead_OpensNoDialog()
+    public Task TabThatIsNotActiveAfterTheRead_OpensNoDialog() => UiThread.Run(async () =>
     {
         AddFeatureBranch();
         await OpenAsync();
@@ -98,7 +98,7 @@ public sealed class MergeFlowGitTests : IDisposable
         await Assert.ThrowsAsync<OperationCanceledException>(() => _main.Merge.ConfirmAndMergeAsync(_tab, "feature"));
 
         Assert.Empty(_dialogs.Shown);
-    }
+    });
 
     private async Task OpenAsync()
     {

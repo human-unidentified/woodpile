@@ -39,7 +39,7 @@ public sealed class WorktreeFlowGitTests : IDisposable
     }
 
     [Fact]
-    public async Task CancelledCreate_AddsNothing()
+    public Task CancelledCreate_AddsNothing() => UiThread.Run(async () =>
     {
         await OpenAsync();
         _dialogs.Answer(null);
@@ -50,10 +50,10 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.Equal(["main"], request.LocalBranches);
         Assert.False(Directory.Exists(WorktreePath));
         Assert.Equal(string.Empty, _tab.Progress.Title);
-    }
+    });
 
     [Fact]
-    public async Task CreateRequest_ValidatesNewBranchNamesInGit()
+    public Task CreateRequest_ValidatesNewBranchNamesInGit() => UiThread.Run(async () =>
     {
         await OpenAsync();
         _dialogs.Answer(null);
@@ -65,10 +65,10 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.True(await request.ValidateName!("feature/demo", CancellationToken.None));
         Assert.False(await request.ValidateName!("bad..name", CancellationToken.None));
         Assert.False(await request.ValidateName!("bad name", CancellationToken.None));
-    }
+    });
 
     [Fact]
-    public async Task ConfirmedCreate_AddsTheWorktreeWithItsLabelsAndOpensItsTab()
+    public Task ConfirmedCreate_AddsTheWorktreeWithItsLabelsAndOpensItsTab() => UiThread.Run(async () =>
     {
         await OpenAsync();
         var statuses = RecordStatuses();
@@ -81,10 +81,10 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.Equal(2, _main.Tabs.Count);
         Assert.Null(_tab.Progress.Error);
         Assert.Contains(statuses, status => status.StartsWith("Worktree created: ", StringComparison.Ordinal));
-    }
+    });
 
     [Fact]
-    public async Task FailedCreate_KeepsTheErrorInTheSheet()
+    public Task FailedCreate_KeepsTheErrorInTheSheet() => UiThread.Run(async () =>
     {
         await OpenAsync();
         _dialogs.Answer(new WorktreeCreateDialogResult("feature", false, "no-such-commit", "", "", false, false));
@@ -95,10 +95,10 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.NotNull(_tab.Progress.Error);
         Assert.Equal("Creating worktree", _tab.Progress.Title);
         Assert.Single(_main.Tabs);
-    }
+    });
 
     [Fact]
-    public async Task CancelledDelete_KeepsTheWorktree()
+    public Task CancelledDelete_KeepsTheWorktree() => UiThread.Run(async () =>
     {
         AddWorktree();
         await OpenAsync();
@@ -109,12 +109,12 @@ public sealed class WorktreeFlowGitTests : IDisposable
         var request = Assert.IsType<DeleteWorktreeDialogRequest>(Assert.Single(_dialogs.Shown));
         Assert.Equal(("feature", "main", true), (request.BranchName, request.BaseBranch, request.BranchMerged));
         Assert.True(Directory.Exists(WorktreePath));
-    }
+    });
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task ConfirmedDelete_RemovesTheWorktreeAndTheChosenBranch(bool deleteBranch)
+    public Task ConfirmedDelete_RemovesTheWorktreeAndTheChosenBranch(bool deleteBranch) => UiThread.Run(async () =>
     {
         AddWorktree();
         await OpenAsync();
@@ -124,10 +124,10 @@ public sealed class WorktreeFlowGitTests : IDisposable
 
         Assert.False(Directory.Exists(WorktreePath));
         Assert.Equal(!deleteBranch, _repo.Run("branch", "--list", "feature").StandardOutput.Trim().Length > 0);
-    }
+    });
 
     [Fact]
-    public async Task FileWrittenWhileTheDeleteQuestionIsOpen_KeepsTheWorktreeAlsoWithForce()
+    public Task FileWrittenWhileTheDeleteQuestionIsOpen_KeepsTheWorktreeAlsoWithForce() => UiThread.Run(async () =>
     {
         AddWorktree();
         await OpenAsync();
@@ -139,14 +139,14 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.True(File.Exists(file));
         Assert.StartsWith("Nothing was deleted. Files in this worktree changed", _tab.Progress.Error);
         Assert.NotEmpty(_repo.Run("branch", "--list", "feature").StandardOutput.Trim());
-    }
+    });
 
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
-    public async Task FileInUninitializedSubmodule_RefusesDeletion(bool late, bool force)
+    public Task FileInUninitializedSubmodule_RefusesDeletion(bool late, bool force) => UiThread.Run(async () =>
     {
         using var child = SubmoduleTestHelpers.CreateChild();
         _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
@@ -181,10 +181,10 @@ public sealed class WorktreeFlowGitTests : IDisposable
         {
             Assert.Contains("lib", Assert.IsType<ShownError>(Assert.Single(_dialogs.Shown)).Message);
         }
-    }
+    });
 
     [Fact]
-    public async Task CancelAfterFileAppearsInUninitializedGitlink_KeepsEverything()
+    public Task CancelAfterFileAppearsInUninitializedGitlink_KeepsEverything() => UiThread.Run(async () =>
     {
         using var child = SubmoduleTestHelpers.CreateChild();
         _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
@@ -200,10 +200,10 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.Equal("original bytes", File.ReadAllText(file));
         Assert.True(IsRegistered());
         Assert.NotEmpty(_repo.Run("branch", "--list", "feature").StandardOutput.Trim());
-    }
+    });
 
     [Fact]
-    public async Task GitlinkRemovedFromIndexWhileQuestionIsOpen_ProtectsNewFile()
+    public Task GitlinkRemovedFromIndexWhileQuestionIsOpen_ProtectsNewFile() => UiThread.Run(async () =>
     {
         using var child = SubmoduleTestHelpers.CreateChild();
         _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
@@ -227,10 +227,10 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.Contains("lib", _tab.Progress.Error);
         Assert.True(IsRegistered());
         Assert.NotEmpty(_repo.Run("branch", "--list", "feature").StandardOutput.Trim());
-    }
+    });
 
     [Fact]
-    public async Task GitlinkReplacedByFileWhileQuestionIsOpen_ProtectsReplacement()
+    public Task GitlinkReplacedByFileWhileQuestionIsOpen_ProtectsReplacement() => UiThread.Run(async () =>
     {
         using var child = SubmoduleTestHelpers.CreateChild();
         _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
@@ -256,10 +256,10 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.Contains("lib", _tab.Progress.Error);
         Assert.True(IsRegistered());
         Assert.NotEmpty(_repo.Run("branch", "--list", "feature").StandardOutput.Trim());
-    }
+    });
 
     [Fact]
-    public async Task FileReplacingGitlink_UsesTheChangedFileConfirmation()
+    public Task FileReplacingGitlink_UsesTheChangedFileConfirmation() => UiThread.Run(async () =>
     {
         using var child = SubmoduleTestHelpers.CreateChild();
         _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
@@ -277,10 +277,10 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.True(request.ChangesCount > 0);
         Assert.Equal("replacement", File.ReadAllText(path));
         Assert.True(IsRegistered());
-    }
+    });
 
     [Fact]
-    public async Task AssumedUnchangedGitlinkReplacedByFile_ShowsChangedFileConfirmation()
+    public Task AssumedUnchangedGitlinkReplacedByFile_ShowsChangedFileConfirmation() => UiThread.Run(async () =>
     {
         using var child = SubmoduleTestHelpers.CreateChild();
         _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
@@ -300,12 +300,12 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.Equal("replacement", File.ReadAllText(path));
         Assert.True(IsRegistered());
         Assert.NotEmpty(_repo.Run("branch", "--list", "feature").StandardOutput.Trim());
-    }
+    });
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task PruneThatLosesCommits_AsksAndKeepsThemAsABackup(bool confirm)
+    public Task PruneThatLosesCommits_AsksAndKeepsThemAsABackup(bool confirm) => UiThread.Run(async () =>
     {
         var head = AddMissingDetachedWorktree();
         await OpenAsync();
@@ -323,10 +323,10 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.Equal(confirm ? head : string.Empty, BackupShas());
         Assert.Equal(!confirm, IsRegistered());
         Assert.Equal(confirm, statuses.Contains("Missing worktrees pruned. Their commits are in Actions > Backups as detached-feature."));
-    }
+    });
 
     [Fact]
-    public async Task PruneThatLosesNothing_AsksNothing()
+    public Task PruneThatLosesNothing_AsksNothing() => UiThread.Run(async () =>
     {
         AddWorktree();
         TestDirectory.Delete(WorktreePath);
@@ -337,12 +337,12 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.Empty(_dialogs.Shown);
         Assert.False(IsRegistered());
         Assert.Empty(BackupShas());
-    }
+    });
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task PruneThatLosesSubmoduleCommits_NamesTheSubmodule(bool missingBeforeTheQuestion)
+    public Task PruneThatLosesSubmoduleCommits_NamesTheSubmodule(bool missingBeforeTheQuestion) => UiThread.Run(async () =>
     {
         using var child = SubmoduleTestHelpers.CreateChild();
         _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
@@ -369,10 +369,10 @@ public sealed class WorktreeFlowGitTests : IDisposable
         Assert.Equal(missingBeforeTheQuestion, request.Items!.Contains($"{submodule} (1 commit)"));
         Assert.Equal(!missingBeforeTheQuestion, IsRegistered());
         Assert.Equal(!missingBeforeTheQuestion, _tab.Progress.Error?.StartsWith("Nothing was pruned. ", StringComparison.Ordinal) ?? false);
-    }
+    });
 
     [Fact]
-    public async Task CancelledLabels_WriteNothing()
+    public Task CancelledLabels_WriteNothing() => UiThread.Run(async () =>
     {
         AddWorktree();
         await OpenAsync();
@@ -382,10 +382,10 @@ public sealed class WorktreeFlowGitTests : IDisposable
 
         Assert.IsType<WorktreeLabelsDialogRequest>(Assert.Single(_dialogs.Shown));
         Assert.Empty(Directory.EnumerateFiles(Path.Combine(_repo.RepoPath, ".git", "worktrees", "feature"), "woodpile.json"));
-    }
+    });
 
     [Fact]
-    public async Task ConfirmedLabels_AreSaved()
+    public Task ConfirmedLabels_AreSaved() => UiThread.Run(async () =>
     {
         AddWorktree();
         await OpenAsync();
@@ -396,10 +396,10 @@ public sealed class WorktreeFlowGitTests : IDisposable
 
         Assert.Equal("A task", _repo.Run("config", "branch.feature.description").StandardOutput.Trim());
         Assert.Contains("Worktree labels updated: feature", statuses);
-    }
+    });
 
     [Fact]
-    public async Task DiffAgainstBase_ShowsTheCommitsOfTheBranch()
+    public Task DiffAgainstBase_ShowsTheCommitsOfTheBranch() => UiThread.Run(async () =>
     {
         AddWorktree();
         File.WriteAllText(Path.Combine(WorktreePath, "feature.txt"), "feature");
@@ -412,7 +412,7 @@ public sealed class WorktreeFlowGitTests : IDisposable
 
         var request = Assert.IsType<DiffPreviewDialogRequest>(Assert.Single(_dialogs.Shown));
         Assert.Equal(("Worktree branch diff", "main...feature · 1 file"), (request.Title, request.Header));
-    }
+    });
 
     // A tab loads its file list in the background and puts that in the status bar at any time.
     private ConcurrentQueue<string> RecordStatuses()

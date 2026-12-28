@@ -8,7 +8,7 @@ using Woodpile.Tests.Git.Ops;
 namespace Woodpile.Tests.App;
 
 [Trait("Category", "Integration")]
-public sealed class PushFlowGitTests : IAsyncLifetime
+public sealed class PushFlowGitTests : IDisposable
 {
     // Not "origin", the default of the settings, so a saved remote is visible.
     private const string Remote = "team/backup";
@@ -26,12 +26,20 @@ public sealed class PushFlowGitTests : IAsyncLifetime
     {
         _remotePath = RemoteTestHelpers.CreateBareRemote();
         _store = new SettingsStore(Path.Combine(_folder, "settings.json"));
-    }
-
-    public async Task InitializeAsync()
-    {
         _repo.WriteFile("a.txt", "first");
         _repo.Commit("Add a file");
+    }
+
+    public void Dispose()
+    {
+        _tab.Dispose();
+        _repo.Dispose();
+        RemoteTestHelpers.DeleteDirectory(_remotePath);
+        TestDirectory.Delete(_folder);
+    }
+
+    private async Task OpenAsync()
+    {
         _main = TestMainViewModel.Create(_store, _ui, _dialogs);
         _main.PersistPreferences();
         _tab = await TestTab.OpenAsync(_repo, _ui);
@@ -39,18 +47,11 @@ public sealed class PushFlowGitTests : IAsyncLifetime
         _main.ActiveTab = _tab;
     }
 
-    public Task DisposeAsync()
-    {
-        _tab.Dispose();
-        _repo.Dispose();
-        RemoteTestHelpers.DeleteDirectory(_remotePath);
-        TestDirectory.Delete(_folder);
-        return Task.CompletedTask;
-    }
-
     [Fact]
-    public async Task CancelledDialog_PushesNothingAndSavesNothing()
+    public Task CancelledDialog_PushesNothingAndSavesNothing() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         await AddRemoteAsync();
         var settings = ReadSettings();
         _dialogs.Answer(null);
@@ -64,13 +65,15 @@ public sealed class PushFlowGitTests : IAsyncLifetime
             (request.LocalBranch, request.RemoteBranch, request.SelectedRemote, request.Track, request.PushAllTags, request.Ahead));
         AssertNothingPushed();
         Assert.Equal(settings, ReadSettings());
-    }
+    });
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TabThatIsNotActiveAfterTheRead_OpensNoDialog(bool hasRemote)
+    public Task TabThatIsNotActiveAfterTheRead_OpensNoDialog(bool hasRemote) => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         if (hasRemote)
         {
             await AddRemoteAsync();
@@ -81,11 +84,13 @@ public sealed class PushFlowGitTests : IAsyncLifetime
         await Assert.ThrowsAsync<OperationCanceledException>(() => _main.Push.RunAsync(_tab, "main"));
 
         Assert.Empty(_dialogs.Shown);
-    }
+    });
 
     [Fact]
-    public async Task ForcePushThatIsNotConfirmed_PushesNothingAndSavesNothing()
+    public Task ForcePushThatIsNotConfirmed_PushesNothingAndSavesNothing() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         await AddRemoteAsync();
         var settings = ReadSettings();
         _dialogs.Answer(new PushDialogResult(Remote, "main", "main", Track: false, PushAllTags: true, ForcePush: true));
@@ -104,13 +109,15 @@ public sealed class PushFlowGitTests : IAsyncLifetime
         AssertNothingPushed();
         Assert.Equal(settings, ReadSettings());
         Assert.Equal(("origin", true, false), (_main.PushRemote, _main.PushTrack, _main.PushAllTags));
-    }
+    });
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ConfirmedPush_PutsTheBranchOnTheRemoteAndSavesTheChoice(bool force)
+    public Task ConfirmedPush_PutsTheBranchOnTheRemoteAndSavesTheChoice(bool force) => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         await AddRemoteAsync();
         _repo.Run("tag", "v1");
         _dialogs.Answer(new PushDialogResult(Remote, "main", "published", Track: false, PushAllTags: true, ForcePush: force));
@@ -126,11 +133,13 @@ public sealed class PushFlowGitTests : IAsyncLifetime
         var push = _store.Load().Push;
         Assert.Equal((Remote, false, true), (push.Remote, push.Track, push.AllTags));
         Assert.Equal(0, _dialogs.UnusedAnswers);
-    }
+    });
 
     [Fact]
-    public async Task ConfirmedForcePush_ReplacesTheBranchOnTheRemote()
+    public Task ConfirmedForcePush_ReplacesTheBranchOnTheRemote() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         await AddRemoteAsync();
         _repo.Run("push", "--quiet", "-u", Remote, "main");
         _repo.Run("commit", "--quiet", "--amend", "-m", "Add the file again");
@@ -141,11 +150,13 @@ public sealed class PushFlowGitTests : IAsyncLifetime
         await _main.Push.RunAsync(_tab, "main");
 
         Assert.Equal(Sha(_repo.RepoPath, "HEAD"), Sha(_remotePath, "main"));
-    }
+    });
 
     [Fact]
-    public async Task ForCurrentBranch_ReadsTheStatusFirst()
+    public Task ForCurrentBranch_ReadsTheStatusFirst() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         await AddRemoteAsync();
         // Another program switches the branch, and the tab does not know it yet.
         _repo.Run("switch", "--quiet", "-c", "topic");
@@ -154,13 +165,15 @@ public sealed class PushFlowGitTests : IAsyncLifetime
         await _main.Push.RunForCurrentBranchAsync(_tab);
 
         Assert.Equal("topic", Assert.IsType<PushDialogRequest>(Assert.Single(_dialogs.Shown)).LocalBranch);
-    }
+    });
 
     [Theory]
     [InlineData("main", 1)]
     [InlineData("topic", null)]
-    public async Task Dialog_ShowsTheCommitsAheadOnlyForTheCurrentBranch(string branch, int? ahead)
+    public Task Dialog_ShowsTheCommitsAheadOnlyForTheCurrentBranch(string branch, int? ahead) => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         await AddRemoteAsync();
         _repo.Run("push", "--quiet", "-u", Remote, "main");
         _repo.Branch("topic");
@@ -171,21 +184,25 @@ public sealed class PushFlowGitTests : IAsyncLifetime
         await _main.Push.RunAsync(_tab, branch);
 
         Assert.Equal(ahead, Assert.IsType<PushDialogRequest>(Assert.Single(_dialogs.Shown)).Ahead);
-    }
+    });
 
     [Fact]
-    public async Task NoRemote_ShowsTheError()
+    public Task NoRemote_ShowsTheError() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         _dialogs.Answer(FakeDialogs.Close);
 
         await _main.Push.RunAsync(_tab, "main");
 
         Assert.Equal([new ShownError("Push", "No remote repository configured.")], _dialogs.Shown);
-    }
+    });
 
     [Fact]
-    public async Task ResultWithNoRemote_ShowsTheError()
+    public Task ResultWithNoRemote_ShowsTheError() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         await AddRemoteAsync();
         _dialogs.Answer(new PushDialogResult(string.Empty, "main", "main", Track: true, PushAllTags: false, ForcePush: false));
         _dialogs.Answer(FakeDialogs.Close);
@@ -194,11 +211,13 @@ public sealed class PushFlowGitTests : IAsyncLifetime
 
         Assert.Equal(new ShownError("Push", "Choose a remote repository."), _dialogs.Shown[1]);
         AssertNothingPushed();
-    }
+    });
 
     [Fact]
-    public async Task RemoteFromTheMenu_IsSelectedInTheDialog()
+    public Task RemoteFromTheMenu_IsSelectedInTheDialog() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         await AddRemoteAsync();
         _repo.Run("remote", "add", "second", _remotePath);
         _dialogs.Answer(null);
@@ -206,11 +225,13 @@ public sealed class PushFlowGitTests : IAsyncLifetime
         await _main.Push.RunAsync(_tab, "main", "second");
 
         Assert.Equal("second", Assert.IsType<PushDialogRequest>(Assert.Single(_dialogs.Shown)).SelectedRemote);
-    }
+    });
 
     [Fact]
-    public async Task AfterCommit_PushesToTheUpstreamWithNoDialog()
+    public Task AfterCommit_PushesToTheUpstreamWithNoDialog() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         await AddRemoteAsync();
         _repo.Run("push", "--quiet", "-u", Remote, "main:published");
         CommitChange();
@@ -222,13 +243,15 @@ public sealed class PushFlowGitTests : IAsyncLifetime
         Assert.Equal(["refs/heads/published"], RemoteRefs());
         Assert.Equal(Sha(_repo.RepoPath, "HEAD"), Sha(_remotePath, "published"));
         Assert.Equal(ProgressKind.Network, _tab.Progress.Kind);
-    }
+    });
 
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]
-    public async Task AfterCommit_UsesTheSavedTagAndTrackChoices(bool track, bool allTags)
+    public Task AfterCommit_UsesTheSavedTagAndTrackChoices(bool track, bool allTags) => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         await AddRemoteAsync();
         _repo.Run("push", "--quiet", "-u", Remote, "main");
         _repo.Run("tag", "v1");
@@ -240,11 +263,13 @@ public sealed class PushFlowGitTests : IAsyncLifetime
         await _main.Push.RunAfterCommitAsync(_tab);
 
         Assert.Equal(allTags, RemoteRefs().Contains("refs/tags/v1"));
-    }
+    });
 
     [Fact]
-    public async Task AfterCommit_WithADeletedUpstream_SaysThatNothingWasPushed()
+    public Task AfterCommit_WithADeletedUpstream_SaysThatNothingWasPushed() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         await AddRemoteAsync();
         _repo.Run("push", "--quiet", "-u", Remote, "main");
         _repo.Run("push", "--quiet", Remote, "main:other");
@@ -259,7 +284,7 @@ public sealed class PushFlowGitTests : IAsyncLifetime
         Assert.Equal("Push", error.Title);
         Assert.Equal($"The commit is done, but it was not pushed. {_tab.PushAfterCommitTip}", error.Message);
         Assert.Equal(["refs/heads/other"], RemoteRefs());
-    }
+    });
 
     private async Task AddRemoteAsync()
     {

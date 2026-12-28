@@ -7,23 +7,25 @@ using Woodpile.Tests.Fixtures;
 namespace Woodpile.Tests.App;
 
 [Trait("Category", "Integration")]
-public sealed class MarkConflictResolvedGitTests : IAsyncLifetime
+public sealed class MarkConflictResolvedGitTests : IDisposable
 {
     private readonly TempRepo _repo = ConflictRepo.Create();
+    private readonly InlineUiDispatcher _ui = new();
     private RepoTabViewModel _tab = null!;
 
-    public async Task InitializeAsync() => _tab = await TestTab.OpenAsync(_repo, new InlineUiDispatcher());
-
-    public Task DisposeAsync()
+    public void Dispose()
     {
         _tab.Dispose();
         _repo.Dispose();
-        return Task.CompletedTask;
     }
 
+    private async Task OpenAsync() => _tab = await TestTab.OpenAsync(_repo, _ui);
+
     [Fact]
-    public async Task MergeAbortedDuringTheQuestion_RunsNothing()
+    public Task MergeAbortedDuringTheQuestion_RunsNothing() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         var shown = await StartAsync("merge", "one");
         _repo.WriteFile("a.txt", "resolved");
         _repo.Run("merge", "--abort");
@@ -32,11 +34,13 @@ public sealed class MarkConflictResolvedGitTests : IAsyncLifetime
 
         Assert.Equal("main", ReadFile());
         Assert.Empty(_repo.Run("status", "--porcelain").StandardOutput);
-    }
+    });
 
     [Fact]
-    public async Task AnotherMergeDuringTheQuestion_KeepsItsConflict()
+    public Task AnotherMergeDuringTheQuestion_KeepsItsConflict() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         var shown = await StartAsync("merge", "one");
         _repo.Run("merge", "--abort");
         ConflictRepo.RunConflict(_repo, "merge", "two");
@@ -46,11 +50,13 @@ public sealed class MarkConflictResolvedGitTests : IAsyncLifetime
 
         Assert.Equal(conflict, ReadFile());
         Assert.NotEmpty(_repo.Run("ls-files", "--unmerged", "--", "a.txt").StandardOutput);
-    }
+    });
 
     [Fact]
-    public async Task SameOperation_MarksResolved()
+    public Task SameOperation_MarksResolved() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         var shown = await StartAsync("merge", "one");
         _repo.WriteFile("a.txt", "resolved");
 
@@ -58,7 +64,7 @@ public sealed class MarkConflictResolvedGitTests : IAsyncLifetime
 
         Assert.Empty(_repo.Run("ls-files", "--unmerged", "--", "a.txt").StandardOutput);
         Assert.Contains("a.txt", _repo.Run("diff", "--cached", "--name-only").StandardOutput);
-    }
+    });
 
     private async Task<OperationIdentity> StartAsync(params string[] arguments)
     {

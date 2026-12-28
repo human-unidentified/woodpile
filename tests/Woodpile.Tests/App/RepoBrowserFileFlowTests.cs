@@ -17,7 +17,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
     public void Dispose() => _repo.Dispose();
 
     [Fact]
-    public async Task CommitRequests_PassTheFixedSnapshotPathKindAndMode()
+    public Task CommitRequests_PassTheFixedSnapshotPathKindAndMode() => UiThread.Run(async () =>
     {
         var first = Commit("a.txt", "one\n", "First");
         var second = Commit("dir/b.txt", "two\n", "Second");
@@ -46,10 +46,10 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
                 Assert.Equal(TreeEntryKind.Blob, request.Kind);
                 Assert.Equal(BrowserDetailMode.History, request.Mode);
             });
-    }
+    });
 
     [Fact]
-    public async Task WorkingCopyRequest_UsesTheFixedHeadShaSnapshot_AlsoWhenDetached()
+    public Task WorkingCopyRequest_UsesTheFixedHeadShaSnapshot_AlsoWhenDetached() => UiThread.Run(async () =>
     {
         var head = Commit("a.txt", "one\n", "First");
         using var tab = await TestTab.OpenAsync(_repo, _ui);
@@ -72,10 +72,10 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
         request = Assert.Single(opened);
         Assert.Equal(head, request.Reference.Value);
         Assert.True(request.Reference.IsSnapshot);
-    }
+    });
 
     [Fact]
-    public async Task WorkingCopyRequest_CancelledOrClosedTab_OpensNothing()
+    public Task WorkingCopyRequest_CancelledOrClosedTab_OpensNothing() => UiThread.Run(async () =>
     {
         Commit("a.txt", "one\n", "First");
         var tab = await TestTab.OpenAsync(_repo, _ui);
@@ -91,10 +91,10 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
         await flow.OpenFileHistoryAtCommitAsync(tab, new string('a', 40), "a.txt");
 
         Assert.Empty(opened);
-    }
+    });
 
     [Fact]
-    public async Task OverlayRequest_UsesHeadForLegacyQuery_AndFixedShaWhenTheQueryHasOne()
+    public Task OverlayRequest_UsesHeadForLegacyQuery_AndFixedShaWhenTheQueryHasOne() => UiThread.Run(async () =>
     {
         var first = Commit("a.txt", "one\n", "First");
         var second = Commit("a.txt", "two\n", "Second");
@@ -125,7 +125,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
         Assert.True(request.Reference.IsSnapshot);
         Assert.Equal(BrowserDetailMode.History, request.Mode);
         Assert.NotEqual(second, request.Reference.Value);
-    }
+    });
 
     [Fact]
     public async Task BrowserHistoryEntry_PropagatesCurrentNodePathKindAndHistoryMode()
@@ -229,7 +229,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task OverlayRequest_FixedShaRespectsPreCancellation()
+    public Task OverlayRequest_FixedShaRespectsPreCancellation() => UiThread.Run(async () =>
     {
         var first = Commit("a.txt", "one\n", "First");
         using var tab = await TestTab.OpenAsync(_repo, _ui);
@@ -243,7 +243,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
         await flow.OpenFileHistoryFromOverlayAsync(tab, cancellation.Token);
 
         Assert.Empty(opened);
-    }
+    });
 
     [Fact]
     public async Task NavigateAsync_DuringRefSwitch_RetriesAndReportsReferenceChanged()
@@ -416,7 +416,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task OlderHeadResolution_FinishingAfterNewerFixedRequest_IsRejectedAsStale()
+    public Task OlderHeadResolution_FinishingAfterNewerFixedRequest_IsRejectedAsStale() => UiThread.Run(async () =>
     {
         var head = Commit("a.txt", "one\n", "First");
         var runner = new GitRunner(_repo.Runner.ExecutablePath);
@@ -445,7 +445,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
         Assert.Equal("b.txt", request.Path);
         Assert.True(request.Reference.IsSnapshot);
         Assert.Equal(head, request.Reference.Value);
-    }
+    });
 
     private string Commit(string path, string text, string message)
     {
