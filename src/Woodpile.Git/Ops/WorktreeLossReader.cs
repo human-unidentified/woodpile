@@ -1,3 +1,4 @@
+using System.Text;
 using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 
@@ -50,7 +51,8 @@ public sealed class WorktreeLossReader
             submodules.Add((folder, new WorktreeSubmodule(
                 path,
                 commits,
-                await CountAsync(folder, ["--walk-reflogs", "refs/stash"], cancellationToken).ConfigureAwait(false) ?? 0)));
+                await CountAsync(folder, ["--walk-reflogs", "refs/stash"], cancellationToken).ConfigureAwait(false) ?? 0)
+                { GitDirectory = Path.GetFullPath(folder) }));
         }
 
         return submodules.Select(submodule => submodule.Submodule).OrderBy(submodule => submodule.Path, StringComparer.Ordinal).ToList();
@@ -114,6 +116,7 @@ public sealed class WorktreeLossReader
         var listed = submodules.Select(submodule => submodule.Path).ToHashSet(StringComparer.Ordinal);
         var all = 0;
         var files = 0;
+        var filePaths = new HashSet<string>(StringComparer.Ordinal);
         var entries = result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries);
         for (var index = 0; index < entries.Length; index++)
         {
@@ -126,12 +129,40 @@ public sealed class WorktreeLossReader
                 || !listed.Contains(path))
             {
                 files++;
+                var pathParts = entries[index].Split(' ', fields[0] switch { "1" => 9, "2" => 10, "u" => 11, _ => 2 });
+                if (pathParts.Length > 1)
+                {
+                    filePaths.Add(pathParts[^1]);
+                }
             }
 
             // A rename has its old path in the next entry.
             if (fields[0] == "2")
             {
                 index++;
+            }
+        }
+
+        foreach (var path in await ReadGitlinksAsync(worktreePath, cancellationToken).ConfigureAwait(false))
+        {
+            var folder = worktreePath;
+            var parts = path.Split('/');
+            for (var index = 0; index < parts.Length; index++)
+            {
+                folder = Path.Combine(folder, parts[index]);
+                if (!TryGetAttributes(folder, out var attributes) || (attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    break;
+                }
+                if ((attributes & FileAttributes.Directory) == 0)
+                {
+                    if (index == parts.Length - 1 && !filePaths.Contains(path))
+                    {
+                        all++;
+                        files++;
+                    }
+                    break;
+                }
             }
         }
 
@@ -156,6 +187,178 @@ public sealed class WorktreeLossReader
         return ignored.FirstOrDefault(path => !path.EndsWith('/')) ?? ignored.FirstOrDefault();
     }
 
+    public async Task<IReadOnlyList<string>> ReadUnsafeGitlinksAsync(
+        string worktreePath,
+        IReadOnlyList<WorktreeSubmodule> submodules,
+        CancellationToken cancellationToken = default) =>
+        await ScanGitlinksAsync(worktreePath, submodules, [], null, string.Empty, cancellationToken).ConfigureAwait(false);
+
+    private async Task<IReadOnlyList<string>> ScanGitlinksAsync(
+        string worktreePath,
+        IReadOnlyList<WorktreeSubmodule> submodules,
+        IReadOnlyList<string> previousPaths,
+        HashSet<string>? observedPaths,
+        string prefix,
+        CancellationToken cancellationToken)
+    {
+        if (!Directory.Exists(worktreePath))
+        {
+            return [];
+        }
+
+        var currentPaths = await ReadGitlinksAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+        var current = currentPaths.ToHashSet(StringComparer.Ordinal);
+        foreach (var path in currentPaths)
+        {
+            observedPaths?.Add(prefix + path);
+        }
+        var localPrevious = previousPaths
+            .Where(path => path.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(path => path[prefix.Length..])
+            .Where(path => path.Length > 0);
+        var previous = localPrevious
+            .Where(path => !submodules.Any(submodule => path.Length > submodule.Path.Length
+                && path.StartsWith(submodule.Path + "/", StringComparison.Ordinal)))
+            .ToHashSet(StringComparer.Ordinal);
+        var paths = currentPaths.Concat(previous).Distinct(StringComparer.Ordinal);
+        var unsafePaths = new List<string>();
+        foreach (var path in paths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var wasCurrent = current.Contains(path);
+            var folder = worktreePath;
+            try
+            {
+                var missing = false;
+                foreach (var part in path.Split('/'))
+                {
+                    folder = Path.Combine(folder, part);
+                    FileAttributes attributes;
+                    try
+                    {
+                        attributes = File.GetAttributes(folder);
+                    }
+                    catch (FileNotFoundException)
+                    {
+                        missing = true;
+                        break;
+                    }
+                    catch (DirectoryNotFoundException)
+                    {
+                        missing = true;
+                        break;
+                    }
+
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    {
+                        unsafePaths.Add(path);
+                        missing = true;
+                        break;
+                    }
+                    if ((attributes & FileAttributes.Directory) == 0)
+                    {
+                        if (!wasCurrent
+                            || !string.Equals(folder, Path.GetFullPath(Path.Combine(worktreePath, path)), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                        {
+                            unsafePaths.Add(path);
+                        }
+                        missing = true;
+                        break;
+                    }
+                }
+
+                if (missing)
+                {
+                    continue;
+                }
+
+                var gitFile = Path.Combine(folder, ".git");
+                if (TryGetAttributes(gitFile, out _))
+                {
+                    var target = ResolveGitDirectory(gitFile);
+                    if (submodules.Any(submodule => submodule.Path == path && PathsEqual(submodule.GitDirectory, target)))
+                    {
+                        if (!wasCurrent)
+                        {
+                            unsafePaths.Add(path);
+                            continue;
+                        }
+                        if (await IsVerifiedCheckoutAsync(folder, target, cancellationToken).ConfigureAwait(false))
+                        {
+                            var nestedPrefix = path + "/";
+                            var nested = submodules
+                                .Where(submodule => submodule.Path.StartsWith(nestedPrefix, StringComparison.Ordinal))
+                                .Select(submodule => submodule with { Path = submodule.Path[nestedPrefix.Length..] })
+                                .ToList();
+                            unsafePaths.AddRange((await ScanGitlinksAsync(folder, nested, previousPaths, observedPaths, prefix + nestedPrefix, cancellationToken).ConfigureAwait(false))
+                                .Select(child => nestedPrefix + child));
+                            continue;
+                        }
+                    }
+                }
+
+                if (ContainsFilesOrLinks(folder, cancellationToken))
+                {
+                    unsafePaths.Add(path);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                unsafePaths.Add(path);
+            }
+        }
+
+        return unsafePaths;
+    }
+
+    internal static bool ContainsFilesOrLinks(string folder, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        foreach (var entry in Directory.EnumerateFileSystemEntries(folder))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var attributes = File.GetAttributes(entry);
+            if ((attributes & FileAttributes.ReparsePoint) != 0
+                || (attributes & FileAttributes.Directory) == 0
+                || ContainsFilesOrLinks(entry, cancellationToken))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public async Task ThrowIfUnsafeGitlinksAsync(
+        string worktreePath,
+        IReadOnlyList<WorktreeSubmodule> submodules,
+        CancellationToken cancellationToken = default)
+    {
+        var paths = await ReadUnsafeGitlinksAsync(worktreePath, submodules, cancellationToken).ConfigureAwait(false);
+        ThrowIfUnsafeGitlinks(paths);
+    }
+
+    public async Task<IReadOnlyList<string>> ReadGitlinkSnapshotAsync(
+        string worktreePath,
+        IReadOnlyList<WorktreeSubmodule> submodules,
+        CancellationToken cancellationToken = default)
+    {
+        var observed = new HashSet<string>(StringComparer.Ordinal);
+        var unsafePaths = await ScanGitlinksAsync(worktreePath, submodules, [], observed, string.Empty, cancellationToken).ConfigureAwait(false);
+        ThrowIfUnsafeGitlinks(unsafePaths);
+        return observed.ToList();
+    }
+
+    private static void ThrowIfUnsafeGitlinks(IReadOnlyList<string> paths)
+    {
+        if (paths.Count > 0)
+        {
+            throw new InvalidOperationException(
+                "Nothing was deleted. These submodule paths contain files that were not disclosed, or could not be verified. Check them and move any files out of the worktree before trying again:\n"
+                + string.Join("\n", paths));
+        }
+    }
+
     /// <summary>Throws when the worktree has more to lose than the question showed.</summary>
     /// <param name="shown">The result of <see cref="ReadChangesAsync"/> that the question showed.</param>
     public async Task ThrowIfChangedAsync(
@@ -163,6 +366,7 @@ public sealed class WorktreeLossReader
         string worktreePath,
         IReadOnlyList<WorktreeSubmodule> submodules,
         (int All, int Files) shown,
+        IReadOnlyList<string>? previousGitlinks = null,
         CancellationToken cancellationToken = default)
     {
         if ((await ReadSubmodulesAsync(repoPath, worktreePath, cancellationToken).ConfigureAwait(false)).Except(submodules).Any())
@@ -174,6 +378,7 @@ public sealed class WorktreeLossReader
         // A question that showed changed files asked the user to lose the changes.
         if (shown.Files > 0 || !Directory.Exists(worktreePath))
         {
+            ThrowIfUnsafeGitlinks(await ScanGitlinksAsync(worktreePath, submodules, previousGitlinks ?? [], null, string.Empty, cancellationToken).ConfigureAwait(false));
             return;
         }
 
@@ -184,25 +389,54 @@ public sealed class WorktreeLossReader
             throw new InvalidOperationException(
                 "Nothing was deleted. Files in this worktree changed while the question was open. Delete it again to see them.");
         }
+        ThrowIfUnsafeGitlinks(await ScanGitlinksAsync(worktreePath, submodules, previousGitlinks ?? [], null, string.Empty, cancellationToken).ConfigureAwait(false));
     }
 
     // Without its ".git" file, git in the folder reads the repository around it.
-    private static bool IsWorktree(string path) => Path.Exists(Path.Combine(path, ".git"));
+    private static bool IsWorktree(string path)
+    {
+        var git = Path.Combine(path, ".git");
+        if (!TryGetAttributes(git, out _))
+        {
+            return false;
+        }
+
+        RefuseLink(git);
+        return true;
+    }
 
     /// <summary>Works also when the folder of the worktree is gone. git still has its git folder then.</summary>
     private async Task<string?> FindGitDirAsync(string repoPath, string worktreePath, CancellationToken cancellationToken)
     {
         if (IsWorktree(worktreePath))
         {
-            return await new WorktreeOps(_runner).GetGitDirAsync(worktreePath, cancellationToken).ConfigureAwait(false);
+            var worktreeLink = Path.Combine(worktreePath, ".git");
+            var target = ResolveGitDirectory(worktreeLink);
+            if (!PathsEqual(worktreeLink, target))
+            {
+                var backLink = Path.Combine(target, "gitdir");
+                if (!TryGetAttributes(backLink, out _))
+                {
+                    throw new InvalidOperationException("Nothing was deleted. The worktree Git directory does not match its registration.");
+                }
+                RefuseLink(backLink);
+                var registeredLink = Path.GetFullPath(Path.Combine(target, RemovePointerLineEnding(File.ReadAllText(backLink))));
+                if (!PathsEqual(Path.GetFullPath(worktreeLink), registeredLink))
+                {
+                    throw new InvalidOperationException("Nothing was deleted. The worktree Git directory does not match its registration.");
+                }
+            }
         }
-
         var commonDir = await _runner.RunAsync(
             repoPath,
             ["rev-parse", "--git-common-dir"],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        var worktrees = Path.GetFullPath(Path.Combine(repoPath, commonDir.StandardOutput.Trim(), "worktrees"));
+        var worktrees = Path.GetFullPath(Path.Combine(repoPath, RemoveLineTerminator(commonDir.StandardOutput), "worktrees"));
+        if (TryGetAttributes(worktrees, out _))
+        {
+            RefuseLink(worktrees);
+        }
         if (!Directory.Exists(worktrees))
         {
             return null;
@@ -212,14 +446,23 @@ public sealed class WorktreeLossReader
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         foreach (var folder in Directory.EnumerateDirectories(worktrees))
         {
+            RefuseLink(folder);
             // The path in this file can be relative to its folder.
             var file = Path.Combine(folder, "gitdir");
+            if (TryGetAttributes(file, out _))
+            {
+                RefuseLink(file);
+            }
             if (File.Exists(file)
                 && string.Equals(
-                    Path.GetFullPath(Path.Combine(folder, (await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false)).Trim())),
+                    Path.GetFullPath(Path.Combine(folder, RemovePointerLineEnding(await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false)))),
                     link,
                     comparison))
             {
+                if (IsWorktree(worktreePath) && !PathsEqual(ResolveGitDirectory(Path.Combine(worktreePath, ".git")), folder))
+                {
+                    throw new InvalidOperationException("Nothing was deleted. The worktree Git directory does not match its registration.");
+                }
                 return folder;
             }
         }
@@ -235,30 +478,238 @@ public sealed class WorktreeLossReader
             return [modules];
         }
 
-        var index = await _runner.RunAsync(
-            worktreePath,
-            ["ls-files", "--stage", "-z"],
-            new GitOptions { BackgroundRead = true },
+        var places = new List<string> { modules };
+        await AddCheckoutPlacesAsync(worktreePath, worktreePath, gitDir, places, cancellationToken).ConfigureAwait(false);
+        return places;
+    }
+
+    private async Task AddCheckoutPlacesAsync(string checkout, string worktreePath, string gitDir, List<string> places, CancellationToken cancellationToken)
+    {
+        foreach (var path in await ReadGitlinksAsync(checkout, cancellationToken).ConfigureAwait(false))
+        {
+            var folder = checkout;
+            var safe = true;
+            foreach (var part in path.Split('/'))
+            {
+                folder = Path.Combine(folder, part);
+                try
+                {
+                    var attributes = File.GetAttributes(folder);
+                    if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
+                    {
+                        safe = false;
+                        break;
+                    }
+                }
+                catch (FileNotFoundException)
+                {
+                    safe = false;
+                    break;
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    safe = false;
+                    break;
+                }
+            }
+
+            if (!safe)
+            {
+                continue;
+            }
+
+            var git = Path.Combine(folder, ".git");
+            try
+            {
+                if (!TryGetAttributes(git, out _))
+                {
+                    continue;
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            var target = ResolveGitDirectory(git);
+            var allowedRoots = places.Select(place => Path.Combine(place, "modules")).Prepend(Path.Combine(gitDir, "modules"));
+            if (!PathsEqual(target, git) && !allowedRoots.Any(root => IsWithin(root, target)))
+            {
+                throw new InvalidOperationException($"Nothing was deleted. The submodule Git directory cannot be verified: {path}");
+            }
+            if (!PathsEqual(target, git))
+            {
+                var configPath = Path.Combine(target, "config");
+                RefuseLink(configPath);
+                var config = await _runner.RunAsync(worktreePath, ["config", "--null", "--file", configPath, "core.worktree"],
+                    new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (config.ExitCode != 0 || !PathsEqual(Path.GetFullPath(Path.Combine(target, config.StandardOutput.TrimEnd('\0'))), folder))
+                {
+                    throw new InvalidOperationException($"Nothing was deleted. The submodule Git directory does not match its checkout: {path}");
+                }
+            }
+            places.Add(git);
+            if (await IsVerifiedCheckoutAsync(folder, target, cancellationToken).ConfigureAwait(false))
+            {
+                await AddCheckoutPlacesAsync(folder, worktreePath, gitDir, places, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task<bool> IsVerifiedCheckoutAsync(string folder, string target, CancellationToken cancellationToken)
+    {
+        var top = await _runner.RunAsync(folder, ["rev-parse", "--show-toplevel"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        // An old submodule, or one that "git submodule add" took over, has its git folder inside the worktree.
-        return index.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries)
-            .Where(line => line.StartsWith("160000 ", StringComparison.Ordinal))
-            .Select(line => Path.Combine(worktreePath, line[(line.IndexOf('\t') + 1)..], ".git"))
-            .Prepend(modules)
-            .ToList();
+        if (top.ExitCode != 0 || !PathsEqual(Path.TrimEndingDirectorySeparator(Path.GetFullPath(RemoveLineTerminator(top.StandardOutput))),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder))))
+        {
+            return false;
+        }
+
+        var git = await _runner.RunAsync(folder, ["rev-parse", "--absolute-git-dir"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return git.ExitCode == 0 && PathsEqual(Path.GetFullPath(RemoveLineTerminator(git.StandardOutput)), target);
+    }
+
+    internal static string RemoveLineTerminator(string output) => output.EndsWith('\n') ? output[..^1] : output;
+
+    private static string RemovePointerLineEnding(string text) =>
+        text.EndsWith("\r\n", StringComparison.Ordinal) ? text[..^2]
+        : text.EndsWith('\n') ? text[..^1]
+        : text;
+
+    private async Task<IReadOnlyList<string>> ReadGitlinksAsync(string worktreePath, CancellationToken cancellationToken)
+    {
+        using var output = new MemoryStream();
+        await _runner.RunToStreamAsync(worktreePath, ["ls-files", "--stage", "-z"], output,
+            new GitOptions { BackgroundRead = true }, cancellationToken).ConfigureAwait(false);
+        return ParseGitlinks(output.ToArray());
+    }
+
+    internal static IReadOnlyList<string> ParseGitlinks(byte[] output)
+    {
+        var paths = new List<string>();
+        var encoding = new UTF8Encoding(false, true);
+        var start = 0;
+        for (var end = 0; end < output.Length; end++)
+        {
+            if (output[end] != 0)
+            {
+                continue;
+            }
+
+            var entry = output.AsSpan(start, end - start);
+            if (entry.StartsWith("160000 "u8))
+            {
+                var separator = entry.IndexOf((byte)'\t');
+                if (separator < 0)
+                {
+                    throw new InvalidOperationException("Nothing was deleted. A submodule path could not be verified.");
+                }
+
+                try
+                {
+                    paths.Add(encoding.GetString(entry[(separator + 1)..]));
+                }
+                catch (DecoderFallbackException)
+                {
+                    throw new InvalidOperationException(
+                        $"Nothing was deleted. A submodule path is not valid UTF-8 and cannot be checked (path bytes: {Convert.ToHexString(entry[(separator + 1)..])}).");
+                }
+            }
+            start = end + 1;
+        }
+
+        return paths.Distinct(StringComparer.Ordinal).ToList();
     }
 
     // The name of a submodule can have "/", so its git folder can be some folders deep.
     private static IEnumerable<string> FindGitFolders(string folder)
     {
+        if (TryGetAttributes(folder, out _))
+        {
+            RefuseLink(folder);
+        }
         if (!Directory.Exists(folder))
         {
             return [];
         }
 
-        return File.Exists(Path.Combine(folder, "HEAD")) && Directory.Exists(Path.Combine(folder, "objects"))
+        var head = Path.Combine(folder, "HEAD");
+        var objects = Path.Combine(folder, "objects");
+        if (TryGetAttributes(head, out _)) { RefuseLink(head); }
+        if (TryGetAttributes(objects, out _)) { RefuseLink(objects); }
+        return File.Exists(head) && Directory.Exists(objects)
             ? FindGitFolders(Path.Combine(folder, "modules")).Prepend(folder)
             : Directory.EnumerateDirectories(folder).SelectMany(FindGitFolders);
+    }
+
+    private static void RefuseLink(string path)
+    {
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+        {
+            throw new InvalidOperationException($"Nothing was deleted. A submodule or worktree metadata path is a link and cannot be verified: {path}");
+        }
+    }
+
+    private static string ResolveGitDirectory(string git)
+    {
+        RefuseLink(git);
+        var attributes = File.GetAttributes(git);
+        string target;
+        if ((attributes & FileAttributes.Directory) != 0)
+        {
+            target = Path.GetFullPath(git);
+        }
+        else
+        {
+            var text = RemovePointerLineEnding(File.ReadAllText(git));
+            if (!text.StartsWith("gitdir: ", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException($"Nothing was deleted. The Git directory pointer cannot be verified: {git}");
+            }
+            target = Path.Combine(Path.GetDirectoryName(git)!, text["gitdir: ".Length..]);
+        }
+
+        var root = Path.GetPathRoot(target)!;
+        var current = root;
+        foreach (var part in target[root.Length..].Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, part);
+            RefuseLink(current);
+        }
+        return Path.GetFullPath(current);
+    }
+
+    private static bool PathsEqual(string? first, string? second) =>
+        string.Equals(first, second, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
+    private static bool IsWithin(string root, string path)
+    {
+        var prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
+        return path.StartsWith(prefix, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    }
+
+    private static bool TryGetAttributes(string path, out FileAttributes attributes)
+    {
+        try
+        {
+            attributes = File.GetAttributes(path);
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            attributes = default;
+            return false;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            attributes = default;
+            return false;
+        }
     }
 
     private async Task<string> ReadPathAsync(
@@ -268,14 +719,19 @@ public sealed class WorktreeLossReader
         string folder,
         CancellationToken cancellationToken)
     {
+        var config = Path.Combine(folder, "config");
+        if (TryGetAttributes(config, out _))
+        {
+            RefuseLink(config);
+        }
         var result = await _runner.RunAsync(
             repoPath,
-            ["config", "--file", Path.Combine(folder, "config"), "core.worktree"],
+            ["config", "--null", "--file", config, "core.worktree"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         if (result.ExitCode == 0)
         {
-            var path = Path.GetRelativePath(worktreePath, Path.Combine(folder, result.StandardOutput.Trim())).Replace('\\', '/');
+            var path = Path.GetRelativePath(worktreePath, Path.Combine(folder, result.StandardOutput.TrimEnd('\0'))).Replace('\\', '/');
             if (!Path.IsPathRooted(path) && !path.StartsWith("../", StringComparison.Ordinal))
             {
                 return path;

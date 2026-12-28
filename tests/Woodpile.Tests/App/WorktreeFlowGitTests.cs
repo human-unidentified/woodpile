@@ -127,6 +127,167 @@ public sealed class WorktreeFlowGitTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task FileInUninitializedSubmodule_RefusesDeletion(bool late, bool force)
+    {
+        using var child = SubmoduleTestHelpers.CreateChild();
+        _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
+        _repo.Commit("Add submodule");
+        AddWorktree();
+        var file = Path.Combine(WorktreePath, "lib", "keep.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        if (!late)
+        {
+            File.WriteAllText(file, "original bytes");
+        }
+        await OpenAsync();
+        if (late)
+        {
+            _dialogs.Answer(new DeleteWorktreeDialogResult(force, DeleteBranch: true), () => File.WriteAllText(file, "original bytes"));
+        }
+        else
+        {
+            _dialogs.Answer(FakeDialogs.Close);
+        }
+
+        await _main.Worktree.DeleteAsync(_tab, Item());
+
+        Assert.Equal("original bytes", File.ReadAllText(file));
+        Assert.True(IsRegistered());
+        Assert.NotEmpty(_repo.Run("branch", "--list", "feature").StandardOutput.Trim());
+        if (late)
+        {
+            Assert.Contains("lib", _tab.Progress.Error);
+        }
+        else
+        {
+            Assert.Contains("lib", Assert.IsType<ShownError>(Assert.Single(_dialogs.Shown)).Message);
+        }
+    }
+
+    [Fact]
+    public async Task CancelAfterFileAppearsInUninitializedGitlink_KeepsEverything()
+    {
+        using var child = SubmoduleTestHelpers.CreateChild();
+        _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
+        _repo.Commit("Add submodule");
+        AddWorktree();
+        var file = Path.Combine(WorktreePath, "lib", "keep.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        await OpenAsync();
+        _dialogs.Answer(null, () => File.WriteAllText(file, "original bytes"));
+
+        await _main.Worktree.DeleteAsync(_tab, Item());
+
+        Assert.Equal("original bytes", File.ReadAllText(file));
+        Assert.True(IsRegistered());
+        Assert.NotEmpty(_repo.Run("branch", "--list", "feature").StandardOutput.Trim());
+    }
+
+    [Fact]
+    public async Task GitlinkRemovedFromIndexWhileQuestionIsOpen_ProtectsNewFile()
+    {
+        using var child = SubmoduleTestHelpers.CreateChild();
+        _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
+        _repo.Commit("Add submodule");
+        AddWorktree();
+        File.WriteAllText(Path.Combine(WorktreePath, "base.txt"), "already changed");
+        var file = Path.Combine(WorktreePath, "lib", "keep.txt");
+        byte[] bytes = [0, 1, 2, 255];
+        await OpenAsync();
+        _dialogs.Answer(new DeleteWorktreeDialogResult(Force: true, DeleteBranch: true), () =>
+        {
+            _repo.Run("-C", WorktreePath, "rm", "--cached", "-f", "--", "lib");
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file, bytes);
+        });
+
+        await _main.Worktree.DeleteAsync(_tab, Item());
+
+        Assert.True(Assert.IsType<DeleteWorktreeDialogRequest>(Assert.Single(_dialogs.Shown)).ChangesCount > 0);
+        Assert.Equal(bytes, File.ReadAllBytes(file));
+        Assert.Contains("lib", _tab.Progress.Error);
+        Assert.True(IsRegistered());
+        Assert.NotEmpty(_repo.Run("branch", "--list", "feature").StandardOutput.Trim());
+    }
+
+    [Fact]
+    public async Task GitlinkReplacedByFileWhileQuestionIsOpen_ProtectsReplacement()
+    {
+        using var child = SubmoduleTestHelpers.CreateChild();
+        _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
+        _repo.Commit("Add submodule");
+        AddWorktree();
+        File.WriteAllText(Path.Combine(WorktreePath, "base.txt"), "already changed");
+        var path = Path.Combine(WorktreePath, "lib");
+        await OpenAsync();
+        _dialogs.Answer(new DeleteWorktreeDialogResult(Force: true, DeleteBranch: true), () =>
+        {
+            _repo.Run("-C", WorktreePath, "rm", "--cached", "-f", "--", "lib");
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, true);
+            }
+            File.WriteAllText(path, "replacement");
+        });
+
+        await _main.Worktree.DeleteAsync(_tab, Item());
+
+        Assert.True(Assert.IsType<DeleteWorktreeDialogRequest>(Assert.Single(_dialogs.Shown)).ChangesCount > 0);
+        Assert.Equal("replacement", File.ReadAllText(path));
+        Assert.Contains("lib", _tab.Progress.Error);
+        Assert.True(IsRegistered());
+        Assert.NotEmpty(_repo.Run("branch", "--list", "feature").StandardOutput.Trim());
+    }
+
+    [Fact]
+    public async Task FileReplacingGitlink_UsesTheChangedFileConfirmation()
+    {
+        using var child = SubmoduleTestHelpers.CreateChild();
+        _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
+        _repo.Commit("Add submodule");
+        AddWorktree();
+        var path = Path.Combine(WorktreePath, "lib");
+        Directory.Delete(path);
+        File.WriteAllText(path, "replacement");
+        await OpenAsync();
+        _dialogs.Answer(null);
+
+        await _main.Worktree.DeleteAsync(_tab, Item());
+
+        var request = Assert.IsType<DeleteWorktreeDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.True(request.ChangesCount > 0);
+        Assert.Equal("replacement", File.ReadAllText(path));
+        Assert.True(IsRegistered());
+    }
+
+    [Fact]
+    public async Task AssumedUnchangedGitlinkReplacedByFile_ShowsChangedFileConfirmation()
+    {
+        using var child = SubmoduleTestHelpers.CreateChild();
+        _repo.Run("submodule", "--quiet", "add", child.RepoPath, "lib");
+        _repo.Commit("Add submodule");
+        AddWorktree();
+        _repo.Run("-C", WorktreePath, "update-index", "--assume-unchanged", "lib");
+        var path = Path.Combine(WorktreePath, "lib");
+        Directory.Delete(path);
+        File.WriteAllText(path, "replacement");
+        await OpenAsync();
+        _dialogs.Answer(null);
+
+        await _main.Worktree.DeleteAsync(_tab, Item());
+
+        var request = Assert.IsType<DeleteWorktreeDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal(1, request.ChangesCount);
+        Assert.Equal("replacement", File.ReadAllText(path));
+        Assert.True(IsRegistered());
+        Assert.NotEmpty(_repo.Run("branch", "--list", "feature").StandardOutput.Trim());
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task PruneThatLosesCommits_AsksAndKeepsThemAsABackup(bool confirm)
