@@ -324,7 +324,7 @@ public sealed class ChangesRefreshGitTests : IDisposable
         Write("gone.txt", "gone\n");
         Write("folder/a.txt", "a\n");
         await SelectAsync("small.txt");
-        File.Delete(Full("gone.txt"));
+        TestFileSystem.DeleteFile(Full("gone.txt"));
         using var reading = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         _tab!.ReadStamp = (path, version, isStaged, followsLink) =>

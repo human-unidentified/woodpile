@@ -229,7 +229,7 @@ public sealed class ChangesWindowTests(HeadlessApp app)
             {
                 File.Delete(path);
             }
-            catch (IOException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 return false;
             }

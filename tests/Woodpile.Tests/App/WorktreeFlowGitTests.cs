@@ -244,7 +244,7 @@ public sealed class WorktreeFlowGitTests : IDisposable
             _repo.Run("-C", WorktreePath, "rm", "--cached", "-f", "--", "lib");
             if (Directory.Exists(path))
             {
-                Directory.Delete(path, true);
+                TestFileSystem.DeleteDirectory(path, recursive: true);
             }
             File.WriteAllText(path, "replacement");
         });
