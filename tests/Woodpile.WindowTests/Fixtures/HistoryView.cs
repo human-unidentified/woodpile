@@ -44,7 +44,10 @@ internal sealed class HistoryView(WindowDriver driver)
     }
 
     /// <summary>Clicks inside the visible part of a row, even when its center is clipped by the list viewport.</summary>
-    public void Click(ListBoxItem row)
+    public void Click(ListBoxItem row) =>
+        WindowDriver.ClickAt(row, () => ClickPoint(row));
+
+    private Point ClickPoint(ListBoxItem row)
     {
         var top = Top(row);
         var visibleTop = Math.Max(top, 0);
@@ -55,13 +58,9 @@ internal sealed class HistoryView(WindowDriver driver)
         }
 
         var window = WindowDriver.WindowOf(_list);
-        var point = _list.TranslatePoint(
+        return _list.TranslatePoint(
             new Point(_list.Bounds.Width / 2, (visibleTop + visibleBottom) / 2),
             window) ?? throw new InvalidOperationException("The history list is not in its window.");
-        window.MouseMove(point);
-        window.MouseDown(point, MouseButton.Left);
-        window.MouseUp(point, MouseButton.Left);
-        window.MouseMove(default);
     }
 
     /// <summary>Selects a row in the middle of the history and moves it out of view.</summary>
