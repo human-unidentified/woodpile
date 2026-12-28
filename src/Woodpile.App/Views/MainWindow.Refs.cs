@@ -6,91 +6,31 @@ using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
-using Woodpile.Git.Running;
-using Woodpile.Platform.Text;
 
 namespace Woodpile.App.Views;
 
 public sealed partial class MainWindow
 {
-    private async void OnCreateTagClick(object? sender, RoutedEventArgs e) =>
-        await RunDialogCommandAsync(() => CreateTagAsync(useSelectedCommit: true), "New tag");
-
-    private async void OnCreateHeadTagClick(object? sender, RoutedEventArgs e) =>
-        await RunDialogCommandAsync(() => CreateTagAsync(useSelectedCommit: false), "New tag");
-
-    private async Task CreateTagAsync(bool useSelectedCommit)
+    private async void OnCreateTagClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+        await RunDialogCommandAsync(async () =>
         {
-            return;
-        }
-
-        if (useSelectedCommit && tab.SelectedCommit is { } selected)
-        {
-            await OpenCreateTagDialogAsync(viewModel, tab, selected.Sha, selected.ShortSha, selected.Subject);
-            return;
-        }
-
-        try
-        {
-            var head = await tab.Session.ReadHeadAsync();
-            if (string.IsNullOrEmpty(head.Sha))
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
-                await ShowTabDialogAsync(tab, new ErrorDialog("New tag", "Repository has no commits."));
-                return;
+                await viewModel.Tags.CreateAsync(tab, useSelectedCommit: true);
             }
-
-            var body = await tab.Session.ReadBodyAsync(head.Sha);
-            var subject = body.Split('\n')[0].TrimEnd('\r');
-            var shortSha = ShaText.ShortSha(head.Sha);
-            await OpenCreateTagDialogAsync(viewModel, tab, head.Sha, shortSha, subject);
-        }
-        catch (GitException exception)
-        {
-            await ShowTabDialogAsync(tab, new ErrorDialog("New tag", FormatError(exception)));
-        }
+        }, "New tag");
     }
 
-    private async Task OpenCreateTagDialogAsync(
-        MainWindowViewModel viewModel,
-        RepoTabViewModel tab,
-        string sha,
-        string shortSha,
-        string subject)
+    private async void OnCreateHeadTagClick(object? sender, RoutedEventArgs e)
     {
-        var remote = await tab.ResolveRemoteAsync(viewModel.PushRemote);
-        var existingTags = await tab.GetTagNamesAsync();
-        var tagOps = new TagOps(tab.Session.Runner);
-        var dialog = new NewTagDialog(
-            shortSha,
-            subject,
-            remote,
-            existingTags,
-            (name, token) => tagOps.IsValidNameAsync(tab.RepoPath, name, token));
-        var result = await ShowTabDialogAsync<NewTagDialogResult?>(tab, dialog);
-        if (result is null)
+        await RunDialogCommandAsync(async () =>
         {
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(result.Name))
-        {
-            await ShowTabDialogAsync(tab, new ErrorDialog("New tag", "Tag name is required."));
-            return;
-        }
-
-        await RunProgressCommandAsync(
-            tab,
-            "Create tag",
-            (output, token) => tab.CreateTagAsync(
-                result.Name,
-                sha,
-                result.Message,
-                remote ?? string.Empty,
-                result.PushToRemote,
-                output,
-                token));
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
+            {
+                await viewModel.Tags.CreateAsync(tab, useSelectedCommit: false);
+            }
+        }, "New tag");
     }
 
     private async void OnTagContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -137,7 +77,7 @@ public sealed partial class MainWindow
             IsEnabled = false,
         });
         flyout.Items.Add(new Separator());
-        AddAction("Checkout (detached HEAD)", () => CheckoutTagDetachedAsync(tab, tagName, item.Sha));
+        AddAction("Checkout (detached HEAD)", () => viewModel.Tags.CheckoutDetachedAsync(tab, tagName, item.Sha));
         AddAction(
             "New branch from tag...",
             () => viewModel.Branches.CreateAsync(tab, item.Sha, $"From tag: {tagName}"));
@@ -150,63 +90,12 @@ public sealed partial class MainWindow
                     return;
                 }
 
-                await RunProgressCommandAsync(
-                    tab,
-                    "Push tag",
-                    (output, token) => tab.PushTagAsync(tagName, remote, output, token),
-                    kind: ProgressKind.Network);
+                await viewModel.Tags.PushAsync(tab, tagName, remote);
             },
             isEnabled: remote is not null);
         AddAction("Copy name", () => CopyTextAsync(tagName));
-        AddAction("Delete...", () => DeleteTagWithDialogAsync(tab, tagName, remote));
+        AddAction("Delete...", () => viewModel.Tags.DeleteAsync(tab, tagName, remote));
         flyout.ShowAt(anchor, showAtPointer: showAtPointer);
-    }
-
-    private async Task CheckoutTagDetachedAsync(RepoTabViewModel tab, string tagName, string sha)
-    {
-        var ok = await new ConfirmDialog(
-            "Checkout detached",
-            $"Switch to detached HEAD at {tagName}?",
-            null,
-            "Checkout",
-            dangerous: false).ShowDialog<bool>(this);
-        if (!ok)
-        {
-            return;
-        }
-
-        await RunProgressCommandAsync(
-            tab,
-            "Checkout detached",
-            (output, token) => tab.CheckoutDetachedAsync(sha, output, token));
-    }
-
-    private async Task DeleteTagWithDialogAsync(
-        MainWindowViewModel viewModel,
-        RepoTabViewModel tab,
-        string tagName)
-    {
-        var remote = await tab.ResolveRemoteAsync(viewModel.PushRemote);
-        await DeleteTagWithDialogAsync(tab, tagName, remote);
-    }
-
-    private async Task DeleteTagWithDialogAsync(RepoTabViewModel tab, string tagName, string? remote)
-    {
-        var result = await ShowTabDialogAsync<DeleteTagDialogResult?>(tab, new DeleteTagDialog(tagName, remote));
-        if (result is null)
-        {
-            return;
-        }
-
-        await RunProgressCommandAsync(
-            tab,
-            "Delete tag",
-            (output, token) => tab.DeleteTagAsync(
-                tagName,
-                result.DeleteOnRemote,
-                remote ?? string.Empty,
-                output,
-                token));
     }
 
     private async void OnRemoteBranchContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -401,46 +290,19 @@ public sealed partial class MainWindow
     {
         await RunDialogCommandAsync(async () =>
         {
-            if (DataContext is not MainWindowViewModel viewModel || viewModel.ActiveTab is not { } tab)
+            if (DataContext is MainWindowViewModel viewModel && viewModel.ActiveTab is { } tab)
             {
-                return;
+                await viewModel.Stashes.CreateAsync(tab);
             }
-
-            var dialog = new StashDialog();
-            var result = await dialog.ShowDialog<StashDialogResult?>(this);
-            if (result is null)
-            {
-                return;
-            }
-
-            await RunProgressCommandAsync(
-                tab,
-                "Stashing",
-                (output, token) => tab.CreateStashAsync(result.Message, result.IncludeUntracked, output, token));
         }, "Stash");
     }
 
     private async void OnStashEntryClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: StashItem entry }
-            && DataContext is MainWindowViewModel { ActiveTab: { } tab })
+            && DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel)
         {
-            await RunDialogCommandAsync(() => ShowStashDiffAsync(tab, entry), "Stash");
-        }
-    }
-
-    private async Task ShowStashDiffAsync(RepoTabViewModel tab, StashItem entry)
-    {
-        try
-        {
-            var files = await new StashOps(tab.Session.Runner).ReadDiffAsync(tab.RepoPath, entry.Sha);
-            var lines = tab.PreviewDiff(files, "No changes.");
-
-            await ShowTabDialogAsync(tab, new DiffPreviewDialog("Stash diff", entry.Display, lines));
-        }
-        catch (GitException exception)
-        {
-            await ShowTabDialogAsync(tab, new ErrorDialog("Stash diff", FormatError(exception)));
+            await RunDialogCommandAsync(() => viewModel.Stashes.ShowDiffAsync(tab, entry), "Stash");
         }
     }
 
@@ -454,12 +316,13 @@ public sealed partial class MainWindow
         }
 
         e.Handled = true;
-        ShowStashContextMenu(button, entry, tab, showAtPointer: true);
+        ShowStashContextMenu(button, entry, viewModel, tab, showAtPointer: true);
     }
 
     private void ShowStashContextMenu(
         Button button,
         StashItem entry,
+        MainWindowViewModel viewModel,
         RepoTabViewModel tab,
         bool showAtPointer)
     {
@@ -471,29 +334,10 @@ public sealed partial class MainWindow
             flyout.Items.Add(item);
         }
 
-        void AddCommand(string header, Func<Action<string>, CancellationToken, Task<string?>> action)
-        {
-            var item = new MenuItem { Header = header };
-            item.Click += async (_, _) => await RunUiAsync(() => RunProgressCommandAsync(tab, header, action), header);
-            flyout.Items.Add(item);
-        }
-
-        AddAction("Show changes", () => ShowStashDiffAsync(tab, entry));
-        AddCommand("Apply", (output, token) => tab.ApplyStashAsync(entry.RefName, output, entry.Sha, cancellationToken: token));
-        AddCommand("Pop", (output, token) => tab.PopStashAsync(entry.RefName, output, entry.Sha, cancellationToken: token));
-        AddAction("Drop...", async () =>
-        {
-            var confirm = await new ConfirmDialog(
-                "Drop stash",
-                $"Drop {entry.RefName}: {entry.Message}?",
-                "Woodpile keeps a backup. You can restore it in Actions > Backups…",
-                "Drop stash",
-                dangerous: true).ShowDialog<bool>(this);
-            if (confirm)
-            {
-                await RunProgressCommandAsync(tab, "Drop stash", (output, token) => tab.DropStashAsync(entry.RefName, output, entry.Sha, cancellationToken: token));
-            }
-        });
+        AddAction("Show changes", () => viewModel.Stashes.ShowDiffAsync(tab, entry));
+        AddAction("Apply", () => viewModel.Stashes.ApplyAsync(tab, entry));
+        AddAction("Pop", () => viewModel.Stashes.PopAsync(tab, entry));
+        AddAction("Drop...", () => viewModel.Stashes.DropAsync(tab, entry));
         flyout.ShowAt(button, showAtPointer: showAtPointer);
     }
 }

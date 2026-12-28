@@ -683,7 +683,7 @@ public sealed partial class MainWindow
         AddAction("Browse files at this commit", () => BrowserFlow.OpenAtCommitAsync(tab, commit.Sha));
         AddAction("Create branch...",
             () => viewModel.Branches.CreateAsync(tab, commit.Sha, $"{commit.ShortSha} ({commit.Subject})"));
-        AddAction("Create tag...", () => OpenCreateTagDialogAsync(viewModel, tab, commit.Sha, commit.ShortSha, commit.Subject));
+        AddAction("Create tag...", () => viewModel.Tags.CreateAsync(tab, commit.Sha, commit.ShortSha, commit.Subject));
         AddAction("Create worktree...", () => viewModel.Worktree.CreateAsync(tab, commit.Sha));
         AddAction("Checkout detached", async () =>
         {

@@ -23,6 +23,15 @@ public interface IDialogs
     Task<CheckoutRemoteDialogResult?> ShowCheckoutRemoteAsync(CheckoutRemoteDialogRequest request);
 
     /// <returns>Null when the user cancels.</returns>
+    Task<NewTagDialogResult?> ShowNewTagAsync(NewTagDialogRequest request);
+
+    /// <returns>Null when the user cancels.</returns>
+    Task<DeleteTagDialogResult?> ShowDeleteTagAsync(DeleteTagDialogRequest request);
+
+    /// <returns>Null when the user cancels.</returns>
+    Task<StashDialogResult?> ShowStashAsync(StashDialogRequest request);
+
+    /// <returns>Null when the user cancels.</returns>
     Task<WorktreeCreateDialogResult?> ShowWorktreeCreateAsync(WorktreeCreateDialogRequest request);
 
     /// <returns>Null when the user cancels.</returns>

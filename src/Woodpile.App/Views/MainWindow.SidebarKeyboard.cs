@@ -80,7 +80,7 @@ public sealed partial class MainWindow
                 else if (menuRow.DataContext is StashItem menuStash && menuRow is Button stashButton)
                 {
                     e.Handled = true;
-                    ShowStashContextMenu(stashButton, menuStash, tab, showAtPointer: false);
+                    ShowStashContextMenu(stashButton, menuStash, viewModel, tab, showAtPointer: false);
                 }
 
                 return;
@@ -129,7 +129,7 @@ public sealed partial class MainWindow
                     else if (IsWithin(row, TagsList))
                     {
                         e.Handled = true;
-                        await DeleteTagWithDialogAsync(viewModel, tab, refItem.Name);
+                        await viewModel.Tags.DeleteAsync(tab, refItem.Name);
                     }
                 }
 
@@ -203,7 +203,7 @@ public sealed partial class MainWindow
                     }
                     else if (IsWithin(current, TagsList) && !string.IsNullOrEmpty(enterRefLeaf.Sha))
                     {
-                        await CheckoutTagDetachedAsync(tab, enterRefLeaf.Name, enterRefLeaf.Sha);
+                        await viewModel.Tags.CheckoutDetachedAsync(tab, enterRefLeaf.Name, enterRefLeaf.Sha);
                     }
 
                     return;

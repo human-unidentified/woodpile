@@ -39,6 +39,20 @@ public sealed class AvaloniaDialogs(Func<Window?> owner) : IDialogs
             request.ExistingLocalBranches,
             request.ValidateName).ShowDialog<CheckoutRemoteDialogResult?>(Owner);
 
+    public Task<NewTagDialogResult?> ShowNewTagAsync(NewTagDialogRequest request) =>
+        new NewTagDialog(
+            request.ShortSha,
+            request.Subject,
+            request.PushRemote,
+            request.ExistingTagNames,
+            request.ValidateName).ShowDialog<NewTagDialogResult?>(Owner);
+
+    public Task<DeleteTagDialogResult?> ShowDeleteTagAsync(DeleteTagDialogRequest request) =>
+        new DeleteTagDialog(request.TagName, request.RemoteName).ShowDialog<DeleteTagDialogResult?>(Owner);
+
+    public Task<StashDialogResult?> ShowStashAsync(StashDialogRequest request) =>
+        new StashDialog().ShowDialog<StashDialogResult?>(Owner);
+
     public Task<WorktreeCreateDialogResult?> ShowWorktreeCreateAsync(WorktreeCreateDialogRequest request) =>
         new WorktreeCreateDialog(
             request.MainPath,
