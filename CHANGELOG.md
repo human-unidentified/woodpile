@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-28
+
+Woodpile 0.5.0 helps you read the history of any file and take a copy without switching branches.
+
+- **Browse files at any revision.** Open a file tree at a branch, tag or commit, with a breadcrumb.
+- **Contents and Blame.** Read files with syntax colors, search inside a file, and show Blame at the selected commit.
+- **History of a file or folder.** See the commits of a file, a folder or the repository root, and compare two versions.
+- **Find a file fast.** Press `Ctrl+P` in `Browse files`, type part of a path, then press Enter or click a result.
+- **Last change (experimental).** Folder contents show the last change column when Git 2.54 or later is installed.
+- **Safe file actions.** Open a temporary copy, save a commit file with confirmation, or open the working file in your editor.
+- **Copy path or commit SHA.** Copy the path of a file or the SHA of a commit from the file actions menu.
+- **History filter.** Filter history by authors and author-date ranges together with text search.
+- **Easier reading.** Use compact line height in diffs and resize the commit details to fit your work.
+- **Clearer published commits.** Commit details now explain why Reword, Fixup and Drop are unavailable.
+
+### Added
 - Browse files shows an experimental Last change column for folder contents with Git 2.54 or later.
 - Browse files can switch between refs and commits and navigate with a breadcrumb.
 - Browse files shows the contents of a selected file or folder, finds text in a file, and shows Blame at the selected commit.
