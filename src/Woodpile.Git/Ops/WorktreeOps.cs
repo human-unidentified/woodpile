@@ -630,7 +630,8 @@ public sealed class WorktreeOps
             {
                 return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             }
-            catch (IOException exception)
+            // While the previous holder deletes the lock file, Windows can briefly report access denied.
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 if (Stopwatch.GetElapsedTime(started) >= MetadataLockTimeout)
                 {
