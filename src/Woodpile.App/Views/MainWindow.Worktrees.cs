@@ -19,66 +19,43 @@ public sealed partial class MainWindow
 
         e.Handled = true;
         var flyout = new MenuFlyout();
-        void AddAction(string header, Func<Task> action, bool isEnabled = true, string? disabledTip = null)
-        {
-            var menuItem = new MenuItem { Header = header, IsEnabled = isEnabled };
-            if (!isEnabled && disabledTip is not null)
-            {
-                ToolTip.SetTip(menuItem, disabledTip);
-                ToolTip.SetShowOnDisabled(menuItem, true);
-            }
-
-            menuItem.Click += async (_, _) => await RunUiAsync(action, header);
-            flyout.Items.Add(menuItem);
-        }
-
-        void AddCommand(
-            string header,
-            Func<Action<string>, CancellationToken, Task<string?>> action,
-            bool closeOnSuccess = false)
-        {
-            var menuItem = new MenuItem { Header = header };
-            menuItem.Click += async (_, _) => await RunUiAsync(
-                () => RunProgressCommandAsync(tab, header, action, closeOnSuccess: closeOnSuccess),
-                header);
-            flyout.Items.Add(menuItem);
-        }
+        var menu = new MenuBuilder(flyout, RunUiAsync);
 
         var worktreeFlow = viewModel.Worktree;
-        AddAction("Open tab", () => viewModel.OpenWorktreeTabAsync(item.Path));
-        AddAction(PlatformText.OpenInFolder, () => RunShellActionAsync(PlatformText.OpenInFolder, () => _platformShell.OpenFolder(item.Path)));
+        menu.Item("Open tab", () => viewModel.OpenWorktreeTabAsync(item.Path));
+        menu.Item(PlatformText.OpenInFolder, () => RunShellActionAsync(PlatformText.OpenInFolder, () => _platformShell.OpenFolder(item.Path)));
         var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
-        AddAction(openEditorLabel, () => RunShellActionAsync(openEditorLabel, () => _platformShell.OpenInEditor(viewModel.EditorCommand, item.Path)));
-        AddAction("Open terminal", () => RunShellActionAsync("Open terminal", () => _platformShell.OpenTerminal(item.Path, viewModel.TerminalCommand)));
+        menu.Item(openEditorLabel, () => RunShellActionAsync(openEditorLabel, () => _platformShell.OpenInEditor(viewModel.EditorCommand, item.Path)));
+        menu.Item("Open terminal", () => RunShellActionAsync("Open terminal", () => _platformShell.OpenTerminal(item.Path, viewModel.TerminalCommand)));
         if (!string.IsNullOrEmpty(item.BranchName) && !string.Equals(item.BranchName, tab.BranchName, StringComparison.Ordinal))
         {
-            AddCommand(
-                $"Merge {item.BranchName} into current",
-                (output, token) => tab.MergeBranchAsync(item.BranchName, MergeMode.Default, output, token));
+            var header = $"Merge {item.BranchName} into current";
+            menu.Item(header, () => RunProgressCommandAsync(
+                tab, header, (output, token) => tab.MergeBranchAsync(item.BranchName, MergeMode.Default, output, token)));
         }
 
         if (!item.IsMain && !string.IsNullOrEmpty(item.BranchName))
         {
-            AddAction("Show diff against base", () => worktreeFlow.ShowDiffAgainstBaseAsync(tab, item));
+            menu.Item("Show diff against base", () => worktreeFlow.ShowDiffAgainstBaseAsync(tab, item));
         }
 
-        AddAction("Edit labels...", () => RunUiAsync(() => worktreeFlow.EditLabelsAsync(tab, item), "Worktree labels"));
+        menu.Item("Edit labels...", () => RunUiAsync(() => worktreeFlow.EditLabelsAsync(tab, item), "Worktree labels"));
         if (!item.IsMain && !item.IsPrunable)
         {
-            AddCommand(
-                item.IsLocked ? "Unlock worktree" : "Lock worktree",
-                (output, token) => tab.SetWorktreeLockedAsync(item.Path, !item.IsLocked, output, token),
-                closeOnSuccess: true);
+            var header = item.IsLocked ? "Unlock worktree" : "Lock worktree";
+            menu.Item(header, () => RunProgressCommandAsync(
+                tab, header, (output, token) => tab.SetWorktreeLockedAsync(item.Path, !item.IsLocked, output, token),
+                closeOnSuccess: true));
         }
 
         if (tab.HasPrunableWorktrees)
         {
-            AddAction("Prune missing worktrees", () => RunDialogCommandAsync(() => worktreeFlow.PruneAsync(tab), "Prune worktrees"));
+            menu.Item("Prune missing worktrees", () => RunDialogCommandAsync(() => worktreeFlow.PruneAsync(tab), "Prune worktrees"));
         }
 
         if (!item.IsMain && !item.IsPrunable)
         {
-            AddAction(
+            menu.Item(
                 "Delete worktree...",
                 () => RunUiAsync(() => worktreeFlow.DeleteAsync(tab, item), "Remove worktree"),
                 isEnabled: !viewModel.HasRunningOperationForPath(item.Path),
