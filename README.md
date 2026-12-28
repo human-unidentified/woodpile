@@ -29,15 +29,15 @@ One settings folder has one Woodpile window. Start Woodpile again and the open w
 
 | Area | Features |
 |---|---|
-| **History** | Commit graph, branch / remote / tag badges, unpushed markers, `Current branch` / `All branches`, compare two commits, file history |
+| **History** | Commit graph, branch / remote / tag badges, unpushed markers, `Current branch` / `All branches`, filter by authors and author-date ranges, compare two commits, file history |
 | **Search** | By message, author, hash and file path (`author:`, `msg:`, `sha:`, `file:`), with a cached path index |
 | **Changes** | Files as a tree or a flat list; stage and unstage by folder, file, hunk or line; discard; commit and amend; stash; submodule changes; select several files for a combined diff |
-| **Diff** | Inline and side-by-side, virtualized for large files; combined diff for several files; syntax colors with a theme for the light and the dark look (**Settings → Appearance**); marks on changed words; options to hide line ending or whitespace changes; arrows to the next and previous change |
+| **Diff** | Inline and side-by-side, virtualized for large files; combined diff for several files; syntax colors with a theme for the light and the dark look (**Settings → Appearance**); compact line height; marks on changed words; options to hide line ending or whitespace changes; arrows to the next and previous change |
 | **Branches and remotes** | Create, checkout, rename, delete, merge; rebase onto a branch or remote branch; reset to a remote branch (soft, mixed or hard); fetch, pull, push; tags; `Create pull request` link |
 | **Conflicts** | Banner with `Abort` / `Continue` for merge, rebase, cherry-pick and revert; per-file `Ours` / `Theirs` / open in editor |
 | **Commits** | Cherry-pick and revert from the history menu |
 | **Blame** | Author, date and age per group of lines; go to a line, find, blame the previous revision, back and forward |
-| **Files** | `Browse files` window with the file tree of the current branch |
+| **Files** | `Browse files` window at any branch, tag or commit: file tree, Contents with syntax colors, search and Blame, History of a file or folder, `Ctrl+P` file filter, safe open or save of commit files, experimental Last change column (Git 2.54+) |
 | **External tools** | External diff tool and merge tool (WinMerge, KDiff3, Beyond Compare and others), set in **Settings → External tools** |
 | **Worktrees** | Create, open in a tab, lock, prune, delete; agent and task labels; activity status |
 | **History editing** | Reword, fixup and drop local commits, with an automatic backup ref and undo |
