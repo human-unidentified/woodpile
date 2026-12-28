@@ -1,5 +1,6 @@
 using System.IO;
 using Woodpile.Git.Running;
+using Woodpile.Platform.Logging;
 
 namespace Woodpile.Git.Ops;
 
@@ -9,6 +10,7 @@ public sealed class RepoWatcher : IDisposable
     private readonly string _gitDir;
     private readonly string _worktreesRoot;
     private readonly string _modulesRoot;
+    private readonly FileLog? _log;
     private readonly FileSystemWatcher? _workingWatcher;
     private readonly FileSystemWatcher? _gitWatcher;
     private readonly FileSystemWatcher? _commonWatcher;
@@ -20,13 +22,14 @@ public sealed class RepoWatcher : IDisposable
     private bool _disposed;
 
     /// <summary>With a runner, a change of an ignored path raises no event.</summary>
-    public RepoWatcher(string repoPath, string gitDir, string? commonDir = null, GitRunner? runner = null)
-        : this(repoPath, gitDir, commonDir, runner, WorkingTreeChanges.DefaultCheckLimit)
+    public RepoWatcher(string repoPath, string gitDir, string? commonDir = null, GitRunner? runner = null, FileLog? log = null)
+        : this(repoPath, gitDir, commonDir, runner, WorkingTreeChanges.DefaultCheckLimit, log)
     {
     }
 
-    internal RepoWatcher(string repoPath, string gitDir, string? commonDir, GitRunner? runner, TimeSpan checkLimit)
+    internal RepoWatcher(string repoPath, string gitDir, string? commonDir, GitRunner? runner, TimeSpan checkLimit, FileLog? log = null)
     {
+        _log = log;
         _repoPath = Path.GetFullPath(repoPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         _gitDir = Path.GetFullPath(gitDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
@@ -319,28 +322,37 @@ public sealed class RepoWatcher : IDisposable
 
     private async void OnTimer(object? state)
     {
-        RepoChangeKind pending;
-        lock (_gate)
+        try
         {
-            if (_disposed)
+            RepoChangeKind pending;
+            lock (_gate)
             {
-                return;
+                if (_disposed)
+                {
+                    return;
+                }
+
+                _pause.Reset();
+                pending = _pending;
+                _pending = RepoChangeKind.None;
             }
 
-            _pause.Reset();
-            pending = _pending;
-            _pending = RepoChangeKind.None;
+            // A change in the git folder never waits for the check. Its status shows the working tree changes too.
+            if (pending != RepoChangeKind.None)
+            {
+                _workingChanges.Clear();
+                Changed?.Invoke(this, pending);
+            }
+            else if (await _workingChanges.TakeVisibleAsync().ConfigureAwait(false) && !_disposed)
+            {
+                Changed?.Invoke(this, RepoChangeKind.Status);
+            }
         }
-
-        // A change in the git folder never waits for the check. Its status shows the working tree changes too.
-        if (pending != RepoChangeKind.None)
+        catch (Exception exception)
         {
-            _workingChanges.Clear();
-            Changed?.Invoke(this, pending);
-        }
-        else if (await _workingChanges.TakeVisibleAsync().ConfigureAwait(false) && !_disposed)
-        {
-            Changed?.Invoke(this, RepoChangeKind.Status);
+            ReportError(exception);
         }
     }
+
+    private void ReportError(Exception exception) => _log?.Error("app", $"Repository watcher: {exception}");
 }

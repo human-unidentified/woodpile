@@ -13,6 +13,12 @@ public sealed class AsyncVoidGuardTests
         new(@"\bRunShellActionAsync\s*\("),
     ];
 
+    // Woodpile.Git has no UI: a timer callback catches its error and passes it to the log.
+    private static readonly Regex[] GitGuardPatterns =
+    [
+        new(@"\bReportError\s*\("),
+    ];
+
     // Methods that have no guard call in their own body. An error is still safe, because each one
     // gives the work to a method that calls RunUiAsync. Remove an entry when the method gets a
     // guard call of its own. The test fails for an entry that is not needed any more.
@@ -34,20 +40,7 @@ public sealed class AsyncVoidGuardTests
     public void EveryAsyncVoidMethod_UsesAGuardOrIsListedAsIndirect()
     {
         var root = RepositoryRoot.Locate();
-        var appRoots = new[] { "Woodpile.App", "Woodpile.App.ViewModels" }.Select(project => Path.Combine(root, "src", project));
-        var found = new List<(string File, AsyncVoidMethod Method)>();
-        foreach (var file in appRoots.SelectMany(appRoot => Directory.EnumerateFiles(appRoot, "*.cs", SearchOption.AllDirectories))
-                     .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                                 && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                                 && !f.Contains("/bin/", StringComparison.Ordinal)
-                                 && !f.Contains("/obj/", StringComparison.Ordinal)))
-        {
-            var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-            foreach (var method in FindAsyncVoidMethods(File.ReadAllText(file)))
-            {
-                found.Add((relative, method));
-            }
-        }
+        var found = FindAsyncVoidMethodsIn(root, ["Woodpile.App", "Woodpile.App.ViewModels"]);
 
         var problems = new List<string>();
         foreach (var (file, method) in found)
@@ -85,6 +78,49 @@ public sealed class AsyncVoidGuardTests
         }
 
         Assert.True(problems.Count == 0, Environment.NewLine + string.Join(Environment.NewLine, problems));
+    }
+
+    [Fact]
+    public void EveryGitAsyncVoidMethod_UsesAGuard()
+    {
+        var root = RepositoryRoot.Locate();
+        var problems = FindAsyncVoidMethodsIn(root, ["Woodpile.Git"])
+            .Where(entry => !HasGuard(entry.Method.Body, GitGuardPatterns))
+            .Select(entry =>
+                $"{entry.File}:{entry.Method.Line}: {entry.Method.Name} is 'async void' without ReportError( in its body.")
+            .ToList();
+
+        Assert.True(problems.Count == 0, Environment.NewLine + string.Join(Environment.NewLine, problems));
+    }
+
+    [Fact]
+    public void Reader_GitMethodWithReportError_IsGuarded()
+    {
+        var method = SingleMethod("""
+            private async void OnTimer(object? state)
+            {
+                try
+                {
+                    await DoWorkAsync();
+                }
+                catch (Exception exception)
+                {
+                    ReportError(exception);
+                }
+            }
+            """);
+
+        Assert.True(HasGuard(method.Body, GitGuardPatterns));
+    }
+
+    [Fact]
+    public void Reader_GitMethodWithoutReportError_IsNotGuarded()
+    {
+        var method = SingleMethod("""
+            private async void OnTimer(object? state) => await DoWorkAsync();
+            """);
+
+        Assert.False(HasGuard(method.Body, GitGuardPatterns));
     }
 
     [Fact]
@@ -504,13 +540,34 @@ public sealed class AsyncVoidGuardTests
         return methods[0];
     }
 
-    private static bool HasGuard(string body)
+    private static List<(string File, AsyncVoidMethod Method)> FindAsyncVoidMethodsIn(string root, string[] projects)
+    {
+        var found = new List<(string File, AsyncVoidMethod Method)>();
+        foreach (var file in projects
+                     .Select(project => Path.Combine(root, "src", project))
+                     .SelectMany(projectRoot => Directory.EnumerateFiles(projectRoot, "*.cs", SearchOption.AllDirectories))
+                     .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                                    && !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                                    && !file.Contains("/bin/", StringComparison.Ordinal)
+                                    && !file.Contains("/obj/", StringComparison.Ordinal)))
+        {
+            var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            foreach (var method in FindAsyncVoidMethods(File.ReadAllText(file)))
+            {
+                found.Add((relative, method));
+            }
+        }
+
+        return found;
+    }
+
+    private static bool HasGuard(string body, Regex[]? guardPatterns = null)
     {
         // Only the handler's own code counts. A guard call in a nested local function does not
         // guard the outer handler: the local function may never be called. A nested async void
         // local function is checked on its own body.
         var ownBody = BlankNestedLocalFunctionBodies(body);
-        return GuardPatterns.Any(pattern => pattern.IsMatch(ownBody));
+        return (guardPatterns ?? GuardPatterns).Any(pattern => pattern.IsMatch(ownBody));
     }
 
     // Blanks the bodies of local functions declared inside a method body. A candidate must have
