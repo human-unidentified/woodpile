@@ -15,7 +15,7 @@ public sealed class RepoTabViewModelGitTests : IDisposable
     public void Dispose() => _repo.Dispose();
 
     [Fact]
-    public async Task TwoRepositoryChanges_StartOneRefresh()
+    public Task TwoRepositoryChanges_StartOneRefresh() => UiThread.Run(async () =>
     {
         using var tab = await TestTab.OpenAsync(_repo, _ui, liveWatcher: true);
 
@@ -23,10 +23,10 @@ public sealed class RepoTabViewModelGitTests : IDisposable
         tab.OnRepositoryChanged(null, RepoChangeKind.Refs);
 
         Assert.Equal(1, _ui.PostedCount);
-    }
+    });
 
     [Fact]
-    public async Task RefreshStatus_DuringARebase_OffersToSkipACommit()
+    public Task RefreshStatus_DuringARebase_OffersToSkipACommit() => UiThread.Run(async () =>
     {
         CommitFile("base");
         _repo.Branch("topic");
@@ -42,10 +42,10 @@ public sealed class RepoTabViewModelGitTests : IDisposable
         Assert.Equal("rebase", tab.SkipOperationName);
         Assert.True(tab.CanSkipOperation);
         await _ui.WaitForObservedAsync();
-    }
+    });
 
     [Fact]
-    public async Task Refresh_WithABrokenStatus_StillShowsTheBranchesAndReportsIt()
+    public Task Refresh_WithABrokenStatus_StillShowsTheBranchesAndReportsIt() => UiThread.Run(async () =>
     {
         CommitFile("base");
         using var tab = await TestTab.OpenAsync(_repo, _ui, liveWatcher: true);
@@ -60,10 +60,10 @@ public sealed class RepoTabViewModelGitTests : IDisposable
         Assert.StartsWith("Could not refresh all parts of the view.", await message.Task.WaitAsync(TimeSpan.FromSeconds(30)));
         Assert.Contains("added", tab.LocalBranchNames);
         await _ui.WaitForObservedAsync();
-    }
+    });
 
     [Fact]
-    public async Task SetAutoFetchMinutes_StartsAndStopsTheTimer()
+    public Task SetAutoFetchMinutes_StartsAndStopsTheTimer() => UiThread.Run(async () =>
     {
         using var tab = await TestTab.OpenAsync(_repo, _ui);
         var timer = Assert.Single(_ui.Timers, timer => timer.Interval == TimeSpan.Zero);
@@ -74,10 +74,10 @@ public sealed class RepoTabViewModelGitTests : IDisposable
 
         tab.SetAutoFetchMinutes(0);
         Assert.False(timer.IsEnabled);
-    }
+    });
 
     [Fact]
-    public async Task Dispose_StopsTheTimers()
+    public Task Dispose_StopsTheTimers() => UiThread.Run(async () =>
     {
         var tab = await TestTab.OpenAsync(_repo, _ui);
         tab.Progress.Begin("Fetching", "origin");
@@ -90,7 +90,7 @@ public sealed class RepoTabViewModelGitTests : IDisposable
         Assert.Equal(TimeSpan.FromMilliseconds(100), progressTimer.Interval);
         tab.Progress.Complete(null);
         Assert.DoesNotContain(_ui.Timers, timer => timer.IsEnabled);
-    }
+    });
 
     private void CommitFile(string content)
     {

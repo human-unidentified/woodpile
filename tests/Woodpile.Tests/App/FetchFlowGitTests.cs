@@ -8,7 +8,7 @@ using Woodpile.Tests.Git.Ops;
 namespace Woodpile.Tests.App;
 
 [Trait("Category", "Integration")]
-public sealed class FetchFlowGitTests : IAsyncLifetime
+public sealed class FetchFlowGitTests : IDisposable
 {
     private readonly TempRepo _repo = new();
     private readonly string _folder = Directory.CreateTempSubdirectory("woodpile-fetch-").FullName;
@@ -19,7 +19,7 @@ public sealed class FetchFlowGitTests : IAsyncLifetime
     private MainWindowViewModel _main = null!;
     private RepoTabViewModel _tab = null!;
 
-    public async Task InitializeAsync()
+    public FetchFlowGitTests()
     {
         _repo.WriteFile("a.txt", "first");
         _repo.Commit("Add a file");
@@ -29,6 +29,18 @@ public sealed class FetchFlowGitTests : IAsyncLifetime
         _repo.Run("push", "--quiet", "origin", "v1");
         _repo.Run("tag", "-d", "v1");
         _repo.Run("update-ref", "-d", "refs/remotes/origin/main");
+    }
+
+    public void Dispose()
+    {
+        _tab.Dispose();
+        _repo.Dispose();
+        RemoteTestHelpers.DeleteDirectory(_remote);
+        TestDirectory.Delete(_folder);
+    }
+
+    private async Task OpenAsync()
+    {
         _store = new SettingsStore(Path.Combine(_folder, "settings.json"));
         _main = TestMainViewModel.Create(_store, _ui, _dialogs);
         _main.PersistPreferences();
@@ -37,18 +49,11 @@ public sealed class FetchFlowGitTests : IAsyncLifetime
         _main.ActiveTab = _tab;
     }
 
-    public Task DisposeAsync()
-    {
-        _tab.Dispose();
-        _repo.Dispose();
-        RemoteTestHelpers.DeleteDirectory(_remote);
-        TestDirectory.Delete(_folder);
-        return Task.CompletedTask;
-    }
-
     [Fact]
-    public async Task Cancel_DoesNotFetchOrSave()
+    public Task Cancel_DoesNotFetchOrSave() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         var settings = File.ReadAllText(_store.SettingsPath);
         _dialogs.Answer(null);
 
@@ -58,11 +63,13 @@ public sealed class FetchFlowGitTests : IAsyncLifetime
         Assert.Equal(settings, File.ReadAllText(_store.SettingsPath));
         Assert.Equal(string.Empty, _tab.Progress.Title);
         Assert.Empty(_repo.Run("tag", "--list").StandardOutput.Trim());
-    }
+    });
 
     [Fact]
-    public async Task Confirm_FetchesAndSavesChoices()
+    public Task Confirm_FetchesAndSavesChoices() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         _dialogs.Answer(new FetchDialogResult(false, false, true, true));
 
         await _main.Fetch.RunAsync(_tab);
@@ -71,5 +78,5 @@ public sealed class FetchFlowGitTests : IAsyncLifetime
         var saved = _store.Load().Fetch;
         Assert.Equal((false, false, true, true), (saved.FromAllRemotes, saved.Prune, saved.AllTags, saved.OverwriteTags));
         Assert.Equal(ProgressKind.Network, _tab.Progress.Kind);
-    }
+    });
 }

@@ -26,7 +26,7 @@ public sealed class StatusRefreshOrderGitTests : IDisposable
     public void Dispose() => _repo.Dispose();
 
     [Fact]
-    public async Task OlderStatus_ShowsWhileANewerOneStillRuns()
+    public Task OlderStatus_ShowsWhileANewerOneStillRuns() => UiThread.Run(async () =>
     {
         using var tab = await OpenAsync();
         _repo.WriteFile("first.txt", "first");
@@ -39,10 +39,10 @@ public sealed class StatusRefreshOrderGitTests : IDisposable
         Assert.Equal("first.txt", Assert.Single(tab.UnstagedChanges).Path);
         newerGate.SetResult();
         await newer.WaitAsync(Limit);
-    }
+    });
 
     [Fact]
-    public async Task OlderStatus_ThatEndsLast_DoesNotReplaceTheNewerOne()
+    public Task OlderStatus_ThatEndsLast_DoesNotReplaceTheNewerOne() => UiThread.Run(async () =>
     {
         using var tab = await OpenAsync();
         _repo.WriteFile("first.txt", "first");
@@ -56,10 +56,10 @@ public sealed class StatusRefreshOrderGitTests : IDisposable
         await older.WaitAsync(Limit);
 
         Assert.Equal(2, tab.UnstagedChanges.Count);
-    }
+    });
 
     [Fact]
-    public async Task OlderStatus_ThatIsStillFillingTheMessage_ChangesNothingAfterANewerOne()
+    public Task OlderStatus_ThatIsStillFillingTheMessage_ChangesNothingAfterANewerOne() => UiThread.Run(async () =>
     {
         using var tab = await OpenAsync();
         _git.IsHolding = false;
@@ -75,7 +75,7 @@ public sealed class StatusRefreshOrderGitTests : IDisposable
         _ui.HeldInvoke!();
         await older.WaitAsync(Limit);
 
-        Assert.Equal("newer", tab.CommitMessage);    }
+        Assert.Equal("newer", tab.CommitMessage);    });
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {

@@ -22,7 +22,7 @@ public sealed class HistorySidebarGitTests : IDisposable
     }
 
     [Fact]
-    public async Task HistoryLoad_ShowsTheSidebarBranchesFromTheSameRefsReading()
+    public Task HistoryLoad_ShowsTheSidebarBranchesFromTheSameRefsReading() => UiThread.Run(async () =>
     {
         CommitInitial();
         _repo.Branch("feature/one");
@@ -49,10 +49,10 @@ public sealed class HistorySidebarGitTests : IDisposable
         // The "origin" folder plus the remote branch row.
         Assert.Equal(2, tab.RemoteBranches.Count);
         Assert.Single(tab.Tags);
-    }
+    });
 
     [Fact]
-    public async Task HistoryLoad_MarksTheBranchCheckedOutInAWorktree()
+    public Task HistoryLoad_MarksTheBranchCheckedOutInAWorktree() => UiThread.Run(async () =>
     {
         CommitInitial();
         _linkedPath = Path.Combine(Path.GetDirectoryName(_repo.RepoPath)!, $"woodpile-linked-{Guid.NewGuid():N}");
@@ -67,10 +67,10 @@ public sealed class HistorySidebarGitTests : IDisposable
             .Single(row => row.Name == "linked-branch");
         Assert.True(branch.IsInWorktree);
         Assert.Contains("woodpile-linked-", branch.WorktreePath);
-    }
+    });
 
     [Fact]
-    public async Task RefsRefresh_AfterTheHistoryLoad_StillShowsNewBranches()
+    public Task RefsRefresh_AfterTheHistoryLoad_StillShowsNewBranches() => UiThread.Run(async () =>
     {
         CommitInitial();
         using var tab = await TestTab.OpenAsync(_repo, _ui);
@@ -83,10 +83,10 @@ public sealed class HistorySidebarGitTests : IDisposable
         Assert.Contains(tab.AllBranches, branch => branch.Name == "later");
         // The same refs again change nothing.
         Assert.False(await tab.RefreshRefsAsync());
-    }
+    });
 
     [Fact]
-    public async Task BulkRefsFirst_HistoryLoadShowsSidebarRowsWithTheFirstHistory()
+    public Task BulkRefsFirst_HistoryLoadShowsSidebarRowsWithTheFirstHistory() => UiThread.Run(async () =>
     {
         CommitInitial();
         _repo.Branch("feature/one");
@@ -104,10 +104,10 @@ public sealed class HistorySidebarGitTests : IDisposable
         Assert.True(tab.HistoryItems?.Count > 0);
         Assert.True(tab.HasSidebarRows);
         Assert.True(tab.Branches.Count > 0);
-    }
+    });
 
     [Fact]
-    public async Task FailedRefsRead_DuringHistoryLoad_DoesNotShowEmptySidebarRows()
+    public Task FailedRefsRead_DuringHistoryLoad_DoesNotShowEmptySidebarRows() => UiThread.Run(async () =>
     {
         CommitInitial();
         _repo.Branch("feature/one");
@@ -134,7 +134,7 @@ public sealed class HistorySidebarGitTests : IDisposable
         await tab.RefreshRefsAsync();
         Assert.Contains(tab.AllBranches, branch => branch.Name == "later");
         Assert.True(tab.HasSidebarRows);
-    }
+    });
 
     private void CommitInitial()
     {

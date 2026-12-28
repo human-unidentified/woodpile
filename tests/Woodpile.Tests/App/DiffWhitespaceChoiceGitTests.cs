@@ -35,7 +35,7 @@ public sealed class DiffWhitespaceChoiceGitTests : IDisposable
     [InlineData(true, DiffWhitespace.IgnoreAll)]
     [InlineData(false, DiffWhitespace.IgnoreLineEndings)]
     [InlineData(true, DiffWhitespace.IgnoreLineEndings)]
-    public async Task ModeChange_WithAnOption_RefusesHunksAndLines(bool staged, DiffWhitespace whitespace)
+    public Task ModeChange_WithAnOption_RefusesHunksAndLines(bool staged, DiffWhitespace whitespace) => UiThread.Run(async () =>
     {
         ChangeModeAndContent(staged);
         var before = State();
@@ -63,12 +63,12 @@ public sealed class DiffWhitespaceChoiceGitTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => operations.DiscardAsync(_repo.RepoPath, shown.File, [group]));
         Assert.Equal(before, State());
-    }
+    });
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ModeChange_AfterTheOptionIsOff_TakesTheExactLinesAndKeepsTheMode(bool staged)
+    public Task ModeChange_AfterTheOptionIsOff_TakesTheExactLinesAndKeepsTheMode(bool staged) => UiThread.Run(async () =>
     {
         ChangeModeAndContent(staged);
         await SelectAsync("run.sh", staged, DiffWhitespace.IgnoreAll);
@@ -79,10 +79,10 @@ public sealed class DiffWhitespaceChoiceGitTests : IDisposable
 
         Assert.StartsWith("100755 ", _repo.Run("ls-files", "-s", "run.sh").StandardOutput);
         Assert.Equal(staged ? Old : Mixed, _repo.Run("show", ":run.sh").StandardOutput);
-    }
+    });
 
     [Fact]
-    public async Task StagedCopy_WithAnOption_ShowsTheSelectedFile()
+    public Task StagedCopy_WithAnOption_ShowsTheSelectedFile() => UiThread.Run(async () =>
     {
         _repo.Run("config", "status.renames", "copies");
         _repo.WriteFile("a.txt", Old);
@@ -96,7 +96,7 @@ public sealed class DiffWhitespaceChoiceGitTests : IDisposable
         Assert.Equal("a.txt", _tab!.StagedChanges.Single(change => change.Path == "f.txt").OldPath);
         Assert.Equal("f.txt", _tab.CaptureShownDiff()!.File.NewPath);
         Assert.DoesNotContain(_tab.ChangesDiffLines!, line => line.Text == "TWO");
-    }
+    });
 
     private async Task AssertRefusedAsync(ShownDiff shown, bool staged)
     {

@@ -8,7 +8,7 @@ namespace Woodpile.Tests.App;
 
 // The user works in a terminal while the question "Abort?" is open.
 [Trait("Category", "Integration")]
-public sealed class AbortChangedOperationGitTests : IAsyncLifetime
+public sealed class AbortChangedOperationGitTests : IDisposable
 {
     private readonly TempRepo _repo = ConflictRepo.Create();
     private readonly string _folder = Directory.CreateTempSubdirectory("woodpile-abort-").FullName;
@@ -17,7 +17,14 @@ public sealed class AbortChangedOperationGitTests : IAsyncLifetime
     private RepoTabViewModel _tab = null!;
     private OperationRunner _runner = null!;
 
-    public async Task InitializeAsync()
+    public void Dispose()
+    {
+        _tab.Dispose();
+        _repo.Dispose();
+        TestDirectory.Delete(_folder);
+    }
+
+    private async Task OpenAsync()
     {
         var main = TestMainViewModel.Create(new SettingsStore(Path.Combine(_folder, "settings.json")), _ui, _dialogs);
         _runner = new OperationRunner(main, _dialogs, (_, _) => { });
@@ -25,29 +32,23 @@ public sealed class AbortChangedOperationGitTests : IAsyncLifetime
         main.Tabs.Add(_tab);
     }
 
-    public Task DisposeAsync()
-    {
-        _tab.Dispose();
-        _repo.Dispose();
-        TestDirectory.Delete(_folder);
-        return Task.CompletedTask;
-    }
-
     [Theory]
     [InlineData("merge", false)]
     [InlineData("merge", true)]
     [InlineData("rebase", true)]
-    public async Task AnotherMergeStartsDuringTheQuestion_IsNotAborted(string first, bool tabRefreshes)
+    public Task AnotherMergeStartsDuringTheQuestion_IsNotAborted(string first, bool tabRefreshes) => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         ConflictRepo.RunConflict(_repo, first, "one");
         await _tab.RefreshStatusAsync();
-        _dialogs.Answer(true, () =>
+        _dialogs.AnswerAsync(true, async () =>
         {
             _repo.Run(first, "--abort");
             ConflictRepo.RunConflict(_repo, "merge", "two");
             if (tabRefreshes)
             {
-                _tab.RefreshStatusAsync().GetAwaiter().GetResult();
+                await _tab.RefreshStatusAsync();
             }
         });
 
@@ -56,5 +57,5 @@ public sealed class AbortChangedOperationGitTests : IAsyncLifetime
         Assert.Equal(_repo.Run("rev-parse", "two").StandardOutput, _repo.Run("rev-parse", "MERGE_HEAD").StandardOutput);
         Assert.Contains("nothing was done", _tab.Progress.Error);
         Assert.Equal("merge", _tab.AbortOperationName);
-    }
+    });
 }

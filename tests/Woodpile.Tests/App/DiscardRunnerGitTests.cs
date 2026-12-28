@@ -8,7 +8,7 @@ namespace Woodpile.Tests.App;
 
 // What the user reads after a discard. No test here moves a new file: the tab has the real shell.
 [Trait("Category", "Integration")]
-public sealed class DiscardRunnerGitTests : IAsyncLifetime
+public sealed class DiscardRunnerGitTests : IDisposable
 {
     private readonly TempRepo _repo = new();
     private readonly string _folder = Directory.CreateTempSubdirectory("woodpile-discard-runner-").FullName;
@@ -17,32 +17,37 @@ public sealed class DiscardRunnerGitTests : IAsyncLifetime
     private RepoTabViewModel _tab = null!;
     private OperationRunner _runner = null!;
 
-    public async Task InitializeAsync()
+    public DiscardRunnerGitTests()
     {
         _repo.WriteFile("a.txt", "original");
         _repo.WriteFile("b.txt", "original");
         _repo.Commit("Add files");
         _repo.WriteFile("a.txt", "edited");
         _repo.WriteFile("b.txt", "edited");
+    }
+
+    public void Dispose()
+    {
+        _tab.Dispose();
+        _repo.Dispose();
+        TestDirectory.Delete(_folder);
+    }
+
+    private async Task OpenAsync()
+    {
         var main = TestMainViewModel.Create(new SettingsStore(Path.Combine(_folder, "settings.json")), _ui, _dialogs);
         _runner = new OperationRunner(main, _dialogs, (_, _) => { });
         _tab = await TestTab.OpenAsync(_repo, _ui);
         main.Tabs.Add(_tab);
     }
 
-    public Task DisposeAsync()
-    {
-        _tab.Dispose();
-        _repo.Dispose();
-        TestDirectory.Delete(_folder);
-        return Task.CompletedTask;
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task DiscardAll_StoppedBeforeTheFirstChange_SaysThatNothingWasDiscarded(bool inTheQueue)
+    public Task DiscardAll_StoppedBeforeTheFirstChange_SaysThatNothingWasDiscarded(bool inTheQueue) => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         var gate = new TaskCompletionSource();
         var other = inTheQueue ? _tab.Session.RunMutatingAsync(_ => gate.Task) : Task.CompletedTask;
 
@@ -58,13 +63,15 @@ public sealed class DiscardRunnerGitTests : IAsyncLifetime
         Assert.Equal("Stopped. Nothing was discarded.", error);
         Assert.Equal("Discard all cancelled", _tab.Progress.Title);
         Assert.Equal("edited", Read("a.txt"));
-    }
+    });
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Discard_ThatOnlySkippedAFile_DoesNotCallItAFailure(bool all)
+    public Task Discard_ThatOnlySkippedAFile_DoesNotCallItAFailure(bool all) => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         _repo.WriteFile("ghost.txt", "new");
         _repo.Run("add", "-N", "ghost.txt");
         File.Delete(Path.Combine(_repo.RepoPath, "ghost.txt"));
@@ -98,7 +105,7 @@ public sealed class DiscardRunnerGitTests : IAsyncLifetime
         Assert.Equal("'a.txt' changed on disk during the discard, so it was not discarded. Everything else was discarded.", message);
         Assert.Equal("saved during the discard", Read("a.txt"));
         Assert.Equal("original", Read("b.txt"));
-    }
+    });
 
     private Task<string?> DiscardAllAsync(Action<string> output, CancellationToken token) =>
         _tab.DiscardAllChangesAsync(["a.txt", "b.txt"], [], new Dictionary<string, FileStamp?>(), output, token);

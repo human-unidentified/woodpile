@@ -29,7 +29,7 @@ public sealed class HiddenRefreshGitTests : IDisposable
     public void Dispose() => _repo.Dispose();
 
     [Fact]
-    public async Task RefreshWithoutAChange_StartsNoDiff_AndKeepsTheNotice()
+    public Task RefreshWithoutAChange_StartsNoDiff_AndKeepsTheNotice() => UiThread.Run(async () =>
     {
         using var tab = await SelectAllAsync();
         _log.Diffs = 0;
@@ -39,7 +39,7 @@ public sealed class HiddenRefreshGitTests : IDisposable
 
         Assert.Equal(0, _log.Diffs);
         Assert.NotNull(tab.ChangesDiffHiddenNotice);
-    }
+    });
 
     private async Task<RepoTabViewModel> SelectAllAsync()
     {

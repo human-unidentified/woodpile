@@ -30,7 +30,7 @@ public sealed class SyntaxWorkTests : IDisposable
     private int GitCalls => _log.Entries.Count(entry => entry.Arguments.Contains("cat-file"));
 
     [Fact]
-    public async Task WorkingDiff_IsReadAndParsedOnce()
+    public Task WorkingDiff_IsReadAndParsedOnce() => UiThread.Run(async () =>
     {
         Commit("int before = 1;\n", "a.cs");
         Commit("int other = 1;\n", "b.cs");
@@ -54,10 +54,10 @@ public sealed class SyntaxWorkTests : IDisposable
         await DelayEndsAsync();
         AssertWork(requests: 3, gitCalls: 2, parses: 4);
         Assert.Equal(_counts.ExpectedColorMappings, _counts.ColorMappings);
-    }
+    });
 
     [Fact]
-    public async Task CommitDiff_IsReadAndParsedOnce()
+    public Task CommitDiff_IsReadAndParsedOnce() => UiThread.Run(async () =>
     {
         Commit("int before = 1;\n", "a.cs");
         var first = Commit("int first = 1;\n", "a.cs");
@@ -84,10 +84,10 @@ public sealed class SyntaxWorkTests : IDisposable
 
         Assert.Equal((2, 3), (GitCalls, _counts.Parses));
         Assert.Equal(_counts.ExpectedColorMappings, _counts.ColorMappings);
-    }
+    });
 
     [Fact]
-    public async Task Refresh_WithNoChangeOfTheShownFile_AsksForNothing()
+    public Task Refresh_WithNoChangeOfTheShownFile_AsksForNothing() => UiThread.Run(async () =>
     {
         Commit("int before = 1;\n", "a.cs");
         _repo.WriteFile("a.cs", "int a = 2;\n");
@@ -104,10 +104,10 @@ public sealed class SyntaxWorkTests : IDisposable
         Assert.Same(shown, _tab.ChangesDiffLines);
         Assert.False(Pause.IsEnabled);
         AssertWork(requests: 1, gitCalls: 1, parses: 2);
-    }
+    });
 
     [Fact]
-    public async Task UntrackedFile_IsParsedOnce()
+    public Task UntrackedFile_IsParsedOnce() => UiThread.Run(async () =>
     {
         _repo.WriteFile("new.cs", "int fresh = 1;\n");
         _repo.WriteFile("other.cs", "int other = 1;\n");
@@ -129,10 +129,10 @@ public sealed class SyntaxWorkTests : IDisposable
         await DelayEndsAsync();
 
         AssertWork(requests: 3, gitCalls: 0, parses: 2);
-    }
+    });
 
     [Fact]
-    public async Task SelectionAndRefresh_BeforeTheDelayEnds_MakeOneRequest()
+    public Task SelectionAndRefresh_BeforeTheDelayEnds_MakeOneRequest() => UiThread.Run(async () =>
     {
         _repo.WriteFile("new.cs", "int fresh = 1;\n");
         await OpenChangesAsync();
@@ -144,10 +144,10 @@ public sealed class SyntaxWorkTests : IDisposable
         await DelayEndsAsync();
 
         AssertWork(requests: 1, gitCalls: 0, parses: 1);
-    }
+    });
 
     [Fact]
-    public async Task HeldDownKey_OverFortyCommits_ParsesTheFirstAndTheLast()
+    public Task HeldDownKey_OverFortyCommits_ParsesTheFirstAndTheLast() => UiThread.Run(async () =>
     {
         Commit("int before = 1;\n", "a.cs");
         var commits = Enumerable.Range(1, 41).Select(i => Commit($"int value = {i};\n", "a.cs")).Reverse().ToArray();
@@ -167,10 +167,10 @@ public sealed class SyntaxWorkTests : IDisposable
         await LastPressAsync();
 
         AssertWork(requests: 2, gitCalls: 2, parses: 4);
-    }
+    });
 
     [Fact]
-    public async Task BlobOverTheSizeLimit_IsAskedOnce()
+    public Task BlobOverTheSizeLimit_IsAskedOnce() => UiThread.Run(async () =>
     {
         _counts = new SyntaxCounts(maxFileBytes: 8);
         Commit("int before = 1;\n", "a.cs");
@@ -188,7 +188,7 @@ public sealed class SyntaxWorkTests : IDisposable
         await DelayEndsAsync();
 
         Assert.Equal((calls, 0), (GitCalls, _counts.Parses));
-    }
+    });
 
     private InlineUiTimer Pause => Assert.IsType<InlineUiTimer>(_service!.Pause);
 

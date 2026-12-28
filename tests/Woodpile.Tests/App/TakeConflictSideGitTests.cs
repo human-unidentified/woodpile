@@ -7,25 +7,27 @@ using Woodpile.Tests.Fixtures;
 namespace Woodpile.Tests.App;
 
 [Trait("Category", "Integration")]
-public sealed class TakeConflictSideGitTests : IAsyncLifetime
+public sealed class TakeConflictSideGitTests : IDisposable
 {
     private readonly TempRepo _repo = ConflictRepo.Create();
+    private readonly InlineUiDispatcher _ui = new();
     private RepoTabViewModel _tab = null!;
 
-    public async Task InitializeAsync() => _tab = await TestTab.OpenAsync(_repo, new InlineUiDispatcher());
-
-    public Task DisposeAsync()
+    public void Dispose()
     {
         _tab.Dispose();
         _repo.Dispose();
-        return Task.CompletedTask;
     }
+
+    private async Task OpenAsync() => _tab = await TestTab.OpenAsync(_repo, _ui);
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task MergeAbortedDuringTheQuestion_KeepsTheFile(bool ours)
+    public Task MergeAbortedDuringTheQuestion_KeepsTheFile(bool ours) => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         var shown = await StartAsync("merge", "one");
         _repo.Run("merge", "--abort");
 
@@ -33,11 +35,13 @@ public sealed class TakeConflictSideGitTests : IAsyncLifetime
 
         Assert.Equal("main", ReadFile());
         Assert.Empty(_repo.Run("status", "--porcelain").StandardOutput);
-    }
+    });
 
     [Fact]
-    public async Task AnotherMergeDuringTheQuestion_KeepsItsConflict()
+    public Task AnotherMergeDuringTheQuestion_KeepsItsConflict() => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         var shown = await StartAsync("merge", "one");
         _repo.Run("merge", "--abort");
         ConflictRepo.RunConflict(_repo, "merge", "two");
@@ -47,13 +51,15 @@ public sealed class TakeConflictSideGitTests : IAsyncLifetime
 
         Assert.Equal(conflict, ReadFile());
         Assert.NotEmpty(_repo.Run("ls-files", "--unmerged", "--", "a.txt").StandardOutput);
-    }
+    });
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task FileResolvedInATerminalDuringTheQuestion_StaysResolved(bool ours)
+    public Task FileResolvedInATerminalDuringTheQuestion_StaysResolved(bool ours) => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         var shown = await StartAsync("merge", "one");
         _repo.WriteFile("a.txt", "resolved");
         _repo.Run("add", "a.txt");
@@ -61,19 +67,21 @@ public sealed class TakeConflictSideGitTests : IAsyncLifetime
         Assert.Contains("not in conflict any more", await _tab.TakeConflictSideAsync("a.txt", ours, shown));
 
         Assert.Equal("resolved", ReadFile());
-    }
+    });
 
     [Theory]
     [InlineData(true, "main")]
     [InlineData(false, "one")]
-    public async Task SameOperation_TakesTheSide(bool ours, string expected)
+    public Task SameOperation_TakesTheSide(bool ours, string expected) => UiThread.Run(async () =>
     {
+        await OpenAsync();
+
         var shown = await StartAsync("merge", "one");
 
         Assert.Null(await _tab.TakeConflictSideAsync("a.txt", ours, shown));
 
         Assert.Equal(expected, ReadFile());
-    }
+    });
 
     private async Task<OperationIdentity> StartAsync(params string[] arguments)
     {

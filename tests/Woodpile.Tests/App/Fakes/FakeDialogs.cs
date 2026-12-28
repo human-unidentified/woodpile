@@ -9,7 +9,7 @@ internal sealed class FakeDialogs : IDialogs
     /// <summary>The answer for an error dialog: the user closes it.</summary>
     public static readonly object Close = new();
 
-    private readonly Queue<(object? Answer, Action? WhileOpen)> _answers = new();
+    private readonly Queue<(object? Answer, Func<Task>? WhileOpen)> _answers = new();
 
     /// <summary>The request of each dialog, in the order of the calls.</summary>
     public List<object> Shown { get; } = [];
@@ -17,48 +17,50 @@ internal sealed class FakeDialogs : IDialogs
     public int UnusedAnswers => _answers.Count;
 
     /// <param name="whileOpen">What happens in the app before the user answers.</param>
-    public void Answer(object? answer, Action? whileOpen = null) => _answers.Enqueue((answer, whileOpen));
+    public void Answer(object? answer, Action? whileOpen = null) =>
+        _answers.Enqueue((answer, whileOpen is null ? null : () =>
+        {
+            whileOpen();
+            return Task.CompletedTask;
+        }));
 
-    public Task<FetchDialogResult?> ShowFetchAsync(FetchDialogRequest request) =>
-        Task.FromResult((FetchDialogResult?)Show(request, answer => answer is null or FetchDialogResult));
+    /// <summary>Answers after async work that happens while the dialog is open.</summary>
+    public void AnswerAsync(object? answer, Func<Task> whileOpen) => _answers.Enqueue((answer, whileOpen));
 
-    public Task<PushDialogResult?> ShowPushAsync(PushDialogRequest request) =>
-        Task.FromResult((PushDialogResult?)Show(request, answer => answer is null or PushDialogResult));
+    public async Task<FetchDialogResult?> ShowFetchAsync(FetchDialogRequest request) =>
+        (FetchDialogResult?)await ShowAsync(request, answer => answer is null or FetchDialogResult);
 
-    public Task<PullDialogResult?> ShowPullAsync(PullDialogRequest request) =>
-        Task.FromResult((PullDialogResult?)Show(request, answer => answer is null or PullDialogResult));
+    public async Task<PushDialogResult?> ShowPushAsync(PushDialogRequest request) =>
+        (PushDialogResult?)await ShowAsync(request, answer => answer is null or PushDialogResult);
 
-    public Task<MergeDialogResult?> ShowMergeAsync(MergeDialogRequest request) =>
-        Task.FromResult((MergeDialogResult?)Show(request, answer => answer is null or MergeDialogResult));
+    public async Task<PullDialogResult?> ShowPullAsync(PullDialogRequest request) =>
+        (PullDialogResult?)await ShowAsync(request, answer => answer is null or PullDialogResult);
 
-    public Task<WorktreeCreateDialogResult?> ShowWorktreeCreateAsync(WorktreeCreateDialogRequest request) =>
-        Task.FromResult((WorktreeCreateDialogResult?)Show(request, answer => answer is null or WorktreeCreateDialogResult));
+    public async Task<MergeDialogResult?> ShowMergeAsync(MergeDialogRequest request) =>
+        (MergeDialogResult?)await ShowAsync(request, answer => answer is null or MergeDialogResult);
 
-    public Task<DeleteWorktreeDialogResult?> ShowDeleteWorktreeAsync(DeleteWorktreeDialogRequest request) =>
-        Task.FromResult((DeleteWorktreeDialogResult?)Show(request, answer => answer is null or DeleteWorktreeDialogResult));
+    public async Task<WorktreeCreateDialogResult?> ShowWorktreeCreateAsync(WorktreeCreateDialogRequest request) =>
+        (WorktreeCreateDialogResult?)await ShowAsync(request, answer => answer is null or WorktreeCreateDialogResult);
 
-    public Task<WorktreeMetadata?> ShowWorktreeLabelsAsync(WorktreeLabelsDialogRequest request) =>
-        Task.FromResult((WorktreeMetadata?)Show(request, answer => answer is null or WorktreeMetadata));
+    public async Task<DeleteWorktreeDialogResult?> ShowDeleteWorktreeAsync(DeleteWorktreeDialogRequest request) =>
+        (DeleteWorktreeDialogResult?)await ShowAsync(request, answer => answer is null or DeleteWorktreeDialogResult);
 
-    public Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request)
-    {
-        Show(request, answer => answer == Close);
-        return Task.CompletedTask;
-    }
+    public async Task<WorktreeMetadata?> ShowWorktreeLabelsAsync(WorktreeLabelsDialogRequest request) =>
+        (WorktreeMetadata?)await ShowAsync(request, answer => answer is null or WorktreeMetadata);
 
-    public Task<bool> ConfirmAsync(ConfirmRequest request) =>
-        Task.FromResult((bool)Show(request, answer => answer is bool)!);
+    public Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request) =>
+        ShowAsync(request, answer => answer == Close);
 
-    public Task<string?> PickSaveFileAsync(SaveFileDialogRequest request) =>
-        Task.FromResult((string?)Show(request, answer => answer is null or string));
+    public async Task<bool> ConfirmAsync(ConfirmRequest request) =>
+        (bool)(await ShowAsync(request, answer => answer is bool))!;
 
-    public Task ShowErrorAsync(string title, string message)
-    {
-        Show(new ShownError(title, message), answer => answer == Close);
-        return Task.CompletedTask;
-    }
+    public async Task<string?> PickSaveFileAsync(SaveFileDialogRequest request) =>
+        (string?)await ShowAsync(request, answer => answer is null or string);
 
-    private object? Show(object request, Func<object?, bool> fits)
+    public Task ShowErrorAsync(string title, string message) =>
+        ShowAsync(new ShownError(title, message), answer => answer == Close);
+
+    private async Task<object?> ShowAsync(object request, Func<object?, bool> fits)
     {
         Shown.Add(request);
         if (!_answers.TryDequeue(out var next) || !fits(next.Answer))
@@ -66,7 +68,11 @@ internal sealed class FakeDialogs : IDialogs
             Assert.Fail($"Unexpected dialog: {request}");
         }
 
-        next.WhileOpen?.Invoke();
+        if (next.WhileOpen is not null)
+        {
+            await next.WhileOpen();
+        }
+
         return next.Answer;
     }
 }
