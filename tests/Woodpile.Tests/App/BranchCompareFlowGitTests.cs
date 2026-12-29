@@ -1,0 +1,218 @@
+using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Platform.Storage;
+using Woodpile.Tests.App.Fakes;
+using Woodpile.Tests.Fixtures;
+
+namespace Woodpile.Tests.App;
+
+[Trait("Category", "Integration")]
+public sealed class BranchCompareFlowGitTests : IDisposable
+{
+    private readonly TempRepo _repo = new();
+    private readonly string _folder = Directory.CreateTempSubdirectory("woodpile-compare-").FullName;
+    private readonly InlineUiDispatcher _ui = new();
+    private readonly FakeDialogs _dialogs = new();
+    private MainWindowViewModel _main = null!;
+    private RepoTabViewModel _tab = null!;
+    private string _mainSha = string.Empty;
+    private string _featureSha = string.Empty;
+    private string _featureSharedSha = string.Empty;
+
+    public BranchCompareFlowGitTests()
+    {
+        _repo.WriteFile("base.txt", "base\n");
+        _repo.Commit("Base");
+        _repo.Run("switch", "--quiet", "-c", "feature");
+        _repo.WriteFile("feature.txt", "feature one\n");
+        _repo.Commit("Feature one");
+        _featureSharedSha = Head();
+        _repo.WriteFile("second.txt", "feature two\n");
+        _repo.Commit("Feature two");
+        _featureSha = Head();
+        _repo.Run("switch", "--quiet", "main");
+        _repo.WriteFile("main.txt", "main\n");
+        _repo.Commit("Main one");
+        _mainSha = Head();
+    }
+
+    public void Dispose()
+    {
+        _tab?.Dispose();
+        _repo.Dispose();
+        TestDirectory.Delete(_folder);
+    }
+
+    [Fact]
+    public Task PinnedShas_KeepTheComparisonWhenBranchesMoveWhileTheDialogIsOpen() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        var selectedBefore = _tab.CommitDetails.SelectedCommit?.Sha;
+        _dialogs.AnswerAsync(null, async () =>
+        {
+            var request = Assert.IsType<BranchCompareDialogRequest>(_dialogs.Shown.Last());
+            Assert.Equal(("main", _mainSha, "feature", _featureSha), PinnedOf(request.ViewModel));
+
+            _repo.WriteFile("main-two.txt", "main two\n");
+            _repo.Commit("Main two");
+            _repo.Run("switch", "--quiet", "feature");
+            _repo.WriteFile("feature-three.txt", "feature three\n");
+            _repo.Commit("Feature three");
+            _repo.Run("switch", "--quiet", "main");
+
+            await request.ViewModel.LoadAsync();
+            await _ui.WaitForObservedAsync();
+        });
+
+        await _main.BranchCompare.CompareLocalBranchAsync(_tab, "feature");
+
+        var viewModel = Assert.IsType<BranchCompareDialogRequest>(Assert.Single(_dialogs.Shown)).ViewModel;
+        Assert.Equal(("main", _mainSha, "feature", _featureSha), PinnedOf(viewModel));
+        Assert.Equal(["Main one"], viewModel.CurrentCommits.Select(commit => commit.Subject));
+        Assert.Equal(["Feature two", "Feature one"], viewModel.SelectedCommits.Select(commit => commit.Subject));
+        Assert.Equal(["feature.txt", "second.txt"], viewModel.ChangedFiles.Select(file => file.Path).OrderBy(path => path));
+        Assert.Equal("feature.txt", viewModel.DiffHeader);
+        Assert.NotNull(viewModel.DiffLines);
+        Assert.Contains(viewModel.DiffLines!, line => line.Text == "feature one");
+        Assert.Equal(selectedBefore, _tab.CommitDetails.SelectedCommit?.Sha);
+        viewModel.Dispose();
+    });
+
+    [Fact]
+    public Task MissingBranch_ShowsTheGenericErrorAndOpensNoComparison() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        _dialogs.Answer(FakeDialogs.Close);
+        var before = GitState();
+
+        await _main.BranchCompare.CompareLocalBranchAsync(_tab, "no-such-branch");
+
+        var error = Assert.IsType<ShownError>(Assert.Single(_dialogs.Shown));
+        Assert.Equal("Compare branches", error.Title);
+        Assert.Contains("Could not open the branch comparison. Try again.", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("fatal", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("no-such-branch", error.Message, StringComparison.Ordinal);
+        Assert.Equal(before, GitState());
+    });
+
+    [Fact]
+    public Task ChosenCommit_OpensInHistory() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        _dialogs.Answer(_featureSharedSha);
+
+        await _main.BranchCompare.CompareLocalBranchAsync(_tab, "feature");
+
+        Assert.IsType<BranchCompareDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal(_featureSharedSha, _tab.CommitDetails.SelectedCommit?.Sha);
+        Assert.Equal("Feature one", _tab.CommitDetails.SelectedCommit?.Subject);
+        Assert.True(_tab.ShowAllBranches);
+    });
+
+    [Fact]
+    public Task CancelAndLoadedComparison_ChangeNothingInGitOrTheSelection() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        await _tab.LoadHistoryAsync();
+        await _tab.SelectCommitByShaAsync(_mainSha);
+        var selectedBefore = _tab.CommitDetails.SelectedCommit?.Sha;
+        var before = GitState();
+        _dialogs.AnswerAsync(null, async () =>
+        {
+            var request = Assert.IsType<BranchCompareDialogRequest>(_dialogs.Shown.Last());
+            await request.ViewModel.LoadAsync();
+            await _ui.WaitForObservedAsync();
+            Assert.NotNull(request.ViewModel.DiffLines);
+        });
+
+        await _main.BranchCompare.CompareLocalBranchAsync(_tab, "feature");
+
+        var request = Assert.IsType<BranchCompareDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Equal(before, GitState());
+        Assert.Equal(selectedBefore, _tab.CommitDetails.SelectedCommit?.Sha);
+        Assert.Equal(["Main one"], request.ViewModel.CurrentCommits.Select(commit => commit.Subject));
+        Assert.Equal(["Feature two", "Feature one"], request.ViewModel.SelectedCommits.Select(commit => commit.Subject));
+        request.ViewModel.Dispose();
+    });
+
+    [Fact]
+    public Task RemoteBranch_ResolvesTheRemoteRefAndUsesItsLabel() => UiThread.Run(async () =>
+    {
+        var remote = Path.Combine(_repo.RepoPath, ".git", "remote.git");
+        _repo.Run("init", "--bare", "--quiet", remote);
+        _repo.Run("remote", "add", "origin", remote);
+        _repo.Run("push", "--quiet", "origin", "feature");
+        _repo.Run("fetch", "--quiet", "origin");
+        await OpenAsync();
+        _dialogs.AnswerAsync(null, async () =>
+        {
+            var request = Assert.IsType<BranchCompareDialogRequest>(_dialogs.Shown.Last());
+            await request.ViewModel.LoadAsync();
+            await _ui.WaitForObservedAsync();
+            Assert.Equal("origin/feature", request.ViewModel.SelectedLabel);
+            Assert.Equal(_featureSha, request.ViewModel.SelectedSha);
+            Assert.Contains("origin/feature", request.ViewModel.PinnedText, StringComparison.Ordinal);
+            Assert.Equal(["Feature two", "Feature one"], request.ViewModel.SelectedCommits.Select(commit => commit.Subject));
+            Assert.Contains(request.ViewModel.ChangedFiles, file => file.Path == "feature.txt");
+        });
+
+        await _main.BranchCompare.CompareRemoteBranchAsync(_tab, "origin/feature");
+
+        Assert.IsType<BranchCompareDialogRequest>(Assert.Single(_dialogs.Shown));
+    });
+
+    [Fact]
+    public Task UnrelatedHistory_ShowsCommitsOnBothSidesAndTheNoCommonHistoryMessage() => UiThread.Run(async () =>
+    {
+        _repo.Run("checkout", "--quiet", "--orphan", "orphan");
+        _repo.Run("rm", "-rf", "--cached", ".");
+        File.Delete(Path.Combine(_repo.RepoPath, "base.txt"));
+        File.Delete(Path.Combine(_repo.RepoPath, "main.txt"));
+        _repo.WriteFile("orphan.txt", "orphan\n");
+        _repo.Commit("Orphan root");
+        _repo.Run("switch", "--quiet", "main");
+        await OpenAsync();
+        _dialogs.AnswerAsync(null, async () =>
+        {
+            var request = Assert.IsType<BranchCompareDialogRequest>(_dialogs.Shown.Last());
+            await request.ViewModel.LoadAsync();
+            await _ui.WaitForObservedAsync();
+            Assert.True(request.ViewModel.IsUnrelatedHistory);
+            Assert.False(request.ViewModel.HasFiles);
+            Assert.Contains("no common history", request.ViewModel.FilesEmptyText, StringComparison.Ordinal);
+            Assert.Contains("no common history", request.ViewModel.DiffPlaceholderText, StringComparison.Ordinal);
+        });
+
+        await _main.BranchCompare.CompareLocalBranchAsync(_tab, "orphan");
+
+        var viewModel = Assert.IsType<BranchCompareDialogRequest>(Assert.Single(_dialogs.Shown)).ViewModel;
+        Assert.Contains(viewModel.CurrentCommits, commit => commit.Subject == "Main one");
+        Assert.Contains(viewModel.SelectedCommits, commit => commit.Subject == "Orphan root");
+        viewModel.Dispose();
+    });
+
+    private static (string CurrentLabel, string CurrentSha, string SelectedLabel, string SelectedSha) PinnedOf(
+        BranchCompareViewModel viewModel) =>
+        (viewModel.CurrentLabel, viewModel.CurrentSha, viewModel.SelectedLabel, viewModel.SelectedSha);
+
+    private string Head() => _repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+
+    private async Task OpenAsync()
+    {
+        _main = TestMainViewModel.Create(new SettingsStore(Path.Combine(_folder, "settings.json")), _ui, _dialogs);
+        _tab = await TestTab.OpenAsync(_repo, _ui);
+        _main.Tabs.Add(_tab);
+        _main.ActiveTab = _tab;
+        await _tab.RefreshInfoAsync();
+        await _tab.LoadHistoryAsync();
+        _tab.SetRefreshMode(RefreshMode.Paused);
+    }
+
+    private string GitState() => string.Join(
+        "\n---\n",
+        _repo.Run("rev-parse", "HEAD").StandardOutput,
+        _repo.Run("status", "--porcelain").StandardOutput,
+        _repo.Run("for-each-ref", "--format=%(refname) %(objectname)").StandardOutput,
+        _repo.Run("diff").StandardOutput,
+        _repo.Run("diff", "--cached").StandardOutput);
+}
