@@ -30,6 +30,7 @@ public sealed partial class RepoBrowserWindow : Window
     private bool _wasFilterActive;
     private bool _suppressFilterTreeRestore;
     private int _filterFocusVersion;
+    private int _refreshFocusVersion;
     private bool _filterClickMayContinue;
     private double? _treeScrollBeforeFilter;
     private string? _treeSelectionPathBeforeFilter;
@@ -1193,13 +1194,31 @@ public sealed partial class RepoBrowserWindow : Window
         if (_viewModel is { } viewModel)
         {
             var restoreTreeFocus = TreeList.IsKeyboardFocusWithin;
+            var refreshVersion = ++_refreshFocusVersion;
+            var focusVersion = _filterFocusVersion;
+            if (restoreTreeFocus)
+            {
+                TreeList.Focus();
+            }
+
             HistoryView.PrepareForRefresh();
             await viewModel.RefreshAsync();
-            if (restoreTreeFocus && !TreeList.IsKeyboardFocusWithin && _viewModel is not null)
+            if (restoreTreeFocus)
             {
-                var focused = FocusManager?.GetFocusedElement() as Control;
-                if (focused is null || focused is Window || !focused.IsEffectivelyVisible)
+                Dispatcher.UIThread.Post(() =>
                 {
+                    if (!ReferenceEquals(_viewModel, viewModel) || refreshVersion != _refreshFocusVersion
+                        || focusVersion != _filterFocusVersion || !IsVisible || TreeList.IsKeyboardFocusWithin)
+                    {
+                        return;
+                    }
+
+                    var focused = FocusManager?.GetFocusedElement() as Control;
+                    if (focused is not null && focused is not Window && focused.IsEffectivelyVisible)
+                    {
+                        return;
+                    }
+
                     if (viewModel.SelectedRow is { } row)
                     {
                         TreeList.ScrollIntoView(row);
@@ -1214,7 +1233,7 @@ public sealed partial class RepoBrowserWindow : Window
                     {
                         TreeList.Focus();
                     }
-                }
+                }, DispatcherPriority.Loaded);
             }
         }
     }
