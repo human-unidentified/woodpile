@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Woodpile.Git.Running;
 using Woodpile.Git.Search;
 using Woodpile.Platform.Logging;
@@ -22,7 +23,7 @@ public sealed class PathIndexRebuildTests : IDisposable
         repo.WriteFile("first.txt", "one\n");
         repo.Commit("First");
         var cachePath = Path.Combine(_tempDirectory, "repo-cache", "paths.bin");
-        var builder = new PathIndexBuilder(repo.Runner);
+        var builder = new PathIndexBuilder(repo.Runner, ProcessPriorityClass.Normal);
         var index = new PathIndex();
         await builder.BuildAsync(repo.RepoPath, index, cachePath);
 
@@ -54,7 +55,7 @@ public sealed class PathIndexRebuildTests : IDisposable
         repo.Commit("First");
         var commonDir = Path.Combine(repo.RepoPath, ".git");
         var cachePath = Path.Combine(_tempDirectory, "repo-cache", "paths.bin");
-        var coordinator = new PathIndexBuildCoordinator();
+        var coordinator = new PathIndexBuildCoordinator(priorityClass: ProcessPriorityClass.Normal);
 
         var first = coordinator.GetOrLoad(commonDir, cachePath);
         var second = coordinator.GetOrLoad(commonDir + Path.DirectorySeparatorChar, cachePath);

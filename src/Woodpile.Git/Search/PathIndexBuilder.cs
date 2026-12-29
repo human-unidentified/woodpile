@@ -8,10 +8,12 @@ namespace Woodpile.Git.Search;
 public sealed class PathIndexBuilder
 {
     private readonly GitRunner _runner;
+    private readonly ProcessPriorityClass _priorityClass;
 
-    public PathIndexBuilder(GitRunner runner)
+    public PathIndexBuilder(GitRunner runner, ProcessPriorityClass priorityClass = ProcessPriorityClass.BelowNormal)
     {
         _runner = runner;
+        _priorityClass = priorityClass;
     }
 
     public async Task BuildAsync(
@@ -141,7 +143,7 @@ public sealed class PathIndexBuilder
             var options = new GitOptions
             {
                 BackgroundRead = true,
-                PriorityClass = ProcessPriorityClass.BelowNormal,
+                PriorityClass = _priorityClass,
                 StandardInput = revisionInput,
             };
             await foreach (var rawToken in _runner.StreamAsync(repoPath, arguments, '\0', options, cancellationToken).ConfigureAwait(false))
@@ -185,7 +187,7 @@ public sealed class PathIndexBuilder
             new GitOptions
             {
                 BackgroundRead = true,
-                PriorityClass = ProcessPriorityClass.BelowNormal,
+                PriorityClass = _priorityClass,
             },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return ParseCount(result.StandardOutput);
@@ -199,7 +201,7 @@ public sealed class PathIndexBuilder
             new GitOptions
             {
                 BackgroundRead = true,
-                PriorityClass = ProcessPriorityClass.BelowNormal,
+                PriorityClass = _priorityClass,
                 StandardInput = revisionInput,
             },
             cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -214,7 +216,7 @@ public sealed class PathIndexBuilder
             new GitOptions
             {
                 BackgroundRead = true,
-                PriorityClass = ProcessPriorityClass.BelowNormal,
+                PriorityClass = _priorityClass,
             },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         var tips = new List<string>();
