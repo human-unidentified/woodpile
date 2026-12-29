@@ -417,6 +417,73 @@ public sealed class BranchCompareFlowGitTests : IDisposable
     });
 
     [Fact]
+    public Task PinnedReveal_FoundInOldRows_RestartsAnOrdinaryRefresh() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        await _tab.SetHistoryScopeAsync(true);
+        await _tab.SelectCommitByShaAsync(_featureSha);
+        var oldItems = _tab.HistoryItems;
+        Assert.Equal(_featureSha, _tab.CommitDetails.SelectedCommit?.Sha);
+        _repo.Run("branch", "-D", "feature");
+
+        var beforePublication = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseBatch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _tab.HistoryBatchGateForTests = async (_, token) =>
+        {
+            beforePublication.TrySetResult(token);
+            await releaseBatch.Task.WaitAsync(token);
+        };
+        var refresh = _tab.LoadHistoryAsync();
+        var refreshToken = await beforePublication.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Same(oldItems, _tab.HistoryItems);
+        Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+
+        _tab.HistoryBatchGateForTests = null;
+        var jump = _tab.SelectCommitByShaAsync(_featureSha, includePinnedRevision: true);
+        releaseBatch.TrySetResult();
+        await Task.WhenAll(refresh, jump);
+
+        Assert.NotSame(oldItems, _tab.HistoryItems);
+        Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+        Assert.Equal(_featureSha, _tab.CommitDetails.SelectedCommit?.Sha);
+        Assert.True(refreshToken.IsCancellationRequested);
+
+        await _tab.LoadHistoryAsync();
+
+        Assert.DoesNotContain(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+    });
+
+    [Fact]
+    public Task PinnedReveal_RepeatedDuringItsLoad_DoesNotRestartIt() => UiThread.Run(async () =>
+    {
+        _repo.Run("branch", "-D", "feature");
+        await OpenAsync();
+        Assert.DoesNotContain(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+
+        var beforePublication = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseBatch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _tab.HistoryBatchGateForTests = async (_, token) =>
+        {
+            beforePublication.TrySetResult(token);
+            await releaseBatch.Task.WaitAsync(token);
+        };
+        var firstJump = _tab.SelectCommitByShaAsync(_featureSha, includePinnedRevision: true);
+        var historyToken = await beforePublication.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        _tab.HistoryBatchGateForTests = null;
+        var secondJump = _tab.SelectCommitByShaAsync(_featureSha, includePinnedRevision: true);
+        releaseBatch.TrySetResult();
+        await Task.WhenAll(firstJump, secondJump);
+
+        Assert.False(historyToken.IsCancellationRequested);
+        Assert.Equal(_featureSha, _tab.CommitDetails.SelectedCommit?.Sha);
+
+        await _tab.LoadHistoryAsync();
+
+        Assert.DoesNotContain(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+    });
+
+    [Fact]
     public Task PendingPinnedReveal_SurvivesReloadAfterTheFirstBatchSelectedIt() => UiThread.Run(async () =>
     {
         var import = new StringBuilder();

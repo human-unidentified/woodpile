@@ -47,9 +47,7 @@ public partial class RepoTabViewModel
 
     private bool _isAllBranchesShown;
 
-    private CancellationTokenSource? _runningHistoryLoad;
-
-    private TaskCompletionSource? _historyLoadCompletion;
+    private RunningHistoryLoad? _runningHistoryLoad;
 
     // The rows of a running load that the list does not show yet.
     private HistoryItemsSource? _loadingSource;
@@ -112,10 +110,12 @@ public partial class RepoTabViewModel
         _filterGeneration++;
         _filterAwaitingApply = false;
 
-        _runningHistoryLoad = cancellation;
+        var capturedPin = revealSha == pinnedForLoad && jumpGeneration == pendingGenerationForLoad
+            ? pendingGenerationForLoad
+            : null;
+        var runningLoad = new RunningHistoryLoad(capturedPin, token);
+        _runningHistoryLoad = runningLoad;
         _pendingPinnedRevealWasLoaded = false;
-        var loadCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _historyLoadCompletion = loadCompletion;
 
         var historyIndex = new HistoryIndex();
         var isRevealed = false;
@@ -563,8 +563,8 @@ public partial class RepoTabViewModel
         }
         finally
         {
-            Interlocked.CompareExchange(ref _runningHistoryLoad, null, cancellation);
-            loadCompletion.TrySetResult();
+            Interlocked.CompareExchange(ref _runningHistoryLoad, null, runningLoad);
+            runningLoad.Completion.TrySetResult();
         }
 
         return isRevealed;
@@ -633,16 +633,20 @@ public partial class RepoTabViewModel
             return;
         }
 
-        var jumpGeneration = ++_jumpGeneration;
-        if (includePinnedRevision)
+        var reusesRunningPin = includePinnedRevision
+            && _pendingPinnedRevealSha == sha
+            && _runningHistoryLoad is { Token.IsCancellationRequested: false } load
+            && load.PinnedRevealGeneration == _pendingPinnedRevealGeneration;
+        var jumpGeneration = reusesRunningPin ? _jumpGeneration : ++_jumpGeneration;
+        if (!includePinnedRevision)
+        {
+            ClearPendingPinnedReveal();
+        }
+        else if (!reusesRunningPin)
         {
             _pendingPinnedRevealSha = sha;
             _pendingPinnedRevealGeneration = jumpGeneration;
             _pendingPinnedRevealWasLoaded = false;
-        }
-        else
-        {
-            ClearPendingPinnedReveal();
         }
 
         if (!string.IsNullOrEmpty(SearchText))
@@ -661,8 +665,9 @@ public partial class RepoTabViewModel
         CloseBlame();
         FileHistory.Close();
         IsChangesView = false;
-        var forceReveal = includePinnedRevision && index < 0;
-        if (HistoryReveal.NeedsLoad(index >= 0, ShowAllBranches, isLoading: _runningHistoryLoad is not null, force: forceReveal))
+        var isLoading = _runningHistoryLoad is not null;
+        var forceReveal = includePinnedRevision && (index < 0 || isLoading);
+        if (!reusesRunningPin && HistoryReveal.NeedsLoad(index >= 0, ShowAllBranches, isLoading, force: forceReveal))
         {
             ShowAllBranches = true;
             var revealed = await LoadHistoryAsync(sha, jumpGeneration, includePinnedRevision ? sha : null);
@@ -679,7 +684,7 @@ public partial class RepoTabViewModel
             index = _historySource.IndexOfSha(sha);
         }
 
-        if (HasActiveFilter)
+        if (reusesRunningPin || HasActiveFilter)
         {
             await WaitForHistoryAndFilterReadyAsync();
             if (jumpGeneration != _jumpGeneration || _historySource is null)
@@ -766,10 +771,9 @@ public partial class RepoTabViewModel
     {
         while (true)
         {
-            var completion = _historyLoadCompletion;
-            if (_runningHistoryLoad is not null && completion is not null && !completion.Task.IsCompleted)
+            if (_runningHistoryLoad is { } load)
             {
-                await completion.Task;
+                await load.Completion.Task;
                 continue;
             }
 
@@ -781,6 +785,13 @@ public partial class RepoTabViewModel
 
             break;
         }
+    }
+
+    private sealed class RunningHistoryLoad(int? pinnedRevealGeneration, CancellationToken token)
+    {
+        public int? PinnedRevealGeneration { get; } = pinnedRevealGeneration;
+        public CancellationToken Token { get; } = token;
+        public TaskCompletionSource Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private async Task WaitForHistoryBatchGateAsync(int batchNumber, CancellationToken token)
