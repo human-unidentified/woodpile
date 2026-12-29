@@ -42,55 +42,82 @@ public sealed class RefParser
         for (var attempt = 0; attempt < maxAttempts; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var branch = await TryReadBranchAsync(repoPath, cancellationToken).ConfigureAwait(false);
-            var sha = await TryReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false);
-            var branchAfter = await TryReadBranchAsync(repoPath, cancellationToken).ConfigureAwait(false);
-            if (string.Equals(branch, branchAfter, StringComparison.Ordinal))
+            var symbolic = await TryReadSymbolicHeadAsync(repoPath, cancellationToken).ConfigureAwait(false);
+            if (symbolic is not null)
             {
-                return branch is null ? new HeadInfo(true, null, sha) : new HeadInfo(false, branch, sha);
+                var branch = symbolic.StartsWith("refs/heads/", StringComparison.Ordinal)
+                    ? symbolic["refs/heads/".Length..]
+                    : symbolic;
+                var sha = await TryResolveAsync(repoPath, symbolic, cancellationToken).ConfigureAwait(false);
+                var symbolicAfter = await TryReadSymbolicHeadAsync(repoPath, cancellationToken).ConfigureAwait(false);
+                if (string.Equals(symbolic, symbolicAfter, StringComparison.Ordinal))
+                {
+                    return new HeadInfo(false, branch, sha);
+                }
+
+                continue;
+            }
+
+            var detachedSha = await TryResolveAsync(repoPath, "HEAD", cancellationToken).ConfigureAwait(false);
+            var symbolicAfterDetached = await TryReadSymbolicHeadAsync(repoPath, cancellationToken).ConfigureAwait(false);
+            if (symbolicAfterDetached is null)
+            {
+                return new HeadInfo(true, null, detachedSha);
             }
         }
 
         throw new InvalidOperationException("HEAD changed while it was being read.");
     }
 
-    private async Task<string?> TryReadBranchAsync(
+    private async Task<string?> TryReadSymbolicHeadAsync(
         string repoPath,
         CancellationToken cancellationToken)
     {
+        string[] arguments = ["symbolic-ref", "-q", "HEAD"];
         var result = await _runner.RunAsync(
             repoPath,
-            ["symbolic-ref", "-q", "HEAD"],
+            arguments,
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (result.ExitCode != 0)
+        if (result.ExitCode == 0)
+        {
+            return TrimLineEnd(result.StandardOutput);
+        }
+
+        if (result.ExitCode == 1)
         {
             return null;
         }
 
-        var reference = result.StandardOutput.Trim();
-        return reference.StartsWith("refs/heads/", StringComparison.Ordinal)
-            ? reference["refs/heads/".Length..]
-            : reference;
+        throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
     }
 
-    private async Task<string?> TryReadHeadShaAsync(
+    private async Task<string?> TryResolveAsync(
         string repoPath,
+        string revision,
         CancellationToken cancellationToken)
     {
+        string[] arguments = ["rev-parse", "--verify", "--quiet", "--end-of-options", revision];
         var result = await _runner.RunAsync(
             repoPath,
-            ["rev-parse", "--verify", "--quiet", "HEAD"],
+            arguments,
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (result.ExitCode != 0)
+        if (result.ExitCode == 0)
+        {
+            var sha = TrimLineEnd(result.StandardOutput);
+            return sha.Length > 0 ? sha : null;
+        }
+
+        if (result.ExitCode == 1)
         {
             return null;
         }
 
-        var sha = result.StandardOutput.Trim();
-        return sha.Length > 0 ? sha : null;
+        throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
     }
+
+    private static string TrimLineEnd(string value) => value.TrimEnd('\r', '\n');
 
     public static IReadOnlyList<RefInfo> ParseRefs(string output)
     {

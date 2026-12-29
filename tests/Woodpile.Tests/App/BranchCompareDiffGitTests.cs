@@ -105,6 +105,54 @@ public sealed class BranchCompareDiffGitTests
         Assert.DoesNotContain(vm.DiffLines!, line => line.Text == "old a");
     }
 
+    [Fact]
+    public async Task RenamePairing_FileToDirectoryCollision_ShowsTheSelectedRenameDiff()
+    {
+        using var repo = new TempRepo();
+        var common = Enumerable.Range(1, 10).Select(number => $"A{number}").ToArray();
+        repo.WriteFile("source", string.Join('\n', ["A1", "A2", "A3", "A4", "A5", "A6", "S7", "S8", "S9", "S10"]) + "\n");
+        repo.WriteFile("target/a", string.Join('\n', common) + "\n");
+        repo.Commit("Base");
+        repo.Run("switch", "--quiet", "-c", "feature");
+        File.Delete(Path.Combine(repo.RepoPath, "source"));
+        Directory.Delete(Path.Combine(repo.RepoPath, "target"), recursive: true);
+        repo.WriteFile("target", string.Join('\n', ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "T8", "T9", "T10"]) + "\n");
+        repo.WriteFile("elsewhere", string.Join('\n', ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "E10"]) + "\n");
+        repo.Commit("Move files");
+        repo.Run("switch", "--quiet", "main");
+        repo.WriteFile("main.txt", "main\n");
+        repo.Commit("Main");
+        var ui = new InlineUiDispatcher();
+
+        using var vm = await CompareAsync(repo, ui);
+        Assert.Contains(vm.ChangedFiles, file =>
+            file.Status == FileChangeStatus.Renamed && file.OldPath == "target/a" && file.Path == "elsewhere");
+        Assert.Contains(vm.ChangedFiles, file =>
+            file.Status == FileChangeStatus.Renamed && file.OldPath == "source" && file.Path == "target");
+        Assert.DoesNotContain(vm.ChangedFiles, file => file.Status == FileChangeStatus.Deleted && file.Path == "source");
+
+        var rename = vm.FileRows!.Cast<ITreeRow>().OfType<CommitFileRow>()
+            .Single(row => row.File.Status == FileChangeStatus.Renamed && row.File.OldPath == "source");
+        vm.SelectedFileRow = rename;
+        await ui.WaitForObservedAsync();
+
+        Assert.Equal("source -> target", vm.DiffHeader);
+        Assert.NotNull(vm.DiffLines);
+        Assert.Contains(vm.DiffLines!, line => line.Kind == DiffLineKind.Removed && line.Text == "S7");
+        Assert.Contains(vm.DiffLines!, line => line.Kind == DiffLineKind.Added && line.Text == "T8");
+        Assert.DoesNotContain(vm.DiffLines!, line => line.Text == "No changes for this file.");
+
+        var otherRename = vm.FileRows!.Cast<ITreeRow>().OfType<CommitFileRow>()
+            .Single(row => row.File.Status == FileChangeStatus.Renamed && row.File.OldPath == "target/a");
+        vm.SelectedFileRow = otherRename;
+        await ui.WaitForObservedAsync();
+
+        Assert.Equal("target/a -> elsewhere", vm.DiffHeader);
+        Assert.NotNull(vm.DiffLines);
+        Assert.Contains(vm.DiffLines!, line => line.Kind == DiffLineKind.Removed && line.Text == "A10");
+        Assert.Contains(vm.DiffLines!, line => line.Kind == DiffLineKind.Added && line.Text == "E10");
+    }
+
     private static async Task<string> HashBlobAsync(TempRepo repo, string content)
     {
         var result = await repo.Runner.RunAsync(
@@ -137,16 +185,18 @@ public sealed class BranchCompareDiffGitTests
             readFileDiff: (baseSha, selected, path, oldPath, whitespace, budget, token) =>
                 ops.ReadFileDiffAsync(repo.RepoPath, baseSha, selected, path, oldPath, whitespace, budget, token),
             readFileDiffForFile: (baseSha, selected, file, whitespace, budget, token) =>
-                ops.ReadFileDiffAsync(
-                    repo.RepoPath,
-                    baseSha,
-                    selected,
-                    file.Path,
-                    file.OldPath,
-                    file.Status,
-                    whitespace,
-                    budget,
-                    token));
+                file.Change is { } change
+                    ? ops.ReadFileDiffAsync(repo.RepoPath, baseSha, selected, change, whitespace, budget, token)
+                    : ops.ReadFileDiffAsync(
+                        repo.RepoPath,
+                        baseSha,
+                        selected,
+                        file.Path,
+                        file.OldPath,
+                        file.Status,
+                        whitespace,
+                        budget,
+                        token));
         await vm.LoadAsync();
         await ui.WaitForObservedAsync();
         return vm;

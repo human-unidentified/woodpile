@@ -337,6 +337,7 @@ public partial class RepoTabViewModel
                     if (IsSearchActive || HasActiveFilter)
                     {
                         await ApplyResultViewAfterLoadAsync(source, token);
+                        FulfillPinnedRevealFromSource(source, pinnedForLoad, pendingGenerationForLoad, token);
                         return;
                     }
 
@@ -435,6 +436,7 @@ public partial class RepoTabViewModel
                     if (IsSearchActive || HasActiveFilter)
                     {
                         await ApplyResultViewAfterLoadAsync(source, token);
+                        FulfillPinnedRevealFromSource(source, pinnedForLoad, pendingGenerationForLoad, token);
                         return;
                     }
 
@@ -656,6 +658,24 @@ public partial class RepoTabViewModel
             && _pendingPinnedRevealGeneration == expected)
         {
             ClearPendingPinnedReveal();
+        }
+    }
+
+    private void FulfillPinnedRevealFromSource(
+        HistoryItemsSource source,
+        string? sha,
+        int? generation,
+        CancellationToken token)
+    {
+        if (token.IsCancellationRequested || sha is null || generation is null)
+        {
+            return;
+        }
+
+        if (source.IndexOfSha(sha) >= 0
+            && string.Equals(CommitDetails.SelectedCommit?.Sha, sha, StringComparison.Ordinal))
+        {
+            FulfillPendingPinnedReveal(sha, generation);
         }
     }
 

@@ -11,6 +11,8 @@ public sealed record CommitFileItem(string Path, string? OldPath, string Label, 
 
     public string? Mode { get; init; }
 
+    public FileChange? Change { get; init; }
+
     public string DisplayPath => IsRenamed && !string.IsNullOrEmpty(OldPath)
         ? $"{OldPath} -> {Path}"
         : Path;

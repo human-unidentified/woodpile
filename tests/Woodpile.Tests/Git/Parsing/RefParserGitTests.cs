@@ -1,5 +1,7 @@
 using Woodpile.Git.Model;
 using Woodpile.Git.Parsing;
+using Woodpile.Git.Running;
+using Woodpile.Platform.Logging;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Parsing;
@@ -141,6 +143,76 @@ public sealed class RefParserGitTests
     }
 
     [Fact]
+    public async Task ReadHeadAsync_BranchWithTrailingNonBreakingSpace_IsNotTrimmed()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base commit");
+        var branch = "trail\u00a0";
+        repo.Run("checkout", "--quiet", "-b", branch);
+
+        var head = await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath);
+
+        Assert.False(head.IsDetached);
+        Assert.Equal(branch, head.Branch);
+        Assert.NotNull(head.Sha);
+    }
+
+    [Fact]
+    public async Task ReadHeadAsync_OutsideRepository_ThrowsGitException()
+    {
+        using var repo = new TempRepo();
+        var path = Directory.CreateTempSubdirectory("woodpile-not-a-repo-").FullName;
+        try
+        {
+            var exception = await Assert.ThrowsAsync<GitException>(
+                () => new RefParser(repo.Runner).ReadHeadAsync(path));
+            Assert.NotEqual(0, exception.ExitCode);
+        }
+        finally
+        {
+            TestDirectory.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task ReadHeadAsync_WhenBranchSwitchesAwayAndBack_ResolvesTheSampledRef()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "main");
+        repo.Commit("Main one");
+        var mainSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        repo.Run("checkout", "--quiet", "-b", "other");
+        repo.WriteFile("file.txt", "other");
+        repo.Commit("Other one");
+        repo.Run("checkout", "--quiet", "main");
+        var step = 0;
+        var log = new HeadSwitchLog(entry =>
+        {
+            if (step == 0 && entry.Arguments.Contains("symbolic-ref"))
+            {
+                step = 1;
+                repo.Run("checkout", "--quiet", "other");
+            }
+            else if (step == 1 && entry.Arguments.Contains("refs/heads/main"))
+            {
+                step = 2;
+                repo.Run("checkout", "--quiet", "main");
+            }
+        });
+        var parser = new RefParser(new GitRunner(repo.Runner.ExecutablePath, log));
+
+        var head = await parser.ReadHeadAsync(repo.RepoPath);
+
+        Assert.Equal(2, Volatile.Read(ref step));
+        Assert.False(head.IsDetached);
+        Assert.Equal("main", head.Branch);
+        Assert.Equal(mainSha, head.Sha);
+        Assert.Contains(log.Entries, entry => entry.Arguments.Contains("refs/heads/main"));
+        Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("status"));
+    }
+
+    [Fact]
     public async Task ReadHeadAsync_UsesNoStatusCommand()
     {
         using var repo = new TempRepo();
@@ -180,11 +252,11 @@ public sealed class RefParserGitTests
         Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("status"));
     }
 
-    private sealed class CheckoutAfterFirstBranchRead(TempRepo repo, Func<bool> shouldCheckout) : Woodpile.Platform.Logging.ICommandLog
+    private sealed class CheckoutAfterFirstBranchRead(TempRepo repo, Func<bool> shouldCheckout) : ICommandLog
     {
-        public List<Woodpile.Platform.Logging.CommandLogEntry> Entries { get; } = [];
+        public List<CommandLogEntry> Entries { get; } = [];
 
-        public void Log(Woodpile.Platform.Logging.CommandLogEntry entry)
+        public void Log(CommandLogEntry entry)
         {
             lock (Entries)
             {
@@ -195,6 +267,21 @@ public sealed class RefParserGitTests
             {
                 repo.Run("checkout", "--quiet", "other");
             }
+        }
+    }
+
+    private sealed class HeadSwitchLog(Action<CommandLogEntry> onLog) : ICommandLog
+    {
+        public List<CommandLogEntry> Entries { get; } = [];
+
+        public void Log(CommandLogEntry entry)
+        {
+            lock (Entries)
+            {
+                Entries.Add(entry);
+            }
+
+            onLog(entry);
         }
     }
 }

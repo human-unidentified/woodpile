@@ -58,9 +58,12 @@ public sealed class BranchCompareFlow(MainWindowViewModel main, IDialogs dialogs
         {
             var head = await tab.Session.ReadHeadAsync();
             currentLabel = head.IsDetached || string.IsNullOrWhiteSpace(head.Branch) ? "HEAD" : head.Branch;
-            currentSha = string.IsNullOrEmpty(head.Sha)
-                ? await ops.ResolveCommitAsync(tab.RepoPath, "HEAD")
-                : head.Sha;
+            if (string.IsNullOrEmpty(head.Sha))
+            {
+                throw new InvalidOperationException("The current branch has no commits to compare.");
+            }
+
+            currentSha = head.Sha;
             selectedSha = await ops.ResolveCommitAsync(tab.RepoPath, selectedReference);
         }
         catch (Exception exception) when (exception is GitException or InvalidOperationException or ArgumentException)

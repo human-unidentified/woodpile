@@ -218,6 +218,88 @@ public sealed class DiffParser
         return ReadBoundedAsync(repoPath, arguments, budget, whitespace, cancellationToken);
     }
 
+    public async Task<BoundedDiffResult> ReadRenameDiffBoundedAsync(
+        string repoPath,
+        string oldOid,
+        string newOid,
+        string oldPath,
+        string newPath,
+        string? oldMode,
+        string? newMode,
+        DiffWhitespace whitespace,
+        PatchReadBudget budget,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(budget);
+        var modeChanged = !string.IsNullOrEmpty(oldMode)
+            && !string.IsNullOrEmpty(newMode)
+            && !string.Equals(oldMode, newMode, StringComparison.Ordinal);
+        var typeChanged = modeChanged && !string.Equals(ModeFamily(oldMode), ModeFamily(newMode), StringComparison.Ordinal);
+        if (string.Equals(oldOid, newOid, StringComparison.Ordinal)
+            || string.Equals(oldMode, "160000", StringComparison.Ordinal)
+            || string.Equals(newMode, "160000", StringComparison.Ordinal))
+        {
+            return new BoundedDiffResult(
+                BoundedDiffStatus.Complete,
+                [
+                    new DiffFile(
+                        oldPath,
+                        newPath,
+                        IsBinary: false,
+                        IsNewFile: false,
+                        IsDeletedFile: false,
+                        IsRenamed: true,
+                        [],
+                        OldBlobId: oldMode == "160000" || newMode == "160000" ? null : oldOid,
+                        NewBlobId: oldMode == "160000" || newMode == "160000" ? null : newOid,
+                        IgnoresWhitespace: whitespace != DiffWhitespace.Exact,
+                        ChangesMode: modeChanged,
+                        OldMode: oldMode,
+                        NewMode: newMode,
+                        IsTypeChange: typeChanged),
+                ]);
+        }
+
+        List<string> arguments =
+        [
+            "diff",
+            ..DiffArgs.Patch,
+            ..DiffArgs.Whitespace(whitespace),
+            oldOid,
+            newOid,
+        ];
+        var result = await ReadBoundedAsync(repoPath, arguments, budget, whitespace, cancellationToken).ConfigureAwait(false);
+        if (result.Status != BoundedDiffStatus.Complete || result.Files.Count == 0)
+        {
+            return result;
+        }
+
+        var mapped = new List<DiffFile>(result.Files.Count);
+        foreach (var file in result.Files)
+        {
+            mapped.Add(file with
+            {
+                OldPath = oldPath,
+                NewPath = newPath,
+                IsNewFile = false,
+                IsDeletedFile = false,
+                IsRenamed = true,
+                OldBlobId = oldOid,
+                NewBlobId = newOid,
+                IgnoresWhitespace = whitespace != DiffWhitespace.Exact,
+                ChangesMode = modeChanged,
+                OldMode = oldMode,
+                NewMode = newMode,
+                IsTypeChange = typeChanged,
+            });
+        }
+
+        return new BoundedDiffResult(result.Status, mapped);
+    }
+
+    private static string? ModeFamily(string? mode) =>
+        string.IsNullOrEmpty(mode) ? null : mode.Length >= 3 ? mode[..3] : mode;
+
     private async Task<BoundedDiffResult> ReadBoundedAsync(
         string repoPath,
         IReadOnlyList<string> arguments,

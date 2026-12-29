@@ -1,5 +1,6 @@
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
+using Woodpile.Git.Running;
 using Woodpile.Platform.Storage;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;
@@ -355,6 +356,57 @@ public sealed class BranchCompareFlowGitTests : IDisposable
     });
 
     [Fact]
+    public Task PinnedReveal_ThroughMatchingFilter_IsClearedForALaterSelection() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        await _tab.SetHistoryScopeAsync(true);
+        var author = _tab.FilterAuthorItems.Single(item => item.Name == "Woodpile Test");
+        author.IsSelected = true;
+        await _ui.WaitForObservedAsync();
+        Assert.True(_tab.HasActiveFilter);
+        Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+        var itemsBefore = _tab.HistoryItems;
+
+        await _tab.SelectCommitByShaAsync(_featureSha, includePinnedRevision: true);
+
+        Assert.Same(itemsBefore, _tab.HistoryItems);
+        Assert.Equal(_featureSha, _tab.CommitDetails.SelectedCommit?.Sha);
+        await _tab.LoadHistoryAsync();
+
+        Assert.True(_tab.HasActiveFilter);
+        Assert.Equal(_featureSha, _tab.CommitDetails.SelectedCommit?.Sha);
+        Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+        var otherRow = _tab.HistoryItems!.Cast<HistoryRow>().Single(row => row.Sha == _mainSha);
+        _tab.CommitDetails.SelectedCommit = otherRow;
+        Assert.Equal(_mainSha, _tab.CommitDetails.SelectedCommit?.Sha);
+
+        await _tab.LoadHistoryAsync();
+
+        Assert.Equal(_mainSha, _tab.CommitDetails.SelectedCommit?.Sha);
+    });
+
+    [Fact]
+    public Task UnbornCurrentBranch_ShowsErrorWithoutResolvingHeadAgain() => UiThread.Run(async () =>
+    {
+        _repo.Run("checkout", "--quiet", "--orphan", "empty");
+        _repo.Run("rm", "-rf", "--cached", ".");
+        var log = new MemoryCommandLog();
+        await OpenAsync(new GitRunner(_repo.Runner.ExecutablePath, log));
+        _dialogs.Answer(FakeDialogs.Close);
+        var before = log.Entries.Count;
+
+        await _main.BranchCompare.CompareLocalBranchAsync(_tab, "main");
+
+        var error = Assert.IsType<ShownError>(Assert.Single(_dialogs.Shown));
+        Assert.Equal("Compare branches", error.Title);
+        Assert.Contains("Could not open the branch comparison. Try again.", error.Message, StringComparison.Ordinal);
+        var commands = log.Entries.Skip(before).ToList();
+        Assert.DoesNotContain(
+            commands,
+            entry => entry.Arguments.Contains("rev-parse") && entry.Arguments.Contains("HEAD"));
+    });
+
+    [Fact]
     public Task ManualSelection_ClearsPendingPinnedRevealDuringALoad() => UiThread.Run(async () =>
     {
         _repo.Run("branch", "-D", "feature");
@@ -423,10 +475,10 @@ public sealed class BranchCompareFlowGitTests : IDisposable
 
     private string Head() => _repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
 
-    private async Task OpenAsync()
+    private async Task OpenAsync(GitRunner? runner = null)
     {
         _main = TestMainViewModel.Create(new SettingsStore(Path.Combine(_folder, "settings.json")), _ui, _dialogs);
-        _tab = await TestTab.OpenAsync(_repo, _ui);
+        _tab = await TestTab.OpenAsync(_repo, _ui, runner: runner);
         _main.Tabs.Add(_tab);
         _main.ActiveTab = _tab;
         await _tab.RefreshInfoAsync();

@@ -77,16 +77,25 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
                 new BranchCompareOps(session.Runner).ReadFileDiffAsync(
                     session.RepoPath, baseSha, selected, path, oldPath, whitespace, budget, token),
             readFileDiffForFile: (baseSha, selected, file, whitespace, budget, token) =>
-                new BranchCompareOps(session.Runner).ReadFileDiffAsync(
-                    session.RepoPath,
-                    baseSha,
-                    selected,
-                    file.Path,
-                    file.OldPath,
-                    file.Status,
-                    whitespace,
-                    budget,
-                    token))
+                file.Change is { } change
+                    ? new BranchCompareOps(session.Runner).ReadFileDiffAsync(
+                        session.RepoPath,
+                        baseSha,
+                        selected,
+                        change,
+                        whitespace,
+                        budget,
+                        token)
+                    : new BranchCompareOps(session.Runner).ReadFileDiffAsync(
+                        session.RepoPath,
+                        baseSha,
+                        selected,
+                        file.Path,
+                        file.OldPath,
+                        file.Status,
+                        whitespace,
+                        budget,
+                        token))
     {
     }
 
@@ -470,6 +479,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
             _ => TreeEntryKind.Blob,
         },
         Mode = change.NewMode,
+        Change = change,
     };
 
     private static char StatusLetter(FileChangeStatus status) => status switch
