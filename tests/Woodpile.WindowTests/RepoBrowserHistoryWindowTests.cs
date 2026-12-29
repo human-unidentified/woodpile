@@ -219,7 +219,9 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
             Assert.True(before.Index > 0);
 
             var visible = list.GetRealizedContainers().OfType<ListBoxItem>()
-                .Where(item => item.DataContext is FileHistoryEntry && item.Bounds.Height > 0)
+                .Where(item => item.DataContext is FileHistoryEntry && item.Bounds.Height > 0
+                    && item.TranslatePoint(default, list) is { } point
+                    && point.Y >= 0 && point.Y + item.Bounds.Height <= scroll.Viewport.Height)
                 .OrderBy(item => item.TranslatePoint(default, list)?.Y ?? 0)
                 .ToList();
             Assert.True(visible.Count >= 3);
@@ -228,6 +230,8 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => history.SelectedEntries.Count == 2);
             var selected = history.SelectedEntries.Select(entry => entry.Sha).ToArray();
             await driver.WaitForAsync(() => list.IsKeyboardFocusWithin);
+            before = history.FirstVisibleEntry!.Invoke()!;
+            Assert.True(before.Index > 0);
 
             repo.WriteFile("a.txt", "new line\n");
             repo.Commit("Newest");
@@ -237,9 +241,10 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
                                           history.SelectedEntries.Select(entry => entry.Sha).SequenceEqual(selected) &&
                                           history.DiffHeader.StartsWith("Compare a.txt (file): ", StringComparison.Ordinal));
             await driver.WaitForAsync(() => history.FirstVisibleEntry?.Invoke() is { } after &&
-                                          after.Sha == before.Sha && Math.Abs(after.Offset - before.Offset) <= 2.0);
-            Assert.True(list.IsKeyboardFocusWithin,
-                $"focused: {browser.FocusManager?.GetFocusedElement()?.GetType().Name ?? "null"} history within: {IsFocusInside(HistoryListOf(browser), browser)}");
+                                          after.Sha == before.Sha && Math.Abs(after.Offset - before.Offset) <= 2.0,
+                () => $"before: {before}, after: {history.FirstVisibleEntry?.Invoke()}, scroll: {scroll.Offset}");
+            await driver.WaitForAsync(() => list.IsKeyboardFocusWithin,
+                () => $"focused: {WindowDriver.Describe(browser.FocusManager?.GetFocusedElement())}");
             Assert.True(history.FirstVisibleEntry!.Invoke()!.Index > 0);
 
             var tree = browser.FindControl<ListBox>("TreeList")!;
@@ -259,8 +264,118 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
             };
             WindowDriver.Press(browser, PhysicalKey.F5);
             await driver.WaitForAsync(() => reloaded && !history.IsLoading && history.Entries.Count == 26);
-            Assert.True(tree.IsKeyboardFocusWithin);
+            await driver.WaitForAsync(() => tree.IsKeyboardFocusWithin,
+                () => $"focused: {WindowDriver.Describe(browser.FocusManager?.GetFocusedElement())}");
             Assert.False(IsFocusInside(browser.FindControl<RepoHistoryView>("HistoryView")!, browser));
+        });
+    }
+
+    [Fact]
+    public async Task History_F5DoesNotRestoreTreeFocusAfterUserMovesFocus()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "one\n");
+        repo.Commit("One");
+        await app.RunAsync(async driver =>
+        {
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var gateRefresh = false;
+            var ops = new RepoTreeOps(repo.Runner);
+            async Task<string> Resolve(string value, CancellationToken token)
+            {
+                if (gateRefresh)
+                {
+                    started.TrySetResult();
+                    await release.Task.WaitAsync(token);
+                }
+
+                return await ops.ResolveCommitAsync(repo.RepoPath, value, token);
+            }
+
+            var browser = await OpenControlledBrowserAsync(driver, repo, resolve: Resolve);
+            try
+            {
+                await ClickTreeRowAsync(driver, browser.Window, browser.Model, "a.txt");
+                var tree = browser.Window.FindControl<ListBox>("TreeList")!;
+                await driver.WaitForAsync(() => tree.IsKeyboardFocusWithin);
+                gateRefresh = true;
+                WindowDriver.Press(browser.Window, PhysicalKey.F5);
+                await driver.WaitForAsync(() => started.Task.IsCompleted);
+                var button = browser.Window.FindControl<Button>("RefPickerButton")!;
+                Assert.True(button.Focus());
+                var reset = false;
+                browser.Model.Rows.CollectionChanged += (_, e) => reset |= e.Action == NotifyCollectionChangedAction.Reset;
+                release.TrySetResult();
+                await driver.WaitForAsync(() => reset);
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                Assert.True(button.IsKeyboardFocusWithin);
+                Assert.False(tree.IsKeyboardFocusWithin);
+            }
+            finally
+            {
+                release.TrySetResult();
+                await browser.CloseAsync(driver);
+            }
+        });
+    }
+
+    [Fact]
+    public async Task History_F5KeepsTreeFocusAfterUserSelectsAnotherRow()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "one\n");
+        repo.WriteFile("b.txt", "two\n");
+        repo.Commit("One");
+        await app.RunAsync(async driver =>
+        {
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var gateRefresh = false;
+            var ops = new RepoTreeOps(repo.Runner);
+            async Task<string> Resolve(string value, CancellationToken token)
+            {
+                if (gateRefresh)
+                {
+                    started.TrySetResult();
+                    await release.Task.WaitAsync(token);
+                }
+
+                return await ops.ResolveCommitAsync(repo.RepoPath, value, token);
+            }
+
+            var browser = await OpenControlledBrowserAsync(driver, repo, resolve: Resolve);
+            try
+            {
+                var tree = browser.Window.FindControl<ListBox>("TreeList")!;
+                await ClickTreeRowAsync(driver, browser.Window, browser.Model, "a.txt");
+                await driver.WaitForAsync(() => tree.IsKeyboardFocusWithin);
+                gateRefresh = true;
+                WindowDriver.Press(browser.Window, PhysicalKey.F5);
+                await driver.WaitForAsync(() => started.Task.IsCompleted);
+                await ClickTreeRowAsync(driver, browser.Window, browser.Model, "b.txt");
+                await driver.WaitForAsync(() => tree.IsKeyboardFocusWithin && browser.Model.SelectedRow?.Name == "b.txt");
+                var reset = false;
+                browser.Model.Rows.CollectionChanged += (_, e) =>
+                {
+                    if (e.Action == NotifyCollectionChangedAction.Reset)
+                    {
+                        // The reset can detach the focused row before focus is restored.
+                        browser.Window.Focus();
+                        reset = true;
+                    }
+                };
+                release.TrySetResult();
+                await driver.WaitForAsync(() => reset);
+                await driver.WaitForAsync(() => tree.IsKeyboardFocusWithin,
+                    () => $"focused: {WindowDriver.Describe(browser.Window.FocusManager?.GetFocusedElement())}");
+                Assert.Equal("b.txt", browser.Model.SelectedRow?.Name);
+            }
+            finally
+            {
+                release.TrySetResult();
+                await browser.CloseAsync(driver);
+            }
         });
     }
 
@@ -789,7 +904,8 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
         Func<CancellationToken, Task<RepositoryHealth>>? readHealth = null,
         Func<Task>? optimize = null,
         Func<string, string?, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? commitDiff = null,
-        Func<string, string, string?, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? comparisonDiff = null)
+        Func<string, string, string?, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? comparisonDiff = null,
+        Func<string, CancellationToken, Task<string>>? resolve = null)
     {
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var ops = new RepoTreeOps(repo.Runner);
@@ -802,7 +918,7 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
         var model = new RepoBrowserViewModel(
             session, new RepoTreeCache(), host, "harbor", BrowserReference.Named("refs/heads/main"),
             _ => true,
-            (value, token) => ops.ResolveCommitAsync(session.RepoPath, value, token),
+            resolve ?? ((value, token) => ops.ResolveCommitAsync(session.RepoPath, value, token)),
             (treeish, token) => ops.ListAsync(session.RepoPath, treeish, token),
             describeError: (summary, _) => summary,
             observeChild: task =>
