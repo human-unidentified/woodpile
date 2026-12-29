@@ -43,6 +43,8 @@ public sealed class BranchCompareDiffGitTests
         repo.Run("switch", "--quiet", "-c", "feature");
         repo.Run("update-index", "--chmod=+x", "script.sh");
         repo.Run("commit", "--quiet", "-m", "Make executable");
+        // On filesystems with executable bits, the worktree file is still not executable.
+        repo.Run("checkout", "--", "script.sh");
         repo.Run("switch", "--quiet", "main");
         repo.WriteFile("main.txt", "main\n");
         repo.Commit("Main");
