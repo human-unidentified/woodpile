@@ -67,10 +67,13 @@ public partial class RepoTabViewModel
     /// <summary>Gives the first commit in a scrolled list, else null.</summary>
     public Func<HistoryPlace?>? FirstVisibleRow { get; set; }
 
-    public Task LoadHistoryAsync() => LoadHistoryAsync(revealSha: null, jumpGeneration: null);
+    public Task LoadHistoryAsync() => LoadHistoryAsync(revealSha: null, jumpGeneration: null, pinnedRevision: null);
 
     /// <returns>True when the load selected the commit to reveal.</returns>
-    private async Task<bool> LoadHistoryAsync(string? revealSha, int? jumpGeneration = null)
+    private async Task<bool> LoadHistoryAsync(
+        string? revealSha,
+        int? jumpGeneration = null,
+        string? pinnedRevision = null)
     {
         if (_disposed)
         {
@@ -329,6 +332,10 @@ public partial class RepoTabViewModel
             var scope = showAllBranches
                 ? HistoryScope.AllBranches
                 : HistoryScope.ForCurrentBranch(refs, head);
+            if (!string.IsNullOrEmpty(pinnedRevision))
+            {
+                scope = scope.WithRevision(pinnedRevision);
+            }
             var layout = new GraphLayout();
             var batchCommits = new List<Commit>(BatchSize);
             var batchRows = new List<GraphRow>(BatchSize);
@@ -536,7 +543,7 @@ public partial class RepoTabViewModel
         }
     }
 
-    public async Task SelectCommitByShaAsync(string sha)
+    public async Task SelectCommitByShaAsync(string sha, bool includePinnedRevision = false)
     {
         if (string.IsNullOrEmpty(sha) || _historySource is null)
         {
@@ -560,10 +567,11 @@ public partial class RepoTabViewModel
         CloseBlame();
         FileHistory.Close();
         IsChangesView = false;
-        if (HistoryReveal.NeedsLoad(index >= 0, ShowAllBranches, isLoading: _runningHistoryLoad is not null))
+        var forceReveal = includePinnedRevision && index < 0;
+        if (HistoryReveal.NeedsLoad(index >= 0, ShowAllBranches, isLoading: _runningHistoryLoad is not null, force: forceReveal))
         {
             ShowAllBranches = true;
-            var revealed = await LoadHistoryAsync(sha, jumpGeneration);
+            var revealed = await LoadHistoryAsync(sha, jumpGeneration, includePinnedRevision ? sha : null);
             if (jumpGeneration != _jumpGeneration || _historySource is null)
             {
                 return;

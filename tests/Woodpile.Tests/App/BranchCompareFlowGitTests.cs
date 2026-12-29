@@ -162,6 +162,86 @@ public sealed class BranchCompareFlowGitTests : IDisposable
     });
 
     [Fact]
+    public Task ExternallySwitchedBranch_PinsActualHeadInsteadOfStaleTabLabel() => UiThread.Run(async () =>
+    {
+        _repo.Run("switch", "--quiet", "-c", "other");
+        _repo.WriteFile("other.txt", "other\n");
+        _repo.Commit("Other one");
+        var otherSha = Head();
+        _repo.Run("switch", "--quiet", "main");
+        await OpenAsync();
+        Assert.Equal("main", _tab.BranchName);
+        _repo.Run("switch", "--quiet", "other");
+        _dialogs.Answer(null);
+
+        await _main.BranchCompare.CompareLocalBranchAsync(_tab, "feature");
+
+        var request = Assert.IsType<BranchCompareDialogRequest>(Assert.Single(_dialogs.Shown));
+        var viewModel = request.ViewModel;
+        await viewModel.LoadAsync();
+        await _ui.WaitForObservedAsync();
+        Assert.Equal("main", _tab.BranchName);
+        Assert.Equal(("other", otherSha, "feature", _featureSha), PinnedOf(viewModel));
+        Assert.Equal(["Other one", "Main one"], viewModel.CurrentCommits.Select(commit => commit.Subject));
+        Assert.Equal(["Feature two", "Feature one"], viewModel.SelectedCommits.Select(commit => commit.Subject));
+        Assert.Contains(viewModel.ChangedFiles, file => file.Path == "feature.txt");
+        Assert.Contains(viewModel.DiffLines!, line => line.Text == "feature one");
+        viewModel.Dispose();
+    });
+
+    [Fact]
+    public Task DetachedHead_UsesHeadLabelAndPinsActualCommit() => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        _repo.Run("checkout", "--quiet", "--detach", _featureSha);
+        _dialogs.Answer(null);
+
+        await _main.BranchCompare.CompareLocalBranchAsync(_tab, "main");
+
+        var viewModel = Assert.IsType<BranchCompareDialogRequest>(Assert.Single(_dialogs.Shown)).ViewModel;
+        await viewModel.LoadAsync();
+        await _ui.WaitForObservedAsync();
+        Assert.Equal("HEAD", viewModel.CurrentLabel);
+        Assert.Equal(_featureSha, viewModel.CurrentSha);
+        Assert.Equal("main", viewModel.SelectedLabel);
+        Assert.Equal(_mainSha, viewModel.SelectedSha);
+        Assert.Equal("HEAD...main", viewModel.ComparisonTitle);
+        Assert.Contains(viewModel.CurrentCommits, commit => commit.Subject == "Feature two");
+        Assert.Contains(viewModel.SelectedCommits, commit => commit.Subject == "Main one");
+        viewModel.Dispose();
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task UnreachablePinnedCommit_IsRevealedInHistoryWithoutCreatingARef(bool showAllBranches) => UiThread.Run(async () =>
+    {
+        _repo.Run("branch", "-D", "feature");
+        await OpenAsync();
+        await _tab.SetHistoryScopeAsync(showAllBranches);
+        _repo.Run("update-ref", "refs/remotes/origin/feature", _featureSha);
+        Assert.DoesNotContain(_featureSha, string.Join("\n", _tab.HistoryItems!.Cast<HistoryRow>().Select(row => row.Sha)));
+        _dialogs.AnswerAsync(_featureSha, async () =>
+        {
+            var request = Assert.IsType<BranchCompareDialogRequest>(_dialogs.Shown.Last());
+            await request.ViewModel.LoadAsync();
+            await _ui.WaitForObservedAsync();
+            _repo.Run("update-ref", "-d", "refs/remotes/origin/feature");
+        });
+
+        await _main.BranchCompare.CompareRemoteBranchAsync(_tab, "origin/feature");
+
+        var viewModel = Assert.IsType<BranchCompareDialogRequest>(Assert.Single(_dialogs.Shown)).ViewModel;
+        Assert.Equal(_featureSha, _tab.CommitDetails.SelectedCommit?.Sha);
+        Assert.Equal("Feature two", _tab.CommitDetails.SelectedCommit?.Subject);
+        Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+        Assert.DoesNotContain(
+            _featureSha,
+            _repo.Run("for-each-ref", "--format=%(refname) %(objectname)").StandardOutput);
+        viewModel.Dispose();
+    });
+
+    [Fact]
     public Task UnrelatedHistory_ShowsCommitsOnBothSidesAndTheNoCommonHistoryMessage() => UiThread.Run(async () =>
     {
         _repo.Run("checkout", "--quiet", "--orphan", "orphan");

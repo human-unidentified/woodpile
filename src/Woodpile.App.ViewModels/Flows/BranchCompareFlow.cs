@@ -11,19 +11,11 @@ public sealed class BranchCompareFlow(MainWindowViewModel main, IDialogs dialogs
     public static string CurrentBranchLabel(RepoTabViewModel tab) =>
         tab.BranchName is null or "" or "detached HEAD" ? "HEAD" : tab.BranchName;
 
-    public Task CompareLocalBranchAsync(RepoTabViewModel tab, string branchName)
-    {
-        var currentLabel = CurrentBranchLabel(tab);
-        var currentRef = currentLabel == "HEAD" ? "HEAD" : $"refs/heads/{currentLabel}";
-        return CompareAsync(tab, currentLabel, currentRef, branchName, $"refs/heads/{branchName}");
-    }
+    public Task CompareLocalBranchAsync(RepoTabViewModel tab, string branchName) =>
+        CompareWithHeadAsync(tab, branchName, $"refs/heads/{branchName}");
 
-    public Task CompareRemoteBranchAsync(RepoTabViewModel tab, string remoteBranchName)
-    {
-        var currentLabel = CurrentBranchLabel(tab);
-        var currentRef = currentLabel == "HEAD" ? "HEAD" : $"refs/heads/{currentLabel}";
-        return CompareAsync(tab, currentLabel, currentRef, remoteBranchName, $"refs/remotes/{remoteBranchName}");
-    }
+    public Task CompareRemoteBranchAsync(RepoTabViewModel tab, string remoteBranchName) =>
+        CompareWithHeadAsync(tab, remoteBranchName, $"refs/remotes/{remoteBranchName}");
 
     public async Task CompareAsync(
         RepoTabViewModel tab,
@@ -47,19 +39,63 @@ public sealed class BranchCompareFlow(MainWindowViewModel main, IDialogs dialogs
         }
         catch (Exception exception) when (exception is GitException or InvalidOperationException or ArgumentException)
         {
-            logCritical("Compare branches: resolve revisions", exception);
-            if (!IsTabAvailable(tab))
-            {
-                return;
-            }
-
-            main.BeginDialog(tab);
-            await dialogs.ShowErrorAsync(
-                "Compare branches",
-                UiErrors.Message("Could not open the branch comparison. Try again."));
+            await ShowResolveErrorAsync(tab, exception);
             return;
         }
 
+        await OpenAsync(tab, currentLabel, currentSha, selectedLabel, selectedSha);
+    }
+
+    private async Task CompareWithHeadAsync(RepoTabViewModel tab, string selectedLabel, string selectedReference)
+    {
+        if (!IsTabAvailable(tab))
+        {
+            return;
+        }
+
+        var ops = new BranchCompareOps(tab.Session.Runner);
+        string currentLabel;
+        string currentSha;
+        string selectedSha;
+        try
+        {
+            var head = await tab.Session.ReadHeadAsync();
+            currentLabel = head.IsDetached || string.IsNullOrWhiteSpace(head.Branch) ? "HEAD" : head.Branch;
+            currentSha = string.IsNullOrEmpty(head.Sha)
+                ? await ops.ResolveCommitAsync(tab.RepoPath, "HEAD")
+                : head.Sha;
+            selectedSha = await ops.ResolveCommitAsync(tab.RepoPath, selectedReference);
+        }
+        catch (Exception exception) when (exception is GitException or InvalidOperationException or ArgumentException)
+        {
+            await ShowResolveErrorAsync(tab, exception);
+            return;
+        }
+
+        await OpenAsync(tab, currentLabel, currentSha, selectedLabel, selectedSha);
+    }
+
+    private async Task ShowResolveErrorAsync(RepoTabViewModel tab, Exception exception)
+    {
+        logCritical("Compare branches: resolve revisions", exception);
+        if (!IsTabAvailable(tab))
+        {
+            return;
+        }
+
+        main.BeginDialog(tab);
+        await dialogs.ShowErrorAsync(
+            "Compare branches",
+            UiErrors.Message("Could not open the branch comparison. Try again."));
+    }
+
+    private async Task OpenAsync(
+        RepoTabViewModel tab,
+        string currentLabel,
+        string currentSha,
+        string selectedLabel,
+        string selectedSha)
+    {
         if (!IsTabAvailable(tab))
         {
             return;
@@ -78,7 +114,7 @@ public sealed class BranchCompareFlow(MainWindowViewModel main, IDialogs dialogs
             return;
         }
 
-        await tab.SelectCommitByShaAsync(chosen);
+        await tab.SelectCommitByShaAsync(chosen, includePinnedRevision: true);
     }
 
     private bool IsTabAvailable(RepoTabViewModel tab) =>

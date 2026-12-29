@@ -21,6 +21,15 @@ public sealed class HistoryRevealTests
         Assert.Equal(expected, HistoryReveal.NeedsLoad(foundInList, showAllBranches, isLoading));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void NeedsLoad_AForcedRevealLoadsWhenTheCommitIsAbsent(bool showAllBranches, bool isLoading)
+    {
+        Assert.True(HistoryReveal.NeedsLoad(false, showAllBranches, isLoading, force: true));
+    }
+
     // 1000 rows of 20 px. The list shows 10 rows from row 100.
     [Theory]
     [InlineData(100, 2000)]

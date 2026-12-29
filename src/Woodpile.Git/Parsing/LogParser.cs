@@ -29,10 +29,8 @@ public sealed class LogParser
         {
             arguments.AddRange(AllRefsArguments);
         }
-        else
-        {
-            arguments.AddRange(scope.Revisions);
-        }
+
+        arguments.AddRange(scope.Revisions);
 
         // Keep children before parents even when a ref points directly at an older ancestor.
         arguments.Add("--date-order");

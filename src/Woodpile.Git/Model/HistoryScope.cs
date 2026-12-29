@@ -4,6 +4,9 @@ public sealed record HistoryScope(bool All, IReadOnlyList<string> Revisions)
 {
     public static HistoryScope AllBranches { get; } = new(true, []);
 
+    /// <summary>Adds a revision that is not reachable from a ref, such as a commit pinned before a ref moved.</summary>
+    public HistoryScope WithRevision(string revision) => new(All, [.. Revisions, revision]);
+
     public static HistoryScope ForCurrentBranch(IReadOnlyList<RefInfo> refs, HeadInfo? head)
     {
         var revisions = new List<string> { "HEAD" };
