@@ -323,6 +323,71 @@ public sealed class BranchCompareFlowGitTests : IDisposable
     });
 
     [Fact]
+    public Task PinnedReveal_ThroughExcludingFilter_IsClearedForALaterSelection() => UiThread.Run(async () =>
+    {
+        _repo.Run("branch", "-D", "feature");
+        _repo.Run(
+            "-c", "user.name=Other",
+            "-c", "user.email=other@example.invalid",
+            "commit", "--allow-empty", "--quiet", "-m", "Other main");
+        var otherSha = Head();
+        await OpenAsync();
+        await _tab.SetHistoryScopeAsync(true);
+        Assert.DoesNotContain(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+        var otherAuthor = _tab.FilterAuthorItems.Single(item => item.Name == "Other");
+        otherAuthor.IsSelected = true;
+        await _ui.WaitForObservedAsync();
+        Assert.True(_tab.HasActiveFilter);
+        Assert.DoesNotContain(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+
+        await _tab.SelectCommitByShaAsync(_featureSha, includePinnedRevision: true);
+
+        Assert.False(_tab.HasActiveFilter);
+        Assert.Equal(_featureSha, _tab.CommitDetails.SelectedCommit?.Sha);
+        Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+        var otherRow = _tab.HistoryItems!.Cast<HistoryRow>().Single(row => row.Sha == otherSha);
+        _tab.CommitDetails.SelectedCommit = otherRow;
+        Assert.Equal(otherSha, _tab.CommitDetails.SelectedCommit?.Sha);
+
+        await _tab.LoadHistoryAsync();
+
+        Assert.Equal(otherSha, _tab.CommitDetails.SelectedCommit?.Sha);
+    });
+
+    [Fact]
+    public Task ManualSelection_ClearsPendingPinnedRevealDuringALoad() => UiThread.Run(async () =>
+    {
+        _repo.Run("branch", "-D", "feature");
+        await OpenAsync();
+        await _tab.SetHistoryScopeAsync(true);
+        var baseSha = _repo.Run("rev-parse", "HEAD~1").StandardOutput.Trim();
+        var baseRow = _tab.HistoryItems!.Cast<HistoryRow>().Single(row => row.Sha == baseSha);
+        var firstBatch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseBatch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _tab.HistoryBatchGateForTests = async (batch, token) =>
+        {
+            if (batch == 1)
+            {
+                firstBatch.TrySetResult();
+                await releaseBatch.Task.WaitAsync(token);
+            }
+        };
+        var jump = _tab.SelectCommitByShaAsync(_featureSha, includePinnedRevision: true);
+        await firstBatch.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var manual = _tab.CommitDetails.ShowSingleCommitAsync(baseRow);
+        Assert.Equal(baseSha, _tab.CommitDetails.SelectedCommit?.Sha);
+        releaseBatch.TrySetResult();
+        await jump;
+        await manual;
+        _tab.HistoryBatchGateForTests = null;
+        await _ui.WaitForObservedAsync();
+
+        Assert.Equal(baseSha, _tab.CommitDetails.SelectedCommit?.Sha);
+        await _tab.LoadHistoryAsync();
+        Assert.Equal(baseSha, _tab.CommitDetails.SelectedCommit?.Sha);
+    });
+
+    [Fact]
     public Task UnrelatedHistory_ShowsCommitsOnBothSidesAndTheNoCommonHistoryMessage() => UiThread.Run(async () =>
     {
         _repo.Run("checkout", "--quiet", "--orphan", "orphan");

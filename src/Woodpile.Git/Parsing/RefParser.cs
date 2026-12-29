@@ -38,42 +38,58 @@ public sealed class RefParser
         string repoPath,
         CancellationToken cancellationToken = default)
     {
-        var result = await _runner.RunAsync(
-            repoPath,
-            ["status", "--porcelain=v2", "--branch", "-z"],
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-        return result.ExitCode == 0 ? ParseHead(result.StandardOutput) : new HeadInfo(true, null, null);
+        const int maxAttempts = 5;
+        for (var attempt = 0; attempt < maxAttempts; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var branch = await TryReadBranchAsync(repoPath, cancellationToken).ConfigureAwait(false);
+            var sha = await TryReadHeadShaAsync(repoPath, cancellationToken).ConfigureAwait(false);
+            var branchAfter = await TryReadBranchAsync(repoPath, cancellationToken).ConfigureAwait(false);
+            if (string.Equals(branch, branchAfter, StringComparison.Ordinal))
+            {
+                return branch is null ? new HeadInfo(true, null, sha) : new HeadInfo(false, branch, sha);
+            }
+        }
+
+        throw new InvalidOperationException("HEAD changed while it was being read.");
     }
 
-    public static HeadInfo ParseHead(string output)
+    private async Task<string?> TryReadBranchAsync(
+        string repoPath,
+        CancellationToken cancellationToken)
     {
-        const string oidPrefix = "# branch.oid ";
-        const string headPrefix = "# branch.head ";
-        string? oid = null;
-        string? head = null;
-        foreach (var rawRecord in output.Split('\0'))
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["symbolic-ref", "-q", "HEAD"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
         {
-            var record = rawRecord.TrimEnd('\r', '\n');
-            if (record.StartsWith(oidPrefix, StringComparison.Ordinal))
-            {
-                oid = record[oidPrefix.Length..].Trim();
-            }
-            else if (record.StartsWith(headPrefix, StringComparison.Ordinal))
-            {
-                head = record[headPrefix.Length..].Trim();
-            }
+            return null;
         }
 
-        var sha = string.IsNullOrEmpty(oid) || string.Equals(oid, "(initial)", StringComparison.Ordinal)
-            ? null
-            : oid;
-        if (string.IsNullOrEmpty(head) || string.Equals(head, "(detached)", StringComparison.Ordinal))
+        var reference = result.StandardOutput.Trim();
+        return reference.StartsWith("refs/heads/", StringComparison.Ordinal)
+            ? reference["refs/heads/".Length..]
+            : reference;
+    }
+
+    private async Task<string?> TryReadHeadShaAsync(
+        string repoPath,
+        CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["rev-parse", "--verify", "--quiet", "HEAD"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
         {
-            return new HeadInfo(true, null, sha);
+            return null;
         }
 
-        return new HeadInfo(false, head, sha);
+        var sha = result.StandardOutput.Trim();
+        return sha.Length > 0 ? sha : null;
     }
 
     public static IReadOnlyList<RefInfo> ParseRefs(string output)

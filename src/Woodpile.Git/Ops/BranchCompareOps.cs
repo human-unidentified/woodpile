@@ -126,7 +126,49 @@ public sealed class BranchCompareOps
         string? oldPath,
         DiffWhitespace whitespace,
         PatchReadBudget budget,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ReadFileDiffAsync(
+            repoPath,
+            mergeBaseSha,
+            selectedSha,
+            path,
+            oldPath,
+            detectRenames: true,
+            whitespace,
+            budget,
+            cancellationToken);
+
+    public Task<BoundedDiffResult> ReadFileDiffAsync(
+        string repoPath,
+        string mergeBaseSha,
+        string selectedSha,
+        string path,
+        string? oldPath,
+        FileChangeStatus status,
+        DiffWhitespace whitespace,
+        PatchReadBudget budget,
+        CancellationToken cancellationToken = default) =>
+        ReadFileDiffAsync(
+            repoPath,
+            mergeBaseSha,
+            selectedSha,
+            path,
+            oldPath,
+            detectRenames: status is FileChangeStatus.Renamed or FileChangeStatus.Copied,
+            whitespace,
+            budget,
+            cancellationToken);
+
+    private Task<BoundedDiffResult> ReadFileDiffAsync(
+        string repoPath,
+        string mergeBaseSha,
+        string selectedSha,
+        string path,
+        string? oldPath,
+        bool detectRenames,
+        DiffWhitespace whitespace,
+        PatchReadBudget budget,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(budget);
         return _diffParser.ReadComparisonDiffBoundedAsync(
@@ -137,6 +179,7 @@ public sealed class BranchCompareOps
             path,
             oldPath,
             whitespace,
+            detectRenames,
             cancellationToken);
     }
 

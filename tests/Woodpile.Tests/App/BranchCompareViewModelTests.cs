@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Woodpile.App.ViewModels;
 using Woodpile.Git.Model;
@@ -162,6 +163,71 @@ public sealed class BranchCompareViewModelTests
         Assert.DoesNotContain("missing side", vm.ErrorMessage, StringComparison.Ordinal);
         vm.Dispose();
     });
+
+    [Theory]
+    [InlineData("win32")]
+    [InlineData("canceled")]
+    public Task Load_WithProcessFailureOrUncanceledCancellation_ShowsGenericErrorAndEndsLoading(string kind) =>
+        UiThread.Run(async () =>
+        {
+            var ui = new InlineUiDispatcher();
+            Exception failure = kind == "win32"
+                ? new Win32Exception(2, "git is missing")
+                : new OperationCanceledException("loader was stopped");
+            var vm = Create(
+                ui,
+                mergeBase: (_, _, _) => Task.FromException<string?>(failure),
+                describeError: (summary, _) => $"{summary} Details are in the log file.");
+
+            await vm.LoadAsync();
+
+            Assert.False(vm.IsLoading);
+            Assert.True(vm.HasError);
+            Assert.Equal("Could not compare the branches. Try again. Details are in the log file.", vm.ErrorMessage);
+            Assert.DoesNotContain("git is missing", vm.ErrorMessage, StringComparison.Ordinal);
+            Assert.DoesNotContain("loader was stopped", vm.ErrorMessage, StringComparison.Ordinal);
+            vm.Dispose();
+        });
+
+    [Theory]
+    [InlineData("win32")]
+    [InlineData("format")]
+    [InlineData("invalid")]
+    [InlineData("canceled")]
+    public Task FileDiff_WithExpectedFailure_ShowsGenericErrorAndStopsLoading(string kind) =>
+        UiThread.Run(async () =>
+        {
+            var ui = new InlineUiDispatcher();
+            Exception failure = kind switch
+            {
+                "win32" => new Win32Exception(2, "git is missing"),
+                "format" => new FormatException("bad patch"),
+                "invalid" => new InvalidOperationException("missing step"),
+                _ => new OperationCanceledException("loader was stopped"),
+            };
+            var vm = Create(
+                ui,
+                commits: (_, _, _) => Stream([Commit("bbbbbbb", "Feature", BranchCompareSide.Selected)]),
+                fileChanges: (_, _, _) => Task.FromResult<IReadOnlyList<FileChange>>(
+                    [new FileChange("a.txt", null, FileChangeStatus.Modified, false)]),
+                fileDiff: (_, _, _, _, _, _, _) => Task.FromException<BoundedDiffResult>(failure),
+                describeError: (summary, _) => $"{summary} Details are in the log file.");
+
+            await vm.LoadAsync();
+            await ui.WaitForObservedAsync();
+
+            Assert.False(vm.IsDiffLoading);
+            Assert.NotNull(vm.DiffLines);
+            Assert.Contains(
+                vm.DiffLines!,
+                line => line.Text == "Could not load the diff. Try again. Details are in the log file.");
+            Assert.DoesNotContain(vm.DiffLines!, line => line.Text.Contains("git is missing", StringComparison.Ordinal));
+            Assert.DoesNotContain(vm.DiffLines!, line => line.Text.Contains("bad patch", StringComparison.Ordinal));
+            Assert.DoesNotContain(vm.DiffLines!, line => line.Text.Contains("missing step", StringComparison.Ordinal));
+            Assert.DoesNotContain(vm.DiffLines!, line => line.Text.Contains("loader was stopped", StringComparison.Ordinal));
+            Assert.False(vm.HasError);
+            vm.Dispose();
+        });
 
     [Fact]
     public Task Load_WithGitError_ShowsGenericErrorAndNoRawStderr() => UiThread.Run(async () =>
@@ -421,6 +487,8 @@ public sealed class BranchCompareViewModelTests
         Assert.Null(disposeVm.DiffLines);
         Assert.False(disposeVm.HasDiffPlaceholder);
         await loading;
+        Assert.False(disposeVm.HasError);
+        Assert.Null(disposeVm.ErrorMessage);
 
         var diff = new DiffDisplayViewModel();
         var disposed = Create(

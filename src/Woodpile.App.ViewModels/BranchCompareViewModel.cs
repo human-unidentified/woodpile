@@ -24,6 +24,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
     private readonly Func<string, string, CancellationToken, IAsyncEnumerable<BranchCompareCommit>> _readCommits;
     private readonly Func<string, string, CancellationToken, Task<IReadOnlyList<FileChange>>> _readFileChanges;
     private readonly Func<string, string, string, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>> _readFileDiff;
+    private readonly Func<string, string, CommitFileItem, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? _readFileDiffForFile;
     private readonly Func<string, Exception, string> _describeError;
     private readonly Func<PatchReadBudget> _createBudget;
     private readonly Func<DateTimeOffset> _clock;
@@ -74,7 +75,18 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
                 new BranchCompareOps(session.Runner).ReadFileChangesAsync(session.RepoPath, baseSha, selected, token),
             readFileDiff: (baseSha, selected, path, oldPath, whitespace, budget, token) =>
                 new BranchCompareOps(session.Runner).ReadFileDiffAsync(
-                    session.RepoPath, baseSha, selected, path, oldPath, whitespace, budget, token))
+                    session.RepoPath, baseSha, selected, path, oldPath, whitespace, budget, token),
+            readFileDiffForFile: (baseSha, selected, file, whitespace, budget, token) =>
+                new BranchCompareOps(session.Runner).ReadFileDiffAsync(
+                    session.RepoPath,
+                    baseSha,
+                    selected,
+                    file.Path,
+                    file.OldPath,
+                    file.Status,
+                    whitespace,
+                    budget,
+                    token))
     {
     }
 
@@ -95,7 +107,8 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
         Func<string, string, string, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>> readFileDiff,
         Func<string, Exception, string>? describeError = null,
         Func<PatchReadBudget>? createBudget = null,
-        Func<DateTimeOffset>? clock = null)
+        Func<DateTimeOffset>? clock = null,
+        Func<string, string, CommitFileItem, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? readFileDiffForFile = null)
     {
         _session = session;
         _ui = ui;
@@ -105,6 +118,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
         _readCommits = readCommits;
         _readFileChanges = readFileChanges;
         _readFileDiff = readFileDiff;
+        _readFileDiffForFile = readFileDiffForFile;
         _describeError = describeError ?? ((summary, exception) => UiErrors.Failed(fileLog, summary, exception));
         _createBudget = createBudget ?? (() => new PatchReadBudget());
         _clock = clock ?? (() => DateTimeOffset.Now);
@@ -315,10 +329,14 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
 
             await _ui.InvokeAsync(() => PublishLoad(version, mergeBase, current, selected, changes, token));
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException exception)
         {
+            if (!token.IsCancellationRequested)
+            {
+                await PublishLoadErrorAsync(version, exception, token);
+            }
         }
-        catch (Exception exception) when (exception is GitException or FormatException or InvalidOperationException)
+        catch (Exception exception) when (IsExpectedLoadFailure(exception))
         {
             await PublishLoadErrorAsync(version, exception, token);
         }
@@ -651,7 +669,9 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
         {
             using var budget = _createBudget();
             async Task<BoundedDiffResult> ReadAsync(DiffWhitespace mode) =>
-                await _readFileDiff(mergeBase, SelectedSha, file.Path, file.OldPath, mode, budget, token);
+                await (_readFileDiffForFile is { } readForFile
+                    ? readForFile(mergeBase, SelectedSha, file, mode, budget, token)
+                    : _readFileDiff(mergeBase, SelectedSha, file.Path, file.OldPath, mode, budget, token));
             var visible = await ReadAsync(whitespace);
             token.ThrowIfCancellationRequested();
             if (version != _diffVersion)
@@ -722,33 +742,39 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
                 ShowDiff(file.DisplayPath, lines, built.HiddenNotice);
             });
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException exception)
         {
-            if (!token.IsCancellationRequested && version == _diffVersion)
+            if (!token.IsCancellationRequested)
             {
-                await PublishDiffMessageAsync(version, file.DisplayPath, DiffTimedOutMessage, token);
+                await PublishDiffErrorAsync(version, file.DisplayPath, exception, token);
             }
         }
-        catch (GitException exception)
+        catch (Exception exception) when (IsExpectedLoadFailure(exception))
         {
-            if (token.IsCancellationRequested || version != _diffVersion)
+            await PublishDiffErrorAsync(version, file.DisplayPath, exception, token);
+        }
+    }
+
+    private static bool IsExpectedLoadFailure(Exception exception) =>
+        exception is Win32Exception
+            or GitException
+            or FormatException
+            or InvalidOperationException
+            or IOException
+            or UnauthorizedAccessException;
+
+    private Task PublishDiffErrorAsync(long version, string header, Exception exception, CancellationToken token) =>
+        _ui.InvokeAsync(() =>
+        {
+            if (_disposed || version != _diffVersion || token.IsCancellationRequested)
             {
                 return;
             }
 
-            await _ui.InvokeAsync(() =>
-            {
-                if (_disposed || version != _diffVersion || token.IsCancellationRequested)
-                {
-                    return;
-                }
-
-                ShowDiff(
-                    file.DisplayPath,
-                    [new DiffLine(DiffLineKind.Message, null, null, _describeError("Could not load the diff. Try again.", exception))]);
-            });
-        }
-    }
+            ShowDiff(
+                header,
+                [new DiffLine(DiffLineKind.Message, null, null, _describeError("Could not load the diff. Try again.", exception))]);
+        });
 
     private static IReadOnlyList<DiffFile> FilterDiffFiles(IReadOnlyList<DiffFile> files, CommitFileItem file)
     {
@@ -763,38 +789,33 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
 
     private static bool MatchesSelectedFile(DiffFile candidate, CommitFileItem file)
     {
-        if (!MatchesPath(candidate, file))
+        var path = file.Path;
+        if (file.Status is FileChangeStatus.Renamed or FileChangeStatus.Copied)
         {
-            return false;
+            var oldPath = file.OldPath;
+            return !string.IsNullOrEmpty(oldPath)
+                && string.Equals(candidate.OldPath, oldPath, StringComparison.Ordinal)
+                && string.Equals(candidate.NewPath, path, StringComparison.Ordinal)
+                && (candidate.IsRenamed || !string.Equals(candidate.OldPath, candidate.NewPath, StringComparison.Ordinal));
         }
 
         return file.Status switch
         {
             FileChangeStatus.Added or FileChangeStatus.Untracked =>
-                candidate.IsNewFile || string.IsNullOrEmpty(candidate.OldPath),
+                string.Equals(candidate.NewPath, path, StringComparison.Ordinal)
+                && (candidate.IsNewFile || candidate.OldPath.Length == 0),
             FileChangeStatus.Deleted =>
-                candidate.IsDeletedFile || string.IsNullOrEmpty(candidate.NewPath),
-            FileChangeStatus.Renamed or FileChangeStatus.Copied =>
-                candidate.IsRenamed
-                || !string.Equals(candidate.OldPath, candidate.NewPath, StringComparison.Ordinal),
+                string.Equals(candidate.OldPath, path, StringComparison.Ordinal)
+                && (candidate.IsDeletedFile || candidate.NewPath.Length == 0),
             FileChangeStatus.TypeChanged =>
-                candidate.IsDeletedFile
-                || candidate.IsNewFile
-                || candidate.ChangesMode
-                || candidate.IsTypeChange
-                || string.Equals(candidate.OldPath, candidate.NewPath, StringComparison.Ordinal),
-            _ => !candidate.IsNewFile && !candidate.IsDeletedFile || candidate.ChangesMode || candidate.IsTypeChange,
+                (string.Equals(candidate.OldPath, path, StringComparison.Ordinal)
+                    && (string.Equals(candidate.NewPath, path, StringComparison.Ordinal) || candidate.NewPath.Length == 0))
+                || (string.Equals(candidate.NewPath, path, StringComparison.Ordinal) && candidate.OldPath.Length == 0),
+            _ =>
+                string.Equals(candidate.OldPath, path, StringComparison.Ordinal)
+                && string.Equals(candidate.NewPath, path, StringComparison.Ordinal),
         };
     }
-
-    private static bool MatchesPath(DiffFile candidate, CommitFileItem file) =>
-        PathMatches(candidate.OldPath, file) || PathMatches(candidate.NewPath, file);
-
-    private static bool PathMatches(string candidatePath, CommitFileItem file) =>
-        candidatePath.Length > 0
-        && (string.Equals(candidatePath, file.Path, StringComparison.Ordinal)
-            || (!string.IsNullOrEmpty(file.OldPath)
-                && string.Equals(candidatePath, file.OldPath, StringComparison.Ordinal)));
 
     private static string? StatusMessage(BoundedDiffStatus status) => status switch
     {
@@ -859,6 +880,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
         _selectedFile = null;
         DiffLines = null;
         DiffHiddenNotice = null;
+        IsLoading = false;
         IsDiffLoading = false;
         HasDiffPlaceholder = false;
     }

@@ -110,7 +110,38 @@ public sealed class RefParserGitTests
     }
 
     [Fact]
-    public async Task ReadHeadAsync_UsesOneGitCommand()
+    public async Task ReadHeadAsync_BranchNamedDetached_IsAnAttachedBranch()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base commit");
+        repo.Run("checkout", "--quiet", "-b", "(detached)");
+
+        var head = await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath);
+
+        Assert.False(head.IsDetached);
+        Assert.Equal("(detached)", head.Branch);
+        Assert.NotNull(head.Sha);
+    }
+
+    [Fact]
+    public async Task ReadHeadAsync_UnusualBranchNames_ReportsTheFullName()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base commit");
+        const string branch = "feature/ветка-(detached)";
+        repo.Run("checkout", "--quiet", "-b", branch);
+
+        var head = await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath);
+
+        Assert.False(head.IsDetached);
+        Assert.Equal(branch, head.Branch);
+        Assert.NotNull(head.Sha);
+    }
+
+    [Fact]
+    public async Task ReadHeadAsync_UsesNoStatusCommand()
     {
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "one");
@@ -120,9 +151,50 @@ public sealed class RefParserGitTests
 
         await parser.ReadHeadAsync(repo.RepoPath);
 
-        var entry = Assert.Single(log.Entries);
-        Assert.Contains("status", entry.Arguments);
-        Assert.Contains("--porcelain=v2", entry.Arguments);
-        Assert.Contains("--branch", entry.Arguments);
+        Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("status"));
+        Assert.Contains(log.Entries, entry => entry.Arguments.Contains("symbolic-ref"));
+        Assert.Contains(log.Entries, entry => entry.Arguments.Contains("rev-parse"));
+    }
+
+    [Fact]
+    public async Task ReadHeadAsync_WhenHeadChangesBetweenReads_ValidatesAndRetries()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "main");
+        repo.Commit("Main one");
+        repo.Run("checkout", "--quiet", "-b", "other");
+        repo.WriteFile("file.txt", "other");
+        repo.Commit("Other one");
+        var otherSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        repo.Run("checkout", "--quiet", "main");
+        var changed = 0;
+        var log = new CheckoutAfterFirstBranchRead(repo, () => Interlocked.Exchange(ref changed, 1) == 0);
+        var parser = new RefParser(new Woodpile.Git.Running.GitRunner(repo.Runner.ExecutablePath, log));
+
+        var head = await parser.ReadHeadAsync(repo.RepoPath);
+
+        Assert.Equal(1, Volatile.Read(ref changed));
+        Assert.False(head.IsDetached);
+        Assert.Equal("other", head.Branch);
+        Assert.Equal(otherSha, head.Sha);
+        Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("status"));
+    }
+
+    private sealed class CheckoutAfterFirstBranchRead(TempRepo repo, Func<bool> shouldCheckout) : Woodpile.Platform.Logging.ICommandLog
+    {
+        public List<Woodpile.Platform.Logging.CommandLogEntry> Entries { get; } = [];
+
+        public void Log(Woodpile.Platform.Logging.CommandLogEntry entry)
+        {
+            lock (Entries)
+            {
+                Entries.Add(entry);
+            }
+
+            if (entry.Arguments.Contains("symbolic-ref") && shouldCheckout())
+            {
+                repo.Run("checkout", "--quiet", "other");
+            }
+        }
     }
 }

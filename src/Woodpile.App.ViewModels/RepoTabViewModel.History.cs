@@ -92,6 +92,10 @@ public partial class RepoTabViewModel
         }
 
         var pinnedForLoad = pinnedRevision ?? _pendingPinnedRevealSha;
+        var pendingGenerationForLoad = pinnedForLoad is not null
+            && string.Equals(_pendingPinnedRevealSha, pinnedForLoad, StringComparison.Ordinal)
+            ? _pendingPinnedRevealGeneration
+            : (int?)null;
         CancelAndDispose(ref _historyCancellation);
         CancelAndDispose(ref _historyLabelsCancellation);
         var cancellation = new CancellationTokenSource();
@@ -179,7 +183,12 @@ public partial class RepoTabViewModel
                     return false;
                 }
 
-                isRevealed |= isReveal;
+                if (isReveal)
+                {
+                    isRevealed = true;
+                    FulfillPendingPinnedReveal(revealSha, pendingGenerationForLoad);
+                }
+
                 return true;
             }
 
@@ -426,7 +435,6 @@ public partial class RepoTabViewModel
                     if (IsSearchActive || HasActiveFilter)
                     {
                         await ApplyResultViewAfterLoadAsync(source, token);
-                        ClearPendingPinnedRevealIfSelected(pinnedForLoad);
                         return;
                     }
 
@@ -465,7 +473,6 @@ public partial class RepoTabViewModel
                         }
                     }
 
-                    ClearPendingPinnedRevealIfSelected(pinnedForLoad);
                     if (!string.IsNullOrWhiteSpace(SearchText))
                     {
                         ScheduleSearch(SearchText);
@@ -572,7 +579,7 @@ public partial class RepoTabViewModel
         }
         else
         {
-            _pendingPinnedRevealSha = null;
+            ClearPendingPinnedReveal();
         }
 
         if (!string.IsNullOrEmpty(SearchText))
@@ -592,9 +599,11 @@ public partial class RepoTabViewModel
         FileHistory.Close();
         IsChangesView = false;
         var forceReveal = includePinnedRevision && index < 0;
+        var pinnedIncludedInLoad = false;
         if (HistoryReveal.NeedsLoad(index >= 0, ShowAllBranches, isLoading: _runningHistoryLoad is not null, force: forceReveal))
         {
             ShowAllBranches = true;
+            pinnedIncludedInLoad = includePinnedRevision;
             var revealed = await LoadHistoryAsync(sha, jumpGeneration, includePinnedRevision ? sha : null);
             if (jumpGeneration != _jumpGeneration || _historySource is null)
             {
@@ -632,17 +641,41 @@ public partial class RepoTabViewModel
         if (row is not null)
         {
             CommitDetails.SelectedCommit = row;
+            if (pinnedIncludedInLoad)
+            {
+                FulfillPendingPinnedReveal(sha, jumpGeneration);
+            }
         }
     }
 
-    private void ClearPendingPinnedRevealIfSelected(string? pinnedForLoad)
+    private void FulfillPendingPinnedReveal(string? sha, int? generation)
     {
-        if (pinnedForLoad is not null
-            && string.Equals(_pendingPinnedRevealSha, pinnedForLoad, StringComparison.Ordinal)
-            && string.Equals(CommitDetails.SelectedCommit?.Sha, pinnedForLoad, StringComparison.Ordinal))
+        if (sha is not null
+            && generation is { } expected
+            && string.Equals(_pendingPinnedRevealSha, sha, StringComparison.Ordinal)
+            && _pendingPinnedRevealGeneration == expected)
         {
-            _pendingPinnedRevealSha = null;
+            ClearPendingPinnedReveal();
         }
+    }
+
+    private void ClearPendingPinnedReveal()
+    {
+        _pendingPinnedRevealSha = null;
+        _pendingPinnedRevealGeneration = 0;
+    }
+
+    private void OnCommitManuallySelected() => SupersedePendingPinnedReveal();
+
+    private void SupersedePendingPinnedReveal()
+    {
+        if (_pendingPinnedRevealSha is null)
+        {
+            return;
+        }
+
+        ClearPendingPinnedReveal();
+        _jumpGeneration++;
     }
 
     private async Task WaitForHistoryAndFilterReadyAsync()

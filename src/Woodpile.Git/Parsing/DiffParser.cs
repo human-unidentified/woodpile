@@ -200,6 +200,7 @@ public sealed class DiffParser
         string? path = null,
         string? oldPath = null,
         DiffWhitespace whitespace = DiffWhitespace.Exact,
+        bool detectRenames = true,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(budget);
@@ -208,7 +209,7 @@ public sealed class DiffParser
             "diff",
             ..DiffArgs.Patch,
             ..DiffArgs.Whitespace(whitespace),
-            "-M",
+            detectRenames ? "-M" : "--no-renames",
             fromSha,
             toSha,
         ];
