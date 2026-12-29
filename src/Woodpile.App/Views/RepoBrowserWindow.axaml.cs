@@ -31,6 +31,7 @@ public sealed partial class RepoBrowserWindow : Window
     private bool _suppressFilterTreeRestore;
     private int _filterFocusVersion;
     private int _refreshFocusVersion;
+    private int _treeFocusIntentVersion;
     private bool _filterClickMayContinue;
     private double? _treeScrollBeforeFilter;
     private string? _treeSelectionPathBeforeFilter;
@@ -493,6 +494,11 @@ public sealed partial class RepoBrowserWindow : Window
 
     private void OnUserPointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        if (!IsTreeInput(e.Source as Visual))
+        {
+            ++_treeFocusIntentVersion;
+        }
+
         if (_filterClickMayContinue)
         {
             _filterClickMayContinue = false;
@@ -510,12 +516,22 @@ public sealed partial class RepoBrowserWindow : Window
 
     private void OnUserKeyDown(object? sender, KeyEventArgs e)
     {
+        if (!IsTreeInput(e.Source as Visual))
+        {
+            ++_treeFocusIntentVersion;
+        }
+
         ++_filterFocusVersion;
         CancelPendingFocus();
     }
 
     private void OnWindowGotFocus(object? sender, FocusChangedEventArgs e)
     {
+        if (e.Source is Visual source && source is not Window && !IsTreeInput(source))
+        {
+            ++_treeFocusIntentVersion;
+        }
+
         if (_settingFocus || _pendingFocus == PendingFocusTarget.None)
         {
             return;
@@ -528,6 +544,9 @@ public sealed partial class RepoBrowserWindow : Window
             CancelPendingFocus();
         }
     }
+
+    private bool IsTreeInput(Visual? source) =>
+        source is not null && (ReferenceEquals(source, TreeList) || source.FindAncestorOfType<ListBox>() == TreeList);
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -1195,7 +1214,7 @@ public sealed partial class RepoBrowserWindow : Window
         {
             var restoreTreeFocus = TreeList.IsKeyboardFocusWithin;
             var refreshVersion = ++_refreshFocusVersion;
-            var focusVersion = _filterFocusVersion;
+            var focusVersion = _treeFocusIntentVersion;
             if (restoreTreeFocus)
             {
                 TreeList.Focus();
@@ -1208,7 +1227,7 @@ public sealed partial class RepoBrowserWindow : Window
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (!ReferenceEquals(_viewModel, viewModel) || refreshVersion != _refreshFocusVersion
-                        || focusVersion != _filterFocusVersion || !IsVisible || TreeList.IsKeyboardFocusWithin)
+                        || focusVersion != _treeFocusIntentVersion || !IsVisible || TreeList.IsKeyboardFocusWithin)
                     {
                         return;
                     }

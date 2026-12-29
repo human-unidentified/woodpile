@@ -321,6 +321,65 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task History_F5KeepsTreeFocusAfterUserSelectsAnotherRow()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "one\n");
+        repo.WriteFile("b.txt", "two\n");
+        repo.Commit("One");
+        await app.RunAsync(async driver =>
+        {
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var gateRefresh = false;
+            var ops = new RepoTreeOps(repo.Runner);
+            async Task<string> Resolve(string value, CancellationToken token)
+            {
+                if (gateRefresh)
+                {
+                    started.TrySetResult();
+                    await release.Task.WaitAsync(token);
+                }
+
+                return await ops.ResolveCommitAsync(repo.RepoPath, value, token);
+            }
+
+            var browser = await OpenControlledBrowserAsync(driver, repo, resolve: Resolve);
+            try
+            {
+                var tree = browser.Window.FindControl<ListBox>("TreeList")!;
+                await ClickTreeRowAsync(driver, browser.Window, browser.Model, "a.txt");
+                await driver.WaitForAsync(() => tree.IsKeyboardFocusWithin);
+                gateRefresh = true;
+                WindowDriver.Press(browser.Window, PhysicalKey.F5);
+                await driver.WaitForAsync(() => started.Task.IsCompleted);
+                await ClickTreeRowAsync(driver, browser.Window, browser.Model, "b.txt");
+                await driver.WaitForAsync(() => tree.IsKeyboardFocusWithin && browser.Model.SelectedRow?.Name == "b.txt");
+                var reset = false;
+                browser.Model.Rows.CollectionChanged += (_, e) =>
+                {
+                    if (e.Action == NotifyCollectionChangedAction.Reset)
+                    {
+                        // The reset can detach the focused row before focus is restored.
+                        browser.Window.Focus();
+                        reset = true;
+                    }
+                };
+                release.TrySetResult();
+                await driver.WaitForAsync(() => reset);
+                await driver.WaitForAsync(() => tree.IsKeyboardFocusWithin,
+                    () => $"focused: {WindowDriver.Describe(browser.Window.FocusManager?.GetFocusedElement())}");
+                Assert.Equal("b.txt", browser.Model.SelectedRow?.Name);
+            }
+            finally
+            {
+                release.TrySetResult();
+                await browser.CloseAsync(driver);
+            }
+        });
+    }
+
+    [Fact]
     public async Task History_HiddenIsNotTabbableAndF7Ignored_ThenReturnsWithData()
     {
         using var repo = new TempRepo();
