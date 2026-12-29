@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Ops;
@@ -26,7 +27,7 @@ internal static class TestTab
             ui,
             fileLog: null,
             cacheDirectory: Path.Combine(repo.RepoPath, ".git", "woodpile-cache"),
-            new PathIndexBuildCoordinator(),
+            new PathIndexBuildCoordinator(priorityClass: ProcessPriorityClass.Normal),
             new AutoFetchCoordinator(),
             new SemaphoreSlim(1, 1),
             syntax ?? new SyntaxService(ui, SyntaxLoader.Create(_ => { }), _ => { }));

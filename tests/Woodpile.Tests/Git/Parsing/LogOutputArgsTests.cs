@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Parsing;
@@ -87,7 +88,7 @@ public sealed class LogOutputArgsTests
         var (sha, _) = await PrepareSignedRepoAsync(repo);
         var index = new PathIndex();
 
-        await new PathIndexBuilder(repo.Runner).BuildAsync(repo.RepoPath, index, cachePath: null);
+        await new PathIndexBuilder(repo.Runner, ProcessPriorityClass.Normal).BuildAsync(repo.RepoPath, index, cachePath: null);
 
         Assert.True(index.IsComplete);
         Assert.Equal(1, index.CommitCount);

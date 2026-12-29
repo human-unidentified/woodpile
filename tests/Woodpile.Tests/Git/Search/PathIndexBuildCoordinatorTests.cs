@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Woodpile.Git.Search;
 
 namespace Woodpile.Tests.Git.Search;
@@ -10,7 +11,7 @@ public sealed class PathIndexBuildCoordinatorTests
     [Fact]
     public void Release_DropsTheIndex()
     {
-        var coordinator = new PathIndexBuildCoordinator();
+        var coordinator = new PathIndexBuildCoordinator(priorityClass: ProcessPriorityClass.Normal);
         var index = coordinator.GetOrLoad(CommonDir, CachePath);
 
         coordinator.Release(CommonDir + Path.DirectorySeparatorChar);
@@ -21,7 +22,7 @@ public sealed class PathIndexBuildCoordinatorTests
     [Fact]
     public void Release_KeepsTheIndexOfAnotherRepository()
     {
-        var coordinator = new PathIndexBuildCoordinator();
+        var coordinator = new PathIndexBuildCoordinator(priorityClass: ProcessPriorityClass.Normal);
         var other = Path.Combine(Path.GetTempPath(), "woodpile-other", ".git");
         var index = coordinator.GetOrLoad(other, CachePath);
 
@@ -40,7 +41,7 @@ public sealed class PathIndexBuildCoordinatorTests
             isLoading.Set();
             canFinish.Wait(TimeSpan.FromSeconds(30));
             return new PathIndex();
-        });
+        }, ProcessPriorityClass.Normal);
         var load = Task.Run(() => coordinator.GetOrLoad(CommonDir, CachePath));
         Assert.True(isLoading.Wait(TimeSpan.FromSeconds(10)));
 
@@ -62,7 +63,7 @@ public sealed class PathIndexBuildCoordinatorTests
             Interlocked.Increment(ref loads);
             Thread.Sleep(100);
             return new PathIndex();
-        });
+        }, ProcessPriorityClass.Normal);
 
         var indexes = await Task.WhenAll(
             Task.Run(() => coordinator.GetOrLoad(CommonDir, CachePath)),
@@ -77,7 +78,7 @@ public sealed class PathIndexBuildCoordinatorTests
     {
         var index = new PathIndex();
         var loads = 0;
-        var coordinator = new PathIndexBuildCoordinator(_ => ++loads == 1 ? throw new InvalidOperationException() : index);
+        var coordinator = new PathIndexBuildCoordinator(_ => ++loads == 1 ? throw new InvalidOperationException() : index, ProcessPriorityClass.Normal);
 
         Assert.Throws<InvalidOperationException>(() => coordinator.GetOrLoad(CommonDir, CachePath));
 
@@ -87,7 +88,7 @@ public sealed class PathIndexBuildCoordinatorTests
     [Fact]
     public void GetOrLoad_OfAClosedTab_DoesNotBringTheIndexBack()
     {
-        var coordinator = new PathIndexBuildCoordinator();
+        var coordinator = new PathIndexBuildCoordinator(priorityClass: ProcessPriorityClass.Normal);
         using var closed = new CancellationTokenSource();
         closed.Cancel();
 

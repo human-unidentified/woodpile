@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Woodpile.Git.Running;
 using Woodpile.Git.Search;
 using Woodpile.Platform.Logging;
@@ -26,7 +27,7 @@ public sealed class PathIndexGitTests : IDisposable
         var renameSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
         var index = new PathIndex();
 
-        await new PathIndexBuilder(repo.Runner).BuildAsync(repo.RepoPath, index, Path.Combine(_tempDirectory, "paths.bin"));
+        await new PathIndexBuilder(repo.Runner, ProcessPriorityClass.Normal).BuildAsync(repo.RepoPath, index, Path.Combine(_tempDirectory, "paths.bin"));
 
         Assert.Equal(renameSha, index.Search("old-name")[0]);
         Assert.Equal([renameSha], index.Search("new-name"));
@@ -49,7 +50,7 @@ public sealed class PathIndexGitTests : IDisposable
 
         var cachePath = Path.Combine(_tempDirectory, "repo-cache", "paths.bin");
         var log = new MemoryCommandLog();
-        var builder = new PathIndexBuilder(new GitRunner(repo.Runner.ExecutablePath, log));
+        var builder = new PathIndexBuilder(new GitRunner(repo.Runner.ExecutablePath, log), ProcessPriorityClass.Normal);
         var index = new PathIndex();
         await builder.BuildAsync(repo.RepoPath, index, cachePath);
 
@@ -96,7 +97,7 @@ public sealed class PathIndexGitTests : IDisposable
 
         var cachePath = Path.Combine(_tempDirectory, "repo-cache", "paths.bin");
         var log = new MemoryCommandLog();
-        var builder = new PathIndexBuilder(new GitRunner(repo.Runner.ExecutablePath, log));
+        var builder = new PathIndexBuilder(new GitRunner(repo.Runner.ExecutablePath, log), ProcessPriorityClass.Normal);
         var index = new PathIndex();
         await builder.BuildAsync(repo.RepoPath, index, cachePath);
         Assert.Contains(oldSecondSha, index.Search("feature"));

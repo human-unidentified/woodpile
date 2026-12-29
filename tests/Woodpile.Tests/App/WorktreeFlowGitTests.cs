@@ -21,8 +21,11 @@ public sealed class WorktreeFlowGitTests : IDisposable
 
     public WorktreeFlowGitTests()
     {
-        _repo.WriteFile("base.txt", "base");
-        _repo.Commit("Base commit");
+        SharedStart.CopyTo(_repo, nameof(WorktreeFlowGitTests), repo =>
+        {
+            repo.WriteFile("base.txt", "base");
+            repo.Commit("Base commit");
+        });
     }
 
     private string WorktreePath => Path.Combine(_repo.RepoPath, ".worktrees", "feature");

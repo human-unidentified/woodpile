@@ -25,11 +25,13 @@ dotnet test tests/Woodpile.Tests --filter "Category!=Integration"
 
 One settings folder has one window: a start (`dotnet run --project src/Woodpile.App`, or the exe in the build folder) without `portable.flag` brings the already running copy for the same settings folder to the front and opens a folder argument there, instead of a second window. To run a separate copy beside it, start a portable copy (an empty `portable.flag` next to the exe).
 
-After a change of a view, also run the window tests. They open the real main window with no screen and take about 10 s:
+After a change of a view, also run the window tests. They open the real main window with no screen and take minutes, not seconds: on a 20-thread development machine 368 tests took about 6 minutes 22 seconds (measured 2026-12-29; your time depends on CPU and load):
 
 ```powershell
 dotnet test tests/Woodpile.WindowTests
 ```
+
+For a faster local run, `tools/test-window-shards.ps1` builds the window tests (unless `-NoBuild` is given), copies the output into temporary portable folders with their own `data` profiles, splits the test classes into 4 shards and runs them in parallel with `dotnet vstest`. It checks that every shard exited cleanly, that all discovered tests ran exactly once and that the union of the results equals the full list, then removes the temporary copies, including after a failure. It reports each shard's own completion time and the phases separately. It is a local helper only; CI still runs the suite in one process. On the same machine a run with `-NoBuild` took 138.4 s of total wall time (measured 2026-12-29; shards took 92.8, 135.6, 109.7 and 113.7 s). That total includes test discovery, copying the outputs, the parallel shards and result verification; the default run also includes the build. Your time depends on CPU and load.
 
 To test one area, filter by namespace, for example `--filter "FullyQualifiedName~Woodpile.Tests.Git.Ops.Rewrite"`. Before you push, run all tests and commit:
 
@@ -38,6 +40,8 @@ dotnet test Woodpile.sln
 git add -A
 git commit -m "fix: show one empty state on a clean Changes screen"
 ```
+
+The full solution run takes several minutes and can exceed a 10-minute local tool limit. In that case run the two test projects in separate commands: `dotnet test tests/Woodpile.Tests` and `dotnet test tests/Woodpile.WindowTests`.
 
 Before you push, the build must have no warnings and all tests must pass. Run `.\build.cmd` once if the change touches the App, a project file or a package version (see `AGENTS.md`).
 Write commit messages as Conventional Commits in English, imperative mood, at most 72 characters, with no period.

@@ -26,9 +26,12 @@ public sealed class IgnoredOverwriteGitTests : IDisposable
         _merges = new MergeOps(_repo.Runner);
         _stashes = new StashOps(_repo.Runner);
         _rewrites = new RewriteOps(_repo.Runner);
-        _repo.WriteFile(".gitignore", "*.local\nthing\n");
-        _repo.WriteFile("file.txt", "base\n");
-        _repo.Commit("Base");
+        SharedStart.CopyTo(_repo, nameof(IgnoredOverwriteGitTests), repo =>
+        {
+            repo.WriteFile(".gitignore", "*.local\nthing\n");
+            repo.WriteFile("file.txt", "base\n");
+            repo.Commit("Base");
+        });
     }
 
     public void Dispose() => _repo.Dispose();

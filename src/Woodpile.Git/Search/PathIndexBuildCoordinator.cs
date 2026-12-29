@@ -1,11 +1,16 @@
+using System.Diagnostics;
 using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Search;
 
 /// <param name="load">Reads an index from the cache file. Null means PathIndexCache.Load.</param>
-public sealed class PathIndexBuildCoordinator(Func<string, PathIndex?>? load = null)
+/// <param name="priorityClass">Priority class of the git processes that build the index.</param>
+public sealed class PathIndexBuildCoordinator(
+    Func<string, PathIndex?>? load = null,
+    ProcessPriorityClass priorityClass = ProcessPriorityClass.BelowNormal)
 {
     private readonly Func<string, PathIndex?> _load = load ?? PathIndexCache.Load;
+    private readonly ProcessPriorityClass _priorityClass = priorityClass;
     private readonly object _gate = new();
     private readonly Dictionary<string, Slot> _slots = new(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -36,7 +41,7 @@ public sealed class PathIndexBuildCoordinator(Func<string, PathIndex?>? load = n
         await slot.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            slot.Builder ??= new PathIndexBuilder(runner);
+            slot.Builder ??= new PathIndexBuilder(runner, _priorityClass);
             await slot.Builder.BuildAsync(repoPath, slot.GetIndex(_load, cachePath), cachePath, progress, cancellationToken).ConfigureAwait(false);
         }
         finally
