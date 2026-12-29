@@ -75,6 +75,7 @@ public sealed class BranchCompareOps
         string selectedSha,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
+        var sides = await ReadSidesAsync(repoPath, currentSha, selectedSha, cancellationToken).ConfigureAwait(false);
         var arguments = new List<string>
         {
             "log",
@@ -102,7 +103,9 @@ public sealed class BranchCompareOps
             {
                 BranchCompareMarker.Left => BranchCompareSide.Current,
                 BranchCompareMarker.Right => BranchCompareSide.Selected,
-                _ => await ReadEquivalentSideAsync(repoPath, commit.Sha, currentSha, cancellationToken).ConfigureAwait(false),
+                _ => sides.TryGetValue(commit.Sha, out var knownSide)
+                    ? knownSide
+                    : throw new InvalidOperationException($"Git did not report the side of commit '{commit.Sha}'."),
             };
             yield return new BranchCompareCommit(commit, side, equivalent);
         }
@@ -137,28 +140,47 @@ public sealed class BranchCompareOps
             cancellationToken);
     }
 
-    private async Task<BranchCompareSide> ReadEquivalentSideAsync(
+    private async Task<Dictionary<string, BranchCompareSide>> ReadSidesAsync(
         string repoPath,
-        string sha,
         string currentSha,
+        string selectedSha,
         CancellationToken cancellationToken)
     {
-        var arguments = new[] { "merge-base", "--is-ancestor", sha, currentSha };
-        var result = await _runner.RunAsync(
-            repoPath,
-            arguments,
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (result.ExitCode == 0)
+        var arguments = new List<string>
         {
-            return BranchCompareSide.Current;
+            "log",
+            "--no-show-signature",
+            "--encoding=UTF-8",
+            "--left-right",
+            "--date-order",
+            "-z",
+            "--format=%m%x1f%H",
+            $"{currentSha}...{selectedSha}",
+            "--",
+        };
+        var sides = new Dictionary<string, BranchCompareSide>(StringComparer.Ordinal);
+        var options = new GitOptions { BackgroundRead = true };
+        await foreach (var record in _runner.StreamAsync(repoPath, arguments, '\0', options, cancellationToken).ConfigureAwait(false))
+        {
+            if (record.Length == 0)
+            {
+                continue;
+            }
+
+            if (record.Length < 3 || record[1] != '\x1f')
+            {
+                throw new FormatException("Invalid branch comparison side record: expected a marker and a commit id.");
+            }
+
+            var side = record[0] switch
+            {
+                '<' => BranchCompareSide.Current,
+                '>' => BranchCompareSide.Selected,
+                _ => throw new FormatException($"Invalid branch comparison marker: '{record[0]}'."),
+            };
+            sides[record[2..]] = side;
         }
 
-        if (result.ExitCode == 1)
-        {
-            return BranchCompareSide.Selected;
-        }
-
-        throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
+        return sides;
     }
 }

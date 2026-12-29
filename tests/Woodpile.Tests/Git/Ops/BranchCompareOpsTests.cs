@@ -123,6 +123,37 @@ public sealed class BranchCompareOpsTests
     }
 
     [Fact]
+    public async Task EquivalentCommits_ResolveSidesWithoutPerCommitAncestryCommands()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("base.txt", "base\n");
+        repo.Commit("Base");
+        repo.Run("switch", "--quiet", "-c", "feature");
+        repo.WriteFile("shared.txt", "shared\n");
+        repo.Commit("Shared change");
+        var featureSharedSha = Head(repo);
+        repo.WriteFile("feature-only.txt", "feature\n");
+        repo.Commit("Feature only");
+        var featureSha = Head(repo);
+        repo.Run("switch", "--quiet", "main");
+        repo.WriteFile("main-only.txt", "main\n");
+        repo.Commit("Main only");
+        repo.Run("cherry-pick", "--quiet", featureSharedSha);
+        var mainCherryPickSha = Head(repo);
+        var log = new MemoryCommandLog();
+        var ops = new BranchCompareOps(new GitRunner(repo.Runner.ExecutablePath, log));
+
+        var commits = await ReadCommitsAsync(ops, repo.RepoPath, mainCherryPickSha, featureSha);
+
+        Assert.Equal(2, commits.Count(commit => commit.IsEquivalent));
+        Assert.Equal(2, log.Entries.Count);
+        Assert.Contains(log.Entries, entry => entry.Arguments.Contains("--cherry-mark"));
+        Assert.Contains(log.Entries, entry =>
+            entry.Arguments.Contains("--left-right") && !entry.Arguments.Contains("--cherry-mark"));
+        Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("merge-base"));
+    }
+
+    [Fact]
     public async Task SameCommit_HasNoCommitsAndNoChanges()
     {
         using var repo = new TempRepo();
