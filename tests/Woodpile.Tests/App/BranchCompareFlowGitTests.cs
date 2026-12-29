@@ -308,7 +308,9 @@ public sealed class BranchCompareFlowGitTests : IDisposable
         await _tab.SelectCommitByShaAsync(_featureSha, includePinnedRevision: true);
 
         Assert.Equal(2, probeCount);
-        var commands = log.Commands.Entries.Skip(beforeReveal).Where(entry => entry.Arguments.Contains("log")).ToArray();
+        var commands = log.Commands.Entries.Skip(beforeReveal)
+            .Where(entry => entry.Arguments.Contains("log") && entry.Arguments.Contains("--date-order"))
+            .ToArray();
         var pinnedLog = Assert.Single(commands, entry => entry.Arguments.Contains(_featureSha));
         Assert.Equal(logFails, pinnedLog.ExitCode is not (null or 0));
         if (!pinDisappears)

@@ -36,29 +36,75 @@ public sealed class RefParser
         return new RefSnapshot(result.StandardOutput, ParseRefs(result.StandardOutput));
     }
 
-    public async Task<HeadInfo> ReadHeadAsync(
+    public Task<HeadInfo> ReadHeadAsync(
         string repoPath,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ReadHeadAsync(repoPath, StateFile.ReadAsync, cancellationToken);
+
+    internal async Task<HeadInfo> ReadHeadAsync(
+        string repoPath,
+        Func<string, CancellationToken, Task<string>> readHeadFile,
+        CancellationToken cancellationToken)
     {
         string[] arguments = ["rev-parse", "--absolute-git-dir"];
         var result = await _runner.RunAsync(
             repoPath, arguments, new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         var path = Path.Combine(TrimLineEnd(result.StandardOutput), "HEAD");
-        string snapshot;
         try
         {
-            // Legacy symbolic HEADs store the ref name in the link itself, even when the target is missing.
-            snapshot = new FileInfo(path).LinkTarget is { } target
-                ? $"{SymbolicPrefix} {target.Replace(Path.DirectorySeparatorChar, '/')}"
-                : await StateFile.ReadAsync(path, cancellationToken).ConfigureAwait(false);
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var target = new FileInfo(path).LinkTarget;
+                var snapshot = target;
+                try
+                {
+                    snapshot ??= await readHeadFile(path, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    if (target != new FileInfo(path).LinkTarget)
+                    {
+                        continue;
+                    }
+
+                    throw;
+                }
+
+                // Opening a regular HEAD can follow a symlink installed after the first check.
+                if (target != new FileInfo(path).LinkTarget)
+                {
+                    continue;
+                }
+
+                return target is null
+                    ? await ResolveHeadSnapshotAsync(repoPath, snapshot, cancellationToken).ConfigureAwait(false)
+                    : await ResolveHeadLinkAsync(repoPath, target, cancellationToken).ConfigureAwait(false);
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             throw new GitException(_runner.ExecutablePath, arguments, repoPath, 1, $"Could not read HEAD: {exception.Message}");
         }
 
-        return await ResolveHeadSnapshotAsync(repoPath, snapshot, cancellationToken).ConfigureAwait(false);
+        throw new GitException(_runner.ExecutablePath, arguments, repoPath, 1, "HEAD changed while it was being read.");
+    }
+
+    private async Task<HeadInfo> ResolveHeadLinkAsync(
+        string repoPath,
+        string target,
+        CancellationToken cancellationToken)
+    {
+        var reference = target.Replace(Path.DirectorySeparatorChar, '/');
+        if (!reference.StartsWith("refs/", StringComparison.Ordinal))
+        {
+            throw new GitException(_runner.ExecutablePath, ["rev-parse", "--absolute-git-dir"], repoPath, 1, "Invalid HEAD link target.");
+        }
+
+        await _runner.RunAsync(repoPath, ["check-ref-format", reference],
+            new GitOptions { BackgroundRead = true }, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return await ReadAttachedHeadAsync(repoPath, reference, cancellationToken).ConfigureAwait(false);
     }
 
     internal async Task<HeadInfo> ResolveHeadSnapshotAsync(
@@ -104,13 +150,21 @@ public sealed class RefParser
         string reference,
         CancellationToken cancellationToken)
     {
-        var sha = await TryReadRefOidAsync(repoPath, reference, cancellationToken).ConfigureAwait(false);
-        if (sha is null)
+        // Resolve Git's bounded symbolic chain from the sampled ref, even when the terminal branch is unborn.
+        string[] arguments = ["symbolic-ref", "--quiet", "--", reference];
+        var symbolic = await _runner.RunAsync(
+            repoPath, arguments, new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (symbolic.ExitCode == 0)
         {
-            await _runner.RunAsync(repoPath, ["check-ref-format", reference],
-                new GitOptions { BackgroundRead = true }, cancellationToken: cancellationToken).ConfigureAwait(false);
+            reference = TrimLineEnd(symbolic.StandardOutput);
+        }
+        else if (symbolic.ExitCode != 1)
+        {
+            throw new GitException(_runner.ExecutablePath, arguments, repoPath, symbolic.ExitCode, symbolic.StandardError);
         }
 
+        var sha = await TryReadRefOidAsync(repoPath, reference, cancellationToken).ConfigureAwait(false);
         var branch = reference.StartsWith(LocalBranchPrefix, StringComparison.Ordinal)
             ? reference[LocalBranchPrefix.Length..]
             : reference;

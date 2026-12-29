@@ -111,33 +111,134 @@ public sealed class RefParserGitTests
         Assert.Null(head.Sha);
     }
 
-    [NeedsFact(MachineAbility.SymbolicLink)]
-    public async Task ReadHeadAsync_LegacySymlinkHead_ReportsAnAttachedBranch()
+    [NeedsTheory(MachineAbility.SymbolicLink)]
+    [InlineData("main")]
+    [InlineData("main\u00a0")]
+    public async Task ReadHeadAsync_LegacySymlinkHead_ReportsItsLiteralBranch(string branch)
     {
         using var repo = new TempRepo();
         repo.Run("commit", "--quiet", "--allow-empty", "-m", "Base");
-        var oid = repo.Run("rev-parse", "HEAD").StandardOutput.TrimEnd('\r', '\n');
-        ReplaceHeadWithSymlink(repo);
+        if (branch != "main")
+        {
+            repo.Branch(branch);
+        }
 
-        Assert.Equal("refs/heads/main", repo.Run("symbolic-ref", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
-        Assert.Equal(new HeadInfo(false, "main", oid), await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath));
+        var oid = repo.Run("rev-parse", "HEAD").StandardOutput.TrimEnd('\r', '\n');
+        ReplaceHeadWithSymlink(Path.Combine(repo.RepoPath, ".git", "HEAD"), $"refs/heads/{branch}");
+
+        Assert.Equal($"refs/heads/{branch}", repo.Run("symbolic-ref", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
+        Assert.Equal(oid, repo.Run("rev-parse", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
+        Assert.Empty(repo.Run("status", "--short").StandardOutput);
+        Assert.Equal(new HeadInfo(false, branch, oid), await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath));
     }
 
     [NeedsFact(MachineAbility.SymbolicLink)]
     public async Task ReadHeadAsync_DanglingLegacySymlinkHead_ReportsAnUnbornBranch()
     {
         using var repo = new TempRepo();
-        ReplaceHeadWithSymlink(repo);
+        ReplaceHeadWithSymlink(Path.Combine(repo.RepoPath, ".git", "HEAD"), "refs/heads/main");
 
         Assert.Equal("refs/heads/main", repo.Run("symbolic-ref", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
         Assert.Equal(new HeadInfo(false, "main", null), await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath));
     }
 
-    private static void ReplaceHeadWithSymlink(TempRepo repo)
+    [NeedsTheory(MachineAbility.SymbolicLink)]
+    [InlineData("refs/heads/main ")]
+    [InlineData("refs/heads/main\t")]
+    [InlineData("refs/heads/main\n")]
+    [InlineData("refs/heads/../heads/main")]
+    public async Task ReadHeadAsync_LegacySymlinkWithInvalidTarget_IsRejectedLikeGit(string target)
     {
-        var headPath = Path.Combine(repo.RepoPath, ".git", "HEAD");
+        using var repo = new TempRepo();
+        repo.Run("commit", "--quiet", "--allow-empty", "-m", "Base");
+        ReplaceHeadWithSymlink(Path.Combine(repo.RepoPath, ".git", "HEAD"), target);
+
+        Assert.Throws<GitException>(() => repo.Run("symbolic-ref", "HEAD"));
+        Assert.Throws<GitException>(() => repo.Run("rev-parse", "HEAD"));
+        Assert.Empty(repo.Run("status", "--short").StandardOutput);
+        await Assert.ThrowsAsync<GitException>(() => new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath));
+    }
+
+    [NeedsTheory(MachineAbility.SymbolicLink)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReadHeadAsync_WhenRegularHeadIsReplacedBeforeOpen_RetriesAsASymlink(bool populated)
+    {
+        using var repo = new TempRepo();
+        repo.Run("commit", "--quiet", "--allow-empty", "-m", "Base");
+        var oid = repo.Run("rev-parse", "HEAD").StandardOutput.TrimEnd('\r', '\n');
+        repo.Run("checkout", "--quiet", "--detach", oid);
+        var branch = populated ? "main" : "missing";
+        var fileReads = 0;
+        var parser = new RefParser(repo.Runner);
+
+        var head = await parser.ReadHeadAsync(repo.RepoPath, (headPath, token) =>
+        {
+            Assert.Equal(1, ++fileReads);
+            ReplaceHeadWithSymlink(headPath, $"refs/heads/{branch}");
+            return StateFile.ReadAsync(headPath, token);
+        }, default);
+
+        Assert.Equal(1, fileReads);
+        Assert.Equal(new HeadInfo(false, branch, populated ? oid : null), head);
+    }
+
+    private static void ReplaceHeadWithSymlink(string headPath, string target)
+    {
         File.Delete(headPath);
-        File.CreateSymbolicLink(headPath, Path.Combine("refs", "heads", "main"));
+        File.CreateSymbolicLink(headPath, target);
+    }
+
+    [Fact]
+    public async Task ReadHeadAsync_SymbolicChain_UsesTheTerminalBranchAndItsUpstream()
+    {
+        using var repo = new TempRepo();
+        repo.Run("commit", "--quiet", "--allow-empty", "-m", "Base");
+        var oid = repo.Run("rev-parse", "HEAD").StandardOutput.TrimEnd('\r', '\n');
+        repo.Run("config", "remote.origin.url", "https://example.com/repo.git");
+        repo.Run("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*");
+        repo.Run("update-ref", "refs/remotes/origin/main", oid);
+        repo.Run("update-ref", "refs/remotes/origin/alias", oid);
+        repo.Run("branch", "--set-upstream-to=origin/main", "main");
+        repo.Run("symbolic-ref", "refs/heads/second", "refs/heads/main");
+        repo.Run("symbolic-ref", "refs/heads/alias", "refs/heads/second");
+        repo.Run("config", "branch.alias.remote", "origin");
+        repo.Run("config", "branch.alias.merge", "refs/heads/alias");
+        repo.Run("symbolic-ref", "HEAD", "refs/heads/alias");
+        var parser = new RefParser(repo.Runner);
+
+        var head = await parser.ReadHeadAsync(repo.RepoPath);
+        var refs = await parser.ReadRefsAsync(repo.RepoPath);
+
+        Assert.Equal("refs/heads/main", repo.Run("symbolic-ref", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
+        Assert.Equal(new HeadInfo(false, "main", oid), head);
+        Assert.Equal("main", Assert.Single(refs, reference => reference.IsCurrent).Name);
+        Assert.Equal(["HEAD", "refs/remotes/origin/main"], HistoryScope.ForCurrentBranch(refs, head).Revisions);
+    }
+
+    [Fact]
+    public async Task ReadHeadAsync_SymbolicChainToAnUnbornBranch_DoesNotResolveAConflictingTag()
+    {
+        using var repo = new TempRepo();
+        repo.Run("commit", "--quiet", "--allow-empty", "-m", "Base");
+        repo.Run("tag", "refs/heads/missing");
+        repo.Run("symbolic-ref", "refs/heads/second", "refs/heads/missing");
+        repo.Run("symbolic-ref", "refs/heads/alias", "refs/heads/second");
+        repo.Run("symbolic-ref", "HEAD", "refs/heads/alias");
+
+        Assert.Equal("refs/heads/missing", repo.Run("symbolic-ref", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
+        Assert.Equal(new HeadInfo(false, "missing", null), await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath));
+    }
+
+    [Fact]
+    public async Task ReadHeadAsync_SymbolicRefCycle_ThrowsGitException()
+    {
+        using var repo = new TempRepo();
+        repo.Run("symbolic-ref", "refs/heads/first", "refs/heads/second");
+        repo.Run("symbolic-ref", "refs/heads/second", "refs/heads/first");
+        repo.Run("symbolic-ref", "HEAD", "refs/heads/first");
+
+        await Assert.ThrowsAsync<GitException>(() => new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath));
     }
 
     [Fact]
@@ -235,7 +336,7 @@ public sealed class RefParserGitTests
         repo.Run("checkout", "--quiet", "other");
         var log = new HeadSwitchLog(entry =>
         {
-            if (entry.Arguments.Contains("refs/heads/main"))
+            if (entry.Arguments.Contains("for-each-ref") && entry.Arguments.Contains("refs/heads/main"))
             {
                 repo.Run("checkout", "--quiet", "main");
             }
@@ -245,7 +346,9 @@ public sealed class RefParserGitTests
         var head = await parser.ResolveHeadSnapshotAsync(repo.RepoPath, snapshot, default);
 
         Assert.Equal(new HeadInfo(false, "main", mainSha), head);
-        Assert.Contains("refs/heads/main", Assert.Single(log.Entries).Arguments);
+        Assert.Collection(log.Entries,
+            entry => Assert.Contains("refs/heads/main", entry.Arguments),
+            entry => Assert.Contains("refs/heads/main", entry.Arguments));
         Assert.Equal("main", repo.Run("symbolic-ref", "--short", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
     }
 
@@ -344,6 +447,7 @@ public sealed class RefParserGitTests
 
         Assert.Collection(log.Entries,
             entry => Assert.Contains("--absolute-git-dir", entry.Arguments),
+            entry => Assert.Contains("symbolic-ref", entry.Arguments),
             entry => Assert.Contains("refs/heads/main", entry.Arguments));
     }
 
