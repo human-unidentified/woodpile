@@ -11,7 +11,8 @@
             <TextBlock Text="{Binding $parent[views:DiffPane].Title}"
                        Classes="mono muted"
                        VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis" />
+                       TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding $parent[views:DiffPane].Title}" />
             <views:DiffToolbar Grid.Column="1"
                                Target="{Binding #DiffView}" />
             <Border Grid.Column="2"

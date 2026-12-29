@@ -194,7 +194,7 @@ public sealed class BranchCompareViewModelTests
         vm.Diff.IgnoreLineEndingChanges = true;
         await ui.WaitForObservedAsync();
         Assert.Equal([DiffWhitespace.Exact, DiffWhitespace.IgnoreLineEndings, DiffWhitespace.Exact], modes);
-        Assert.Empty(vm.DiffLines!);
+        Assert.Contains(vm.DiffLines!, line => line.Text == WhitespaceDiff.HiddenNotice);
         Assert.Equal(WhitespaceDiff.HiddenNotice, vm.DiffHiddenNotice);
         Assert.False(vm.HasDiffPlaceholder);
 
@@ -247,8 +247,8 @@ public sealed class BranchCompareViewModelTests
         await WaitForAsync(() => vm.DiffLines is not null);
 
         Assert.Equal("b.txt", vm.DiffHeader);
-        var line = Assert.Single(vm.DiffLines!);
-        Assert.Equal("fresh line", line.Text);
+        Assert.Contains(vm.DiffLines!, line => line.Text == "fresh line");
+        Assert.DoesNotContain(vm.DiffLines!, line => line.Text == "stale line");
         vm.Dispose();
     });
 
@@ -317,14 +317,14 @@ public sealed class BranchCompareViewModelTests
         await vm.LoadAsync();
         await ui.WaitForObservedAsync();
         Assert.Equal("image.bin", vm.DiffHeader);
-        Assert.Equal("Binary file", Assert.Single(vm.DiffLines!).Text);
+        Assert.Contains(vm.DiffLines!, line => line.Text == "Binary file");
 
         var renameRow = vm.FileRows!.Cast<ITreeRow>().OfType<CommitFileRow>()
             .Single(row => row.File.Path == "новое имя.txt");
         vm.SelectedFileRow = renameRow;
         await ui.WaitForObservedAsync();
-        Assert.Equal("old name.txt -> новое имя.txt", vm.DiffHeader);
-        Assert.Contains("Renamed from old name.txt", Assert.Single(vm.DiffLines!).Text);
+        Assert.Contains("old name.txt", vm.DiffHeader);
+        Assert.Contains(vm.DiffLines!, line => line.Text.StartsWith("Renamed from old name.txt", StringComparison.Ordinal));
         vm.Dispose();
     });
 

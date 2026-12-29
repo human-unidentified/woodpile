@@ -76,7 +76,7 @@ public sealed partial class BranchCompareView : UserControl
         _firstFocusGiven = true;
         Dispatcher.UIThread.Post(() =>
         {
-            if (!ReferenceEquals(_viewModel, viewModel))
+            if (!ReferenceEquals(_viewModel, viewModel) || !FocusIsOnInitialList())
             {
                 return;
             }
@@ -104,6 +104,25 @@ public sealed partial class BranchCompareView : UserControl
                 list.Focus();
             }
         });
+    }
+
+    private bool FocusIsOnInitialList()
+    {
+        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        if (focused is null)
+        {
+            return true;
+        }
+
+        for (var current = focused as Visual; current is not null; current = current.GetVisualParent())
+        {
+            if (ReferenceEquals(current, CurrentCommitsList))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void OnCommitSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -158,6 +177,20 @@ public sealed partial class BranchCompareView : UserControl
     private void OnFolderChevronClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { DataContext: FileFolderRow folder })
+        {
+            e.Handled = true;
+            _viewModel?.ToggleFolder(folder);
+        }
+    }
+
+    private void OnFilesDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Source is not Visual source || TreeChevron.IsSourceOf(e))
+        {
+            return;
+        }
+
+        if (source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is FileFolderRow folder)
         {
             e.Handled = true;
             _viewModel?.ToggleFolder(folder);

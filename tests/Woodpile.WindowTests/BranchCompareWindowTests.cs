@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.App.Views;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
@@ -36,6 +37,8 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
             Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Only in feature");
             Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "main...feature");
             Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Select a commit to open it in History.");
+            var changedFilesHeader = dialog.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "Changed files");
+            Assert.Equal("Changed files", ToolTip.GetTip(changedFilesHeader));
 
             // Focus starts in the commit list, on the first commit.
             await driver.WaitForAsync(
@@ -48,6 +51,9 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
             // The first file is selected and its diff is shown.
             await driver.WaitForAsync(() => viewModel.DiffLines is { Count: > 0 });
             Assert.Contains(viewModel.DiffLines!, line => line.Text == "feature two");
+            var diffPane = dialog.GetVisualDescendants().OfType<DiffPane>().Single();
+            var diffTitle = diffPane.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == viewModel.DiffHeader);
+            Assert.Equal(viewModel.DiffHeader, ToolTip.GetTip(diffTitle));
             var files = await WaitForFileRowsAsync(driver, filesList);
             Assert.Equal(2, files.Count);
             var otherRow = files.Single(row => row.DataContext is CommitFileRow { File.Path: "other.txt" });
@@ -222,7 +228,114 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
         });
     }
 
-    private static TempRepo CreateRepo()
+    [Fact]
+    public async Task TabToCloseWhileLoading_KeepsFocusOnClose_AndEnterCloses()
+    {
+        using var repo = CreateRepo();
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var mainSha = repo.Run("rev-parse", "main").StandardOutput.Trim();
+            var featureSha = repo.Run("rev-parse", "feature").StandardOutput.Trim();
+            var viewModel = driver.ViewModel.CreateBranchCompareViewModel(
+                tab,
+                "main",
+                mainSha,
+                "feature",
+                featureSha);
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            tab.Session.Runner.StartGate = gate.Task;
+            var dialog = new BranchCompareDialog(new BranchCompareDialogRequest(viewModel));
+            var shown = dialog.ShowDialog<string?>(driver.Window);
+            try
+            {
+                await driver.WaitForDialogAsync<BranchCompareDialog>();
+                var close = dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "Close"));
+                for (var step = 0; step < 12 && !close.IsFocused; step++)
+                {
+                    WindowDriver.Press(dialog, PhysicalKey.Tab);
+                    dialog.UpdateLayout();
+                }
+
+                Assert.True(close.IsFocused, $"focused: {dialog.FocusManager?.GetFocusedElement()}");
+                gate.SetResult();
+                tab.Session.Runner.StartGate = Task.CompletedTask;
+
+                await driver.WaitForAsync(
+                    () => !viewModel.IsLoading
+                        && viewModel.CurrentCommits.Count > 0
+                        && viewModel.DiffLines is { Count: > 0 });
+                Assert.True(close.IsFocused, $"focused: {dialog.FocusManager?.GetFocusedElement()}");
+                var currentList = List(ViewOf(dialog), "CurrentCommitsList");
+                Assert.Equal(-1, currentList.SelectedIndex);
+
+                WindowDriver.Press(dialog, PhysicalKey.Enter);
+
+                await driver.WaitForAsync(() => !dialog.IsVisible && driver.Window.OwnedWindows.Count == 0);
+                Assert.Null(await shown);
+                Assert.Equal(mainSha, tab.CommitDetails.SelectedCommit?.Sha);
+                Assert.Empty(viewModel.CurrentCommits);
+            }
+            finally
+            {
+                tab.Session.Runner.StartGate = Task.CompletedTask;
+                gate.TrySetResult();
+                if (dialog.IsVisible)
+                {
+                    dialog.Close();
+                }
+            }
+        });
+    }
+
+    [Fact]
+    public async Task DoubleClickOnAFolderRow_ExpandsAndCollapsesIt()
+    {
+        using var repo = CreateRepo(withFolder: true);
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var (dialog, viewModel, flow) = await OpenCompareAsync(driver, tab);
+            await WaitForLoadedAsync(driver, viewModel);
+            var view = ViewOf(dialog);
+            var filesList = List(view, "FilesList");
+            var folder = viewModel.FileRows!.Cast<ITreeRow>().OfType<FileFolderRow>().Single(row => row.FolderKey == "dir");
+            Assert.True(folder.IsExpanded);
+
+            var container = await WaitForFolderContainerAsync(driver, filesList, folder);
+            WindowDriver.Click(container, times: 2);
+            await driver.WaitForAsync(() => !folder.IsExpanded);
+            Assert.DoesNotContain(
+                viewModel.FileRows!.Cast<ITreeRow>().OfType<CommitFileRow>(),
+                row => row.File.Path == "dir/inside.txt");
+
+            container = await WaitForFolderContainerAsync(driver, filesList, folder);
+            WindowDriver.Click(container, times: 2);
+            await driver.WaitForAsync(() => folder.IsExpanded);
+            Assert.Contains(
+                viewModel.FileRows!.Cast<ITreeRow>().OfType<CommitFileRow>(),
+                row => row.File.Path == "dir/inside.txt");
+
+            WindowDriver.Press(dialog, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => !dialog.IsVisible && driver.Window.OwnedWindows.Count == 0);
+            await flow;
+        });
+    }
+
+    private static async Task<ListBoxItem> WaitForFolderContainerAsync(
+        WindowDriver driver,
+        ListBox filesList,
+        FileFolderRow folder)
+    {
+        await driver.WaitForAsync(() => filesList.GetRealizedContainers()
+            .OfType<ListBoxItem>()
+            .Any(container => ReferenceEquals(container.DataContext, folder)));
+        return filesList.GetRealizedContainers()
+            .OfType<ListBoxItem>()
+            .Single(container => ReferenceEquals(container.DataContext, folder));
+    }
+
+    private static TempRepo CreateRepo(bool withFolder = false)
     {
         var repo = new TempRepo();
         repo.WriteFile("base.txt", "base\n");
@@ -232,6 +345,11 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
         repo.Commit("Feature one");
         repo.WriteFile("feature.txt", "feature two\n");
         repo.WriteFile("other.txt", "other content\n");
+        if (withFolder)
+        {
+            repo.WriteFile("dir/inside.txt", "inside\n");
+        }
+
         repo.Commit("Feature two");
         repo.Run("switch", "--quiet", "main");
         repo.WriteFile("main.txt", "main\n");

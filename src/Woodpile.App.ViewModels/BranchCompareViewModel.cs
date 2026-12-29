@@ -682,45 +682,14 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
                 }
             }
 
-            var visibleFile = visible.Files.FirstOrDefault();
-            var exactFile = exact?.Files.FirstOrDefault();
-            var hidden = WhitespaceDiff.Hides(visibleFile, exactFile);
-            var diffFile = visibleFile ?? exactFile;
-            IReadOnlyList<DiffLine> lines;
-            string? hiddenNotice = null;
-            var colorable = false;
-            if (diffFile is null)
-            {
-                lines = [new DiffLine(DiffLineKind.Context, null, null, "No changes for this file.")];
-            }
-            else if (diffFile.IsBinary)
-            {
-                lines = [new DiffLine(DiffLineKind.Message, null, null, "Binary file")];
-            }
-            else if (diffFile.IsRenamed && (hidden || diffFile.Hunks.Count == 0))
-            {
-                var oldPath = diffFile.OldPath.Length > 0 ? diffFile.OldPath : file.OldPath ?? string.Empty;
-                lines = [WhitespaceDiff.RenamedLine(oldPath, hidden)];
-                hiddenNotice = hidden ? WhitespaceDiff.NoticeFor(diffFile) : null;
-            }
-            else if (hidden)
-            {
-                lines = [];
-                hiddenNotice = WhitespaceDiff.NoticeFor(diffFile);
-            }
-            else
-            {
-                var all = new List<DiffLine>();
-                foreach (var hunk in diffFile.Hunks)
-                {
-                    all.AddRange(hunk.Lines);
-                }
-
-                lines = all;
-                colorable = true;
-            }
-
-            if (colorable && diffFile is not null && _syntax is not null && _session is not null)
+            var built = FileHistoryDiffBuilder.Build(visible.Files, exact?.Files, singleFile: true);
+            var lines = built.Lines.Count > 0
+                ? built.Lines
+                : [new DiffLine(DiffLineKind.Context, null, null, "No changes for this file.")];
+            if (built.Lines.Count > 0
+                && built.Sources.Any(source => source is not null)
+                && _syntax is not null
+                && _session is not null)
             {
                 var deadline = _staleDiff?.LimitFor(token) ?? Task.CompletedTask;
                 lines = await _syntax.ColorAsync(
@@ -728,7 +697,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
                     onScreen: true,
                     deadline,
                     lines,
-                    [SyntaxFileSource.FromBlobs(diffFile)],
+                    built.Sources,
                     token);
             }
 
@@ -746,7 +715,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
                     return;
                 }
 
-                ShowDiff(file.DisplayPath, lines, hiddenNotice);
+                ShowDiff(file.DisplayPath, lines, built.HiddenNotice);
             });
         }
         catch (OperationCanceledException)

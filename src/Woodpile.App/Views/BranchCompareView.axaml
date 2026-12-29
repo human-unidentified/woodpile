@@ -191,7 +191,10 @@
                 <Grid RowDefinitions="Auto,*" RowSpacing="{StaticResource Space8}">
                     <Border Grid.Row="0" Classes="paneBar">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}">
-                            <TextBlock Text="Changed files" Classes="title" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="Changed files"
+                                       Classes="title"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="Changed files" />
                             <TextBlock Grid.Column="1"
                                        Text="{Binding FileCountText}"
                                        Classes="caption muted"
@@ -207,6 +210,7 @@
                                  SelectionMode="Single"
                                  AutoScrollToSelectedItem="False"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 DoubleTapped="OnFilesDoubleTapped"
                                  Background="Transparent" />
                         <TextBlock Text="{Binding FilesEmptyText}"
                                    Classes="emptyHint"
