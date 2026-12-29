@@ -6,13 +6,12 @@ internal static class SubmoduleTestHelpers
 {
     public const string SubmodulePath = "libs/child";
 
-    public static TempRepo CreateChild()
-    {
-        var child = new TempRepo();
-        child.WriteFile("child.txt", "one");
-        child.Commit("Child first");
-        return child;
-    }
+    public static TempRepo CreateChild() =>
+        SharedStart.Create(nameof(CreateChild), child =>
+        {
+            child.WriteFile("child.txt", "one");
+            child.Commit("Child first");
+        });
 
     public static TempRepo CreateParentWithSubmodule(TempRepo child)
     {

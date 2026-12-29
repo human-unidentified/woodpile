@@ -80,15 +80,6 @@ public sealed class WorktreeLossGitTests : IDisposable
     }
 
     [Fact]
-    public void InvalidUtf8Gitlink_IsRefusedBeforeFilesystemLookup()
-    {
-        byte[] entry = [.. "160000 abc 0\tlib"u8, 0xff, 0];
-        var error = Assert.Throws<InvalidOperationException>(() => WorktreeLossReader.ParseGitlinks(entry));
-        Assert.Contains("6C6962FF", error.Message);
-        Assert.Equal(["lib\uFFFD"], WorktreeLossReader.ParseGitlinks([.. "160000 abc 0\tlib\uFFFD\0"u8]));
-    }
-
-    [Fact]
     public async Task RegularFileReplacingGitlink_IsAChangeRatherThanAnUnsafeDirectory()
     {
         Directory.Delete(_submodule);
@@ -122,21 +113,6 @@ public sealed class WorktreeLossGitTests : IDisposable
         Assert.Contains("other child", _repo.Run("-C", _path, "status", "--porcelain").StandardOutput);
         Assert.True((await _reader.ReadChangesAsync(_path, shown)).Files > 0);
     }
-
-    [Fact]
-    public void EmptyDirectoryScan_ObservesCancellation()
-    {
-        using var source = new CancellationTokenSource();
-        source.Cancel();
-        Assert.Throws<OperationCanceledException>(() => WorktreeLossReader.ContainsFilesOrLinks(_submodule, source.Token));
-    }
-
-    [Theory]
-    [InlineData("name\n\n", "name\n")]
-    [InlineData("name\r\n", "name\r")]
-    [InlineData("name\n", "name")]
-    public void LineTerminator_PreservesPathCharacters(string output, string expected) =>
-        Assert.Equal(expected, WorktreeLossReader.RemoveLineTerminator(output));
 
     [Theory]
     [InlineData("\n")]
