@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Flows;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 
@@ -195,12 +196,7 @@ public sealed partial class MainWindow
 
         AddAction(
             $"Compare with {currentBranch}",
-            () => ((MainWindowViewModel)DataContext!).Worktree.ShowBranchDiffAsync(
-                tab,
-                currentBranch,
-                remoteBranchName,
-                "Compare branches",
-                "Compare branches"));
+            () => ((MainWindowViewModel)DataContext!).BranchCompare.CompareRemoteBranchAsync(tab, remoteBranchName));
         AddAction("Copy name", () => CopyTextAsync(remoteBranchName));
         AddAction(
             "Delete remote branch...",

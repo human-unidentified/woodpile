@@ -1,0 +1,246 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Woodpile.App.ViewModels"
+             xmlns:controls="using:Woodpile.App.Controls"
+             xmlns:views="using:Woodpile.App.Views"
+             xmlns:conv="using:Woodpile.App.Converters"
+             x:Class="Woodpile.App.Views.BranchCompareView"
+             x:DataType="vm:BranchCompareViewModel">
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:BranchCompareCommitItem">
+            <Grid Classes="commitRow"
+                  ColumnDefinitions="*,Auto"
+                  RowDefinitions="Auto,Auto"
+                  ColumnSpacing="{StaticResource Space8}"
+                  RowSpacing="{StaticResource Space2}"
+                  ToolTip.Tip="{Binding Tooltip}"
+                  AutomationProperties.Name="{Binding AccessibleName}">
+                <TextBlock Grid.Row="0"
+                           Grid.Column="0"
+                           Text="{Binding Subject}"
+                           Classes="item"
+                           TextTrimming="CharacterEllipsis" />
+                <Border Grid.Row="0"
+                        Grid.Column="1"
+                        Classes="ref local"
+                        IsVisible="{Binding IsEquivalent}"
+                        ToolTip.Tip="{Binding EquivalentTooltip}">
+                    <TextBlock Text="Equivalent" Classes="meta" />
+                </Border>
+                <TextBlock Grid.Row="1"
+                           Grid.Column="0"
+                           Text="{Binding MetaLine}"
+                           Classes="meta muted"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Row="1"
+                           Grid.Column="1"
+                           Text="{Binding ShortSha}"
+                           Classes="mono meta muted"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:FileFolderRow">
+            <Grid Classes="fileTreeRow"
+                  ColumnDefinitions="16,20,*,Auto"
+                  Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}">
+                <views:TreeChevron Click="OnFolderChevronClick" />
+                <controls:StrokeIcon Grid.Column="1"
+                                     Data="{StaticResource IconFolder}"
+                                     Size="12"
+                                     Foreground="{DynamicResource WpMutedBrush}"
+                                     HorizontalAlignment="Left"
+                                     VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2"
+                           Text="{Binding Label}"
+                           Classes="caption"
+                           VerticalAlignment="Center"
+                           TextTrimming="PrefixCharacterEllipsis"
+                           ToolTip.Tip="{Binding FolderKey}" />
+                <TextBlock Grid.Column="3"
+                           Text="{Binding FileCount}"
+                           Classes="meta muted count"
+                           VerticalAlignment="Center"
+                           ToolTip.Tip="{Binding CountText}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:IFileRow">
+            <Grid Classes="fileRow"
+                  Classes.fileTreeRow="{Binding IsInTree}"
+                  ColumnDefinitions="Auto,20,*"
+                  Margin="{Binding Depth, Converter={x:Static conv:TreeIndent.Margin}}"
+                  ToolTip.Tip="{Binding Tooltip}">
+                <Panel Classes="chevronSpace" IsVisible="{Binding IsInTree}" />
+                <Border Grid.Column="1"
+                        Classes="fileStatus"
+                        Classes.added="{Binding IsAdded}"
+                        Classes.modified="{Binding IsModified}"
+                        Classes.deleted="{Binding IsDeleted}"
+                        Classes.renamed="{Binding IsRenamed}"
+                        Classes.untracked="{Binding IsUntracked}"
+                        Classes.conflict="{Binding IsInConflict}"
+                        ToolTip.Tip="{Binding StatusName}">
+                    <controls:StrokeIcon Size="12" StrokeThickness="2" />
+                </Border>
+                <TextBlock Grid.Column="2"
+                           Text="{Binding Text}"
+                           Classes="caption"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           IsVisible="{Binding IsInTree}" />
+                <TextBlock Grid.Column="2"
+                           Text="{Binding Text}"
+                           Classes="caption"
+                           VerticalAlignment="Center"
+                           TextTrimming="PrefixCharacterEllipsis"
+                           IsVisible="{Binding !IsInTree}" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid RowDefinitions="Auto,*" RowSpacing="{StaticResource Space12}">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space8}">
+            <StackPanel Spacing="{StaticResource Space4}">
+                <TextBlock Text="{Binding ComparisonTitle}"
+                           Classes="subtitle"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding ComparisonTitle}" />
+                <TextBlock Text="{Binding PinnedText}"
+                           Classes="mono meta muted"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding PinnedText}" />
+            </StackPanel>
+            <TextBlock Grid.Column="1"
+                       Text="Select a commit to open it in History."
+                       Classes="caption muted"
+                       VerticalAlignment="Bottom" />
+        </Grid>
+
+        <Grid Grid.Row="1" IsVisible="{Binding !HasError}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="5*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Classes="lineRight">
+                <Grid RowDefinitions="Auto,*,Auto,*" RowSpacing="{StaticResource Space8}">
+                    <Border Grid.Row="0" Classes="paneBar">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}">
+                            <TextBlock Text="{Binding CurrentSectionTitle}"
+                                       Classes="title"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding CurrentSectionTitle}" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding CurrentCountText}"
+                                       Classes="caption muted"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <ListBox x:Name="CurrentCommitsList"
+                             Grid.Row="1"
+                             Classes="flat"
+                             Padding="{DynamicResource WpScrollBarGutter}"
+                             ItemsSource="{Binding CurrentCommits}"
+                             SelectionMode="Single"
+                             AutoScrollToSelectedItem="False"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             SelectionChanged="OnCommitSelectionChanged"
+                             Tapped="OnCommitTapped"
+                             Background="Transparent" />
+                    <TextBlock Grid.Row="1"
+                               Text="{Binding CurrentEmptyText}"
+                               Classes="emptyHint"
+                               IsVisible="{Binding !HasCurrentCommits}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Margin="{StaticResource WpPanePadding}" />
+                    <Border Grid.Row="2" Classes="paneBar lineTop">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}">
+                            <TextBlock Text="{Binding SelectedSectionTitle}"
+                                       Classes="title"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding SelectedSectionTitle}" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding SelectedCountText}"
+                                       Classes="caption muted"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <ListBox x:Name="SelectedCommitsList"
+                             Grid.Row="3"
+                             Classes="flat"
+                             Padding="{DynamicResource WpScrollBarGutter}"
+                             ItemsSource="{Binding SelectedCommits}"
+                             SelectionMode="Single"
+                             AutoScrollToSelectedItem="False"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             SelectionChanged="OnCommitSelectionChanged"
+                             Tapped="OnCommitTapped"
+                             Background="Transparent" />
+                    <TextBlock Grid.Row="3"
+                               Text="{Binding SelectedEmptyText}"
+                               Classes="emptyHint"
+                               IsVisible="{Binding !HasSelectedCommits}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Margin="{StaticResource WpPanePadding}" />
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Classes="lineRight">
+                <Grid RowDefinitions="Auto,*" RowSpacing="{StaticResource Space8}">
+                    <Border Grid.Row="0" Classes="paneBar">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space4}">
+                            <TextBlock Text="Changed files" Classes="title" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding FileCountText}"
+                                       Classes="caption muted"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <Grid Grid.Row="1">
+                        <ListBox x:Name="FilesList"
+                                 Classes="flat"
+                                 Padding="{DynamicResource WpScrollBarGutter}"
+                                 ItemsSource="{Binding FileRows}"
+                                 SelectedItem="{Binding SelectedFileRow, Mode=TwoWay}"
+                                 SelectionMode="Single"
+                                 AutoScrollToSelectedItem="False"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 Background="Transparent" />
+                        <TextBlock Text="{Binding FilesEmptyText}"
+                                   Classes="emptyHint"
+                                   IsVisible="{Binding ShowFilesEmptyHint}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource WpPanePadding}" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Column="2">
+                <views:DiffPane Title="{Binding DiffHeader}"
+                                Display="{Binding Diff}"
+                                Lines="{Binding DiffLines}"
+                                HiddenNotice="{Binding DiffHiddenNotice}" />
+                <TextBlock Text="{Binding DiffPlaceholderText}"
+                           Classes="emptyHint"
+                           IsVisible="{Binding HasDiffPlaceholder}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           TextWrapping="Wrap"
+                           Margin="{StaticResource WpPanePadding}" />
+            </Grid>
+        </Grid>
+
+        <TextBlock Grid.Row="1"
+                   Text="{Binding ErrorMessage}"
+                   Classes="body danger"
+                   IsVisible="{Binding HasError}"
+                   TextWrapping="Wrap"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   Margin="{StaticResource WpPanePadding}" />
+    </Grid>
+</UserControl>

@@ -72,6 +72,9 @@ internal sealed class FakeDialogs : IDialogs
     public Task ShowDiffPreviewAsync(DiffPreviewDialogRequest request) =>
         ShowAsync(request, answer => answer == Close);
 
+    public async Task<string?> ShowBranchCompareAsync(BranchCompareDialogRequest request) =>
+        (string?)await ShowAsync(request, answer => answer is null or string);
+
     public async Task<bool> ConfirmAsync(ConfirmRequest request) =>
         (bool)(await ShowAsync(request, answer => answer is bool))!;
 
