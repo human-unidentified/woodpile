@@ -147,6 +147,9 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
     [NotifyPropertyChangedFor(nameof(ShowDetailsPlaceholder))]
     private bool _isComparingCommits;
 
+    /// <summary>The user chose a commit in the History list, not a reload or a jump to a commit.</summary>
+    public event Action? CommitManuallySelected;
+
     public bool ShowCommitMeta => SelectedCommit is not null && !IsComparingCommits;
 
     public bool ShowDetailsPlaceholder => SelectedCommit is null && !IsComparingCommits;
@@ -369,6 +372,7 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
         CancelAndDispose(ref _fileDiffCancellation);
         _cancelEligibility();
 
+        CommitManuallySelected?.Invoke();
         IsComparingCommits = true;
         CommitFullMessage = string.Empty;
         _comparisonFromSha = older.Sha;
@@ -404,6 +408,7 @@ public sealed partial class CommitDetailsViewModel : ViewModelBase, IDisposable
 
     public Task ShowSingleCommitAsync(HistoryRow? row)
     {
+        CommitManuallySelected?.Invoke();
         IsComparingCommits = false;
         _comparisonFromSha = null;
         _comparisonToSha = null;

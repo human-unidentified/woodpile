@@ -135,6 +135,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
             () => IsCommitDiffOnScreen,
             () => FilesAsTree,
             () => _diffWhitespace);
+        CommitDetails.CommitManuallySelected += OnCommitManuallySelected;
 
         _watcher = new RepoWatcher(session.RepoPath, session.GitDir, session.CommonDir, session.Runner, fileLog);
         _watcher.Changed += OnRepositoryChanged;
@@ -288,6 +289,7 @@ public partial class RepoTabViewModel : ViewModelBase, IDisposable, IRepoBrowser
         _autoFetchTimer.Stop();
         CancelAndDispose(ref _historyCancellation);
         CancelAndDispose(ref _historyLabelsCancellation);
+        CommitDetails.CommitManuallySelected -= OnCommitManuallySelected;
         CommitDetails.Dispose();
         _staleChangesDiff?.Stop();
         FileHistory.Dispose();

@@ -5,6 +5,7 @@
 ### Added
 - Search in a focused diff with Ctrl+F, with match highlights and keyboard navigation.
 - Previous and next match buttons next to the match counter in the Contents search bar of Browse files.
+- Compare a local or remote branch with the current branch in a window that lists the commits on both sides, the changed files and the file diff, and opens the chosen commit in History.
 
 ### Changed
 - The main toolbar stays on one row and puts actions that do not fit in a More menu.

@@ -39,11 +39,15 @@ public partial class RepoTabViewModel
 
     private int _jumpGeneration;
 
+    // A commit from a branch comparison that must stay in the rows until a completed load includes it.
+    private string? _pendingPinnedRevealSha;
+
+    private int _pendingPinnedRevealGeneration;
+    private bool _pendingPinnedRevealWasLoaded;
+
     private bool _isAllBranchesShown;
 
-    private CancellationTokenSource? _runningHistoryLoad;
-
-    private TaskCompletionSource? _historyLoadCompletion;
+    private RunningHistoryLoad? _runningHistoryLoad;
 
     // The rows of a running load that the list does not show yet.
     private HistoryItemsSource? _loadingSource;
@@ -67,16 +71,31 @@ public partial class RepoTabViewModel
     /// <summary>Gives the first commit in a scrolled list, else null.</summary>
     public Func<HistoryPlace?>? FirstVisibleRow { get; set; }
 
-    public Task LoadHistoryAsync() => LoadHistoryAsync(revealSha: null, jumpGeneration: null);
+    public Task LoadHistoryAsync() => LoadHistoryAsync(revealSha: null, jumpGeneration: null, pinnedRevision: null);
 
     /// <returns>True when the load selected the commit to reveal.</returns>
-    private async Task<bool> LoadHistoryAsync(string? revealSha, int? jumpGeneration = null)
+    private async Task<bool> LoadHistoryAsync(
+        string? revealSha,
+        int? jumpGeneration = null,
+        string? pinnedRevision = null,
+        bool includePendingPin = true)
     {
         if (_disposed)
         {
             return false;
         }
 
+        if (includePendingPin && revealSha is null && _pendingPinnedRevealSha is { Length: > 0 } pendingReveal)
+        {
+            revealSha = pendingReveal;
+            jumpGeneration ??= _pendingPinnedRevealGeneration;
+        }
+
+        var pinnedForLoad = includePendingPin ? pinnedRevision ?? _pendingPinnedRevealSha : null;
+        var pendingGenerationForLoad = pinnedForLoad is not null
+            && string.Equals(_pendingPinnedRevealSha, pinnedForLoad, StringComparison.Ordinal)
+            ? _pendingPinnedRevealGeneration
+            : (int?)null;
         CancelAndDispose(ref _historyCancellation);
         CancelAndDispose(ref _historyLabelsCancellation);
         var cancellation = new CancellationTokenSource();
@@ -91,14 +110,35 @@ public partial class RepoTabViewModel
         _filterGeneration++;
         _filterAwaitingApply = false;
 
-        _runningHistoryLoad = cancellation;
-        var loadCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _historyLoadCompletion = loadCompletion;
+        var capturedPin = revealSha == pinnedForLoad && jumpGeneration == pendingGenerationForLoad
+            ? pendingGenerationForLoad
+            : null;
+        var runningLoad = new RunningHistoryLoad(capturedPin, token);
+        _runningHistoryLoad = runningLoad;
+        _pendingPinnedRevealWasLoaded = false;
 
         var historyIndex = new HistoryIndex();
         var isRevealed = false;
+        var readingHistory = false;
         try
         {
+            if (pinnedForLoad is { } pin && await Session.IsObjectMissingAsync(pin, token).ConfigureAwait(false))
+            {
+                await _ui.InvokeAsync(() =>
+                {
+                    if (!token.IsCancellationRequested)
+                    {
+                        FulfillPendingPinnedReveal(pin, pendingGenerationForLoad);
+                    }
+                });
+                if (string.Equals(revealSha, pin, StringComparison.Ordinal))
+                {
+                    revealSha = null;
+                }
+
+                pinnedForLoad = null;
+            }
+
             var headTask = TryReadHeadAsync(token);
             var refsTask = TryReadRefsAsync(token);
             var unpushedTask = TryReadUnpushedAsync(token);
@@ -164,7 +204,11 @@ public partial class RepoTabViewModel
                     return false;
                 }
 
-                isRevealed |= isReveal;
+                if (isReveal)
+                {
+                    isRevealed = true;
+                }
+
                 return true;
             }
 
@@ -329,12 +373,17 @@ public partial class RepoTabViewModel
             var scope = showAllBranches
                 ? HistoryScope.AllBranches
                 : HistoryScope.ForCurrentBranch(refs, head);
+            if (!string.IsNullOrEmpty(pinnedForLoad))
+            {
+                scope = scope.WithRevision(pinnedForLoad);
+            }
             var layout = new GraphLayout();
             var batchCommits = new List<Commit>(BatchSize);
             var batchRows = new List<GraphRow>(BatchSize);
             var batchMaxLane = -1;
             var batchNumber = 0;
 
+            readingHistory = true;
             await foreach (var commit in Session.ReadHistoryAsync(scope, token).ConfigureAwait(false))
             {
                 token.ThrowIfCancellationRequested();
@@ -367,6 +416,7 @@ public partial class RepoTabViewModel
                 }
             }
 
+            readingHistory = false;
             if (batchCommits.Count > 0)
             {
                 var commitsToAdd = batchCommits;
@@ -389,11 +439,18 @@ public partial class RepoTabViewModel
 
             if (!token.IsCancellationRequested)
             {
+                var ignoredMissingPin = pinnedForLoad is { } loadedPin && source.IndexOfSha(loadedPin) < 0
+                    && await ConfirmMissingPinAsync(loadedPin, token).ConfigureAwait(false);
                 await _ui.InvokeAsync(async () =>
                 {
                     if (token.IsCancellationRequested)
                     {
                         return;
+                    }
+
+                    if (ignoredMissingPin)
+                    {
+                        FulfillPendingPinnedReveal(pinnedForLoad, pendingGenerationForLoad);
                     }
 
                     DropStaleReveal();
@@ -407,6 +464,7 @@ public partial class RepoTabViewModel
                     if (IsSearchActive || HasActiveFilter)
                     {
                         await ApplyResultViewAfterLoadAsync(source, token);
+                        CompletePinnedRevealFromSource(source, pinnedForLoad, pendingGenerationForLoad, token);
                         return;
                     }
 
@@ -449,6 +507,8 @@ public partial class RepoTabViewModel
                     {
                         ScheduleSearch(SearchText);
                     }
+
+                    CompletePinnedRevealFromSource(source, pinnedForLoad, pendingGenerationForLoad, token);
                 });
 
                 if (!token.IsCancellationRequested)
@@ -462,6 +522,23 @@ public partial class RepoTabViewModel
         }
         catch (GitException exception)
         {
+            if (readingHistory && pinnedForLoad is { } failedPin && !token.IsCancellationRequested
+                && await ConfirmMissingPinAsync(failedPin, token).ConfigureAwait(false))
+            {
+                await _ui.InvokeAsync(async () =>
+                {
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    FulfillPendingPinnedReveal(failedPin, pendingGenerationForLoad);
+                    var retryReveal = revealSha == failedPin ? null : revealSha;
+                    isRevealed = await LoadHistoryAsync(retryReveal, jumpGeneration, includePendingPin: false);
+                });
+                return isRevealed;
+            }
+
             await _ui.InvokeAsync(() =>
             {
                 if (!token.IsCancellationRequested)
@@ -486,11 +563,24 @@ public partial class RepoTabViewModel
         }
         finally
         {
-            Interlocked.CompareExchange(ref _runningHistoryLoad, null, cancellation);
-            loadCompletion.TrySetResult();
+            Interlocked.CompareExchange(ref _runningHistoryLoad, null, runningLoad);
+            runningLoad.Completion.TrySetResult();
         }
 
         return isRevealed;
+    }
+
+    private async Task<bool> ConfirmMissingPinAsync(string sha, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await Session.IsObjectMissingAsync(sha, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // If the probe fails, report the original git log failure.
+            return false;
+        }
     }
 
     /// <summary>Updates what the rows show about refs, HEAD and pushed commits, without "git log".</summary>
@@ -536,14 +626,29 @@ public partial class RepoTabViewModel
         }
     }
 
-    public async Task SelectCommitByShaAsync(string sha)
+    public async Task SelectCommitByShaAsync(string sha, bool includePinnedRevision = false)
     {
         if (string.IsNullOrEmpty(sha) || _historySource is null)
         {
             return;
         }
 
-        var jumpGeneration = ++_jumpGeneration;
+        var reusesRunningPin = includePinnedRevision
+            && _pendingPinnedRevealSha == sha
+            && _runningHistoryLoad is { Token.IsCancellationRequested: false } load
+            && load.PinnedRevealGeneration == _pendingPinnedRevealGeneration;
+        var jumpGeneration = reusesRunningPin ? _jumpGeneration : ++_jumpGeneration;
+        if (!includePinnedRevision)
+        {
+            ClearPendingPinnedReveal();
+        }
+        else if (!reusesRunningPin)
+        {
+            _pendingPinnedRevealSha = sha;
+            _pendingPinnedRevealGeneration = jumpGeneration;
+            _pendingPinnedRevealWasLoaded = false;
+        }
+
         if (!string.IsNullOrEmpty(SearchText))
         {
             if (IsSearchActive)
@@ -560,16 +665,18 @@ public partial class RepoTabViewModel
         CloseBlame();
         FileHistory.Close();
         IsChangesView = false;
-        if (HistoryReveal.NeedsLoad(index >= 0, ShowAllBranches, isLoading: _runningHistoryLoad is not null))
+        var isLoading = _runningHistoryLoad is not null;
+        var forceReveal = includePinnedRevision && (index < 0 || isLoading);
+        if (!reusesRunningPin && HistoryReveal.NeedsLoad(index >= 0, ShowAllBranches, isLoading, force: forceReveal))
         {
             ShowAllBranches = true;
-            var revealed = await LoadHistoryAsync(sha, jumpGeneration);
+            var revealed = await LoadHistoryAsync(sha, jumpGeneration, includePinnedRevision ? sha : null);
             if (jumpGeneration != _jumpGeneration || _historySource is null)
             {
                 return;
             }
 
-            if (revealed)
+            if (revealed && (!includePinnedRevision || CommitDetails.SelectedCommit?.Sha == sha))
             {
                 return;
             }
@@ -577,7 +684,7 @@ public partial class RepoTabViewModel
             index = _historySource.IndexOfSha(sha);
         }
 
-        if (HasActiveFilter)
+        if (reusesRunningPin || HasActiveFilter)
         {
             await WaitForHistoryAndFilterReadyAsync();
             if (jumpGeneration != _jumpGeneration || _historySource is null)
@@ -600,17 +707,73 @@ public partial class RepoTabViewModel
         if (row is not null)
         {
             CommitDetails.SelectedCommit = row;
+            if (_pendingPinnedRevealWasLoaded)
+            {
+                FulfillPendingPinnedReveal(sha, jumpGeneration);
+            }
         }
+    }
+
+    private void FulfillPendingPinnedReveal(string? sha, int? generation)
+    {
+        if (sha is not null
+            && generation is { } expected
+            && string.Equals(_pendingPinnedRevealSha, sha, StringComparison.Ordinal)
+            && _pendingPinnedRevealGeneration == expected)
+        {
+            ClearPendingPinnedReveal();
+        }
+    }
+
+    private void CompletePinnedRevealFromSource(
+        HistoryItemsSource source,
+        string? sha,
+        int? generation,
+        CancellationToken token)
+    {
+        if (token.IsCancellationRequested
+            || sha is null
+            || generation != _pendingPinnedRevealGeneration
+            || sha != _pendingPinnedRevealSha
+            || source.IndexOfSha(sha) < 0)
+        {
+            return;
+        }
+
+        _pendingPinnedRevealWasLoaded = true;
+        if (CommitDetails.SelectedCommit?.Sha == sha)
+        {
+            FulfillPendingPinnedReveal(sha, generation);
+        }
+    }
+
+    private void ClearPendingPinnedReveal()
+    {
+        _pendingPinnedRevealSha = null;
+        _pendingPinnedRevealGeneration = 0;
+        _pendingPinnedRevealWasLoaded = false;
+    }
+
+    private void OnCommitManuallySelected() => SupersedePendingPinnedReveal();
+
+    private void SupersedePendingPinnedReveal()
+    {
+        if (_pendingPinnedRevealSha is null)
+        {
+            return;
+        }
+
+        ClearPendingPinnedReveal();
+        _jumpGeneration++;
     }
 
     private async Task WaitForHistoryAndFilterReadyAsync()
     {
         while (true)
         {
-            var completion = _historyLoadCompletion;
-            if (_runningHistoryLoad is not null && completion is not null && !completion.Task.IsCompleted)
+            if (_runningHistoryLoad is { } load)
             {
-                await completion.Task;
+                await load.Completion.Task;
                 continue;
             }
 
@@ -622,6 +785,13 @@ public partial class RepoTabViewModel
 
             break;
         }
+    }
+
+    private sealed class RunningHistoryLoad(int? pinnedRevealGeneration, CancellationToken token)
+    {
+        public int? PinnedRevealGeneration { get; } = pinnedRevealGeneration;
+        public CancellationToken Token { get; } = token;
+        public TaskCompletionSource Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     private async Task WaitForHistoryBatchGateAsync(int batchNumber, CancellationToken token)

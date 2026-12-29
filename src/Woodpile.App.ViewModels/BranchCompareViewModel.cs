@@ -1,0 +1,897 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Woodpile.App.ViewModels.Syntax;
+using Woodpile.Git.Model;
+using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
+using Woodpile.Platform.Logging;
+using Woodpile.Platform.Text;
+
+namespace Woodpile.App.ViewModels;
+
+/// <summary>The commits and changed files of one pinned comparison between two branches.</summary>
+public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
+{
+    private const string DiffTooLargeMessage = "Diff is too large to display.";
+    private const string DiffTimedOutMessage = "Diff took too long. Try again.";
+
+    private readonly RepoSession? _session;
+    private readonly IUiDispatcher _ui;
+    private readonly SyntaxService? _syntax;
+    private readonly Func<bool> _filesAsTree;
+    private readonly Func<string, string, CancellationToken, Task<string?>> _readMergeBase;
+    private readonly Func<string, string, CancellationToken, IAsyncEnumerable<BranchCompareCommit>> _readCommits;
+    private readonly Func<string, string, CancellationToken, Task<IReadOnlyList<FileChange>>> _readFileChanges;
+    private readonly Func<string, string, string, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>> _readFileDiff;
+    private readonly Func<string, string, CommitFileItem, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? _readFileDiffForFile;
+    private readonly Func<string, Exception, string> _describeError;
+    private readonly Func<PatchReadBudget> _createBudget;
+    private readonly Func<DateTimeOffset> _clock;
+    private readonly HashSet<string> _collapsedFolders = new(StringComparer.Ordinal);
+    private CancellationTokenSource? _loadCancellation;
+    private CancellationTokenSource? _diffCancellation;
+    private CommitFileTree? _tree;
+    private CommitFileItem? _selectedFile;
+    private StaleContentTimer? _staleDiff;
+    private string? _nextDiffHeader;
+    private string? _mergeBase;
+    private bool _isUnrelatedHistory;
+    private bool _isDiffStale;
+    private bool _diffLoaded;
+    private bool _suppressFileSelection;
+    private bool _started;
+    private long _loadVersion;
+    private long _diffVersion;
+    private bool _disposed;
+
+    public BranchCompareViewModel(
+        RepoSession session,
+        IUiDispatcher ui,
+        SyntaxService syntax,
+        FileLog? fileLog,
+        DiffDisplayViewModel diff,
+        string currentLabel,
+        string currentSha,
+        string selectedLabel,
+        string selectedSha,
+        Func<bool> filesAsTree)
+        : this(
+            session,
+            ui,
+            syntax,
+            fileLog,
+            diff,
+            currentLabel,
+            currentSha,
+            selectedLabel,
+            selectedSha,
+            filesAsTree,
+            readMergeBase: (current, selected, token) =>
+                new BranchCompareOps(session.Runner).ReadMergeBaseAsync(session.RepoPath, current, selected, token),
+            readCommits: (current, selected, token) =>
+                new BranchCompareOps(session.Runner).ReadCommitsAsync(session.RepoPath, current, selected, token),
+            readFileChanges: (baseSha, selected, token) =>
+                new BranchCompareOps(session.Runner).ReadFileChangesAsync(session.RepoPath, baseSha, selected, token),
+            readFileDiff: (baseSha, selected, path, oldPath, whitespace, budget, token) =>
+                new BranchCompareOps(session.Runner).ReadFileDiffAsync(
+                    session.RepoPath, baseSha, selected, path, oldPath, whitespace, budget, token),
+            readFileDiffForFile: (baseSha, selected, file, whitespace, budget, token) =>
+                file.Change is { } change
+                    ? new BranchCompareOps(session.Runner).ReadFileDiffAsync(
+                        session.RepoPath,
+                        baseSha,
+                        selected,
+                        change,
+                        whitespace,
+                        budget,
+                        token)
+                    : new BranchCompareOps(session.Runner).ReadFileDiffAsync(
+                        session.RepoPath,
+                        baseSha,
+                        selected,
+                        file.Path,
+                        file.OldPath,
+                        file.Status,
+                        whitespace,
+                        budget,
+                        token))
+    {
+    }
+
+    internal BranchCompareViewModel(
+        RepoSession? session,
+        IUiDispatcher ui,
+        SyntaxService? syntax,
+        FileLog? fileLog,
+        DiffDisplayViewModel diff,
+        string currentLabel,
+        string currentSha,
+        string selectedLabel,
+        string selectedSha,
+        Func<bool> filesAsTree,
+        Func<string, string, CancellationToken, Task<string?>> readMergeBase,
+        Func<string, string, CancellationToken, IAsyncEnumerable<BranchCompareCommit>> readCommits,
+        Func<string, string, CancellationToken, Task<IReadOnlyList<FileChange>>> readFileChanges,
+        Func<string, string, string, string?, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>> readFileDiff,
+        Func<string, Exception, string>? describeError = null,
+        Func<PatchReadBudget>? createBudget = null,
+        Func<DateTimeOffset>? clock = null,
+        Func<string, string, CommitFileItem, DiffWhitespace, PatchReadBudget, CancellationToken, Task<BoundedDiffResult>>? readFileDiffForFile = null)
+    {
+        _session = session;
+        _ui = ui;
+        _syntax = syntax;
+        _filesAsTree = filesAsTree;
+        _readMergeBase = readMergeBase;
+        _readCommits = readCommits;
+        _readFileChanges = readFileChanges;
+        _readFileDiff = readFileDiff;
+        _readFileDiffForFile = readFileDiffForFile;
+        _describeError = describeError ?? ((summary, exception) => UiErrors.Failed(fileLog, summary, exception));
+        _createBudget = createBudget ?? (() => new PatchReadBudget());
+        _clock = clock ?? (() => DateTimeOffset.Now);
+        Diff = diff;
+        CurrentLabel = currentLabel;
+        CurrentSha = currentSha;
+        SelectedLabel = selectedLabel;
+        SelectedSha = selectedSha;
+        CurrentShortSha = ShaText.ShortSha(currentSha);
+        SelectedShortSha = ShaText.ShortSha(selectedSha);
+        Diff.PropertyChanged += OnDiffPropertyChanged;
+    }
+
+    public DiffDisplayViewModel Diff { get; }
+
+    public string CurrentLabel { get; }
+
+    public string CurrentSha { get; }
+
+    public string SelectedLabel { get; }
+
+    public string SelectedSha { get; }
+
+    public string CurrentShortSha { get; }
+
+    public string SelectedShortSha { get; }
+
+    public string ComparisonTitle => $"{CurrentLabel}...{SelectedLabel}";
+
+    public string PinnedText =>
+        $"{CurrentLabel} {CurrentShortSha} \u00b7 {SelectedLabel} {SelectedShortSha}";
+
+    public string CurrentSectionTitle => $"Only in {CurrentLabel}";
+
+    public string SelectedSectionTitle => $"Only in {SelectedLabel}";
+
+    public string CurrentCountText => CommitCount(CurrentCommits.Count);
+
+    public string SelectedCountText => CommitCount(SelectedCommits.Count);
+
+    public string CurrentEmptyText => IsLoading ? "Loading commits..." : $"No commits only in {CurrentLabel}.";
+
+    public string SelectedEmptyText => IsLoading ? "Loading commits..." : $"No commits only in {SelectedLabel}.";
+
+    public string FileCountText => ChangedFiles.Count == 1 ? "1 file" : $"{ChangedFiles.Count} files";
+
+    public bool HasCurrentCommits => CurrentCommits.Count > 0;
+
+    public bool HasSelectedCommits => SelectedCommits.Count > 0;
+
+    public bool HasFiles => FileRows is { Count: > 0 };
+
+    public bool ShowFilesEmptyHint => !HasFiles;
+
+    public bool HasError => !string.IsNullOrEmpty(ErrorMessage);
+
+    public bool HasMergeBase => _mergeBase is not null;
+
+    public bool IsUnrelatedHistory => _isUnrelatedHistory;
+
+    internal string? MergeBaseSha => _mergeBase;
+
+    public event Action<string>? CommitActivated;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCurrentCommits))]
+    [NotifyPropertyChangedFor(nameof(CurrentCountText))]
+    private ObservableCollection<BranchCompareCommitItem> _currentCommits = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedCommits))]
+    [NotifyPropertyChangedFor(nameof(SelectedCountText))]
+    private ObservableCollection<BranchCompareCommitItem> _selectedCommits = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FileCountText))]
+    private IReadOnlyList<CommitFileItem> _changedFiles = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFiles))]
+    [NotifyPropertyChangedFor(nameof(ShowFilesEmptyHint))]
+    private TreeRowsSource<ITreeRow>? _fileRows;
+
+    [ObservableProperty]
+    private ITreeRow? _selectedFileRow;
+
+    [ObservableProperty]
+    private string _filesEmptyText = "Loading...";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    private string? _errorMessage;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CurrentEmptyText))]
+    [NotifyPropertyChangedFor(nameof(SelectedEmptyText))]
+    private bool _isLoading;
+
+    [ObservableProperty]
+    private bool _isDiffLoading;
+
+    [ObservableProperty]
+    private string _diffHeader = "Select a file";
+
+    [ObservableProperty]
+    private IReadOnlyList<DiffLine>? _diffLines;
+
+    [ObservableProperty]
+    private string? _diffHiddenNotice;
+
+    [ObservableProperty]
+    private string _diffPlaceholderText = "Loading comparison...";
+
+    [ObservableProperty]
+    private bool _hasDiffPlaceholder = true;
+
+    public void Start()
+    {
+        if (_disposed || _started)
+        {
+            return;
+        }
+
+        _started = true;
+        _ui.Observe(LoadAsync(), "Compare branches");
+    }
+
+    public async Task LoadAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancellationSources.CancelAndDispose(ref _loadCancellation);
+        CancellationSources.CancelAndDispose(ref _diffCancellation);
+        var cancellation = new CancellationTokenSource();
+        _loadCancellation = cancellation;
+        var token = cancellation.Token;
+        var version = ++_loadVersion;
+        _diffVersion++;
+        _staleDiff?.Stop();
+        _isDiffStale = false;
+        _selectedFile = null;
+        _diffLoaded = false;
+        _isUnrelatedHistory = false;
+        _mergeBase = null;
+        _tree?.Rows.Release();
+        _tree = null;
+
+        IsLoading = true;
+        ErrorMessage = null;
+        IsDiffLoading = false;
+        DiffLines = null;
+        DiffHiddenNotice = null;
+        DiffHeader = "Select a file";
+        SetPlaceholder("Loading comparison...", true);
+        FilesEmptyText = "Loading files...";
+        ChangedFiles = [];
+        FileRows = null;
+        _suppressFileSelection = true;
+        try
+        {
+            SelectedFileRow = null;
+        }
+        finally
+        {
+            _suppressFileSelection = false;
+        }
+
+        CurrentCommits = [];
+        SelectedCommits = [];
+
+        try
+        {
+            var mergeBase = await _readMergeBase(CurrentSha, SelectedSha, token);
+            token.ThrowIfCancellationRequested();
+            var now = _clock();
+            var current = new List<BranchCompareCommitItem>();
+            var selected = new List<BranchCompareCommitItem>();
+            await foreach (var entry in _readCommits(CurrentSha, SelectedSha, token).WithCancellation(token))
+            {
+                token.ThrowIfCancellationRequested();
+                var item = new BranchCompareCommitItem(
+                    entry.Commit.Sha,
+                    entry.Commit.ShortSha,
+                    entry.Commit.Subject,
+                    entry.Commit.AuthorName,
+                    RelativeDateFormatter.Format(entry.Commit.AuthorDate, now),
+                    entry.IsEquivalent);
+                if (entry.Side == BranchCompareSide.Current)
+                {
+                    current.Add(item);
+                }
+                else
+                {
+                    selected.Add(item);
+                }
+            }
+
+            token.ThrowIfCancellationRequested();
+            IReadOnlyList<FileChange>? changes = null;
+            if (mergeBase is not null)
+            {
+                changes = await _readFileChanges(mergeBase, SelectedSha, token);
+                token.ThrowIfCancellationRequested();
+            }
+
+            await _ui.InvokeAsync(() => PublishLoad(version, mergeBase, current, selected, changes, token));
+        }
+        catch (OperationCanceledException exception)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                await PublishLoadErrorAsync(version, exception, token);
+            }
+        }
+        catch (Exception exception) when (IsExpectedLoadFailure(exception))
+        {
+            await PublishLoadErrorAsync(version, exception, token);
+        }
+    }
+
+    private async Task PublishLoadErrorAsync(long version, Exception exception, CancellationToken token)
+    {
+        if (token.IsCancellationRequested || _disposed)
+        {
+            return;
+        }
+
+        await _ui.InvokeAsync(() =>
+        {
+            if (_disposed || version != _loadVersion || token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            IsLoading = false;
+            ErrorMessage = _describeError("Could not compare the branches. Try again.", exception);
+            FilesEmptyText = "No files to show.";
+            IsDiffLoading = false;
+            DiffLines = null;
+            DiffHiddenNotice = null;
+            DiffHeader = "Compare branches";
+            SetPlaceholder("No comparison to show.", true);
+        });
+    }
+
+    private void PublishLoad(
+        long version,
+        string? mergeBase,
+        IReadOnlyList<BranchCompareCommitItem> current,
+        IReadOnlyList<BranchCompareCommitItem> selected,
+        IReadOnlyList<FileChange>? changes,
+        CancellationToken token)
+    {
+        if (_disposed || version != _loadVersion || token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        IsLoading = false;
+        ErrorMessage = null;
+        _mergeBase = mergeBase;
+        _isUnrelatedHistory = mergeBase is null;
+        CurrentCommits = new ObservableCollection<BranchCompareCommitItem>(current);
+        SelectedCommits = new ObservableCollection<BranchCompareCommitItem>(selected);
+        var fileItems = changes is null ? [] : changes.Select(ToFileItem).ToList();
+        ChangedFiles = fileItems;
+
+        if (mergeBase is null)
+        {
+            _tree = null;
+            ClearSelectedFileRow();
+            FileRows = null;
+            FilesEmptyText = "No files to compare: the branches have no common history.";
+            _selectedFile = null;
+            _diffLoaded = false;
+            CancelDiff();
+            IsDiffLoading = false;
+            DiffLines = null;
+            DiffHiddenNotice = null;
+            DiffHeader = "No common history";
+            SetPlaceholder("The branches have no common history.", true);
+            return;
+        }
+
+        if (fileItems.Count == 0)
+        {
+            _tree = null;
+            ClearSelectedFileRow();
+            FileRows = null;
+            FilesEmptyText = $"No files changed on {SelectedLabel} since the merge base.";
+            _selectedFile = null;
+            _diffLoaded = false;
+            CancelDiff();
+            IsDiffLoading = false;
+            DiffLines = null;
+            DiffHiddenNotice = null;
+            DiffHeader = "Select a file";
+            SetPlaceholder("No files to compare.", true);
+            return;
+        }
+
+        _collapsedFolders.Clear();
+        var tree = new CommitFileTree(fileItems, _filesAsTree(), _collapsedFolders);
+        _tree = tree;
+        _suppressFileSelection = true;
+        try
+        {
+            FileRows = tree.Rows;
+            SelectedFileRow = tree.FirstFileRow;
+        }
+        finally
+        {
+            _suppressFileSelection = false;
+        }
+
+        FilesEmptyText = string.Empty;
+        _selectedFile = null;
+        _diffLoaded = false;
+        SetDiffFile(tree.FirstFileRow?.File);
+    }
+
+    private void ClearSelectedFileRow()
+    {
+        _suppressFileSelection = true;
+        try
+        {
+            SelectedFileRow = null;
+        }
+        finally
+        {
+            _suppressFileSelection = false;
+        }
+    }
+
+    private static CommitFileItem ToFileItem(FileChange change) => new(
+        change.Path,
+        change.OldPath,
+        $"{StatusLetter(change.Status)}  {change.Path}",
+        change.Status)
+    {
+        BlobOid = change.NewOid,
+        Kind = change.NewMode switch
+        {
+            "160000" => TreeEntryKind.Submodule,
+            "120000" => TreeEntryKind.Symlink,
+            _ => TreeEntryKind.Blob,
+        },
+        Mode = change.NewMode,
+        Change = change,
+    };
+
+    private static char StatusLetter(FileChangeStatus status) => status switch
+    {
+        FileChangeStatus.Added => 'A',
+        FileChangeStatus.Deleted => 'D',
+        FileChangeStatus.Renamed => 'R',
+        FileChangeStatus.Copied => 'C',
+        FileChangeStatus.TypeChanged => 'T',
+        FileChangeStatus.Unmerged => 'U',
+        FileChangeStatus.Untracked => '?',
+        _ => 'M',
+    };
+
+    private static string CommitCount(int count) => count == 1 ? "1 commit" : $"{count} commits";
+
+    private void SetPlaceholder(string text, bool visible)
+    {
+        DiffPlaceholderText = text;
+        HasDiffPlaceholder = visible;
+    }
+
+    private void CancelDiff()
+    {
+        _staleDiff?.Stop();
+        _isDiffStale = false;
+        CancellationSources.CancelAndDispose(ref _diffCancellation);
+        _diffVersion++;
+    }
+
+    partial void OnSelectedFileRowChanged(ITreeRow? value)
+    {
+        if (_suppressFileSelection || _disposed)
+        {
+            return;
+        }
+
+        SetDiffFile((value as CommitFileRow)?.File);
+    }
+
+    public void ActivateCommit(BranchCompareCommitItem commit)
+    {
+        if (_disposed || string.IsNullOrEmpty(commit.Sha))
+        {
+            return;
+        }
+
+        CommitActivated?.Invoke(commit.Sha);
+    }
+
+    public void SetFolderExpanded(FileFolderRow folder, bool expanded)
+    {
+        if (_disposed || _tree is not { } tree)
+        {
+            return;
+        }
+
+        var selected = SelectedFileRow;
+        _suppressFileSelection = true;
+        try
+        {
+            tree.SetExpanded(folder, expanded);
+            var visible = tree.VisibleSelection(selected is null ? [] : [selected], folder);
+            SelectedFileRow = visible.FirstOrDefault();
+        }
+        finally
+        {
+            _suppressFileSelection = false;
+        }
+
+        SetDiffFile((SelectedFileRow as CommitFileRow)?.File);
+    }
+
+    public void ToggleFolder(FileFolderRow folder) => SetFolderExpanded(folder, !folder.IsExpanded);
+
+    private void SetDiffFile(CommitFileItem? file)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (file is null || _mergeBase is null)
+        {
+            CancelDiff();
+            _selectedFile = null;
+            _diffLoaded = false;
+            IsDiffLoading = false;
+            DiffLines = null;
+            DiffHiddenNotice = null;
+            DiffHeader = _isUnrelatedHistory ? "No common history" : "Select a file";
+            SetPlaceholder(
+                _isUnrelatedHistory ? "The branches have no common history." : "Select a file to see its diff.",
+                true);
+            return;
+        }
+
+        if (Equals(_selectedFile, file) && _diffLoaded)
+        {
+            return;
+        }
+
+        _selectedFile = file;
+        StartFileDiffLoad(file);
+    }
+
+    private void StartFileDiffLoad(CommitFileItem file)
+    {
+        CancellationSources.CancelAndDispose(ref _diffCancellation);
+        var cancellation = new CancellationTokenSource();
+        _diffCancellation = cancellation;
+        var token = cancellation.Token;
+        var version = ++_diffVersion;
+        _diffLoaded = false;
+        IsDiffLoading = true;
+        _staleDiff ??= new StaleContentTimer(_ui, ClearStaleDiff);
+        _nextDiffHeader = file.DisplayPath;
+        var keepOld = DiffLines is { Count: > 0 } && !HasDiffPlaceholder;
+        if (keepOld)
+        {
+            _isDiffStale = true;
+            SetPlaceholder(string.Empty, false);
+        }
+        else
+        {
+            _isDiffStale = false;
+            DiffHiddenNotice = null;
+            DiffLines = null;
+            DiffHeader = file.DisplayPath;
+            SetPlaceholder("Loading diff...", true);
+        }
+
+        _staleDiff.Start();
+        var whitespace = Diff.Whitespace;
+        _ui.Observe(LoadFileDiffAsync(file, version, whitespace, token), "Load branch compare diff");
+    }
+
+    private void ClearStaleDiff()
+    {
+        if (_disposed || !_isDiffStale)
+        {
+            return;
+        }
+
+        _isDiffStale = false;
+        DiffHiddenNotice = null;
+        DiffLines = null;
+        if (IsDiffLoading)
+        {
+            DiffHeader = _nextDiffHeader ?? DiffHeader;
+            SetPlaceholder("Loading diff...", true);
+        }
+        else
+        {
+            DiffHeader = _nextDiffHeader ?? "Select a file";
+            SetPlaceholder("Select a file to see its diff.", true);
+        }
+    }
+
+    private void ReloadSelectedFileDiff()
+    {
+        if (_disposed || _selectedFile is not { } file || _mergeBase is null)
+        {
+            return;
+        }
+
+        StartFileDiffLoad(file);
+    }
+
+    private void OnDiffPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (e.PropertyName is nameof(DiffDisplayViewModel.IgnoreLineEndingChanges)
+            or nameof(DiffDisplayViewModel.IgnoreWhitespaceChanges))
+        {
+            ReloadSelectedFileDiff();
+        }
+    }
+
+    private async Task LoadFileDiffAsync(
+        CommitFileItem file,
+        long version,
+        DiffWhitespace whitespace,
+        CancellationToken token)
+    {
+        var mergeBase = _mergeBase;
+        if (mergeBase is null)
+        {
+            return;
+        }
+
+        try
+        {
+            using var budget = _createBudget();
+            async Task<BoundedDiffResult> ReadAsync(DiffWhitespace mode) =>
+                await (_readFileDiffForFile is { } readForFile
+                    ? readForFile(mergeBase, SelectedSha, file, mode, budget, token)
+                    : _readFileDiff(mergeBase, SelectedSha, file.Path, file.OldPath, mode, budget, token));
+            var visible = await ReadAsync(whitespace);
+            token.ThrowIfCancellationRequested();
+            if (version != _diffVersion)
+            {
+                return;
+            }
+
+            if (StatusMessage(visible.Status) is { } visibleError)
+            {
+                await PublishDiffMessageAsync(version, file.DisplayPath, visibleError, token);
+                return;
+            }
+
+            var visibleFiles = FilterDiffFiles(visible.Files, file);
+            BoundedDiffResult? exact = null;
+            IReadOnlyList<DiffFile>? exactFiles = null;
+            if (whitespace != DiffWhitespace.Exact && visibleFiles.All(WhitespaceDiff.CanHide))
+            {
+                exact = await ReadAsync(DiffWhitespace.Exact);
+                token.ThrowIfCancellationRequested();
+                if (version != _diffVersion)
+                {
+                    return;
+                }
+
+                if (StatusMessage(exact.Status) is { } exactError)
+                {
+                    await PublishDiffMessageAsync(version, file.DisplayPath, exactError, token);
+                    return;
+                }
+
+                exactFiles = FilterDiffFiles(exact.Files, file);
+            }
+
+            var built = FileHistoryDiffBuilder.Build(visibleFiles, exactFiles, singleFile: true);
+            var lines = built.Lines.Count > 0
+                ? built.Lines
+                : [new DiffLine(DiffLineKind.Context, null, null, "No changes for this file.")];
+            if (built.Lines.Count > 0
+                && built.Sources.Any(source => source is not null)
+                && _syntax is not null
+                && _session is not null)
+            {
+                var deadline = _staleDiff?.LimitFor(token) ?? Task.CompletedTask;
+                lines = await _syntax.ColorAsync(
+                    new SyntaxRepository(_session.RepoPath, _session.Runner),
+                    onScreen: true,
+                    deadline,
+                    lines,
+                    built.Sources,
+                    token);
+            }
+
+            token.ThrowIfCancellationRequested();
+            await _ui.InvokeAsync(() =>
+            {
+                if (_disposed || version != _diffVersion || token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                if (budget.IsTimedOut)
+                {
+                    ShowDiffMessage(file.DisplayPath, DiffTimedOutMessage);
+                    return;
+                }
+
+                ShowDiff(file.DisplayPath, lines, built.HiddenNotice);
+            });
+        }
+        catch (OperationCanceledException exception)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                await PublishDiffErrorAsync(version, file.DisplayPath, exception, token);
+            }
+        }
+        catch (Exception exception) when (IsExpectedLoadFailure(exception))
+        {
+            await PublishDiffErrorAsync(version, file.DisplayPath, exception, token);
+        }
+    }
+
+    private static bool IsExpectedLoadFailure(Exception exception) =>
+        exception is Win32Exception
+            or GitException
+            or FormatException
+            or InvalidOperationException
+            or IOException
+            or UnauthorizedAccessException;
+
+    private Task PublishDiffErrorAsync(long version, string header, Exception exception, CancellationToken token) =>
+        _ui.InvokeAsync(() =>
+        {
+            if (_disposed || version != _diffVersion || token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            ShowDiff(
+                header,
+                [new DiffLine(DiffLineKind.Message, null, null, _describeError("Could not load the diff. Try again.", exception))]);
+        });
+
+    private static IReadOnlyList<DiffFile> FilterDiffFiles(IReadOnlyList<DiffFile> files, CommitFileItem file)
+    {
+        if (files.Count == 0)
+        {
+            return files;
+        }
+
+        var matching = files.Where(candidate => MatchesSelectedFile(candidate, file)).ToList();
+        return matching.Count == 0 ? [] : matching;
+    }
+
+    private static bool MatchesSelectedFile(DiffFile candidate, CommitFileItem file)
+    {
+        var path = file.Path;
+        if (file.Status is FileChangeStatus.Renamed or FileChangeStatus.Copied)
+        {
+            var oldPath = file.OldPath;
+            return !string.IsNullOrEmpty(oldPath)
+                && string.Equals(candidate.OldPath, oldPath, StringComparison.Ordinal)
+                && string.Equals(candidate.NewPath, path, StringComparison.Ordinal)
+                && (candidate.IsRenamed || !string.Equals(candidate.OldPath, candidate.NewPath, StringComparison.Ordinal));
+        }
+
+        return file.Status switch
+        {
+            FileChangeStatus.Added or FileChangeStatus.Untracked =>
+                string.Equals(candidate.NewPath, path, StringComparison.Ordinal)
+                && (candidate.IsNewFile || candidate.OldPath.Length == 0),
+            FileChangeStatus.Deleted =>
+                string.Equals(candidate.OldPath, path, StringComparison.Ordinal)
+                && (candidate.IsDeletedFile || candidate.NewPath.Length == 0),
+            FileChangeStatus.TypeChanged =>
+                (string.Equals(candidate.OldPath, path, StringComparison.Ordinal)
+                    && (string.Equals(candidate.NewPath, path, StringComparison.Ordinal) || candidate.NewPath.Length == 0))
+                || (string.Equals(candidate.NewPath, path, StringComparison.Ordinal) && candidate.OldPath.Length == 0),
+            _ =>
+                string.Equals(candidate.OldPath, path, StringComparison.Ordinal)
+                && string.Equals(candidate.NewPath, path, StringComparison.Ordinal),
+        };
+    }
+
+    private static string? StatusMessage(BoundedDiffStatus status) => status switch
+    {
+        BoundedDiffStatus.LimitExceeded => DiffTooLargeMessage,
+        BoundedDiffStatus.TimedOut => DiffTimedOutMessage,
+        _ => null,
+    };
+
+    private Task PublishDiffMessageAsync(long version, string header, string message, CancellationToken token) =>
+        _ui.InvokeAsync(() =>
+        {
+            if (_disposed || version != _diffVersion || token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            ShowDiffMessage(header, message);
+        });
+
+    private void ShowDiffMessage(string header, string message) =>
+        ShowDiff(header, [new DiffLine(DiffLineKind.Message, null, null, message)]);
+
+    private void ShowDiff(string header, IReadOnlyList<DiffLine> lines, string? hiddenNotice = null)
+    {
+        _staleDiff?.Stop();
+        _isDiffStale = false;
+        IsDiffLoading = false;
+        _diffLoaded = true;
+        if (!string.Equals(DiffHeader, header, StringComparison.Ordinal))
+        {
+            DiffLines = null;
+        }
+
+        DiffHeader = header;
+        DiffHiddenNotice = hiddenNotice;
+        DiffLines = lines;
+        SetPlaceholder(string.Empty, false);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        Diff.PropertyChanged -= OnDiffPropertyChanged;
+        CancellationSources.CancelAndDispose(ref _loadCancellation);
+        CancellationSources.CancelAndDispose(ref _diffCancellation);
+        _staleDiff?.Stop();
+        _staleDiff = null;
+        CommitActivated = null;
+        _tree?.Rows.Release();
+        _tree = null;
+        _suppressFileSelection = true;
+        CurrentCommits = [];
+        SelectedCommits = [];
+        ChangedFiles = [];
+        FileRows = null;
+        SelectedFileRow = null;
+        _selectedFile = null;
+        DiffLines = null;
+        DiffHiddenNotice = null;
+        IsLoading = false;
+        IsDiffLoading = false;
+        HasDiffPlaceholder = false;
+    }
+}

@@ -62,6 +62,39 @@ public sealed class LogParserScopeTests
     }
 
     [Fact]
+    public async Task ReadHistoryAsync_AllBranchesWithRevision_IncludesAnUnreachableCommit()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "base");
+        repo.Commit("Base");
+        repo.Run("switch", "--quiet", "-c", "temp");
+        repo.WriteFile("temp.txt", "temp");
+        repo.Commit("Unreachable");
+        var unreachable = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        repo.Run("switch", "--quiet", "main");
+        repo.Run("branch", "-D", "temp");
+
+        var parser = new LogParser(repo.Runner);
+        var withoutRevision = new List<Commit>();
+        await foreach (var commit in parser.ReadHistoryAsync(repo.RepoPath, HistoryScope.AllBranches))
+        {
+            withoutRevision.Add(commit);
+        }
+
+        var withRevision = new List<Commit>();
+        await foreach (var commit in parser.ReadHistoryAsync(
+            repo.RepoPath,
+            HistoryScope.AllBranches.WithRevision(unreachable)))
+        {
+            withRevision.Add(commit);
+        }
+
+        Assert.DoesNotContain(withoutRevision, commit => commit.Sha == unreachable);
+        Assert.Contains(withRevision, commit => commit.Sha == unreachable && commit.Subject == "Unreachable");
+        Assert.Contains(withRevision, commit => commit.Subject == "Base");
+    }
+
+    [Fact]
     public async Task ReadHistoryAsync_AllBranches_ExcludesStashAndBackupRefsAndKeepsDetachedHead()
     {
         using var repo = new TempRepo();

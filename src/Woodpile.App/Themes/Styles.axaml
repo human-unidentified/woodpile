@@ -961,6 +961,10 @@
     <Style Selector="Grid.fileRow">
         <Setter Property="Background" Value="Transparent" />
     </Style>
+    <Style Selector="Grid.commitRow">
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
     <Style Selector="Panel.chevronSpace">
         <Setter Property="Width" Value="16" />
     </Style>

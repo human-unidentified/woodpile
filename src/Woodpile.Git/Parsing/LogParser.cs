@@ -19,6 +19,18 @@ public sealed class LogParser
         _runner = runner;
     }
 
+    internal async Task<bool> IsObjectMissingAsync(
+        string repoPath,
+        string oid,
+        CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath, ["cat-file", "--batch-check"],
+            new GitOptions { BackgroundRead = true, StandardInput = $"{oid}\n" },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return result.StandardError.Length == 0 && result.StandardOutput.TrimEnd('\r', '\n') == $"{oid} missing";
+    }
+
     public async IAsyncEnumerable<Commit> ReadHistoryAsync(
         string repoPath,
         HistoryScope scope,
@@ -29,10 +41,8 @@ public sealed class LogParser
         {
             arguments.AddRange(AllRefsArguments);
         }
-        else
-        {
-            arguments.AddRange(scope.Revisions);
-        }
+
+        arguments.AddRange(scope.Revisions);
 
         // Keep children before parents even when a ref points directly at an older ancestor.
         arguments.Add("--date-order");

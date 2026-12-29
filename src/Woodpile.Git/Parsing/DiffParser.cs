@@ -200,6 +200,7 @@ public sealed class DiffParser
         string? path = null,
         string? oldPath = null,
         DiffWhitespace whitespace = DiffWhitespace.Exact,
+        bool detectRenames = true,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(budget);
@@ -208,7 +209,7 @@ public sealed class DiffParser
             "diff",
             ..DiffArgs.Patch,
             ..DiffArgs.Whitespace(whitespace),
-            "-M",
+            detectRenames ? "-M" : "--no-renames",
             fromSha,
             toSha,
         ];
@@ -216,6 +217,93 @@ public sealed class DiffParser
         AddPathFilters(arguments, BuildPathFilter(path, oldPath));
         return ReadBoundedAsync(repoPath, arguments, budget, whitespace, cancellationToken);
     }
+
+    public async Task<BoundedDiffResult> ReadRenameDiffBoundedAsync(
+        string repoPath,
+        string fromSha,
+        string toSha,
+        FileChange change,
+        DiffWhitespace whitespace,
+        PatchReadBudget budget,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(budget);
+        cancellationToken.ThrowIfCancellationRequested();
+        var oldPath = change.OldPath ?? change.Path;
+        var newPath = change.Path;
+        var oldMode = change.OldMode;
+        var newMode = change.NewMode;
+        var oldOid = change.OldOid;
+        var newOid = change.NewOid;
+        var modeChanged = !string.IsNullOrEmpty(oldMode)
+            && !string.IsNullOrEmpty(newMode)
+            && !string.Equals(oldMode, newMode, StringComparison.Ordinal);
+        var typeChanged = modeChanged && !string.Equals(ModeFamily(oldMode), ModeFamily(newMode), StringComparison.Ordinal);
+        if (string.Equals(oldOid, newOid, StringComparison.Ordinal)
+            || string.Equals(oldMode, "160000", StringComparison.Ordinal)
+            || string.Equals(newMode, "160000", StringComparison.Ordinal))
+        {
+            return new BoundedDiffResult(
+                BoundedDiffStatus.Complete,
+                [
+                    new DiffFile(
+                        oldPath,
+                        newPath,
+                        IsBinary: false,
+                        IsNewFile: false,
+                        IsDeletedFile: false,
+                        IsRenamed: true,
+                        [],
+                        OldBlobId: oldMode == "160000" || newMode == "160000" ? null : oldOid,
+                        NewBlobId: oldMode == "160000" || newMode == "160000" ? null : newOid,
+                        IgnoresWhitespace: whitespace != DiffWhitespace.Exact,
+                        ChangesMode: modeChanged,
+                        OldMode: oldMode,
+                        NewMode: newMode,
+                        IsTypeChange: typeChanged),
+                ]);
+        }
+
+        List<string> arguments =
+        [
+            "diff",
+            ..DiffArgs.Patch,
+            ..DiffArgs.Whitespace(whitespace),
+            $"{fromSha}:{oldPath}",
+            $"{toSha}:{newPath}",
+            "--",
+        ];
+        var result = await ReadBoundedAsync(repoPath, arguments, budget, whitespace, cancellationToken).ConfigureAwait(false);
+        if (result.Status != BoundedDiffStatus.Complete || result.Files.Count == 0)
+        {
+            return result;
+        }
+
+        var mapped = new List<DiffFile>(result.Files.Count);
+        foreach (var file in result.Files)
+        {
+            mapped.Add(file with
+            {
+                OldPath = oldPath,
+                NewPath = newPath,
+                IsNewFile = false,
+                IsDeletedFile = false,
+                IsRenamed = true,
+                OldBlobId = oldOid,
+                NewBlobId = newOid,
+                IgnoresWhitespace = whitespace != DiffWhitespace.Exact,
+                ChangesMode = modeChanged,
+                OldMode = oldMode,
+                NewMode = newMode,
+                IsTypeChange = typeChanged,
+            });
+        }
+
+        return new BoundedDiffResult(result.Status, mapped);
+    }
+
+    private static string? ModeFamily(string? mode) =>
+        string.IsNullOrEmpty(mode) ? null : mode.Length >= 3 ? mode[..3] : mode;
 
     private async Task<BoundedDiffResult> ReadBoundedAsync(
         string repoPath,

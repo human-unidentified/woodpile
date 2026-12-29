@@ -40,6 +40,10 @@ public sealed class ModelsTests
     {
         Assert.True(HistoryScope.AllBranches.All);
         Assert.Empty(HistoryScope.AllBranches.Revisions);
+        var pinned = HistoryScope.AllBranches.WithRevision("abc123");
+        Assert.True(pinned.All);
+        Assert.Equal(["abc123"], pinned.Revisions);
+        Assert.Empty(HistoryScope.AllBranches.Revisions);
     }
 
     [Fact]

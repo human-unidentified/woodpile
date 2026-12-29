@@ -65,5 +65,13 @@ public sealed class FileHistoryOps
         string? oldPath = null,
         DiffWhitespace whitespace = DiffWhitespace.Exact,
         CancellationToken cancellationToken = default) =>
-        _diffParser.ReadComparisonDiffBoundedAsync(repoPath, fromSha, toSha, budget, path, oldPath, whitespace, cancellationToken);
+        _diffParser.ReadComparisonDiffBoundedAsync(
+            repoPath,
+            fromSha,
+            toSha,
+            budget,
+            path,
+            oldPath,
+            whitespace,
+            cancellationToken: cancellationToken);
 }

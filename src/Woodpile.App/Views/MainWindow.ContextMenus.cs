@@ -570,14 +570,8 @@ public sealed partial class MainWindow
         menu.Separator();
 
         menu.Item(
-            $"Compare with {currentBranch}",
-            () => viewModel.Worktree.ShowBranchDiffAsync(
-                tab,
-                tab.BranchName == "detached HEAD" ? "HEAD" : tab.BranchName,
-                branch.Name,
-                "Compare branches",
-                "Compare branches"),
-            isEnabled: !branch.IsCurrent);
+            "Compare with HEAD",
+            () => viewModel.BranchCompare.CompareLocalBranchAsync(tab, branch.Name));
         menu.Item(
             "New branch from here...",
             () => viewModel.Branches.CreateAsync(tab, branch.Name));

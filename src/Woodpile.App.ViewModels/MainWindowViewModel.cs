@@ -181,6 +181,24 @@ public partial class MainWindowViewModel : ViewModelBase
             EditorCommand,
             reportStatus);
 
+    internal BranchCompareViewModel CreateBranchCompareViewModel(
+        RepoTabViewModel tab,
+        string currentLabel,
+        string currentSha,
+        string selectedLabel,
+        string selectedSha) =>
+        new(
+            tab.Session,
+            _ui,
+            _syntax,
+            _fileLog,
+            Diff,
+            currentLabel,
+            currentSha,
+            selectedLabel,
+            selectedSha,
+            () => FilesAsTree);
+
     internal FileActionsFlow CreateFileActions(IDialogs dialogs, Action<string>? reportStatus) =>
         new(
             dialogs,
@@ -439,6 +457,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Stashes = new StashFlow(this, Operations, dialogs);
         Rewrite = new RewriteFlow(this, Operations, dialogs, LogCritical);
         Worktree = new WorktreeFlow(this, Operations, dialogs, platformShell, LogCritical);
+        BranchCompare = new BranchCompareFlow(this, dialogs, LogCritical);
         Submodule = new SubmoduleFlow(Operations);
     }
 
@@ -463,6 +482,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public RewriteFlow Rewrite { get; }
 
     public WorktreeFlow Worktree { get; }
+
+    public BranchCompareFlow BranchCompare { get; }
 
     public SubmoduleFlow Submodule { get; }
 

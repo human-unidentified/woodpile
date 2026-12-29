@@ -194,13 +194,8 @@ public sealed partial class MainWindow
         }
 
         AddAction(
-            $"Compare with {currentBranch}",
-            () => ((MainWindowViewModel)DataContext!).Worktree.ShowBranchDiffAsync(
-                tab,
-                currentBranch,
-                remoteBranchName,
-                "Compare branches",
-                "Compare branches"));
+            "Compare with HEAD",
+            () => ((MainWindowViewModel)DataContext!).BranchCompare.CompareRemoteBranchAsync(tab, remoteBranchName));
         AddAction("Copy name", () => CopyTextAsync(remoteBranchName));
         AddAction(
             "Delete remote branch...",
