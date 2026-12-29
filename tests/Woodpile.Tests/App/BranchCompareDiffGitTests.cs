@@ -58,6 +58,37 @@ public sealed class BranchCompareDiffGitTests
             && line.Text.Contains("100755", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task DeletedFilePath_DoesNotIncludeAnotherPathWithTheSamePrefix()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("docs", "old docs file\n");
+        repo.Commit("Base");
+        repo.Run("switch", "--quiet", "-c", "feature");
+        File.Delete(Path.Combine(repo.RepoPath, "docs"));
+        repo.WriteFile("docs/guide.txt", "guide content\n");
+        repo.Commit("Replace file with folder");
+        repo.Run("switch", "--quiet", "main");
+        repo.WriteFile("main.txt", "main\n");
+        repo.Commit("Main");
+        var ui = new InlineUiDispatcher();
+
+        using var vm = await CompareAsync(repo, ui);
+        Assert.Contains(vm.ChangedFiles, file => file.Path == "docs" && file.Status == FileChangeStatus.Deleted);
+        Assert.Contains(vm.ChangedFiles, file => file.Path == "docs/guide.txt");
+        var deleted = vm.FileRows!.Cast<ITreeRow>().OfType<CommitFileRow>()
+            .Single(row => row.File.Path == "docs" && row.File.IsDeleted);
+
+        vm.SelectedFileRow = deleted;
+        await ui.WaitForObservedAsync();
+
+        Assert.Equal("docs", vm.DiffHeader);
+        Assert.NotNull(vm.DiffLines);
+        Assert.Contains(vm.DiffLines!, line => line.Text == "old docs file");
+        Assert.DoesNotContain(vm.DiffLines!, line => line.Text.Contains("guide content", StringComparison.Ordinal));
+        Assert.DoesNotContain(vm.DiffLines!, line => line.Text.Contains("docs/guide.txt", StringComparison.Ordinal));
+    }
+
     private static async Task<string> HashBlobAsync(TempRepo repo, string content)
     {
         var result = await repo.Runner.RunAsync(

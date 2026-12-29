@@ -95,4 +95,34 @@ public sealed class RefParserGitTests
         Assert.Equal("main", head.Branch);
         Assert.NotNull(head.Sha);
     }
+
+    [Fact]
+    public async Task ReadHeadAsync_UnbornHead_ReportsBranchWithNoSha()
+    {
+        using var repo = new TempRepo();
+        var parser = new RefParser(repo.Runner);
+
+        var head = await parser.ReadHeadAsync(repo.RepoPath);
+
+        Assert.False(head.IsDetached);
+        Assert.Equal("main", head.Branch);
+        Assert.Null(head.Sha);
+    }
+
+    [Fact]
+    public async Task ReadHeadAsync_UsesOneGitCommand()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base commit");
+        var log = new MemoryCommandLog();
+        var parser = new RefParser(new Woodpile.Git.Running.GitRunner(repo.Runner.ExecutablePath, log));
+
+        await parser.ReadHeadAsync(repo.RepoPath);
+
+        var entry = Assert.Single(log.Entries);
+        Assert.Contains("status", entry.Arguments);
+        Assert.Contains("--porcelain=v2", entry.Arguments);
+        Assert.Contains("--branch", entry.Arguments);
+    }
 }

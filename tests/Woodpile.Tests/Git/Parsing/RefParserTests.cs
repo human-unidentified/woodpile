@@ -60,6 +60,38 @@ public sealed class RefParserTests
         Assert.Equal(0, branch.Behind);
     }
 
+    [Fact]
+    public void ParseHead_AttachedHead_ReturnsBranchAndSha()
+    {
+        const string sha = "0123456789abcdef0123456789abcdef01234567";
+        var head = RefParser.ParseHead($"# branch.oid {sha}\0# branch.head main\0# branch.upstream origin/main\0# branch.ab +1 -0\0");
+
+        Assert.False(head.IsDetached);
+        Assert.Equal("main", head.Branch);
+        Assert.Equal(sha, head.Sha);
+    }
+
+    [Fact]
+    public void ParseHead_DetachedHead_ReturnsDetachedWithSha()
+    {
+        const string sha = "0123456789abcdef0123456789abcdef01234567";
+        var head = RefParser.ParseHead($"# branch.oid {sha}\0# branch.head (detached)\0");
+
+        Assert.True(head.IsDetached);
+        Assert.Null(head.Branch);
+        Assert.Equal(sha, head.Sha);
+    }
+
+    [Fact]
+    public void ParseHead_InitialHead_ReturnsBranchWithNoSha()
+    {
+        var head = RefParser.ParseHead("# branch.oid (initial)\0# branch.head main\0");
+
+        Assert.False(head.IsDetached);
+        Assert.Equal("main", head.Branch);
+        Assert.Null(head.Sha);
+    }
+
     [Theory]
     [InlineData("ahead 2, behind 5", 2, 5)]
     [InlineData("behind 3", 0, 3)]

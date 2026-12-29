@@ -8,9 +8,6 @@ namespace Woodpile.App.ViewModels.Flows;
 // No ConfigureAwait(false) here: the dialog and the bound properties need the UI thread.
 public sealed class BranchCompareFlow(MainWindowViewModel main, IDialogs dialogs, Action<string, Exception> logCritical)
 {
-    public static string CurrentBranchLabel(RepoTabViewModel tab) =>
-        tab.BranchName is null or "" or "detached HEAD" ? "HEAD" : tab.BranchName;
-
     public Task CompareLocalBranchAsync(RepoTabViewModel tab, string branchName) =>
         CompareWithHeadAsync(tab, branchName, $"refs/heads/{branchName}");
 

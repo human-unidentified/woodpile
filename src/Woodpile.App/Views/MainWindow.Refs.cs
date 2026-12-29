@@ -4,7 +4,6 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
-using Woodpile.App.ViewModels.Flows;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 
@@ -195,7 +194,7 @@ public sealed partial class MainWindow
         }
 
         AddAction(
-            $"Compare with {currentBranch}",
+            "Compare with HEAD",
             () => ((MainWindowViewModel)DataContext!).BranchCompare.CompareRemoteBranchAsync(tab, remoteBranchName));
         AddAction("Copy name", () => CopyTextAsync(remoteBranchName));
         AddAction(

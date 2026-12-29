@@ -39,7 +39,7 @@ public sealed class BranchCompareViewModelTests
             {
                 diffPath = path;
                 diffWhitespace = mode;
-                return Task.FromResult(DiffResult("new line"));
+                return Task.FromResult(DiffResult("a.txt", "new line", FileChangeStatus.Added));
             });
 
         await vm.LoadAsync();
@@ -139,6 +139,30 @@ public sealed class BranchCompareViewModelTests
         vm.Dispose();
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Load_WithParseFailure_ShowsGenericErrorAndEndsLoading(bool formatFailure) => UiThread.Run(async () =>
+    {
+        var ui = new InlineUiDispatcher();
+        Exception failure = formatFailure
+            ? new FormatException("malformed record")
+            : new InvalidOperationException("missing side");
+        var vm = Create(
+            ui,
+            commits: (_, _, _) => ThrowingStream(failure),
+            describeError: (summary, _) => $"{summary} Details are in the log file.");
+
+        await vm.LoadAsync();
+
+        Assert.False(vm.IsLoading);
+        Assert.True(vm.HasError);
+        Assert.Equal("Could not compare the branches. Try again. Details are in the log file.", vm.ErrorMessage);
+        Assert.DoesNotContain("malformed", vm.ErrorMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("missing side", vm.ErrorMessage, StringComparison.Ordinal);
+        vm.Dispose();
+    });
+
     [Fact]
     public Task Load_WithGitError_ShowsGenericErrorAndNoRawStderr() => UiThread.Run(async () =>
     {
@@ -179,7 +203,7 @@ public sealed class BranchCompareViewModelTests
             {
                 modes.Add(mode);
                 return Task.FromResult(mode == DiffWhitespace.Exact
-                    ? DiffResult("line")
+                    ? DiffResult("a.txt", "line")
                     : new BoundedDiffResult(BoundedDiffStatus.Complete,
                     [
                         new DiffFile("a.txt", "a.txt", false, false, false, false, []),
@@ -241,8 +265,8 @@ public sealed class BranchCompareViewModelTests
         Assert.True(firstToken.IsCancellationRequested);
         Assert.Equal("b.txt", Assert.IsType<CommitFileRow>(vm.SelectedFileRow).File.Path);
 
-        first.SetResult(DiffResult("stale line"));
-        second.SetResult(DiffResult("fresh line"));
+        first.SetResult(DiffResult("a.txt", "stale line"));
+        second.SetResult(DiffResult("b.txt", "fresh line"));
         await ui.WaitForObservedAsync();
         await WaitForAsync(() => vm.DiffLines is not null);
 
@@ -263,7 +287,7 @@ public sealed class BranchCompareViewModelTests
                 [new FileChange("a.txt", null, FileChangeStatus.Modified, false),
                  new FileChange("dir/b.txt", null, FileChangeStatus.Modified, false),
                  new FileChange("dir/c.txt", null, FileChangeStatus.Modified, false)]),
-            fileDiff: (_, _, path, _, _, _, _) => Task.FromResult(DiffResult(path)));
+            fileDiff: (_, _, path, _, _, _, _) => Task.FromResult(DiffResult(path, "line")));
 
         await vm.LoadAsync();
         await ui.WaitForObservedAsync();
@@ -366,7 +390,7 @@ public sealed class BranchCompareViewModelTests
             fileDiff: (_, _, _, _, _, _, _) =>
             {
                 diffCalls++;
-                return Task.FromResult(DiffResult("line"));
+                return Task.FromResult(DiffResult("a.txt", "line"));
             });
         await vm.LoadAsync();
         await ui.WaitForObservedAsync();
@@ -408,7 +432,7 @@ public sealed class BranchCompareViewModelTests
             fileDiff: (_, _, _, _, _, _, _) =>
             {
                 diffCalls++;
-                return Task.FromResult(DiffResult("line"));
+                return Task.FromResult(DiffResult("a.txt", "line"));
             });
         await disposed.LoadAsync();
         await ui.WaitForObservedAsync();
@@ -483,15 +507,29 @@ public sealed class BranchCompareViewModelTests
         }
     }
 
-    private static BoundedDiffResult DiffResult(string addedText) =>
+    private static async IAsyncEnumerable<BranchCompareCommit> ThrowingStream(Exception? exception)
+    {
+        await Task.Yield();
+        if (exception is null)
+        {
+            yield break;
+        }
+
+        throw exception;
+    }
+
+    private static BoundedDiffResult DiffResult(
+        string path,
+        string addedText,
+        FileChangeStatus status = FileChangeStatus.Modified) =>
         new(
             BoundedDiffStatus.Complete,
             [
                 new DiffFile(
-                    "old.txt",
-                    "new.txt",
+                    status == FileChangeStatus.Added ? string.Empty : path,
+                    path,
                     false,
-                    false,
+                    status == FileChangeStatus.Added,
                     false,
                     false,
                     [new DiffHunk("@@ -0,0 +1 @@", [new DiffLine(DiffLineKind.Added, null, 1, addedText)])]),

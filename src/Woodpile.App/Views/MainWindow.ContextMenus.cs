@@ -6,7 +6,6 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Woodpile.App.Themes;
 using Woodpile.App.ViewModels;
-using Woodpile.App.ViewModels.Flows;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
@@ -571,9 +570,8 @@ public sealed partial class MainWindow
         menu.Separator();
 
         menu.Item(
-            $"Compare with {BranchCompareFlow.CurrentBranchLabel(tab)}",
-            () => viewModel.BranchCompare.CompareLocalBranchAsync(tab, branch.Name),
-            isEnabled: !branch.IsCurrent);
+            "Compare with HEAD",
+            () => viewModel.BranchCompare.CompareLocalBranchAsync(tab, branch.Name));
         menu.Item(
             "New branch from here...",
             () => viewModel.Branches.CreateAsync(tab, branch.Name));

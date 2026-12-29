@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
@@ -303,15 +304,17 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
             Assert.True(folder.IsExpanded);
 
             var container = await WaitForFolderContainerAsync(driver, filesList, folder);
-            WindowDriver.Click(container, times: 2);
+            ClickApart(container, MouseButton.Left, times: 2);
             await driver.WaitForAsync(() => !folder.IsExpanded);
+            Assert.Same(folder, viewModel.SelectedFileRow);
             Assert.DoesNotContain(
                 viewModel.FileRows!.Cast<ITreeRow>().OfType<CommitFileRow>(),
                 row => row.File.Path == "dir/inside.txt");
 
             container = await WaitForFolderContainerAsync(driver, filesList, folder);
-            WindowDriver.Click(container, times: 2);
+            ClickApart(container, MouseButton.Left, times: 2);
             await driver.WaitForAsync(() => folder.IsExpanded);
+            Assert.Same(folder, viewModel.SelectedFileRow);
             Assert.Contains(
                 viewModel.FileRows!.Cast<ITreeRow>().OfType<CommitFileRow>(),
                 row => row.File.Path == "dir/inside.txt");
@@ -321,6 +324,67 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
             await flow;
         });
     }
+
+    [Fact]
+    public async Task BranchMenus_UseCompareWithHead_AndAllowComparingTheCachedCurrentBranch()
+    {
+        using var repo = CreateRepo();
+        var mainSha = repo.Run("rev-parse", "main").StandardOutput.Trim();
+        repo.Run("update-ref", "refs/remotes/origin/main", mainSha);
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            driver.ViewModel.SidebarBranchesExpanded = true;
+            driver.ViewModel.SidebarRemotesExpanded = true;
+            await driver.WaitForAsync(
+                () => tab.Branches.Cast<ITreeRow>().OfType<BranchItem>().Any(branch => branch.Name == "main")
+                    && tab.RemoteBranches.Cast<ITreeRow>().OfType<SidebarRefItem>().Any(item => item.Name == "origin/main"));
+            tab.SetRefreshMode(RefreshMode.Paused);
+            repo.Run("switch", "--quiet", "feature");
+            await driver.WaitForAsync(() => BranchRow(driver, "main") is { Bounds.Width: > 0 });
+            var branchRow = BranchRow(driver, "main")!;
+            branchRow.RaiseEvent(new ContextRequestedEventArgs());
+            await driver.WaitForAsync(() => CompareWithHeadItem(driver) is not null);
+            var localCompare = CompareWithHeadItem(driver)!;
+            Assert.Equal("Compare with HEAD", localCompare.Header);
+            Assert.True(localCompare.IsEffectivelyEnabled);
+            Assert.DoesNotContain(
+                driver.Window.GetVisualDescendants().OfType<MenuItem>(),
+                item => item.Header is string header && header.StartsWith("Compare with main", StringComparison.Ordinal));
+            WindowDriver.Press(driver.Window, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => CompareWithHeadItem(driver) is null);
+
+            await driver.WaitForAsync(() => RemoteRow(driver, "origin/main") is { Bounds.Width: > 0 });
+            var remoteRow = RemoteRow(driver, "origin/main")!;
+            remoteRow.RaiseEvent(new ContextRequestedEventArgs());
+            await driver.WaitForAsync(() => CompareWithHeadItem(driver) is not null);
+            var remoteCompare = CompareWithHeadItem(driver)!;
+            Assert.Equal("Compare with HEAD", remoteCompare.Header);
+            Assert.True(remoteCompare.IsEffectivelyEnabled);
+            WindowDriver.Press(driver.Window, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => CompareWithHeadItem(driver) is null);
+        });
+    }
+
+    // A click at another place ends the click count, so the two clicks of a double-click start fresh.
+    private static void ClickApart(Control control, MouseButton button, int times)
+    {
+        var window = WindowDriver.WindowOf(control);
+        window.MouseDown(default, MouseButton.Middle);
+        window.MouseUp(default, MouseButton.Middle);
+        WindowDriver.Click(control, button, times);
+    }
+
+    private static Button? BranchRow(WindowDriver driver, string name) =>
+        driver.Window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button =>
+            button.Classes.Contains("it") && button.DataContext is BranchItem { Name: var value } && value == name);
+
+    private static Border? RemoteRow(WindowDriver driver, string name) =>
+        driver.Window.GetVisualDescendants().OfType<Border>().SingleOrDefault(border =>
+            border.Classes.Contains("treeRow") && border.DataContext is SidebarRefItem { Name: var value } && value == name);
+
+    private static MenuItem? CompareWithHeadItem(WindowDriver driver) =>
+        driver.Window.GetVisualDescendants().OfType<MenuItem>().SingleOrDefault(item => Equals(item.Header, "Compare with HEAD"));
 
     private static async Task<ListBoxItem> WaitForFolderContainerAsync(
         WindowDriver driver,

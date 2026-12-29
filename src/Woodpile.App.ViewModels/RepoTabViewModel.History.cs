@@ -39,6 +39,11 @@ public partial class RepoTabViewModel
 
     private int _jumpGeneration;
 
+    // A commit from a branch comparison that must stay in the rows until a completed load includes it.
+    private string? _pendingPinnedRevealSha;
+
+    private int _pendingPinnedRevealGeneration;
+
     private bool _isAllBranchesShown;
 
     private CancellationTokenSource? _runningHistoryLoad;
@@ -80,6 +85,13 @@ public partial class RepoTabViewModel
             return false;
         }
 
+        if (revealSha is null && _pendingPinnedRevealSha is { Length: > 0 } pendingReveal)
+        {
+            revealSha = pendingReveal;
+            jumpGeneration ??= _pendingPinnedRevealGeneration;
+        }
+
+        var pinnedForLoad = pinnedRevision ?? _pendingPinnedRevealSha;
         CancelAndDispose(ref _historyCancellation);
         CancelAndDispose(ref _historyLabelsCancellation);
         var cancellation = new CancellationTokenSource();
@@ -332,9 +344,9 @@ public partial class RepoTabViewModel
             var scope = showAllBranches
                 ? HistoryScope.AllBranches
                 : HistoryScope.ForCurrentBranch(refs, head);
-            if (!string.IsNullOrEmpty(pinnedRevision))
+            if (!string.IsNullOrEmpty(pinnedForLoad))
             {
-                scope = scope.WithRevision(pinnedRevision);
+                scope = scope.WithRevision(pinnedForLoad);
             }
             var layout = new GraphLayout();
             var batchCommits = new List<Commit>(BatchSize);
@@ -414,6 +426,7 @@ public partial class RepoTabViewModel
                     if (IsSearchActive || HasActiveFilter)
                     {
                         await ApplyResultViewAfterLoadAsync(source, token);
+                        ClearPendingPinnedRevealIfSelected(pinnedForLoad);
                         return;
                     }
 
@@ -452,6 +465,7 @@ public partial class RepoTabViewModel
                         }
                     }
 
+                    ClearPendingPinnedRevealIfSelected(pinnedForLoad);
                     if (!string.IsNullOrWhiteSpace(SearchText))
                     {
                         ScheduleSearch(SearchText);
@@ -551,6 +565,16 @@ public partial class RepoTabViewModel
         }
 
         var jumpGeneration = ++_jumpGeneration;
+        if (includePinnedRevision)
+        {
+            _pendingPinnedRevealSha = sha;
+            _pendingPinnedRevealGeneration = jumpGeneration;
+        }
+        else
+        {
+            _pendingPinnedRevealSha = null;
+        }
+
         if (!string.IsNullOrEmpty(SearchText))
         {
             if (IsSearchActive)
@@ -608,6 +632,16 @@ public partial class RepoTabViewModel
         if (row is not null)
         {
             CommitDetails.SelectedCommit = row;
+        }
+    }
+
+    private void ClearPendingPinnedRevealIfSelected(string? pinnedForLoad)
+    {
+        if (pinnedForLoad is not null
+            && string.Equals(_pendingPinnedRevealSha, pinnedForLoad, StringComparison.Ordinal)
+            && string.Equals(CommitDetails.SelectedCommit?.Sha, pinnedForLoad, StringComparison.Ordinal))
+        {
+            _pendingPinnedRevealSha = null;
         }
     }
 

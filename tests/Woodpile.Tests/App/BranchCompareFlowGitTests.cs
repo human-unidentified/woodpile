@@ -242,6 +242,87 @@ public sealed class BranchCompareFlowGitTests : IDisposable
     });
 
     [Fact]
+    public Task PendingPinnedReveal_SurvivesReplacementReloadWhenOldRowsStillShowTheCommit() => UiThread.Run(async () =>
+    {
+        _repo.Run("branch", "-D", "feature");
+        _repo.Run("update-ref", "refs/remotes/origin/feature", _featureSha);
+        await OpenAsync();
+        await _tab.SetHistoryScopeAsync(true);
+        Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+        _dialogs.AnswerAsync(_featureSha, async () =>
+        {
+            var request = Assert.IsType<BranchCompareDialogRequest>(_dialogs.Shown.Last());
+            await request.ViewModel.LoadAsync();
+            await _ui.WaitForObservedAsync();
+            _repo.Run("update-ref", "-d", "refs/remotes/origin/feature");
+        });
+
+        await _main.BranchCompare.CompareRemoteBranchAsync(_tab, "origin/feature");
+
+        var viewModel = Assert.IsType<BranchCompareDialogRequest>(Assert.Single(_dialogs.Shown)).ViewModel;
+        Assert.Equal(_featureSha, _tab.CommitDetails.SelectedCommit?.Sha);
+        Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+
+        var oldItems = _tab.HistoryItems;
+        var firstBatch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseBatch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _tab.HistoryBatchGateForTests = async (batch, token) =>
+        {
+            if (batch == 1)
+            {
+                firstBatch.TrySetResult();
+                await releaseBatch.Task.WaitAsync(token);
+            }
+        };
+        var reload = _tab.LoadHistoryAsync();
+        await firstBatch.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        releaseBatch.TrySetResult();
+        await reload;
+        _tab.HistoryBatchGateForTests = null;
+
+        Assert.NotSame(oldItems, _tab.HistoryItems);
+        Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+        Assert.Equal(_featureSha, _tab.CommitDetails.SelectedCommit?.Sha);
+        Assert.DoesNotContain(
+            _featureSha,
+            _repo.Run("for-each-ref", "--format=%(refname) %(objectname)").StandardOutput);
+        viewModel.Dispose();
+    });
+
+    [Fact]
+    public Task PendingPinnedReveal_SurvivesARefreshThatCancelsTheForcedLoad() => UiThread.Run(async () =>
+    {
+        _repo.Run("branch", "-D", "feature");
+        await OpenAsync();
+        await _tab.SetHistoryScopeAsync(true);
+        Assert.DoesNotContain(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+
+        var firstBatch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _tab.HistoryBatchGateForTests = async (batch, token) =>
+        {
+            if (batch == 1)
+            {
+                firstBatch.TrySetResult();
+                await releaseFirst.Task.WaitAsync(token);
+            }
+        };
+        var jump = _tab.SelectCommitByShaAsync(_featureSha, includePinnedRevision: true);
+        await firstBatch.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        _tab.HistoryBatchGateForTests = null;
+        var refresh = _tab.LoadHistoryAsync();
+        releaseFirst.TrySetResult();
+        await refresh;
+        await jump;
+
+        Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+        Assert.Equal(_featureSha, _tab.CommitDetails.SelectedCommit?.Sha);
+        Assert.DoesNotContain(
+            _featureSha,
+            _repo.Run("for-each-ref", "--format=%(refname) %(objectname)").StandardOutput);
+    });
+
+    [Fact]
     public Task UnrelatedHistory_ShowsCommitsOnBothSidesAndTheNoCommonHistoryMessage() => UiThread.Run(async () =>
     {
         _repo.Run("checkout", "--quiet", "--orphan", "orphan");

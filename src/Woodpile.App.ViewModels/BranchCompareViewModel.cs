@@ -318,7 +318,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
         catch (OperationCanceledException)
         {
         }
-        catch (GitException exception)
+        catch (Exception exception) when (exception is GitException or FormatException or InvalidOperationException)
         {
             await PublishLoadErrorAsync(version, exception, token);
         }
@@ -665,8 +665,10 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
                 return;
             }
 
+            var visibleFiles = FilterDiffFiles(visible.Files, file);
             BoundedDiffResult? exact = null;
-            if (whitespace != DiffWhitespace.Exact && visible.Files.All(WhitespaceDiff.CanHide))
+            IReadOnlyList<DiffFile>? exactFiles = null;
+            if (whitespace != DiffWhitespace.Exact && visibleFiles.All(WhitespaceDiff.CanHide))
             {
                 exact = await ReadAsync(DiffWhitespace.Exact);
                 token.ThrowIfCancellationRequested();
@@ -680,9 +682,11 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
                     await PublishDiffMessageAsync(version, file.DisplayPath, exactError, token);
                     return;
                 }
+
+                exactFiles = FilterDiffFiles(exact.Files, file);
             }
 
-            var built = FileHistoryDiffBuilder.Build(visible.Files, exact?.Files, singleFile: true);
+            var built = FileHistoryDiffBuilder.Build(visibleFiles, exactFiles, singleFile: true);
             var lines = built.Lines.Count > 0
                 ? built.Lines
                 : [new DiffLine(DiffLineKind.Context, null, null, "No changes for this file.")];
@@ -745,6 +749,52 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
             });
         }
     }
+
+    private static IReadOnlyList<DiffFile> FilterDiffFiles(IReadOnlyList<DiffFile> files, CommitFileItem file)
+    {
+        if (files.Count == 0)
+        {
+            return files;
+        }
+
+        var matching = files.Where(candidate => MatchesSelectedFile(candidate, file)).ToList();
+        return matching.Count == 0 ? [] : matching;
+    }
+
+    private static bool MatchesSelectedFile(DiffFile candidate, CommitFileItem file)
+    {
+        if (!MatchesPath(candidate, file))
+        {
+            return false;
+        }
+
+        return file.Status switch
+        {
+            FileChangeStatus.Added or FileChangeStatus.Untracked =>
+                candidate.IsNewFile || string.IsNullOrEmpty(candidate.OldPath),
+            FileChangeStatus.Deleted =>
+                candidate.IsDeletedFile || string.IsNullOrEmpty(candidate.NewPath),
+            FileChangeStatus.Renamed or FileChangeStatus.Copied =>
+                candidate.IsRenamed
+                || !string.Equals(candidate.OldPath, candidate.NewPath, StringComparison.Ordinal),
+            FileChangeStatus.TypeChanged =>
+                candidate.IsDeletedFile
+                || candidate.IsNewFile
+                || candidate.ChangesMode
+                || candidate.IsTypeChange
+                || string.Equals(candidate.OldPath, candidate.NewPath, StringComparison.Ordinal),
+            _ => !candidate.IsNewFile && !candidate.IsDeletedFile || candidate.ChangesMode || candidate.IsTypeChange,
+        };
+    }
+
+    private static bool MatchesPath(DiffFile candidate, CommitFileItem file) =>
+        PathMatches(candidate.OldPath, file) || PathMatches(candidate.NewPath, file);
+
+    private static bool PathMatches(string candidatePath, CommitFileItem file) =>
+        candidatePath.Length > 0
+        && (string.Equals(candidatePath, file.Path, StringComparison.Ordinal)
+            || (!string.IsNullOrEmpty(file.OldPath)
+                && string.Equals(candidatePath, file.OldPath, StringComparison.Ordinal)));
 
     private static string? StatusMessage(BoundedDiffStatus status) => status switch
     {
