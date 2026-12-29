@@ -1,0 +1,164 @@
+using System.Runtime.CompilerServices;
+using Woodpile.Git.Model;
+using Woodpile.Git.Parsing;
+using Woodpile.Git.Running;
+
+namespace Woodpile.Git.Ops;
+
+public sealed class BranchCompareOps
+{
+    private readonly GitRunner _runner;
+    private readonly DiffParser _diffParser;
+
+    public BranchCompareOps(GitRunner runner)
+    {
+        _runner = runner;
+        _diffParser = new DiffParser(runner);
+    }
+
+    public async Task<string> ResolveCommitAsync(
+        string repoPath,
+        string revision,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(revision))
+        {
+            throw new ArgumentException("Revision is required.", nameof(revision));
+        }
+
+        var arguments = new[] { "rev-parse", "--verify", "--end-of-options", $"{revision}^{{commit}}" };
+        var result = await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var sha = result.StandardOutput.Trim();
+        if (sha.Length == 0)
+        {
+            throw new InvalidOperationException($"Git did not return a commit for '{revision}'.");
+        }
+
+        return sha;
+    }
+
+    public async Task<string?> ReadMergeBaseAsync(
+        string repoPath,
+        string currentSha,
+        string selectedSha,
+        CancellationToken cancellationToken = default)
+    {
+        var arguments = new[] { "merge-base", currentSha, selectedSha };
+        var result = await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode == 1)
+        {
+            return null;
+        }
+
+        if (result.ExitCode != 0)
+        {
+            throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
+        }
+
+        return result.StandardOutput
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .FirstOrDefault();
+    }
+
+    public async IAsyncEnumerable<BranchCompareCommit> ReadCommitsAsync(
+        string repoPath,
+        string currentSha,
+        string selectedSha,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        var arguments = new List<string>
+        {
+            "log",
+            "--no-show-signature",
+            "--encoding=UTF-8",
+            "--left-right",
+            "--cherry-mark",
+            "--date-order",
+            "-z",
+            "--format=%m%x1f%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%s",
+            $"{currentSha}...{selectedSha}",
+            "--",
+        };
+        var options = new GitOptions { BackgroundRead = true };
+        await foreach (var record in _runner.StreamAsync(repoPath, arguments, '\0', options, cancellationToken).ConfigureAwait(false))
+        {
+            if (record.Length == 0)
+            {
+                continue;
+            }
+
+            var (marker, commit) = BranchCompareParser.ParseRecord(record);
+            var equivalent = marker == BranchCompareMarker.Equivalent;
+            var side = marker switch
+            {
+                BranchCompareMarker.Left => BranchCompareSide.Current,
+                BranchCompareMarker.Right => BranchCompareSide.Selected,
+                _ => await ReadEquivalentSideAsync(repoPath, commit.Sha, currentSha, cancellationToken).ConfigureAwait(false),
+            };
+            yield return new BranchCompareCommit(commit, side, equivalent);
+        }
+    }
+
+    public Task<IReadOnlyList<FileChange>> ReadFileChangesAsync(
+        string repoPath,
+        string mergeBaseSha,
+        string selectedSha,
+        CancellationToken cancellationToken = default) =>
+        _diffParser.ReadComparisonFileChangesAsync(repoPath, mergeBaseSha, selectedSha, cancellationToken);
+
+    public Task<BoundedDiffResult> ReadFileDiffAsync(
+        string repoPath,
+        string mergeBaseSha,
+        string selectedSha,
+        string path,
+        string? oldPath,
+        DiffWhitespace whitespace,
+        PatchReadBudget budget,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(budget);
+        return _diffParser.ReadComparisonDiffBoundedAsync(
+            repoPath,
+            mergeBaseSha,
+            selectedSha,
+            budget,
+            path,
+            oldPath,
+            whitespace,
+            cancellationToken);
+    }
+
+    private async Task<BranchCompareSide> ReadEquivalentSideAsync(
+        string repoPath,
+        string sha,
+        string currentSha,
+        CancellationToken cancellationToken)
+    {
+        var arguments = new[] { "merge-base", "--is-ancestor", sha, currentSha };
+        var result = await _runner.RunAsync(
+            repoPath,
+            arguments,
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode == 0)
+        {
+            return BranchCompareSide.Current;
+        }
+
+        if (result.ExitCode == 1)
+        {
+            return BranchCompareSide.Selected;
+        }
+
+        throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
+    }
+}
