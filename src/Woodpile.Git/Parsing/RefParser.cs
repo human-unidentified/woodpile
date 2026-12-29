@@ -6,6 +6,8 @@ namespace Woodpile.Git.Parsing;
 
 public sealed class RefParser
 {
+    private const string LocalBranchPrefix = "refs/heads/";
+    private const string SymbolicPrefix = "ref:";
     private const string FormatArgument =
         "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(upstream)%00%(upstream:track,nobracket)%00%(HEAD)%00%(upstream:remoteref)";
 
@@ -38,84 +40,132 @@ public sealed class RefParser
         string repoPath,
         CancellationToken cancellationToken = default)
     {
-        const int maxAttempts = 5;
-        for (var attempt = 0; attempt < maxAttempts; attempt++)
+        string[] arguments = ["rev-parse", "--absolute-git-dir"];
+        var result = await _runner.RunAsync(
+            repoPath, arguments, new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var path = Path.Combine(TrimLineEnd(result.StandardOutput), "HEAD");
+        string snapshot;
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var symbolic = await TryReadSymbolicHeadAsync(repoPath, cancellationToken).ConfigureAwait(false);
-            if (symbolic is not null)
-            {
-                var branch = symbolic.StartsWith("refs/heads/", StringComparison.Ordinal)
-                    ? symbolic["refs/heads/".Length..]
-                    : symbolic;
-                var sha = await TryResolveAsync(repoPath, symbolic, cancellationToken).ConfigureAwait(false);
-                var symbolicAfter = await TryReadSymbolicHeadAsync(repoPath, cancellationToken).ConfigureAwait(false);
-                if (string.Equals(symbolic, symbolicAfter, StringComparison.Ordinal))
-                {
-                    return new HeadInfo(false, branch, sha);
-                }
-
-                continue;
-            }
-
-            var detachedSha = await TryResolveAsync(repoPath, "HEAD", cancellationToken).ConfigureAwait(false);
-            var symbolicAfterDetached = await TryReadSymbolicHeadAsync(repoPath, cancellationToken).ConfigureAwait(false);
-            if (symbolicAfterDetached is null)
-            {
-                return new HeadInfo(true, null, detachedSha);
-            }
+            // Git replaces HEAD atomically; one open file supplies both its kind and its value.
+            snapshot = TrimLineEnd(await StateFile.ReadAsync(path, cancellationToken).ConfigureAwait(false));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new GitException(_runner.ExecutablePath, arguments, repoPath, 1, $"Could not read HEAD: {exception.Message}");
         }
 
-        throw new InvalidOperationException("HEAD changed while it was being read.");
+        return await ResolveHeadSnapshotAsync(repoPath, snapshot, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<string?> TryReadSymbolicHeadAsync(
+    internal async Task<HeadInfo> ResolveHeadSnapshotAsync(
         string repoPath,
+        string snapshot,
         CancellationToken cancellationToken)
     {
-        string[] arguments = ["symbolic-ref", "-q", "HEAD"];
-        var result = await _runner.RunAsync(
-            repoPath,
-            arguments,
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (result.ExitCode == 0)
+        if (snapshot == "ref: refs/heads/.invalid")
         {
-            return TrimLineEnd(result.StandardOutput);
+            return await ReadReftableHeadAsync(repoPath, cancellationToken).ConfigureAwait(false);
         }
 
-        if (result.ExitCode == 1)
+        if (snapshot.StartsWith(SymbolicPrefix, StringComparison.Ordinal))
         {
-            return null;
+            var reference = snapshot[SymbolicPrefix.Length..].TrimStart(' ', '\t');
+            if (reference.StartsWith("refs/", StringComparison.Ordinal) && !reference.Any(c => c is < ' ' or '\u007f'))
+            {
+                return await ReadAttachedHeadAsync(repoPath, reference, cancellationToken).ConfigureAwait(false);
+            }
         }
 
-        throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
+        if (IsObjectId(snapshot))
+        {
+            return new HeadInfo(true, null, snapshot.ToLowerInvariant());
+        }
+
+        throw new GitException(_runner.ExecutablePath, ["rev-parse", "--absolute-git-dir"], repoPath, 1, "Invalid HEAD contents.");
     }
 
-    private async Task<string?> TryResolveAsync(
+    private async Task<HeadInfo> ReadAttachedHeadAsync(
         string repoPath,
-        string revision,
+        string reference,
         CancellationToken cancellationToken)
     {
-        string[] arguments = ["rev-parse", "--verify", "--quiet", "--end-of-options", revision];
-        var result = await _runner.RunAsync(
-            repoPath,
-            arguments,
-            new GitOptions { BackgroundRead = true, ThrowOnError = false },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-        if (result.ExitCode == 0)
+        var sha = await TryReadRefOidAsync(repoPath, reference, cancellationToken).ConfigureAwait(false);
+        if (sha is null)
         {
-            var sha = TrimLineEnd(result.StandardOutput);
-            return sha.Length > 0 ? sha : null;
+            await _runner.RunAsync(repoPath, ["check-ref-format", reference],
+                new GitOptions { BackgroundRead = true }, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
-        if (result.ExitCode == 1)
-        {
-            return null;
-        }
-
-        throw new GitException(_runner.ExecutablePath, arguments, repoPath, result.ExitCode, result.StandardError);
+        var branch = reference.StartsWith(LocalBranchPrefix, StringComparison.Ordinal)
+            ? reference[LocalBranchPrefix.Length..]
+            : reference;
+        return new HeadInfo(false, branch, sha);
     }
+
+    private async Task<HeadInfo> ReadReftableHeadAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        string[] arguments = ["for-each-ref", "--include-root-refs", "--format=%(flag)%00%(objectname)", "HEAD"];
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var root = await _runner.RunAsync(
+                repoPath, arguments, new GitOptions { BackgroundRead = true },
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            var fields = TrimLineEnd(root.StandardOutput).Split('\0');
+            if (fields is ["", var oid] && IsObjectId(oid))
+            {
+                return new HeadInfo(true, null, oid);
+            }
+
+            // The iterator omits unborn HEAD. A symbolic result is sufficient; only a detached result needs another snapshot.
+            string[] symbolicArgs = ["symbolic-ref", "--no-recurse", "--quiet", "HEAD"];
+            var symbolic = await _runner.RunAsync(
+                repoPath, symbolicArgs, new GitOptions { BackgroundRead = true, ThrowOnError = false, NormalExitCode = 1 },
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (symbolic.ExitCode == 0)
+            {
+                return await ReadAttachedHeadAsync(repoPath, TrimLineEnd(symbolic.StandardOutput), cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            if (symbolic.ExitCode != 1)
+            {
+                throw new GitException(_runner.ExecutablePath, symbolicArgs, repoPath, symbolic.ExitCode, symbolic.StandardError);
+            }
+        }
+
+        throw new GitException(_runner.ExecutablePath, arguments, repoPath, 1, "Could not read a HEAD snapshot.");
+    }
+
+    internal async Task<string?> TryReadRefOidAsync(
+        string repoPath,
+        string reference,
+        CancellationToken cancellationToken)
+    {
+        string[] arguments = ["for-each-ref", "--format=%(refname)%00%(objectname)", "--", reference];
+        var result = await _runner.RunAsync(
+            repoPath, arguments, new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        foreach (var record in result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var fields = TrimLineEnd(record).Split('\0');
+            if (fields is [var name, var oid] && name == reference && IsObjectId(oid))
+            {
+                return oid;
+            }
+        }
+
+        if (!string.IsNullOrEmpty(result.StandardError))
+        {
+            throw new GitException(_runner.ExecutablePath, arguments, repoPath, 1, result.StandardError);
+        }
+
+        return null;
+    }
+
+    private static bool IsObjectId(string value) =>
+        value.Length is 40 or 64 && value.All(char.IsAsciiHexDigit);
 
     private static string TrimLineEnd(string value) => value.TrimEnd('\r', '\n');
 

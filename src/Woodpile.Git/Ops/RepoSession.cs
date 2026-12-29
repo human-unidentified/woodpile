@@ -139,6 +139,9 @@ public sealed class RepoSession
     public IAsyncEnumerable<Commit> ReadHistoryAsync(HistoryScope scope, CancellationToken cancellationToken = default) =>
         _logParser.ReadHistoryAsync(RepoPath, scope, cancellationToken);
 
+    public Task<bool> IsObjectMissingAsync(string oid, CancellationToken cancellationToken = default) =>
+        _logParser.IsObjectMissingAsync(RepoPath, oid, cancellationToken);
+
     public Task<string> ReadBodyAsync(string sha, CancellationToken cancellationToken = default) =>
         _logParser.ReadBodyAsync(RepoPath, sha, cancellationToken);
 

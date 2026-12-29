@@ -112,6 +112,18 @@ public sealed class RefParserGitTests
     }
 
     [Fact]
+    public async Task ReadHeadAsync_UnbornHead_DoesNotResolveATagWithTheFullBranchName()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "one");
+        repo.Commit("Base commit");
+        repo.Run("tag", "refs/heads/missing");
+        repo.Run("symbolic-ref", "HEAD", "refs/heads/missing");
+
+        Assert.Equal(new HeadInfo(false, "missing", null), await new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath));
+    }
+
+    [Fact]
     public async Task ReadHeadAsync_BranchNamedDetached_IsAnAttachedBranch()
     {
         using var repo = new TempRepo();
@@ -186,30 +198,102 @@ public sealed class RefParserGitTests
         repo.WriteFile("file.txt", "other");
         repo.Commit("Other one");
         repo.Run("checkout", "--quiet", "main");
-        var step = 0;
+        var snapshot = await File.ReadAllTextAsync(Path.Combine(repo.RepoPath, ".git", "HEAD"));
+        repo.Run("checkout", "--quiet", "other");
         var log = new HeadSwitchLog(entry =>
         {
-            if (step == 0 && entry.Arguments.Contains("symbolic-ref"))
+            if (entry.Arguments.Contains("refs/heads/main"))
             {
-                step = 1;
-                repo.Run("checkout", "--quiet", "other");
-            }
-            else if (step == 1 && entry.Arguments.Contains("refs/heads/main"))
-            {
-                step = 2;
                 repo.Run("checkout", "--quiet", "main");
             }
         });
         var parser = new RefParser(new GitRunner(repo.Runner.ExecutablePath, log));
 
-        var head = await parser.ReadHeadAsync(repo.RepoPath);
+        var head = await parser.ResolveHeadSnapshotAsync(repo.RepoPath, snapshot.TrimEnd('\r', '\n'), default);
 
-        Assert.Equal(2, Volatile.Read(ref step));
-        Assert.False(head.IsDetached);
-        Assert.Equal("main", head.Branch);
-        Assert.Equal(mainSha, head.Sha);
-        Assert.Contains(log.Entries, entry => entry.Arguments.Contains("refs/heads/main"));
-        Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("status"));
+        Assert.Equal(new HeadInfo(false, "main", mainSha), head);
+        Assert.Contains("refs/heads/main", Assert.Single(log.Entries).Arguments);
+        Assert.Equal("main", repo.Run("symbolic-ref", "--short", "HEAD").StandardOutput.TrimEnd('\r', '\n'));
+    }
+
+    [Fact]
+    public async Task ResolveHeadSnapshotAsync_DetachedSnapshotKeepsItsOidDuringAnAttachDetachCycle()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "first");
+        repo.Commit("First");
+        var detachedSha = repo.Run("rev-parse", "HEAD").StandardOutput.TrimEnd('\r', '\n');
+        repo.WriteFile("file.txt", "second");
+        repo.Commit("Second");
+        repo.Run("checkout", "--quiet", "--detach", detachedSha);
+        var snapshot = await File.ReadAllTextAsync(Path.Combine(repo.RepoPath, ".git", "HEAD"));
+
+        repo.Checkout("main");
+        var log = new MemoryCommandLog();
+        var parser = new RefParser(new GitRunner(repo.Runner.ExecutablePath, log));
+        var head = await parser.ResolveHeadSnapshotAsync(repo.RepoPath, snapshot.TrimEnd('\r', '\n'), default);
+        repo.Run("checkout", "--quiet", "--detach", detachedSha);
+
+        Assert.Equal(new HeadInfo(true, null, detachedSha), head);
+        Assert.Empty(log.Entries);
+    }
+
+    [Fact]
+    public async Task ReadHeadAsync_ReadsTheLinkedWorktreesOwnHead()
+    {
+        using var repo = new TempRepo();
+        repo.Run("commit", "--quiet", "--allow-empty", "-m", "Base");
+        var detachedSha = repo.Run("rev-parse", "HEAD").StandardOutput.TrimEnd('\r', '\n');
+        var worktree = Path.Combine(repo.RepoPath, "linked");
+        repo.Run("worktree", "add", "--quiet", "--detach", worktree);
+        repo.Run("commit", "--quiet", "--allow-empty", "-m", "Main");
+
+        Assert.Equal(new HeadInfo(true, null, detachedSha), await new RefParser(repo.Runner).ReadHeadAsync(worktree));
+    }
+
+    [Fact]
+    public async Task ReadHeadAsync_AcceptsSha256AndCrLf()
+    {
+        using var repo = new TempRepo();
+        var path = Path.Combine(repo.RepoPath, "sha256");
+        repo.Run("init", "--quiet", "-b", "main", "--object-format=sha256", path);
+        repo.Run("-C", path, "-c", "user.name=Example", "-c", "user.email=dev@example.com",
+            "commit", "--quiet", "--allow-empty", "-m", "Base");
+        var oid = repo.Run("-C", path, "rev-parse", "HEAD").StandardOutput.TrimEnd('\r', '\n');
+        await File.WriteAllTextAsync(Path.Combine(path, ".git", "HEAD"), oid + "\r\n");
+
+        Assert.Equal(64, oid.Length);
+        Assert.Equal(new HeadInfo(true, null, oid), await new RefParser(repo.Runner).ReadHeadAsync(path));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("ref: refs/heads/bad..name\n")]
+    [InlineData("ref: refs/heads/bad\nextra\n")]
+    public async Task ReadHeadAsync_CorruptHead_ThrowsGitException(string contents)
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile(".git/HEAD", contents);
+
+        await Assert.ThrowsAsync<GitException>(() => new RefParser(repo.Runner).ReadHeadAsync(repo.RepoPath));
+    }
+
+    [NeedsFact(MachineAbility.GitReftable)]
+    public async Task ReadHeadAsync_UsesTheReftableHeadInsteadOfThePlaceholder()
+    {
+        using var repo = new TempRepo();
+        var path = Path.Combine(repo.RepoPath, "reftable");
+        repo.Run("init", "--quiet", "-b", "main", "--ref-format=reftable", path);
+        var parser = new RefParser(repo.Runner);
+        Assert.Equal(new HeadInfo(false, "main", null), await parser.ReadHeadAsync(path));
+
+        repo.Run("-C", path, "-c", "user.name=Example", "-c", "user.email=dev@example.com",
+            "commit", "--quiet", "--allow-empty", "-m", "Base");
+        var oid = repo.Run("-C", path, "rev-parse", "HEAD").StandardOutput.TrimEnd('\r', '\n');
+        Assert.Equal(new HeadInfo(false, "main", oid), await parser.ReadHeadAsync(path));
+
+        repo.Run("-C", path, "checkout", "--quiet", "--detach", oid);
+        Assert.Equal(new HeadInfo(true, null, oid), await parser.ReadHeadAsync(path));
     }
 
     [Fact]
@@ -223,13 +307,13 @@ public sealed class RefParserGitTests
 
         await parser.ReadHeadAsync(repo.RepoPath);
 
-        Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("status"));
-        Assert.Contains(log.Entries, entry => entry.Arguments.Contains("symbolic-ref"));
-        Assert.Contains(log.Entries, entry => entry.Arguments.Contains("rev-parse"));
+        Assert.Collection(log.Entries,
+            entry => Assert.Contains("--absolute-git-dir", entry.Arguments),
+            entry => Assert.Contains("refs/heads/main", entry.Arguments));
     }
 
     [Fact]
-    public async Task ReadHeadAsync_WhenHeadChangesBetweenReads_ValidatesAndRetries()
+    public async Task ReadHeadAsync_WhenHeadChangesAfterFindingTheGitDir_ReadsTheNewHead()
     {
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "main");
@@ -239,35 +323,21 @@ public sealed class RefParserGitTests
         repo.Commit("Other one");
         var otherSha = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
         repo.Run("checkout", "--quiet", "main");
-        var changed = 0;
-        var log = new CheckoutAfterFirstBranchRead(repo, () => Interlocked.Exchange(ref changed, 1) == 0);
+        var log = new HeadSwitchLog(entry =>
+        {
+            if (entry.Arguments.Contains("--absolute-git-dir"))
+            {
+                repo.Checkout("other");
+            }
+        });
         var parser = new RefParser(new Woodpile.Git.Running.GitRunner(repo.Runner.ExecutablePath, log));
 
         var head = await parser.ReadHeadAsync(repo.RepoPath);
 
-        Assert.Equal(1, Volatile.Read(ref changed));
         Assert.False(head.IsDetached);
         Assert.Equal("other", head.Branch);
         Assert.Equal(otherSha, head.Sha);
         Assert.DoesNotContain(log.Entries, entry => entry.Arguments.Contains("status"));
-    }
-
-    private sealed class CheckoutAfterFirstBranchRead(TempRepo repo, Func<bool> shouldCheckout) : ICommandLog
-    {
-        public List<CommandLogEntry> Entries { get; } = [];
-
-        public void Log(CommandLogEntry entry)
-        {
-            lock (Entries)
-            {
-                Entries.Add(entry);
-            }
-
-            if (entry.Arguments.Contains("symbolic-ref") && shouldCheckout())
-            {
-                repo.Run("checkout", "--quiet", "other");
-            }
-        }
     }
 
     private sealed class HeadSwitchLog(Action<CommandLogEntry> onLog) : ICommandLog

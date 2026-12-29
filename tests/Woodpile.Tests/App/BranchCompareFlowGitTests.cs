@@ -243,6 +243,34 @@ public sealed class BranchCompareFlowGitTests : IDisposable
     });
 
     [Fact]
+    public Task PinnedReveal_MissingCommitClearsThePinAndLoadsNormalHistory() => UiThread.Run(async () =>
+    {
+        var log = new MemoryCommandLog();
+        await OpenAsync(new GitRunner(_repo.Runner.ExecutablePath, log));
+        var vanishedSha = new string('f', 40);
+        var beforeReveal = log.Entries.Count;
+
+        await _tab.SelectCommitByShaAsync(vanishedSha, includePinnedRevision: true);
+
+        var revealCommands = log.Entries.Skip(beforeReveal).ToArray();
+        Assert.Contains(revealCommands, entry => entry.Arguments.Contains("--batch-check"));
+        Assert.Contains(revealCommands, entry => entry.Arguments.Contains("log"));
+        Assert.DoesNotContain(revealCommands, entry => entry.Arguments.Contains(vanishedSha));
+        Assert.Equal("4 commits", _tab.HistorySummary);
+        Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _mainSha);
+
+        var beforeReload = log.Entries.Count;
+        await _tab.LoadHistoryAsync();
+
+        var reloadCommands = log.Entries.Skip(beforeReload).ToArray();
+        Assert.Contains(reloadCommands, entry => entry.Arguments.Contains("log"));
+        Assert.DoesNotContain(reloadCommands, entry => entry.Arguments.Contains("--batch-check"));
+        Assert.DoesNotContain(reloadCommands, entry => entry.Arguments.Contains(vanishedSha));
+        Assert.Equal("4 commits", _tab.HistorySummary);
+        Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _mainSha);
+    });
+
+    [Fact]
     public Task PendingPinnedReveal_SurvivesReplacementReloadWhenOldRowsStillShowTheCommit() => UiThread.Run(async () =>
     {
         _repo.Run("branch", "-D", "feature");

@@ -220,6 +220,39 @@ public sealed class BranchCompareOpsTests
     }
 
     [Fact]
+    public async Task RenameWithEdits_UsesPathBasedBinaryDiffAttributes()
+    {
+        using var repo = new TempRepo();
+        const string oldPath = "old name.dat";
+        const string newPath = "-новое имя.dat";
+        var common = string.Concat(Enumerable.Range(1, 25).Select(n => $"common line {n}\n"));
+        repo.WriteFile(".gitattributes", "*.dat -diff\n");
+        repo.WriteFile(oldPath, common + "before\n");
+        repo.Commit("Base");
+        var fromSha = Head(repo);
+        repo.Run("mv", "--", oldPath, newPath);
+        repo.WriteFile(newPath, common + "after\n");
+        repo.Commit("Rename and edit binary file");
+        var toSha = Head(repo);
+        var ops = new BranchCompareOps(repo.Runner);
+
+        var treeDiff = repo.Run("diff", "-M", fromSha, toSha, "--").StandardOutput;
+        Assert.Contains("Binary files ", treeDiff, StringComparison.Ordinal);
+        var rename = Assert.Single(await ops.ReadFileChangesAsync(repo.RepoPath, fromSha, toSha));
+        Assert.Equal(FileChangeStatus.Renamed, rename.Status);
+        using var budget = new PatchReadBudget();
+        var result = await ops.ReadFileDiffAsync(repo.RepoPath, fromSha, toSha, rename, DiffWhitespace.Exact, budget);
+
+        Assert.Equal(BoundedDiffStatus.Complete, result.Status);
+        var file = Assert.Single(result.Files);
+        Assert.True(file.IsBinary);
+        Assert.True(file.IsRenamed);
+        Assert.Empty(file.Hunks);
+        Assert.Equal((oldPath, newPath), (file.OldPath, file.NewPath));
+        Assert.Equal((rename.OldOid, rename.NewOid), (file.OldBlobId, file.NewBlobId));
+    }
+
+    [Fact]
     public async Task PinnedSha_KeepsTheOldComparisonAfterTheBranchMoves()
     {
         using var repo = new TempRepo();
@@ -260,6 +293,27 @@ public sealed class BranchCompareOpsTests
         var ops = new BranchCompareOps(repo.Runner);
 
         await Assert.ThrowsAsync<GitException>(() => ops.ResolveCommitAsync(repo.RepoPath, "missing-branch"));
+    }
+
+    [Theory]
+    [InlineData("refs/heads/feature")]
+    [InlineData("refs/remotes/origin/feature")]
+    public async Task FullBranchRef_NeverFallsBackToAConflictingTag(string reference)
+    {
+        using var repo = new TempRepo();
+        repo.Run("commit", "--quiet", "--allow-empty", "-m", "Tag target");
+        repo.Run("tag", reference);
+        repo.Run("commit", "--quiet", "--allow-empty", "-m", "Branch target");
+        var head = Head(repo);
+        repo.Run("update-ref", reference, head);
+        var ops = new BranchCompareOps(repo.Runner);
+
+        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, reference));
+        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "HEAD"));
+
+        repo.Run("update-ref", "-d", reference);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ops.ResolveCommitAsync(repo.RepoPath, reference));
     }
 
     [Fact]

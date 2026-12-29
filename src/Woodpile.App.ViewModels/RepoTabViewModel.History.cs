@@ -118,6 +118,23 @@ public partial class RepoTabViewModel
         var isRevealed = false;
         try
         {
+            if (pinnedForLoad is { } pin && await Session.IsObjectMissingAsync(pin, token).ConfigureAwait(false))
+            {
+                await _ui.InvokeAsync(() =>
+                {
+                    if (!token.IsCancellationRequested)
+                    {
+                        FulfillPendingPinnedReveal(pin, pendingGenerationForLoad);
+                    }
+                });
+                if (string.Equals(revealSha, pin, StringComparison.Ordinal))
+                {
+                    revealSha = null;
+                }
+
+                pinnedForLoad = null;
+            }
+
             var headTask = TryReadHeadAsync(token);
             var refsTask = TryReadRefsAsync(token);
             var unpushedTask = TryReadUnpushedAsync(token);

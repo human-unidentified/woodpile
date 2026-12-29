@@ -220,17 +220,21 @@ public sealed class DiffParser
 
     public async Task<BoundedDiffResult> ReadRenameDiffBoundedAsync(
         string repoPath,
-        string oldOid,
-        string newOid,
-        string oldPath,
-        string newPath,
-        string? oldMode,
-        string? newMode,
+        string fromSha,
+        string toSha,
+        FileChange change,
         DiffWhitespace whitespace,
         PatchReadBudget budget,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(budget);
+        cancellationToken.ThrowIfCancellationRequested();
+        var oldPath = change.OldPath ?? change.Path;
+        var newPath = change.Path;
+        var oldMode = change.OldMode;
+        var newMode = change.NewMode;
+        var oldOid = change.OldOid;
+        var newOid = change.NewOid;
         var modeChanged = !string.IsNullOrEmpty(oldMode)
             && !string.IsNullOrEmpty(newMode)
             && !string.Equals(oldMode, newMode, StringComparison.Ordinal);
@@ -265,8 +269,9 @@ public sealed class DiffParser
             "diff",
             ..DiffArgs.Patch,
             ..DiffArgs.Whitespace(whitespace),
-            oldOid,
-            newOid,
+            $"{fromSha}:{oldPath}",
+            $"{toSha}:{newPath}",
+            "--",
         ];
         var result = await ReadBoundedAsync(repoPath, arguments, budget, whitespace, cancellationToken).ConfigureAwait(false);
         if (result.Status != BoundedDiffStatus.Complete || result.Files.Count == 0)

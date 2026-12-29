@@ -26,6 +26,19 @@ public sealed class BranchCompareOps
             throw new ArgumentException("Revision is required.", nameof(revision));
         }
 
+        if (revision.StartsWith("refs/heads/", StringComparison.Ordinal)
+            || revision.StartsWith("refs/remotes/", StringComparison.Ordinal))
+        {
+            var oid = await new RefParser(_runner).TryReadRefOidAsync(repoPath, revision, cancellationToken)
+                .ConfigureAwait(false);
+            if (oid is null)
+            {
+                throw new InvalidOperationException($"Branch '{revision}' no longer resolves to a commit.");
+            }
+
+            revision = oid;
+        }
+
         var arguments = new[] { "rev-parse", "--verify", "--end-of-options", $"{revision}^{{commit}}" };
         var result = await _runner.RunAsync(
             repoPath,
@@ -189,12 +202,9 @@ public sealed class BranchCompareOps
         {
             return _diffParser.ReadRenameDiffBoundedAsync(
                 repoPath,
-                change.OldOid,
-                change.NewOid,
-                oldPath,
-                change.Path,
-                change.OldMode,
-                change.NewMode,
+                mergeBaseSha,
+                selectedSha,
+                change,
                 whitespace,
                 budget,
                 cancellationToken);
