@@ -43,6 +43,7 @@ public partial class RepoTabViewModel
     private string? _pendingPinnedRevealSha;
 
     private int _pendingPinnedRevealGeneration;
+    private bool _pendingPinnedRevealWasLoaded;
 
     private bool _isAllBranchesShown;
 
@@ -112,6 +113,7 @@ public partial class RepoTabViewModel
         _filterAwaitingApply = false;
 
         _runningHistoryLoad = cancellation;
+        _pendingPinnedRevealWasLoaded = false;
         var loadCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _historyLoadCompletion = loadCompletion;
 
@@ -205,7 +207,6 @@ public partial class RepoTabViewModel
                 if (isReveal)
                 {
                     isRevealed = true;
-                    FulfillPendingPinnedReveal(revealSha, pendingGenerationForLoad);
                 }
 
                 return true;
@@ -356,7 +357,6 @@ public partial class RepoTabViewModel
                     if (IsSearchActive || HasActiveFilter)
                     {
                         await ApplyResultViewAfterLoadAsync(source, token);
-                        FulfillPinnedRevealFromSource(source, pinnedForLoad, pendingGenerationForLoad, token);
                         return;
                     }
 
@@ -464,7 +464,7 @@ public partial class RepoTabViewModel
                     if (IsSearchActive || HasActiveFilter)
                     {
                         await ApplyResultViewAfterLoadAsync(source, token);
-                        FulfillPinnedRevealFromSource(source, pinnedForLoad, pendingGenerationForLoad, token);
+                        CompletePinnedRevealFromSource(source, pinnedForLoad, pendingGenerationForLoad, token);
                         return;
                     }
 
@@ -507,6 +507,8 @@ public partial class RepoTabViewModel
                     {
                         ScheduleSearch(SearchText);
                     }
+
+                    CompletePinnedRevealFromSource(source, pinnedForLoad, pendingGenerationForLoad, token);
                 });
 
                 if (!token.IsCancellationRequested)
@@ -636,6 +638,7 @@ public partial class RepoTabViewModel
         {
             _pendingPinnedRevealSha = sha;
             _pendingPinnedRevealGeneration = jumpGeneration;
+            _pendingPinnedRevealWasLoaded = false;
         }
         else
         {
@@ -659,18 +662,16 @@ public partial class RepoTabViewModel
         FileHistory.Close();
         IsChangesView = false;
         var forceReveal = includePinnedRevision && index < 0;
-        var pinnedIncludedInLoad = false;
         if (HistoryReveal.NeedsLoad(index >= 0, ShowAllBranches, isLoading: _runningHistoryLoad is not null, force: forceReveal))
         {
             ShowAllBranches = true;
-            pinnedIncludedInLoad = includePinnedRevision;
             var revealed = await LoadHistoryAsync(sha, jumpGeneration, includePinnedRevision ? sha : null);
             if (jumpGeneration != _jumpGeneration || _historySource is null)
             {
                 return;
             }
 
-            if (revealed)
+            if (revealed && (!includePinnedRevision || CommitDetails.SelectedCommit?.Sha == sha))
             {
                 return;
             }
@@ -701,7 +702,7 @@ public partial class RepoTabViewModel
         if (row is not null)
         {
             CommitDetails.SelectedCommit = row;
-            if (pinnedIncludedInLoad)
+            if (_pendingPinnedRevealWasLoaded)
             {
                 FulfillPendingPinnedReveal(sha, jumpGeneration);
             }
@@ -719,19 +720,23 @@ public partial class RepoTabViewModel
         }
     }
 
-    private void FulfillPinnedRevealFromSource(
+    private void CompletePinnedRevealFromSource(
         HistoryItemsSource source,
         string? sha,
         int? generation,
         CancellationToken token)
     {
-        if (token.IsCancellationRequested || sha is null || generation is null)
+        if (token.IsCancellationRequested
+            || sha is null
+            || generation != _pendingPinnedRevealGeneration
+            || sha != _pendingPinnedRevealSha
+            || source.IndexOfSha(sha) < 0)
         {
             return;
         }
 
-        if (source.IndexOfSha(sha) >= 0
-            && string.Equals(CommitDetails.SelectedCommit?.Sha, sha, StringComparison.Ordinal))
+        _pendingPinnedRevealWasLoaded = true;
+        if (CommitDetails.SelectedCommit?.Sha == sha)
         {
             FulfillPendingPinnedReveal(sha, generation);
         }
@@ -741,6 +746,7 @@ public partial class RepoTabViewModel
     {
         _pendingPinnedRevealSha = null;
         _pendingPinnedRevealGeneration = 0;
+        _pendingPinnedRevealWasLoaded = false;
     }
 
     private void OnCommitManuallySelected() => SupersedePendingPinnedReveal();

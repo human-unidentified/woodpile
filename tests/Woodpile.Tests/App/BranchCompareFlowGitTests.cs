@@ -1,3 +1,4 @@
+using System.Text;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Running;
@@ -413,6 +414,56 @@ public sealed class BranchCompareFlowGitTests : IDisposable
         Assert.DoesNotContain(
             _featureSha,
             _repo.Run("for-each-ref", "--format=%(refname) %(objectname)").StandardOutput);
+    });
+
+    [Fact]
+    public Task PendingPinnedReveal_SurvivesReloadAfterTheFirstBatchSelectedIt() => UiThread.Run(async () =>
+    {
+        var import = new StringBuilder();
+        for (var index = 0; index < 520; index++)
+        {
+            const string author = "Woodpile Test <dev@example.com> 1700000000 +0000";
+            var subject = $"Older change {index}";
+            import.Append("commit refs/heads/older-history\n")
+                .Append($"committer {author}\ndata {subject.Length}\n{subject}\n");
+        }
+
+        await _repo.Runner.RunAsync(_repo.RepoPath, ["fast-import", "--quiet"],
+            new GitOptions { StandardInput = import.ToString() });
+        await OpenAsync();
+        Assert.DoesNotContain(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+
+        var firstBatch = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseBatch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _tab.HistoryBatchGateForTests = async (batch, token) =>
+        {
+            if (batch == 1)
+            {
+                firstBatch.TrySetResult(token);
+                await releaseBatch.Task.WaitAsync(token);
+            }
+        };
+        var jump = _tab.SelectCommitByShaAsync(_featureSha, includePinnedRevision: true);
+        var originalToken = await firstBatch.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var partialHistory = _tab.HistoryItems!;
+        Assert.Equal(500, partialHistory.Count);
+        Assert.Equal(_featureSha, _tab.CommitDetails.SelectedCommit?.Sha);
+        Assert.False(jump.IsCompleted);
+
+        _repo.Run("branch", "-D", "feature");
+        _tab.HistoryBatchGateForTests = null;
+        var reload = _tab.LoadHistoryAsync();
+        Assert.True(originalToken.IsCancellationRequested);
+        releaseBatch.TrySetResult();
+        await Task.WhenAll(jump, reload);
+
+        Assert.NotSame(partialHistory, _tab.HistoryItems);
+        Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
+        Assert.Equal(_featureSha, _tab.CommitDetails.SelectedCommit?.Sha);
+
+        await _tab.LoadHistoryAsync();
+
+        Assert.DoesNotContain(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _featureSha);
     });
 
     [Fact]
