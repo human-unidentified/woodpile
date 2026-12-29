@@ -1,6 +1,7 @@
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.Git.Running;
+using Woodpile.Platform.Logging;
 using Woodpile.Platform.Storage;
 using Woodpile.Tests.App.Fakes;
 using Woodpile.Tests.Fixtures;
@@ -80,8 +81,9 @@ public sealed class BranchCompareFlowGitTests : IDisposable
     });
 
     [Fact]
-    public Task MissingBranch_ShowsTheGenericErrorAndOpensNoComparison() => UiThread.Run(async () =>
+    public Task MissingBranchWithConflictingTag_ShowsTheGenericErrorAndOpensNoComparison() => UiThread.Run(async () =>
     {
+        _repo.Run("tag", "refs/heads/no-such-branch");
         await OpenAsync();
         _dialogs.Answer(FakeDialogs.Close);
         var before = GitState();
@@ -267,6 +269,66 @@ public sealed class BranchCompareFlowGitTests : IDisposable
         Assert.DoesNotContain(reloadCommands, entry => entry.Arguments.Contains("--batch-check"));
         Assert.DoesNotContain(reloadCommands, entry => entry.Arguments.Contains(vanishedSha));
         Assert.Equal("4 commits", _tab.HistorySummary);
+        Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _mainSha);
+    });
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public Task PinnedReveal_AfterTheExistenceCheck_RecoversOnlyForAMissingPin(bool logFails, bool pinDisappears) => UiThread.Run(async () =>
+    {
+        _repo.Run("branch", "-D", "feature");
+        var probeCount = 0;
+        var armed = false;
+        string ObjectPath(string sha) => Path.Combine(_repo.RepoPath, ".git", "objects", sha[..2], sha[2..]);
+        var log = new ObservingCommandLog(entry =>
+        {
+            if (!armed)
+            {
+                return;
+            }
+
+            if (entry.Arguments.Contains("--batch-check") && Interlocked.Increment(ref probeCount) == 1)
+            {
+                // A missing parent makes git log fail even with --ignore-missing.
+                var prune = logFails ? _featureSharedSha : _featureSha;
+                File.Move(ObjectPath(prune), Path.Combine(_folder, "pruned-first"));
+            }
+            else if (pinDisappears && entry.Arguments.Contains("log") && entry.Arguments.Contains(_featureSha)
+                && entry.ExitCode is not (null or 0))
+            {
+                File.Move(ObjectPath(_featureSha), Path.Combine(_folder, "pruned-pin"));
+            }
+        });
+        await OpenAsync(new GitRunner(_repo.Runner.ExecutablePath, log));
+        var beforeReveal = log.Commands.Entries.Count;
+        armed = true;
+
+        await _tab.SelectCommitByShaAsync(_featureSha, includePinnedRevision: true);
+
+        Assert.Equal(2, probeCount);
+        var commands = log.Commands.Entries.Skip(beforeReveal).Where(entry => entry.Arguments.Contains("log")).ToArray();
+        var pinnedLog = Assert.Single(commands, entry => entry.Arguments.Contains(_featureSha));
+        Assert.Equal(logFails, pinnedLog.ExitCode is not (null or 0));
+        if (!pinDisappears)
+        {
+            Assert.Single(commands);
+            Assert.StartsWith("Could not load the history.", _tab.HistorySummary, StringComparison.Ordinal);
+            return;
+        }
+
+        Assert.Equal(logFails ? 2 : 1, commands.Length);
+        Assert.Equal(0, commands[^1].ExitCode);
+        if (logFails)
+        {
+            Assert.DoesNotContain(_featureSha, commands[1].Arguments);
+        }
+        Assert.Equal("2 commits", _tab.HistorySummary);
+
+        await _tab.LoadHistoryAsync();
+
+        Assert.Equal(2, probeCount);
         Assert.Contains(_tab.HistoryItems!.Cast<HistoryRow>(), row => row.Sha == _mainSha);
     });
 
@@ -521,4 +583,15 @@ public sealed class BranchCompareFlowGitTests : IDisposable
         _repo.Run("for-each-ref", "--format=%(refname) %(objectname)").StandardOutput,
         _repo.Run("diff").StandardOutput,
         _repo.Run("diff", "--cached").StandardOutput);
+
+    private sealed class ObservingCommandLog(Action<CommandLogEntry> onLog) : ICommandLog
+    {
+        public MemoryCommandLog Commands { get; } = new();
+
+        public void Log(CommandLogEntry entry)
+        {
+            Commands.Log(entry);
+            onLog(entry);
+        }
+    }
 }

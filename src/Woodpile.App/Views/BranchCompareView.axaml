@@ -151,7 +151,9 @@
                                Text="{Binding CurrentEmptyText}"
                                Classes="emptyHint"
                                IsVisible="{Binding !HasCurrentCommits}"
-                               HorizontalAlignment="Center"
+                               TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding CurrentEmptyText}"
                                VerticalAlignment="Center"
                                Margin="{StaticResource WpPanePadding}" />
                     <Border Grid.Row="2" Classes="paneBar lineTop">
@@ -181,7 +183,9 @@
                                Text="{Binding SelectedEmptyText}"
                                Classes="emptyHint"
                                IsVisible="{Binding !HasSelectedCommits}"
-                               HorizontalAlignment="Center"
+                               TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding SelectedEmptyText}"
                                VerticalAlignment="Center"
                                Margin="{StaticResource WpPanePadding}" />
                 </Grid>

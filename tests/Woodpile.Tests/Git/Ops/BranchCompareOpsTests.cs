@@ -302,18 +302,22 @@ public sealed class BranchCompareOpsTests
     {
         using var repo = new TempRepo();
         repo.Run("commit", "--quiet", "--allow-empty", "-m", "Tag target");
+        var parent = Head(repo);
         repo.Run("tag", reference);
         repo.Run("commit", "--quiet", "--allow-empty", "-m", "Branch target");
         var head = Head(repo);
         repo.Run("update-ref", reference, head);
         var ops = new BranchCompareOps(repo.Runner);
 
-        Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, reference));
+        Assert.Equal(head, await ops.ResolveBranchCommitAsync(repo.RepoPath, reference));
         Assert.Equal(head, await ops.ResolveCommitAsync(repo.RepoPath, "HEAD"));
+        Assert.Equal(parent, await ops.ResolveCommitAsync(repo.RepoPath, reference + "~1"));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => ops.ResolveBranchCommitAsync(repo.RepoPath, reference + "~1"));
 
         repo.Run("update-ref", "-d", reference);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => ops.ResolveCommitAsync(repo.RepoPath, reference));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ops.ResolveBranchCommitAsync(repo.RepoPath, reference));
     }
 
     [Fact]

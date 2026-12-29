@@ -105,6 +105,49 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
         });
     }
 
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(120, true)]
+    public async Task EmptyCommitSections_FitTheirColumnAndShowTheFullTextInTooltips(int nameLength, bool trims)
+    {
+        using var repo = new TempRepo();
+        var current = new string('m', nameLength);
+        var selected = new string('w', nameLength);
+        repo.Run("commit", "--quiet", "--allow-empty", "-m", "Base");
+        repo.Run("branch", "-m", current);
+        repo.Branch(selected);
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            var flow = driver.ViewModel.BranchCompare.CompareLocalBranchAsync(tab, selected);
+            var dialog = await driver.WaitForDialogAsync<BranchCompareDialog>();
+            var view = ViewOf(dialog);
+            var model = Assert.IsType<BranchCompareViewModel>(view.DataContext);
+            await driver.WaitForAsync(() => !model.IsLoading);
+
+            void CheckEmptyHint(string text, string listName)
+            {
+                var hint = view.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == text);
+                Assert.True(hint.IsVisible);
+                Assert.Equal(text, ToolTip.GetTip(hint));
+                Assert.InRange(hint.Bounds.Width, 1, List(view, listName).Bounds.Width);
+                Assert.Equal(trims, Assert.Single(hint.TextLayout.TextLines).HasCollapsed);
+            }
+
+            CheckEmptyHint(model.CurrentEmptyText, "CurrentCommitsList");
+            CheckEmptyHint(model.SelectedEmptyText, "SelectedCommitsList");
+
+            dialog.Width = dialog.MinWidth;
+            dialog.Height = dialog.MinHeight;
+            await driver.WaitForAsync(() => Math.Abs(dialog.ClientSize.Width - dialog.MinWidth) < 1);
+            CheckEmptyHint(model.CurrentEmptyText, "CurrentCommitsList");
+            CheckEmptyHint(model.SelectedEmptyText, "SelectedCommitsList");
+
+            WindowDriver.Press(dialog, PhysicalKey.Escape);
+            await flow;
+        });
+    }
+
     [Fact]
     public async Task ClickingACommit_ClosesTheDialogAndOpensThatCommitInHistory()
     {

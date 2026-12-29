@@ -64,7 +64,7 @@ public sealed class BranchCompareFlow(MainWindowViewModel main, IDialogs dialogs
             }
 
             currentSha = head.Sha;
-            selectedSha = await ops.ResolveCommitAsync(tab.RepoPath, selectedReference);
+            selectedSha = await ops.ResolveBranchCommitAsync(tab.RepoPath, selectedReference);
         }
         catch (Exception exception) when (exception is GitException or InvalidOperationException or ArgumentException)
         {

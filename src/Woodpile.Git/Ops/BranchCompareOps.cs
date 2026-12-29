@@ -26,19 +26,6 @@ public sealed class BranchCompareOps
             throw new ArgumentException("Revision is required.", nameof(revision));
         }
 
-        if (revision.StartsWith("refs/heads/", StringComparison.Ordinal)
-            || revision.StartsWith("refs/remotes/", StringComparison.Ordinal))
-        {
-            var oid = await new RefParser(_runner).TryReadRefOidAsync(repoPath, revision, cancellationToken)
-                .ConfigureAwait(false);
-            if (oid is null)
-            {
-                throw new InvalidOperationException($"Branch '{revision}' no longer resolves to a commit.");
-            }
-
-            revision = oid;
-        }
-
         var arguments = new[] { "rev-parse", "--verify", "--end-of-options", $"{revision}^{{commit}}" };
         var result = await _runner.RunAsync(
             repoPath,
@@ -52,6 +39,23 @@ public sealed class BranchCompareOps
         }
 
         return sha;
+    }
+
+    public async Task<string> ResolveBranchCommitAsync(
+        string repoPath,
+        string reference,
+        CancellationToken cancellationToken = default)
+    {
+        if (!reference.StartsWith("refs/heads/", StringComparison.Ordinal)
+            && !reference.StartsWith("refs/remotes/", StringComparison.Ordinal))
+        {
+            throw new ArgumentException("A full local or remote branch ref is required.", nameof(reference));
+        }
+
+        var oid = await new RefParser(_runner).TryReadRefOidAsync(repoPath, reference, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Branch '{reference}' no longer resolves to a commit.");
+        return await ResolveCommitAsync(repoPath, oid, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<string?> ReadMergeBaseAsync(

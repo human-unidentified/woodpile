@@ -78,20 +78,21 @@ public partial class RepoTabViewModel
     private async Task<bool> LoadHistoryAsync(
         string? revealSha,
         int? jumpGeneration = null,
-        string? pinnedRevision = null)
+        string? pinnedRevision = null,
+        bool includePendingPin = true)
     {
         if (_disposed)
         {
             return false;
         }
 
-        if (revealSha is null && _pendingPinnedRevealSha is { Length: > 0 } pendingReveal)
+        if (includePendingPin && revealSha is null && _pendingPinnedRevealSha is { Length: > 0 } pendingReveal)
         {
             revealSha = pendingReveal;
             jumpGeneration ??= _pendingPinnedRevealGeneration;
         }
 
-        var pinnedForLoad = pinnedRevision ?? _pendingPinnedRevealSha;
+        var pinnedForLoad = includePendingPin ? pinnedRevision ?? _pendingPinnedRevealSha : null;
         var pendingGenerationForLoad = pinnedForLoad is not null
             && string.Equals(_pendingPinnedRevealSha, pinnedForLoad, StringComparison.Ordinal)
             ? _pendingPinnedRevealGeneration
@@ -116,6 +117,7 @@ public partial class RepoTabViewModel
 
         var historyIndex = new HistoryIndex();
         var isRevealed = false;
+        var readingHistory = false;
         try
         {
             if (pinnedForLoad is { } pin && await Session.IsObjectMissingAsync(pin, token).ConfigureAwait(false))
@@ -381,6 +383,7 @@ public partial class RepoTabViewModel
             var batchMaxLane = -1;
             var batchNumber = 0;
 
+            readingHistory = true;
             await foreach (var commit in Session.ReadHistoryAsync(scope, token).ConfigureAwait(false))
             {
                 token.ThrowIfCancellationRequested();
@@ -413,6 +416,7 @@ public partial class RepoTabViewModel
                 }
             }
 
+            readingHistory = false;
             if (batchCommits.Count > 0)
             {
                 var commitsToAdd = batchCommits;
@@ -435,11 +439,18 @@ public partial class RepoTabViewModel
 
             if (!token.IsCancellationRequested)
             {
+                var ignoredMissingPin = pinnedForLoad is { } loadedPin && source.IndexOfSha(loadedPin) < 0
+                    && await ConfirmMissingPinAsync(loadedPin, token).ConfigureAwait(false);
                 await _ui.InvokeAsync(async () =>
                 {
                     if (token.IsCancellationRequested)
                     {
                         return;
+                    }
+
+                    if (ignoredMissingPin)
+                    {
+                        FulfillPendingPinnedReveal(pinnedForLoad, pendingGenerationForLoad);
                     }
 
                     DropStaleReveal();
@@ -509,6 +520,23 @@ public partial class RepoTabViewModel
         }
         catch (GitException exception)
         {
+            if (readingHistory && pinnedForLoad is { } failedPin && !token.IsCancellationRequested
+                && await ConfirmMissingPinAsync(failedPin, token).ConfigureAwait(false))
+            {
+                await _ui.InvokeAsync(async () =>
+                {
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    FulfillPendingPinnedReveal(failedPin, pendingGenerationForLoad);
+                    var retryReveal = revealSha == failedPin ? null : revealSha;
+                    isRevealed = await LoadHistoryAsync(retryReveal, jumpGeneration, includePendingPin: false);
+                });
+                return isRevealed;
+            }
+
             await _ui.InvokeAsync(() =>
             {
                 if (!token.IsCancellationRequested)
@@ -538,6 +566,19 @@ public partial class RepoTabViewModel
         }
 
         return isRevealed;
+    }
+
+    private async Task<bool> ConfirmMissingPinAsync(string sha, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await Session.IsObjectMissingAsync(sha, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // If the probe fails, report the original git log failure.
+            return false;
+        }
     }
 
     /// <summary>Updates what the rows show about refs, HEAD and pushed commits, without "git log".</summary>

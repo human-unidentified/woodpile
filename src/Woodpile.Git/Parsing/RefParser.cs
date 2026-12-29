@@ -48,8 +48,10 @@ public sealed class RefParser
         string snapshot;
         try
         {
-            // Git replaces HEAD atomically; one open file supplies both its kind and its value.
-            snapshot = TrimLineEnd(await StateFile.ReadAsync(path, cancellationToken).ConfigureAwait(false));
+            // Legacy symbolic HEADs store the ref name in the link itself, even when the target is missing.
+            snapshot = new FileInfo(path).LinkTarget is { } target
+                ? $"{SymbolicPrefix} {target.Replace(Path.DirectorySeparatorChar, '/')}"
+                : await StateFile.ReadAsync(path, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -64,6 +66,17 @@ public sealed class RefParser
         string snapshot,
         CancellationToken cancellationToken)
     {
+        if (snapshot.EndsWith('\n'))
+        {
+            snapshot = snapshot[..^1];
+        }
+
+        if (snapshot.EndsWith('\r'))
+        {
+            snapshot = snapshot[..^1];
+        }
+
+        snapshot = snapshot.TrimEnd(' ', '\t');
         if (snapshot == "ref: refs/heads/.invalid")
         {
             return await ReadReftableHeadAsync(repoPath, cancellationToken).ConfigureAwait(false);
