@@ -1,9 +1,12 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Woodpile.App.Controls;
 using Woodpile.App.Views;
@@ -25,12 +28,12 @@ public sealed class SettingsDialogWindowTests(HeadlessApp app)
             Assert.Equal("Background fetch of all remotes. 0 turns it off.", ToolTip.GetTip(checkbox));
             Assert.True(checkbox.IsChecked);
             await FocusFromKeyboardAsync(driver, checkbox);
-            AssertFocusFrame(checkbox, 4, 2);
+            AssertGlyphFrame(checkbox, "NormalRectangle", 10, 8);
 
             WindowDriver.Press(dialog, PhysicalKey.Space);
             await driver.WaitForAsync(
                 () => checkbox.IsChecked == false && checkbox.IsFocused && checkbox.Classes.Contains(":focus-visible"));
-            AssertFocusFrame(checkbox, 4, 2);
+            AssertGlyphFrame(checkbox, "NormalRectangle", 10, 8);
         }
         finally
         {
@@ -45,32 +48,109 @@ public sealed class SettingsDialogWindowTests(HeadlessApp app)
     public async Task CheckBoxRadioButtonAndToggleButton_KeyboardFocus_DrawRoundedFocusFrames() => await app.RunAsync(async driver =>
     {
         var toggle = new ToggleButton { Content = "Segmented", Classes = { "seg" } };
+        var button = new Button { Content = "Button" };
+        var swatch = new Button { Width = 20, Height = 20, Classes = { "swatch" } };
         var radio = new RadioButton { Content = "Option" };
         var check = new CheckBox { Content = "Maybe", IsThreeState = true, IsChecked = null };
+        var empty = new CheckBox { Content = string.Empty, IsChecked = true };
+        var opt = new CheckBox { Content = new TextBlock { Text = "Option" }, Classes = { "opt" } };
         var panel = new StackPanel
         {
             Spacing = 8,
             Margin = new Thickness(16),
-            Children = { toggle, radio, check },
+            Children = { toggle, button, swatch, radio, check, empty, opt },
         };
-        var window = new Window { Width = 360, Height = 220, Content = panel };
+        var window = new Window { Width = 360, Height = 420, Content = panel };
         window.Show(driver.Window);
         try
         {
             await driver.WaitForAsync(
                 () => window.IsVisible && toggle.Bounds.Width > 0 && radio.Bounds.Width > 0 && check.Bounds.Width > 0);
+            window.UpdateLayout();
 
             await FocusFromKeyboardAsync(driver, toggle);
-            AssertFocusFrame(toggle, 4, 2);
+            AssertControlFrame(toggle, 4, 2);
 
-            await FocusFromKeyboardAsync(driver, radio);
-            AssertFocusFrame(radio, 10, 8);
+            await FocusFromKeyboardAsync(driver, button);
+            AssertControlFrame(button, 4, 2);
             Assert.Empty(AdornersOf(toggle));
 
+            await FocusFromKeyboardAsync(driver, swatch);
+            AssertControlFrame(swatch, 10, 8);
+
+            await FocusFromKeyboardAsync(driver, radio);
+            AssertGlyphFrame(radio, "OuterEllipse", 16, 14);
+            Assert.Empty(AdornersOf(swatch));
+
             await FocusFromKeyboardAsync(driver, check);
-            AssertFocusFrame(check, 4, 2);
+            AssertGlyphFrame(check, "NormalRectangle", 10, 8);
             Assert.Empty(AdornersOf(radio));
             Assert.True(check.IsChecked is null);
+
+            await FocusFromKeyboardAsync(driver, empty);
+            AssertGlyphFrame(empty, "NormalRectangle", 10, 8);
+
+            await FocusFromKeyboardAsync(driver, opt);
+            AssertGlyphFrame(opt, "NormalRectangle", 10, 8);
+        }
+        finally
+        {
+            if (window.IsVisible)
+            {
+                window.Close();
+            }
+        }
+    });
+
+    [Fact]
+    public async Task CheckBoxFocusFrame_ScrolledOutOfViewport_IsClippedByTheViewport() => await app.RunAsync(async driver =>
+    {
+        var check = new CheckBox { Content = string.Empty, IsChecked = true, Margin = new Thickness(20, 8, 0, 0) };
+        var filler = new Border { Height = 240, Background = Brushes.White };
+        var scroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = new StackPanel { Children = { check, filler } },
+        };
+        Grid.SetRow(scroll, 1);
+        var headerColor = Color.FromRgb(0, 200, 0);
+        var header = new Border { Background = new SolidColorBrush(headerColor) };
+        Grid.SetRow(header, 0);
+        var footer = new Border { Background = Brushes.Blue };
+        Grid.SetRow(footer, 2);
+        var root = new Grid
+        {
+            RowDefinitions = new RowDefinitions("50,60,90"),
+            Background = Brushes.White,
+            Children = { header, scroll, footer },
+        };
+        var window = new Window { Width = 220, Height = 200, Content = root };
+        window.Show(driver.Window);
+        try
+        {
+            await driver.WaitForAsync(() => window.IsVisible && scroll.Bounds.Height > 0 && check.Bounds.Width > 0);
+            await FocusFromKeyboardAsync(driver, check);
+            AssertGlyphFrame(check, "NormalRectangle", 10, 8);
+            window.UpdateLayout();
+
+            var visible = CapturePixels(window);
+            var visibleOrigin = check.TranslatePoint(default, window)!.Value;
+            Assert.True(IsDark(visible.At(visibleOrigin.X + 10, visibleOrigin.Y + 1)), "Top frame border is not drawn.");
+            Assert.True(IsDark(visible.At(visibleOrigin.X - 5, visibleOrigin.Y + 16)), "Left frame border is clipped to the control.");
+
+            scroll.Offset = new Vector(0, 54);
+            window.UpdateLayout();
+            await driver.WaitForAsync(() => Math.Abs(scroll.Offset.Y - 54) < 0.1);
+            window.UpdateLayout();
+            Assert.True(check.IsFocused);
+
+            var scrolled = CapturePixels(window);
+            var scrolledOrigin = check.TranslatePoint(default, window)!.Value;
+            Assert.InRange(scrolledOrigin.Y + 1, 1, 45);
+            Assert.True(IsColor(scrolled.At(scrolledOrigin.X + 10, scrolledOrigin.Y + 1), headerColor), "Top frame border draws over the header.");
+            Assert.True(IsColor(scrolled.At(scrolledOrigin.X - 5, scrolledOrigin.Y + 16), headerColor), "Left frame border draws over the header.");
+            Assert.True(IsColor(scrolled.At(scrolledOrigin.X + 10, scrolledOrigin.Y + 31), headerColor), "Bottom frame border draws over the header.");
         }
         finally
         {
@@ -160,8 +240,11 @@ public sealed class SettingsDialogWindowTests(HeadlessApp app)
         await driver.WaitForAsync(() => control.IsFocused && control.Classes.Contains(":focus-visible"));
     }
 
-    private static void AssertFocusFrame(Control control, double outerRadius, double innerRadius)
+    private const double FrameTolerance = 0.5;
+
+    private static Border AssertFocusFrame(Control control, double outerRadius, double innerRadius)
     {
+        control.UpdateLayout();
         var adorner = Assert.IsType<Border>(Assert.Single(AdornersOf(control)));
         Assert.Equal(new CornerRadius(outerRadius), adorner.CornerRadius);
         Assert.Equal(new Thickness(2), adorner.BorderThickness);
@@ -170,6 +253,79 @@ public sealed class SettingsDialogWindowTests(HeadlessApp app)
         Assert.Equal(new CornerRadius(innerRadius), secondary.CornerRadius);
         Assert.Equal(new Thickness(1), secondary.BorderThickness);
         Assert.NotNull(secondary.BorderBrush);
+        return adorner;
+    }
+
+    private static void AssertControlFrame(Control control, double outerRadius, double innerRadius)
+    {
+        var adorner = AssertFocusFrame(control, outerRadius, innerRadius);
+        var frame = BoundsIn(control, adorner);
+        AssertNear(0, frame.Left, "left margin");
+        AssertNear(0, frame.Top, "top margin");
+        AssertNear(control.Bounds.Width, frame.Right, "right edge");
+        AssertNear(control.Bounds.Height, frame.Bottom, "bottom edge");
+    }
+
+    private static void AssertGlyphFrame(Control control, string glyphName, double outerRadius, double innerRadius)
+    {
+        var adorner = AssertFocusFrame(control, outerRadius, innerRadius);
+        Assert.False(control.ClipToBounds);
+        Assert.True(AdornerLayer.GetIsClipEnabled(adorner));
+        var glyph = control.GetVisualDescendants().OfType<Control>().Single(part => part.Name == glyphName);
+        var frame = BoundsIn(control, adorner);
+        var glyphBounds = BoundsIn(control, glyph);
+        AssertNear(glyphBounds.Center.X, frame.Center.X, "center X");
+        AssertNear(glyphBounds.Center.Y, frame.Center.Y, "center Y");
+        var left = glyphBounds.Left - frame.Left;
+        var right = frame.Right - glyphBounds.Right;
+        var top = glyphBounds.Top - frame.Top;
+        var bottom = frame.Bottom - glyphBounds.Bottom;
+        AssertNear(left, right, "horizontal gaps");
+        AssertNear(top, bottom, "vertical gaps");
+        AssertNear(left, top, "horizontal and vertical gaps");
+        AssertNear(6, left, "glyph gap");
+        Assert.True(left > 0, $"The frame does not surround the glyph: gap {left:0.##}.");
+    }
+
+    private static Rect BoundsIn(Visual relativeTo, Visual visual)
+    {
+        var origin = visual.TranslatePoint(default, relativeTo)
+            ?? throw new InvalidOperationException($"{visual.GetType().Name} has no transform to {relativeTo.GetType().Name}.");
+        return new Rect(origin, visual.Bounds.Size);
+    }
+
+    private static void AssertNear(double expected, double actual, string what) =>
+        Assert.True(
+            Math.Abs(expected - actual) <= FrameTolerance,
+            $"{what}: expected {expected:0.##}, actual {actual:0.##}.");
+
+    private static FramePixels CapturePixels(Window window)
+    {
+        using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("Headless rendering returned no frame.");
+        using var locked = frame.Lock();
+        var width = locked.Size.Width;
+        var height = locked.Size.Height;
+        var bytes = new byte[locked.RowBytes * height];
+        Marshal.Copy(locked.Address, bytes, 0, bytes.Length);
+        var scaleX = width / window.ClientSize.Width;
+        var scaleY = height / window.ClientSize.Height;
+        return new FramePixels(bytes, width, height, locked.RowBytes, scaleX, scaleY);
+    }
+
+    private static bool IsDark(Color color) => color.R < 40 && color.G < 40 && color.B < 40;
+
+    private static bool IsColor(Color color, Color expected) =>
+        Math.Abs(color.R - expected.R) <= 12 && Math.Abs(color.G - expected.G) <= 12 && Math.Abs(color.B - expected.B) <= 12;
+
+    private sealed record FramePixels(byte[] Bytes, int Width, int Height, int Stride, double ScaleX, double ScaleY)
+    {
+        public Color At(double x, double y)
+        {
+            var px = Math.Clamp((int)Math.Floor(x * ScaleX), 0, Width - 1);
+            var py = Math.Clamp((int)Math.Floor(y * ScaleY), 0, Height - 1);
+            var i = py * Stride + px * 4;
+            return Color.FromArgb(Bytes[i + 3], Bytes[i + 2], Bytes[i + 1], Bytes[i]);
+        }
     }
 
     private static void AssertSingleLineCentered(TextBox box)

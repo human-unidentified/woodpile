@@ -7,6 +7,7 @@
 
 ### Fixed
 - Keyboard focus on buttons, check boxes and radio buttons follows their rounded corners instead of a square outline.
+- The keyboard focus frame of a check box or radio button is centered on its glyph with an even gap.
 - Text inside single-line text boxes is centered vertically; multiline text boxes stay top-aligned.
 
 ## [0.5.1] - 2026-12-30

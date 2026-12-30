@@ -40,6 +40,7 @@ For colors, sizes, roles and dialog rules, see [ui-guidelines.md](ui-guidelines.
 | A hidden or cut control still gets the focus with `Tab`. | Turn it off or remove it from the tab order. |
 | The focus is lost after a dialog or a sheet closes. | Return it to the control that had it. |
 | The focus frame of a rounded control is a square outline that cuts the corners. | Give the control a focus adorner with the same corner radius as the control. |
+| The focus frame is shifted or has uneven gaps around the glyph. | Center it on the visible shape so that the focus frame surrounds the control evenly on all sides; no asymmetric gap or shift. |
 | Text sits high in a single-line text box. | Center the content vertically and keep vertical padding out of the field. |
 | A screen reader says a class name. | Rows need `ToString()` or `AutomationProperties.Name`. An icon needs a name. "Expand" alone is not enough: say "Expand feature". |
 

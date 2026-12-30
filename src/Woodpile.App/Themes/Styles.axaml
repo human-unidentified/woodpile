@@ -22,6 +22,49 @@
                         CornerRadius="8" />
             </Border>
         </FocusAdornerTemplate>
+        <!-- Check boxes and radio buttons frame their 20 px glyph with an even 3 px gap. -->
+        <FocusAdornerTemplate x:Key="WpCheckBoxFocusAdorner">
+            <Border BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}"
+                    BorderThickness="{DynamicResource SystemControlFocusVisualPrimaryThickness}"
+                    CornerRadius="10"
+                    Width="32"
+                    Height="32"
+                    Margin="-6,0,0,0"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top">
+                <Border BorderBrush="{DynamicResource SystemControlFocusVisualSecondaryBrush}"
+                        BorderThickness="{DynamicResource SystemControlFocusVisualSecondaryThickness}"
+                        CornerRadius="8" />
+            </Border>
+        </FocusAdornerTemplate>
+        <FocusAdornerTemplate x:Key="WpCheckBoxTopFocusAdorner">
+            <Border BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}"
+                    BorderThickness="{DynamicResource SystemControlFocusVisualPrimaryThickness}"
+                    CornerRadius="10"
+                    Width="32"
+                    Height="32"
+                    Margin="-6,-6,0,0"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top">
+                <Border BorderBrush="{DynamicResource SystemControlFocusVisualSecondaryBrush}"
+                        BorderThickness="{DynamicResource SystemControlFocusVisualSecondaryThickness}"
+                        CornerRadius="8" />
+            </Border>
+        </FocusAdornerTemplate>
+        <FocusAdornerTemplate x:Key="WpRadioFocusAdorner">
+            <Border BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}"
+                    BorderThickness="{DynamicResource SystemControlFocusVisualPrimaryThickness}"
+                    CornerRadius="16"
+                    Width="32"
+                    Height="32"
+                    Margin="-6,0,0,0"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top">
+                <Border BorderBrush="{DynamicResource SystemControlFocusVisualSecondaryBrush}"
+                        BorderThickness="{DynamicResource SystemControlFocusVisualSecondaryThickness}"
+                        CornerRadius="14" />
+            </Border>
+        </FocusAdornerTemplate>
         <ControlTheme x:Key="NumberStepperButton" TargetType="RepeatButton">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -173,25 +216,29 @@
     </Style>
 
     <!-- Check boxes and radio buttons: gap between glyph and label. The type selectors of ToggleButton do not match them. -->
+    <!-- Check boxes and radio buttons do not clip, so their focus frame can grow outside the bounds; the adorner layer clips it to viewports. -->
     <Style Selector="CheckBox">
         <Setter Property="Padding" Value="8,0,0,0" />
         <Setter Property="MinHeight" Value="24" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="FocusAdorner" Value="{StaticResource WpButtonFocusAdorner}" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="FocusAdorner" Value="{StaticResource WpCheckBoxFocusAdorner}" />
     </Style>
     <Style Selector="RadioButton">
         <Setter Property="Padding" Value="8,0,0,0" />
         <Setter Property="MinHeight" Value="24" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="FocusAdorner" Value="{StaticResource WpRoundFocusAdorner}" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="FocusAdorner" Value="{StaticResource WpRadioFocusAdorner}" />
     </Style>
 
     <!-- Dialog option: the glyph is 20 px and centered on the first line of the label; a hint goes under the label. -->
     <Style Selector="CheckBox.opt">
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="VerticalContentAlignment" Value="Top" />
+        <Setter Property="FocusAdorner" Value="{StaticResource WpCheckBoxTopFocusAdorner}" />
     </Style>
     <Style Selector="CheckBox.opt /template/ Grid#RootGrid > Grid">
         <Setter Property="Height" Value="NaN" />
