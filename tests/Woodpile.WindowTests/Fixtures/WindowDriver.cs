@@ -286,6 +286,17 @@ public sealed class WindowDriver(MainWindow window)
             return;
         }
 
+        foreach (var ownedDialog in Window.OwnedWindows.OfType<DialogBase>().ToList())
+        {
+            ownedDialog.Close();
+        }
+
+        if (Window.OwnedWindows.OfType<DialogBase>().Any())
+        {
+            await WaitForAsync(() => !Window.OwnedWindows.OfType<DialogBase>().Any(),
+                () => $"Owned dialogs still open: {Window.OwnedWindows.Count}");
+        }
+
         Window.Close();
         ConfirmDialog? dialog = null;
         await WaitForAsync(
