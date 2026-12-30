@@ -10,4 +10,5 @@ public enum MachineAbility
     SymbolicLink,
     GitLastModified,
     GitReftable,
+    LineBreakInPath,
 }

@@ -30,6 +30,58 @@ public sealed class WorktreeAndSubmoduleParserGitTests
         Assert.Equal(40, worktree.HeadSha.Length);
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("2.36.0", true)]
+    [InlineData("2.35.8", false)]
+    [InlineData("2.32.0", false)]
+    public async Task WorktreeParser_ReadAsync_AsksForNulFieldsFromGit236(string? version, bool nulFields)
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        var linked = Path.Combine(repo.RepoPath, ".git", "linked копия 'one'");
+        repo.Run("worktree", "add", "--quiet", "-b", "linked", linked);
+        var log = new MemoryCommandLog();
+        var runner = new GitRunner(
+            repo.Runner.ExecutablePath,
+            log,
+            version: version is null ? null : GitVersion.Parse(version));
+
+        var worktrees = await new WorktreeParser(runner).ReadAsync(repo.RepoPath);
+
+        Assert.Equal(nulFields, Assert.Single(log.Entries).Arguments.Contains("-z"));
+        Assert.Equal(["main", "linked"], worktrees.Select(worktree => worktree.Branch));
+        Assert.Equal(Path.GetFullPath(linked), worktrees[1].Path);
+    }
+
+    [NeedsFact(MachineAbility.LineBreakInPath)]
+    public async Task WorktreeParser_ReadAsync_KeepsLineBreaksTabsAndQuotesInPath()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        var folder = Directory.CreateTempSubdirectory("woodpile-worktree-").FullName;
+        try
+        {
+            var linked = Path.Combine(folder, "a\nb\t\"c\"\r");
+            repo.Run("worktree", "add", "--quiet", "-b", "linked", linked);
+            repo.Run("worktree", "lock", "--reason", "two\n\nworktree lines", linked);
+
+            var worktrees = await new WorktreeParser(repo.Runner).ReadAsync(repo.RepoPath);
+
+            Assert.Equal(2, worktrees.Count);
+            Assert.EndsWith("/a\nb\t\"c\"\r", worktrees[1].Path, StringComparison.Ordinal);
+            Assert.True(Directory.Exists(worktrees[1].Path));
+            Assert.Equal("linked", worktrees[1].Branch);
+            Assert.True(worktrees[1].IsLocked);
+        }
+        finally
+        {
+            TestDirectory.Delete(folder);
+        }
+    }
+
     [Fact]
     public async Task SubmoduleParser_WithoutGitmodulesOrGitlink_ReturnsEmptyWithoutSubmoduleCommand()
     {
