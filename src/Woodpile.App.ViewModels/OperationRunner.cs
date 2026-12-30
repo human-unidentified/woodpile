@@ -87,7 +87,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
             }
         }
 
-        if (string.IsNullOrEmpty(error) && !progress.StopRequested && (!progress.ShowOutput || closeOnSuccess))
+        if (string.IsNullOrEmpty(error) && !progress.StopRequested && !progress.KeepOpen && (!progress.ShowOutput || closeOnSuccess))
         {
             progress.Dismiss();
         }

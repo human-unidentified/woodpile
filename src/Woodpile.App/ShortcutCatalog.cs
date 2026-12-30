@@ -43,6 +43,7 @@ internal static class ShortcutCatalog
         new(Repository, "Ctrl+Shift+F", "Fetch", Surface.MenuAndButton, "_Fetch…", ShortcutCommand.Fetch),
         new(Repository, "Ctrl+Shift+L", "Pull", Surface.MenuAndButton, "_Pull…", ShortcutCommand.Pull),
         new(Repository, "Ctrl+Shift+P", "Push", Surface.MenuAndButton, "P_ush…", ShortcutCommand.Push),
+        new(Repository, "Ctrl+Shift+U", "Update all branches", Surface.Menu, "Update _all branches", ShortcutCommand.UpdateAll),
 
         new(Changes, "Ctrl+Enter", "Commit changes from the commit message box", Surface.MenuAndButton, "_Commit…"),
         new(Changes, "Ctrl+Shift+S", "Stage all unstaged changes", Surface.MenuAndButton, "Stage _all", ShortcutCommand.StageAll),

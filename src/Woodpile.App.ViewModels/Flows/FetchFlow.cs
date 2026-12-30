@@ -21,6 +21,13 @@ public sealed class FetchFlow(MainWindowViewModel main, OperationRunner operatio
         main.FetchOverwriteTags = result.ForceTags;
         main.PersistPreferences();
         var options = new FetchOptions(result.FetchAllRemotes, result.Prune, result.FetchAllTags, result.ForceTags);
-        await operations.RunAsync(tab, ProgressTitle.Fetch, (output, token) => tab.FetchAsync(options, output, token), kind: ProgressKind.Network);
+        await FetchAsync(tab, options);
     }
+
+    /// <summary>Fetches from every remote with no dialog, as the auto-fetch does.</summary>
+    public Task RunAllAsync(RepoTabViewModel tab) =>
+        FetchAsync(tab, new FetchOptions(AllRemotes: true, Prune: true, Tags: false));
+
+    private Task FetchAsync(RepoTabViewModel tab, FetchOptions options) =>
+        operations.RunAsync(tab, ProgressTitle.Fetch, (output, token) => tab.FetchAsync(options, output, token), kind: ProgressKind.Network);
 }

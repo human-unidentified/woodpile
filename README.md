@@ -60,6 +60,7 @@ Not there yet: interactive rebase, clone, init, remote management (add, rename, 
 | `Ctrl+D` | Open the selected file in the external diff tool (set it in **Settings → External tools**) |
 | `Ctrl+Enter` | Commit changes from the commit message box |
 | `Ctrl+Shift+F` / `Ctrl+Shift+L` / `Ctrl+Shift+P` | Fetch / Pull / Push |
+| `Ctrl+Shift+U` | Update all local branches from their upstreams |
 | `Ctrl+Shift+S` | Stage all unstaged changes |
 | `Ctrl+Shift+M` | Go to the commit message box |
 | `Space` | Stage or unstage the selected changes; select the focused history commit |

@@ -319,6 +319,13 @@
         <Setter Property="FontSize" Value="{DynamicResource UiFont12}" />
         <Setter Property="Foreground" Value="{DynamicResource WpTextBrush}" />
     </Style>
+    <!-- The arrow of a split toolbar button. It is as high as the button before it. -->
+    <Style Selector="Button.tbig.menuArrow">
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Padding" Value="2,6" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
     <Style Selector="Button.tbig:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource WpHoverBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
