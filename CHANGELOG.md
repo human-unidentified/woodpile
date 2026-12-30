@@ -9,6 +9,7 @@
 - Compare branches previews the selected commit in the same window on a single click; double-click, Enter or the context menu opens it in History, and the commit menu can copy the SHA or return to the branch changes.
 
 ### Fixed
+- Force delete of a branch keeps the branch when another Git process adds a commit to it during the delete.
 - Keyboard focus on buttons, check boxes and radio buttons follows their rounded corners instead of a square outline.
 - The keyboard focus frame of a check box or radio button is centered on its glyph with an even gap.
 - Text inside single-line text boxes is centered vertically; multiline text boxes stay top-aligned.
