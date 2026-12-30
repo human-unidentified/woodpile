@@ -1,4 +1,5 @@
 using Woodpile.Git.Parsing;
+using Woodpile.Git.Running;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.Git.Parsing;
@@ -26,5 +27,20 @@ public sealed class WorktreeAndSubmoduleParserGitTests
         }
 
         Assert.Equal(40, worktree.HeadSha.Length);
+    }
+
+    [Fact]
+    public async Task SubmoduleParser_WithoutGitmodules_ReturnsEmptyWithoutRunningGit()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("file.txt", "content");
+        repo.Commit("Base commit");
+        var log = new MemoryCommandLog();
+        var parser = new SubmoduleParser(new GitRunner(repo.Runner.ExecutablePath, log));
+
+        var submodules = await parser.ReadAsync(repo.RepoPath);
+
+        Assert.Empty(submodules);
+        Assert.Empty(log.Entries);
     }
 }

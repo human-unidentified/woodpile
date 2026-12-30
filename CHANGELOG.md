@@ -15,6 +15,7 @@
 - The main toolbar stays on one row and puts actions that do not fit in a More menu.
 - Blame commit hashes now use seven characters like the rest of the app.
 - Sidebar rows and section headers now have full tooltips and accessible names. Worktree, branch, tag, stash, submodule and working copy hints show full paths, counts, state and actions.
+- Refreshing a repository without a `.gitmodules` file no longer starts Git to list submodules, so opening and refreshing is faster on Windows.
 
 ### Fixed
 - Closing or restarting after a crash no longer asks for a second idle-close confirmation.

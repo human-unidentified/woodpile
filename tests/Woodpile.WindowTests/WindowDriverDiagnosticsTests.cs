@@ -29,8 +29,9 @@ public sealed class WindowDriverDiagnosticsTests
             Assert.Contains("Focused: Button", text);
             Assert.Contains($"Selected commit: {tab.CommitDetails.SelectedCommit!.Sha} 'First'", text);
             Assert.Contains("Recent git commands:", text);
-            Assert.Contains("git ", text);
-            Assert.Contains("status", text);
+            Assert.Contains(
+                text.Split(Environment.NewLine),
+                line => line.Contains(" | git ", StringComparison.Ordinal));
         });
     }
 }

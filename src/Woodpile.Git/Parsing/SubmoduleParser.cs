@@ -16,6 +16,13 @@ public sealed class SubmoduleParser
         string repoPath,
         CancellationToken cancellationToken = default)
     {
+        // On Windows, "git submodule" is a shell script that starts several processes. Without a .gitmodules
+        // file there is nothing to list.
+        if (!File.Exists(Path.Combine(repoPath, ".gitmodules")))
+        {
+            return [];
+        }
+
         var result = await _runner.RunAsync(
             repoPath,
             ["submodule", "status", "--recursive"],
