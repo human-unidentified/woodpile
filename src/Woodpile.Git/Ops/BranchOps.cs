@@ -219,9 +219,8 @@ public sealed class BranchOps
         Action<string>? onOutput,
         CancellationToken cancellationToken)
     {
-        var tip = await ReadTipAsync(repoPath, branchName, "^{commit}", cancellationToken).ConfigureAwait(false);
-        // A branch whose commit is missing has nothing to back up, but it can still be deleted.
-        var expected = tip ?? await ReadTipAsync(repoPath, branchName, string.Empty, cancellationToken).ConfigureAwait(false);
+        var refName = $"refs/heads/{branchName}";
+        var expected = await ReadObjectAsync(repoPath, refName, cancellationToken).ConfigureAwait(false);
         if (expected is null)
         {
             // Git reports the problem. "-d" keeps a branch that appears now with unmerged commits.
@@ -229,6 +228,8 @@ public sealed class BranchOps
             return;
         }
 
+        // A branch whose commit is missing has nothing to back up, but it can still be deleted.
+        var tip = await ReadObjectAsync(repoPath, expected + "^{commit}", cancellationToken).ConfigureAwait(false);
         var backup = tip is null
             ? null
             : await new RewriteOps(_runner)
@@ -240,15 +241,15 @@ public sealed class BranchOps
             await ThrowIfInUseAsync(repoPath, branchName, deleteToken).ConfigureAwait(false);
             await _runner.RunAsync(
                 repoPath,
-                ["update-ref", "--no-deref", "-d", $"refs/heads/{branchName}", expected],
+                ["update-ref", "--no-deref", "-d", refName, expected],
                 cancellationToken: deleteToken,
                 onOutput: onOutput).ConfigureAwait(false);
         }
         catch (Exception exception) when (backup is not null)
         {
-            var current = await ReadTipAsync(repoPath, branchName, "^{commit}", CancellationToken.None).ConfigureAwait(false);
+            var current = await ReadObjectAsync(repoPath, refName, CancellationToken.None).ConfigureAwait(false);
             // The backup is extra only while the branch still holds the same commit.
-            if (current == backup.Sha)
+            if (current == expected)
             {
                 await new RewriteOps(_runner)
                     .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
@@ -269,15 +270,10 @@ public sealed class BranchOps
 
     private async Task ThrowIfInUseAsync(string repoPath, string branchName, CancellationToken cancellationToken)
     {
-        if (await new BranchUseReader(_runner).FindWorktreeAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false)
-            is { } worktree)
+        if (await new BranchUseReader(_runner).FindUseAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false)
+            is { } use)
         {
-            throw new GitException(
-                _runner.ExecutablePath,
-                ["branch", "-D", "--end-of-options", branchName],
-                repoPath,
-                1,
-                $"error: cannot delete branch '{branchName}' used by worktree at '{worktree}'");
+            throw new InvalidOperationException($"Branch '{branchName}' {use}. It was not deleted.");
         }
     }
 
@@ -295,13 +291,13 @@ public sealed class BranchOps
         }
     }
 
-    private async Task<string?> ReadTipAsync(string repoPath, string branchName, string peel, CancellationToken cancellationToken)
+    private async Task<string?> ReadObjectAsync(string repoPath, string revision, CancellationToken cancellationToken)
     {
-        var tip = await _runner.RunAsync(
+        var result = await _runner.RunAsync(
             repoPath,
-            ["rev-parse", "--verify", "--quiet", $"refs/heads/{branchName}{peel}"],
+            ["rev-parse", "--verify", "--quiet", revision],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken: cancellationToken).ConfigureAwait(false);
-        return tip.ExitCode == 0 ? tip.StandardOutput.Trim() : null;
+        return result.ExitCode == 0 ? result.StandardOutput.Trim() : null;
     }
 }

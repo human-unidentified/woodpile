@@ -72,13 +72,13 @@ public sealed class RefBackupTests
     }
 
     [Fact]
-    public async Task ForceDeleteBranch_WhenGitRefuses_KeepsNoBackup()
+    public async Task ForceDeleteBranch_WhenCheckedOut_KeepsNoBackup()
     {
         using var repo = new TempRepo();
         repo.WriteFile("file.txt", "base\n");
         repo.Commit("Base");
 
-        await Assert.ThrowsAsync<GitException>(
+        await Assert.ThrowsAsync<InvalidOperationException>(
             () => new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "main", force: true));
 
         Assert.Empty(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));

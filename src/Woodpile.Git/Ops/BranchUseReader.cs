@@ -3,7 +3,7 @@ using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Ops;
 
-/// <summary>Finds the worktree that makes "git branch -D" refuse a branch.</summary>
+/// <summary>Finds a use of a branch that makes "git branch -D" refuse it.</summary>
 internal sealed class BranchUseReader
 {
     private readonly GitRunner _runner;
@@ -13,12 +13,13 @@ internal sealed class BranchUseReader
         _runner = runner;
     }
 
-    public async Task<string?> FindWorktreeAsync(string repoPath, string branchName, CancellationToken cancellationToken)
+    /// <returns>The end of a sentence about the branch, such as "is checked out in worktree '...'", or null.</returns>
+    public async Task<string?> FindUseAsync(string repoPath, string branchName, CancellationToken cancellationToken)
     {
         var worktrees = await new WorktreeParser(_runner).ReadAsync(repoPath, cancellationToken).ConfigureAwait(false);
         if (worktrees.FirstOrDefault(worktree => worktree.Branch == branchName) is { } checkedOut)
         {
-            return checkedOut.Path;
+            return $"is checked out in worktree '{checkedOut.Path}'";
         }
 
         // During a rebase or a bisect HEAD is detached, and only the state files name the branch.
@@ -30,18 +31,20 @@ internal sealed class BranchUseReader
         var commonDir = Path.GetFullPath(Path.Combine(repoPath, WorktreeLossReader.RemoveLineTerminator(result.StandardOutput)));
         try
         {
-            if (await IsInStateFilesAsync(commonDir, branchName, cancellationToken).ConfigureAwait(false))
+            if (await FindOperationAsync(commonDir, branchName, cancellationToken).ConfigureAwait(false) is { } mainOperation)
             {
-                return worktrees.FirstOrDefault(worktree => worktree.IsMain)?.Path ?? commonDir;
+                var path = worktrees.FirstOrDefault(worktree => worktree.IsMain)?.Path ?? commonDir;
+                return $"is used by a {mainOperation} in worktree '{path}'";
             }
 
             var linked = Path.Combine(commonDir, "worktrees");
             foreach (var gitDir in Directory.Exists(linked) ? Directory.GetDirectories(linked) : [])
             {
-                if (await IsInStateFilesAsync(gitDir, branchName, cancellationToken).ConfigureAwait(false))
+                if (await FindOperationAsync(gitDir, branchName, cancellationToken).ConfigureAwait(false) is { } operation)
                 {
                     var gitFile = (await ReadLinesAsync(Path.Combine(gitDir, "gitdir"), cancellationToken).ConfigureAwait(false))[0];
-                    return Path.GetDirectoryName(Path.GetFullPath(Path.Combine(gitDir, gitFile))) ?? gitDir;
+                    var path = Path.GetDirectoryName(Path.GetFullPath(Path.Combine(gitDir, gitFile))) ?? gitDir;
+                    return $"is used by a {operation} in worktree '{path}'";
                 }
             }
 
@@ -54,19 +57,25 @@ internal sealed class BranchUseReader
         }
     }
 
-    private static async Task<bool> IsInStateFilesAsync(string gitDir, string branchName, CancellationToken cancellationToken)
+    private static async Task<string?> FindOperationAsync(string gitDir, string branchName, CancellationToken cancellationToken)
     {
         var refName = $"refs/heads/{branchName}";
         foreach (var file in new[] { "rebase-merge/head-name", "rebase-merge/update-refs", "rebase-apply/head-name" })
         {
             if ((await ReadLinesAsync(Path.Combine(gitDir, file), cancellationToken).ConfigureAwait(false)).Contains(refName))
             {
-                return true;
+                return "rebase";
             }
         }
 
+        // Git ignores a BISECT_START that is left without the log.
+        if (!File.Exists(Path.Combine(gitDir, "BISECT_LOG")))
+        {
+            return null;
+        }
+
         var bisectStart = (await ReadLinesAsync(Path.Combine(gitDir, "BISECT_START"), cancellationToken).ConfigureAwait(false))[0];
-        return bisectStart == branchName || bisectStart == refName;
+        return bisectStart == branchName || bisectStart == refName ? "bisect" : null;
     }
 
     private static async Task<string[]> ReadLinesAsync(string path, CancellationToken cancellationToken)

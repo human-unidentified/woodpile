@@ -49,14 +49,14 @@ public sealed class BranchDeleteGitTests : IDisposable
     }
 
     [Theory]
-    [InlineData("main tree", "topic")]
-    [InlineData("other tree", "topic")]
-    [InlineData("rebase", "topic")]
-    [InlineData("rebase --apply", "topic")]
-    [InlineData("rebase --update-refs", "middle")]
-    [InlineData("bisect", "topic")]
-    [InlineData("rebase in main tree", "topic")]
-    public async Task ForceDelete_BranchInUse_IsRefusedLikeGitDoes(string use, string branch)
+    [InlineData("main tree", "topic", "is checked out in")]
+    [InlineData("other tree", "topic", "is checked out in")]
+    [InlineData("rebase", "topic", "is used by a rebase in")]
+    [InlineData("rebase --apply", "topic", "is used by a rebase in")]
+    [InlineData("rebase --update-refs", "middle", "is used by a rebase in")]
+    [InlineData("bisect", "topic", "is used by a bisect in")]
+    [InlineData("rebase in main tree", "topic", "is used by a rebase in")]
+    public async Task ForceDelete_BranchInUse_IsRefusedLikeGitDoes(string use, string branch, string reason)
     {
         var folder = use.Contains("main tree", StringComparison.Ordinal) ? _repo.RepoPath : _worktree;
         if (folder == _worktree)
@@ -81,11 +81,11 @@ public sealed class BranchDeleteGitTests : IDisposable
             Assert.Throws<GitException>(() => _repo.Run("branch", "-D", branch)).StandardError,
             StringComparison.Ordinal);
 
-        var error = await Assert.ThrowsAsync<GitException>(
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
             () => new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, branch, force: true));
 
-        Assert.Contains($"annot delete branch '{branch}'", error.StandardError, StringComparison.Ordinal);
-        Assert.Contains(Path.GetFileName(folder), error.StandardError, StringComparison.Ordinal);
+        Assert.StartsWith($"Branch '{branch}' {reason} worktree '", error.Message, StringComparison.Ordinal);
+        Assert.Contains(Path.GetFileName(folder), error.Message, StringComparison.Ordinal);
         Assert.Equal(before, FindSha("refs/heads/" + branch));
         Assert.Empty(await ListBackupsAsync());
     }
@@ -95,7 +95,7 @@ public sealed class BranchDeleteGitTests : IDisposable
     {
         _repo.Run("worktree", "add", "--quiet", "--detach", _worktree);
 
-        await Assert.ThrowsAsync<GitException>(
+        await Assert.ThrowsAsync<InvalidOperationException>(
             () => new BranchOps(_repo.Runner).DeleteAsync(_worktree, "main", force: true));
 
         Assert.NotNull(FindSha("refs/heads/main"));
@@ -202,6 +202,40 @@ public sealed class BranchDeleteGitTests : IDisposable
 
         Assert.False(File.Exists(Path.Combine(_repo.RepoPath, ".git", "refs", "heads", "broken")));
         Assert.Empty(await ListBackupsAsync());
+    }
+
+    [Fact]
+    public async Task ForceDelete_BisectStartWithoutARunningBisect_Succeeds()
+    {
+        _repo.WriteFile(".git/BISECT_START", "topic\n");
+
+        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "topic", force: true);
+
+        Assert.Null(FindSha("refs/heads/topic"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ForceDelete_BranchWithATagObject_BacksUpItsCommit(bool locked)
+    {
+        _repo.Run("tag", "-a", "-m", "Tag", "v1", "topic");
+        var tag = Sha("refs/tags/v1");
+        _repo.WriteFile(".git/refs/heads/tagged", tag + "\n");
+        var operations = new BranchOps(_repo.Runner);
+        if (locked)
+        {
+            _repo.WriteFile(".git/refs/heads/tagged.lock", string.Empty);
+            await Assert.ThrowsAsync<GitException>(() => operations.DeleteAsync(_repo.RepoPath, "tagged", force: true));
+            Assert.Equal(tag, Sha("refs/heads/tagged"));
+            Assert.Empty(await ListBackupsAsync());
+            return;
+        }
+
+        await operations.DeleteAsync(_repo.RepoPath, "tagged", force: true);
+
+        Assert.False(File.Exists(Path.Combine(_repo.RepoPath, ".git", "refs", "heads", "tagged")));
+        Assert.Equal(_tip, Assert.Single(await ListBackupsAsync()).Sha);
     }
 
     private BranchOps OperationsWithBackupHook(Action afterBackup) =>
