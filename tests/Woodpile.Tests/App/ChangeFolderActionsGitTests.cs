@@ -156,21 +156,12 @@ public sealed class ChangeFolderActionsGitTests
     {
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var items = (await ReadAsync(session))
-            .Select(change => new FileChangeItem(change.Path, change.OldPath, Letter(change.Status), change.IsStaged))
+            .Select(change => new FileChangeItem(change.Path, change.OldPath, change.Status, change.IsStaged))
             .ToList();
         var trees = new ChangeTrees();
         trees.Update(items.Where(item => item.IsStaged).ToList(), items.Where(item => !item.IsStaged).ToList(), true, null);
         return (session, trees);
     }
-
-    private static char Letter(FileChangeStatus status) => status switch
-    {
-        FileChangeStatus.Added => 'A',
-        FileChangeStatus.Deleted => 'D',
-        FileChangeStatus.Renamed => 'R',
-        FileChangeStatus.Untracked => '?',
-        _ => 'M',
-    };
 
     private static IReadOnlyList<FileChangeItem> FilesOfFolder(ChangeTrees trees, bool isStaged, string key)
     {

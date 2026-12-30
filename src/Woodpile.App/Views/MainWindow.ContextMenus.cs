@@ -181,7 +181,7 @@ public sealed partial class MainWindow
 
         AddAction(items.All(item => item.IsStaged) ? "Unstage" : "Stage", () => ToggleStageFilesAsync(tab, items));
         var discardBlocked = DisabledActionRules.DiscardBlockedReason(
-            items.Any(item => item.IsStaged), anyFileInConflict: items.Any(item => item.Status == 'U'));
+            items.Any(item => item.IsStaged), anyFileInConflict: items.Any(item => item.IsInConflict));
         var touched = DiscardTargets.CountTouched(items, path => Path.Exists(Path.Combine(ToRepoFullPath(tab, path), ".git")));
         var count = touched == 1 ? "1 file" : $"{touched} files";
         var discardHeader = items.All(item => item.IsNewOnDisk)
@@ -401,7 +401,7 @@ public sealed partial class MainWindow
         if (change is not null)
         {
             var discardBlocked = DisabledActionRules.DiscardBlockedReason(
-                change.IsStaged, singleFile: true, anyFileInConflict: change.Status == 'U');
+                change.IsStaged, singleFile: true, anyFileInConflict: change.IsInConflict);
             AddAction(
                 change.IsNewOnDisk ? "Delete" : "Discard changes...",
                 () => DiscardSelectedChangeAsync(tab, [change]),

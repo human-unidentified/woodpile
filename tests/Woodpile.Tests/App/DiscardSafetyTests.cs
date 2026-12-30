@@ -449,7 +449,7 @@ public sealed class DiscardSafetyTests
         repo.Run("add", "A.txt");
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var items = (await session.ReadStatusAsync()).Changes
-            .Select(change => new FileChangeItem(change.Path, change.OldPath, Letter(change.Status), change.IsStaged));
+            .Select(change => new FileChangeItem(change.Path, change.OldPath, change.Status, change.IsStaged));
 
         await new IndexOps(repo.Runner).UnstageAsync(repo.RepoPath, DiscardTargets.ForUnstage(items));
 
@@ -469,10 +469,10 @@ public sealed class DiscardSafetyTests
     public void CountWithLostEdits_LeavesOutNewAndUntrackedFiles() =>
         Assert.Equal(1, DiscardTargets.CountWithLostEdits(
             [
-                new("edited.txt", null, 'M', IsStaged: true),
-                new("edited.txt", null, 'M', IsStaged: false),
-                new("added.txt", null, 'A', IsStaged: true),
-                new("untracked.txt", null, '?', IsStaged: false),
+                new("edited.txt", null, FileChangeStatus.Modified, IsStaged: true),
+                new("edited.txt", null, FileChangeStatus.Modified, IsStaged: false),
+                new("added.txt", null, FileChangeStatus.Added, IsStaged: true),
+                new("untracked.txt", null, FileChangeStatus.Untracked, IsStaged: false),
             ],
             ["added.txt"]));
 
@@ -482,7 +482,7 @@ public sealed class DiscardSafetyTests
         var looked = new List<string>();
 
         var count = DiscardTargets.CountTouched(
-            [new("a.txt", null, '?', false), new("folder/", null, '?', false), new("b.txt", null, 'M', false)],
+            [new("a.txt", null, FileChangeStatus.Untracked, false), new("folder/", null, FileChangeStatus.Untracked, false), new("b.txt", null, FileChangeStatus.Modified, false)],
             path =>
             {
                 looked.Add(path);
@@ -632,7 +632,7 @@ public sealed class DiscardSafetyTests
 
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var items = (await session.ReadStatusAsync()).Changes
-            .Select(change => new FileChangeItem(change.Path, change.OldPath, Letter(change.Status), change.IsStaged))
+            .Select(change => new FileChangeItem(change.Path, change.OldPath, change.Status, change.IsStaged))
             .ToList();
         var ops = new DiscardOps(session, new Bin());
         var paths = DiscardTargets.ForAll(items);
@@ -729,7 +729,7 @@ public sealed class DiscardSafetyTests
     {
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var paths = DiscardTargets.ForAll((await session.ReadStatusAsync()).Changes
-            .Select(change => new FileChangeItem(change.Path, change.OldPath, Letter(change.Status), change.IsStaged)
+            .Select(change => new FileChangeItem(change.Path, change.OldPath, change.Status, change.IsStaged)
             {
                 MovedFrom = change.MovedFrom,
             }));
@@ -771,24 +771,13 @@ public sealed class DiscardSafetyTests
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var items = (await session.ReadStatusAsync()).Changes
             .Where(change => !change.IsStaged && selected(change.Path))
-            .Select(change => new FileChangeItem(change.Path, change.OldPath, Letter(change.Status), IsStaged: false))
+            .Select(change => new FileChangeItem(change.Path, change.OldPath, change.Status, IsStaged: false))
             .ToList();
         var selection = await DiscardTargets.ForSelectionAsync(items, folder => session.ReadUntrackedFilesAsync(folder), fromFolder);
         await new DiscardOps(session, shell).DiscardAsync(
             selection.Tracked, selection.UntrackedFiles, selection.UntrackedFolders, selection.IntentToAdd);
         return (items, selection);
     }
-
-    private static char Letter(FileChangeStatus status) => status switch
-    {
-        FileChangeStatus.Added => 'A',
-        FileChangeStatus.Deleted => 'D',
-        FileChangeStatus.Renamed => 'R',
-        FileChangeStatus.Untracked => '?',
-        FileChangeStatus.Copied => 'C',
-        FileChangeStatus.Unmerged => 'U',
-        _ => 'M',
-    };
 
     private static string Full(TempRepo repo, string path) => Path.Combine(repo.RepoPath, path);
 

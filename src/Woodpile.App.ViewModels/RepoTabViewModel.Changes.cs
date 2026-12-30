@@ -66,7 +66,7 @@ public partial class RepoTabViewModel
     public bool HasSelectedChange => SelectedChange is not null;
 
     public string? SelectedDiscardBlockedReason =>
-        DisabledActionRules.DiscardBlockedReason(false, anyFileInConflict: SelectedChanges.Any(change => change.Status == 'U'));
+        DisabledActionRules.DiscardBlockedReason(false, anyFileInConflict: SelectedChanges.Any(change => change.IsInConflict));
 
     public bool CanDiscardSelectedChange => HasSelectedChange && SelectedDiscardBlockedReason is null;
 
@@ -550,16 +550,4 @@ public partial class RepoTabViewModel
 
         return null;
     }
-
-    private static char StatusLetter(FileChangeStatus status) => status switch
-    {
-        FileChangeStatus.Added => 'A',
-        FileChangeStatus.Deleted => 'D',
-        FileChangeStatus.Renamed => 'R',
-        FileChangeStatus.Copied => 'C',
-        FileChangeStatus.TypeChanged => 'T',
-        FileChangeStatus.Unmerged => 'U',
-        FileChangeStatus.Untracked => '?',
-        _ => 'M',
-    };
 }

@@ -468,7 +468,7 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
     private static CommitFileItem ToFileItem(FileChange change) => new(
         change.Path,
         change.OldPath,
-        $"{StatusLetter(change.Status)}  {change.Path}",
+        $"{FileStatusName.Letter(change.Status)}  {change.Path}",
         change.Status)
     {
         BlobOid = change.NewOid,
@@ -480,18 +480,6 @@ public sealed partial class BranchCompareViewModel : ViewModelBase, IDisposable
         },
         Mode = change.NewMode,
         Change = change,
-    };
-
-    private static char StatusLetter(FileChangeStatus status) => status switch
-    {
-        FileChangeStatus.Added => 'A',
-        FileChangeStatus.Deleted => 'D',
-        FileChangeStatus.Renamed => 'R',
-        FileChangeStatus.Copied => 'C',
-        FileChangeStatus.TypeChanged => 'T',
-        FileChangeStatus.Unmerged => 'U',
-        FileChangeStatus.Untracked => '?',
-        _ => 'M',
     };
 
     private static string CommitCount(int count) => count == 1 ? "1 commit" : $"{count} commits";

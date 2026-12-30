@@ -23,10 +23,10 @@ public sealed class DiscardTargetsTests
     {
         List<FileChangeItem> items =
         [
-            new("src/changed.cs", null, 'M', false),
-            new("src/gone.cs", null, 'D', false),
-            new("src/new.cs", null, '?', false),
-            new("src/folder/", null, '?', false),
+            new("src/changed.cs", null, FileChangeStatus.Modified, false),
+            new("src/gone.cs", null, FileChangeStatus.Deleted, false),
+            new("src/new.cs", null, FileChangeStatus.Untracked, false),
+            new("src/folder/", null, FileChangeStatus.Untracked, false),
         ];
 
         var selection = await DiscardTargets.ForSelectionAsync(
@@ -39,15 +39,16 @@ public sealed class DiscardTargetsTests
     }
 
     [Fact]
-    public void ForUnstage_AddsTheOldPathOfARenameButNotOfACopy()
+    public void ForUnstage_AddsTheOldPathOfARenameButNotOfACopyOrUnknownStatus()
     {
         var paths = DiscardTargets.ForUnstage(
         [
-            new FileChangeItem("core/a.cs", "lib/a.cs", 'R', IsStaged: true),
-            new FileChangeItem("core/b.cs", "lib/b.cs", 'C', IsStaged: true),
+            new FileChangeItem("core/a.cs", "lib/a.cs", FileChangeStatus.Renamed, IsStaged: true),
+            new FileChangeItem("core/b.cs", "lib/b.cs", FileChangeStatus.Copied, IsStaged: true),
+            new FileChangeItem("core/c.cs", "lib/c.cs", (FileChangeStatus)99, IsStaged: true),
         ]);
 
-        Assert.Equal(["core/a.cs", "lib/a.cs", "core/b.cs"], paths);
+        Assert.Equal(["core/a.cs", "lib/a.cs", "core/b.cs", "core/c.cs"], paths);
     }
 
     [Fact]
@@ -55,9 +56,9 @@ public sealed class DiscardTargetsTests
     {
         List<FileChangeItem> items =
         [
-            new("changed.cs", null, 'M', false),
-            new("new.cs", null, '?', false),
-            new("folder/", null, '?', false),
+            new("changed.cs", null, FileChangeStatus.Modified, false),
+            new("new.cs", null, FileChangeStatus.Untracked, false),
+            new("folder/", null, FileChangeStatus.Untracked, false),
         ];
         var selection = await DiscardTargets.ForSelectionAsync(
             items,
@@ -73,9 +74,9 @@ public sealed class DiscardTargetsTests
     {
         List<FileChangeItem> items =
         [
-            new("changed.cs", null, 'M', false),
-            new("new.cs", null, '?', false),
-            new("gone.cs", null, '?', false),
+            new("changed.cs", null, FileChangeStatus.Modified, false),
+            new("new.cs", null, FileChangeStatus.Untracked, false),
+            new("gone.cs", null, FileChangeStatus.Untracked, false),
         ];
         var selection = new DiscardSelection(
             ["changed.cs"],
@@ -95,8 +96,8 @@ public sealed class DiscardTargetsTests
     {
         List<FileChangeItem> items =
         [
-            new("new1.txt", null, '?', false),
-            new("new2.txt", null, '?', false),
+            new("new1.txt", null, FileChangeStatus.Untracked, false),
+            new("new2.txt", null, FileChangeStatus.Untracked, false),
         ];
         var selection = new DiscardSelection(
             [],
@@ -117,9 +118,9 @@ public sealed class DiscardTargetsTests
     {
         List<FileChangeItem> items =
         [
-            new("new1.txt", null, '?', false),
-            new("new2.txt", null, '?', false),
-            new("new3.txt", null, '?', false),
+            new("new1.txt", null, FileChangeStatus.Untracked, false),
+            new("new2.txt", null, FileChangeStatus.Untracked, false),
+            new("new3.txt", null, FileChangeStatus.Untracked, false),
         ];
         var selection = new DiscardSelection(
             [],
@@ -141,10 +142,10 @@ public sealed class DiscardTargetsTests
     {
         List<FileChangeItem> items =
         [
-            new("changed.cs", null, 'M', false),
-            new("new1.txt", null, '?', false),
-            new("new2.txt", null, '?', false),
-            new("new3.txt", null, '?', false),
+            new("changed.cs", null, FileChangeStatus.Modified, false),
+            new("new1.txt", null, FileChangeStatus.Untracked, false),
+            new("new2.txt", null, FileChangeStatus.Untracked, false),
+            new("new3.txt", null, FileChangeStatus.Untracked, false),
         ];
         var selection = new DiscardSelection(
             ["changed.cs"],
@@ -165,9 +166,9 @@ public sealed class DiscardTargetsTests
     {
         var paths = DiscardTargets.ForAll(
         [
-            new FileChangeItem("new.txt", "old.txt", 'R', IsStaged: true),
-            new FileChangeItem("new.txt", null, 'M', IsStaged: false),
-            new FileChangeItem("untracked.txt", null, '?', IsStaged: false),
+            new FileChangeItem("new.txt", "old.txt", FileChangeStatus.Renamed, IsStaged: true),
+            new FileChangeItem("new.txt", null, FileChangeStatus.Modified, IsStaged: false),
+            new FileChangeItem("untracked.txt", null, FileChangeStatus.Untracked, IsStaged: false),
         ]);
 
         Assert.Equal(["new.txt", "old.txt"], paths);

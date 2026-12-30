@@ -203,7 +203,7 @@ internal sealed class ShownChanges
             Path.Combine(_repoPath, change.Path),
             versions.GetValueOrDefault(change),
             change.IsStaged,
-            followsLink: change.Status is '?' or 'U');
+            followsLink: change.Status is FileChangeStatus.Untracked or FileChangeStatus.Unmerged);
 
     private static Dictionary<FileChangeItem, string?> ReadVersions(IReadOnlyList<FileChangeItem> changes, RepoStatus? status)
     {

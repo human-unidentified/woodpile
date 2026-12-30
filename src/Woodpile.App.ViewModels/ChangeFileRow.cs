@@ -1,3 +1,5 @@
+using Woodpile.Git.Model;
+
 namespace Woodpile.App.ViewModels;
 
 public sealed class ChangeFileRow(FileChangeItem file, string label, int depth, bool isInTree) : IFileRow
@@ -26,7 +28,7 @@ public sealed class ChangeFileRow(FileChangeItem file, string label, int depth, 
                 return File.Path;
             }
 
-            var verb = File.Status == 'C' ? "Copied" : "Renamed";
+            var verb = File.Status == FileChangeStatus.Copied ? "Copied" : "Renamed";
             return $"{File.Path}{Environment.NewLine}{verb} from {File.OldPath}";
         }
     }
@@ -35,7 +37,7 @@ public sealed class ChangeFileRow(FileChangeItem file, string label, int depth, 
 
     public string CheckName => $"{(File.IsStaged ? "Unstage" : "Stage")} {File.Path}";
 
-    public string StatusName => FileStatusName.Of(File.StatusText);
+    public string StatusName => FileStatusName.Of(File.Status);
 
     public bool IsAdded => File.IsAdded;
 
@@ -45,9 +47,9 @@ public sealed class ChangeFileRow(FileChangeItem file, string label, int depth, 
 
     public bool IsRenamed => File.IsRenamed;
 
-    public bool IsUntracked => File.StatusText == "?";
+    public bool IsUntracked => File.Status == FileChangeStatus.Untracked;
 
-    public bool IsInConflict => File.StatusText == "U";
+    public bool IsInConflict => File.IsInConflict;
 
     // Screen readers take the row name from ToString.
     public override string ToString() => $"{StatusName} {Text}";

@@ -1,3 +1,5 @@
+using Woodpile.Git.Model;
+
 namespace Woodpile.App.ViewModels;
 
 /// <param name="UntrackedFiles">The files that go to the Recycle Bin.</param>
@@ -37,7 +39,7 @@ public static class DiscardTargets
             {
                 tracked.Add(item.Path);
             }
-            else if (item.Status != '?')
+            else if (item.Status != FileChangeStatus.Untracked)
             {
                 files.Add(item.Path);
                 intentToAdd.Add(item.Path);
@@ -71,23 +73,23 @@ public static class DiscardTargets
     /// <summary>The paths for an unstage. A rename has two, else the old path stays deleted in the index.</summary>
     public static IReadOnlyList<string> ForUnstage(IEnumerable<FileChangeItem> items) =>
         items
-            .SelectMany(item => item.Status == 'R' && item.OldPath is { } oldPath ? [item.Path, oldPath] : new[] { item.Path })
+            .SelectMany(item => item.Status == FileChangeStatus.Renamed && item.OldPath is { } oldPath ? [item.Path, oldPath] : new[] { item.Path })
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
     /// <summary>The files that the list shows as deleted from disk.</summary>
     public static IReadOnlyList<string> ShownDeleted(IEnumerable<FileChangeItem> items) =>
-        items.Where(item => !item.IsStaged && item.Status == 'D').Select(item => item.Path).ToList();
+        items.Where(item => !item.IsStaged && item.Status == FileChangeStatus.Deleted).Select(item => item.Path).ToList();
 
     public static int CountTouched(IReadOnlyList<FileChangeItem> items, Func<string, bool> hasGitFolder) =>
         // A nested repository stays where it is, so it does not count. git lists it as a folder, so only those rows
         // need a look on disk.
-        items.Count(item => !(item.Status == '?' && IsFolder(item.Path) && hasGitFolder(item.Path)));
+        items.Count(item => !(item.Status == FileChangeStatus.Untracked && IsFolder(item.Path) && hasGitFolder(item.Path)));
 
     /// <summary>The files whose edits "Discard all" throws away. New files go to the bin with their edits.</summary>
     public static int CountWithLostEdits(IEnumerable<FileChangeItem> items, IReadOnlyList<string> newFiles) =>
         items
-            .Where(item => item.Status != '?')
+            .Where(item => item.Status != FileChangeStatus.Untracked)
             .Select(item => item.Path)
             .Distinct(StringComparer.Ordinal)
             .Except(newFiles, StringComparer.Ordinal)
@@ -98,8 +100,8 @@ public static class DiscardTargets
     /// <summary>The paths of all tracked changes. A rename has two.</summary>
     public static IReadOnlyList<string> ForAll(IEnumerable<FileChangeItem> changes) =>
         changes
-            .Where(item => item.Status != '?')
-            .SelectMany(item => item.Status == 'R' && (item.OldPath ?? item.MovedFrom) is { } oldPath ? [item.Path, oldPath] : new[] { item.Path })
+            .Where(item => item.Status != FileChangeStatus.Untracked)
+            .SelectMany(item => item.Status == FileChangeStatus.Renamed && (item.OldPath ?? item.MovedFrom) is { } oldPath ? [item.Path, oldPath] : new[] { item.Path })
             .Distinct(StringComparer.Ordinal)
             .ToList();
 }

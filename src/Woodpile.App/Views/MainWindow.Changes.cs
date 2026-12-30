@@ -108,7 +108,7 @@ public sealed partial class MainWindow
     /// <summary>A stage marks a conflict as resolved. So it asks first when the markers are still in a file.</summary>
     private async Task<bool> ConfirmStageConflictsAsync(RepoTabViewModel tab, IEnumerable<FileChangeItem> items)
     {
-        var conflicted = items.Where(item => item.Status == 'U').Select(item => item.Path).ToList();
+        var conflicted = items.Where(item => item.IsInConflict).Select(item => item.Path).ToList();
         if (conflicted.Count == 0)
         {
             return true;
@@ -463,7 +463,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (DisabledActionRules.DiscardBlockedReason(false, anyFileInConflict: items.Any(item => item.Status == 'U')) is { } blocked)
+        if (DisabledActionRules.DiscardBlockedReason(false, anyFileInConflict: items.Any(item => item.IsInConflict)) is { } blocked)
         {
             await ShowTabDialogAsync(tab, new ErrorDialog("Discard", blocked));
             return;

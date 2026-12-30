@@ -1,17 +1,33 @@
+using Woodpile.Git.Model;
+
 namespace Woodpile.App.ViewModels;
 
-/// <summary>Names the status letter of a file, for the tooltip of its icon and for screen readers.</summary>
+/// <summary>The status letter and name of a file change, for display and screen readers.</summary>
 public static class FileStatusName
 {
-    public static string Of(string letter) => letter switch
+    public static string Letter(FileChangeStatus status) => status switch
     {
-        "A" => "Added",
-        "D" => "Deleted",
-        "R" => "Renamed",
-        "C" => "Copied",
-        "T" => "Type changed",
-        "U" => "Conflict",
-        "?" => "Untracked",
-        _ => "Modified",
+        FileChangeStatus.Added => "A",
+        FileChangeStatus.Deleted => "D",
+        FileChangeStatus.Renamed => "R",
+        FileChangeStatus.Copied => "C",
+        FileChangeStatus.TypeChanged => "T",
+        FileChangeStatus.Unmerged => "U",
+        FileChangeStatus.Untracked => "?",
+        FileChangeStatus.Modified => "M",
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unknown file change status."),
+    };
+
+    public static string Of(FileChangeStatus status) => status switch
+    {
+        FileChangeStatus.Added => "Added",
+        FileChangeStatus.Deleted => "Deleted",
+        FileChangeStatus.Renamed => "Renamed",
+        FileChangeStatus.Copied => "Copied",
+        FileChangeStatus.TypeChanged => "Type changed",
+        FileChangeStatus.Unmerged => "Conflict",
+        FileChangeStatus.Untracked => "Untracked",
+        FileChangeStatus.Modified => "Modified",
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unknown file change status."),
     };
 }
