@@ -168,7 +168,7 @@ public partial class RepoTabViewModel
     private string? _commitBlockedReason;
 
     // Only "Continue merge" takes the message from the box.
-    private bool IsContinueBlocked => AbortOperationName == "merge" && CommitBlockedReason is not null;
+    private bool IsContinueBlocked => ShownOperation.State == RepoState.Merging && CommitBlockedReason is not null;
 
     public bool IsContinueEnabled => CanContinueOperation && !IsContinueBlocked;
 

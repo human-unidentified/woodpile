@@ -99,6 +99,36 @@ public sealed class OperationBannerFormatterTests
         Assert.Equal(expected, OperationBannerFormatter.ContinueTooltip("merge", remaining));
     }
 
+    private const string GenericLoss = "All edits in the conflicted files and all staged changes are lost.";
+    private const string RebaseLoss = "Resolved conflicts and all uncommitted changes in tracked files are lost.";
+    private const string AmLoss = "The patches that are already applied are removed from the branch. All edits in the conflicted files and all staged changes are lost. If you committed since git am stopped, Git only ends the am and changes nothing.";
+
+    [Theory]
+    [InlineData(RepoState.Clean, GenericLoss)]
+    [InlineData(RepoState.Merging, GenericLoss)]
+    [InlineData(RepoState.Rebasing, RebaseLoss)]
+    [InlineData(RepoState.ApplyingPatches, AmLoss)]
+    [InlineData(RepoState.CherryPicking, GenericLoss)]
+    [InlineData(RepoState.Reverting, GenericLoss)]
+    [InlineData(RepoState.Bisecting, GenericLoss)]
+    public void AbortLoss_NamesTheLostWorkOfTheOperation(RepoState state, string expected)
+    {
+        Assert.Equal(expected, OperationBannerFormatter.AbortLoss(state));
+    }
+
+    [Theory]
+    [InlineData(RepoState.Clean, GenericLoss)]
+    [InlineData(RepoState.Merging, GenericLoss)]
+    [InlineData(RepoState.Rebasing, RebaseLoss)]
+    [InlineData(RepoState.ApplyingPatches, GenericLoss)]
+    [InlineData(RepoState.CherryPicking, GenericLoss)]
+    [InlineData(RepoState.Reverting, GenericLoss)]
+    [InlineData(RepoState.Bisecting, GenericLoss)]
+    public void SkipLoss_WarnsAboutTrackedChangesOnlyForRebase(RepoState state, string expected)
+    {
+        Assert.Equal(expected, OperationBannerFormatter.SkipLoss(state));
+    }
+
     [Fact]
     public void Am_ShowsTheBranchAndThePatchNumber()
     {

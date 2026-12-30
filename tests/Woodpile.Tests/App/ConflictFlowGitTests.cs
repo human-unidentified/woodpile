@@ -221,6 +221,25 @@ public sealed class ConflictFlowGitTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Abort_Rebase_WarnsThatTrackedChangesAreLost()
+    {
+        await StartConflictAsync("a.txt", "rebase", "one");
+
+        _dialogs.Answer(false);
+        await _main.Conflicts.AbortAsync(_tab);
+
+        Assert.Equal(
+            new ConfirmRequest(
+                "Abort rebase",
+                "Abort the rebase?",
+                "Resolved conflicts and all uncommitted changes in tracked files are lost.",
+                "Abort rebase",
+                Dangerous: true),
+            Assert.Single(_dialogs.Shown));
+        Assert.True(Directory.Exists(Path.Combine(_repo.RepoPath, ".git", "rebase-merge")));
+    }
+
+    [Fact]
     public async Task Skip_CherryPick_CancelKeepsIt_ConfirmDropsIt()
     {
         await StartConflictAsync("b.txt", "cherry-pick", "one");
