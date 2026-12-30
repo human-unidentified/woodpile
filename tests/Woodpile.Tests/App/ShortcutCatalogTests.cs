@@ -17,6 +17,9 @@ public sealed class ShortcutCatalogTests
     private static readonly string ViewsCode = string.Concat(
         Directory.EnumerateFiles(ViewsFolder, "*.cs").Select(File.ReadAllText));
 
+    private static readonly string ShortcutsSource =
+        File.ReadAllText(Path.Combine(ViewsFolder, "MainWindow.Shortcuts.cs"));
+
     public static TheoryData<string> Groups()
     {
         var data = new TheoryData<string>();
@@ -52,6 +55,17 @@ public sealed class ShortcutCatalogTests
 
         Assert.Equal(commands.Length, entries.Count);
         Assert.All(commands, command => Assert.Single(entries, entry => entry.Command == command));
+    }
+
+    [Fact]
+    public void EveryCommand_HasOneHandlerCase()
+    {
+        var wrong = Enum.GetValues<ShortcutCommand>()
+            .Where(command => Regex.Matches(ShortcutsSource, $@"\bcase ShortcutCommand\.{command}\b").Count != 1)
+            .Select(command => command.ToString())
+            .ToList();
+
+        Assert.Empty(wrong);
     }
 
     [Fact]
