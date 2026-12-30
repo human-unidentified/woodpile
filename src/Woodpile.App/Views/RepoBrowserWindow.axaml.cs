@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Flows;
 using Woodpile.Git.Model;
 
 namespace Woodpile.App.Views;
@@ -38,6 +39,8 @@ public sealed partial class RepoBrowserWindow : Window
     private bool _treeRootBeforeFilter;
     private double _filterScrollOffset;
     private bool _restoringFilterScroll;
+    private bool _closeConfirmed;
+    private bool _closePromptOpen;
 
     internal async Task<BrowserPathSelection> SelectRequestAsync(
         BrowserNavigationRequest request,
@@ -67,6 +70,11 @@ public sealed partial class RepoBrowserWindow : Window
     public RepoBrowserWindow()
     {
         InitializeComponent();
+        ToolTip.SetTip(FilterBox, Shortcuts.Format("Filter files by part of the path. Ctrl+P focuses this filter; Enter opens a match and Esc clears it."));
+        ToolTip.SetTip(ContentsModeButton, Shortcuts.Format("Show Contents (Ctrl+1). In the main window, Ctrl+1 selects the Bottom layout."));
+        ToolTip.SetTip(HistoryModeButton, Shortcuts.Format("Show History (Ctrl+2). In the main window, Ctrl+2 selects the Right layout."));
+        ToolTip.SetTip(BlameModeButton, Shortcuts.Format("Show Blame (Ctrl+3). In the main window, Ctrl+3 selects the Off layout."));
+        ToolTip.SetShowOnDisabled(BlameModeButton, true);
         TreeList.AddHandler(KeyDownEvent, OnTreeKeyDown, RoutingStrategies.Tunnel);
         FilterBox.AddHandler(KeyDownEvent, OnFilterKeyDown, RoutingStrategies.Tunnel);
         FilterList.AddHandler(KeyDownEvent, OnFilterListKeyDown, RoutingStrategies.Tunnel);
@@ -121,7 +129,7 @@ public sealed partial class RepoBrowserWindow : Window
             WindowState = WindowState.Maximized;
         }
 
-        viewModel.CloseRequested += Close;
+        viewModel.CloseRequested += CloseWithoutConfirmation;
         viewModel.ContentsScrollRequested += OnContentsScrollRequested;
         Opened += OnOpened;
         Closing += OnClosing;
@@ -169,6 +177,17 @@ public sealed partial class RepoBrowserWindow : Window
 
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
+        if (!_closeConfirmed && e.CloseReason != WindowCloseReason.OSShutdown)
+        {
+            e.Cancel = true;
+            if (!_closePromptOpen)
+            {
+                Dispatcher.UIThread.Post(async () => await UiErrorBoundary.RunUiAsync(this, ConfirmCloseAsync, "Close Browse files"));
+            }
+
+            return;
+        }
+
         if (WindowState == WindowState.Normal)
         {
             _normalPosition = Position;
@@ -185,6 +204,36 @@ public sealed partial class RepoBrowserWindow : Window
             _normalSize.Height,
             WindowState == WindowState.Maximized,
             treeWidth > MinTreeWidth ? treeWidth : 0));
+    }
+
+    internal void CloseWithoutConfirmation()
+    {
+        _closeConfirmed = true;
+        Close();
+    }
+
+    private async Task ConfirmCloseAsync()
+    {
+        if (_closePromptOpen || _closeConfirmed || !IsVisible)
+        {
+            return;
+        }
+
+        _closePromptOpen = true;
+        bool confirmed;
+        try
+        {
+            confirmed = await new CloseConfirmationFlow(new AvaloniaDialogs(() => this)).BrowseAsync();
+        }
+        finally
+        {
+            _closePromptOpen = false;
+        }
+
+        if (confirmed)
+        {
+            CloseWithoutConfirmation();
+        }
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -205,7 +254,7 @@ public sealed partial class RepoBrowserWindow : Window
             }
 
             viewModel.PropertyChanged -= OnViewModelPropertyChanged;
-            viewModel.CloseRequested -= Close;
+            viewModel.CloseRequested -= CloseWithoutConfirmation;
             viewModel.ContentsScrollRequested -= OnContentsScrollRequested;
             BlameHost.ViewModel = null;
             ContentsView.Cleanup();

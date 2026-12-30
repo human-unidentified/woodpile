@@ -81,7 +81,8 @@ public sealed class CloseDuringQuietDiscardWindowTests(HeadlessApp app)
 
             await driver.WaitForAsync(() => closed || driver.Window.OwnedWindows.OfType<ErrorDialog>().Any());
             Assert.False(closed);
-            await driver.WaitForAsync(() => wholeWindow ? !operations.CloseAfterOperations : driver.ViewModel.Tabs.Count == 0);
+            await driver.WaitForAsync(() => wholeWindow ? !operations.CloseAfterOperations
+                : withQuestion ? driver.ViewModel.Tabs.Count == 0 : driver.ViewModel.Tabs.Contains(tab));
             var error = driver.Window.OwnedWindows.OfType<ErrorDialog>().Single();
             Assert.Contains(
                 error.GetVisualDescendants().OfType<TextBlock>(),
@@ -94,6 +95,12 @@ public sealed class CloseDuringQuietDiscardWindowTests(HeadlessApp app)
 
             error.Close();
             await run;
+            if (!wholeWindow && !withQuestion)
+            {
+                driver.Press(PhysicalKey.W, WindowDriver.PlatformModifier);
+                await driver.ConfirmCloseAsync(driver.Window);
+                await driver.WaitForAsync(() => driver.ViewModel.Tabs.Count == 0);
+            }
         });
     }
 }

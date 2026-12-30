@@ -66,6 +66,7 @@ public sealed class RepoBrowserLastChangeWindowTests(HeadlessApp app)
                 Assert.NotNull(ToolTip.GetTip(cell));
             }
             window.Close();
+            await driver.ConfirmCloseAsync(window);
         });
     }
 
@@ -83,6 +84,7 @@ public sealed class RepoBrowserLastChangeWindowTests(HeadlessApp app)
             Assert.Contains("unavailable", model.ContentsNotice);
             Assert.True(model.ShowLastChangeColumn);
             window.Close();
+            await driver.ConfirmCloseAsync(window);
         });
     }
 

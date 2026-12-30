@@ -274,13 +274,54 @@ public sealed class WindowDriver(MainWindow window)
     public Task WaitForIdleAsync() => WaitForAsync(() => !ViewModel.Tabs.Any(tab => tab.IsBusy));
 
     /// <summary>Closes the tabs first, so no git command and no file watcher holds a repository.</summary>
-    public void Close()
+    public async Task CloseAsync()
     {
         foreach (var tab in ViewModel.Tabs.ToList())
         {
             ViewModel.CloseTab(tab);
         }
 
+        if (!Window.IsVisible)
+        {
+            return;
+        }
+
+        foreach (var ownedDialog in Window.OwnedWindows.OfType<DialogBase>().ToList())
+        {
+            ownedDialog.Close();
+        }
+
+        if (Window.OwnedWindows.OfType<DialogBase>().Any())
+        {
+            await WaitForAsync(() => !Window.OwnedWindows.OfType<DialogBase>().Any(),
+                () => $"Owned dialogs still open: {Window.OwnedWindows.Count}");
+        }
+
         Window.Close();
+        ConfirmDialog? dialog = null;
+        await WaitForAsync(
+            () => !Window.IsVisible || (dialog = Window.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) is not null,
+            () => $"Window visible: {Window.IsVisible}, owned dialogs: {Window.OwnedWindows.Count}");
+        if (Window.IsVisible)
+        {
+            await ConfirmDialogAsync(dialog!);
+        }
+
+        await WaitForAsync(() => !Window.IsVisible, () => $"Window still visible; owned dialogs: {Window.OwnedWindows.Count}");
+    }
+
+    public async Task ConfirmCloseAsync(Window owner)
+    {
+        ConfirmDialog? dialog = null;
+        await WaitForAsync(() => (dialog = owner.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) is not null);
+        await ConfirmDialogAsync(dialog!);
+    }
+
+    private async Task ConfirmDialogAsync(ConfirmDialog dialog)
+    {
+        dialog.GetVisualDescendants().OfType<Button>()
+            .Single(button => button.Content is string text && text != "Cancel")
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await WaitForAsync(() => !dialog.IsVisible);
     }
 }

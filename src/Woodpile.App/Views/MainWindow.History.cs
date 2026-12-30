@@ -444,18 +444,6 @@ public sealed partial class MainWindow
         }, "File history");
     }
 
-    private void OnFindInHistoryClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel { ActiveTab: { } tab })
-        {
-            tab.IsChangesView = false;
-            tab.FileHistory.Close();
-        }
-
-        SearchBox.Focus();
-        SearchBox.SelectAll();
-    }
-
     private async void OnParentClick(object? sender, RoutedEventArgs e)
     {
         await RunUiAsync(async () =>

@@ -12,7 +12,7 @@ internal static class ShortcutFocusRule
         && modifiers == KeyModifiers.None
         && key is Key.Escape or Key.Enter;
 
-    public static bool SkipProgressKey(KeyEventArgs e, Control? focused)
+    public static bool SkipWindowKey(KeyEventArgs e, Control? focused, bool clearSelection = false)
     {
         var textInput = FindTextBox(focused);
         if (!ShouldSkip(e.Key, e.KeyModifiers, textInput is not null))
@@ -20,7 +20,7 @@ internal static class ShortcutFocusRule
             return false;
         }
 
-        if (e.Key == Key.Escape && textInput is { } box && box.SelectionStart != box.SelectionEnd)
+        if (clearSelection && e.Key == Key.Escape && textInput is { } box && box.SelectionStart != box.SelectionEnd)
         {
             box.ClearSelection();
             e.Handled = true;

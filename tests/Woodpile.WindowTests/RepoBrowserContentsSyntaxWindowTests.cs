@@ -401,6 +401,7 @@ public sealed class RepoBrowserContentsSyntaxWindowTests(HeadlessApp app)
         };
 
         WindowDriver.Press(browser, PhysicalKey.W, WindowDriver.PlatformModifier);
+        await driver.ConfirmCloseAsync(browser);
         await driver.WaitForAsync(() => FindBrowser() is null);
         return references;
     }

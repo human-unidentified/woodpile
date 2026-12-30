@@ -576,6 +576,7 @@ public sealed class RepoBrowserFilterWindowTests(HeadlessApp app)
             if (Window.IsVisible)
             {
                 Window.Close();
+                await driver.ConfirmCloseAsync(Window);
             }
 
             await driver.WaitForAsync(() => !Window.IsVisible && !host.HasSubscribers);

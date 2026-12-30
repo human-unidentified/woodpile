@@ -55,7 +55,7 @@ public sealed class ShortcutChordTests
         Assert.Equal(ShortcutCommand.LayoutBottom, ShortcutCatalog.Find(ShortcutChord.From(Key.NumPad1, Platform)));
         Assert.Equal(ShortcutCommand.LayoutRight, ShortcutCatalog.Find(ShortcutChord.From(Key.D2, Platform)));
         Assert.Equal(ShortcutCommand.LayoutOff, ShortcutCatalog.Find(ShortcutChord.From(Key.D3, Platform)));
-        Assert.Equal(ShortcutCommand.FindInHistory, ShortcutCatalog.Find(ShortcutChord.From(Key.F, Platform)));
+        Assert.Equal(ShortcutCommand.Find, ShortcutCatalog.Find(ShortcutChord.From(Key.F, Platform)));
         Assert.Equal(ShortcutCommand.Blame, ShortcutCatalog.Find(ShortcutChord.From(Key.A, Platform | KeyModifiers.Shift)));
     }
 

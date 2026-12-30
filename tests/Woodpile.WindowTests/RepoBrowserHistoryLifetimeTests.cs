@@ -196,6 +196,7 @@ public sealed class RepoBrowserHistoryLifetimeTests(HeadlessApp app)
         }
 
         WindowDriver.Press(browser, PhysicalKey.W, WindowDriver.PlatformModifier);
+        await driver.ConfirmCloseAsync(browser);
         await driver.WaitForAsync(() => FindBrowserOrDefault() is null);
         Assert.Null(model.History);
         Assert.False(model.IsBlameMode);
@@ -251,6 +252,7 @@ public sealed class RepoBrowserHistoryLifetimeTests(HeadlessApp app)
         };
 
         window.Close();
+        await driver.ConfirmCloseAsync(window);
         await driver.WaitForAsync(() => !window.IsVisible && !browser.Host.HasSubscribers);
         gate.TrySetResult();
         Task[] pending;

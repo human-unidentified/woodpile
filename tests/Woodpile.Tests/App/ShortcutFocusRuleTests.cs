@@ -8,13 +8,13 @@ public sealed class ShortcutFocusRuleTests
     [Theory]
     [InlineData(Key.Escape)]
     [InlineData(Key.Enter)]
-    public void UnmodifiedProgressKey_InTextInput_IsSkipped(Key key) =>
+    public void UnmodifiedWindowKey_InTextInput_IsSkipped(Key key) =>
         Assert.True(ShortcutFocusRule.ShouldSkip(key, KeyModifiers.None, focusIsTextInput: true));
 
     [Theory]
     [InlineData(Key.Escape)]
     [InlineData(Key.Enter)]
-    public void UnmodifiedProgressKey_OutsideTextInput_IsNotSkipped(Key key) =>
+    public void UnmodifiedWindowKey_OutsideTextInput_IsNotSkipped(Key key) =>
         Assert.False(ShortcutFocusRule.ShouldSkip(key, KeyModifiers.None, focusIsTextInput: false));
 
     [Theory]
@@ -34,6 +34,19 @@ public sealed class ShortcutFocusRuleTests
     [Theory]
     [InlineData(Key.Escape)]
     [InlineData(Key.Enter)]
-    public void ModifiedProgressKey_InTextInput_IsNotSkipped(Key key) =>
+    public void ModifiedWindowKey_InTextInput_IsNotSkipped(Key key) =>
         Assert.False(ShortcutFocusRule.ShouldSkip(key, Shortcuts.PlatformModifier, focusIsTextInput: true));
+
+    [Theory]
+    [InlineData(Key.Tab)]
+    [InlineData(Key.F3)]
+    [InlineData(Key.A)]
+    public void OtherUnmodifiedKeys_InTextInput_AreNotSkipped(Key key) =>
+        Assert.False(ShortcutFocusRule.ShouldSkip(key, KeyModifiers.None, focusIsTextInput: true));
+
+    [Theory]
+    [InlineData(Key.Enter)]
+    [InlineData(Key.Escape)]
+    public void ShiftWindowKey_InTextInput_IsNotSkipped(Key key) =>
+        Assert.False(ShortcutFocusRule.ShouldSkip(key, KeyModifiers.Shift, focusIsTextInput: true));
 }

@@ -530,6 +530,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             Assert.Equal(BrowserDetailMode.Contents, model.DetailMode);
             Assert.Equal(error, model.Banner);
             window.Close();
+            await driver.ConfirmCloseAsync(window);
             await driver.WaitForAsync(() => !window.IsVisible);
         });
     }

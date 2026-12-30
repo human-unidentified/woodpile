@@ -3,16 +3,21 @@
 ## [Unreleased]
 
 ### Added
+- Navigate diff search results with F3 and Shift+F3.
 - Search in a focused diff with Ctrl+F, with match highlights and keyboard navigation.
 - Previous and next match buttons next to the match counter in the Contents search bar of Browse files.
 - Compare a local or remote branch with the current branch in a window that lists the commits on both sides, the changed files and the file diff, and opens the chosen commit in History.
 
 ### Changed
+- Closing a repository tab or main or Browse files window now asks for confirmation.
+- Keyboard shortcut help now includes Browse files, sidebar, Blame and command log actions; Browse tooltips explain its mode and filter shortcuts.
+- Find in the View menu now searches the focused diff, blame file or history.
 - The main toolbar stays on one row and puts actions that do not fit in a More menu.
 - Blame commit hashes now use seven characters like the rest of the app.
 - Sidebar rows and section headers now have full tooltips and accessible names. Worktree, branch, tag, stash, submodule and working copy hints show full paths, counts, state and actions.
 
 ### Fixed
+- Closing or restarting after a crash no longer asks for a second idle-close confirmation.
 - Refreshing Browse files keeps keyboard focus in the file tree when its rows are replaced.
 - A terminal or editor opened from a Woodpile that a commit hook started no longer inherits `GIT_EDITOR=:`, so commits in that terminal use the configured editor.
 - `Browse files` no longer shows the Refresh button with a filled background when the window opens.

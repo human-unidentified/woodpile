@@ -165,6 +165,12 @@ public sealed class DiffViewControl : Decorator
             OpenFind();
             e.Handled = true;
         }
+        else if (!e.Handled && _findBar.IsVisible && e.Key == Key.F3
+            && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift)
+        {
+            NavigateFind(e.KeyModifiers == KeyModifiers.Shift ? -1 : 1);
+            e.Handled = true;
+        }
     }
 
     public IReadOnlyList<DiffLine>? Lines

@@ -108,7 +108,7 @@ public sealed class ShortcutCatalogTests
         Assert.Equal(ShortcutCommand.LayoutBottom, ShortcutCatalog.Find("Ctrl+NumPad1"));
         Assert.Equal(ShortcutCommand.LayoutRight, ShortcutCatalog.Find("Ctrl+2"));
         Assert.Equal(ShortcutCommand.LayoutOff, ShortcutCatalog.Find("Ctrl+3"));
-        Assert.Equal(ShortcutCommand.FindInHistory, ShortcutCatalog.Find("Ctrl+F"));
+        Assert.Equal(ShortcutCommand.Find, ShortcutCatalog.Find("Ctrl+F"));
         Assert.Equal(ShortcutCommand.Refresh, ShortcutCatalog.Find("F5"));
         Assert.Null(ShortcutCatalog.Find("Ctrl+Shift+X"));
         Assert.Null(ShortcutCatalog.Find("NumPad1"));
@@ -139,7 +139,45 @@ public sealed class ShortcutCatalogTests
         var entries = ShortcutCatalog.Entries.Where(entry => entry.Group == ShortcutCatalog.Diff).ToList();
 
         Assert.Contains(entries, entry => entry.Keys == "Ctrl+F" && entry.Action == "Find in the focused diff");
-        Assert.Contains(entries, entry => entry.Keys == "Enter / Shift+Enter" && entry.Action == "Next / previous diff search match");
+        Assert.Contains(entries, entry => entry.Keys == "Enter / Shift+Enter / F3 / Shift+F3" && entry.Action == "Next / previous diff search match");
+    }
+
+    [Fact]
+    public void FindMenu_DescribesItsContext()
+    {
+        var entry = Assert.Single(ShortcutCatalog.Entries, entry => entry.Command == ShortcutCommand.Find);
+        Assert.Equal("_Find…", entry.Menu);
+        Assert.Equal("Find in the focused diff, blame file or history", entry.Action);
+    }
+
+    [Theory]
+    [InlineData(ShortcutCatalog.BrowseFiles, "Ctrl+F")]
+    [InlineData(ShortcutCatalog.BrowseFiles, "F3 / Shift+F3")]
+    [InlineData(ShortcutCatalog.BrowseFiles, "Enter / Shift+Enter")]
+    [InlineData(ShortcutCatalog.BrowseFiles, "Esc")]
+    [InlineData(ShortcutCatalog.BrowseFiles, "Ctrl+W")]
+    [InlineData(ShortcutCatalog.BrowseFiles, "F5")]
+    [InlineData(ShortcutCatalog.History, "F2")]
+    [InlineData(ShortcutCatalog.History, "Delete")]
+    [InlineData(ShortcutCatalog.History, "Menu / Shift+F10")]
+    [InlineData(ShortcutCatalog.Blame, "Ctrl+C")]
+    [InlineData(ShortcutCatalog.Blame, "Alt+Up / Alt+Down")]
+    [InlineData(ShortcutCatalog.CommandLog, "Ctrl+C")]
+    [InlineData(ShortcutCatalog.CommandLog, "Ctrl+Shift+C")]
+    public void LocalShortcuts_AppearInTheExpectedGroup(string group, string keys)
+    {
+        Assert.Contains(ShortcutCatalog.Entries, entry =>
+            entry.Group == group && entry.Keys == keys && entry.Where == ShortcutCatalog.Surface.Local);
+    }
+
+    [Fact]
+    public void RefreshAndBrowseModeDescriptions_NameTheirScope()
+    {
+        Assert.Equal("Refresh the current repository",
+            Assert.Single(ShortcutCatalog.Entries, entry => entry.Command == ShortcutCommand.Refresh).Action);
+        Assert.Contains("main window",
+            Assert.Single(ShortcutCatalog.Entries, entry => entry.Group == ShortcutCatalog.BrowseFiles
+                && entry.Keys == "Ctrl+1 / Ctrl+2 / Ctrl+3").Action, StringComparison.Ordinal);
     }
 
     [Fact]

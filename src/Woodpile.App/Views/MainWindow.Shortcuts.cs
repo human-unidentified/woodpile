@@ -35,7 +35,7 @@ public sealed partial class MainWindow
             var modifier = PlatformModifier;
             if (viewModel.ActiveTab is { Progress.IsVisible: true } progressTab)
             {
-                if (e.Key == Key.Escape && !ShortcutFocusRule.SkipProgressKey(e, GetFocusedControl()))
+                if (e.Key == Key.Escape && !ShortcutFocusRule.SkipWindowKey(e, GetFocusedControl(), clearSelection: true))
                 {
                     e.Handled = true;
                     if (progressTab.Progress.IsRunning)
@@ -50,7 +50,7 @@ public sealed partial class MainWindow
                     return;
                 }
 
-                if (e.Key == Key.Enter && !ShortcutFocusRule.SkipProgressKey(e, GetFocusedControl()))
+                if (e.Key == Key.Enter && !ShortcutFocusRule.SkipWindowKey(e, GetFocusedControl(), clearSelection: true))
                 {
                     e.Handled = true;
                     if (!progressTab.Progress.IsRunning)
@@ -113,22 +113,8 @@ public sealed partial class MainWindow
                     }
 
                     return;
-                case ShortcutCommand.FindInHistory:
-                    if (viewModel.ActiveTab is { IsBlameView: true })
-                    {
-                        e.Handled = true;
-                        BlameHost.OpenFind();
-                        return;
-                    }
-
-                    if (viewModel.ActiveTab is { } searchTab)
-                    {
-                        searchTab.IsChangesView = false;
-                        searchTab.FileHistory.Close();
-                    }
-
-                    SearchBox.Focus();
-                    SearchBox.SelectAll();
+                case ShortcutCommand.Find:
+                    FindShortcut.Find(viewModel, GetFocusedControl(), BlameHost, SearchBox);
                     e.Handled = true;
                     return;
                 case ShortcutCommand.BrowseFiles:
@@ -182,6 +168,11 @@ public sealed partial class MainWindow
                     return;
             }
 
+            if (ShortcutFocusRule.SkipWindowKey(e, GetFocusedControl()))
+            {
+                return;
+            }
+
             if (e.Key == Key.Escape && viewModel.ActiveTab is { IsBlameView: true } blameOpenTab)
             {
                 blameOpenTab.CloseBlame();
@@ -217,6 +208,14 @@ public sealed partial class MainWindow
                 e.Handled = true;
             }
         }, "Keyboard shortcut");
+    }
+
+    private void OnFindClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            _findShortcut.FromMenu(viewModel, BlameHost, SearchBox);
+        }
     }
 
     // A key in a diff pane means the file that it shows. The selection can be another file by now.

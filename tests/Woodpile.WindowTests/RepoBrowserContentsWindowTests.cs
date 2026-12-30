@@ -204,6 +204,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
                 ?? throw new InvalidOperationException("The headless app has no clipboard.");
             Assert.Equal("BOOM", await clipboard.TryGetTextAsync());
             WindowDriver.Press(browser, PhysicalKey.W, WindowDriver.PlatformModifier);
+            await driver.ConfirmCloseAsync(browser);
             await driver.WaitForAsync(() => FindBrowserOrDefault() is null);
             Assert.False(control.IsMeasuringWidth);
         });
@@ -1093,6 +1094,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             browser.UpdateLayout();
 
             WindowDriver.Press(browser, PhysicalKey.W, WindowDriver.PlatformModifier);
+            await driver.ConfirmCloseAsync(browser);
             await driver.WaitForAsync(() => FindBrowserOrDefault() is null);
             Assert.Equal(0, control.CachedChunkLayoutsForTests);
             Assert.Equal(0, control.CachedContentSlicesForTests);
@@ -1673,6 +1675,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => blame.State == BlameState.Ready);
 
             WindowDriver.Press(browser, PhysicalKey.W, WindowDriver.PlatformModifier);
+            await driver.ConfirmCloseAsync(browser);
             await driver.WaitForAsync(() => FindBrowserOrDefault() is null);
             Assert.Equal(BlameState.Idle, blame.State);
             Assert.Null(blame.Lines);
@@ -1753,6 +1756,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
         };
 
         WindowDriver.Press(browser, PhysicalKey.W, WindowDriver.PlatformModifier);
+        await driver.ConfirmCloseAsync(browser);
         await driver.WaitForAsync(() => FindBrowserOrDefault() is null);
         return references;
     }
@@ -1877,6 +1881,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             if (Window.IsVisible)
             {
                 Window.Close();
+                await driver.ConfirmCloseAsync(Window);
             }
 
             await driver.WaitForAsync(() => !Window.IsVisible && !Host.HasSubscribers);
