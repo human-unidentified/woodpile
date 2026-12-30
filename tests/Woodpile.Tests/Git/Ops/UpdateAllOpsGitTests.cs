@@ -495,6 +495,120 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         Assert.Empty(_repo.Run("status", "--porcelain").StandardOutput);
     }
 
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("file", "files in libs/kid are in the way")]
+    [InlineData("commit", "libs/kid is on a commit that no branch or tag has")]
+    public async Task SubmoduleThatUpstreamMovedToAnotherPath_IsCheckedOutThere(string obstacle, string? problem)
+    {
+        const string path = SubmoduleTestHelpers.SubmodulePath;
+        const string moved = "libs/kid";
+        using var child = SubmoduleTestHelpers.CreateChild();
+        AddSubmodule(child);
+        child.WriteFile("new.txt", "new");
+        child.Commit("Add new.txt");
+        _other.Run("mv", path, moved);
+        PublishSubmodule(moved);
+        if (obstacle == "file")
+        {
+            File.AppendAllText(PathOf(".git/info/exclude"), "child.txt\n");
+            _repo.WriteFile($"{moved}/child.txt", "mine");
+        }
+        else if (obstacle == "commit")
+        {
+            _ops.BeforeSubmodulesForTests = () =>
+            {
+                _repo.Run("-C", path, "checkout", "--quiet", "--detach");
+                _repo.Run("-C", path, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "--allow-empty", "-m", "Only here");
+            };
+        }
+
+        var result = Of("main", await UpdateAsync());
+
+        Assert.Equal((BranchUpdateOutcome.Updated, problem), (result.Outcome, result.SubmoduleProblem));
+        Assert.Equal(problem is null, File.Exists(PathOf($"{moved}/new.txt")));
+        if (obstacle == "file")
+        {
+            Assert.Equal("mine", File.ReadAllText(PathOf($"{moved}/child.txt")));
+        }
+    }
+
+    [Theory]
+    [InlineData(".", true)]
+    [InlineData(":(glob)libs/*", true)]
+    [InlineData("other", false)]
+    [InlineData(null, false)]
+    public async Task SubmoduleThatUpstreamAdded_IsClonedWhenItIsActive(string? active, bool cloned)
+    {
+        using var child = SubmoduleTestHelpers.CreateChild();
+        if (active is not null)
+        {
+            _repo.Run("config", "submodule.active", active);
+        }
+
+        _other.Run("submodule", "--quiet", "add", child.RepoPath, SubmoduleTestHelpers.SubmodulePath);
+        _other.Commit("Add submodule");
+        _other.Run("push", "--quiet", "origin", "main");
+
+        var result = Of("main", await UpdateAsync());
+
+        Assert.Equal((BranchUpdateOutcome.Updated, null), (result.Outcome, result.SubmoduleProblem));
+        Assert.Equal(cloned, File.Exists(PathOf($"{SubmoduleTestHelpers.SubmodulePath}/child.txt")));
+    }
+
+    [Fact]
+    public async Task NestedSubmoduleThatUpstreamAdded_IsClonedAfterItsParentMoves()
+    {
+        const string path = SubmoduleTestHelpers.SubmodulePath;
+        using var child = SubmoduleTestHelpers.CreateChild();
+        using var grandchild = SubmoduleTestHelpers.CreateChild();
+        AddSubmodule(child);
+        _repo.Run("-C", path, "config", "submodule.active", ".");
+        child.Run("submodule", "--quiet", "add", grandchild.RepoPath, "inner");
+        child.Commit("Add nested submodule");
+        PublishSubmodule();
+
+        var result = Of("main", await UpdateAsync());
+
+        Assert.Null(result.SubmoduleProblem);
+        Assert.True(File.Exists(PathOf($"{path}/inner/child.txt")));
+    }
+
+    [Fact]
+    public async Task SubmoduleThatGitLeavesAlone_IsReported()
+    {
+        const string path = SubmoduleTestHelpers.SubmodulePath;
+        using var child = SubmoduleTestHelpers.CreateChild();
+        AddSubmodule(child);
+        _repo.Run("config", $"submodule.{path}.update", "none");
+        child.WriteFile("new.txt", "new");
+        child.Commit("Add new.txt");
+        PublishSubmodule();
+
+        var result = Of("main", await UpdateAsync());
+
+        Assert.Equal($"git did not update {path}", result.SubmoduleProblem);
+    }
+
+    [Fact]
+    public async Task SubmoduleCommitThatNoBranchHas_IsFetchedByItsSha()
+    {
+        const string path = SubmoduleTestHelpers.SubmodulePath;
+        using var child = SubmoduleTestHelpers.CreateChild();
+        AddSubmodule(child);
+        _repo.Run("config", "fetch.recurseSubmodules", "false");
+        child.WriteFile("new.txt", "new");
+        child.Commit("Add new.txt");
+        PublishSubmodule();
+        child.Run("reset", "--quiet", "--hard", "HEAD^");
+        child.Run("config", "uploadpack.allowAnySHA1InWant", "true");
+
+        var result = Of("main", await UpdateAsync());
+
+        Assert.Null(result.SubmoduleProblem);
+        Assert.True(File.Exists(PathOf($"{path}/new.txt")));
+    }
+
     [Fact]
     public async Task SubmoduleCommitThatCannotBeFetched_KeepsTheSubmodule()
     {
@@ -598,9 +712,9 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         _repo.Run("submodule", "--quiet", "update", "--init", "--recursive");
     }
 
-    private void PublishSubmodule()
+    private void PublishSubmodule(string path = SubmoduleTestHelpers.SubmodulePath)
     {
-        _other.Run("-C", SubmoduleTestHelpers.SubmodulePath, "pull", "--quiet", "origin", "main");
+        _other.Run("-C", path, "pull", "--quiet", "origin", "main");
         _other.Commit("Move submodule");
         _other.Run("push", "--quiet", "origin", "main");
     }

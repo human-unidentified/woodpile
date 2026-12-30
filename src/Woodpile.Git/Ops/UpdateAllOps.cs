@@ -276,16 +276,21 @@ public sealed class UpdateAllOps
             return new BranchUpdateSkip($"git does not show changes in {hidden} (assume-unchanged or skip-worktree)", NeedsAttention: true);
         }
 
-        return await ReadCollisionAsync(repoPath, step.NewSha, "", cancellationToken).ConfigureAwait(false) is { } collision
+        return await ReadCollisionAsync(_runner, repoPath, step.NewSha, "", cancellationToken).ConfigureAwait(false) is { } collision
             ? new BranchUpdateSkip(collision, NeedsAttention: true)
             : null;
     }
 
     /// <param name="prefix">The path of the folder in the repository of the user, with a slash at the end, or empty.</param>
     /// <returns>Which files outside git a move to the commit overwrites, or null.</returns>
-    private async Task<string?> ReadCollisionAsync(string folder, string commit, string prefix, CancellationToken cancellationToken)
+    internal static async Task<string?> ReadCollisionAsync(
+        GitRunner runner,
+        string folder,
+        string commit,
+        string prefix,
+        CancellationToken cancellationToken)
     {
-        var scan = await new ResetCollisionReader(_runner).ReadAsync(folder, commit, cancellationToken).ConfigureAwait(false);
+        var scan = await new ResetCollisionReader(runner).ReadAsync(folder, commit, cancellationToken).ConfigureAwait(false);
         if (scan.Refusal is not null)
         {
             return prefix + scan.Refusal;
@@ -329,26 +334,13 @@ public sealed class UpdateAllOps
         BeforeSubmodulesForTests?.Invoke();
         try
         {
-            var submodules = new SubmoduleOps(_runner);
-            var lost = await submodules.ReadLostHeadsAsync(repoPath, cancellationToken).ConfigureAwait(false);
+            var lost = await new SubmoduleOps(_runner).ReadLostHeadsAsync(repoPath, cancellationToken).ConfigureAwait(false);
             if (lost.Count > 0)
             {
                 return $"{lost[0].Path} is on a commit that no branch or tag has";
             }
 
-            var moves = new List<SubmoduleMove>();
-            if (await PlanSubmodulesAsync(repoPath, "HEAD", "", moves, cancellationToken).ConfigureAwait(false) is { } collision)
-            {
-                return collision;
-            }
-
-            // Only the submodules that the check saw. A parent comes before its nested submodules.
-            foreach (var move in moves)
-            {
-                await submodules.UpdateOneAsync(move.Parent, move.Path, cancellationToken).ConfigureAwait(false);
-            }
-
-            return null;
+            return await new SubmoduleUpdater(_runner).UpdateAsync(repoPath, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -359,60 +351,6 @@ public sealed class UpdateAllOps
             return ReasonOf(exception);
         }
     }
-
-    /// <summary>Finds the submodules on disk, also nested ones, that are not on the commit that their parent wants.</summary>
-    /// <returns>Why the submodules must not move, or null.</returns>
-    private async Task<string?> PlanSubmodulesAsync(
-        string parent,
-        string parentCommit,
-        string prefix,
-        List<SubmoduleMove> moves,
-        CancellationToken cancellationToken)
-    {
-        var tree = await ReadAsync(parent, ["ls-tree", "-r", "-z", parentCommit], cancellationToken).ConfigureAwait(false);
-        // "160000 commit sha<tab>path"
-        foreach (var entry in tree.StandardOutput.Split('\0').Where(entry => entry.StartsWith("160000 ", StringComparison.Ordinal)))
-        {
-            var tab = entry.IndexOf('\t');
-            var target = entry[..tab].Split(' ')[2];
-            var path = entry[(tab + 1)..];
-            var folder = Path.GetFullPath(path, parent);
-            if (!Path.Exists(Path.Combine(folder, ".git")))
-            {
-                continue;
-            }
-
-            var head = (await ReadAsync(folder, ["rev-parse", "HEAD"], cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
-            if (head != target)
-            {
-                if (!await HasCommitAsync(folder, target, cancellationToken).ConfigureAwait(false))
-                {
-                    await _runner.RunAsync(folder, ["fetch", "--quiet"], cancellationToken: cancellationToken).ConfigureAwait(false);
-                    if (!await HasCommitAsync(folder, target, cancellationToken).ConfigureAwait(false))
-                    {
-                        return $"the remote of {prefix}{path} does not have commit {target[..7]}";
-                    }
-                }
-
-                if (await ReadCollisionAsync(folder, target, $"{prefix}{path}/", cancellationToken).ConfigureAwait(false) is { } collision)
-                {
-                    return collision;
-                }
-
-                moves.Add(new SubmoduleMove(parent, path));
-            }
-
-            if (await PlanSubmodulesAsync(folder, target, $"{prefix}{path}/", moves, cancellationToken).ConfigureAwait(false) is { } nested)
-            {
-                return nested;
-            }
-        }
-
-        return null;
-    }
-
-    private async Task<bool> HasCommitAsync(string folder, string sha, CancellationToken cancellationToken) =>
-        (await TryReadAsync(folder, ["rev-parse", "--verify", "--quiet", sha + "^{commit}"], cancellationToken).ConfigureAwait(false)).ExitCode == 0;
 
     // A mirror refspec such as "+refs/*:refs/*" would move or prune local branches before the user sees the plan.
     private async Task ThrowIfFetchWritesBranchesAsync(string repoPath, CancellationToken cancellationToken)
@@ -523,6 +461,4 @@ public sealed class UpdateAllOps
     /// <param name="Current">The branch of HEAD in the folder of the command, or null.</param>
     /// <param name="Busy">The branches that a rebase or a bisect moves or returns to.</param>
     private sealed record Places(string? Current, IReadOnlyList<WorktreeInfo> Worktrees, HashSet<string> Busy, bool IgnoresCase);
-
-    private sealed record SubmoduleMove(string Parent, string Path);
 }

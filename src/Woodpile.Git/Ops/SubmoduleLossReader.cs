@@ -95,6 +95,10 @@ public sealed class SubmoduleLossReader
         return lost;
     }
 
+    /// <inheritdoc cref="ReadNamesAsync(Place, CancellationToken)"/>
+    internal Task<IReadOnlyDictionary<string, string>> ReadNamesAsync(string repoPath, CancellationToken cancellationToken) =>
+        ReadNamesAsync(new Place(repoPath, IsGitFolder: false), cancellationToken);
+
     /// <returns>The name of each submodule by its path.</returns>
     private async Task<IReadOnlyDictionary<string, string>> ReadNamesAsync(Place parent, CancellationToken cancellationToken)
     {
