@@ -5,6 +5,7 @@ using Woodpile.Git.Ops;
 using Woodpile.Git.Parsing;
 using Woodpile.Git.Running;
 using Woodpile.Tests.App.Fakes;
+using Woodpile.Tests.App.Highlighting;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.App;
@@ -202,7 +203,7 @@ public sealed class RepoBrowserLastChangeTests
         var runner = new GitRunner(repo.Runner.ExecutablePath, log);
         var session = await RepoSession.OpenAsync(runner, clone);
         var ui = new InlineUiDispatcher();
-        var syntax = new SyntaxService(ui, SyntaxLoader.Create(_ => { }), _ => { });
+        var syntax = new SyntaxService(ui, HighlightFixture.CreateLoader(_ => { }), _ => { });
         var dependencies = new RepoBrowserDependencies(ui, syntax, new DiffDisplayViewModel(), SupportsLastModified: true);
         using var model = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "test", "main", dependencies: dependencies);
         await model.InitializeAsync();
@@ -228,7 +229,7 @@ public sealed class RepoBrowserLastChangeTests
         var runner = new GitRunner(repo.Runner.ExecutablePath, log);
         var session = await RepoSession.OpenAsync(runner, clone);
         var ui = new InlineUiDispatcher();
-        var syntax = new SyntaxService(ui, SyntaxLoader.Create(_ => { }), _ => { });
+        var syntax = new SyntaxService(ui, HighlightFixture.CreateLoader(_ => { }), _ => { });
         var dependencies = new RepoBrowserDependencies(ui, syntax, new DiffDisplayViewModel(), SupportsLastModified: true);
         using var model = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "test", "main", dependencies: dependencies);
         await model.InitializeAsync();
@@ -312,7 +313,7 @@ public sealed class RepoBrowserLastChangeTests
     {
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var ui = new InlineUiDispatcher();
-        var syntax = new SyntaxService(ui, SyntaxLoader.Create(_ => { }), _ => { });
+        var syntax = new SyntaxService(ui, HighlightFixture.CreateLoader(_ => { }), _ => { });
         var dependencies = new RepoBrowserDependencies(ui, syntax, new DiffDisplayViewModel(), SupportsLastModified: supported);
         var model = new RepoBrowserViewModel(session, new RepoTreeCache(), new Host(), "test", "main",
             (message, exception) => { report?.Invoke(exception); return message; }, dependencies: dependencies);

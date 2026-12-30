@@ -24,7 +24,11 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "old";
         var timer = await WaitForFilterTimerAsync(fixture.Ui);
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 1);
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 1
+            && vm.FilterResults[0].Path == "old.txt"
+            && !vm.IsFilterLoading);
         var old = vm.FilterResults[0];
 
         vm.FilterText = "missing";
@@ -57,7 +61,11 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "same";
         var timer = await WaitForFilterTimerAsync(fixture.Ui);
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 1);
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 1
+            && vm.FilterResults[0].Path == "same.txt"
+            && !vm.IsFilterLoading);
         var match = vm.FilterResults[0];
 
         var reload = vm.SelectInputAsync("refs/heads/other");
@@ -93,7 +101,11 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "old";
         var timer = await WaitForFilterTimerAsync(fixture.Ui);
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 1);
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 1
+            && vm.FilterResults[0].Path == "folder/old.txt"
+            && !vm.IsFilterLoading);
         var activation = vm.ActivateFilterResultAsync(vm.FilterResults[0]);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -131,7 +143,11 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "a";
         var timer = await WaitForFilterTimerAsync(fixture.Ui);
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 1);
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 1
+            && vm.FilterResults[0].Path == "a.txt"
+            && !vm.IsFilterLoading);
 
         repo.Run("symbolic-ref", "HEAD", "refs/heads/unborn");
         Assert.True(await vm.SelectInputAsync("refs/heads/unborn"));
@@ -168,7 +184,11 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "file";
         var timer = await WaitForFilterTimerAsync(fixture.Ui);
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 1);
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 1
+            && vm.FilterResults[0].Path == "folder/file.txt"
+            && !vm.IsFilterLoading);
 
         var activation = vm.ActivateFilterResultAsync(vm.FilterResults[0]);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -199,7 +219,12 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "file.txt";
         var timer = await WaitForFilterTimerAsync(fixture.Ui);
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 2);
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 2
+            && vm.FilterResults.Any(match => match.Path == "tab\tfile.txt")
+            && vm.FilterResults.Any(match => match.Path == "line\nfile.txt")
+            && !vm.IsFilterLoading);
         var tab = vm.FilterResults.Single(match => match.Path == "tab\tfile.txt");
         var line = vm.FilterResults.Single(match => match.Path == "line\nfile.txt");
         Assert.Equal("tab\\tfile.txt", tab.DisplayPath);
@@ -209,7 +234,11 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "line";
         await WaitUntilAsync(() => timer.IsEnabled);
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 1);
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 1
+            && vm.FilterResults[0].Path == "line\nfile.txt"
+            && !vm.IsFilterLoading);
         Assert.True(await vm.ActivateFilterResultAsync(vm.FilterResults[0]));
         Assert.Equal("line\nfile.txt", vm.SelectedPath);
     }
@@ -228,7 +257,10 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "a";
         var timer = await WaitForFilterTimerAsync(fixture.Ui);
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 1);
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 1
+            && vm.FilterResults[0].Path == "a.txt"
+            && !vm.IsFilterLoading);
         var weak = GetCachedIndexWeakReference(cache);
         vm.ClearFilter();
         cache.SetPathList("other", ["other.txt"]);
@@ -273,6 +305,7 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "A.TXT";
         var timer = await WaitForFilterTimerAsync(fixture.Ui);
         timer.Tick();
+        await fixture.Ui.WaitForObservedAsync();
         await WaitUntilAsync(() => vm.FilterResults.Count == 2 && !vm.IsFilterLoading);
 
         Assert.Equal(["docs/a.txt", "src/a.txt"], vm.FilterResults.Select(match => match.Path));
@@ -284,7 +317,11 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "SRC/A";
         await WaitUntilAsync(() => timer.IsEnabled);
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 1);
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 1
+            && vm.FilterResults[0].Path == "src/a.txt"
+            && !vm.IsFilterLoading);
         Assert.Equal("src/a.txt", vm.FilterResults[0].Path);
         Assert.Single(fixture.ListCalls);
         Assert.Single(fixture.ResolvedTrees);
@@ -295,7 +332,11 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "README";
         await WaitUntilAsync(() => timer.IsEnabled);
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 1);
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 1
+            && vm.FilterResults[0].Path == "README.md"
+            && !vm.IsFilterLoading);
         Assert.Equal("README.md", vm.FilterResults[0].Path);
         Assert.Single(fixture.ListCalls);
         Assert.Single(fixture.ResolvedTrees);
@@ -303,7 +344,12 @@ public sealed class RepoBrowserFilterGitTests
         Assert.True(await vm.SelectInputAsync("refs/heads/copy"));
         await WaitUntilAsync(() => fixture.ResolvedTrees.Count >= 2 && fixture.Ui.Timers.Any(entry => entry.IsEnabled));
         fixture.Ui.Timers.Last(entry => entry.IsEnabled).Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 1 && vm.FilterText == "README");
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 1
+            && vm.FilterText == "README"
+            && vm.FilterResults[0].Path == "README.md"
+            && !vm.IsFilterLoading);
         Assert.Equal("README.md", vm.FilterResults[0].Path);
         Assert.Single(fixture.ListCalls);
     }
@@ -345,7 +391,13 @@ public sealed class RepoBrowserFilterGitTests
 
         vm.FilterText = "file-5";
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 1);
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 1
+            && vm.FilterResults[0].Path == "dir/file-500.txt"
+            && !vm.IsFilterLoading
+            && !vm.HasFilterMoreMatches
+            && !vm.HasNoFilterMatches);
         Assert.Equal("dir/file-500.txt", vm.FilterResults[0].Path);
         Assert.False(vm.IsFilterLoading);
         Assert.False(vm.HasFilterMoreMatches);
@@ -356,6 +408,7 @@ public sealed class RepoBrowserFilterGitTests
         Assert.Single(vm.FilterResults);
         await WaitUntilAsync(() => timer.IsEnabled);
         timer.Tick();
+        await fixture.Ui.WaitForObservedAsync();
         await WaitUntilAsync(() => vm.FilterResults.Count == 500 && !vm.IsFilterLoading);
         Assert.True(vm.HasFilterMoreMatches);
         Assert.Contains("500", vm.FilterMoreText, StringComparison.Ordinal);
@@ -366,6 +419,7 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "missing";
         await WaitUntilAsync(() => timer.IsEnabled);
         timer.Tick();
+        await fixture.Ui.WaitForObservedAsync();
         await WaitUntilAsync(() => vm.HasNoFilterMatches);
         Assert.Empty(vm.FilterResults);
         Assert.False(vm.IsFilterLoading);
@@ -378,6 +432,7 @@ public sealed class RepoBrowserFilterGitTests
         Assert.Equal("Filtering...", vm.FilterLoadingText);
         await WaitUntilAsync(() => timer.IsEnabled);
         timer.Tick();
+        await fixture.Ui.WaitForObservedAsync();
         await WaitUntilAsync(() => vm.FilterResults.Count == 500 && !vm.IsFilterLoading);
         Assert.Equal("tree-root", Assert.Single(fixture.ListCalls));
 
@@ -385,12 +440,21 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "file-1";
         await WaitUntilAsync(() => timer.IsEnabled);
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 100);
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 100
+            && !vm.IsFilterLoading
+            && vm.FilterSelectedMatch?.Path == "dir/file-100.txt");
         Assert.Equal("dir/file-100.txt", vm.FilterSelectedMatch?.Path);
         vm.FilterText = "file-2";
         await WaitUntilAsync(() => timer.IsEnabled);
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 100 && vm.FilterResults[0].Path == "dir/file-200.txt");
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 100
+            && vm.FilterResults[0].Path == "dir/file-200.txt"
+            && !vm.IsFilterLoading
+            && vm.FilterSelectedMatch is null);
         Assert.Null(vm.FilterSelectedMatch);
     }
 
@@ -424,6 +488,7 @@ public sealed class RepoBrowserFilterGitTests
         var vm = fixture.ViewModel;
         await vm.InitializeAsync();
         vm.FilterText = "txt";
+        await fixture.Ui.WaitForObservedAsync();
         await WaitUntilAsync(() => vm.HasFilterError);
 
         Assert.True(vm.CanRetryFilter);
@@ -448,6 +513,7 @@ public sealed class RepoBrowserFilterGitTests
         retryGate.SetResult();
         var timer = await WaitForFilterTimerAsync(fixture.Ui);
         timer.Tick();
+        await fixture.Ui.WaitForObservedAsync();
         await WaitUntilAsync(() => vm.FilterResults.Count == 1 && !vm.IsFilterLoading);
         Assert.Equal("src/retry-ok.txt", vm.FilterResults[0].Path);
         Assert.Equal(1, cache.PathListCount);
@@ -463,7 +529,11 @@ public sealed class RepoBrowserFilterGitTests
         second.ViewModel.FilterText = "retry";
         var secondTimer = await WaitForFilterTimerAsync(second.Ui);
         secondTimer.Tick();
-        await WaitUntilAsync(() => second.ViewModel.FilterResults.Count == 1);
+        await second.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            second.ViewModel.FilterResults.Count == 1
+            && second.ViewModel.FilterResults[0].Path == "src/retry-ok.txt"
+            && !second.ViewModel.IsFilterLoading);
         Assert.Equal(2, calls);
     }
 
@@ -498,10 +568,16 @@ public sealed class RepoBrowserFilterGitTests
 
         vm.FilterText = "new";
         await WaitUntilAsync(() => timer.IsEnabled);
+        var observed = ui.ObservedCount;
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 1 && vm.FilterResults[0].Path == "new/one.txt");
+        await ui.WaitForObservedAsync(observed);
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 1
+            && vm.FilterResults[0].Path == "new/one.txt"
+            && !vm.IsFilterLoading);
 
         stalePublication();
+        await ui.WaitForObservedAsync();
         Assert.Equal("new", vm.FilterText);
         Assert.Equal("new/one.txt", Assert.Single(vm.FilterResults).Path);
         Assert.Equal(1, listCalls);
@@ -552,6 +628,7 @@ public sealed class RepoBrowserFilterGitTests
         oldGate.SetResult();
         var timer = await WaitForFilterTimerAsync(fixture.Ui);
         timer.Tick();
+        await fixture.Ui.WaitForObservedAsync();
         await WaitUntilAsync(() => vm.FilterResults.Count == 1 && !vm.IsFilterLoading);
         Assert.Equal("new/fresh.txt", Assert.Single(vm.FilterResults).Path);
         Assert.False(fixture.Cache.TryGetPathList("tree-a", out _));
@@ -657,7 +734,11 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "target";
         var timer = await WaitForFilterTimerAsync(fixture.Ui);
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 1);
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 1
+            && vm.FilterResults[0].Path == "src/deep/target.cs"
+            && !vm.IsFilterLoading);
         var match = Assert.Single(vm.FilterResults);
         Assert.Equal("src/deep/target.cs", match.Path);
 
@@ -673,7 +754,11 @@ public sealed class RepoBrowserFilterGitTests
         vm.FilterText = "vendor/sub";
         await WaitUntilAsync(() => timer.IsEnabled);
         timer.Tick();
-        await WaitUntilAsync(() => vm.FilterResults.Count == 1);
+        await fixture.Ui.WaitForObservedAsync();
+        await WaitUntilAsync(() =>
+            vm.FilterResults.Count == 1
+            && vm.FilterResults[0].Path == "vendor/sub"
+            && !vm.IsFilterLoading);
         Assert.True(await vm.ActivateFilterResultAsync(vm.FilterResults[0]));
 
         Assert.Equal("vendor/sub", vm.SelectedRow?.Path);

@@ -2,6 +2,7 @@ using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 using Woodpile.Tests.App.Fakes;
+using Woodpile.Tests.App.Highlighting;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.App.Syntax;
@@ -15,7 +16,7 @@ public sealed class SyntaxDiffGitTests : IDisposable
     private readonly SyntaxService _service;
 
     public SyntaxDiffGitTests() =>
-        _service = new SyntaxService(_ui, SyntaxLoader.Create(_ => { }), _ => { });
+        _service = new SyntaxService(_ui, HighlightFixture.CreateLoader(_ => { }), _ => { });
 
     public void Dispose() => _repo.Dispose();
 
