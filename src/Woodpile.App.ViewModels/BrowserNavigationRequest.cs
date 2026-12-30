@@ -6,5 +6,5 @@ internal sealed record BrowserNavigationRequest(
     BrowserReference Reference,
     string Path,
     TreeEntryKind? Kind,
-    int Mode,
+    BrowserDetailMode Mode,
     long Version);

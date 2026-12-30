@@ -27,7 +27,7 @@ public sealed class RepoBrowserBlameGitTests
         using var host = new Host();
         using var vm = await OpenBrowserAsync(repo, deps, host);
         SelectRow(vm, "new.txt");
-        vm.DetailMode = 2;
+        vm.DetailMode = BrowserDetailMode.Blame;
         await WaitUntilAsync(() =>
             vm.Blame is { State: BlameState.Ready, Lines.Count: 2 } blame
             && blame.Model?.Commits.Any(commit => commit.Sha == first && commit.Path == "old.txt") == true);
@@ -40,7 +40,7 @@ public sealed class RepoBrowserBlameGitTests
         model.ShowCommit(blamed);
 
         await WaitUntilAsync(() =>
-            vm.DetailMode == 1
+            vm.DetailMode == BrowserDetailMode.History
             && vm.History is { Entries.Count: >= 3, SelectedEntries.Count: 1, DiffLines.Count: > 0 } history
             && history.SelectedEntries[0].Sha == first
             && !history.IsDiffOutdated
@@ -70,7 +70,7 @@ public sealed class RepoBrowserBlameGitTests
         using var host = new Host();
         using var vm = await OpenBrowserAsync(repo, deps, host);
         SelectRow(vm, "a.txt");
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await WaitUntilAsync(() =>
             vm.History is { HasReachedEnd: true, IsLoading: false, Entries.Count: 3 } history
             && history.Entries.All(entry => entry.Sha != fixture.SideSha));
@@ -85,7 +85,7 @@ public sealed class RepoBrowserBlameGitTests
         var scrolls = new List<FileHistoryScrollRestore>();
         historyModel.ScrollRestoreRequested += (_, request) => scrolls.Add(request);
 
-        vm.DetailMode = 2;
+        vm.DetailMode = BrowserDetailMode.Blame;
         await WaitUntilAsync(() =>
             vm.Blame is { State: BlameState.Ready, Lines.Count: 3 } blame
             && blame.Model?.Commits.Any(commit => commit.Sha == fixture.SideSha) == true);
@@ -99,7 +99,7 @@ public sealed class RepoBrowserBlameGitTests
         blame.ShowCommit(sideCommit);
 
         await WaitUntilAsync(() =>
-            vm.DetailMode == 1
+            vm.DetailMode == BrowserDetailMode.History
             && vm.History is { IsBlamePinned: true, HasReachedEnd: true, IsLoading: false, DiffLines.Count: > 0 } pinned
             && pinned.DiffHeader == $"Changes in a.txt (file): {sideCommit.ShortSha} {sideCommit.Summary}");
         var pinned = vm.History!;
@@ -162,7 +162,7 @@ public sealed class RepoBrowserBlameGitTests
         using var host = new Host();
         using var vm = await OpenBrowserAsync(repo, deps, host);
         SelectRow(vm, "a.txt");
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await WaitUntilAsync(() =>
             vm.History is { HasReachedEnd: true, IsLoading: false, Entries.Count: 3 } history);
         var historyModel = vm.History!;

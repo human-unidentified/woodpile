@@ -297,7 +297,7 @@ public sealed partial class RepoBrowserWindow : Window
             else if (e.Key == Key.Enter)
             {
                 RequestFocus(PendingFocusTarget.Contents);
-                viewModel.DetailMode = 0;
+                viewModel.DetailMode = BrowserDetailMode.Contents;
             }
         }, "Browse files");
     }
@@ -322,7 +322,7 @@ public sealed partial class RepoBrowserWindow : Window
 
         if (_viewModel is { } viewModel)
         {
-            viewModel.DetailMode = 0;
+            viewModel.DetailMode = BrowserDetailMode.Contents;
         }
     }
 
@@ -336,7 +336,7 @@ public sealed partial class RepoBrowserWindow : Window
         if (_viewModel is { } viewModel)
         {
             RequestFocus(PendingFocusTarget.History);
-            viewModel.DetailMode = 1;
+            viewModel.DetailMode = BrowserDetailMode.History;
         }
     }
 
@@ -362,7 +362,7 @@ public sealed partial class RepoBrowserWindow : Window
             RequestFocus(PendingFocusTarget.Blame);
         }
 
-        viewModel.DetailMode = 2;
+        viewModel.DetailMode = BrowserDetailMode.Blame;
     }
 
     private async Task OpenContentsEntryAsync(RepoTreeRow row)
@@ -1153,13 +1153,13 @@ public sealed partial class RepoBrowserWindow : Window
             {
                 e.Handled = true;
                 RequestFocus(PendingFocusTarget.Contents);
-                viewModel.DetailMode = 0;
+                viewModel.DetailMode = BrowserDetailMode.Contents;
             }
             else if (e.KeyModifiers == modifier && e.Key is Key.D2 or Key.NumPad2)
             {
                 e.Handled = true;
                 RequestFocus(PendingFocusTarget.History);
-                viewModel.DetailMode = 1;
+                viewModel.DetailMode = BrowserDetailMode.History;
             }
             else if (e.KeyModifiers == modifier && e.Key is Key.D3 or Key.NumPad3)
             {
@@ -1184,7 +1184,7 @@ public sealed partial class RepoBrowserWindow : Window
                 {
                     e.Handled = true;
                     RequestFocus(PendingFocusTarget.Contents);
-                    viewModel.DetailMode = 0;
+                    viewModel.DetailMode = BrowserDetailMode.Contents;
                 }
                 else if (viewModel.IsContentsMode && viewModel.IsContentsFindVisible)
                 {

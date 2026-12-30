@@ -93,7 +93,7 @@ public sealed class RepoBrowserHistoryLifetimeTests(HeadlessApp app)
         model.HistoryFirstParent = true;
         WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
         await driver.WaitForAsync(() =>
-            model.DetailMode == 1
+            model.DetailMode == BrowserDetailMode.History
             && model.History is
             {
                 HasReachedEnd: true,
@@ -125,7 +125,7 @@ public sealed class RepoBrowserHistoryLifetimeTests(HeadlessApp app)
         var blameHost = browser.FindControl<BlameView>("BlameHost")!;
         var blameControl = blameHost.FindControl<BlameViewControl>("BlameControl")!;
         await driver.WaitForAsync(() =>
-            model.DetailMode == 2
+            model.DetailMode == BrowserDetailMode.Blame
             && model.Blame is { State: BlameState.Ready, Lines.Count: 6, Model: not null } blame
             && blameControl.IsFocused);
         var blameModel = model.Blame!;
@@ -146,7 +146,7 @@ public sealed class RepoBrowserHistoryLifetimeTests(HeadlessApp app)
         var sideCommit = blameModel.CurrentCommit!;
         WindowDriver.Press(browser, PhysicalKey.Enter);
         await driver.WaitForAsync(() =>
-            model.DetailMode == 1
+            model.DetailMode == BrowserDetailMode.History
             && firstHistory.IsBlamePinned
             && firstHistory.HasReachedEnd
             && !firstHistory.IsLoading
@@ -231,7 +231,7 @@ public sealed class RepoBrowserHistoryLifetimeTests(HeadlessApp app)
         await ClickTreeRowAsync(driver, window, model, "code.cs");
         WindowDriver.Press(window, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
         await driver.WaitForAsync(() =>
-            model.DetailMode == 1
+            model.DetailMode == BrowserDetailMode.History
             && model.History is { IsLoading: true, Entries.Count: 1 } history
             && history.Entries[0].Sha == headSha);
         var historyModel = model.History!;

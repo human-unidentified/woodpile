@@ -27,7 +27,7 @@ public sealed class RepoBrowserHistoryGitTests
         SelectRow(vm, "a.txt");
         Assert.Null(vm.History);
 
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
 
         Assert.NotNull(vm.History);
         Assert.True(vm.IsHistoryMode);
@@ -50,7 +50,7 @@ public sealed class RepoBrowserHistoryGitTests
         await vm.InitializeAsync();
         SelectRow(vm, "a.txt");
 
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
 
         Assert.True(vm.IsHistoryMode);
         Assert.Null(vm.History);
@@ -68,7 +68,7 @@ public sealed class RepoBrowserHistoryGitTests
         using var host = new Host();
         using var vm = await OpenBrowserAsync(repo, deps, host);
         SelectRow(vm, "a.txt");
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         Assert.Equal("a.txt", history.Entries[0].Path);
@@ -80,7 +80,7 @@ public sealed class RepoBrowserHistoryGitTests
         Assert.Equal("History: b.txt (file)", history.Header);
         Assert.Equal("b.txt", Assert.Single(history.Entries).Path);
 
-        vm.DetailMode = 0;
+        vm.DetailMode = BrowserDetailMode.Contents;
         Assert.True(history.IsSuspended);
 
         SelectRow(vm, "c.txt");
@@ -89,7 +89,7 @@ public sealed class RepoBrowserHistoryGitTests
         Assert.Empty(history.SelectedEntries);
         Assert.False(history.IsLoading);
 
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         Assert.Equal("History: c.txt (file)", history.Header);
         Assert.Equal("c.txt", Assert.Single(history.Entries).Path);
@@ -111,25 +111,25 @@ public sealed class RepoBrowserHistoryGitTests
         using var host = new Host();
         using var vm = await OpenBrowserAsync(repo, deps, host);
         SelectRow(vm, "a.txt");
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         Assert.NotEmpty(history.Entries);
 
-        vm.DetailMode = 2;
+        vm.DetailMode = BrowserDetailMode.Blame;
         await WaitUntilAsync(() => vm.Blame is { State: BlameState.Ready });
         Assert.NotNull(vm.Blame);
         Assert.Same(history, vm.History);
 
         SelectRow(vm, "b.txt");
         await WaitUntilAsync(() => vm.Blame is { State: BlameState.Ready } && vm.Blame.Path == "b.txt");
-        Assert.Equal(2, vm.DetailMode);
+        Assert.Equal(BrowserDetailMode.Blame, vm.DetailMode);
         Assert.Empty(history.Entries);
         Assert.Empty(history.SelectedEntries);
 
         SelectRow(vm, "dir");
         await deps.Ui.WaitForObservedAsync();
-        Assert.Equal(0, vm.DetailMode);
+        Assert.Equal(BrowserDetailMode.Contents, vm.DetailMode);
         Assert.Null(vm.Blame);
         Assert.True(vm.IsContentsFolder);
         Assert.Empty(history.Entries);
@@ -146,7 +146,7 @@ public sealed class RepoBrowserHistoryGitTests
         using var host = new Host();
         using var vm = await OpenBrowserAsync(repo, deps, host);
         SelectRow(vm, "a.txt");
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         await history.SetSelectionAsync([history.Entries[0], history.Entries[2]]);
@@ -184,7 +184,7 @@ public sealed class RepoBrowserHistoryGitTests
         using var host = new Host();
         using var vm = await OpenBrowserAsync(repo, deps, host);
         SelectRow(vm, "a.txt");
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         await history.SetSelectionAsync([history.Entries[0], history.Entries[2]]);
@@ -213,11 +213,11 @@ public sealed class RepoBrowserHistoryGitTests
         using var host = new Host();
         using var vm = await OpenBrowserAsync(repo, deps, host);
         SelectRow(vm, "a.txt");
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         await history.SetSelectionAsync([history.Entries[0], history.Entries[2]]);
-        vm.DetailMode = 0;
+        vm.DetailMode = BrowserDetailMode.Contents;
         Assert.True(history.IsSuspended);
         var entriesBefore = history.Entries.Count;
 
@@ -227,7 +227,7 @@ public sealed class RepoBrowserHistoryGitTests
         Assert.False(history.IsLoading);
         Assert.Equal(entriesBefore, history.Entries.Count);
 
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
 
         Assert.Equal(4, history.Entries.Count);
@@ -252,13 +252,13 @@ public sealed class RepoBrowserHistoryGitTests
         SelectRow(vm, "a.txt");
         var firstScript = source.AddScript();
         firstScript.Emit(HistoryCommit(c2, "Two"));
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await WaitUntilAsync(() => vm.History is { Entries.Count: 1, SelectedEntries.Count: 1 } history && !history.HasReachedEnd);
         var history = vm.History!;
         Assert.Single(history.Entries);
         Assert.Equal([c2], history.SelectedEntries.Select(entry => entry.Sha));
 
-        vm.DetailMode = 0;
+        vm.DetailMode = BrowserDetailMode.Contents;
         Assert.True(history.IsSuspended);
         Assert.False(history.IsLoading);
         Assert.False(history.HasReachedEnd);
@@ -268,7 +268,7 @@ public sealed class RepoBrowserHistoryGitTests
         secondScript.Emit(HistoryCommit(c1, "One"));
         secondScript.Emit(HistoryCommit(c2, "Two"));
         secondScript.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
 
         Assert.Equal(2, history.Entries.Count);
@@ -278,8 +278,8 @@ public sealed class RepoBrowserHistoryGitTests
         Assert.False(history.IsLoading);
         Assert.Equal("2 commits", history.Summary);
 
-        vm.DetailMode = 0;
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.Contents;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         Assert.Equal(2, source.Calls);
         Assert.Equal(2, history.Entries.Count);
@@ -302,7 +302,7 @@ public sealed class RepoBrowserHistoryGitTests
         script.Emit(HistoryCommit(c1, "One"));
         script.Emit(HistoryCommit(c2, "Two"));
         script.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         await history.SetSelectionAsync([history.Entries[0]]);
@@ -341,7 +341,7 @@ public sealed class RepoBrowserHistoryGitTests
         script.Emit(HistoryCommit(c2, "Two"));
         script.Emit(HistoryCommit(c1, "One"));
         script.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         await history.SetSelectionAsync([history.Entries[0]]);
@@ -368,7 +368,7 @@ public sealed class RepoBrowserHistoryGitTests
         using var host = new Host();
         using var vm = await OpenBrowserAsync(repo, deps, host);
         SelectRow(vm, "a.txt");
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         await history.SetSelectionAsync([history.Entries[0]]);
@@ -404,7 +404,7 @@ public sealed class RepoBrowserHistoryGitTests
         using var host = new Host();
         using var vm = await OpenBrowserAsync(repo, deps, host, reference: "temp");
         SelectRow(vm, "a.txt");
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         Assert.Equal("History: a.txt (file)", history.Header);
@@ -437,25 +437,25 @@ public sealed class RepoBrowserHistoryGitTests
         SelectRow(vm, "a.txt");
         var fileScript = source.AddScript();
         fileScript.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await WaitUntilAsync(() => vm.History is { HasReachedEnd: true, IsLoading: false } && !vm.HasHistoryFolderNotice);
         Assert.Equal("No commits changed this file on main.", vm.HistoryEmptyMessage);
         Assert.True(vm.HasHistoryEmptyMessage);
 
-        vm.DetailMode = 0;
+        vm.DetailMode = BrowserDetailMode.Contents;
         SelectRow(vm, "dir");
         var folderScript = source.AddScript();
         folderScript.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await WaitUntilAsync(() => vm.History is { HasReachedEnd: true, IsLoading: false } && vm.HistoryFolderNotice.Length > 0);
         Assert.Equal("No commits changed this folder on main.", vm.HistoryEmptyMessage);
         Assert.True(vm.HasHistoryEmptyMessage);
 
-        vm.DetailMode = 0;
+        vm.DetailMode = BrowserDetailMode.Contents;
         vm.SelectRoot();
         var rootScript = source.AddScript();
         rootScript.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await WaitUntilAsync(() => vm.History is { HasReachedEnd: true, IsLoading: false } && !vm.HasHistoryFolderNotice);
         Assert.Equal("No commits in this repository.", vm.HistoryEmptyMessage);
         Assert.True(vm.HasHistoryEmptyMessage);
@@ -474,7 +474,7 @@ public sealed class RepoBrowserHistoryGitTests
         SelectRow(vm, "a.txt");
         var script = source.AddScript();
         script.Emit(HistoryCommit(c1, "One"));
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await WaitUntilAsync(() => vm.History is { Entries.Count: 1, SelectedEntries.Count: 1 } history && history.IsLoading);
         var history = vm.History!;
         Assert.True(history.IsLoading);
@@ -503,12 +503,12 @@ public sealed class RepoBrowserHistoryGitTests
         SelectRow(vm, "a.txt");
         var firstScript = source.AddScript();
         firstScript.Emit(HistoryCommit(c2, "Two"));
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await WaitUntilAsync(() => vm.History is { Entries.Count: 1, SelectedEntries.Count: 1 } history && !history.HasReachedEnd);
         var history = vm.History!;
         Assert.False(history.HasReachedEnd);
 
-        vm.DetailMode = 0;
+        vm.DetailMode = BrowserDetailMode.Contents;
         Assert.True(history.IsSuspended);
         gate.Arm();
         var refresh = vm.RefreshAsync();
@@ -527,7 +527,7 @@ public sealed class RepoBrowserHistoryGitTests
         Assert.Single(history.Entries);
         Assert.False(history.IsLoading);
 
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         Assert.Equal(2, source.Calls);
         Assert.False(history.IsSuspended);
@@ -554,13 +554,13 @@ public sealed class RepoBrowserHistoryGitTests
         script.Emit(HistoryCommit(c2, "Two"));
         script.Emit(HistoryCommit(c1, "One"));
         script.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         await history.SetSelectionAsync([history.Entries[0]]);
         Assert.NotNull(history.DiffLines);
         Assert.True(history.HasReachedEnd);
-        vm.DetailMode = 0;
+        vm.DetailMode = BrowserDetailMode.Contents;
         Assert.True(history.IsSuspended);
 
         gate.Arm();
@@ -575,7 +575,7 @@ public sealed class RepoBrowserHistoryGitTests
         Assert.Equal(2, history.Entries.Count);
         Assert.NotNull(history.DiffLines);
 
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         Assert.False(history.IsSuspended);
         Assert.Equal(1, source.Calls);
@@ -602,7 +602,7 @@ public sealed class RepoBrowserHistoryGitTests
         firstScript.Emit(HistoryCommit(a2, "A2"));
         firstScript.Emit(HistoryCommit(a1, "A1"));
         firstScript.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         await history.SetSelectionAsync([history.Entries[0], history.Entries[1]]);
@@ -650,11 +650,11 @@ public sealed class RepoBrowserHistoryGitTests
         firstScript.Emit(HistoryCommit(a2, "A2"));
         firstScript.Emit(HistoryCommit(a1, "A1"));
         firstScript.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         Assert.Equal(2, history.Entries.Count);
-        vm.DetailMode = 0;
+        vm.DetailMode = BrowserDetailMode.Contents;
         Assert.True(history.IsSuspended);
 
         gate.Arm();
@@ -675,7 +675,7 @@ public sealed class RepoBrowserHistoryGitTests
         Assert.Empty(history.Entries);
         Assert.False(history.IsLoading);
 
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         Assert.Equal(2, source.Calls);
         Assert.False(history.IsSuspended);
@@ -696,7 +696,7 @@ public sealed class RepoBrowserHistoryGitTests
         using var host = new Host();
         using var vm = await OpenBrowserAsync(repo, deps, host);
         SelectRow(vm, "a.txt");
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         await history.SetSelectionAsync([history.Entries[0], history.Entries[2]]);
@@ -744,7 +744,7 @@ public sealed class RepoBrowserHistoryGitTests
         var gate = new ResolveGate();
         using var vm = await OpenBrowserInternalAsync(repo, session, deps, host, resolveGate: gate);
         SelectRow(vm, "a.txt");
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         await history.SetSelectionAsync([history.Entries[0], history.Entries[1]]);
@@ -799,7 +799,7 @@ public sealed class RepoBrowserHistoryGitTests
         script.Emit(HistoryCommit(c2, "Two"));
         script.Emit(HistoryCommit(c1, "One"));
         script.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         await history.SetSelectionAsync([history.Entries[0]]);
@@ -840,7 +840,7 @@ public sealed class RepoBrowserHistoryGitTests
         SelectRow(vm, "a.txt");
         var firstScript = source.AddScript();
         firstScript.Emit(HistoryCommit(c2, "Two"));
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await WaitUntilAsync(() => vm.History is { Entries.Count: 1, SelectedEntries.Count: 1 } history && !history.HasReachedEnd);
 
         gate.Arm();
@@ -881,27 +881,27 @@ public sealed class RepoBrowserHistoryGitTests
         var rootScript = source.AddScript();
         rootScript.Emit(HistoryCommit(c1, "One", path: string.Empty));
         rootScript.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var rootQuery = Assert.Single(source.Queries);
         Assert.Equal((string.Empty, true, true), (rootQuery.Path, rootQuery.IsFolder, rootQuery.FirstParent));
 
-        vm.DetailMode = 0;
+        vm.DetailMode = BrowserDetailMode.Contents;
         var folderScript = source.AddScript();
         folderScript.Emit(HistoryCommit(c1, "One", path: "dir"));
         folderScript.Complete();
         SelectRow(vm, "dir");
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var folderQuery = source.Queries[1];
         Assert.Equal(("dir", true, true), (folderQuery.Path, folderQuery.IsFolder, folderQuery.FirstParent));
 
-        vm.DetailMode = 0;
+        vm.DetailMode = BrowserDetailMode.Contents;
         var fileScript = source.AddScript();
         fileScript.Emit(HistoryCommit(c1, "One", path: "dir/a.txt"));
         fileScript.Complete();
         await vm.SelectPathAsync("dir/a.txt");
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var fileQuery = source.Queries[2];
         Assert.Equal(("dir/a.txt", false, true), (fileQuery.Path, fileQuery.IsFolder, fileQuery.FirstParent));
@@ -925,7 +925,7 @@ public sealed class RepoBrowserHistoryGitTests
         firstScript.Emit(HistoryCommit(c2, "Two"));
         firstScript.Emit(HistoryCommit(c1, "One"));
         firstScript.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         await history.SetSelectionAsync([history.Entries[0], history.Entries[1]]);
@@ -975,13 +975,13 @@ public sealed class RepoBrowserHistoryGitTests
         var firstScript = source.AddScript();
         firstScript.Emit(HistoryCommit(c2, "Two"));
         firstScript.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         await history.SetSelectionAsync([history.Entries[0]]);
         Assert.NotEmpty(history.SelectedEntries);
 
-        vm.DetailMode = 0;
+        vm.DetailMode = BrowserDetailMode.Contents;
         Assert.True(history.IsSuspended);
         vm.HistoryFirstParent = true;
         await deps.Ui.WaitForObservedAsync();
@@ -994,7 +994,7 @@ public sealed class RepoBrowserHistoryGitTests
         var secondScript = source.AddScript();
         secondScript.Emit(HistoryCommit(c2, "Two"));
         secondScript.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
 
         Assert.Equal(2, source.Calls);
@@ -1020,7 +1020,7 @@ public sealed class RepoBrowserHistoryGitTests
         firstScript.Emit(HistoryCommit(c2, "Two"));
         firstScript.Emit(HistoryCommit(c1, "One"));
         firstScript.Complete();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await deps.Ui.WaitForObservedAsync();
         var history = vm.History!;
         await history.SetSelectionAsync([history.Entries[0], history.Entries[1]]);
@@ -1091,7 +1091,7 @@ public sealed class RepoBrowserHistoryGitTests
         using var host = new Host();
         using var vm = new RepoBrowserViewModel(session, new RepoTreeCache(), host, "repo", "main");
         await vm.InitializeAsync();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         Assert.Null(vm.History);
 
         var changed = new List<string?>();

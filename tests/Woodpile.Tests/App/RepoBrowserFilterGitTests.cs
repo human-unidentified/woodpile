@@ -172,12 +172,12 @@ public sealed class RepoBrowserFilterGitTests
 
         var activation = vm.ActivateFilterResultAsync(vm.FilterResults[0]);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         gate.SetResult();
 
         Assert.True(await activation);
         Assert.Equal("folder/file.txt", vm.SelectedPath);
-        Assert.Equal(1, vm.DetailMode);
+        Assert.Equal(BrowserDetailMode.History, vm.DetailMode);
     }
 
     [Fact]
@@ -665,7 +665,7 @@ public sealed class RepoBrowserFilterGitTests
 
         Assert.False(vm.IsFilterActive);
         Assert.Equal("src/deep/target.cs", vm.SelectedRow?.Path);
-        Assert.Equal(0, vm.DetailMode);
+        Assert.Equal(BrowserDetailMode.Contents, vm.DetailMode);
         Assert.True(vm.Rows.Cast<RepoTreeRow>().Single(row => row.Path == "src").IsExpanded);
         Assert.True(vm.Rows.Cast<RepoTreeRow>().Single(row => row.Path == "src/deep").IsExpanded);
         Assert.DoesNotContain("docs", vm.Rows.Cast<RepoTreeRow>().Where(row => row.IsExpanded).Select(row => row.Path));

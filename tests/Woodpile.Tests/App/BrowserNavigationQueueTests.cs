@@ -136,5 +136,5 @@ public sealed class BrowserNavigationQueueTests
     }
 
     private static BrowserNavigationRequest Request(string path) =>
-        new(BrowserReference.Named("refs/heads/main"), path, TreeEntryKind.Blob, (int)BrowserDetailMode.History, 1);
+        new(BrowserReference.Named("refs/heads/main"), path, TreeEntryKind.Blob, BrowserDetailMode.History, 1);
 }

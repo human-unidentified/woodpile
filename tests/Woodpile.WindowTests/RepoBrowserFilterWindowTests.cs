@@ -111,7 +111,7 @@ public sealed class RepoBrowserFilterWindowTests(HeadlessApp app)
 
             WindowDriver.Press(browser, PhysicalKey.Enter);
             await driver.WaitForAsync(() => !model.IsFilterActive && model.SelectedRow?.Path == "src/deep/target.cs" && tree.IsKeyboardFocusWithin);
-            Assert.Equal(0, model.DetailMode);
+            Assert.Equal(BrowserDetailMode.Contents, model.DetailMode);
             Assert.True(model.Rows.Cast<RepoTreeRow>().Single(entry => entry.Path == "src").IsExpanded);
             Assert.True(model.Rows.Cast<RepoTreeRow>().Single(entry => entry.Path == "src/deep").IsExpanded);
             await driver.WaitForAsync(() => model.HasContentsLines);

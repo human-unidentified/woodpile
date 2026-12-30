@@ -52,13 +52,13 @@ public sealed class RepoBrowserContentsSyntaxWindowTests(HeadlessApp app)
             var blameControl = blameHost.FindControl<BlameViewControl>("BlameControl")!;
             Assert.Equal(0, blameControl.ColoredTextCount);
             WindowDriver.Press(browser, PhysicalKey.Digit3, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 2 && model.Blame is { State: BlameState.Ready });
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Blame && model.Blame is { State: BlameState.Ready });
             await driver.WaitForAsync(() => blameControl.IsEffectivelyVisible && blameControl.IsFocused);
             Assert.Equal(0, blameControl.ColoredTextCount);
             Assert.Null(model.ContentsSyntax);
 
             WindowDriver.Press(browser, PhysicalKey.Digit1, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 0 && !model.IsContentsLoading &&
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Contents && !model.IsContentsLoading &&
                                           model.ContentsSyntax is not null && control.ColoredTextCount > 0);
             Assert.Contains(Keyword, control.DrawnSyntaxColors);
             Assert.True(coloredCount > 0);

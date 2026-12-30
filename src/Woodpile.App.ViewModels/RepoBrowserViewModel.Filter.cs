@@ -178,7 +178,7 @@ public sealed partial class RepoBrowserViewModel
 
         if (detailModeVersion == _detailModeVersion && _selectedRow is { IsFolder: false })
         {
-            DetailMode = 0;
+            DetailMode = BrowserDetailMode.Contents;
         }
 
         return true;

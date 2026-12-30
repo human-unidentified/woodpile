@@ -49,7 +49,7 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
             browser.UpdateLayout();
             await ClickTreeRowAsync(driver, browser, model, "a.txt");
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 1 && model.History is { Entries.Count: 12, IsLoading: false });
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History && model.History is { Entries.Count: 12, IsLoading: false });
             var history = model.History!;
             var list = HistoryListOf(browser);
             await driver.WaitForAsync(() => historyView.IsEffectivelyVisible && history.SelectedEntries.Count == 1 &&
@@ -106,7 +106,7 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
             WindowDriver.Press(browser, PhysicalKey.Enter);
             WindowDriver.Click(await RowContainerAsync(driver, list, entries[1]), times: 2);
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-            Assert.Equal(1, model.DetailMode);
+            Assert.Equal(BrowserDetailMode.History, model.DetailMode);
             Assert.Equal(before, Assert.Single(history.SelectedEntries).Sha);
             Assert.Equal(beforeHeader, history.DiffHeader);
             Assert.Same(beforeLines, history.DiffLines);
@@ -121,9 +121,9 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
             Assert.True(historyView.IsEffectivelyVisible);
 
             WindowDriver.Press(browser, PhysicalKey.Digit1, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 0 && !model.IsContentsLoading && model.HasContentsLines);
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Contents && !model.IsContentsLoading && model.HasContentsLines);
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 1 && IsFocusInside(historyView, browser));
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History && IsFocusInside(historyView, browser));
         });
     }
 
@@ -143,7 +143,7 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
             var (browser, model) = await OpenBrowserAsync(driver, repo, commits: 3);
             await ClickTreeRowAsync(driver, browser, model, "dir");
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 1 && model.History is { Entries.Count: 3, IsLoading: false });
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History && model.History is { Entries.Count: 3, IsLoading: false });
             var history = model.History!;
             var historyView = browser.FindControl<RepoHistoryView>("HistoryView")!;
             var folderNotice = historyView.GetVisualDescendants().OfType<TextBlock>()
@@ -203,7 +203,7 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
             var (browser, model) = await OpenBrowserAsync(driver, repo, commits: 25);
             await ClickTreeRowAsync(driver, browser, model, "a.txt");
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 1 && model.History is { Entries.Count: 25, IsLoading: false });
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History && model.History is { Entries.Count: 25, IsLoading: false });
             var history = model.History!;
             var list = HistoryListOf(browser);
             browser.Height = browser.MinHeight;
@@ -393,7 +393,7 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
             var (browser, model) = await OpenBrowserAsync(driver, repo, commits: 2);
             await ClickTreeRowAsync(driver, browser, model, "a.txt");
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 1 && model.History is { Entries.Count: 2, IsLoading: false } &&
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History && model.History is { Entries.Count: 2, IsLoading: false } &&
                                           model.History.SelectedEntries.Count == 1 && model.History.DiffLines is not null);
             var history = model.History!;
             var historyView = browser.FindControl<RepoHistoryView>("HistoryView")!;
@@ -404,7 +404,7 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
             var selected = history.SelectedEntries.Select(entry => entry.Sha).ToArray();
 
             WindowDriver.Press(browser, PhysicalKey.Digit1, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 0 && !model.IsContentsLoading &&
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Contents && !model.IsContentsLoading &&
                                           model.HasContentsLines && !historyView.IsEffectivelyVisible);
             Assert.False(historyView.IsEffectivelyVisible);
             Assert.DoesNotContain(historyView.GetVisualDescendants().OfType<Control>(),
@@ -416,7 +416,7 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
             Assert.Equal(selected, history.SelectedEntries.Select(entry => entry.Sha));
 
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 1 && historyView.IsEffectivelyVisible &&
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History && historyView.IsEffectivelyVisible &&
                                           IsFocusInside(historyView, browser));
             await driver.WaitForAsync(() => history.SelectedEntries.Count == 1 && history.DiffLines is not null);
             Assert.Equal(header, history.DiffHeader);
@@ -447,7 +447,7 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
                 var tree = browser.Window.FindControl<ListBox>("TreeList")!;
                 await ClickTreeRowAsync(driver, browser.Window, model, "a.txt");
                 WindowDriver.Press(browser.Window, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-                await driver.WaitForAsync(() => model.DetailMode == 1 && model.History is { IsLoading: true, Entries.Count: 0 } &&
+                await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History && model.History is { IsLoading: true, Entries.Count: 0 } &&
                                               historyView.IsEffectivelyVisible && statusArea.IsFocused);
                 Assert.False(tree.IsKeyboardFocusWithin);
                 Assert.True(statusArea.IsEffectivelyVisible);
@@ -505,7 +505,7 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
                 var list = HistoryListOf(browser.Window);
                 await ClickTreeRowAsync(driver, browser.Window, model, "a.txt");
                 WindowDriver.Press(browser.Window, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-                await driver.WaitForAsync(() => model.DetailMode == 1 && model.History is { IsLoading: true, Entries.Count: 0 });
+                await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History && model.History is { IsLoading: true, Entries.Count: 0 });
                 var history = model.History!;
                 var addIndexes = new List<int>();
                 history.Entries.CollectionChanged += (_, e) =>
@@ -677,7 +677,7 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
                 await ClickTreeRowAsync(driver, browser.Window, model, "a.txt");
                 WindowDriver.Press(browser.Window, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
                 await driver.WaitForAsync(() =>
-                    model.DetailMode == 1
+                    model.DetailMode == BrowserDetailMode.History
                     && model.History is
                     {
                         HasReachedEnd: true,
@@ -787,7 +787,7 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
             var (browser, model) = await OpenBrowserAsync(driver, repo, commits: 6);
             await ClickTreeRowAsync(driver, browser, model, "a.txt");
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 1 && model.History is { Entries.Count: 6, IsLoading: false } &&
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History && model.History is { Entries.Count: 6, IsLoading: false } &&
                                           model.History.DiffLines is not null);
             var historyView = browser.FindControl<RepoHistoryView>("HistoryView")!;
             var list = HistoryListOf(browser);
