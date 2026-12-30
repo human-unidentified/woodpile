@@ -83,7 +83,7 @@ git branch -d fix/changes-empty-state
 
 ## UI check
 
-Pull requests do not attach screenshots. After a view change, check the view yourself with `tools/ui-shot.ps1` on the demo repository (light theme). Keep the images local, outside the repository. If your tool has subagents, a cheaper subagent may review them. Do not commit screenshots, except the README image. Check the dark theme only when the user explicitly requests it.
+Pull requests do not attach screenshots. After a view change, check the view yourself with `tools/ui-shot.ps1` on the demo repository (light theme). Keep the images local, outside the repository. If your tool has subagents, a cheaper subagent may review them. Do not commit screenshots, except the README image, which must always combine the light and dark themes. Check the dark theme only when the user explicitly requests it; the README image is the exception.
 Use the demo repository and a neutral path such as `D:\Sources\harbor-notes`, not a user profile folder, so the images are safe to use in the README.
 `tools/ui-shot.ps1` runs a temporary portable copy of the app; `%APPDATA%\Woodpile` is not read or changed.
 
