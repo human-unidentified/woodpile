@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
@@ -493,6 +494,232 @@ public sealed class DiscardBackupGitTests
     }
 
     [Fact]
+    public async Task RestoreDiscardBackup_DoesNotOverwriteHardLinkAlias()
+    {
+        using var repo = NewRepo();
+        repo.WriteFile("a.txt", "base\n");
+        repo.Commit("base");
+        repo.WriteFile("a.txt", "edited\n");
+        var operations = new RewriteOps(repo.Runner);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"]);
+        Assert.NotNull(backup);
+        var outside = Directory.CreateTempSubdirectory("woodpile-hardlink-").FullName;
+        try
+        {
+            var alias = Path.Combine(outside, "alias.txt");
+            File.WriteAllText(alias, "alias old\n");
+            var path = Path.Combine(repo.RepoPath, "a.txt");
+            File.Delete(path);
+            CreateHardLink(path, alias);
+
+            var count = await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName);
+
+            Assert.Equal(1, count);
+            Assert.Equal("edited\n", Read(repo, "a.txt"));
+            Assert.Equal("alias old\n", File.ReadAllText(alias));
+            var safety = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath), item => item.RefName != backup.RefName);
+            Assert.Equal("alias old\n", repo.Run("show", $"{safety.RefName}:a.txt").StandardOutput);
+        }
+        finally
+        {
+            Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task RestoreDiscardBackup_UnderMissingAncestorGitlink_RefusesBeforeWriting()
+    {
+        using var library = NewRepo();
+        library.WriteFile("lib.txt", "lib\n");
+        library.Commit("library");
+        var libraryHead = Head(library);
+        using var repo = NewRepo();
+        repo.WriteFile("vendor/lib/a.txt", "base\n");
+        repo.Commit("base");
+        repo.WriteFile("vendor/lib/a.txt", "edited\n");
+        var operations = new RewriteOps(repo.Runner);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["vendor/lib/a.txt"]);
+        Assert.NotNull(backup);
+        Directory.Delete(Path.Combine(repo.RepoPath, "vendor"), recursive: true);
+        repo.Run("rm", "--quiet", "--cached", "-r", "-f", "vendor");
+        repo.Run("update-index", "--add", "--cacheinfo", $"160000,{libraryHead},vendor/lib");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+
+        Assert.Contains("'vendor/lib'", error.Message);
+        Assert.Contains("submodule", error.Message);
+        Assert.False(Directory.Exists(Path.Combine(repo.RepoPath, "vendor")));
+        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        AssertNoTempIndex(repo);
+    }
+
+    [Fact]
+    public async Task DiscardAndRestore_BinaryAndEmptyFiles_KeepExactBytes()
+    {
+        using var repo = NewRepo();
+        repo.WriteFile("bin.dat", "base\n");
+        repo.WriteFile("empty.txt", "base\n");
+        repo.Commit("base");
+        var binary = new byte[] { 0, 1, 2, 0, 13, 10, 255, 254, 0 };
+        File.WriteAllBytes(Path.Combine(repo.RepoPath, "bin.dat"), binary);
+        File.WriteAllBytes(Path.Combine(repo.RepoPath, "empty.txt"), []);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var operations = new RewriteOps(repo.Runner);
+
+        await new DiscardOps(session, new RecordingShell()).DiscardAsync(["bin.dat", "empty.txt"], [], []);
+
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Equal(binary, await ReadObjectBytesAsync(repo, $"{backup.RefName}:bin.dat"));
+        Assert.Empty(await ReadObjectBytesAsync(repo, $"{backup.RefName}:empty.txt"));
+        File.WriteAllBytes(Path.Combine(repo.RepoPath, "bin.dat"), [9, 0, 8]);
+        File.WriteAllBytes(Path.Combine(repo.RepoPath, "empty.txt"), [1]);
+
+        Assert.Equal(2, await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+        Assert.Equal(binary, File.ReadAllBytes(Path.Combine(repo.RepoPath, "bin.dat")));
+        Assert.Empty(File.ReadAllBytes(Path.Combine(repo.RepoPath, "empty.txt")));
+        AssertNoTempIndex(repo);
+    }
+
+    [Fact]
+    public async Task CreateDiscardBackup_ManyFiles_CoversEveryFile()
+    {
+        using var repo = NewRepo();
+        var paths = Enumerable.Range(0, 205).Select(number => $"many/f{number:D3}.txt").ToList();
+        foreach (var path in paths)
+        {
+            repo.WriteFile(path, "base");
+        }
+
+        repo.Commit("base");
+        foreach (var path in paths)
+        {
+            repo.WriteFile(path, $"edited {Path.GetFileNameWithoutExtension(path)}");
+        }
+
+        var operations = new RewriteOps(repo.Runner);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, paths);
+
+        Assert.NotNull(backup);
+        var listed = TreePaths(repo, backup.RefName);
+        Assert.Equal(paths.Order(StringComparer.Ordinal), listed);
+        Assert.Equal(
+            "edited f204",
+            Encoding.UTF8.GetString(await ReadObjectBytesAsync(repo, $"{backup.RefName}:many/f204.txt")));
+        AssertNoTempIndex(repo);
+    }
+
+    [Fact]
+    public async Task DiscardAndRestore_NewlineInFileName_KeepsFile()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var repo = NewRepo();
+        const string name = "line\nbreak.txt";
+        repo.WriteFile(name, "base\n");
+        repo.Commit("base");
+        repo.WriteFile(name, "edited\n");
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var operations = new RewriteOps(repo.Runner);
+
+        await new DiscardOps(session, new RecordingShell()).DiscardAsync([name], [], []);
+
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Equal([name], TreePaths(repo, backup.RefName));
+        repo.WriteFile(name, "other\n");
+
+        Assert.Equal(1, await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+        Assert.Equal("edited\n", Read(repo, name));
+        AssertNoTempIndex(repo);
+    }
+
+    [Fact]
+    public async Task RestoreDiscardBackup_ExistingUnixPermissions_ArePreserved()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var repo = NewRepo();
+        repo.WriteFile("plain.txt", "base\n");
+        repo.WriteFile("script.sh", "base\n");
+        repo.Commit("base");
+        repo.WriteFile("plain.txt", "edited\n");
+        repo.WriteFile("script.sh", "edited\n");
+        File.SetUnixFileMode(
+            Path.Combine(repo.RepoPath, "script.sh"),
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var operations = new RewriteOps(repo.Runner);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["plain.txt", "script.sh"]);
+        Assert.NotNull(backup);
+        var plain = Path.Combine(repo.RepoPath, "plain.txt");
+        var script = Path.Combine(repo.RepoPath, "script.sh");
+        File.WriteAllText(plain, "current\n");
+        File.WriteAllText(script, "current\n");
+        File.SetUnixFileMode(plain, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+
+        await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName);
+
+        Assert.Equal("edited\n", File.ReadAllText(plain));
+        Assert.Equal("edited\n", File.ReadAllText(script));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(plain));
+        Assert.Equal(
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
+            File.GetUnixFileMode(script));
+    }
+
+    [Fact]
+    public async Task RestoreDiscardBackup_NewUnixPermissions_HonorUmask()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var repo = NewRepo();
+        repo.WriteFile("plain.txt", "base\n");
+        repo.WriteFile("script.sh", "base\n");
+        repo.Commit("base");
+        repo.WriteFile("plain.txt", "edited\n");
+        repo.WriteFile("script.sh", "edited\n");
+        File.SetUnixFileMode(
+            Path.Combine(repo.RepoPath, "script.sh"),
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var operations = new RewriteOps(repo.Runner);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["plain.txt", "script.sh"]);
+        Assert.NotNull(backup);
+        var plain = Path.Combine(repo.RepoPath, "plain.txt");
+        var script = Path.Combine(repo.RepoPath, "script.sh");
+        File.Delete(plain);
+        File.Delete(script);
+
+        var previous = umask(0x3F);
+        try
+        {
+            await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName);
+        }
+        finally
+        {
+            umask(previous);
+        }
+
+        Assert.Equal("edited\n", File.ReadAllText(plain));
+        Assert.Equal("edited\n", File.ReadAllText(script));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(plain));
+        Assert.Equal(
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
+            File.GetUnixFileMode(script));
+    }
+
+    [System.Runtime.InteropServices.DllImport("libc")]
+    private static extern uint umask(uint mask);
+
+    [Fact]
     public async Task RestoreDiscardBackup_UnderASubmodule_RefusesBeforeWriting()
     {
         using var library = NewRepo();
@@ -689,6 +916,26 @@ public sealed class DiscardBackupGitTests
     {
         var gitDir = Path.Combine(repo.RepoPath, ".git");
         Assert.Empty(Directory.EnumerateFileSystemEntries(gitDir, "woodpile-backup-*"));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(repo.RepoPath, ".woodpile-restore-*", SearchOption.AllDirectories));
+    }
+
+    private static void CreateHardLink(string link, string target)
+    {
+        using var process = OperatingSystem.IsWindows()
+            ? Process.Start(new ProcessStartInfo("cmd.exe", ["/c", "mklink", "/H", link, target])
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            })!
+            : Process.Start(new ProcessStartInfo("ln", [target, link])
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            })!;
+        process.WaitForExit();
+        Assert.True(process.ExitCode == 0, $"Could not create a hard link: {process.StandardError.ReadToEnd()}");
     }
 
     private sealed class RecordingShell : IPlatformShell

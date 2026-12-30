@@ -1268,7 +1268,11 @@ public sealed class RewriteOps
                 {
                     return $"Nothing was restored. '{part}' is a submodule in the way. Move it, then try again.";
                 }
+            }
 
+            for (var length = 1; length <= segments.Length; length++)
+            {
+                var part = string.Join('/', segments.Take(length));
                 var full = Path.Combine(repoPath, string.Join(Path.DirectorySeparatorChar, segments.Take(length)));
                 var isLink = IsLink(full);
                 var isFolder = Directory.Exists(full);
@@ -1328,30 +1332,115 @@ public sealed class RewriteOps
             return;
         }
 
+        var existingMode = ReadExistingUnixMode(full);
         if (IsLink(full))
         {
             RemoveFileOrLink(full);
         }
 
-        using (var stream = new FileStream(full, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            await _runner.RunToStreamAsync(
-                repoPath,
-                ["cat-file", "blob", entry.Sha],
-                stream,
-                new GitOptions(),
-                CancellationToken.None).ConfigureAwait(false);
-        }
+        await WriteRegularFileAtomicallyAsync(repoPath, full, entry, existingMode).ConfigureAwait(false);
+    }
 
+    private async Task WriteRegularFileAtomicallyAsync(
+        string repoPath,
+        string full,
+        BackupEntry entry,
+        UnixFileMode? existingMode)
+    {
+        var parent = Path.GetDirectoryName(full) ?? repoPath;
+        var temp = Path.Combine(parent, $".woodpile-restore-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                await _runner.RunToStreamAsync(
+                    repoPath,
+                    ["cat-file", "blob", entry.Sha],
+                    stream,
+                    new GitOptions(),
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+
+            ApplyUnixMode(temp, entry.Mode, existingMode);
+            File.Move(temp, full, overwrite: true);
+        }
+        finally
+        {
+            TryDeleteFile(temp);
+        }
+    }
+
+    private static UnixFileMode? ReadExistingUnixMode(string full)
+    {
         if (!OperatingSystem.IsWindows())
         {
-            var mode = entry.Mode == "100755"
-                ? UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
-                    | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
-                    | UnixFileMode.OtherRead | UnixFileMode.OtherExecute
-                : UnixFileMode.UserRead | UnixFileMode.UserWrite
-                    | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
-            File.SetUnixFileMode(full, mode);
+            try
+            {
+                if (File.Exists(full) && !IsLink(full))
+                {
+                    return File.GetUnixFileMode(full);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+            {
+            }
+        }
+
+        return null;
+    }
+
+    private static void ApplyUnixMode(string path, string mode, UnixFileMode? existingMode)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            try
+            {
+                var current = File.GetUnixFileMode(path);
+                var desired = existingMode ?? current;
+                if (mode == "100755")
+                {
+                    if (desired.HasFlag(UnixFileMode.UserRead))
+                    {
+                        desired |= UnixFileMode.UserExecute;
+                    }
+
+                    if (desired.HasFlag(UnixFileMode.GroupRead))
+                    {
+                        desired |= UnixFileMode.GroupExecute;
+                    }
+
+                    if (desired.HasFlag(UnixFileMode.OtherRead))
+                    {
+                        desired |= UnixFileMode.OtherExecute;
+                    }
+                }
+                else
+                {
+                    desired &= ~(UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
+                }
+
+                if (desired != current)
+                {
+                    File.SetUnixFileMode(path, desired);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+            {
+            }
+        }
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
         }
     }
 
