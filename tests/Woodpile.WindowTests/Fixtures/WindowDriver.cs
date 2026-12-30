@@ -281,20 +281,36 @@ public sealed class WindowDriver(MainWindow window)
             ViewModel.CloseTab(tab);
         }
 
+        if (!Window.IsVisible)
+        {
+            return;
+        }
+
+        Window.Close();
+        ConfirmDialog? dialog = null;
+        await WaitForAsync(
+            () => !Window.IsVisible || (dialog = Window.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) is not null,
+            () => $"Window visible: {Window.IsVisible}, owned dialogs: {Window.OwnedWindows.Count}");
         if (Window.IsVisible)
         {
-            Window.Close();
-            await ConfirmCloseAsync(Window);
+            await ConfirmDialogAsync(dialog!);
         }
+
+        await WaitForAsync(() => !Window.IsVisible, () => $"Window still visible; owned dialogs: {Window.OwnedWindows.Count}");
     }
 
     public async Task ConfirmCloseAsync(Window owner)
     {
         ConfirmDialog? dialog = null;
         await WaitForAsync(() => (dialog = owner.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault()) is not null);
-        dialog!.GetVisualDescendants().OfType<Button>()
+        await ConfirmDialogAsync(dialog!);
+    }
+
+    private async Task ConfirmDialogAsync(ConfirmDialog dialog)
+    {
+        dialog.GetVisualDescendants().OfType<Button>()
             .Single(button => button.Content is string text && text != "Cancel")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        await WaitForAsync(() => !dialog!.IsVisible);
+        await WaitForAsync(() => !dialog.IsVisible);
     }
 }
