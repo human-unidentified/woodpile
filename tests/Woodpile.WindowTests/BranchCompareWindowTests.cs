@@ -1,11 +1,15 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Dialogs;
 using Woodpile.App.Views;
+using Woodpile.Git.Model;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 
@@ -37,7 +41,9 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
             Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Only in main");
             Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Only in feature");
             Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "main...feature");
-            Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Select a commit to open it in History.");
+            Assert.False(viewModel.IsPreviewingCommit);
+            Assert.Equal("Changed files", viewModel.FilesTitle);
+            Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "Click to preview. Double-click to open in History.");
             var changedFilesHeader = dialog.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "Changed files");
             Assert.Equal("Changed files", ToolTip.GetTip(changedFilesHeader));
 
@@ -149,7 +155,115 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
     }
 
     [Fact]
-    public async Task ClickingACommit_ClosesTheDialogAndOpensThatCommitInHistory()
+    public async Task ClickingACommit_PreviewsItsChanges_AndShowBranchChangesReturnsToTheBranch()
+    {
+        using var repo = CreateRepo();
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var selectedBefore = tab.CommitDetails.SelectedCommit?.Sha;
+            var featureOne = repo.Run("rev-parse", "feature~1").StandardOutput.Trim();
+            var featureOneShort = featureOne[..7];
+            var (dialog, viewModel, flow) = await OpenCompareAsync(driver, tab);
+            await WaitForLoadedAsync(driver, viewModel);
+            var view = ViewOf(dialog);
+            var selectedList = List(view, "SelectedCommitsList");
+            await driver.WaitForAsync(() => selectedList.GetRealizedContainers()
+                .OfType<ListBoxItem>()
+                .Any(item => item.DataContext is BranchCompareCommitItem { Subject: "Feature one" }));
+            var row = selectedList.GetRealizedContainers()
+                .OfType<ListBoxItem>()
+                .Single(item => item.DataContext is BranchCompareCommitItem { Subject: "Feature one" });
+
+            WindowDriver.Click(row);
+
+            await driver.WaitForAsync(
+                () => viewModel.IsPreviewingCommit
+                    && viewModel.FilesTitle == $"Changes in {featureOneShort}"
+                    && viewModel.ChangedFiles.Count == 1
+                    && viewModel.DiffHeader == "feature.txt"
+                    && viewModel.DiffLines?.Any(line => line.Kind == DiffLineKind.Added && line.Text == "feature one") == true,
+                () => $"preview: {viewModel.IsPreviewingCommit}, title: {viewModel.FilesTitle}, "
+                    + $"files: {string.Join(',', viewModel.ChangedFiles.Select(file => file.Path))}");
+            Assert.True(dialog.IsVisible);
+            Assert.False(flow.IsCompleted);
+            Assert.Equal(selectedBefore, tab.CommitDetails.SelectedCommit?.Sha);
+            Assert.Equal($"{featureOneShort} Feature one", viewModel.FilesTitleTooltip);
+            Assert.Equal("1 file", viewModel.FileCountText);
+            Assert.DoesNotContain(viewModel.ChangedFiles, file => file.Path == "other.txt");
+            Assert.True(selectedList.IsKeyboardFocusWithin, $"focused: {dialog.FocusManager?.GetFocusedElement()}");
+            var filesTitle = dialog.GetVisualDescendants().OfType<TextBlock>()
+                .Single(text => text.Text == viewModel.FilesTitle);
+            Assert.Equal(viewModel.FilesTitleTooltip, ToolTip.GetTip(filesTitle));
+            Assert.Equal($"{featureOneShort} Feature one", viewModel.FilesTitleTooltip);
+
+            WindowDriver.Click(row, MouseButton.Right);
+            await driver.WaitForAsync(() => FindMenuItem(dialog, "Show branch changes") is { Bounds.Width: > 0 });
+            Assert.NotNull(FindMenuItem(dialog, "Open in History"));
+            Assert.NotNull(FindMenuItem(dialog, "Copy SHA"));
+            await ClickMenuItemAsync(driver, dialog, "Show branch changes");
+
+            await driver.WaitForAsync(
+                () => !viewModel.IsPreviewingCommit
+                    && viewModel.FilesTitle == "Changed files"
+                    && viewModel.ChangedFiles.Count == 2
+                    && viewModel.DiffHeader == "feature.txt"
+                    && viewModel.DiffLines?.Any(line => line.Kind == DiffLineKind.Added && line.Text == "feature two") == true,
+                () => $"title: {viewModel.FilesTitle}, files: {string.Join(',', viewModel.ChangedFiles.Select(file => file.Path))}, "
+                    + $"diff: {viewModel.DiffHeader}");
+            Assert.True(dialog.IsVisible);
+            Assert.False(flow.IsCompleted);
+            Assert.Same(row.DataContext, selectedList.SelectedItem);
+            Assert.Equal(selectedBefore, tab.CommitDetails.SelectedCommit?.Sha);
+            Assert.Equal("Changed files", ToolTip.GetTip(
+                dialog.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "Changed files")));
+            await driver.WaitForAsync(() => selectedList.IsKeyboardFocusWithin,
+                () => $"focused: {dialog.FocusManager?.GetFocusedElement()}");
+
+            WindowDriver.Press(dialog, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => !dialog.IsVisible && driver.Window.OwnedWindows.Count == 0);
+            await flow;
+        });
+    }
+
+    [Fact]
+    public async Task ClickingTheInitiallySelectedCommit_PreviewsIt()
+    {
+        using var repo = CreateRepo();
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var mainSha = repo.Run("rev-parse", "main").StandardOutput.Trim();
+            var (dialog, viewModel, flow) = await OpenCompareAsync(driver, tab);
+            await WaitForLoadedAsync(driver, viewModel);
+            var view = ViewOf(dialog);
+            var currentList = List(view, "CurrentCommitsList");
+            await driver.WaitForAsync(() => currentList.IsKeyboardFocusWithin && currentList.SelectedIndex == 0);
+            Assert.False(viewModel.IsPreviewingCommit);
+            var row = currentList.GetRealizedContainers()
+                .OfType<ListBoxItem>()
+                .Single(item => item.DataContext is BranchCompareCommitItem { Subject: "Main one" });
+
+            WindowDriver.Click(row);
+
+            await driver.WaitForAsync(
+                () => viewModel.IsPreviewingCommit
+                    && viewModel.FilesTitle == $"Changes in {mainSha[..7]}"
+                    && viewModel.ChangedFiles.Count == 1
+                    && viewModel.DiffHeader == "main.txt"
+                    && viewModel.DiffLines?.Any(line => line.Kind == DiffLineKind.Added && line.Text == "main") == true);
+            Assert.True(dialog.IsVisible);
+            Assert.False(flow.IsCompleted);
+            Assert.True(currentList.IsKeyboardFocusWithin, $"focused: {dialog.FocusManager?.GetFocusedElement()}");
+
+            WindowDriver.Press(dialog, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => !dialog.IsVisible && driver.Window.OwnedWindows.Count == 0);
+            await flow;
+        });
+    }
+
+    [Fact]
+    public async Task DoubleClickOnACommit_ClosesTheDialogAndOpensThatCommitInHistory()
     {
         using var repo = CreateRepo();
         await app.RunAsync(async driver =>
@@ -165,7 +279,7 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
                 .OfType<ListBoxItem>()
                 .Single(item => item.DataContext is BranchCompareCommitItem { Subject: "Feature two" });
 
-            ClickAndClose(row);
+            DoubleClickAndClose(row);
 
             await driver.WaitForAsync(() => !dialog.IsVisible && driver.Window.OwnedWindows.Count == 0);
             await flow;
@@ -230,14 +344,431 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
         });
     }
 
-    // The click closes and disposes the dialog, so do not move the pointer again after the release.
-    private static void ClickAndClose(Control control)
+    [Fact]
+    public async Task SpaceOnACommit_DoesNotOpenHistory_AndArrowsUpdateThePreview()
+    {
+        using var repo = CreateRepo();
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var featureOne = repo.Run("rev-parse", "feature~1").StandardOutput.Trim();
+            var featureTwo = repo.Run("rev-parse", "feature").StandardOutput.Trim();
+            var selectedBefore = tab.CommitDetails.SelectedCommit?.Sha;
+            var (dialog, viewModel, flow) = await OpenCompareAsync(driver, tab);
+            await WaitForLoadedAsync(driver, viewModel);
+            var view = ViewOf(dialog);
+            var currentList = List(view, "CurrentCommitsList");
+            var selectedList = List(view, "SelectedCommitsList");
+            await driver.WaitForAsync(() => currentList.IsKeyboardFocusWithin && currentList.SelectedIndex == 0);
+
+            WindowDriver.Press(dialog, PhysicalKey.Space);
+
+            await driver.WaitForAsync(() => viewModel.IsPreviewingCommit && viewModel.ChangedFiles.Count == 1);
+            Assert.True(dialog.IsVisible);
+            Assert.False(flow.IsCompleted);
+            Assert.Equal(selectedBefore, tab.CommitDetails.SelectedCommit?.Sha);
+            Assert.Equal("main.txt", viewModel.DiffHeader);
+
+            var featureTwoRow = await WaitForCommitRowAsync(driver, selectedList, "Feature two");
+            WindowDriver.Click(featureTwoRow);
+            await driver.WaitForAsync(
+                () => viewModel.IsPreviewingCommit
+                    && viewModel.FilesTitle == $"Changes in {featureTwo[..7]}"
+                    && viewModel.DiffHeader == "feature.txt"
+                    && viewModel.DiffLines?.Any(line => line.Text == "feature two") == true);
+            Assert.True(selectedList.IsKeyboardFocusWithin, $"focused: {dialog.FocusManager?.GetFocusedElement()}");
+
+            WindowDriver.Press(dialog, PhysicalKey.ArrowDown);
+            await driver.WaitForAsync(
+                () => selectedList.SelectedItem is BranchCompareCommitItem { Subject: "Feature one" }
+                    && viewModel.FilesTitle == $"Changes in {featureOne[..7]}"
+                    && viewModel.ChangedFiles.Count == 1
+                    && viewModel.DiffLines?.Any(line => line.Kind == DiffLineKind.Added && line.Text == "feature one") == true);
+
+            WindowDriver.Press(dialog, PhysicalKey.Home);
+            await driver.WaitForAsync(
+                () => selectedList.SelectedItem is BranchCompareCommitItem { Subject: "Feature two" }
+                    && viewModel.FilesTitle == $"Changes in {featureTwo[..7]}"
+                    && viewModel.ChangedFiles.Count == 2);
+
+            WindowDriver.Press(dialog, PhysicalKey.End);
+            await driver.WaitForAsync(
+                () => selectedList.SelectedItem is BranchCompareCommitItem { Subject: "Feature one" }
+                    && viewModel.FilesTitle == $"Changes in {featureOne[..7]}");
+            Assert.Equal(selectedBefore, tab.CommitDetails.SelectedCommit?.Sha);
+            Assert.True(dialog.IsVisible);
+
+            WindowDriver.Press(dialog, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => !dialog.IsVisible && driver.Window.OwnedWindows.Count == 0);
+            await flow;
+        });
+    }
+
+    [Fact]
+    public async Task PageAndArrowKeys_UpdateThePreview()
+    {
+        using var repo = RepoStart.Create("branch-compare:many", r =>
+        {
+            r.WriteFile("base.txt", "base\n");
+            r.Commit("Base");
+            r.Run("switch", "--quiet", "-c", "feature");
+            for (var number = 1; number <= 12; number++)
+            {
+                r.WriteFile("feature.txt", $"line {number}\n");
+                r.Commit($"Feature {number}");
+            }
+
+            r.Run("switch", "--quiet", "main");
+            r.WriteFile("main.txt", "main\n");
+            r.Commit("Main one");
+        });
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var (dialog, viewModel, flow) = await OpenCompareAsync(driver, tab);
+            await WaitForLoadedAsync(driver, viewModel);
+            var selectedList = List(ViewOf(dialog), "SelectedCommitsList");
+            var row = await WaitForCommitRowAsync(driver, selectedList, "Feature 12");
+            WindowDriver.Click(row);
+            await driver.WaitForAsync(
+                () => selectedList.ItemCount == 12
+                    && viewModel.IsPreviewingCommit
+                    && viewModel.DiffLines?.Any(line => line.Text == "line 12") == true);
+            Assert.True(selectedList.IsKeyboardFocusWithin);
+
+            WindowDriver.Press(dialog, PhysicalKey.ArrowDown);
+            await driver.WaitForAsync(
+                () => SelectedSubject(selectedList) == "Feature 11"
+                    && viewModel.DiffLines?.Any(line => line.Text == "line 11") == true);
+
+            var beforePageDown = selectedList.SelectedIndex;
+            WindowDriver.Press(dialog, PhysicalKey.PageDown);
+            await driver.WaitForAsync(
+                () => selectedList.SelectedIndex > beforePageDown
+                    && PreviewMatchesSelected(viewModel, selectedList));
+            var afterPageDown = selectedList.SelectedIndex;
+
+            WindowDriver.Press(dialog, PhysicalKey.PageUp);
+            await driver.WaitForAsync(
+                () => selectedList.SelectedIndex < afterPageDown
+                    && PreviewMatchesSelected(viewModel, selectedList));
+
+            WindowDriver.Press(dialog, PhysicalKey.Home);
+            await driver.WaitForAsync(
+                () => selectedList.SelectedIndex == 0
+                    && SelectedSubject(selectedList) == "Feature 12"
+                    && viewModel.DiffLines?.Any(line => line.Text == "line 12") == true);
+
+            WindowDriver.Press(dialog, PhysicalKey.End);
+            await driver.WaitForAsync(
+                () => selectedList.SelectedIndex == 11
+                    && SelectedSubject(selectedList) == "Feature 1"
+                    && viewModel.DiffLines?.Any(line => line.Text == "line 1") == true);
+            Assert.True(dialog.IsVisible);
+            Assert.False(flow.IsCompleted);
+
+            WindowDriver.Press(dialog, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => !dialog.IsVisible && driver.Window.OwnedWindows.Count == 0);
+            await flow;
+        });
+    }
+
+    private static string? SelectedSubject(ListBox list) =>
+        (list.SelectedItem as BranchCompareCommitItem)?.Subject;
+
+    private static bool PreviewMatchesSelected(BranchCompareViewModel viewModel, ListBox list) =>
+        list.SelectedItem is BranchCompareCommitItem commit
+        && viewModel.IsPreviewingCommit
+        && viewModel.FilesTitle == $"Changes in {commit.ShortSha}";
+
+    [Fact]
+    public async Task ContextMenu_OpensByKeyboardAndPointer_EscapesOnlyTheMenu_AndCopiesSha()
+    {
+        using var repo = CreateRepo();
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var featureTwo = repo.Run("rev-parse", "feature").StandardOutput.Trim();
+            var (dialog, viewModel, flow) = await OpenCompareAsync(driver, tab);
+            await WaitForLoadedAsync(driver, viewModel);
+            var view = ViewOf(dialog);
+            var currentList = List(view, "CurrentCommitsList");
+            var selectedList = List(view, "SelectedCommitsList");
+            await driver.WaitForAsync(() => currentList.IsKeyboardFocusWithin && currentList.SelectedIndex == 0);
+
+            WindowDriver.Press(dialog, PhysicalKey.F10, RawInputModifiers.Shift);
+            await driver.WaitForAsync(() => FindMenuItem(dialog, "Open in History") is { Bounds.Width: > 0 });
+            Assert.Equal(["Open in History", "Copy SHA"], MenuHeaders(dialog));
+
+            await PressMenuItemKeyAsync(driver, dialog, "Copy SHA", PhysicalKey.Escape);
+            await driver.WaitForAsync(() => !MenuItems(dialog).Any());
+            Assert.True(dialog.IsVisible);
+            Assert.False(viewModel.IsPreviewingCommit);
+            Assert.False(flow.IsCompleted);
+
+            WindowDriver.Press(dialog, PhysicalKey.ContextMenu);
+            await driver.WaitForAsync(() => FindMenuItem(dialog, "Open in History") is { Bounds.Width: > 0 });
+            Assert.Equal(["Open in History", "Copy SHA"], MenuHeaders(dialog));
+            await PressMenuItemKeyAsync(driver, dialog, "Copy SHA", PhysicalKey.Escape);
+            await driver.WaitForAsync(() => !MenuItems(dialog).Any());
+            Assert.True(dialog.IsVisible);
+
+            var featureTwoRow = await WaitForCommitRowAsync(driver, selectedList, "Feature two");
+            WindowDriver.Click(featureTwoRow, MouseButton.Right);
+            await driver.WaitForAsync(() => FindMenuItem(dialog, "Show branch changes") is { Bounds.Width: > 0 });
+            Assert.Same(featureTwoRow.DataContext, selectedList.SelectedItem);
+            Assert.Null(currentList.SelectedItem);
+            Assert.True(viewModel.IsPreviewingCommit);
+            Assert.Equal($"Changes in {featureTwo[..7]}", viewModel.FilesTitle);
+            Assert.Equal(["Open in History", "Copy SHA", "Show branch changes"], MenuHeaders(dialog));
+            await PressMenuItemKeyAsync(driver, dialog, "Copy SHA", PhysicalKey.Escape);
+            await driver.WaitForAsync(() => !MenuItems(dialog).Any());
+
+            WindowDriver.Click(featureTwoRow);
+            await driver.WaitForAsync(() => selectedList.IsKeyboardFocusWithin);
+            WindowDriver.Press(dialog, PhysicalKey.F10, RawInputModifiers.Shift);
+            var copyItem = await WaitForMenuItemAsync(driver, dialog, "Copy SHA");
+            await MoveMenuFocusAsync(driver, copyItem, PhysicalKey.ArrowDown);
+            await PressTopLevelKeyAsync(driver, copyItem, PhysicalKey.Enter);
+            await driver.WaitForAsync(() => !MenuItems(dialog).Any());
+            var clipboard = TopLevel.GetTopLevel(dialog)?.Clipboard
+                ?? throw new InvalidOperationException("The headless app has no clipboard.");
+            await driver.WaitForAsync(() => clipboard.TryGetTextAsync().GetAwaiter().GetResult() == featureTwo);
+            Assert.True(dialog.IsVisible);
+            Assert.True(viewModel.IsPreviewingCommit);
+            Assert.Same(featureTwoRow.DataContext, selectedList.SelectedItem);
+            Assert.Equal($"Changes in {featureTwo[..7]}", viewModel.FilesTitle);
+            Assert.False(flow.IsCompleted);
+
+            WindowDriver.ClickAt(
+                currentList,
+                () => new Point(currentList.Bounds.Width / 2, currentList.Bounds.Height - 4),
+                MouseButton.Right);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.Empty(MenuItems(dialog));
+
+            WindowDriver.Press(dialog, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => !dialog.IsVisible && driver.Window.OwnedWindows.Count == 0);
+            await flow;
+        });
+    }
+
+    [Fact]
+    public async Task EmptyCommitPreview_ShowsTheHintAndClearsTheFileList()
+    {
+        using var repo = RepoStart.Create("branch-compare:empty", r =>
+        {
+            r.WriteFile("base.txt", "base\n");
+            r.Commit("Base");
+            r.Run("switch", "--quiet", "-c", "feature");
+            r.WriteFile("feature.txt", "feature\n");
+            r.Commit("Feature");
+            r.Run("commit", "--quiet", "--allow-empty", "-m", "Empty commit");
+            r.Run("switch", "--quiet", "main");
+            r.WriteFile("main.txt", "main\n");
+            r.Commit("Main one");
+        });
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var (dialog, viewModel, flow) = await OpenCompareAsync(driver, tab);
+            await WaitForLoadedAsync(driver, viewModel);
+            var view = ViewOf(dialog);
+            var selectedList = List(view, "SelectedCommitsList");
+            var filesList = List(view, "FilesList");
+            var row = await WaitForCommitRowAsync(driver, selectedList, "Empty commit");
+
+            WindowDriver.Click(row);
+
+            await driver.WaitForAsync(
+                () => viewModel.IsPreviewingCommit
+                    && viewModel.FilesEmptyText == "No file changes in this commit."
+                    && viewModel.DiffPlaceholderText == "No file changes in this commit."
+                    && viewModel.FileRows is null);
+            await driver.WaitForAsync(() => filesList.ItemCount == 0 && !filesList.GetRealizedContainers().Any());
+            Assert.Equal("0 files", viewModel.FileCountText);
+            Assert.Equal($"Changes in {repo.Run("rev-parse", "feature").StandardOutput.Trim()[..7]}", viewModel.FilesTitle);
+            Assert.True(dialog.IsVisible);
+            Assert.False(flow.IsCompleted);
+
+            WindowDriver.Press(dialog, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => !dialog.IsVisible && driver.Window.OwnedWindows.Count == 0);
+            await flow;
+        });
+    }
+
+    [Fact]
+    public async Task OpenInHistoryFromTheContextMenu_ClosesTheDialogAndOpensThatCommit()
+    {
+        using var repo = CreateRepo();
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var mainSha = repo.Run("rev-parse", "main").StandardOutput.Trim();
+            var (dialog, viewModel, flow) = await OpenCompareAsync(driver, tab);
+            await WaitForLoadedAsync(driver, viewModel);
+            var view = ViewOf(dialog);
+            var currentList = List(view, "CurrentCommitsList");
+            var row = await WaitForCommitRowAsync(driver, currentList, "Main one");
+
+            WindowDriver.Click(row, MouseButton.Right);
+            await driver.WaitForAsync(() => FindMenuItem(dialog, "Open in History") is { Bounds.Width: > 0 });
+            Assert.False(viewModel.IsPreviewingCommit);
+            await ClickMenuItemAsync(driver, dialog, "Open in History");
+
+            await driver.WaitForAsync(() => !dialog.IsVisible && driver.Window.OwnedWindows.Count == 0);
+            await flow;
+            await driver.WaitForAsync(
+                () => tab.CommitDetails.SelectedCommit?.Sha == mainSha,
+                () => $"selected: {tab.CommitDetails.SelectedCommit?.Subject ?? "none"}");
+            Assert.Equal("Main one", tab.CommitDetails.SelectedCommit?.Subject);
+        });
+    }
+
+    [Fact]
+    public async Task EscapeWhilePreviewLoads_ClosesAndIgnoresTheLateResult()
+    {
+        using var repo = CreateRepo();
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            var (dialog, viewModel, flow) = await OpenCompareAsync(driver, tab);
+            await WaitForLoadedAsync(driver, viewModel);
+            var view = ViewOf(dialog);
+            var selectedList = List(view, "SelectedCommitsList");
+            var row = await WaitForCommitRowAsync(driver, selectedList, "Feature one");
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            tab.Session.Runner.StartGate = gate.Task;
+            try
+            {
+                WindowDriver.Click(row);
+                await driver.WaitForAsync(() => viewModel.IsPreviewingCommit && viewModel.FilesEmptyText == "Loading files...");
+
+                WindowDriver.Press(dialog, PhysicalKey.Escape);
+
+                await driver.WaitForAsync(() => !dialog.IsVisible && driver.Window.OwnedWindows.Count == 0);
+                await flow;
+                Assert.False(viewModel.IsPreviewingCommit);
+                Assert.Empty(viewModel.CurrentCommits);
+                Assert.Empty(viewModel.SelectedCommits);
+                Assert.Empty(viewModel.ChangedFiles);
+                Assert.Null(viewModel.FileRows);
+                Assert.Null(viewModel.SelectedFileRow);
+                Assert.Null(viewModel.DiffLines);
+                Assert.False(viewModel.HasDiffPlaceholder);
+            }
+            finally
+            {
+                tab.Session.Runner.StartGate = Task.CompletedTask;
+                gate.TrySetResult();
+            }
+        });
+    }
+
+    // The double-click closes and disposes the dialog on the second press, so stop before any later mouse call.
+    private static void DoubleClickAndClose(Control control)
     {
         var window = WindowDriver.WindowOf(control);
         var point = WindowDriver.CenterOf(control);
         window.MouseMove(point);
         window.MouseDown(point, MouseButton.Left);
+        if (!window.IsVisible)
+        {
+            return;
+        }
+
         window.MouseUp(point, MouseButton.Left);
+        window.MouseDown(point, MouseButton.Left);
+        if (!window.IsVisible)
+        {
+            return;
+        }
+
+        window.MouseUp(point, MouseButton.Left);
+    }
+
+    private static async Task<ListBoxItem> WaitForCommitRowAsync(
+        WindowDriver driver,
+        ListBox list,
+        string subject)
+    {
+        await driver.WaitForAsync(() => list.GetRealizedContainers()
+            .OfType<ListBoxItem>()
+            .Any(item => item.DataContext is BranchCompareCommitItem itemCommit && itemCommit.Subject == subject));
+        return list.GetRealizedContainers()
+            .OfType<ListBoxItem>()
+            .Single(item => item.DataContext is BranchCompareCommitItem itemCommit && itemCommit.Subject == subject);
+    }
+
+    private static IReadOnlyList<MenuItem> MenuItems(BranchCompareDialog dialog) =>
+        dialog.GetVisualDescendants().OfType<MenuItem>().Where(item => item.Header is string).ToList();
+
+    private static MenuItem? FindMenuItem(BranchCompareDialog dialog, string header) =>
+        MenuItems(dialog).SingleOrDefault(item => Equals(item.Header, header));
+
+    private static string[] MenuHeaders(BranchCompareDialog dialog) =>
+        MenuItems(dialog).Select(item => (string)item.Header!).ToArray();
+
+    private static async Task<MenuItem> WaitForMenuItemAsync(
+        WindowDriver driver,
+        BranchCompareDialog dialog,
+        string header)
+    {
+        await driver.WaitForAsync(() => FindMenuItem(dialog, header) is { Bounds.Width: > 0 });
+        return FindMenuItem(dialog, header)!;
+    }
+
+    private static async Task ClickMenuItemAsync(WindowDriver driver, BranchCompareDialog dialog, string header)
+    {
+        var item = await WaitForMenuItemAsync(driver, dialog, header);
+        var window = WindowDriver.WindowOf(item);
+        var point = WindowDriver.CenterOf(item);
+        window.MouseMove(point);
+        window.MouseDown(point, MouseButton.Left);
+        if (!window.IsVisible)
+        {
+            return;
+        }
+
+        window.MouseUp(point, MouseButton.Left);
+        if (window.IsVisible)
+        {
+            window.MouseMove(default);
+        }
+    }
+
+    private static async Task MoveMenuFocusAsync(WindowDriver driver, MenuItem item, PhysicalKey key)
+    {
+        for (var step = 0; step < 6 && !item.IsFocused; step++)
+        {
+            await PressTopLevelKeyAsync(driver, item, key);
+        }
+
+        await driver.WaitForAsync(() => item.IsFocused);
+    }
+
+    private static async Task PressMenuItemKeyAsync(
+        WindowDriver driver,
+        BranchCompareDialog dialog,
+        string menuItemHeader,
+        PhysicalKey key)
+    {
+        var item = await WaitForMenuItemAsync(driver, dialog, menuItemHeader);
+        await PressTopLevelKeyAsync(driver, item, key);
+    }
+
+    private static async Task PressTopLevelKeyAsync(WindowDriver driver, MenuItem item, PhysicalKey key)
+    {
+        TopLevel? target = null;
+        await driver.WaitForAsync(() => (target = TopLevel.GetTopLevel(item)) is not null);
+        var top = target!;
+        top.KeyPressQwerty(key, RawInputModifiers.None);
+        if (!top.IsVisible)
+        {
+            return;
+        }
+
+        top.KeyReleaseQwerty(key, RawInputModifiers.None);
     }
 
     [Fact]
