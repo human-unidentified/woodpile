@@ -97,7 +97,7 @@ public sealed partial class MainWindow
         }
 
         var historyHeight = viewModel.HistoryHeight;
-        if (_currentLayout == "Bottom" && MainContentGrid.RowDefinitions.Count >= 3)
+        if (_currentLayout == LayoutMode.Bottom && MainContentGrid.RowDefinitions.Count >= 3)
         {
             var detailsRow = MainContentGrid.RowDefinitions[2];
             // Under Changes the row can be smaller than the height that the user set.
@@ -109,13 +109,13 @@ public sealed partial class MainWindow
         }
 
         var filesWidth = viewModel.FilesWidth;
-        if (_currentLayout == "Bottom" && DetailsInnerGrid.ColumnDefinitions.Count >= 3 && FilesBorder.Bounds.Width > 80)
+        if (_currentLayout == LayoutMode.Bottom && DetailsInnerGrid.ColumnDefinitions.Count >= 3 && FilesBorder.Bounds.Width > 80)
         {
             filesWidth = FilesBorder.Bounds.Width;
         }
 
         var rightDetailsWidth = viewModel.RightDetailsWidth;
-        if (_currentLayout == "Right" && MainContentGrid.ColumnDefinitions.Count >= 3)
+        if (_currentLayout == LayoutMode.Right && MainContentGrid.ColumnDefinitions.Count >= 3)
         {
             var actualWidth = MainContentGrid.ColumnDefinitions[2].ActualWidth;
             if (actualWidth > 80)
@@ -125,7 +125,7 @@ public sealed partial class MainWindow
         }
 
         var rightFilesHeight = viewModel.RightFilesHeight;
-        if (_currentLayout == "Right" && DetailsInnerGrid.RowDefinitions.Count >= 3)
+        if (_currentLayout == LayoutMode.Right && DetailsInnerGrid.RowDefinitions.Count >= 3)
         {
             var actualHeight = DetailsInnerGrid.RowDefinitions[0].ActualHeight;
             if (actualHeight > 40)
@@ -135,7 +135,7 @@ public sealed partial class MainWindow
         }
 
         var offFilesWidth = viewModel.OffFilesWidth;
-        if (_currentLayout == "Off"
+        if (_currentLayout == LayoutMode.Off
             && DetailsBorder.IsVisible
             && DetailsInnerGrid.ColumnDefinitions.Count >= 3
             && FilesBorder.Bounds.Width > 80)

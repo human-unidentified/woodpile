@@ -46,11 +46,11 @@ public sealed partial class MainWindow
         }
 
         var panel = DetailsBorder.Bounds.Height - DetailsBorder.BorderThickness.Top;
-        var room = _currentLayout == "Right"
+        var room = _currentLayout == LayoutMode.Right
             ? panel - LayoutLimits.DiffMinHeight - LayoutLimits.SplitterSize
             : panel;
         var height = GetCommitHeaderHeight(GetCommitDetailsForm(room).BodyLines);
-        CommitHeaderBorder.Height = _currentLayout == "Bottom"
+        CommitHeaderBorder.Height = _currentLayout == LayoutMode.Bottom
             ? Math.Max(height, Math.Floor(DetailsBorder.Bounds.Height * BottomCommitHeaderHeightRatio))
             : height;
     }
@@ -106,7 +106,7 @@ public sealed partial class MainWindow
 
     private (int BodyLines, int FileRows) GetCommitDetailsForm(double room)
     {
-        var forms = _currentLayout == "Bottom" ? BottomDetailsForms : FixedDetailsForms;
+        var forms = _currentLayout == LayoutMode.Bottom ? BottomDetailsForms : FixedDetailsForms;
         foreach (var form in forms)
         {
             if (GetCommitDetailsHeight(form) <= room)
@@ -178,17 +178,17 @@ public sealed partial class MainWindow
     {
         if (sender is MenuItem { Tag: string layout } && DataContext is MainWindowViewModel viewModel)
         {
-            SwitchLayout(viewModel, layout);
+            SwitchLayout(viewModel, LayoutModeText.Parse(layout));
         }
     }
 
-    private void SwitchLayout(MainWindowViewModel viewModel, string layout)
+    private void SwitchLayout(MainWindowViewModel viewModel, LayoutMode layout)
     {
         viewModel.SetLayout(layout);
         ApplyLayout(viewModel.Layout);
     }
 
-    private void ApplyLayout(string layout)
+    private void ApplyLayout(LayoutMode layout)
     {
         var historyPlace = FirstVisibleHistoryRow();
         if (_layoutApplied)
@@ -198,11 +198,11 @@ public sealed partial class MainWindow
 
         _currentLayout = layout;
         ApplyHistoryHeaderMode(layout);
-        HistoryList.ItemTemplate = layout == "Right" ? _historyCompactRowTemplate : _historyRowTemplate;
+        HistoryList.ItemTemplate = layout == LayoutMode.Right ? _historyCompactRowTemplate : _historyRowTemplate;
 
         var sizes = DataContext as MainWindowViewModel;
 
-        if (layout == "Bottom")
+        if (layout == LayoutMode.Bottom)
         {
             _offDetailsOpen = false;
             MainContentGrid.RowDefinitions = new RowDefinitions
@@ -240,7 +240,7 @@ public sealed partial class MainWindow
             DetailsBorder.Classes.Set("lineTop", true);
             ConfigureDetails(horizontalSplit: false);
         }
-        else if (layout == "Right")
+        else if (layout == LayoutMode.Right)
         {
             _offDetailsOpen = false;
             MainContentGrid.RowDefinitions = new RowDefinitions
@@ -308,7 +308,7 @@ public sealed partial class MainWindow
         Grid.SetRowSpan(BlameOverlay, mainRows);
         Grid.SetColumnSpan(BlameOverlay, mainColumns);
 
-        OffDetailsBackButton.IsVisible = layout == "Off" && _offDetailsOpen;
+        OffDetailsBackButton.IsVisible = layout == LayoutMode.Off && _offDetailsOpen;
         ApplyChangesLayout(sizes);
         UpdateCommitHeaderHeight();
         _layoutApplied = true;
@@ -343,7 +343,7 @@ public sealed partial class MainWindow
     private void OnHistoryDetailsSplitterDragCompleted(object? sender, VectorEventArgs e)
     {
         _historySplitterDragging = false;
-        if (_currentLayout == "Bottom" && !ChangesOverlay.IsVisible
+        if (_currentLayout == LayoutMode.Bottom && !ChangesOverlay.IsVisible
             && MainContentGrid.RowDefinitions.Count >= 3
             && MainContentGrid.RowDefinitions[0].ActualHeight <= GetHistoryMinHeight() + 0.5)
         {
@@ -400,7 +400,7 @@ public sealed partial class MainWindow
         {
             var filesWidth = Math.Max(
                 LayoutLimits.FilesMinWidth,
-                (_currentLayout == "Off" ? sizes?.OffFilesWidth : sizes?.FilesWidth) ?? Settings.LayoutSettings.DefaultFilesWidth);
+                (_currentLayout == LayoutMode.Off ? sizes?.OffFilesWidth : sizes?.FilesWidth) ?? Settings.LayoutSettings.DefaultFilesWidth);
             DetailsInnerGrid.RowDefinitions = new RowDefinitions
             {
                 new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
@@ -437,7 +437,7 @@ public sealed partial class MainWindow
     }
 
     private double GetMainContentMinWidth() =>
-        _currentLayout == "Right" ? LayoutLimits.RightLayoutMinWidth : LayoutLimits.HistoryMinWidth;
+        _currentLayout == LayoutMode.Right ? LayoutLimits.RightLayoutMinWidth : LayoutLimits.HistoryMinWidth;
 
     private void EnforceLayoutConstraints()
     {
@@ -508,7 +508,7 @@ public sealed partial class MainWindow
 
     private void ClampMainContent()
     {
-        if (_currentLayout == "Right" && MainContentGrid.ColumnDefinitions.Count >= 3)
+        if (_currentLayout == LayoutMode.Right && MainContentGrid.ColumnDefinitions.Count >= 3)
         {
             var columns = MainContentGrid.ColumnDefinitions;
             columns[0].MinWidth = LayoutLimits.RightHistoryMinWidth;
@@ -535,7 +535,7 @@ public sealed partial class MainWindow
                 columns[2].Width = new GridLength(clamped);
             }
         }
-        else if (_currentLayout == "Bottom" && MainContentGrid.RowDefinitions.Count >= 3)
+        else if (_currentLayout == LayoutMode.Bottom && MainContentGrid.RowDefinitions.Count >= 3)
         {
             var rows = MainContentGrid.RowDefinitions;
             var available = MainContentGrid.Bounds.Height;
@@ -603,7 +603,7 @@ public sealed partial class MainWindow
             var splitter = rows[1].ActualHeight > 0 ? rows[1].ActualHeight : LayoutLimits.SplitterSize;
             var room = available - LayoutLimits.DiffMinHeight - splitter;
             var filesMinHeight = LayoutLimits.RightFilesMinHeight;
-            if (_currentLayout == "Right")
+            if (_currentLayout == LayoutMode.Right)
             {
                 var needed = GetCommitDetailsHeight(GetCommitDetailsForm(room));
                 filesMinHeight = Math.Min(needed, Math.Max(LayoutLimits.RightFilesMinHeight, room));

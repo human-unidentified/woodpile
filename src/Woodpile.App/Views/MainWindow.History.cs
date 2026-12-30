@@ -334,7 +334,7 @@ public sealed partial class MainWindow
 
     private void OnHistoryListDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (_currentLayout == "Off"
+        if (_currentLayout == LayoutMode.Off
             && DataContext is MainWindowViewModel viewModel
             && viewModel.ActiveTab?.CommitDetails.SelectedCommit is not null)
         {

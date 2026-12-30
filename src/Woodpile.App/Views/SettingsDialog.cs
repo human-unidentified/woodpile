@@ -73,7 +73,7 @@ public sealed class SettingsDialog : DialogBase
     private readonly TextBlock _diffFontDescription;
     private FontSelection _uiFontSelection;
     private FontSelection _diffFontSelection;
-    private string _layoutMode;
+    private LayoutMode _layoutMode;
     private string _sidebarMode;
     private readonly TextBox _baseBranchBox;
     private string _pullBehavior;
@@ -206,7 +206,7 @@ public sealed class SettingsDialog : DialogBase
         var uiFontButtons = ButtonPair(changeUiFontButton, resetUiFontButton);
         var diffFontButtons = ButtonPair(changeDiffFontButton, resetDiffFontButton);
 
-        _layoutMode = NormalizeOption(initial.LayoutMode, LayoutLabels, Settings.LayoutSettings.DefaultMode);
+        _layoutMode = initial.LayoutMode;
         _sidebarMode = NormalizeSidebarValue(initial.SidebarMode);
         _pullBehavior = NormalizePullValue(initial.RepositoryPullBehavior);
 
@@ -376,9 +376,9 @@ public sealed class SettingsDialog : DialogBase
             diffFontButtons,
             EditorWidth.Auto,
             "Font used for diffs and file contents. Reset returns the default font.");
-        var layoutControl = Segmented(LayoutLabels, _layoutMode, selected =>
+        var layoutControl = Segmented(LayoutLabels, LayoutModeText.ToSetting(_layoutMode), selected =>
         {
-            _layoutMode = selected;
+            _layoutMode = LayoutModeText.Parse(selected);
             NotifyChanged();
         });
         var layoutRow = new FormRow(

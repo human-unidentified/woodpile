@@ -202,7 +202,7 @@ public sealed partial class MainWindow
         ApplyTheme(viewModel.Theme);
         ApplyColors(viewModel);
         ApplyFontSettings(viewModel);
-        if (!string.Equals(_currentLayout, viewModel.Layout, StringComparison.Ordinal))
+        if (_currentLayout != viewModel.Layout)
         {
             ApplyLayout(viewModel.Layout);
         }

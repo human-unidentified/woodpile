@@ -12,7 +12,7 @@ public sealed record SettingsDialogResult(
     string Accent,
     FontSelection UiFont,
     FontSelection DiffFont,
-    string LayoutMode,
+    LayoutMode LayoutMode,
     string SidebarMode,
     string RepositoryDisplayName,
     string RepositoryBaseBranch,

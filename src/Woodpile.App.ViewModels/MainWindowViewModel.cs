@@ -80,7 +80,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsLayoutBottom))]
     [NotifyPropertyChangedFor(nameof(IsLayoutRight))]
     [NotifyPropertyChangedFor(nameof(IsLayoutOff))]
-    private string _layout = Settings.LayoutSettings.DefaultMode;
+    private LayoutMode _layout = LayoutMode.Bottom;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSidebarPinned))]
@@ -118,11 +118,11 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsThemeDark))]
     private string _theme = Settings.UiSettings.DefaultTheme;
 
-    public bool IsLayoutBottom => Layout == "Bottom";
+    public bool IsLayoutBottom => Layout == LayoutMode.Bottom;
 
-    public bool IsLayoutRight => Layout == "Right";
+    public bool IsLayoutRight => Layout == LayoutMode.Right;
 
-    public bool IsLayoutOff => Layout == "Off";
+    public bool IsLayoutOff => Layout == LayoutMode.Off;
 
     public bool IsSidebarPinned => SidebarMode == "Pinned";
 
@@ -710,7 +710,7 @@ public partial class MainWindowViewModel : ViewModelBase
             EditorCommand = string.IsNullOrWhiteSpace(settings.General.EditorCommand) ? Settings.GeneralSettings.DefaultEditorCommand : settings.General.EditorCommand.Trim();
             TerminalCommand = settings.General.TerminalCommand.Trim();
             AutoFetchMinutes = Math.Clamp(settings.General.AutoFetchMinutes, 0, 1440);
-            Layout = NormalizeLayout(settings.Layout.Mode);
+            Layout = LayoutModeText.Parse(settings.Layout.Mode);
             SidebarMode = NormalizeSidebarMode(settings.Sidebar.Mode);
             SidebarWorkingCopyExpanded = settings.Sidebar.Sections.WorkingCopy;
             SidebarBranchesExpanded = settings.Sidebar.Sections.Branches;
@@ -933,15 +933,14 @@ public partial class MainWindowViewModel : ViewModelBase
         SaveSettings();
     }
 
-    public void SetLayout(string layout)
+    public void SetLayout(LayoutMode layout)
     {
-        var normalized = NormalizeLayout(layout);
-        if (string.Equals(Layout, normalized, StringComparison.Ordinal))
+        if (Layout == layout)
         {
             return;
         }
 
-        Layout = normalized;
+        Layout = layout;
         if (!_suppressSave)
         {
             SaveSettings();
@@ -1041,7 +1040,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Accent = NormalizeAccent(result.Accent);
         UiFontSelection = result.UiFont.Normalize();
         Diff.Font = result.DiffFont.Normalize();
-        Layout = NormalizeLayout(result.LayoutMode);
+        Layout = result.LayoutMode;
         SidebarMode = NormalizeSidebarMode(result.SidebarMode);
         WorktreePathTemplate = string.IsNullOrWhiteSpace(result.WorktreePathTemplate)
             ? Settings.WorktreeSettings.DefaultPathTemplate
@@ -1927,7 +1926,7 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.BrowserWindow.Height = BrowserWindow.Height;
             settings.BrowserWindow.Maximized = BrowserWindow.Maximized;
             settings.Layout ??= new();
-            settings.Layout.Mode = Layout;
+            settings.Layout.Mode = LayoutModeText.ToSetting(Layout);
             settings.Layout.HistoryHeight = HistoryHeight;
             settings.Layout.FilesWidth = FilesWidth;
             settings.Layout.RightDetailsWidth = RightDetailsWidth;
@@ -2041,13 +2040,6 @@ public partial class MainWindowViewModel : ViewModelBase
         "Collapsed" => "Collapsed",
         "AutoHide" => "AutoHide",
         _ => Settings.SidebarSettings.DefaultMode,
-    };
-
-    private static string NormalizeLayout(string? layout) => layout switch
-    {
-        "Right" => "Right",
-        "Off" => "Off",
-        _ => Settings.LayoutSettings.DefaultMode,
     };
 
     private string NormalizeAccent(string? accent)
