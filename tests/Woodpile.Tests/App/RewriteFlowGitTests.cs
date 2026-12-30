@@ -598,6 +598,97 @@ public sealed class RewriteFlowGitTests : IDisposable
         Assert.False(_tab.Progress.IsVisible);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Backups_RestoreHead_CommitsPushedWhileTheDialogIsOpen_WarnsBeforeTheReset(bool confirm)
+    {
+        StartOneCommit();
+        await OpenAsync();
+        var backup = await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath);
+        var listed = Assert.Single(await _tab.GetRewriteBackupsAsync());
+        _dialogs.Answer(new RewriteBackupsDialogResult(RewriteBackupActionKind.Restore, [listed]));
+        _dialogs.Answer(new ConfirmOptionResult(true, true), () =>
+        {
+            _repo.WriteFile("b.txt", "second\n");
+            _repo.Commit("Second");
+            Publish("HEAD");
+            _repo.WriteFile("c.txt", "third\n");
+            _repo.Commit("Not pushed");
+        });
+        _dialogs.Answer(confirm);
+
+        await _flow.OpenBackupsAsync(_tab);
+
+        var warning = Assert.IsType<ConfirmRequest>(_dialogs.Shown[2]);
+        Assert.Equal(
+            ("Restore backup", "The reset removes 1 commit that is already on a remote. Continue?", "Restore", true),
+            (warning.Title, warning.Question, warning.ConfirmText, warning.Dangerous));
+        Assert.Equal(
+            "The remote keeps it. If you pushed this branch with it, git refuses the next normal push.",
+            warning.Detail);
+        Assert.Equal([$"{Sha("refs/remotes/origin/main")[..7]} Second"], warning.Items);
+        Assert.Equal(confirm ? ["First"] : ["First", "Second", "Not pushed"], Subjects());
+        Assert.Equal(confirm ? 2 : 1, (await BackupsAsync()).Count);
+        Assert.Equal(backup.Sha, Sha("HEAD~" + (confirm ? 0 : 2)));
+    }
+
+    [Fact]
+    public async Task Backups_RestoreHead_MorePushedWhileTheWarningIsOpen_AsksAgain()
+    {
+        StartOneCommit();
+        await OpenAsync();
+        await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath);
+        _repo.WriteFile("b.txt", "second\n");
+        _repo.Commit("Second");
+        Publish("HEAD");
+        var listed = Assert.Single(await _tab.GetRewriteBackupsAsync());
+        _dialogs.Answer(new RewriteBackupsDialogResult(RewriteBackupActionKind.Restore, [listed]));
+        _dialogs.Answer(new ConfirmOptionResult(true, true));
+        _dialogs.Answer(true, () =>
+        {
+            _repo.WriteFile("c.txt", "third\n");
+            _repo.Commit("Third");
+            Publish("HEAD");
+        });
+        _dialogs.Answer(false);
+
+        await _flow.OpenBackupsAsync(_tab);
+
+        var warning = Assert.IsType<ConfirmRequest>(_dialogs.Shown[3]);
+        Assert.Equal("The reset removes 2 commits that are already on a remote. Continue?", warning.Question);
+        Assert.Equal(
+            "The remote keeps them. If you pushed this branch with them, git refuses the next normal push.",
+            warning.Detail);
+        Assert.Equal(["First", "Second", "Third"], Subjects());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UndoReword_PushedWhileTheDialogIsOpen_WarnsBeforeTheReset(bool confirm)
+    {
+        StartOneCommit();
+        await OpenAsync();
+        var original = Head();
+        var commit = await SelectCommitAsync("HEAD");
+        _dialogs.Answer("First rewritten");
+        _dialogs.Answer(new ConfirmOptionResult(true, true), () => Publish("HEAD"));
+        _dialogs.Answer(confirm);
+
+        await _flow.RewordAsync(_tab, commit);
+
+        var warning = Assert.IsType<ConfirmRequest>(_dialogs.Shown[2]);
+        Assert.Equal(("Undo history edit", "Undo", true), (warning.Title, warning.ConfirmText, warning.Dangerous));
+        Assert.Equal([$"{Sha("refs/remotes/origin/main")[..7]} First rewritten"], warning.Items);
+        Assert.Equal(confirm ? ["First"] : ["First rewritten"], Subjects());
+        Assert.Equal(confirm, Head() == original);
+    }
+
+    private void Publish(string revision) => _repo.Run("update-ref", "refs/remotes/origin/main", revision);
+
+    private string Sha(string revision) => _repo.Run("rev-parse", revision).StandardOutput.Trim();
+
     private async Task OpenAsync()
     {
         _store = new SettingsStore(Path.Combine(_folder, "settings.json"));

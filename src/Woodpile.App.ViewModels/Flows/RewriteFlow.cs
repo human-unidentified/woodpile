@@ -104,7 +104,7 @@ public sealed class RewriteFlow(
             }
 
             // A clean tree has no check box. Changes that appear after the dialog are stashed.
-            await ResetToBackupAsync(tab, "Restore backup", selected.RefName, dialog.OptionChecked);
+            await ResetToBackupAsync(tab, "Restore backup", "Restore", selected.RefName, dialog.OptionChecked);
         }
         else
         {
@@ -386,15 +386,21 @@ public sealed class RewriteFlow(
             return;
         }
 
-        await ResetToBackupAsync(tab, "Undo history edit", result.Backup.RefName, stashLocalChanges);
+        await ResetToBackupAsync(tab, "Undo history edit", "Undo", result.Backup.RefName, stashLocalChanges);
     }
 
     private async Task ResetToBackupAsync(
         RepoTabViewModel tab,
         string title,
+        string confirmText,
         string backupRef,
         bool stashLocalChanges)
     {
+        if (!await ConfirmPublishedLossAsync(tab, title, confirmText, backupRef))
+        {
+            return;
+        }
+
         string? stash = null;
         var error = await operations.RunAsync(tab, ProgressTitle.For(title), (output, token) =>
             tab.UndoRewriteAsync(backupRef, stashLocalChanges, name => stash = name, output, token));
@@ -404,6 +410,51 @@ public sealed class RewriteFlow(
             main.StatusMessage = error is null
                 ? $"{content} in the stash \"{stash}\"."
                 : $"{title} failed. Your changes are in the stash \"{stash}\".";
+        }
+    }
+
+    // Commits can be pushed while a dialog is open, so this reads again after each answer.
+    private async Task<bool> ConfirmPublishedLossAsync(
+        RepoTabViewModel tab,
+        string title,
+        string confirmText,
+        string backupRef)
+    {
+        IReadOnlyList<string> warned = [];
+        while (true)
+        {
+            IReadOnlyList<string> commits;
+            try
+            {
+                commits = await new RewriteOps(tab.Session.Runner).ReadPublishedLossAsync(tab.RepoPath, backupRef);
+            }
+            catch (GitException exception)
+            {
+                main.BeginDialog(tab);
+                await dialogs.ShowErrorAsync(title, UiErrors.Format(exception));
+                return false;
+            }
+
+            if (!commits.Except(warned).Any())
+            {
+                return true;
+            }
+
+            var one = commits.Count == 1;
+            var them = one ? "it" : "them";
+            main.BeginDialog(tab);
+            if (!await dialogs.ConfirmAsync(new ConfirmRequest(
+                title,
+                $"The reset removes {commits.Count} {(one ? "commit that is" : "commits that are")} already on a remote. Continue?",
+                $"The remote keeps {them}. If you pushed this branch with {them}, git refuses the next normal push.",
+                confirmText,
+                Dangerous: true,
+                commits)))
+            {
+                return false;
+            }
+
+            warned = commits;
         }
     }
 

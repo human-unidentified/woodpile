@@ -747,6 +747,39 @@ public sealed class RewriteOps
             : scan;
     }
 
+    /// <summary>The commits that a reset to this backup takes off the branch and that a remote already has.</summary>
+    /// <returns>One "short-sha subject" line for each commit, the newest first.</returns>
+    public async Task<IReadOnlyList<string>> ReadPublishedLossAsync(
+        string repoPath,
+        string backupRef,
+        CancellationToken cancellationToken = default)
+    {
+        var options = new GitOptions { BackgroundRead = true };
+        var removed = (await _runner.RunAsync(
+            repoPath,
+            ["log", "--no-show-signature", "--format=%H %s", $"{backupRef}..HEAD", "--"],
+            options,
+            cancellationToken: cancellationToken).ConfigureAwait(false))
+            .StandardOutput.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        if (removed.Length == 0)
+        {
+            return [];
+        }
+
+        var local = (await _runner.RunAsync(
+            repoPath,
+            ["rev-list", "HEAD", "--not", backupRef, "--remotes", "--"],
+            options,
+            cancellationToken: cancellationToken).ConfigureAwait(false))
+            .StandardOutput.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .ToHashSet(StringComparer.Ordinal);
+        return removed
+            .Select(line => line.Split(' ', 2))
+            .Where(parts => !local.Contains(parts[0]))
+            .Select(parts => $"{parts[0][..7]} {parts[1]}")
+            .ToList();
+    }
+
     // A stash cannot hold a submodule folder, so it cannot make room for the file of the backup.
     private async Task<string?> ReadSubmoduleInTheWayAsync(
         string repoPath,
