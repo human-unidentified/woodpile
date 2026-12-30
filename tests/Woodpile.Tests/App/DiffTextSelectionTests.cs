@@ -48,13 +48,55 @@ public sealed class DiffTextSelectionTests
     }
 
     [Theory]
-    [InlineData(0.0, 0)]
-    [InlineData(499.0, 0)]
-    [InlineData(500.0, 1)]
-    [InlineData(999.0, 1)]
-    public void SideAt_splitsTheViewInTwoHalves(double x, int expected)
+    [InlineData(0.0, DiffSide.Left)]
+    [InlineData(499.0, DiffSide.Left)]
+    [InlineData(500.0, DiffSide.Right)]
+    [InlineData(999.0, DiffSide.Right)]
+    public void SideAt_splitsTheViewInTwoHalves(double x, DiffSide expected)
     {
         Assert.Equal(expected, DiffTextSelection.SideAt(x, 1001.0));
+    }
+
+    [Theory]
+    [InlineData(DiffSide.Left, true, false, 64.0)]
+    [InlineData(DiffSide.Right, true, false, 564.0)]
+    [InlineData(DiffSide.Right, true, true, 64.0)]
+    [InlineData(DiffSide.Left, false, false, 104.0)]
+    [InlineData(DiffSide.Right, false, false, 104.0)]
+    public void TextOrigin_PlacesEachSideAndAFullWidthRow(DiffSide side, bool sideBySide, bool fullWidthRow, double expected)
+    {
+        Assert.Equal(
+            expected,
+            DiffSideLayout.TextOrigin(side, sideBySide, fullWidthRow, 1001.0, textLeft: 104.0, sideTextLeft: 64.0));
+    }
+
+    [Theory]
+    [InlineData(DiffSide.Left, false, "left")]
+    [InlineData(DiffSide.Right, false, "right")]
+    [InlineData(DiffSide.Right, true, "left")]
+    [InlineData(null, false, "left")]
+    public void PickLine_UsesTheLeftSideForAFullWidthOrCommonRow(DiffSide? side, bool fullWidthRow, string expected)
+    {
+        Assert.Equal(expected, DiffSideLayout.PickLine(side, fullWidthRow, "left", "right"));
+    }
+
+    [Theory]
+    [InlineData(DiffSide.Left)]
+    [InlineData(DiffSide.Right)]
+    public void InvalidSide_IsRejectedEverywhere(DiffSide valid)
+    {
+        var invalid = (DiffSide)99;
+        var selection = new DiffTextSelection();
+        var position = new DiffTextPosition(0, 0);
+
+        Assert.Equal(valid, DiffSideLayout.EnsureValid(valid));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DiffSideLayout.EnsureValid(invalid));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DiffSideLayout.TextOrigin(invalid, true, false, 1000, 104, 64));
+        Assert.Throws<ArgumentOutOfRangeException>(() => DiffSideLayout.PickLine(invalid, false, "left", "right"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => selection.Begin(invalid, position));
+        Assert.Throws<ArgumentOutOfRangeException>(() => selection.Set(invalid, position, position));
+        Assert.Throws<ArgumentOutOfRangeException>(() => selection.SelectAll(invalid, 3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => selection.SelectAll(invalid, 0));
     }
 
     [Fact]
@@ -80,7 +122,7 @@ public sealed class DiffTextSelectionTests
     public void BuildText_cutsFirstAndLastRowAndKeepsMiddleRows()
     {
         var selection = new DiffTextSelection();
-        selection.Begin(0, new DiffTextPosition(0, 6));
+        selection.Begin(DiffSide.Left, new DiffTextPosition(0, 6));
         selection.Extend(new DiffTextPosition(3, 2));
 
         Assert.Equal("beta\n\ngamma\nde", selection.BuildText(Rows.Length, TextAt));
@@ -90,7 +132,7 @@ public sealed class DiffTextSelectionTests
     public void BuildText_worksWhenTheDragGoesUpwards()
     {
         var selection = new DiffTextSelection();
-        selection.Begin(0, new DiffTextPosition(2, 3));
+        selection.Begin(DiffSide.Left, new DiffTextPosition(2, 3));
         selection.Extend(new DiffTextPosition(0, 6));
 
         Assert.Equal("beta\n\ngam", selection.BuildText(Rows.Length, TextAt));
@@ -100,7 +142,7 @@ public sealed class DiffTextSelectionTests
     public void BuildText_isEmptyWhenAnchorEqualsCaret()
     {
         var selection = new DiffTextSelection();
-        selection.Begin(0, new DiffTextPosition(1, 0));
+        selection.Begin(DiffSide.Left, new DiffTextPosition(1, 0));
 
         Assert.True(selection.IsEmpty);
         Assert.Equal(string.Empty, selection.BuildText(Rows.Length, TextAt));
@@ -111,15 +153,15 @@ public sealed class DiffTextSelectionTests
     {
         string?[] sideRows = ["one", null, "three"];
         var selection = new DiffTextSelection();
-        selection.SelectAll(1, sideRows.Length);
+        selection.SelectAll(DiffSide.Right, sideRows.Length);
 
         Assert.Equal("one\nthree", selection.BuildText(sideRows.Length, row => sideRows[row]));
     }
 
     [Theory]
-    [InlineData(0, "l0\nl1")]
-    [InlineData(1, "r0\nr2")]
-    public void BuildText_readsOnlyTheSideWhereTheDragStarted(int side, string expected)
+    [InlineData(DiffSide.Left, "l0\nl1")]
+    [InlineData(DiffSide.Right, "r0\nr2")]
+    public void BuildText_readsOnlyTheSideWhereTheDragStarted(DiffSide side, string expected)
     {
         string?[] left = ["l0", "l1", null];
         string?[] right = ["r0", null, "r2"];
@@ -127,7 +169,7 @@ public sealed class DiffTextSelectionTests
         selection.Begin(side, new DiffTextPosition(0, 0));
         selection.Extend(new DiffTextPosition(2, 2));
 
-        Assert.Equal(expected, selection.BuildText(3, row => (selection.Side == 0 ? left : right)[row]));
+        Assert.Equal(expected, selection.BuildText(3, row => (selection.Side == DiffSide.Left ? left : right)[row]));
     }
 
     [Fact]
@@ -153,7 +195,7 @@ public sealed class DiffTextSelectionTests
     {
         string[] rows = ["\tindent", "a\tb"];
         var selection = new DiffTextSelection();
-        selection.Set(0, new DiffTextPosition(0, 0), new DiffTextPosition(1, 3));
+        selection.Set(DiffSide.Left, new DiffTextPosition(0, 0), new DiffTextPosition(1, 3));
 
         Assert.Equal("\tindent\na\tb", selection.BuildText(rows.Length, row => rows[row]));
     }
@@ -163,7 +205,7 @@ public sealed class DiffTextSelectionTests
     {
         string[] rows = ["one\r", "two\r"];
         var selection = new DiffTextSelection();
-        selection.SelectAll(0, rows.Length);
+        selection.SelectAll(DiffSide.Left, rows.Length);
 
         Assert.Equal("one\ntwo", selection.BuildText(rows.Length, row => rows[row]));
     }
@@ -173,7 +215,7 @@ public sealed class DiffTextSelectionTests
     {
         string[] rows = ["a\U0001F600b"];
         var selection = new DiffTextSelection();
-        selection.Set(0, new DiffTextPosition(0, 0), new DiffTextPosition(0, 2));
+        selection.Set(DiffSide.Left, new DiffTextPosition(0, 0), new DiffTextPosition(0, 2));
 
         Assert.Equal("a", selection.BuildText(rows.Length, row => rows[row]));
     }
@@ -182,7 +224,7 @@ public sealed class DiffTextSelectionTests
     public void Covers_isTrueOnlyInsideTheRowRange()
     {
         var selection = new DiffTextSelection();
-        selection.Set(0, new DiffTextPosition(3, 1), new DiffTextPosition(1, 0));
+        selection.Set(DiffSide.Left, new DiffTextPosition(3, 1), new DiffTextPosition(1, 0));
 
         Assert.False(selection.Covers(0));
         Assert.True(selection.Covers(2));
@@ -193,7 +235,7 @@ public sealed class DiffTextSelectionTests
     public void SelectAll_coversEveryRow()
     {
         var selection = new DiffTextSelection();
-        selection.SelectAll(0, Rows.Length);
+        selection.SelectAll(DiffSide.Left, Rows.Length);
 
         Assert.Equal("alpha beta\n\ngamma\ndelta", selection.BuildText(Rows.Length, TextAt));
     }
@@ -202,7 +244,7 @@ public sealed class DiffTextSelectionTests
     public void Clear_removesTheSelection()
     {
         var selection = new DiffTextSelection();
-        selection.SelectAll(0, Rows.Length);
+        selection.SelectAll(DiffSide.Left, Rows.Length);
         selection.Clear();
 
         Assert.True(selection.IsEmpty);
@@ -213,7 +255,7 @@ public sealed class DiffTextSelectionTests
     public void RowRange_clampsColumnsToTheRowLength()
     {
         var selection = new DiffTextSelection();
-        selection.Set(0, new DiffTextPosition(0, 3), new DiffTextPosition(1, 99));
+        selection.Set(DiffSide.Left, new DiffTextPosition(0, 3), new DiffTextPosition(1, 99));
 
         Assert.Equal((3, 10), selection.RowRange(0, 10));
         Assert.Equal((0, 4), selection.RowRange(1, 4));
