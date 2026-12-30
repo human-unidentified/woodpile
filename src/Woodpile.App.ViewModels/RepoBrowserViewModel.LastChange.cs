@@ -34,8 +34,7 @@ public sealed partial class RepoBrowserViewModel
 
         foreach (var row in rows)
         {
-            row.ShowLastChange = true;
-            row.SetLastChange("Loading…", string.Empty);
+            row.BeginLastChangeLoading();
         }
 
         var source = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
@@ -105,7 +104,7 @@ public sealed partial class RepoBrowserViewModel
 
                 foreach (var row in rows)
                 {
-                    row.SetLastChange(string.Empty, string.Empty);
+                    row.ClearLastChange();
                 }
 
                 SetLastChangeUnavailable();
@@ -134,7 +133,7 @@ public sealed partial class RepoBrowserViewModel
         foreach (var row in rows)
         {
             row.ShowLastChange = false;
-            row.SetLastChange(string.Empty, string.Empty);
+            row.ClearLastChange();
         }
 
         OnPropertyChanged(nameof(ShowLastChangeColumn));
@@ -163,9 +162,9 @@ public sealed partial class RepoBrowserViewModel
             }
             foreach (var row in _contentsEntries)
             {
-                if (row.LastChange == "Loading…")
+                if (row.IsLastChangeLoading)
                 {
-                    row.SetLastChange(string.Empty, string.Empty);
+                    row.ClearLastChange();
                 }
             }
         }
