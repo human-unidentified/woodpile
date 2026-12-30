@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -531,9 +532,7 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
             await MoveMenuFocusAsync(driver, copyItem, PhysicalKey.ArrowDown);
             await PressTopLevelKeyAsync(driver, copyItem, PhysicalKey.Enter);
             await driver.WaitForAsync(() => !MenuItems(dialog).Any());
-            var clipboard = TopLevel.GetTopLevel(dialog)?.Clipboard
-                ?? throw new InvalidOperationException("The headless app has no clipboard.");
-            await driver.WaitForAsync(() => clipboard.TryGetTextAsync().GetAwaiter().GetResult() == featureTwo);
+            await WaitForClipboardTextAsync(TopLevel.GetTopLevel(dialog), featureTwo);
             Assert.True(dialog.IsVisible);
             Assert.True(viewModel.IsPreviewingCommit);
             Assert.Same(featureTwoRow.DataContext, selectedList.SelectedItem);
@@ -769,6 +768,27 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
         }
 
         top.KeyReleaseQwerty(key, RawInputModifiers.None);
+    }
+
+    private static async Task WaitForClipboardTextAsync(TopLevel? topLevel, string expected)
+    {
+        var clipboard = topLevel?.Clipboard
+            ?? throw new InvalidOperationException("The headless app has no clipboard.");
+        var watch = Stopwatch.StartNew();
+        while (true)
+        {
+            if (await clipboard.TryGetTextAsync() == expected)
+            {
+                return;
+            }
+
+            if (watch.Elapsed > TimeSpan.FromSeconds(10))
+            {
+                Assert.Fail($"The clipboard does not hold '{expected}'.");
+            }
+
+            await Task.Yield();
+        }
     }
 
     [Fact]
