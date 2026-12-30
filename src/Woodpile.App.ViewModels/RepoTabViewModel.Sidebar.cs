@@ -96,13 +96,13 @@ public partial class RepoTabViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusBranch))]
     private string _branchName = string.Empty;
+    public HeadState Head => new(_lastStatus?.Branch);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusBranch))]
     private string _headSha = string.Empty;
 
-    public BranchStatus StatusBranch =>
-        BranchStatus.Create(_lastStatus is null ? BranchName : _lastStatus.Branch, HeadSha, Upstream, Ahead, Behind);
+    public BranchStatus StatusBranch => BranchStatus.Create(_lastStatus is null ? BranchName : _lastStatus.Branch, HeadSha, Upstream, Ahead, Behind);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUpstream))]

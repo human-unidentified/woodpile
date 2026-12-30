@@ -36,7 +36,7 @@ public sealed class WorktreeFlow(
         var branchOps = new BranchOps(tab.Session.Runner);
         var request = new WorktreeCreateDialogRequest(
             mainPath,
-            tab.BranchName == "detached HEAD" ? null : tab.BranchName,
+            tab.Head.Branch,
             branches,
             selectedCommitSha,
             preselectedBranch,

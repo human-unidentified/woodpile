@@ -230,9 +230,9 @@ public partial class RepoTabViewModel
     private void ApplyStatus(RepoStatus status)
     {
         var previousSelection = SelectedChanges;
-        BranchName = status.Branch ?? "detached HEAD";
+        BranchName = new HeadState(status.Branch).DisplayName;
         Upstream = status.Upstream ?? string.Empty;
-        IsUpstreamDeleted = DeletedUpstream.Is(_lastRefs, BranchName, Upstream);
+        IsUpstreamDeleted = DeletedUpstream.Is(_lastRefs, status.Branch, Upstream);
         Ahead = status.Ahead;
         Behind = status.Behind;
         var changedFileCount = CountChangedFiles(status.Changes);
@@ -465,7 +465,7 @@ public partial class RepoTabViewModel
 
         _lastRefsOutput = snapshot.RawOutput;
         _lastRefs = snapshot.Refs;
-        IsUpstreamDeleted = DeletedUpstream.Is(_lastRefs, BranchName, Upstream);
+        IsUpstreamDeleted = DeletedUpstream.Is(_lastRefs, Head.Branch, Upstream);
         _refsLoaded = true;
         BuildRefLists(snapshot.Refs);
         ExpandCurrentBranchFolders();
