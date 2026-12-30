@@ -435,6 +435,118 @@ public sealed class UpdateAllOpsGitTests : IDisposable
         Assert.Equal(hasLocalCommit ? head : next, Head());
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task FileOutsideGitInASubmodule_KeepsTheSubmodules(bool nested, bool fetched)
+    {
+        const string inner = "inner";
+        const string path = SubmoduleTestHelpers.SubmodulePath;
+        using var child = SubmoduleTestHelpers.CreateChild();
+        using var grandchild = SubmoduleTestHelpers.CreateChild();
+        child.Run("submodule", "--quiet", "add", grandchild.RepoPath, inner);
+        child.Commit("Add nested submodule");
+        AddSubmodule(child);
+        _repo.Run("config", "fetch.recurseSubmodules", fetched ? "true" : "false");
+        var changed = nested ? grandchild : child;
+        changed.WriteFile("my.cfg", "theirs");
+        changed.Commit("Add my.cfg");
+        if (nested)
+        {
+            child.Run("-C", inner, "pull", "--quiet", "origin", "main");
+            child.Commit("Move nested submodule");
+        }
+
+        PublishSubmodule();
+        var folder = nested ? $"{path}/{inner}" : path;
+        var exclude = _repo.Run("-C", folder, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude").StandardOutput.Trim();
+        Directory.CreateDirectory(Path.GetDirectoryName(exclude)!);
+        File.AppendAllText(exclude, "my.cfg\n");
+        File.WriteAllText(PathOf($"{folder}/my.cfg"), "mine");
+        var heads = _repo.Run("submodule", "foreach", "--quiet", "--recursive", "git rev-parse HEAD").StandardOutput;
+
+        var result = Of("main", await UpdateAsync());
+
+        Assert.Equal("mine", File.ReadAllText(PathOf($"{folder}/my.cfg")));
+        Assert.Equal((BranchUpdateOutcome.Updated, true), (result.Outcome, result.NeedsAttention));
+        Assert.Equal($"the update would overwrite {folder}/my.cfg, not in git", result.SubmoduleProblem);
+        Assert.Equal(heads, _repo.Run("submodule", "foreach", "--quiet", "--recursive", "git rev-parse HEAD").StandardOutput);
+    }
+
+    [Fact]
+    public async Task NestedSubmodules_MoveWithTheirParent()
+    {
+        using var child = SubmoduleTestHelpers.CreateChild();
+        using var grandchild = SubmoduleTestHelpers.CreateChild();
+        child.Run("submodule", "--quiet", "add", grandchild.RepoPath, "inner");
+        child.Commit("Add nested submodule");
+        AddSubmodule(child);
+        grandchild.WriteFile("new.txt", "new");
+        grandchild.Commit("Add new.txt");
+        child.Run("-C", "inner", "pull", "--quiet", "origin", "main");
+        child.Commit("Move nested submodule");
+        PublishSubmodule();
+
+        var result = Of("main", await UpdateAsync());
+
+        Assert.Null(result.SubmoduleProblem);
+        Assert.True(File.Exists(PathOf($"{SubmoduleTestHelpers.SubmodulePath}/inner/new.txt")));
+        Assert.Empty(_repo.Run("status", "--porcelain").StandardOutput);
+    }
+
+    [Fact]
+    public async Task SubmoduleCommitThatCannotBeFetched_KeepsTheSubmodule()
+    {
+        const string path = SubmoduleTestHelpers.SubmodulePath;
+        using var child = SubmoduleTestHelpers.CreateChild();
+        AddSubmodule(child);
+        _repo.Run("config", "fetch.recurseSubmodules", "false");
+        child.WriteFile("new.txt", "new");
+        child.Commit("Add new.txt");
+        PublishSubmodule();
+        _repo.Run("-C", path, "remote", "set-url", "origin", Path.Combine(_worktrees, "missing"));
+
+        var result = Of("main", await UpdateAsync());
+
+        Assert.Equal((BranchUpdateOutcome.Updated, true), (result.Outcome, result.NeedsAttention));
+        Assert.NotNull(result.SubmoduleProblem);
+        Assert.False(File.Exists(PathOf($"{path}/new.txt")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BranchCheckedOutWithAnotherCase_IsSkipped(bool inAnotherWorktree)
+    {
+        _repo.Run("config", "core.ignorecase", "true");
+        AddTrackingBranch("topic");
+        var before = Sha("topic");
+        var folder = _repo.RepoPath;
+        if (inAnotherWorktree)
+        {
+            folder = Path.Combine(_worktrees, "topic");
+            _repo.Run("worktree", "add", "--quiet", folder, "topic");
+        }
+
+        PushCommit("topic", "topic.txt");
+        // "git switch Topic" does this on a file system that ignores the case.
+        _repo.Run("-C", folder, "symbolic-ref", "HEAD", "refs/heads/Topic");
+        try
+        {
+            var result = Of("topic", await UpdateAsync());
+
+            Assert.Equal(
+                (BranchUpdateOutcome.Skipped, "checked out as Topic, a name that differs only in upper and lower case", true),
+                (result.Outcome, result.Reason, result.NeedsAttention));
+            Assert.Equal(before, Sha("topic"));
+        }
+        finally
+        {
+            _repo.Run("symbolic-ref", "HEAD", "refs/heads/main");
+        }
+    }
+
     [Fact]
     public async Task SubmoduleOnAnotherCommit_IsAChangeOfTheTree()
     {
@@ -474,6 +586,23 @@ public sealed class UpdateAllOpsGitTests : IDisposable
     {
         await _ops.FetchAsync(_repo.RepoPath);
         return await _ops.BuildPlanAsync(_repo.RepoPath);
+    }
+
+    /// <summary>Both repositories get the submodule, and nested ones too.</summary>
+    private void AddSubmodule(TempRepo child)
+    {
+        _other.Run("submodule", "--quiet", "add", child.RepoPath, SubmoduleTestHelpers.SubmodulePath);
+        _other.Commit("Add submodule");
+        _other.Run("push", "--quiet", "origin", "main");
+        _repo.Run("pull", "--quiet", "--ff-only");
+        _repo.Run("submodule", "--quiet", "update", "--init", "--recursive");
+    }
+
+    private void PublishSubmodule()
+    {
+        _other.Run("-C", SubmoduleTestHelpers.SubmodulePath, "pull", "--quiet", "origin", "main");
+        _other.Commit("Move submodule");
+        _other.Run("push", "--quiet", "origin", "main");
     }
 
     private void AddTrackingBranch(string name)

@@ -238,6 +238,14 @@ public sealed class UpdateAllOps
             return new BranchUpdateSkip($"checked out in worktree {other.Path}", NeedsAttention: false);
         }
 
+        // HEAD keeps the name that the user typed, and such a file system finds the same branch for it.
+        if (places.IgnoresCase
+            && places.Worktrees.Select(worktree => worktree.Branch).Append(places.Current).FirstOrDefault(name =>
+                name != step.Branch && string.Equals(name, step.Branch, StringComparison.OrdinalIgnoreCase)) is { } sameName)
+        {
+            return new BranchUpdateSkip($"checked out as {sameName}, a name that differs only in upper and lower case", NeedsAttention: true);
+        }
+
         if (places.Busy.Contains(step.Branch))
         {
             return new BranchUpdateSkip("a rebase or a bisect uses the branch", NeedsAttention: true);
@@ -268,17 +276,24 @@ public sealed class UpdateAllOps
             return new BranchUpdateSkip($"git does not show changes in {hidden} (assume-unchanged or skip-worktree)", NeedsAttention: true);
         }
 
-        var scan = await new ResetCollisionReader(_runner).ReadAsync(repoPath, step.NewSha, cancellationToken).ConfigureAwait(false);
+        return await ReadCollisionAsync(repoPath, step.NewSha, "", cancellationToken).ConfigureAwait(false) is { } collision
+            ? new BranchUpdateSkip(collision, NeedsAttention: true)
+            : null;
+    }
+
+    /// <param name="prefix">The path of the folder in the repository of the user, with a slash at the end, or empty.</param>
+    /// <returns>Which files outside git a move to the commit overwrites, or null.</returns>
+    private async Task<string?> ReadCollisionAsync(string folder, string commit, string prefix, CancellationToken cancellationToken)
+    {
+        var scan = await new ResetCollisionReader(_runner).ReadAsync(folder, commit, cancellationToken).ConfigureAwait(false);
         if (scan.Refusal is not null)
         {
-            return new BranchUpdateSkip(scan.Refusal, NeedsAttention: true);
+            return prefix + scan.Refusal;
         }
 
         return scan.Files.Count == 0
             ? null
-            : new BranchUpdateSkip(
-                $"the update would overwrite {scan.Files[0]}{(scan.Files.Count > 1 ? $" and {scan.Files.Count - 1} more" : "")}, not in git",
-                NeedsAttention: true);
+            : $"the update would overwrite {prefix}{scan.Files[0]}{(scan.Files.Count > 1 ? $" and {scan.Files.Count - 1} more" : "")}, not in git";
     }
 
     /// <summary>A file that the move writes and whose edits "git status" does not show. git overwrites such edits.</summary>
@@ -321,7 +336,18 @@ public sealed class UpdateAllOps
                 return $"{lost[0].Path} is on a commit that no branch or tag has";
             }
 
-            await submodules.UpdateInitializedAsync(repoPath, cancellationToken).ConfigureAwait(false);
+            var moves = new List<SubmoduleMove>();
+            if (await PlanSubmodulesAsync(repoPath, "HEAD", "", moves, cancellationToken).ConfigureAwait(false) is { } collision)
+            {
+                return collision;
+            }
+
+            // Only the submodules that the check saw. A parent comes before its nested submodules.
+            foreach (var move in moves)
+            {
+                await submodules.UpdateOneAsync(move.Parent, move.Path, cancellationToken).ConfigureAwait(false);
+            }
+
             return null;
         }
         catch (OperationCanceledException)
@@ -333,6 +359,60 @@ public sealed class UpdateAllOps
             return ReasonOf(exception);
         }
     }
+
+    /// <summary>Finds the submodules on disk, also nested ones, that are not on the commit that their parent wants.</summary>
+    /// <returns>Why the submodules must not move, or null.</returns>
+    private async Task<string?> PlanSubmodulesAsync(
+        string parent,
+        string parentCommit,
+        string prefix,
+        List<SubmoduleMove> moves,
+        CancellationToken cancellationToken)
+    {
+        var tree = await ReadAsync(parent, ["ls-tree", "-r", "-z", parentCommit], cancellationToken).ConfigureAwait(false);
+        // "160000 commit sha<tab>path"
+        foreach (var entry in tree.StandardOutput.Split('\0').Where(entry => entry.StartsWith("160000 ", StringComparison.Ordinal)))
+        {
+            var tab = entry.IndexOf('\t');
+            var target = entry[..tab].Split(' ')[2];
+            var path = entry[(tab + 1)..];
+            var folder = Path.GetFullPath(path, parent);
+            if (!Path.Exists(Path.Combine(folder, ".git")))
+            {
+                continue;
+            }
+
+            var head = (await ReadAsync(folder, ["rev-parse", "HEAD"], cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
+            if (head != target)
+            {
+                if (!await HasCommitAsync(folder, target, cancellationToken).ConfigureAwait(false))
+                {
+                    await _runner.RunAsync(folder, ["fetch", "--quiet"], cancellationToken: cancellationToken).ConfigureAwait(false);
+                    if (!await HasCommitAsync(folder, target, cancellationToken).ConfigureAwait(false))
+                    {
+                        return $"the remote of {prefix}{path} does not have commit {target[..7]}";
+                    }
+                }
+
+                if (await ReadCollisionAsync(folder, target, $"{prefix}{path}/", cancellationToken).ConfigureAwait(false) is { } collision)
+                {
+                    return collision;
+                }
+
+                moves.Add(new SubmoduleMove(parent, path));
+            }
+
+            if (await PlanSubmodulesAsync(folder, target, $"{prefix}{path}/", moves, cancellationToken).ConfigureAwait(false) is { } nested)
+            {
+                return nested;
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<bool> HasCommitAsync(string folder, string sha, CancellationToken cancellationToken) =>
+        (await TryReadAsync(folder, ["rev-parse", "--verify", "--quiet", sha + "^{commit}"], cancellationToken).ConfigureAwait(false)).ExitCode == 0;
 
     // A mirror refspec such as "+refs/*:refs/*" would move or prune local branches before the user sees the plan.
     private async Task ThrowIfFetchWritesBranchesAsync(string repoPath, CancellationToken cancellationToken)
@@ -367,14 +447,17 @@ public sealed class UpdateAllOps
     {
         var head = await TryReadAsync(repoPath, ["symbolic-ref", "--quiet", "HEAD"], cancellationToken).ConfigureAwait(false);
         var current = head.StandardOutput.Trim();
+        var ignoreCase = await TryReadAsync(repoPath, ["config", "--type=bool", "--get", "core.ignorecase"], cancellationToken).ConfigureAwait(false);
+        var ignoresCase = OperatingSystem.IsWindows() || ignoreCase.StandardOutput.Trim() == "true";
         return new Places(
             current.StartsWith(BranchPrefix, StringComparison.Ordinal) ? current[BranchPrefix.Length..] : null,
             await new WorktreeOps(_runner).ListAsync(repoPath, cancellationToken).ConfigureAwait(false),
-            await ReadBusyBranchesAsync(repoPath, cancellationToken).ConfigureAwait(false));
+            await ReadBusyBranchesAsync(repoPath, ignoresCase, cancellationToken).ConfigureAwait(false),
+            ignoresCase);
     }
 
     // During a rebase or a bisect HEAD is detached, so the worktree list does not name the branch.
-    private async Task<HashSet<string>> ReadBusyBranchesAsync(string repoPath, CancellationToken cancellationToken)
+    private async Task<HashSet<string>> ReadBusyBranchesAsync(string repoPath, bool ignoresCase, CancellationToken cancellationToken)
     {
         var common = Path.GetFullPath(
             (await ReadAsync(repoPath, ["rev-parse", "--git-common-dir"], cancellationToken).ConfigureAwait(false)).StandardOutput.Trim(),
@@ -388,7 +471,7 @@ public sealed class UpdateAllOps
             Path.Combine("rebase-apply", "head-name"),
             "BISECT_START",
         ];
-        var busy = new HashSet<string>(StringComparer.Ordinal);
+        var busy = new HashSet<string>(ignoresCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (var file in folders.SelectMany(folder => names.Select(name => Path.Combine(folder, name))).Where(File.Exists))
         {
             foreach (var line in await File.ReadAllLinesAsync(file, cancellationToken).ConfigureAwait(false))
@@ -439,5 +522,7 @@ public sealed class UpdateAllOps
 
     /// <param name="Current">The branch of HEAD in the folder of the command, or null.</param>
     /// <param name="Busy">The branches that a rebase or a bisect moves or returns to.</param>
-    private sealed record Places(string? Current, IReadOnlyList<WorktreeInfo> Worktrees, HashSet<string> Busy);
+    private sealed record Places(string? Current, IReadOnlyList<WorktreeInfo> Worktrees, HashSet<string> Busy, bool IgnoresCase);
+
+    private sealed record SubmoduleMove(string Parent, string Path);
 }
