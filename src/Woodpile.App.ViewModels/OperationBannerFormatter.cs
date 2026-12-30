@@ -54,6 +54,17 @@ public static class OperationBannerFormatter
             ? $"Resolve {remaining} {Plural(remaining)} first"
             : $"Finish the {operationName} (git {operationName} --continue)";
 
+    public static string AbortLoss(RepoState state) => state switch
+    {
+        RepoState.Rebasing => "Resolved conflicts and all uncommitted changes in tracked files are lost.",
+        RepoState.ApplyingPatches => "The patches that are already applied are removed from the branch. All edits in the conflicted files and all staged changes are lost. If you committed since git am stopped, Git only ends the am and changes nothing.",
+        _ => "All edits in the conflicted files and all staged changes are lost.",
+    };
+
+    public static string SkipLoss(RepoState state) => state == RepoState.Rebasing
+        ? "Resolved conflicts and all uncommitted changes in tracked files are lost."
+        : "All edits in the conflicted files and all staged changes are lost.";
+
     public static ConflictSideLabels SideLabels(RepoState state, OperationInfo? info, string? currentBranch)
     {
         var current = currentBranch ?? string.Empty;

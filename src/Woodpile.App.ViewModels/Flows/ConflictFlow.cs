@@ -42,9 +42,7 @@ public sealed class ConflictFlow(
     {
         var shown = tab.ShownOperation;
         var operation = tab.SkipOperationNoun;
-        var loss = operation == "commit"
-            ? "Resolved conflicts and all uncommitted changes in tracked files are lost."
-            : "All edits in the conflicted files and all staged changes are lost.";
+        var loss = OperationBannerFormatter.SkipLoss(shown.State);
         main.BeginDialog(tab);
         var confirm = await dialogs.ConfirmAsync(new ConfirmRequest(
             $"Skip {operation}",

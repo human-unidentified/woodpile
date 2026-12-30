@@ -55,14 +55,14 @@ public partial class RepoTabViewModel
 
     public string AbortOperationTooltip => $"Cancel the {AbortOperationName} and return to the state before it (git {AbortOperationName} --abort)";
 
-    public string SkipOperationNoun => SkipOperationName switch
+    public string SkipOperationNoun => ShownOperation.State switch
     {
-        "rebase" => "commit",
-        "am" => "patch",
+        RepoState.Rebasing => "commit",
+        RepoState.ApplyingPatches => "patch",
         _ => SkipOperationName,
     };
 
-    public string SkipOperationTooltip => SkipOperationName is "rebase" or "am"
+    public string SkipOperationTooltip => ShownOperation.State is RepoState.Rebasing or RepoState.ApplyingPatches
         ? $"Drop this {SkipOperationNoun} and go on with the next one (git {SkipOperationName} --skip)"
         : $"Drop this {SkipOperationName} and keep the branch as it is (git {SkipOperationName} --skip)";
 
