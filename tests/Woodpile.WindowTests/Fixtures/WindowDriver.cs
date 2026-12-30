@@ -19,7 +19,7 @@ namespace Woodpile.WindowTests.Fixtures;
 public sealed class WindowDriver(MainWindow window)
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(10);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(2);
     private const int RecentGitCommandCount = 10;
 
     public static RawInputModifiers PlatformModifier =>

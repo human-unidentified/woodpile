@@ -240,15 +240,15 @@ public sealed class CloseDuringDiscardWindowTests(HeadlessApp app)
     }
 
     // "new.txt" is only in the index, so the discard has a step before the restore and moves nothing to the bin.
-    private static TempRepo CreateRepo()
-    {
-        var repo = HistoryRepo.Create(1);
-        repo.WriteFile("new.txt", "new");
-        repo.Run("add", "new.txt");
-        File.Delete(Path.Combine(repo.RepoPath, "new.txt"));
-        repo.WriteFile("file.txt", "edited");
-        return repo;
-    }
+    private static TempRepo CreateRepo() =>
+        RepoStart.Create("close-discard", repo =>
+        {
+            HistoryRepo.Fill(repo, 1);
+            repo.WriteFile("new.txt", "new");
+            repo.Run("add", "new.txt");
+            File.Delete(Path.Combine(repo.RepoPath, "new.txt"));
+            repo.WriteFile("file.txt", "edited");
+        });
 
     private static string ReadFile(TempRepo repo) => File.ReadAllText(Path.Combine(repo.RepoPath, "file.txt"));
 

@@ -79,15 +79,14 @@ public sealed class DiscardHiddenChangesWindowTests(HeadlessApp app)
     }
 
     // One change that the diff shows and one that the options hide.
-    private static TempRepo CreateRepo()
-    {
-        var repo = new TempRepo();
-        repo.Run("config", "core.autocrlf", "false");
-        repo.WriteFile("dir/a.txt", "one\ntwo\n");
-        repo.Commit("Add a file");
-        repo.WriteFile("dir/a.txt", "one  \nTWO\n");
-        return repo;
-    }
+    private static TempRepo CreateRepo() =>
+        RepoStart.Create("discard-hidden", repo =>
+        {
+            repo.Run("config", "core.autocrlf", "false");
+            repo.WriteFile("dir/a.txt", "one\ntwo\n");
+            repo.Commit("Add a file");
+            repo.WriteFile("dir/a.txt", "one  \nTWO\n");
+        });
 
     private static async Task SelectRowAsync(WindowDriver driver, RepoTabViewModel tab, bool folder)
     {
