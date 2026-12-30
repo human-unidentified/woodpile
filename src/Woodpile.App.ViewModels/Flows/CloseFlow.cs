@@ -16,6 +16,9 @@ public sealed class CloseFlow(MainWindowViewModel main, OperationRunner operatio
     private bool _promptOpen;
     private int _generation;
 
+    // Test seam (InternalsVisibleTo): false when the next close request is not ignored because of an earlier one.
+    internal bool IsCloseRunning => _promptOpen || _closingTabs.Count > 0;
+
     public async Task<Result> WindowAsync(bool emergency)
     {
         if (_promptOpen)
