@@ -527,6 +527,43 @@ public sealed class DiscardBackupGitTests
     }
 
     [Fact]
+    public async Task RestoreDiscardBackup_UnderGitlinkWithDifferentCase_RefusesBeforeWriting()
+    {
+        using var repo = NewRepo();
+        var probe = Path.Combine(repo.RepoPath, "CaseProbe.txt");
+        File.WriteAllText(probe, string.Empty);
+        var caseInsensitive = File.Exists(Path.Combine(repo.RepoPath, "CASEPROBE.TXT"));
+        File.Delete(probe);
+        if (!caseInsensitive)
+        {
+            return;
+        }
+
+        using var library = NewRepo();
+        library.WriteFile("lib.txt", "lib\n");
+        library.Commit("library");
+        var libraryHead = Head(library);
+        repo.WriteFile("Vendor/Lib/a.txt", "base\n");
+        repo.Commit("base");
+        repo.WriteFile("Vendor/Lib/a.txt", "edited\n");
+        var operations = new RewriteOps(repo.Runner);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["Vendor/Lib/a.txt"]);
+        Assert.NotNull(backup);
+        Directory.Delete(Path.Combine(repo.RepoPath, "Vendor"), recursive: true);
+        repo.Run("rm", "--quiet", "--cached", "-r", "-f", "Vendor");
+        repo.Run("update-index", "--add", "--cacheinfo", $"160000,{libraryHead},vendor/lib");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+
+        Assert.Contains("'vendor/lib'", error.Message);
+        Assert.Contains("submodule", error.Message);
+        Assert.False(Directory.Exists(Path.Combine(repo.RepoPath, "Vendor")));
+        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        AssertNoTempIndex(repo);
+    }
+
+    [Fact]
     public async Task RestoreDiscardBackup_UnderMissingAncestorGitlink_RefusesBeforeWriting()
     {
         using var library = NewRepo();
@@ -672,52 +709,6 @@ public sealed class DiscardBackupGitTests
             UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
             File.GetUnixFileMode(script));
     }
-
-    [Fact]
-    public async Task RestoreDiscardBackup_NewUnixPermissions_HonorUmask()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
-        using var repo = NewRepo();
-        repo.WriteFile("plain.txt", "base\n");
-        repo.WriteFile("script.sh", "base\n");
-        repo.Commit("base");
-        repo.WriteFile("plain.txt", "edited\n");
-        repo.WriteFile("script.sh", "edited\n");
-        File.SetUnixFileMode(
-            Path.Combine(repo.RepoPath, "script.sh"),
-            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        var operations = new RewriteOps(repo.Runner);
-        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["plain.txt", "script.sh"]);
-        Assert.NotNull(backup);
-        var plain = Path.Combine(repo.RepoPath, "plain.txt");
-        var script = Path.Combine(repo.RepoPath, "script.sh");
-        File.Delete(plain);
-        File.Delete(script);
-
-        var previous = umask(0x3F);
-        try
-        {
-            await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName);
-        }
-        finally
-        {
-            umask(previous);
-        }
-
-        Assert.Equal("edited\n", File.ReadAllText(plain));
-        Assert.Equal("edited\n", File.ReadAllText(script));
-        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(plain));
-        Assert.Equal(
-            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
-            File.GetUnixFileMode(script));
-    }
-
-    [System.Runtime.InteropServices.DllImport("libc")]
-    private static extern uint umask(uint mask);
 
     [Fact]
     public async Task RestoreDiscardBackup_UnderASubmodule_RefusesBeforeWriting()

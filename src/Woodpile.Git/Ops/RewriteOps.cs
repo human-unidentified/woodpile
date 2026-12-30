@@ -41,6 +41,9 @@ public sealed class RewriteOps
     // Test seam (InternalsVisibleTo): a discard backup fails before any git command runs.
     internal Action? BeforeCreateDiscardBackupForTests { get; set; }
 
+    // Test seam (InternalsVisibleTo): runs before a restored file's Unix mode changes.
+    internal Action<string>? BeforeRestoreUnixModeSetForTests { get; set; }
+
     public static string FormatEditorCommand(string executablePath, string mode)
     {
         var normalized = executablePath.Replace('\\', '/');
@@ -1257,6 +1260,9 @@ public sealed class RewriteOps
         IReadOnlyList<BackupEntry> entries,
         IReadOnlySet<string> gitlinks)
     {
+        var comparison = IsCaseInsensitiveFileSystem(repoPath)
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
         foreach (var entry in entries)
         {
             var path = entry.Path;
@@ -1264,9 +1270,9 @@ public sealed class RewriteOps
             for (var length = 1; length <= segments.Length; length++)
             {
                 var part = string.Join('/', segments.Take(length));
-                if (gitlinks.Contains(part))
+                if (gitlinks.FirstOrDefault(link => string.Equals(link, part, comparison)) is { } gitlink)
                 {
-                    return $"Nothing was restored. '{part}' is a submodule in the way. Move it, then try again.";
+                    return $"Nothing was restored. '{gitlink}' is a submodule in the way. Move it, then try again.";
                 }
             }
 
@@ -1305,6 +1311,44 @@ public sealed class RewriteOps
         }
 
         return null;
+    }
+
+    private static bool IsCaseInsensitiveFileSystem(string repoPath)
+    {
+        var full = Path.GetFullPath(repoPath);
+        var probe = ToggleAsciiCase(full);
+        if (string.Equals(probe, full, StringComparison.Ordinal))
+        {
+            return !OperatingSystem.IsLinux();
+        }
+
+        try
+        {
+            return Directory.Exists(probe);
+        }
+        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return !OperatingSystem.IsLinux();
+        }
+    }
+
+    private static string ToggleAsciiCase(string text)
+    {
+        var characters = text.ToCharArray();
+        for (var i = 0; i < characters.Length; i++)
+        {
+            var character = characters[i];
+            if (character is >= 'a' and <= 'z')
+            {
+                characters[i] = (char)(character - 32);
+            }
+            else if (character is >= 'A' and <= 'Z')
+            {
+                characters[i] = (char)(character + 32);
+            }
+        }
+
+        return new string(characters);
     }
 
     private async Task WriteRestoreEntryAsync(string repoPath, BackupEntry entry)
@@ -1349,10 +1393,33 @@ public sealed class RewriteOps
     {
         var parent = Path.GetDirectoryName(full) ?? repoPath;
         var temp = Path.Combine(parent, $".woodpile-restore-{Guid.NewGuid():N}.tmp");
+        var created = false;
         try
         {
-            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            UnixFileMode? defaultNewMode = null;
+            var options = new FileStreamOptions
             {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.None,
+            };
+            if (!OperatingSystem.IsWindows() && existingMode is not null)
+            {
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            }
+
+            using (var stream = new FileStream(temp, options))
+            {
+                created = true;
+                if (!OperatingSystem.IsWindows())
+                {
+                    if (existingMode is null)
+                    {
+                        defaultNewMode = File.GetUnixFileMode(temp);
+                        SetRestoreUnixMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                    }
+                }
+
                 await _runner.RunToStreamAsync(
                     repoPath,
                     ["cat-file", "blob", entry.Sha],
@@ -1361,12 +1428,15 @@ public sealed class RewriteOps
                     CancellationToken.None).ConfigureAwait(false);
             }
 
-            ApplyUnixMode(temp, entry.Mode, existingMode);
+            ApplyUnixMode(temp, entry.Mode, existingMode, defaultNewMode);
             File.Move(temp, full, overwrite: true);
         }
         finally
         {
-            TryDeleteFile(temp);
+            if (created)
+            {
+                TryDeleteFile(temp);
+            }
         }
     }
 
@@ -1389,44 +1459,47 @@ public sealed class RewriteOps
         return null;
     }
 
-    private static void ApplyUnixMode(string path, string mode, UnixFileMode? existingMode)
+    private void ApplyUnixMode(string path, string mode, UnixFileMode? existingMode, UnixFileMode? defaultNewMode)
     {
         if (!OperatingSystem.IsWindows())
         {
-            try
+            var current = File.GetUnixFileMode(path);
+            var desired = existingMode ?? defaultNewMode ?? current;
+            if (mode == "100755")
             {
-                var current = File.GetUnixFileMode(path);
-                var desired = existingMode ?? current;
-                if (mode == "100755")
+                if (desired.HasFlag(UnixFileMode.UserRead))
                 {
-                    if (desired.HasFlag(UnixFileMode.UserRead))
-                    {
-                        desired |= UnixFileMode.UserExecute;
-                    }
-
-                    if (desired.HasFlag(UnixFileMode.GroupRead))
-                    {
-                        desired |= UnixFileMode.GroupExecute;
-                    }
-
-                    if (desired.HasFlag(UnixFileMode.OtherRead))
-                    {
-                        desired |= UnixFileMode.OtherExecute;
-                    }
-                }
-                else
-                {
-                    desired &= ~(UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
+                    desired |= UnixFileMode.UserExecute;
                 }
 
-                if (desired != current)
+                if (desired.HasFlag(UnixFileMode.GroupRead))
                 {
-                    File.SetUnixFileMode(path, desired);
+                    desired |= UnixFileMode.GroupExecute;
+                }
+
+                if (desired.HasFlag(UnixFileMode.OtherRead))
+                {
+                    desired |= UnixFileMode.OtherExecute;
                 }
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+            else
             {
+                desired &= ~(UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
             }
+
+            if (desired != current)
+            {
+                SetRestoreUnixMode(path, desired);
+            }
+        }
+    }
+
+    private void SetRestoreUnixMode(string path, UnixFileMode mode)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            BeforeRestoreUnixModeSetForTests?.Invoke(path);
+            File.SetUnixFileMode(path, mode);
         }
     }
 
