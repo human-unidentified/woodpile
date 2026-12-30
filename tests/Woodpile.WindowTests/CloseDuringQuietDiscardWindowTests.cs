@@ -83,6 +83,8 @@ public sealed class CloseDuringQuietDiscardWindowTests(HeadlessApp app)
             Assert.False(closed);
             await driver.WaitForAsync(() => wholeWindow ? !operations.CloseAfterOperations
                 : withQuestion ? driver.ViewModel.Tabs.Count == 0 : driver.ViewModel.Tabs.Contains(tab));
+            // The error can open before the first close ends, and a close that comes then is ignored.
+            await driver.WaitForAsync(() => !driver.ViewModel.Closing.IsCloseRunning);
             var error = driver.Window.OwnedWindows.OfType<ErrorDialog>().Single();
             Assert.Contains(
                 error.GetVisualDescendants().OfType<TextBlock>(),
