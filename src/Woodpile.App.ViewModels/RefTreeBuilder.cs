@@ -9,8 +9,8 @@ public static class RefTreeBuilder
         bool asTree,
         string filter,
         IReadOnlySet<string> currentNames,
-        Func<string, bool?> savedExpanded,
-        IReadOnlySet<string>? collapsedWhileFiltering = null)
+        Func<SidebarFolderKey, bool?> savedExpanded,
+        IReadOnlySet<SidebarFolderKey>? collapsedWhileFiltering = null)
     {
         var filtering = filter.Length > 0;
         var leaves = new List<string>();
@@ -63,7 +63,7 @@ public static class RefTreeBuilder
             foreach (var folder in parent.Folders.Values.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
                          .ThenBy(f => f.Name, StringComparer.Ordinal))
             {
-                var key = KeyOf(section, folder.Path);
+                var key = new SidebarFolderKey(section, folder.Path);
                 var expanded = filtering
                     ? collapsedWhileFiltering is null || !collapsedWhileFiltering.Contains(key)
                     : savedExpanded(key) ?? DefaultExpanded(section, folder.Path);
@@ -86,13 +86,13 @@ public static class RefTreeBuilder
             new(RefTreeRowKind.Leaf, label, fullName, null, depth, false, false);
     }
 
-    public static IReadOnlyList<string> FolderKeysOf(string name, RefTreeSection section)
+    public static IReadOnlyList<SidebarFolderKey> FolderKeysOf(string name, RefTreeSection section)
     {
-        var keys = new List<string>();
+        var keys = new List<SidebarFolderKey>();
         var index = name.IndexOf('/');
         while (index >= 0)
         {
-            keys.Add(KeyOf(section, name[..index]));
+            keys.Add(new SidebarFolderKey(section, name[..index]));
             index = name.IndexOf('/', index + 1);
         }
 
@@ -100,10 +100,10 @@ public static class RefTreeBuilder
     }
 
     /// <summary>The key of the folder and of every folder inside it that holds one of the names.</summary>
-    public static IReadOnlyList<string> FolderKeysUnder(IEnumerable<string> names, RefTreeSection section, string folderPath)
+    public static IReadOnlyList<SidebarFolderKey> FolderKeysUnder(IEnumerable<string> names, RefTreeSection section, string folderPath)
     {
         var prefix = folderPath + "/";
-        var keys = new HashSet<string>(StringComparer.Ordinal) { KeyOf(section, folderPath) };
+        var keys = new HashSet<SidebarFolderKey> { new(section, folderPath) };
         foreach (var name in names)
         {
             if (!name.StartsWith(prefix, StringComparison.Ordinal))
@@ -114,7 +114,7 @@ public static class RefTreeBuilder
             var index = name.IndexOf('/', prefix.Length);
             while (index >= 0)
             {
-                keys.Add(KeyOf(section, name[..index]));
+                keys.Add(new SidebarFolderKey(section, name[..index]));
                 index = name.IndexOf('/', index + 1);
             }
         }
@@ -126,16 +126,9 @@ public static class RefTreeBuilder
     {
         RefTreeSection.Heads => true,
         RefTreeSection.Remotes => !folderPath.Contains('/'),
-        _ => false,
+        RefTreeSection.Tags => false,
+        _ => throw new ArgumentOutOfRangeException(nameof(section), section, "Unknown sidebar folder section."),
     };
-
-    private static string KeyOf(RefTreeSection section, string folderPath) =>
-        (section switch
-        {
-            RefTreeSection.Heads => "heads/",
-            RefTreeSection.Remotes => "remotes/",
-            _ => "tags/",
-        }) + folderPath;
 
     private static int CompareNames(string a, string b)
     {

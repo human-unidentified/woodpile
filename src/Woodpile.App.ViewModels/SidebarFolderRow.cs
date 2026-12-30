@@ -8,9 +8,9 @@ public sealed class SidebarFolderRow : IExpandableRow
     private bool _isExpanded;
     private bool _containsCurrent;
 
-    public SidebarFolderRow(string key, string label, int depth, bool isExpanded, bool containsCurrent)
+    public SidebarFolderRow(SidebarFolderKey folderKey, string label, int depth, bool isExpanded, bool containsCurrent)
     {
-        Key = key;
+        FolderKey = folderKey;
         Label = label;
         Depth = depth;
         _isExpanded = isExpanded;
@@ -19,7 +19,9 @@ public sealed class SidebarFolderRow : IExpandableRow
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public string Key { get; }
+    public SidebarFolderKey FolderKey { get; }
+
+    public string Key => FolderKey.Format();
 
     public string Label { get; }
 
@@ -27,7 +29,7 @@ public sealed class SidebarFolderRow : IExpandableRow
 
     public bool IsFolder => true;
 
-    public string FullName => Key[(Key.IndexOf('/') + 1)..];
+    public string FullName => FolderKey.Path;
 
     public string Tooltip => FullName;
 

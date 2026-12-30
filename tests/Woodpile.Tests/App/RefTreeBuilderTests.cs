@@ -13,9 +13,11 @@ public sealed class RefTreeBuilderTests
         bool asTree = true,
         string filter = "",
         IReadOnlySet<string>? current = null,
-        Func<string, bool?>? saved = null,
-        IReadOnlySet<string>? collapsedWhileFiltering = null) =>
+        Func<SidebarFolderKey, bool?>? saved = null,
+        IReadOnlySet<SidebarFolderKey>? collapsedWhileFiltering = null) =>
         RefTreeBuilder.Build(names, section, asTree, filter, current ?? NoCurrent, saved ?? (_ => null), collapsedWhileFiltering);
+
+    private static SidebarFolderKey Key(RefTreeSection section, string path) => new(section, path);
 
     private static string[] Describe(IEnumerable<RefTreeRow> rows) =>
         rows.Select(r => $"{new string(' ', r.Depth)}{r.Label}{(r.Kind == RefTreeRowKind.Folder ? "/" : "")}").ToArray();
@@ -30,7 +32,7 @@ public sealed class RefTreeBuilderTests
         var full = Build(names, saved: _ => true).ToList();
         var own = Build(names.Where(name => name.StartsWith(folder + "/", StringComparison.Ordinal)), saved: _ => true).ToList();
 
-        var key = "heads/" + folder;
+        var key = Key(RefTreeSection.Heads, folder);
         var start = own.FindIndex(row => row.FolderKey == key) + 1;
         var fullStart = full.FindIndex(row => row.FolderKey == key) + 1;
         var expected = full.Skip(fullStart).TakeWhile(row => row.Depth > full[fullStart - 1].Depth);
@@ -44,7 +46,8 @@ public sealed class RefTreeBuilderTests
 
         Assert.Equal(["feature/", " a", " b", "main"], Describe(rows));
         Assert.Equal("feature", rows[0].Label);
-        Assert.Equal("heads/feature", rows[0].FolderKey);
+        Assert.Equal("heads/feature", rows[0].FolderKey?.Format());
+        Assert.Equal(Key(RefTreeSection.Heads, "feature"), rows[0].FolderKey);
         Assert.Equal("feature/a", rows[1].FullName);
         Assert.Null(rows[1].FolderKey);
     }
@@ -53,14 +56,18 @@ public sealed class RefTreeBuilderTests
     public void Build_NestedFolderCollapsed_HidesContentAndKeepsChildState()
     {
         var names = new[] { "a/b/c", "a/d" };
-        var saved = new Dictionary<string, bool?> { ["heads/a"] = false, ["heads/a/b"] = false };
+        var saved = new Dictionary<SidebarFolderKey, bool?>
+        {
+            [Key(RefTreeSection.Heads, "a")] = false,
+            [Key(RefTreeSection.Heads, "a/b")] = false,
+        };
 
         Assert.Equal(["a/"], Describe(Build(names, saved: k => saved.GetValueOrDefault(k))));
 
-        saved["heads/a"] = true;
+        saved[Key(RefTreeSection.Heads, "a")] = true;
         Assert.Equal(["a/", " b/", " d"], Describe(Build(names, saved: k => saved.GetValueOrDefault(k))));
 
-        saved["heads/a/b"] = true;
+        saved[Key(RefTreeSection.Heads, "a/b")] = true;
         Assert.Equal(["a/", " b/", "  c", " d"], Describe(Build(names, saved: k => saved.GetValueOrDefault(k))));
     }
 
@@ -72,7 +79,8 @@ public sealed class RefTreeBuilderTests
         var rows = Build(names, RefTreeSection.Remotes);
 
         Assert.Equal(["origin/", " feature/", " main", "upstream/", " main"], Describe(rows));
-        Assert.Equal("remotes/origin/feature", rows[1].FolderKey);
+        Assert.Equal("remotes/origin/feature", rows[1].FolderKey?.Format());
+        Assert.Equal(Key(RefTreeSection.Remotes, "origin/feature"), rows[1].FolderKey);
         Assert.False(rows[1].IsExpanded);
     }
 
@@ -88,8 +96,8 @@ public sealed class RefTreeBuilderTests
     [Fact]
     public void Build_SavedStateOverridesDefault()
     {
-        var tags = Build(["release/1"], RefTreeSection.Tags, saved: k => k == "tags/release" ? true : null);
-        var heads = Build(["release/1"], saved: k => k == "heads/release" ? false : null);
+        var tags = Build(["release/1"], RefTreeSection.Tags, saved: k => k == Key(RefTreeSection.Tags, "release") ? true : null);
+        var heads = Build(["release/1"], saved: k => k == Key(RefTreeSection.Heads, "release") ? false : null);
 
         Assert.Equal(["release/", " 1"], Describe(tags));
         Assert.Equal(["release/"], Describe(heads));
@@ -125,7 +133,7 @@ public sealed class RefTreeBuilderTests
     [Fact]
     public void Build_Filter_TemporarilyCollapsedFolderHidesItsLeaves()
     {
-        var rows = Build(["feature/a", "docs/b"], filter: "a", collapsedWhileFiltering: new HashSet<string> { "heads/feature" });
+        var rows = Build(["feature/a", "docs/b"], filter: "a", collapsedWhileFiltering: new HashSet<SidebarFolderKey> { Key(RefTreeSection.Heads, "feature") });
 
         Assert.Equal(["feature/"], Describe(rows));
         Assert.False(rows[0].IsExpanded);
@@ -209,7 +217,7 @@ public sealed class RefTreeBuilderTests
     public void FolderKeysOf_ReturnsEveryFolderOfTheLeaf()
     {
         Assert.Equal(["remotes/origin", "remotes/origin/users", "remotes/origin/users/ann"],
-            RefTreeBuilder.FolderKeysOf("origin/users/ann/topic", RefTreeSection.Remotes));
+            RefTreeBuilder.FolderKeysOf("origin/users/ann/topic", RefTreeSection.Remotes).Select(key => key.Format()));
         Assert.Empty(RefTreeBuilder.FolderKeysOf("main", RefTreeSection.Heads));
     }
 

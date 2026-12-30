@@ -10,7 +10,11 @@ public sealed class TreeRowsSourceTests
         public string Key => "leaf:" + Name;
     }
 
-    private static SidebarFolderRow Folder(string key, int depth) => new(key, key, depth, true, false);
+    private static SidebarFolderRow Folder(string key, int depth)
+    {
+        var folderKey = SidebarFolderKey.Parse(key);
+        return new(folderKey, folderKey.Path, depth, true, false);
+    }
 
     private static (TreeRowsSource<ITreeRow> Source, List<NotifyCollectionChangedEventArgs> Events) Create(params ITreeRow[] rows)
     {
@@ -110,7 +114,7 @@ public sealed class TreeRowsSourceTests
     [Fact]
     public void ParentOf_IsTheNearestRowAboveWithASmallerDepth()
     {
-        ITreeRow[] rows = [Folder("a", 0), Folder("a/b", 1), new Leaf("a/b/c", 2), new Leaf("a/d", 1), new Leaf("e", 0)];
+        ITreeRow[] rows = [Folder("heads/a", 0), Folder("heads/a/b", 1), new Leaf("a/b/c", 2), new Leaf("a/d", 1), new Leaf("e", 0)];
         var (source, _) = Create(rows);
 
         Assert.Same(rows[1], source.ParentOf(rows[2]));

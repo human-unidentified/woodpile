@@ -782,7 +782,7 @@ public sealed partial class MainWindow
             : RefTreeSection.Tags;
         foreach (var folderKey in RefTreeBuilder.FolderKeysOf(name, section))
         {
-            if (rows.IndexOfKey(folderKey) is var index and >= 0
+            if (rows.IndexOfKey(folderKey.Format()) is var index and >= 0
                 && rows.RowAt(index) is SidebarFolderRow folder
                 && !folder.IsExpanded)
             {

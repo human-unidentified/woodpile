@@ -8,37 +8,43 @@ public sealed class SidebarFolderState
     public const int MaxKeys = 1000;
 
     // The oldest change is first.
-    private readonly List<string> _order = [];
-    private readonly Dictionary<string, bool> _expanded = new(StringComparer.Ordinal);
+    private readonly List<SidebarFolderKey> _order = [];
+    private readonly Dictionary<SidebarFolderKey, bool> _expanded = new();
 
     public SidebarFolderState(Settings.SidebarFolderSettings saved)
     {
         foreach (var key in saved.Expanded ?? [])
         {
-            Set(key, true);
+            if (SidebarFolderKey.TryParse(key, out var folder))
+            {
+                Set(folder, true);
+            }
         }
 
         foreach (var key in saved.Collapsed ?? [])
         {
-            Set(key, false);
+            if (SidebarFolderKey.TryParse(key, out var folder))
+            {
+                Set(folder, false);
+            }
         }
     }
 
     private SidebarFolderState(SidebarFolderState source)
     {
         _order.AddRange(source._order);
-        _expanded = new Dictionary<string, bool>(source._expanded, StringComparer.Ordinal);
+        _expanded = new Dictionary<SidebarFolderKey, bool>(source._expanded);
     }
 
-    public bool? Saved(string key) => _expanded.TryGetValue(key, out var expanded) ? expanded : null;
+    public bool? Saved(SidebarFolderKey key) => _expanded.TryGetValue(key, out var expanded) ? expanded : null;
 
-    public bool IsExpanded(string key) => Saved(key) ?? DefaultExpanded(key) ?? false;
+    public bool IsExpanded(SidebarFolderKey key) => Saved(key) ?? DefaultExpanded(key);
 
-    public bool SetAll(IEnumerable<string> keys, bool expanded)
+    public bool SetAll(IEnumerable<SidebarFolderKey> keys, bool expanded)
     {
         var changed = false;
         // The deepest first, so the limit drops inner folders before their parents.
-        foreach (var key in keys.OrderByDescending(key => key.Count(c => c == '/')))
+        foreach (var key in keys.OrderByDescending(key => key.Path.Count(c => c == '/')))
         {
             changed |= Set(key, expanded);
         }
@@ -57,7 +63,7 @@ public sealed class SidebarFolderState
         return changed;
     }
 
-    public void Prune(IReadOnlySet<string> existingKeys)
+    public void Prune(IReadOnlySet<SidebarFolderKey> existingKeys)
     {
         foreach (var key in _order.Where(key => !existingKeys.Contains(key)).ToList())
         {
@@ -73,15 +79,16 @@ public sealed class SidebarFolderState
         var newest = _order.TakeLast(MaxKeys).ToList();
         return new()
         {
-            Expanded = newest.Where(key => _expanded[key]).ToList(),
-            Collapsed = newest.Where(key => !_expanded[key]).ToList(),
+            Expanded = newest.Where(key => _expanded[key]).Select(key => key.Format()).ToList(),
+            Collapsed = newest.Where(key => !_expanded[key]).Select(key => key.Format()).ToList(),
         };
     }
 
     // No limit here: a dropped key would open or close a folder on the screen. ToSettings applies the limit.
-    public bool Set(string key, bool expanded)
+    public bool Set(SidebarFolderKey key, bool expanded)
     {
-        if (DefaultExpanded(key) is not { } byDefault || IsExpanded(key) == expanded)
+        var byDefault = DefaultExpanded(key);
+        if (IsExpanded(key) == expanded)
         {
             return false;
         }
@@ -100,16 +107,6 @@ public sealed class SidebarFolderState
         return true;
     }
 
-    private static bool? DefaultExpanded(string key)
-    {
-        var slash = key.IndexOf('/');
-        RefTreeSection? section = slash < 0 ? null : key[..slash] switch
-        {
-            "heads" => RefTreeSection.Heads,
-            "remotes" => RefTreeSection.Remotes,
-            "tags" => RefTreeSection.Tags,
-            _ => null,
-        };
-        return section is { } known ? RefTreeBuilder.DefaultExpanded(known, key[(slash + 1)..]) : null;
-    }
+    private static bool DefaultExpanded(SidebarFolderKey key) =>
+        RefTreeBuilder.DefaultExpanded(key.Section, key.Path);
 }
