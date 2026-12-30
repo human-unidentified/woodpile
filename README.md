@@ -2,7 +2,7 @@
 
 A fast Git client for Windows, built for large repositories and for work with many worktrees.
 
-<p align="center"><img src="docs/images/woodpile-light-dark.png" alt="Woodpile main window in light and dark theme" width="900"></p>
+<p align="center"><img src="docs/images/woodpile-light.png" alt="Woodpile main window in light theme" width="900"></p>
 
 Woodpile starts in well under a second, shows a history of 200 000 commits without a wait, and treats worktrees as first-class items — which helps when several AI agents work in one repository at the same time. It is a native application (C#, .NET 10, Avalonia, Native AOT): no Electron, no installer, one folder.
 
@@ -30,18 +30,18 @@ One settings folder has one Woodpile window. Start Woodpile again and the open w
 | Area | Features |
 |---|---|
 | **History** | Commit graph, branch / remote / tag badges, unpushed markers, `Current branch` / `All branches`, filter by authors and author-date ranges, compare two commits, file history |
-| **Search** | By message, author, hash and file path (`author:`, `msg:`, `sha:`, `file:`), with a cached path index |
+| **Search** | By message, author, hash and file path (`author:`, `msg:`, `sha:`, `file:`), with a cached path index; `Ctrl+F` searches the focused diff, the blame file or history |
 | **Changes** | Files as a tree or a flat list; stage and unstage by folder, file, hunk or line; discard; commit and amend; stash; submodule changes; select several files for a combined diff |
-| **Diff** | Inline and side-by-side, virtualized for large files; combined diff for several files; syntax colors with a theme for the light and the dark look (**Settings → Appearance**); compact line height; marks on changed words; options to hide line ending or whitespace changes; arrows to the next and previous change |
-| **Branches and remotes** | Create, checkout, rename, delete, merge; rebase onto a branch or remote branch; reset to a remote branch (soft, mixed or hard); fetch, pull, push; tags; `Create pull request` link |
+| **Diff** | Inline and side-by-side, virtualized for large files; combined diff for several files; syntax colors with a theme for the light and the dark look (**Settings → Appearance**); compact line height; marks on changed words; options to hide line ending or whitespace changes; arrows to the next and previous change; search with highlighted matches (`Ctrl+F`, `F3` / `Shift+F3`) |
+| **Branches and remotes** | Create, checkout, rename, delete, merge; rebase onto a branch or remote branch; reset to a remote branch (soft, mixed or hard); fetch, pull, push; tags; compare a local or remote branch with `HEAD` (`Compare with HEAD`); `Create pull request` link |
 | **Conflicts** | Banner with `Abort` / `Continue` for merge, rebase, cherry-pick and revert; per-file `Ours` / `Theirs` / open in editor |
 | **Commits** | Cherry-pick and revert from the history menu |
 | **Blame** | Author, date and age per group of lines; go to a line, find, blame the previous revision, back and forward |
-| **Files** | `Browse files` window at any branch, tag or commit: file tree, Contents with syntax colors, search and Blame, History of a file or folder, `Ctrl+P` file filter, safe open or save of commit files, experimental Last change column (Git 2.54+) |
+| **Files** | `Browse files` window at any branch, tag or commit: file tree, Contents with syntax colors, search with previous and next match buttons, Blame, History of a file or folder, `Ctrl+P` file filter, safe open or save of commit files, experimental Last change column (Git 2.54+) |
 | **External tools** | External diff tool and merge tool (WinMerge, KDiff3, Beyond Compare and others), set in **Settings → External tools** |
 | **Worktrees** | Create, open in a tab, lock, prune, delete; agent and task labels; activity status |
 | **History editing** | Reword, fixup and drop local commits, with an automatic backup ref and undo |
-| **Interface** | Repository tabs with custom names, three layouts, light and dark theme, accent color, font settings, keyboard shortcuts |
+| **Interface** | Repository tabs with custom names, confirmation before closing tabs and windows, three layouts, light and dark theme, accent color, font settings, keyboard shortcuts in **Help → Keyboard shortcuts** |
 | **Diagnostics** | Command log table with copy, log files with masked credentials, repository health checks, Git version check, About |
 
 Not there yet: interactive rebase, clone, init, remote management (add, rename, remove), Git LFS UI.
@@ -62,9 +62,11 @@ Not there yet: interactive rebase, clone, init, remote management (add, rename, 
 | `Ctrl+Shift+F` / `Ctrl+Shift+L` / `Ctrl+Shift+P` | Fetch / Pull / Push |
 | `Ctrl+Shift+S` | Stage all unstaged changes |
 | `Ctrl+Shift+M` | Go to the commit message box |
-| `Space` | Stage or unstage the selected changes |
+| `Space` | Stage or unstage the selected changes; select the focused history commit |
 | `Delete` | Discard or delete the selected change |
 | `Ctrl+A` / `Ctrl+C` | In file lists: select all files / copy their paths. In the diff: select all / copy the selection |
+| `Up` / `Down` | Move through the sidebar, or select lines in a Changes diff (`Shift` extends the selection) |
+| `Enter` | Open commit details in the Off layout, activate a sidebar item, or stage the selected lines in Changes |
 | `F2` / `Delete` | Rename a local branch / delete a branch or tag in the sidebar |
 | `Left` / `Right` / `Enter` | Close or open a folder in the sidebar, Changes or commit files |
 | `Shift+F10` or `Menu` | Open the context menu (sidebar and history) |
@@ -73,7 +75,7 @@ Not there yet: interactive rebase, clone, init, remote management (add, rename, 
 | `F7` / `Shift+F7` | Next / previous change in the diff |
 | `Enter` / `Shift+Enter`, `F3` / `Shift+F3` | Next / previous match in diff search |
 | `F5` | Refresh the current repository |
-| `Esc` | Clear selection or search, close blame or details, or ask to stop a running git command (in a text field, Esc clears the selection instead of stopping the command) |
+| `Esc` | Clear selection or search, close blame or details, dismiss an overlay, or ask to stop a running git command (in a text field, Esc clears the selection instead of stopping the command) |
 
 In the blame view:
 
