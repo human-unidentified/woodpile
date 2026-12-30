@@ -127,13 +127,15 @@ public sealed class RefNameFieldTests
                 return gate.Task;
             });
 
-        field.Text = "one";
-        field.Text = "two";
-        Assert.True(tokens[0].IsCancellationRequested);
-        Assert.False(tokens[1].IsCancellationRequested);
+        RunContinuationsInline(() =>
+        {
+            field.Text = "one";
+            field.Text = "two";
+            Assert.True(tokens[0].IsCancellationRequested);
+            Assert.False(tokens[1].IsCancellationRequested);
 
-        gates.Dequeue().SetResult(true);
-        await Task.Delay(30);
+            gates.Dequeue().SetResult(true);
+        });
         Assert.Null(field.Error);
         Assert.False(field.CanAccept);
 
@@ -156,7 +158,7 @@ public sealed class RefNameFieldTests
     }
 
     [Fact]
-    public async Task CancelPending_StopsTheCheck()
+    public void CancelPending_StopsTheCheck()
     {
         var gate = new TaskCompletionSource<bool>();
         CancellationToken? token = null;
@@ -167,10 +169,12 @@ public sealed class RefNameFieldTests
                 return gate.Task;
             });
 
-        field.Text = "feature";
-        field.CancelPending();
-        gate.SetResult(true);
-        await Task.Delay(30);
+        RunContinuationsInline(() =>
+        {
+            field.Text = "feature";
+            field.CancelPending();
+            gate.SetResult(true);
+        });
 
         Assert.True(token!.Value.IsCancellationRequested);
         Assert.False(field.CanAccept);
@@ -195,6 +199,21 @@ public sealed class RefNameFieldTests
         gate.SetResult(false);
         await WaitUntilAsync(() => field.VisibleError is not null);
         Assert.Equal("Branch name is not valid.", field.VisibleError);
+    }
+
+    // With no synchronization context, SetResult of a gate runs the rest of the check before it returns.
+    private static void RunContinuationsInline(Action action)
+    {
+        var context = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(null);
+        try
+        {
+            action();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(context);
+        }
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

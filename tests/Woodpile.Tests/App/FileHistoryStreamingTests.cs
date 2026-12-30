@@ -333,6 +333,8 @@ public sealed class FileHistoryStreamingTests
 
         await Task.WhenAll(openA, openB, openC).WaitAsync(TimeSpan.FromSeconds(5));
 
+        // A replaced run completes without its producer, which can still be on its way to the source.
+        await source.WaitForQueriesAsync(3).WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(3, source.Queries.Count);
         Assert.Contains(queryA, source.Queries);
         Assert.Contains(queryB, source.Queries);
@@ -345,7 +347,6 @@ public sealed class FileHistoryStreamingTests
 
         scriptA.Fail(new InvalidOperationException("late"));
         scriptA.Complete();
-        await Task.Yield();
         Assert.Equal(2, history.Entries.Count);
         Assert.Equal("2 commits", history.Summary);
         Assert.True(history.HasReachedEnd);
@@ -616,6 +617,8 @@ public sealed class FileHistoryStreamingTests
         private readonly object _gate = new();
         private readonly Dictionary<PathHistoryQuery, Queue<Script>> _scripts = new();
         private readonly List<PathHistoryQuery> _queries = [];
+        private int _awaitedQueries;
+        private TaskCompletionSource? _queriesReached;
 
         public IReadOnlyList<PathHistoryQuery> Queries
         {
@@ -625,6 +628,21 @@ public sealed class FileHistoryStreamingTests
                 {
                     return _queries.ToArray();
                 }
+            }
+        }
+
+        public Task WaitForQueriesAsync(int count)
+        {
+            lock (_gate)
+            {
+                if (_queries.Count >= count)
+                {
+                    return Task.CompletedTask;
+                }
+
+                _awaitedQueries = count;
+                _queriesReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                return _queriesReached.Task;
             }
         }
 
@@ -651,6 +669,11 @@ public sealed class FileHistoryStreamingTests
             lock (_gate)
             {
                 _queries.Add(query);
+                if (_queries.Count >= _awaitedQueries)
+                {
+                    _queriesReached?.TrySetResult();
+                }
+
                 if (!_scripts.TryGetValue(query, out var queue) || queue.Count == 0)
                 {
                     throw new InvalidOperationException("No script is queued for the query.");

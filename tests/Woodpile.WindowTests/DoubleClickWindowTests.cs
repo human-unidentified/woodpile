@@ -59,6 +59,8 @@ public sealed class DoubleClickWindowTests(HeadlessApp app)
 
             WindowDriver.Click(Button(first));
             await driver.WaitForAsync(() => opened == 2);
+            WindowDriver.Press(await driver.WaitForDialogAsync<DialogBase>(), PhysicalKey.Escape);
+            await driver.WaitForAsync(() => driver.Window.OwnedWindows.Count == 0);
 
             ToolbarButton Button(string label) => ToolbarButtonOf(driver, label);
         });
