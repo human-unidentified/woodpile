@@ -90,6 +90,60 @@ public sealed class BranchDeleteGitTests : IDisposable
         Assert.Empty(await ListBackupsAsync());
     }
 
+    [Theory]
+    [InlineData("main tree", false, "is checked out in")]
+    [InlineData("main tree", true, "is checked out in")]
+    [InlineData("other tree", false, "is checked out in")]
+    [InlineData("other tree", true, "is checked out in")]
+    [InlineData("rebase", true, "is used by a rebase in")]
+    [InlineData("bisect", true, "is used by a bisect in")]
+    public async Task Delete_BranchInUseUnderAnotherCase_IsRefused(string use, bool force, string reason)
+    {
+        // "git switch Topic" leaves this state on a file system that ignores case.
+        _repo.Run("config", "core.ignorecase", "true");
+        _repo.Run("merge", "--quiet", "-s", "ours", "-m", "Merge", "topic");
+        if (use == "rebase")
+        {
+            _repo.WriteFile(".git/rebase-merge/head-name", "refs/heads/Topic\n");
+        }
+        else if (use == "bisect")
+        {
+            _repo.WriteFile(".git/BISECT_START", "Topic\n");
+            _repo.WriteFile(".git/BISECT_LOG", string.Empty);
+        }
+        else
+        {
+            var folder = use == "main tree" ? _repo.RepoPath : _worktree;
+            if (folder == _worktree)
+            {
+                _repo.Run("worktree", "add", "--quiet", "--detach", _worktree);
+            }
+
+            _repo.Run("-C", folder, "symbolic-ref", "HEAD", "refs/heads/Topic");
+        }
+
+        var error = await Record.ExceptionAsync(
+            () => new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "topic", force));
+
+        Assert.Equal(_tip, FindSha("refs/heads/topic"));
+        Assert.StartsWith(
+            $"Branch 'topic' {reason} worktree '",
+            Assert.IsType<InvalidOperationException>(error).Message,
+            StringComparison.Ordinal);
+        Assert.Empty(await ListBackupsAsync());
+    }
+
+    [Fact]
+    public async Task ForceDelete_CaseIsSignificant_DeletesTheBranchThatDiffersByCase()
+    {
+        _repo.Run("config", "core.ignorecase", "false");
+        _repo.Run("symbolic-ref", "HEAD", "refs/heads/Topic");
+
+        await new BranchOps(_repo.Runner).DeleteAsync(_repo.RepoPath, "topic", force: true);
+
+        Assert.Null(FindSha("refs/heads/topic"));
+    }
+
     [Fact]
     public async Task ForceDelete_FromAnotherWorktree_RefusesTheBranchOfTheMainTree()
     {

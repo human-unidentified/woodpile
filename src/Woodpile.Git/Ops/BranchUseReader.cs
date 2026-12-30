@@ -3,7 +3,7 @@ using Woodpile.Git.Running;
 
 namespace Woodpile.Git.Ops;
 
-/// <summary>Finds a use of a branch that makes "git branch -D" refuse it.</summary>
+/// <summary>Finds a use of a branch that makes it unsafe to delete.</summary>
 internal sealed class BranchUseReader
 {
     private readonly GitRunner _runner;
@@ -16,8 +16,16 @@ internal sealed class BranchUseReader
     /// <returns>The end of a sentence about the branch, such as "is checked out in worktree '...'", or null.</returns>
     public async Task<string?> FindUseAsync(string repoPath, string branchName, CancellationToken cancellationToken)
     {
+        // On such a repository "git switch Topic" checks out "topic", and git does not see that they are one branch.
+        var ignoreCase = await _runner.RunAsync(
+            repoPath,
+            ["config", "--type=bool", "--default=false", "--get", "core.ignorecase"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var names = ignoreCase.StandardOutput.Trim() == "true" ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
         var worktrees = await new WorktreeParser(_runner).ReadAsync(repoPath, cancellationToken).ConfigureAwait(false);
-        if (worktrees.FirstOrDefault(worktree => worktree.Branch == branchName) is { } checkedOut)
+        if (worktrees.FirstOrDefault(worktree => names.Equals(worktree.Branch, branchName)) is { } checkedOut)
         {
             return $"is checked out in worktree '{checkedOut.Path}'";
         }
@@ -31,7 +39,7 @@ internal sealed class BranchUseReader
         var commonDir = Path.GetFullPath(Path.Combine(repoPath, WorktreeLossReader.RemoveLineTerminator(result.StandardOutput)));
         try
         {
-            if (await FindOperationAsync(commonDir, branchName, cancellationToken).ConfigureAwait(false) is { } mainOperation)
+            if (await FindOperationAsync(commonDir, branchName, names, cancellationToken).ConfigureAwait(false) is { } mainOperation)
             {
                 var path = worktrees.FirstOrDefault(worktree => worktree.IsMain)?.Path ?? commonDir;
                 return $"is used by a {mainOperation} in worktree '{path}'";
@@ -40,7 +48,7 @@ internal sealed class BranchUseReader
             var linked = Path.Combine(commonDir, "worktrees");
             foreach (var gitDir in Directory.Exists(linked) ? Directory.GetDirectories(linked) : [])
             {
-                if (await FindOperationAsync(gitDir, branchName, cancellationToken).ConfigureAwait(false) is { } operation)
+                if (await FindOperationAsync(gitDir, branchName, names, cancellationToken).ConfigureAwait(false) is { } operation)
                 {
                     var gitFile = (await ReadLinesAsync(Path.Combine(gitDir, "gitdir"), cancellationToken).ConfigureAwait(false))[0];
                     var path = Path.GetDirectoryName(Path.GetFullPath(Path.Combine(gitDir, gitFile))) ?? gitDir;
@@ -57,12 +65,12 @@ internal sealed class BranchUseReader
         }
     }
 
-    private static async Task<string?> FindOperationAsync(string gitDir, string branchName, CancellationToken cancellationToken)
+    private static async Task<string?> FindOperationAsync(string gitDir, string branchName, StringComparer names, CancellationToken cancellationToken)
     {
         var refName = $"refs/heads/{branchName}";
         foreach (var file in new[] { "rebase-merge/head-name", "rebase-merge/update-refs", "rebase-apply/head-name" })
         {
-            if ((await ReadLinesAsync(Path.Combine(gitDir, file), cancellationToken).ConfigureAwait(false)).Contains(refName))
+            if ((await ReadLinesAsync(Path.Combine(gitDir, file), cancellationToken).ConfigureAwait(false)).Contains(refName, names))
             {
                 return "rebase";
             }
@@ -75,7 +83,7 @@ internal sealed class BranchUseReader
         }
 
         var bisectStart = (await ReadLinesAsync(Path.Combine(gitDir, "BISECT_START"), cancellationToken).ConfigureAwait(false))[0];
-        return bisectStart == branchName || bisectStart == refName ? "bisect" : null;
+        return names.Equals(bisectStart, branchName) || names.Equals(bisectStart, refName) ? "bisect" : null;
     }
 
     private static async Task<string[]> ReadLinesAsync(string path, CancellationToken cancellationToken)
