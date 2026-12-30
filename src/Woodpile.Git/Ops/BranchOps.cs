@@ -1,5 +1,6 @@
 using Woodpile.Git.Model;
 using Woodpile.Git.Running;
+using Woodpile.Platform.Text;
 
 namespace Woodpile.Git.Ops;
 
@@ -198,50 +199,107 @@ public sealed class BranchOps
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
-        var backup = force
-            ? await BackUpBranchAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false)
-            : null;
+        if (force)
+        {
+            await ForceDeleteAsync(repoPath, branchName, onOutput, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        await _runner.RunAsync(
+            repoPath,
+            ["branch", "-d", "--end-of-options", branchName],
+            cancellationToken: cancellationToken,
+            onOutput: onOutput).ConfigureAwait(false);
+    }
+
+    // "git branch -D" takes no expected commit, so it can delete a commit that another process added after the backup.
+    private async Task ForceDeleteAsync(
+        string repoPath,
+        string branchName,
+        Action<string>? onOutput,
+        CancellationToken cancellationToken)
+    {
+        var tip = await ReadTipAsync(repoPath, branchName, "^{commit}", cancellationToken).ConfigureAwait(false);
+        // A branch whose commit is missing has nothing to back up, but it can still be deleted.
+        var expected = tip ?? await ReadTipAsync(repoPath, branchName, string.Empty, cancellationToken).ConfigureAwait(false);
+        if (expected is null)
+        {
+            // Git reports the problem. "-d" keeps a branch that appears now with unmerged commits.
+            await DeleteAsync(repoPath, branchName, force: false, onOutput, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var backup = tip is null
+            ? null
+            : await new RewriteOps(_runner)
+                .CreateRefBackupAsync(repoPath, BackupKind.Branch, tip, branchName, cancellationToken)
+                .ConfigureAwait(false);
+        var deleteToken = backup is null ? cancellationToken : CancellationToken.None;
         try
         {
+            await ThrowIfInUseAsync(repoPath, branchName, deleteToken).ConfigureAwait(false);
             await _runner.RunAsync(
                 repoPath,
-                ["branch", force ? "-D" : "-d", "--end-of-options", branchName],
-                cancellationToken: backup is null ? cancellationToken : CancellationToken.None,
+                ["update-ref", "--no-deref", "-d", $"refs/heads/{branchName}", expected],
+                cancellationToken: deleteToken,
                 onOutput: onOutput).ConfigureAwait(false);
         }
-        catch (GitException) when (backup is not null)
+        catch (Exception exception) when (backup is not null)
         {
+            var current = await ReadTipAsync(repoPath, branchName, "^{commit}", CancellationToken.None).ConfigureAwait(false);
             // The backup is extra only while the branch still holds the same commit.
-            if (await ReadTipAsync(repoPath, branchName, CancellationToken.None).ConfigureAwait(false) == backup.Sha)
+            if (current == backup.Sha)
             {
                 await new RewriteOps(_runner)
                     .DeleteBackupAsync(repoPath, backup.RefName, CancellationToken.None)
                     .ConfigureAwait(false);
             }
+            else if (current is not null)
+            {
+                throw new InvalidOperationException(
+                    $"Branch '{branchName}' changed and was not deleted. Refresh and try again.", exception);
+            }
 
             throw;
         }
+
+        onOutput?.Invoke($"Deleted branch {branchName} (was {ShaText.ShortSha(expected)}).");
+        await RemoveConfigAsync(repoPath, branchName, onOutput).ConfigureAwait(false);
     }
 
-    private async Task<RewriteBackup?> BackUpBranchAsync(
-        string repoPath,
-        string branchName,
-        CancellationToken cancellationToken)
+    private async Task ThrowIfInUseAsync(string repoPath, string branchName, CancellationToken cancellationToken)
     {
-        var tip = await ReadTipAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false);
-        // Without a commit there is nothing to keep, and git reports the problem itself.
-        return tip is null
-            ? null
-            : await new RewriteOps(_runner)
-                .CreateRefBackupAsync(repoPath, BackupKind.Branch, tip, branchName, cancellationToken)
-                .ConfigureAwait(false);
+        if (await new BranchUseReader(_runner).FindWorktreeAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false)
+            is { } worktree)
+        {
+            throw new GitException(
+                _runner.ExecutablePath,
+                ["branch", "-D", "--end-of-options", branchName],
+                repoPath,
+                1,
+                $"error: cannot delete branch '{branchName}' used by worktree at '{worktree}'");
+        }
     }
 
-    private async Task<string?> ReadTipAsync(string repoPath, string branchName, CancellationToken cancellationToken)
+    private async Task RemoveConfigAsync(string repoPath, string branchName, Action<string>? onOutput)
+    {
+        const int noSuchSection = 128;
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["config", "--local", "--remove-section", $"branch.{branchName}"],
+            new GitOptions { ThrowOnError = false, NormalExitCode = noSuchSection },
+            cancellationToken: CancellationToken.None).ConfigureAwait(false);
+        if (result.ExitCode is not (0 or noSuchSection))
+        {
+            onOutput?.Invoke($"warning: the settings of the branch were not removed: {result.StandardError.Trim()}");
+        }
+    }
+
+    private async Task<string?> ReadTipAsync(string repoPath, string branchName, string peel, CancellationToken cancellationToken)
     {
         var tip = await _runner.RunAsync(
             repoPath,
-            ["rev-parse", "--verify", "--quiet", $"refs/heads/{branchName}^{{commit}}"],
+            ["rev-parse", "--verify", "--quiet", $"refs/heads/{branchName}{peel}"],
             new GitOptions { BackgroundRead = true, ThrowOnError = false },
             cancellationToken: cancellationToken).ConfigureAwait(false);
         return tip.ExitCode == 0 ? tip.StandardOutput.Trim() : null;
