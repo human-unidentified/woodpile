@@ -205,6 +205,7 @@ public sealed class BranchOps
             return;
         }
 
+        await ThrowIfInUseAsync(repoPath, branchName, cancellationToken).ConfigureAwait(false);
         await _runner.RunAsync(
             repoPath,
             ["branch", "-d", "--end-of-options", branchName],
