@@ -68,7 +68,7 @@ internal static class ShortcutCatalog
 
         new(Diff, "F7 / Shift+F7", "Go to the next / previous change", Surface.Local),
         new(Diff, "Ctrl+F", "Find in the focused diff", Surface.Local),
-        new(Diff, "Enter / Shift+Enter", "Next / previous diff search match", Surface.Local),
+        new(Diff, "Enter / Shift+Enter / F3 / Shift+F3", "Next / previous diff search match", Surface.Local),
         new(Diff, "Ctrl+A", "Select all lines or text", Surface.Local),
         new(Diff, "Ctrl+C", "Copy the selection", Surface.Local),
         new(Diff, "Up / Down", "Move the line selection in Changes; Shift extends it", Surface.Local),

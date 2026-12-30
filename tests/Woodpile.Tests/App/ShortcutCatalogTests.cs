@@ -139,7 +139,7 @@ public sealed class ShortcutCatalogTests
         var entries = ShortcutCatalog.Entries.Where(entry => entry.Group == ShortcutCatalog.Diff).ToList();
 
         Assert.Contains(entries, entry => entry.Keys == "Ctrl+F" && entry.Action == "Find in the focused diff");
-        Assert.Contains(entries, entry => entry.Keys == "Enter / Shift+Enter" && entry.Action == "Next / previous diff search match");
+        Assert.Contains(entries, entry => entry.Keys == "Enter / Shift+Enter / F3 / Shift+F3" && entry.Action == "Next / previous diff search match");
     }
 
     [Fact]

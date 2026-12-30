@@ -71,7 +71,7 @@ Not there yet: interactive rebase, clone, init, remote management (add, rename, 
 | `Ctrl+1` / `2` / `3` | Layout: details at the bottom / on the right / off |
 | `Ctrl+B` | Pin or auto-hide the sidebar |
 | `F7` / `Shift+F7` | Next / previous change in the diff |
-| `Enter` / `Shift+Enter` | Next / previous match in diff search |
+| `Enter` / `Shift+Enter`, `F3` / `Shift+F3` | Next / previous match in diff search |
 | `F5` | Refresh |
 | `Esc` | Clear selection or search, close blame or details, or ask to stop a running git command (in a text field, Esc clears the selection instead of stopping the command) |
 

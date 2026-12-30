@@ -46,6 +46,14 @@ public sealed class DiffFindWindowTests(HeadlessApp app)
             Assert.Equal("2 of 4", status.Text);
             driver.Press(PhysicalKey.Enter, RawInputModifiers.Shift);
             Assert.Equal("1 of 4", status.Text);
+            driver.Press(PhysicalKey.F3);
+            Assert.Equal("2 of 4", status.Text);
+            driver.Press(PhysicalKey.F3, RawInputModifiers.Shift);
+            Assert.Equal("1 of 4", status.Text);
+            canvas.Focus();
+            driver.Press(PhysicalKey.F3);
+            Assert.Equal("2 of 4", status.Text);
+            box.Focus();
             driver.Press(PhysicalKey.Escape);
             Assert.False(bar.IsVisible);
             Assert.True(canvas.IsFocused);

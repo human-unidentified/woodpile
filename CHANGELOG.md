@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Navigate diff search results with F3 and Shift+F3.
 - Search in a focused diff with Ctrl+F, with match highlights and keyboard navigation.
 - Previous and next match buttons next to the match counter in the Contents search bar of Browse files.
 - Compare a local or remote branch with the current branch in a window that lists the commits on both sides, the changed files and the file diff, and opens the chosen commit in History.
