@@ -1,3 +1,4 @@
+using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Logging;
@@ -69,8 +70,8 @@ public sealed class RewriteEligibilityTests
         repo.Run("update-ref", "refs/remotes/origin/main", first);
         var operations = new RewriteOps(repo.Runner);
 
-        var blocked = await operations.ReadHistoryEditBlockAsync(repo.RepoPath, second, "fixup");
-        var reword = await operations.ReadHistoryEditBlockAsync(repo.RepoPath, second, "reword");
+        var blocked = await operations.ReadHistoryEditBlockAsync(repo.RepoPath, second, RewriteAction.Fixup);
+        var reword = await operations.ReadHistoryEditBlockAsync(repo.RepoPath, second, RewriteAction.Reword);
 
         Assert.Equal("The previous commit is already pushed to a remote. Fixup is unavailable.", blocked);
         Assert.Null(reword);

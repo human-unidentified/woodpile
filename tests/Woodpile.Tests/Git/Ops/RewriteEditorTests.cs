@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Woodpile.App;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 
@@ -15,10 +16,10 @@ public sealed class RewriteEditorTests : IDisposable
     public void Dispose() => TestDirectory.Delete(_directory);
 
     [Theory]
-    [InlineData("reword")]
-    [InlineData("fixup")]
-    [InlineData("drop")]
-    public void ApplySequencePlan_ReplacesPickOfTargetCommit(string action)
+    [InlineData(RewriteAction.Reword, "reword")]
+    [InlineData(RewriteAction.Fixup, "fixup")]
+    [InlineData(RewriteAction.Drop, "drop")]
+    public void ApplySequencePlan_ReplacesPickOfTargetCommit(RewriteAction action, string word)
     {
         var todo = WriteTodo("pick 1111111 First\npick 1234567 Second\npick 2222222 Third\n");
 
@@ -26,7 +27,7 @@ public sealed class RewriteEditorTests : IDisposable
 
         Assert.True(applied);
         Assert.Equal(
-            $"pick 1111111 First\n{action} 1234567 Second\npick 2222222 Third\n",
+            $"pick 1111111 First\n{word} 1234567 Second\npick 2222222 Third\n",
             File.ReadAllText(todo));
     }
 
@@ -34,11 +35,11 @@ public sealed class RewriteEditorTests : IDisposable
     public void ApplySequencePlan_AbbreviatedAndFullPick_WritesFullWord()
     {
         var todo = WriteTodo("p 1111111 First\np 1234567 Second\n");
-        Assert.True(RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "drop")));
+        Assert.True(RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, RewriteAction.Drop)));
         Assert.Equal("p 1111111 First\ndrop 1234567 Second\n", File.ReadAllText(todo));
 
         todo = WriteTodo("pick 1111111 First\npick 1234567 Second\n");
-        Assert.True(RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "drop")));
+        Assert.True(RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, RewriteAction.Drop)));
         Assert.Equal("pick 1111111 First\ndrop 1234567 Second\n", File.ReadAllText(todo));
     }
 
@@ -47,7 +48,7 @@ public sealed class RewriteEditorTests : IDisposable
     {
         var todo = WriteTodo("p 1111111 First\r\np 1234567 Second\r\np 2222222 Third\r\n");
 
-        Assert.True(RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "reword")));
+        Assert.True(RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, RewriteAction.Reword)));
 
         Assert.Equal("p 1111111 First\r\nreword 1234567 Second\r\np 2222222 Third\r\n", File.ReadAllText(todo));
     }
@@ -57,7 +58,7 @@ public sealed class RewriteEditorTests : IDisposable
     {
         var todo = WriteTodo("pick 1111111 First\r\npick 1234567 Second\r\npick 2222222 Third\r\n");
 
-        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "drop"));
+        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, RewriteAction.Drop));
 
         Assert.True(applied);
         Assert.Equal(
@@ -70,7 +71,7 @@ public sealed class RewriteEditorTests : IDisposable
     {
         var todo = WriteTodo("pick 1234567\r\npick 2222222\r\n");
 
-        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "reword"));
+        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, RewriteAction.Reword));
 
         Assert.True(applied);
         Assert.Equal("reword 1234567\r\npick 2222222\r\n", File.ReadAllText(todo));
@@ -81,7 +82,7 @@ public sealed class RewriteEditorTests : IDisposable
     {
         var todo = WriteTodo("pick 1111111 First\n  pick 1234567 Second\n");
 
-        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "fixup"));
+        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, RewriteAction.Fixup));
 
         Assert.True(applied);
         Assert.Equal("pick 1111111 First\n  fixup 1234567 Second\n", File.ReadAllText(todo));
@@ -92,7 +93,7 @@ public sealed class RewriteEditorTests : IDisposable
     {
         var todo = WriteTodo("pick 1234\tSecond subject\n");
 
-        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "reword"));
+        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, RewriteAction.Reword));
 
         Assert.True(applied);
         Assert.Equal("reword 1234\tSecond subject\n", File.ReadAllText(todo));
@@ -103,7 +104,7 @@ public sealed class RewriteEditorTests : IDisposable
     {
         var todo = WriteTodo("pick ABCDEF1 Second\n");
 
-        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan("abcdef1234567890", "drop"));
+        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan("abcdef1234567890", RewriteAction.Drop));
 
         Assert.True(applied);
         Assert.Equal("drop ABCDEF1 Second\n", File.ReadAllText(todo));
@@ -114,7 +115,7 @@ public sealed class RewriteEditorTests : IDisposable
     {
         var todo = WriteTodo("pick 1234567 Second\npick 1234567 Second again\n");
 
-        RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "drop"));
+        RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, RewriteAction.Drop));
 
         Assert.Equal("drop 1234567 Second\npick 1234567 Second again\n", File.ReadAllText(todo));
     }
@@ -125,7 +126,7 @@ public sealed class RewriteEditorTests : IDisposable
         const string original = "pick 1111111 First\npick 2222222 Third\n";
         var todo = WriteTodo(original);
 
-        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "drop"));
+        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, RewriteAction.Drop));
 
         Assert.False(applied);
         Assert.Equal(original, File.ReadAllText(todo));
@@ -137,7 +138,7 @@ public sealed class RewriteEditorTests : IDisposable
         const string original = "pick 123 Second\n";
         var todo = WriteTodo(original);
 
-        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "drop"));
+        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, RewriteAction.Drop));
 
         Assert.False(applied);
         Assert.Equal(original, File.ReadAllText(todo));
@@ -149,19 +150,19 @@ public sealed class RewriteEditorTests : IDisposable
         const string original = "# pick 1234567 Second\nexec echo 1234567\nlabel onto\n";
         var todo = WriteTodo(original);
 
-        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "drop"));
+        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, RewriteAction.Drop));
 
         Assert.False(applied);
         Assert.Equal(original, File.ReadAllText(todo));
     }
 
     [Fact]
-    public void ApplySequencePlan_UnsupportedAction_ReturnsFalse()
+    public void ApplySequencePlan_InvalidActionValue_ReturnsFalse()
     {
         const string original = "pick 1234567 Second\n";
         var todo = WriteTodo(original);
 
-        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "squash"));
+        var applied = RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, (RewriteAction)99));
 
         Assert.False(applied);
         Assert.Equal(original, File.ReadAllText(todo));
@@ -172,7 +173,7 @@ public sealed class RewriteEditorTests : IDisposable
     [InlineData("   ")]
     public void ApplySequencePlan_BlankPath_ReturnsFalse(string path)
     {
-        Assert.False(RewriteOps.ApplySequencePlan(path, new RewritePlan(Sha, "drop")));
+        Assert.False(RewriteOps.ApplySequencePlan(path, new RewritePlan(Sha, RewriteAction.Drop)));
     }
 
     [Fact]
@@ -180,7 +181,7 @@ public sealed class RewriteEditorTests : IDisposable
     {
         var missing = Path.Combine(_directory, "missing-todo");
 
-        Assert.False(RewriteOps.ApplySequencePlan(missing, new RewritePlan(Sha, "drop")));
+        Assert.False(RewriteOps.ApplySequencePlan(missing, new RewritePlan(Sha, RewriteAction.Drop)));
     }
 
     [Fact]
@@ -188,7 +189,7 @@ public sealed class RewriteEditorTests : IDisposable
     {
         var todo = WriteTodo("pick 1234567 Исправить ошибку\n");
 
-        RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, "reword"));
+        RewriteOps.ApplySequencePlan(todo, new RewritePlan(Sha, RewriteAction.Reword));
 
         Assert.Equal("reword 1234567 Исправить ошибку\n", File.ReadAllText(todo));
     }
@@ -224,12 +225,18 @@ public sealed class RewriteEditorTests : IDisposable
             () => RewriteOps.CopyMessageFile(target, Path.Combine(_directory, "missing.txt")));
     }
 
-    [Fact]
-    public void Plan_RoundTripsThroughJson()
+    [Theory]
+    [InlineData(RewriteAction.Reword, "reword")]
+    [InlineData(RewriteAction.Fixup, "fixup")]
+    [InlineData(RewriteAction.Drop, "drop")]
+    public void Plan_RoundTripsThroughJson(RewriteAction action, string word)
     {
-        var json = RewriteOps.SerializePlan(new RewritePlan(Sha, "reword"));
+        var plan = new RewritePlan(Sha, action);
 
-        Assert.Equal(new RewritePlan(Sha, "reword"), RewriteOps.DeserializePlan(json));
+        var json = RewriteOps.SerializePlan(plan);
+
+        Assert.Equal($"{{\"sha\":\"{Sha}\",\"action\":\"{word}\"}}", json);
+        Assert.Equal(plan, RewriteOps.DeserializePlan(json));
     }
 
     [Fact]
@@ -237,7 +244,60 @@ public sealed class RewriteEditorTests : IDisposable
     {
         var plan = RewriteOps.DeserializePlan("{\"sha\":\"abc1234\",\"action\":\"drop\"}");
 
-        Assert.Equal(new RewritePlan("abc1234", "drop"), plan);
+        Assert.Equal(new RewritePlan("abc1234", RewriteAction.Drop), plan);
+    }
+
+    [Fact]
+    public void DeserializePlan_UnknownAction_Throws()
+    {
+        var exception = Assert.Throws<JsonException>(
+            () => RewriteOps.DeserializePlan("{\"sha\":\"abc1234\",\"action\":\"squash\"}"));
+
+        Assert.Contains("squash", exception.Message);
+    }
+
+    [Fact]
+    public void DeserializePlan_MissingAction_ThrowsAndLeavesTodoUnchanged()
+    {
+        const string original = "pick 1234567 Second\n";
+        var todo = WriteTodo(original);
+
+        var exception = Assert.Throws<JsonException>(
+            () => RewriteOps.DeserializePlan($"{{\"sha\":\"{Sha}\"}}"));
+
+        Assert.Contains("action", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(original, File.ReadAllText(todo));
+    }
+
+    [Fact]
+    public void DeserializePlan_MissingSha_Throws()
+    {
+        var exception = Assert.Throws<JsonException>(
+            () => RewriteOps.DeserializePlan("{\"action\":\"drop\"}"));
+
+        Assert.Contains("sha", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void SequenceEdit_MissingAction_ReturnsFailureAndKeepsTodo()
+    {
+        const string original = "pick 1234567 Second\n";
+        var todo = WriteTodo(original);
+        var previous = Environment.GetEnvironmentVariable("WOODPILE_REBASE_PLAN");
+        try
+        {
+            Environment.SetEnvironmentVariable("WOODPILE_REBASE_PLAN", $"{{\"sha\":\"{Sha}\"}}");
+
+            var handled = CliMode.TryRun(["--seq-edit", todo], out var exitCode);
+
+            Assert.True(handled);
+            Assert.Equal(1, exitCode);
+            Assert.Equal(original, File.ReadAllText(todo));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("WOODPILE_REBASE_PLAN", previous);
+        }
     }
 
     [Fact]
