@@ -39,6 +39,8 @@ For colors, sizes, roles and dialog rules, see [ui-guidelines.md](ui-guidelines.
 | A row can be reached only with the mouse. | Up and Down stop on every row. Left and Right close and open folders. Enter runs the main action. |
 | A hidden or cut control still gets the focus with `Tab`. | Turn it off or remove it from the tab order. |
 | The focus is lost after a dialog or a sheet closes. | Return it to the control that had it. |
+| The focus frame of a rounded control is a square outline that cuts the corners. | Give the control a focus adorner with the same corner radius as the control. |
+| Text sits high in a single-line text box. | Center the content vertically and keep vertical padding out of the field. |
 | A screen reader says a class name. | Rows need `ToString()` or `AutomationProperties.Name`. An icon needs a name. "Expand" alone is not enough: say "Expand feature". |
 
 ## Text
