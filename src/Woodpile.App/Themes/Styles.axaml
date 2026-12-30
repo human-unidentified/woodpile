@@ -31,8 +31,7 @@
                     Height="32"
                     Margin="-6,0,0,0"
                     HorizontalAlignment="Left"
-                    VerticalAlignment="Top"
-                    AdornerLayer.IsClipEnabled="False">
+                    VerticalAlignment="Top">
                 <Border BorderBrush="{DynamicResource SystemControlFocusVisualSecondaryBrush}"
                         BorderThickness="{DynamicResource SystemControlFocusVisualSecondaryThickness}"
                         CornerRadius="8" />
@@ -46,8 +45,7 @@
                     Height="32"
                     Margin="-6,-6,0,0"
                     HorizontalAlignment="Left"
-                    VerticalAlignment="Top"
-                    AdornerLayer.IsClipEnabled="False">
+                    VerticalAlignment="Top">
                 <Border BorderBrush="{DynamicResource SystemControlFocusVisualSecondaryBrush}"
                         BorderThickness="{DynamicResource SystemControlFocusVisualSecondaryThickness}"
                         CornerRadius="8" />
@@ -61,8 +59,7 @@
                     Height="32"
                     Margin="-6,0,0,0"
                     HorizontalAlignment="Left"
-                    VerticalAlignment="Top"
-                    AdornerLayer.IsClipEnabled="False">
+                    VerticalAlignment="Top">
                 <Border BorderBrush="{DynamicResource SystemControlFocusVisualSecondaryBrush}"
                         BorderThickness="{DynamicResource SystemControlFocusVisualSecondaryThickness}"
                         CornerRadius="14" />
@@ -219,11 +216,13 @@
     </Style>
 
     <!-- Check boxes and radio buttons: gap between glyph and label. The type selectors of ToggleButton do not match them. -->
+    <!-- Check boxes and radio buttons do not clip, so their focus frame can grow outside the bounds; the adorner layer clips it to viewports. -->
     <Style Selector="CheckBox">
         <Setter Property="Padding" Value="8,0,0,0" />
         <Setter Property="MinHeight" Value="24" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="ClipToBounds" Value="False" />
         <Setter Property="FocusAdorner" Value="{StaticResource WpCheckBoxFocusAdorner}" />
     </Style>
     <Style Selector="RadioButton">
@@ -231,6 +230,7 @@
         <Setter Property="MinHeight" Value="24" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="ClipToBounds" Value="False" />
         <Setter Property="FocusAdorner" Value="{StaticResource WpRadioFocusAdorner}" />
     </Style>
 
