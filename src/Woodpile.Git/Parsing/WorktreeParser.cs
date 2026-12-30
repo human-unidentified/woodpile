@@ -16,13 +16,15 @@ public sealed class WorktreeParser
         string repoPath,
         CancellationToken cancellationToken = default)
     {
+        // "-z" needs Git 2.36. Without it, a line break in a path looks like the end of the field.
+        var nulFields = _runner.Version is not { } version || version >= new GitVersion(2, 36, 0);
         var result = await _runner.RunAsync(
             repoPath,
-            ["worktree", "list", "--porcelain"],
+            nulFields ? ["worktree", "list", "--porcelain", "-z"] : ["worktree", "list", "--porcelain"],
             new GitOptions { BackgroundRead = true },
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
-        var worktrees = Parse(result.StandardOutput);
+        var worktrees = Parse(result.StandardOutput, nulFields ? '\0' : '\n');
         return worktrees
             .Select(worktree => worktree with { Path = NormalizePath(worktree.Path) })
             .ToList();
@@ -40,7 +42,7 @@ public sealed class WorktreeParser
         }
     }
 
-    public static IReadOnlyList<WorktreeInfo> Parse(string output)
+    public static IReadOnlyList<WorktreeInfo> Parse(string output, char fieldEnd = '\n')
     {
         var worktrees = new List<WorktreeInfo>();
         string? path = null;
@@ -73,9 +75,9 @@ public sealed class WorktreeParser
             prunable = false;
         }
 
-        foreach (var rawLine in output.Split('\n'))
+        foreach (var field in output.Split(fieldEnd))
         {
-            var line = rawLine.TrimEnd('\r');
+            var line = fieldEnd == '\n' ? field.TrimEnd('\r') : field;
             if (line.Length == 0)
             {
                 Flush();

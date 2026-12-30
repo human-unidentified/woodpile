@@ -18,6 +18,8 @@ internal static class MachineAbilities
             "Only on Windows can a folder deny a new file and allow a deletion.",
         MachineAbility.GitLastModified => GitLastModifiedReason(),
         MachineAbility.GitReftable => GitReftableReason(),
+        MachineAbility.LineBreakInPath when OperatingSystem.IsWindows() => "Windows allows no line break in a file name.",
+        MachineAbility.LineBreakInPath => null,
         _ => Works(ability) ? null : $"This account or shell cannot test it: {ability} has no effect.",
     };
 

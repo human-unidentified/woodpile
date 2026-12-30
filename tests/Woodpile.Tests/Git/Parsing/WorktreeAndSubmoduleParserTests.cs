@@ -43,6 +43,33 @@ public sealed class WorktreeAndSubmoduleParserTests
     }
 
     [Fact]
+    public void WorktreeParser_NulFields_KeepPathsAsGitWritesThem()
+    {
+        const string sha = "1111111111111111111111111111111111111111";
+        string[] paths = ["C:/src/my app", "/src/копия", "/src/a\nb\n\nHEAD c\t\"d\"\r"];
+        var output =
+            $"worktree {paths[0]}\0HEAD {sha}\0branch refs/heads/main\0\0" +
+            $"worktree {paths[1]}\0HEAD {sha}\0detached\0locked two\n\nlines\0\0" +
+            $"worktree {paths[2]}\0HEAD {sha}\0branch refs/heads/side\0prunable gitdir file points to non-existent location\0\0";
+
+        var worktrees = WorktreeParser.Parse(output, '\0');
+
+        Assert.Equal(paths, worktrees.Select(worktree => worktree.Path));
+        Assert.Equal(["main", null, "side"], worktrees.Select(worktree => worktree.Branch));
+        Assert.Equal([false, true, false], worktrees.Select(worktree => worktree.IsLocked));
+        Assert.Equal([false, false, true], worktrees.Select(worktree => worktree.IsPrunable));
+        Assert.Equal([true, false, false], worktrees.Select(worktree => worktree.IsMain));
+    }
+
+    [Theory]
+    [InlineData('\n')]
+    [InlineData('\0')]
+    public void WorktreeParser_EmptyOutput_ReturnsEmptyList(char fieldEnd)
+    {
+        Assert.Empty(WorktreeParser.Parse(string.Empty, fieldEnd));
+    }
+
+    [Fact]
     public void SubmoduleParser_ParsesAllStatesAndPathsWithSpaces()
     {
         const string sha1 = "1111111111111111111111111111111111111111";
