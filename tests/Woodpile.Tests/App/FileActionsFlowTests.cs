@@ -22,6 +22,7 @@ public sealed class FileActionsFlowTests : IDisposable
     private readonly FakeDialogs _dialogs = new();
     private readonly RecordingShell _shell = new();
     private readonly OpenedCopyStore _store;
+    private string? _headSha;
 
     public FileActionsFlowTests()
     {
@@ -934,6 +935,7 @@ public sealed class FileActionsFlowTests : IDisposable
         _repo.Run("add", "--", "plain.txt");
         _repo.Run("update-index", "--chmod=+x", "--", "plain.txt");
         _repo.Run("commit", "--quiet", "-m", "Exec");
+        _headSha = null;
         var snapshot = Snapshot("plain.txt");
         Assert.Equal("100755", snapshot.Mode);
         var session = await OpenSessionAsync();
@@ -1219,15 +1221,17 @@ public sealed class FileActionsFlowTests : IDisposable
 
         File.WriteAllBytes(fullPath, bytes);
         _repo.Commit(message);
-        return _repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        _headSha = _repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+        return _headSha;
     }
 
     private RepositoryFileSnapshot Snapshot(string path, string? commitSha = null, string? suggested = null)
     {
-        var sha = commitSha ?? _repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
-        var oid = _repo.Run("rev-parse", $"{sha}:{path}").StandardOutput.Trim();
+        var sha = commitSha ?? _headSha ?? _repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
         var tree = _repo.Run("ls-tree", sha, "--", path).StandardOutput.Trim();
-        var mode = tree.Length > 0 ? tree.Split(' ', 2)[0] : null;
+        var fields = tree.Length > 0 ? tree.Split('\t')[0].Split(' ') : [];
+        var oid = fields.Length >= 3 ? fields[2] : _repo.Run("rev-parse", $"{sha}:{path}").StandardOutput.Trim();
+        var mode = fields.Length >= 3 ? fields[0] : null;
         _ = suggested;
         return new RepositoryFileSnapshot(_repo.RepoPath, sha, oid, path, null, TreeEntryKind.Blob, Mode: mode);
     }
