@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -6,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
+using Woodpile.Git.Search;
 using Woodpile.Platform.Shell;
 using Woodpile.Platform.Storage;
 using Woodpile.Tests.Fixtures;
@@ -77,6 +79,9 @@ public sealed class HeadlessApp : IDisposable
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_platformShell")]
     private static extern ref IPlatformShell ShellOf(MainWindow window);
 
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_pathIndexCoordinator")]
+    private static extern ref PathIndexBuildCoordinator PathIndexOf(MainWindowViewModel viewModel);
+
     private static void RunApp(Func<WindowDriver, Task> test, FakeBin bin)
     {
         if (Application.Current?.ApplicationLifetime is not ClassicDesktopStyleApplicationLifetime desktop)
@@ -102,6 +107,8 @@ public sealed class HeadlessApp : IDisposable
             // Each tab takes the shell of the view model when it opens, and no tab is open yet.
             ShellOf(driver.ViewModel) = bin;
             ShellOf(driver.Window) = bin;
+            // The app builds the file list below normal priority, so a busy machine can hold it back for a long time.
+            PathIndexOf(driver.ViewModel) = new PathIndexBuildCoordinator(priorityClass: ProcessPriorityClass.Normal);
             try
             {
                 await driver.WaitForStartAsync();
