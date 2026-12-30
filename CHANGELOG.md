@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-30
+
+Woodpile 0.5.1 focuses on fixes and clearer everyday behavior.
+
+- **Browse files focus.** Refreshing with F5 keeps keyboard focus in the file tree.
+- **Safer closing.** Tabs and windows ask before closing; closing or restarting after a crash asks only once.
+- **Commands and text fields.** Escape and Enter in a field no longer stop or continue a running command; Escape clears the selection.
+- **Terminals from hooks.** Terminals and editors opened from a commit hook no longer inherit an internal editor override.
+- **Background watchers.** A file watcher callback error is written to the log instead of closing the app.
+- **Sidebar and worktrees.** Sidebar rows show full tooltips and accessible names; overlapping worktree label updates no longer overwrite each other.
+- **Diff search and comparison.** Search a diff with Ctrl+F, navigate matches with F3 or Shift+F3, and compare a branch with HEAD.
+- **Find menu.** View > Find now searches the focused diff, the blame file or history, like Ctrl+F.
+- **Branch name checks.** Rename, new worktree and checkout-remote dialogs check branch names and disable invalid actions.
+- **Smaller fixes.** Browse files no longer highlights Refresh on open, and Blame hashes use seven characters.
+
 ### Added
 - Navigate diff search results with F3 and Shift+F3.
 - Search in a focused diff with Ctrl+F, with match highlights and keyboard navigation.
