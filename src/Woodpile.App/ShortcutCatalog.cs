@@ -9,6 +9,7 @@ internal static class ShortcutCatalog
     public const string View = "View";
     public const string Diff = "Diff";
     public const string Blame = "Blame";
+    public const string CommandLog = "Command log";
     public const string BrowseFiles = "Browse files window";
 
     public enum Surface
@@ -28,7 +29,7 @@ internal static class ShortcutCatalog
         ShortcutCommand? Command = null);
 
     public static IReadOnlyList<string> Groups { get; } =
-        [Tabs, Repository, Changes, History, View, Diff, Blame, BrowseFiles];
+        [Tabs, Repository, Changes, History, View, Diff, Blame, CommandLog, BrowseFiles];
 
     public static IReadOnlyList<Entry> Entries { get; } =
     [
@@ -56,6 +57,9 @@ internal static class ShortcutCatalog
         new(History, "Space", "Select the focused history commit", Surface.Local),
         new(History, "Up / Down", "Move through sidebar lists", Surface.Local),
         new(History, "Left / Right / Enter", "Close or open a folder in the sidebar, Changes or commit files", Surface.Local),
+        new(History, "F2", "Rename the selected local branch in the sidebar", Surface.Local),
+        new(History, "Delete", "Delete the selected branch or tag in the sidebar", Surface.Local),
+        new(History, "Menu / Shift+F10", "Open the context menu in the sidebar or history", Surface.Local),
 
         new(View, "Ctrl+1", "Layout: Bottom", Surface.Menu, "_Bottom", ShortcutCommand.LayoutBottom),
         new(View, "Ctrl+2", "Layout: Right", Surface.Menu, "_Right", ShortcutCommand.LayoutRight),
@@ -63,7 +67,7 @@ internal static class ShortcutCatalog
         new(View, "Ctrl+B", "Toggle sidebar pin and auto-hide", Surface.MenuAndButton, "_Auto-hide", ShortcutCommand.ToggleSidebar),
         new(View, "Ctrl+Shift+G", "Show Changes", Surface.MenuAndButton, "_Changes", ShortcutCommand.ShowChanges),
         new(View, "Ctrl+Shift+H", "Show History", Surface.MenuAndButton, "_History", ShortcutCommand.ShowHistory),
-        new(View, "F5", "Refresh repository", Surface.Menu, "_Refresh", ShortcutCommand.Refresh),
+        new(View, "F5", "Refresh the current repository", Surface.Menu, "_Refresh", ShortcutCommand.Refresh),
         new(View, "Esc", "Clear selection or search, close blame or details, dismiss overlay, or ask to stop a running git command (in a text field, Esc clears the selection instead of stopping the command)", Surface.Local),
 
         new(Diff, "F7 / Shift+F7", "Go to the next / previous change", Surface.Local),
@@ -77,16 +81,29 @@ internal static class ShortcutCatalog
         new(Blame, "Ctrl+G", "Go to a line", Surface.Local),
         new(Blame, "Ctrl+F", "Find in the file", Surface.Local),
         new(Blame, "F3 / Shift+F3", "Next / previous match", Surface.Local),
+        new(Blame, "Enter / Shift+Enter", "Next / previous match in the search box", Surface.Local),
+        new(Blame, "Ctrl+C", "Copy the current line", Surface.Local),
+        new(Blame, "Up / Down / PgUp / PgDn / Home / End", "Move through the file", Surface.Local),
+        new(Blame, "Alt+Up / Alt+Down", "Go to the previous / next commit group", Surface.Local),
+        new(Blame, "Enter", "Open the current line's commit", Surface.Local),
         new(Blame, "[", "Previous revision of the current line", Surface.Local),
         new(Blame, "Alt+Left / Alt+Right", "Back / forward", Surface.Local),
 
-        new(BrowseFiles, "Ctrl+1 / Ctrl+2 / Ctrl+3", "Show Contents, History or Blame", Surface.Local),
+        new(CommandLog, "Ctrl+C", "Copy the selected commands", Surface.Local),
+        new(CommandLog, "Ctrl+Shift+C", "Copy the selected command log rows", Surface.Local),
+
+        new(BrowseFiles, "Ctrl+1 / Ctrl+2 / Ctrl+3", "Show Contents, History or Blame; in the main window, change the details layout", Surface.Local),
         new(BrowseFiles, "Ctrl+P", "Focus the file filter", Surface.Local),
+        new(BrowseFiles, "Ctrl+F", "Find in Contents, Blame or the focused diff", Surface.Local),
+        new(BrowseFiles, "F3 / Shift+F3", "Next / previous match in Contents, Blame or the focused diff", Surface.Local),
+        new(BrowseFiles, "Enter / Shift+Enter", "Next / previous match in a Contents, Blame or diff search box", Surface.Local),
+        new(BrowseFiles, "Ctrl+C", "Copy the current line in Contents or Blame", Surface.Local),
         new(BrowseFiles, "Up / Down / PgUp / PgDn / Home / End", "Move through the file tree, the filter results or the history list", Surface.Local),
         new(BrowseFiles, "Right / Left", "Expand or collapse a folder; go to the first child or the parent", Surface.Local),
         new(BrowseFiles, "Enter", "Expand or collapse a folder, or go to the file in the filter results", Surface.Local),
-        new(BrowseFiles, "Esc", "Clear the file filter and return focus to the tree", Surface.Local),
-        new(BrowseFiles, "F5", "Read files and history again", Surface.Local),
+        new(BrowseFiles, "Menu / Shift+F10", "Open the file tree context menu", Surface.Local),
+        new(BrowseFiles, "Esc", "Clear the file filter, close search or return from Blame to Contents", Surface.Local),
+        new(BrowseFiles, "F5", "Refresh files and history in this Browse window", Surface.Local),
         new(BrowseFiles, "Ctrl+W", "Close the window", Surface.Local),
     ];
 

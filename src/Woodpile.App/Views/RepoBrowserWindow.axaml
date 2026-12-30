@@ -109,8 +109,7 @@
                              PlaceholderText="Filter files…"
                              Text="{Binding FilterText, Mode=TwoWay}"
                              IsEnabled="{Binding CanFilterFiles}"
-                             AutomationProperties.Name="Filter files"
-                             ToolTip.Tip="Filter files by part of the path. Press Enter to open the first match and Esc to clear the filter." />
+                              AutomationProperties.Name="Filter files" />
                 </Border>
                 <Grid Grid.Row="1">
                     <Grid IsVisible="{Binding !IsFilterActive}">
@@ -288,13 +287,13 @@
                 <Grid Grid.Row="1" IsVisible="{Binding HasSelection}" RowDefinitions="Auto,*">
                     <Border Classes="seg" HorizontalAlignment="Left">
                         <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space2}">
-                            <ToggleButton Classes="seg" Content="Contents"
+                            <ToggleButton x:Name="ContentsModeButton" Classes="seg" Content="Contents"
                                           IsChecked="{Binding IsContentsMode, Mode=OneWay}"
                                           Click="OnContentsModeClick" />
-                            <ToggleButton Classes="seg" Content="History"
+                            <ToggleButton x:Name="HistoryModeButton" Classes="seg" Content="History"
                                           IsChecked="{Binding IsHistoryMode, Mode=OneWay}"
                                           Click="OnHistoryModeClick" />
-                            <ToggleButton Classes="seg" Content="Blame"
+                            <ToggleButton x:Name="BlameModeButton" Classes="seg" Content="Blame"
                                           IsChecked="{Binding IsBlameMode, Mode=OneWay}"
                                           IsEnabled="{Binding CanBlame}"
                                           Click="OnBlameModeClick" />

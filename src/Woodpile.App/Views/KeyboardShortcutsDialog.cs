@@ -34,6 +34,7 @@ public sealed class KeyboardShortcutsDialog : DialogBase
                 CreateGroup(ShortcutCatalog.View),
                 CreateGroup(ShortcutCatalog.Diff),
                 CreateGroup(ShortcutCatalog.Blame),
+                CreateGroup(ShortcutCatalog.CommandLog),
                 CreateGroup(ShortcutCatalog.BrowseFiles),
             },
         };
@@ -126,10 +127,11 @@ public sealed class KeyboardShortcutsDialog : DialogBase
     private static Control CreateShortcutKeys(string shortcut)
     {
         var tokens = shortcut.Split(" / ", StringSplitOptions.RemoveEmptyEntries);
-        var panel = new StackPanel
+        var panel = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = UiTokens.Space(4),
+            ItemSpacing = UiTokens.Space(4),
+            LineSpacing = UiTokens.Space(4),
             VerticalAlignment = VerticalAlignment.Center,
         };
         for (var index = 0; index < tokens.Length; index++)

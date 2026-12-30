@@ -67,6 +67,11 @@ public sealed partial class RepoBrowserWindow : Window
     public RepoBrowserWindow()
     {
         InitializeComponent();
+        ToolTip.SetTip(FilterBox, Shortcuts.Format("Filter files by part of the path. Ctrl+P focuses this filter; Enter opens a match and Esc clears it."));
+        ToolTip.SetTip(ContentsModeButton, Shortcuts.Format("Show Contents (Ctrl+1). In the main window, Ctrl+1 selects the Bottom layout."));
+        ToolTip.SetTip(HistoryModeButton, Shortcuts.Format("Show History (Ctrl+2). In the main window, Ctrl+2 selects the Right layout."));
+        ToolTip.SetTip(BlameModeButton, Shortcuts.Format("Show Blame (Ctrl+3). In the main window, Ctrl+3 selects the Off layout."));
+        ToolTip.SetShowOnDisabled(BlameModeButton, true);
         TreeList.AddHandler(KeyDownEvent, OnTreeKeyDown, RoutingStrategies.Tunnel);
         FilterBox.AddHandler(KeyDownEvent, OnFilterKeyDown, RoutingStrategies.Tunnel);
         FilterList.AddHandler(KeyDownEvent, OnFilterListKeyDown, RoutingStrategies.Tunnel);
