@@ -592,7 +592,8 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
         await app.RunAsync(async driver =>
         {
             var tab = await driver.OpenAsync(repo, commits: 140);
-            // Complete the path index first so the deferred file search has all results ready at once.
+            // The deferred file search then has all results ready at once.
+            await PathIndexReadyAsync(driver, tab);
             driver.Press(PhysicalKey.F, WindowDriver.PlatformModifier);
             driver.Window.KeyTextInput("file:file.txt");
             await driver.WaitForAsync(
@@ -617,6 +618,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             AuthorItem(tab, "Bob").IsSelected = true;
             await driver.WaitForAsync(() => scanReached.Task.IsCompleted, () => $"{tab.HistorySummary}; {tab.FilterSummary}");
             var filterScanTask = tab.FilterScanTaskForTests;
+            await PathIndexReadyAsync(driver, tab);
             driver.Press(PhysicalKey.F, WindowDriver.PlatformModifier);
             driver.Window.KeyTextInput("file:file.txt");
             await driver.WaitForAsync(
@@ -1161,6 +1163,7 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             var beforePlace = history.Place;
             Assert.NotNull(selectedSha);
 
+            await PathIndexReadyAsync(driver, tab);
             driver.Press(PhysicalKey.F, WindowDriver.PlatformModifier);
             driver.Window.KeyTextInput("file:file.txt");
             await driver.WaitForAsync(
@@ -1287,6 +1290,10 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
         await driver.WaitForAsync(() => panel.IsEffectivelyVisible);
         return (button, flyout, panel);
     }
+
+    // A file search that reads a list that is still built gives partial results first.
+    private static Task PathIndexReadyAsync(WindowDriver driver, RepoTabViewModel tab) =>
+        driver.WaitForAsync(() => tab.IsPathIndexCompleteForTests, () => "the file list is not ready");
 
     private static TempRepo CreateRepo(params (string Author, DateOnly Date, string Subject)[] commits)
     {

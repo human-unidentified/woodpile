@@ -26,6 +26,9 @@ public partial class RepoTabViewModel
     private bool _searchResultsReady;
     private int _activeSearchSourceGeneration;
 
+    // Test seam (InternalsVisibleTo): true when a file search reads the complete file list.
+    internal bool IsPathIndexCompleteForTests => _pathIndex?.IsComplete == true;
+
     // Test seam (InternalsVisibleTo): true when search results wait for a pending filter scan.
     internal bool HasPendingSearchResultsForTests => _searchResultsReady && !_searchSourcePublished;
 
@@ -192,6 +195,10 @@ public partial class RepoTabViewModel
                 _placeBeforeSearch = FirstVisibleRow?.Invoke();
                 _selectedInSearch = null;
             }
+            else
+            {
+                _selectedInSearch = CommitDetails.SelectedCommit?.Sha;
+            }
 
             IsSearchActive = true;
             IsFileSearch = query.Field == SearchField.File;
@@ -304,10 +311,12 @@ public partial class RepoTabViewModel
             return false;
         }
 
-        var selectedSha = CommitDetails.SelectedCommit?.Sha;
+        // Results from a file list that is still built can miss the selected commit. The complete ones bring it back.
+        var shownSha = CommitDetails.SelectedCommit?.Sha;
+        var selectedSha = shownSha ?? _selectedInSearch ?? _selectedBeforeSearch;
         var place = FirstVisibleRow?.Invoke();
         resultSource.ReplaceIndices(FilteredSearchIndices());
-        ShowResultSource(resultSource, selectedSha, place);
+        ShowResultSource(resultSource, selectedSha, place, revealSelected: shownSha is null);
         _searchSourcePublished = true;
         UpdateSearchSummary();
         return true;

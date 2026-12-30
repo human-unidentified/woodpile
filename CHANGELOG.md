@@ -13,6 +13,7 @@
 - A worktree whose path has a line break, possible on Linux and macOS, is listed with its full path (needs Git 2.36 or later).
 - Actions > Backups reads a long backup list with at most eight git processes at once, and closing the tab stops the load.
 - Deleting a remote branch or a remote tag keeps it when it is not what you saw, for example after someone else pushed to it. Fetch first, then try again.
+- A `file:` search that starts while the file list is still built keeps the selected commit when the full results arrive.
 - Keyboard focus on buttons, check boxes and radio buttons follows their rounded corners instead of a square outline.
 - The keyboard focus frame of a check box or radio button is centered on its glyph with an even gap.
 - Text inside single-line text boxes is centered vertically; multiline text boxes stay top-aligned.
