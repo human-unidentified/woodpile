@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Woodpile.App.ViewModels;
+using Woodpile.App.ViewModels.Flows;
 using Woodpile.Git.Model;
 
 namespace Woodpile.App.Views;
@@ -222,8 +223,7 @@ public sealed partial class RepoBrowserWindow : Window
         bool confirmed;
         try
         {
-            confirmed = await new ConfirmDialog(
-                "Close Browse files", "Close this Browse files window?", null, "Close", dangerous: true).ShowDialog<bool>(this);
+            confirmed = await new CloseConfirmationFlow(new AvaloniaDialogs(() => this)).BrowseAsync();
         }
         finally
         {

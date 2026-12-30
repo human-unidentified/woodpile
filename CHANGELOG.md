@@ -17,6 +17,7 @@
 - Sidebar rows and section headers now have full tooltips and accessible names. Worktree, branch, tag, stash, submodule and working copy hints show full paths, counts, state and actions.
 
 ### Fixed
+- Closing or restarting after a crash no longer asks for a second idle-close confirmation.
 - Refreshing Browse files keeps keyboard focus in the file tree when its rows are replaced.
 - A terminal or editor opened from a Woodpile that a commit hook started no longer inherits `GIT_EDITOR=:`, so commits in that terminal use the configured editor.
 - `Browse files` no longer shows the Refresh button with a filled background when the window opens.

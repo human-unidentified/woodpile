@@ -3,10 +3,13 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Woodpile.App;
 using Woodpile.App.ViewModels;
 using Woodpile.App.Views;
+using Woodpile.Platform.Shell;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 
@@ -16,6 +19,92 @@ namespace Woodpile.WindowTests;
 [Trait("Category", "Integration")]
 public sealed class CloseConfirmationWindowTests(HeadlessApp app)
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CrashDialog_CloseOrRestart_DoesNotAskAgain(bool restart)
+    {
+        await app.RunAsync(async driver =>
+        {
+            var dialog = new CrashDialog(CrashDialogKind.RestartOrClose, "An error occurred.", string.Empty, new PlatformShell());
+            var answer = dialog.ShowDialog<bool>(driver.Window);
+            var button = dialog.GetVisualDescendants().OfType<Button>()
+                .Single(item => Equals(item.Content, restart ? "Restart Woodpile" : "Close Woodpile"));
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(restart, await answer);
+            driver.Window.CloseAfterError(restart ? StartMode.Restarted : null);
+            await driver.WaitForAsync(() => !driver.Window.IsVisible
+                || driver.Window.OwnedWindows.OfType<ConfirmDialog>().Any());
+            Assert.Empty(driver.Window.OwnedWindows.OfType<ConfirmDialog>());
+            Assert.False(driver.Window.IsVisible);
+            Assert.Equal(restart ? StartMode.Restarted : null, driver.Window.RestartMode);
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EmergencyClose_WithRunningOperation_AsksOnlyToStopTheOperation(bool restart)
+    {
+        using var repo = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            var gate = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var run = driver.ViewModel.Operations.RunAsync(tab, ProgressTitle.Pull, (_, _) => gate.Task);
+            try
+            {
+                driver.Window.CloseAfterError(restart ? StartMode.Restarted : null);
+                var dialog = await WaitForConfirmationAsync(driver, driver.Window);
+                Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(),
+                    text => text.Text?.Contains("running", StringComparison.OrdinalIgnoreCase) == true
+                        || text.Text?.Contains("changing files", StringComparison.OrdinalIgnoreCase) == true);
+                await driver.ConfirmCloseAsync(driver.Window);
+                await driver.WaitForAsync(() => tab.Progress.StopRequested);
+                gate.TrySetResult(null);
+                await run;
+                await driver.WaitForAsync(() => !driver.Window.IsVisible
+                    || driver.Window.OwnedWindows.OfType<ConfirmDialog>().Any());
+                Assert.Empty(driver.Window.OwnedWindows.OfType<ConfirmDialog>());
+                Assert.False(driver.Window.IsVisible);
+                Assert.Equal(restart ? StartMode.Restarted : null, driver.Window.RestartMode);
+            }
+            finally
+            {
+                gate.TrySetResult(null);
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancelEmergencyClose_LeavesTheOperationRunning(bool restart)
+    {
+        using var repo = HistoryRepo.Create(1);
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 1);
+            var gate = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var run = driver.ViewModel.Operations.RunAsync(tab, ProgressTitle.Pull, (_, _) => gate.Task);
+            try
+            {
+                driver.Window.CloseAfterError(restart ? StartMode.Restarted : null);
+                await CancelWithEscapeAsync(driver, driver.Window);
+                await driver.WaitForAsync(() => driver.Window.RestartMode is null);
+                Assert.True(driver.Window.IsVisible);
+                Assert.True(tab.Progress.IsRunning);
+                Assert.False(tab.Progress.StopRequested);
+                Assert.Same(tab, Assert.Single(driver.ViewModel.Tabs));
+            }
+            finally
+            {
+                gate.TrySetResult(null);
+                await run;
+            }
+        });
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

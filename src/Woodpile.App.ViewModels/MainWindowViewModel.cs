@@ -447,6 +447,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         Diff.PropertyChanged += OnDiffPropertyChanged;
         Operations = new OperationRunner(this, dialogs, LogCritical);
+        Closing = new CloseFlow(this, Operations, dialogs, ui);
         Fetch = new FetchFlow(this, Operations, dialogs);
         Push = new PushFlow(this, Operations, dialogs);
         Pull = new PullFlow(this, Operations, dialogs);
@@ -462,6 +463,8 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     public OperationRunner Operations { get; }
+
+    public CloseFlow Closing { get; }
 
     public FetchFlow Fetch { get; }
 
