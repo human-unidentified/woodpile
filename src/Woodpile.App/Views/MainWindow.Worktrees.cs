@@ -31,7 +31,7 @@ public sealed partial class MainWindow
         {
             var header = $"Merge {item.BranchName} into current";
             menu.Item(header, () => RunProgressCommandAsync(
-                tab, header, (output, token) => tab.MergeBranchAsync(item.BranchName, MergeMode.Default, output, token)));
+                tab, ProgressTitle.For(header), (output, token) => tab.MergeBranchAsync(item.BranchName, MergeMode.Default, output, token)));
         }
 
         if (!item.IsMain && !string.IsNullOrEmpty(item.BranchName))
@@ -44,7 +44,7 @@ public sealed partial class MainWindow
         {
             var header = item.IsLocked ? "Unlock worktree" : "Lock worktree";
             menu.Item(header, () => RunProgressCommandAsync(
-                tab, header, (output, token) => tab.WorktreeList.SetWorktreeLockedAsync(item.Path, !item.IsLocked, output, token),
+                tab, ProgressTitle.For(header), (output, token) => tab.WorktreeList.SetWorktreeLockedAsync(item.Path, !item.IsLocked, output, token),
                 closeOnSuccess: true));
         }
 

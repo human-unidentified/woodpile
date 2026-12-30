@@ -15,7 +15,7 @@ public sealed class SubmoduleFlow(OperationRunner operations)
         var submoduleOps = new SubmoduleOps(tab.Session.Runner);
         return operations.RunAfterCheckAsync(
             tab,
-            "Updating submodules",
+            ProgressTitle.For("Updating submodules"),
             async token => CreateQuestion(await submoduleOps.ReadLostHeadsAsync(tab.RepoPath, token)),
             "Nothing was updated. A submodule moved to another commit that no branch or tag has. Update again to see it.",
             (output, token) => submoduleOps.UpdateAsync(tab.RepoPath, output, token));

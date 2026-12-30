@@ -273,7 +273,7 @@ public sealed class CloseDuringDiscardWindowTests(HeadlessApp app)
         Action<string> onOutput) =>
         driver.ViewModel.Operations.RunAsync(
             tab,
-            "Discard all",
+            ProgressTitle.For("Discard all"),
             (_, token) => tab.DiscardAllChangesAsync(["file.txt", "new.txt"], [], shown, onOutput, token));
 
     private static bool IsCommand(string output, string command) =>

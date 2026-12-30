@@ -24,7 +24,7 @@ public sealed class CloseWindowTests(HeadlessApp app)
             driver.Window.Closed += (_, _) => closed = true;
             var gate = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var operations = driver.ViewModel.Operations;
-            var run = operations.RunAsync(driver.Tab, "Pulling", (_, _) => gate.Task);
+            var run = operations.RunAsync(driver.Tab, ProgressTitle.Pull, (_, _) => gate.Task);
 
             driver.Window.Close();
             Confirm(await driver.WaitForDialogAsync<ConfirmDialog>());

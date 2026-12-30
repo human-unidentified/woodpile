@@ -533,7 +533,7 @@ public sealed partial class MainWindow
                 dangerous: true));
             if (confirm)
             {
-                await RunProgressCommandAsync(tab, "Discard all", (output, token) => tab.DiscardAllChangesAsync(paths, newFiles, shown, output, token));
+                await RunProgressCommandAsync(tab, ProgressTitle.For("Discard all"), (output, token) => tab.DiscardAllChangesAsync(paths, newFiles, shown, output, token));
             }
         }, "Discard");
     }
@@ -613,7 +613,7 @@ public sealed partial class MainWindow
             if (DataContext is MainWindowViewModel { ActiveTab: { } tab } viewModel && tab.CanCommit)
             {
                 var push = viewModel.PushAfterCommit && tab.CanPushAfterCommit;
-                var error = await RunProgressCommandAsync(tab, "Committing", (output, token) => tab.CommitAsync(output, token));
+                var error = await RunProgressCommandAsync(tab, ProgressTitle.Commit, (output, token) => tab.CommitAsync(output, token));
                 if (push && string.IsNullOrEmpty(error) && !tab.Progress.StopRequested)
                 {
                     await RunUiAsync(() => viewModel.Push.RunAfterCommitAsync(tab), "Push");

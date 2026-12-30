@@ -119,7 +119,7 @@ public sealed partial class MainWindow
 
         var error = await RunProgressCommandAsync(
             tab,
-            "Optimizing repository",
+            ProgressTitle.For("Optimizing repository"),
             (output, token) => tab.Health.OptimizeRepositoryAsync(output, token));
         if (error is not null || !viewModel.Tabs.Contains(tab))
         {

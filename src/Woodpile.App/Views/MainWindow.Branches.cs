@@ -26,7 +26,7 @@ public sealed partial class MainWindow
 
         await RunProgressCommandAsync(
             tab,
-            "Rename branch",
+            ProgressTitle.For("Rename branch"),
             (output, token) => tab.RenameBranchAsync(branch.Name, newName, output, token));
     }
 
@@ -58,7 +58,7 @@ public sealed partial class MainWindow
 
         await RunProgressCommandAsync(
             tab,
-            "Track remote branch",
+            ProgressTitle.For("Track remote branch"),
             (output, token) => tab.TrackBranchAsync(branch.Name, value, output, token));
     }
 
@@ -141,7 +141,7 @@ public sealed partial class MainWindow
 
             var name = branch.Name;
             entries.Add(new BranchPickEntry(name, async () =>
-                await RunProgressCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, name, token))));
+                await RunProgressCommandAsync(tab, ProgressTitle.For("Checkout"), (_, token) => viewModel.CheckoutBranchAsync(tab, name, token))));
         }
 
         foreach (var (name, sha) in tab.AllRemoteRefs)

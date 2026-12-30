@@ -909,6 +909,6 @@ public sealed partial class MainWindow
             return;
         }
 
-        await RunProgressCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token));
+        await RunProgressCommandAsync(tab, ProgressTitle.For("Checkout"), (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token));
     }
 }

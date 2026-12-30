@@ -20,7 +20,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
     /// <returns>Null or empty on success, else the reason why the command did not run or failed.</returns>
     public async Task<string?> RunAsync(
         RepoTabViewModel tab,
-        string title,
+        ProgressTitle title,
         Func<Action<string>, CancellationToken, Task<string?>> action,
         string? detail = null,
         bool closeOnSuccess = false,
@@ -39,9 +39,9 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
         }
 
         progress.ShowOutput = main.ShowFullOutput;
-        progress.Begin(title, detail ?? string.Empty, kind);
+        progress.Begin(title.Running, detail ?? string.Empty, kind);
         string? error = null;
-        var failedTitle = FailedProgressTitle(title);
+        var failedTitle = title.Failed;
         var cancelled = false;
         try
         {
@@ -65,7 +65,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
         }
         catch (Exception exception)
         {
-            logCritical(title, exception);
+            logCritical(title.Running, exception);
             error = exception.Message;
             failedTitle = FailedTitle(failedTitle, exception);
         }
@@ -79,7 +79,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
             progress.Complete(error);
             if (!string.IsNullOrEmpty(error))
             {
-                progress.Title = cancelled ? CancelledProgressTitle(title) : failedTitle;
+                progress.Title = cancelled ? title.Cancelled : failedTitle;
             }
             else if (progress.StopRequested && kind != ProgressKind.Network)
             {
@@ -105,7 +105,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
     /// <param name="changedError">The error when there is more to lose than the question showed.</param>
     public async Task RunAfterCheckAsync(
         RepoTabViewModel tab,
-        string title,
+        ProgressTitle title,
         Func<CancellationToken, Task<ConfirmRequest?>> readQuestion,
         string changedError,
         Func<Action<string>, CancellationToken, Task> action)
@@ -312,7 +312,7 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
             return;
         }
 
-        await RunAsync(tab, "Abort", (output, token) => tab.AbortOperationAsync(shown, output, token));
+        await RunAsync(tab, ProgressTitle.For("Abort"), (output, token) => tab.AbortOperationAsync(shown, output, token));
     }
 
     private async Task OfferRecoveryAfterStopAsync(RepoTabViewModel tab, ProgressKind kind, bool stoppedBeforeStart)
@@ -345,21 +345,4 @@ public sealed class OperationRunner(MainWindowViewModel main, IDialogs dialogs, 
 
     private static string FailedTitle(string title, Exception exception) =>
         exception is DiscardException { OnlySkippedFiles: true } ? "Some files were not discarded" : title;
-
-    private static string CancelledProgressTitle(string title)
-    {
-        var failed = FailedProgressTitle(title);
-        return failed.EndsWith(" failed", StringComparison.Ordinal)
-            ? failed[..^" failed".Length] + " cancelled"
-            : failed;
-    }
-
-    private static string FailedProgressTitle(string title) => title switch
-    {
-        "Pushing" => "Push failed",
-        "Pulling" => "Pull failed",
-        "Fetching" => "Fetch failed",
-        "Committing" => "Commit failed",
-        _ => title.EndsWith(" failed", StringComparison.OrdinalIgnoreCase) ? title : $"{title} failed",
-    };
 }
