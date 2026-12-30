@@ -106,7 +106,12 @@ public sealed class FileHistoryBlamePinTests
         Assert.NotNull(history.DiffLines);
 
         script.Emit(HistoryCommit(1, "other.txt"));
-        await WaitUntilAsync(() => history.Entries.Count == 1);
+        await WaitUntilAsync(() =>
+            history.Entries.Count == 1
+            && history.IsBlamePinned
+            && history.CanReturnToHistory
+            && history.SelectedEntries.Count == 0
+            && history.SelectionNotice == $"Locating {commit.ShortSha} in this history…");
 
         Assert.True(history.IsBlamePinned);
         Assert.Empty(history.SelectedEntries);
@@ -116,7 +121,18 @@ public sealed class FileHistoryBlamePinTests
         script.Emit(HistoryCommit(target, "entry-new.txt", "entry-old.txt"));
         script.Complete();
         await pinTask.WaitAsync(TimeSpan.FromSeconds(5));
-        await WaitUntilAsync(() => history.SelectedEntries.Count == 1);
+        await WaitUntilAsync(() =>
+            history.Entries.Count == 2
+            && history.HasReachedEnd
+            && !history.IsLoading
+            && !history.IsBlamePinned
+            && !history.CanReturnToHistory
+            && history.SelectedEntries.Count == 1
+            && history.SelectedEntries[0].Sha == target
+            && history.SelectionNotice is null
+            && history.DiffHeader.StartsWith("Changes in a.txt (file): ", StringComparison.Ordinal)
+            && diff.Calls.Count >= 2
+            && scrolls.Count == 1);
 
         Assert.False(history.IsBlamePinned);
         Assert.False(history.CanReturnToHistory);
@@ -197,7 +213,11 @@ public sealed class FileHistoryBlamePinTests
         var commit = Blame(Sha(77), "hist/a.txt");
         var pinTask = history.ShowBlameCommitAsync(Query, commit, cancellation.Token);
         script.Emit(HistoryCommit(1));
-        await WaitUntilAsync(() => history.Entries.Count == 1);
+        await WaitUntilAsync(() =>
+            history.Entries.Count == 1
+            && history.IsBlamePinned
+            && history.SelectedEntries.Count == 0
+            && history.SelectionNotice == $"Locating {commit.ShortSha} in this history…");
         Assert.True(history.IsBlamePinned);
         Assert.Equal($"Locating {commit.ShortSha} in this history…", history.SelectionNotice);
 
@@ -225,7 +245,11 @@ public sealed class FileHistoryBlamePinTests
         var commit = Blame(target, "hist/a.txt");
         var pinTask = history.ShowBlameCommitAsync(Query, commit);
         script.Emit(HistoryCommit(1));
-        await WaitUntilAsync(() => history.Entries.Count == 1);
+        await WaitUntilAsync(() =>
+            history.Entries.Count == 1
+            && history.IsBlamePinned
+            && history.SelectedEntries.Count == 0
+            && history.SelectionNotice == $"Locating {commit.ShortSha} in this history…");
 
         await history.SetSelectionAsync(clear ? [] : [history.Entries[0]]);
 
@@ -238,7 +262,16 @@ public sealed class FileHistoryBlamePinTests
         script.Emit(HistoryCommit(target));
         script.Complete();
         await pinTask.WaitAsync(TimeSpan.FromSeconds(5));
-        await WaitUntilAsync(() => history.Entries.Count == 2);
+        await WaitUntilAsync(() =>
+            history.Entries.Count == 2
+            && history.HasReachedEnd
+            && !history.IsLoading
+            && !history.IsBlamePinned
+            && !history.CanReturnToHistory
+            && history.SelectionNotice is null
+            && history.SelectedEntries.Select(entry => entry.Sha).SequenceEqual(expected)
+            && history.SelectedEntry?.Sha != target
+            && !history.DiffHeader.Contains("from Blame", StringComparison.Ordinal));
 
         Assert.False(history.IsBlamePinned);
         Assert.Equal(expected, history.SelectedEntries.Select(entry => entry.Sha));
@@ -258,7 +291,11 @@ public sealed class FileHistoryBlamePinTests
         var scrolls = new List<FileHistoryScrollRestore>();
         history.ScrollRestoreRequested += (_, request) => scrolls.Add(request);
         script.Emit(HistoryCommit(1));
-        await WaitUntilAsync(() => history.Entries.Count == 1);
+        await WaitUntilAsync(() =>
+            history.Entries.Count == 1
+            && history.IsBlamePinned
+            && history.SelectedEntries.Count == 0
+            && history.SelectionNotice == $"Locating {commit.ShortSha} in this history…");
         var pinnedHeader = history.DiffHeader;
         var diffCalls = diff.Calls.Count;
 
@@ -266,7 +303,17 @@ public sealed class FileHistoryBlamePinTests
         script.Emit(HistoryCommit(target));
         script.Complete();
         await pinTask.WaitAsync(TimeSpan.FromSeconds(5));
-        await WaitUntilAsync(() => history.Entries.Count == 2);
+        await WaitUntilAsync(() =>
+            history.Entries.Count == 2
+            && history.HasReachedEnd
+            && !history.IsLoading
+            && history.IsBlamePinned
+            && history.CanReturnToHistory
+            && history.SelectedEntries.Count == 0
+            && history.SelectionNotice is null
+            && scrolls.Count == 0
+            && history.DiffHeader == pinnedHeader
+            && diff.Calls.Count == diffCalls);
 
         Assert.True(history.IsBlamePinned);
         Assert.True(history.CanReturnToHistory);

@@ -194,7 +194,11 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
         Assert.False(timer.IsEnabled);
 
         script.Emit(HistoryCommit("1111111111111111111111111111111111111111", "One"));
-        await WaitUntilAsync(() => vm.History is { Entries.Count: > 0 });
+        await WaitUntilAsync(() =>
+            vm.History is { Entries.Count: > 0 }
+            && !vm.ShowHistoryOptimizeHint
+            && !vm.CanOptimizeHistory
+            && !timer.IsEnabled);
 
         Assert.False(vm.ShowHistoryOptimizeHint);
         Assert.False(vm.CanOptimizeHistory);
@@ -229,12 +233,18 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
         if (ending == "complete")
         {
             script.Complete();
-            await WaitUntilAsync(() => vm.History is { HasReachedEnd: true, IsLoading: false });
+            await WaitUntilAsync(() =>
+                vm.History is { HasReachedEnd: true, IsLoading: false }
+                && !timer.IsEnabled
+                && !vm.ShowHistoryOptimizeHint);
         }
         else
         {
             script.Fail(new IOException("failed"));
-            await WaitUntilAsync(() => vm.History is { CanRetry: true, IsLoading: false });
+            await WaitUntilAsync(() =>
+                vm.History is { CanRetry: true, IsLoading: false }
+                && !timer.IsEnabled
+                && !vm.ShowHistoryOptimizeHint);
         }
 
         Assert.False(timer.IsEnabled);
@@ -345,7 +355,12 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
 
         source.AddScript();
         vm.SelectedRow = vm.Rows.Cast<RepoTreeRow>().Single(row => row.Path == "b.txt");
-        await WaitUntilAsync(() => source.Calls == 2 && vm.History is { IsLoading: true, Entries.Count: 0 });
+        await WaitUntilAsync(() =>
+            source.Calls == 2
+            && vm.History is { IsLoading: true, Entries.Count: 0 }
+            && timer.IsEnabled
+            && timer.StartCount == 2
+            && !vm.ShowHistoryOptimizeHint);
 
         Assert.False(vm.ShowHistoryOptimizeHint);
         Assert.True(timer.IsEnabled);
@@ -356,7 +371,12 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
 
         source.AddScript();
         vm.HistoryFirstParent = true;
-        await WaitUntilAsync(() => source.Calls == 3 && vm.History is { IsLoading: true, Entries.Count: 0 });
+        await WaitUntilAsync(() =>
+            source.Calls == 3
+            && vm.History is { IsLoading: true, Entries.Count: 0 }
+            && timer.IsEnabled
+            && timer.StartCount == 3
+            && !vm.ShowHistoryOptimizeHint);
 
         Assert.False(vm.ShowHistoryOptimizeHint);
         Assert.True(timer.IsEnabled);
@@ -512,7 +532,10 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
         {
             source.AddScript();
             vm.SelectedRow = vm.Rows.Cast<RepoTreeRow>().Single(row => row.Path == "b.txt");
-            await WaitUntilAsync(() => source.Calls == 2 && vm.History is { IsLoading: true, Entries.Count: 0 });
+            await WaitUntilAsync(() =>
+                source.Calls == 2
+                && vm.History is { IsLoading: true, Entries.Count: 0 }
+                && !vm.ShowHistoryOptimizeHint);
         }
         else if (change == "mode")
         {
@@ -585,7 +608,12 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
             vm.HistoryFirstParent = true;
         }
 
-        await WaitUntilAsync(() => source.Calls == 2 && vm.History is { IsLoading: true, Entries.Count: 0 });
+        await WaitUntilAsync(() =>
+            source.Calls == 2
+            && vm.History is { IsLoading: true, Entries.Count: 0 }
+            && timer.IsEnabled
+            && timer.StartCount == 2
+            && !vm.ShowHistoryOptimizeHint);
         Assert.True(timer.IsEnabled);
         Assert.Equal(2, timer.StartCount);
         Assert.Equal(1, healthCalls);
@@ -658,18 +686,27 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
         await optimizeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var secondScript = source.AddScript();
         vm.SelectedRow = vm.Rows.Cast<RepoTreeRow>().Single(row => row.Path == "b.txt");
-        await WaitUntilAsync(() => source.Calls == 2 && vm.History is { IsLoading: true, Entries.Count: 0 });
-        Assert.True(timer.IsEnabled);
+        await WaitUntilAsync(() =>
+            source.Calls == 2
+            && vm.History is { IsLoading: true, Entries.Count: 0 }
+            && timer.IsEnabled
+            && !vm.ShowHistoryOptimizeHint);
 
         if (ending == "entry")
         {
             secondScript.Emit(HistoryCommit("1111111111111111111111111111111111111111", "One"));
-            await WaitUntilAsync(() => vm.History is { Entries.Count: > 0 });
+            await WaitUntilAsync(() =>
+                vm.History is { Entries.Count: > 0 }
+                && !timer.IsEnabled
+                && !vm.ShowHistoryOptimizeHint);
         }
         else
         {
             secondScript.Complete();
-            await WaitUntilAsync(() => vm.History is { HasReachedEnd: true, IsLoading: false });
+            await WaitUntilAsync(() =>
+                vm.History is { HasReachedEnd: true, IsLoading: false }
+                && !timer.IsEnabled
+                && !vm.ShowHistoryOptimizeHint);
         }
 
         Assert.False(timer.IsEnabled);
@@ -733,7 +770,11 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
             vm.HistoryFirstParent = true;
         }
 
-        await WaitUntilAsync(() => source.Calls == 2 && vm.History is { IsLoading: true, Entries.Count: 0 });
+        await WaitUntilAsync(() =>
+            source.Calls == 2
+            && vm.History is { IsLoading: true, Entries.Count: 0 }
+            && timer.IsEnabled
+            && !vm.ShowHistoryOptimizeHint);
         Assert.True(timer.IsEnabled);
         timer.Tick();
         Assert.False(timer.IsEnabled);
