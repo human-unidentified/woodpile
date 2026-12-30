@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -167,6 +169,50 @@ public sealed class ConfirmDialogWindowTests(HeadlessApp app)
         });
     }
 
+    [Fact]
+    public async Task KeyboardFocus_FramesButtonsWithTheirRoundedCorners()
+    {
+        await app.RunAsync(async driver =>
+        {
+            var dialog = new ConfirmDialog(
+                "Confirm test",
+                "Delete the file?",
+                null,
+                "Delete",
+                dangerous: true);
+            var result = dialog.ShowDialog<bool>(driver.Window);
+            try
+            {
+                var shown = await driver.WaitForDialogAsync<ConfirmDialog>();
+                Assert.Same(dialog, shown);
+                var cancel = ButtonWithText(dialog, "Cancel");
+                var delete = ButtonWithText(dialog, "Delete");
+                await driver.WaitForAsync(() => cancel.IsFocused && cancel.Classes.Contains(":focus-visible"));
+
+                var cancelAdorner = Assert.IsType<Border>(Assert.Single(AdornersOf(cancel)));
+                Assert.Equal(cancel.CornerRadius, cancelAdorner.CornerRadius);
+                Assert.Equal(new CornerRadius(2), Assert.IsType<Border>(cancelAdorner.Child).CornerRadius);
+
+                WindowDriver.Press(dialog, PhysicalKey.Tab);
+                await driver.WaitForAsync(() => delete.IsFocused && delete.Classes.Contains(":focus-visible"));
+                var deleteAdorner = Assert.IsType<Border>(Assert.Single(AdornersOf(delete)));
+                Assert.Equal(delete.CornerRadius, deleteAdorner.CornerRadius);
+                Assert.Empty(AdornersOf(cancel));
+            }
+            finally
+            {
+                if (dialog.IsVisible)
+                {
+                    dialog.Close(false);
+                }
+            }
+        });
+    }
+
     private static Button ButtonWithText(Window dialog, string text) =>
         dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Content is string content && content == text);
+
+    private static IEnumerable<Control> AdornersOf(Control control) =>
+        (AdornerLayer.GetAdornerLayer(control)?.Children ?? [])
+            .Where(adorner => ReferenceEquals(AdornerLayer.GetAdornedElement(adorner), control));
 }

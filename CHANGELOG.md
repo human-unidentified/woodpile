@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Keyboard focus on a button follows its rounded corners instead of a square outline.
+
 ## [0.5.1] - 2026-12-30
 
 Woodpile 0.5.1 focuses on fixes and clearer everyday behavior.

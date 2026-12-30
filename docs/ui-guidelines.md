@@ -57,6 +57,7 @@ In markup use `{StaticResource Space8}` for `Spacing`, `ColumnSpacing` and `RowS
 
 - Buttons: `flat`, `tb`, `tbig`, `it`, `outline`, `primary`, `danger`, `mini`, `icon`, `status`, `compact`, `link`, `diffTool`, `noticeLink`.
   A pressed button is darker than a hovered button (`WpPressedBrush`). `status` is gray on purpose, because the status bar is secondary.
+  Keyboard focus draws the frame with the rounded corners of the button, not as a square outline.
 - A main toolbar button is `ToolbarButton` with `Icon`, `Label` and, for a number on the icon, `Count` and `HasCount`.
 - The main toolbar stays on one row. Use `Space2` inside groups and `Space16` between them. Keep Commit, Pull, Push and Fetch on the left, followed by repository actions and a separate Discard group. Align tools on the right. When they do not fit, replace the tools with More and then move additional actions into it from right to left, keeping the first four buttons visible.
 - A diff with a title and the `Inline | Side by side` switch is `DiffPane` with `Title` and `Lines`.
