@@ -1,0 +1,293 @@
+using System.Globalization;
+using System.Text;
+using Woodpile.Git.Running;
+
+namespace Woodpile.Git.Ops;
+
+/// <summary>
+/// Writes a commit whose tree holds the current working content of given paths. It stores the raw bytes of each
+/// file, without clean filters or line ending conversion, and uses a temporary index in the git folder, so the
+/// real index and index.lock are never touched.
+/// </summary>
+internal static class WorktreeTreeWriter
+{
+    private const string IdentityName = "Woodpile";
+    private const string IdentityEmail = "woodpile@localhost";
+
+    public static async Task<string> WriteCommitAsync(
+        GitRunner runner,
+        string repoPath,
+        IReadOnlyList<string> paths,
+        string message,
+        string? parentSha,
+        CancellationToken cancellationToken)
+    {
+        if (paths.Count == 0)
+        {
+            throw new ArgumentException("At least one path is required.", nameof(paths));
+        }
+
+        var gitDirText = (await runner.RunAsync(
+            repoPath,
+            ["rev-parse", "--absolute-git-dir"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.TrimEnd('\r', '\n');
+        var gitDir = Path.GetFullPath(gitDirText);
+        var tempIndex = Path.Combine(gitDir, $"woodpile-backup-{Guid.NewGuid():N}.index");
+        try
+        {
+            var indexModes = await ReadIndexModesAsync(runner, repoPath, cancellationToken).ConfigureAwait(false);
+            var useFileMode = UseWorktreeFileMode(await ReadFileModeConfigAsync(runner, repoPath, cancellationToken).ConfigureAwait(false));
+            var modes = new string[paths.Count];
+            var blobs = new string[paths.Count];
+            var regular = new List<(int Index, string Path)>();
+            for (var i = 0; i < paths.Count; i++)
+            {
+                var path = paths[i];
+                var full = ToFullPath(repoPath, path);
+                if (ReadLinkTarget(full) is { } target)
+                {
+                    modes[i] = "120000";
+                    blobs[i] = await HashRawTextAsync(runner, repoPath, target, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    modes[i] = ModeOf(full, indexModes.GetValueOrDefault(path), useFileMode);
+                    regular.Add((i, path));
+                }
+            }
+
+            await HashRawFilesAsync(runner, repoPath, regular, blobs, cancellationToken).ConfigureAwait(false);
+            var entries = new StringBuilder();
+            for (var i = 0; i < paths.Count; i++)
+            {
+                entries.Append(modes[i]).Append(' ').Append(blobs[i]).Append('\t').Append(paths[i]).Append('\0');
+            }
+
+            var indexEnvironment = new Dictionary<string, string> { ["GIT_INDEX_FILE"] = tempIndex };
+            await runner.RunAsync(
+                repoPath,
+                ["update-index", "-z", "--index-info"],
+                new GitOptions
+                {
+                    StandardInput = entries.ToString(),
+                    AdditionalEnvironment = indexEnvironment,
+                },
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            var tree = (await runner.RunAsync(
+                repoPath,
+                ["write-tree"],
+                new GitOptions { AdditionalEnvironment = indexEnvironment },
+                cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
+
+            var arguments = new List<string> { "-c", "i18n.commitEncoding=UTF-8", "commit-tree", tree };
+            if (!string.IsNullOrEmpty(parentSha))
+            {
+                arguments.Add("-p");
+                arguments.Add(parentSha);
+            }
+
+            arguments.Add("-F");
+            arguments.Add("-");
+            var now = DateTimeOffset.Now;
+            var date = now.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
+            var commitEnvironment = new Dictionary<string, string>
+            {
+                ["GIT_AUTHOR_NAME"] = IdentityName,
+                ["GIT_AUTHOR_EMAIL"] = IdentityEmail,
+                ["GIT_AUTHOR_DATE"] = date,
+                ["GIT_COMMITTER_NAME"] = IdentityName,
+                ["GIT_COMMITTER_EMAIL"] = IdentityEmail,
+                ["GIT_COMMITTER_DATE"] = date,
+            };
+            return (await runner.RunAsync(
+                repoPath,
+                arguments,
+                new GitOptions
+                {
+                    StandardInput = message.EndsWith('\n') ? message : message + "\n",
+                    AdditionalEnvironment = commitEnvironment,
+                },
+                cancellationToken: cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
+        }
+        finally
+        {
+            DeleteFile(tempIndex);
+            DeleteFile(tempIndex + ".lock");
+        }
+    }
+
+    private static async Task<Dictionary<string, string>> ReadIndexModesAsync(
+        GitRunner runner,
+        string repoPath,
+        CancellationToken cancellationToken)
+    {
+        var listing = await runner.RunAsync(
+            repoPath,
+            ["ls-files", "--stage", "-z"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var modes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var token in listing.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var tab = token.IndexOf('\t');
+            if (tab < 0 || token.Length < tab + 2)
+            {
+                continue;
+            }
+
+            var space = token.IndexOf(' ');
+            if (space <= 0)
+            {
+                continue;
+            }
+
+            modes.TryAdd(token[(tab + 1)..], token[..space]);
+        }
+
+        return modes;
+    }
+
+    private static async Task<bool?> ReadFileModeConfigAsync(
+        GitRunner runner,
+        string repoPath,
+        CancellationToken cancellationToken)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        var result = await runner.RunAsync(
+            repoPath,
+            ["config", "--bool", "--get", "core.filemode"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+        {
+            return null;
+        }
+
+        return result.StandardOutput.Trim().Equals("true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool UseWorktreeFileMode(bool? coreFileMode) =>
+        !OperatingSystem.IsWindows() && coreFileMode != false;
+
+    private static string ModeOf(string full, string? indexMode, bool useWorktreeFileMode)
+    {
+        if (!OperatingSystem.IsWindows() && useWorktreeFileMode)
+        {
+            try
+            {
+                const UnixFileMode execute = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+                return (File.GetUnixFileMode(full) & execute) != 0 ? "100755" : "100644";
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+            {
+            }
+        }
+
+        return indexMode is "100755" or "100644" ? indexMode : "100644";
+    }
+
+    private static async Task HashRawFilesAsync(
+        GitRunner runner,
+        string repoPath,
+        IReadOnlyList<(int Index, string Path)> files,
+        string[] blobs,
+        CancellationToken cancellationToken)
+    {
+        for (var start = 0; start < files.Count;)
+        {
+            var arguments = new List<string> { "hash-object", "-w", "--no-filters", "--" };
+            var length = 0;
+            var count = 0;
+            while (start + count < files.Count && count < 200 && (count == 0 || length + files[start + count].Path.Length < 12000))
+            {
+                var path = files[start + count].Path;
+                arguments.Add(path);
+                length += path.Length + 1;
+                count++;
+            }
+
+            var result = await runner.RunAsync(
+                repoPath,
+                arguments,
+                new GitOptions(),
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            var chunk = result.StandardOutput
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => line.Trim())
+                .ToList();
+            if (chunk.Count != count)
+            {
+                throw new InvalidOperationException("Git did not write every file to the backup.");
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                blobs[files[start + i].Index] = chunk[i];
+            }
+
+            start += count;
+        }
+    }
+
+    private static async Task<string> HashRawTextAsync(
+        GitRunner runner,
+        string repoPath,
+        string text,
+        CancellationToken cancellationToken)
+    {
+        var result = await runner.RunAsync(
+            repoPath,
+            ["hash-object", "-w", "--no-filters", "--stdin"],
+            new GitOptions { StandardInput = text },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return result.StandardOutput.Trim();
+    }
+
+    private static string ToFullPath(string repoPath, string path) =>
+        Path.Combine(repoPath, path.Replace('/', Path.DirectorySeparatorChar));
+
+    private static string? ReadLinkTarget(string full)
+    {
+        try
+        {
+            var target = new FileInfo(full).LinkTarget;
+            if (target is not null)
+            {
+                return target;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+
+        try
+        {
+            return new DirectoryInfo(full).LinkTarget;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static void DeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.SetAttributes(path, FileAttributes.Normal);
+                File.Delete(path);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+}

@@ -5,4 +5,5 @@ public enum BackupKind
     Head,
     Branch,
     Stash,
+    Discard,
 }

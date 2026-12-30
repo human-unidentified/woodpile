@@ -15,13 +15,17 @@ public sealed class RewriteOps
     private const string BackupMessagePrefix = "woodpile backup of refs/heads/";
     private const string BranchBackupMessagePrefix = "woodpile backup of deleted refs/heads/";
     private const string StashBackupMessagePrefix = "woodpile backup of dropped stash: ";
+    private const string DiscardBackupMessagePrefix = "woodpile backup of discarded edits on ";
     private const string DetachedBranch = "detached";
 
     // Sub-folders, so that 0.1.x lists these backups but never resets a branch to them.
     private const string BranchBackupFolder = "branch/";
     private const string StashBackupFolder = "stash/";
+    private const string DiscardBackupFolder = "discard/";
 
     private readonly GitRunner _runner;
+
+    private readonly record struct BackupEntry(string Path, string Mode, string Sha);
 
     public RewriteOps(GitRunner runner)
     {
@@ -33,6 +37,15 @@ public sealed class RewriteOps
 
     // Test seam (InternalsVisibleTo): another process creates a file just before the final reset check.
     internal Action? BeforeResetForTests { get; set; }
+
+    // Test seam (InternalsVisibleTo): a discard backup fails before any git command runs.
+    internal Action? BeforeCreateDiscardBackupForTests { get; set; }
+
+    // Test seam (InternalsVisibleTo): runs before a restored file's Unix mode changes.
+    internal Action<string>? BeforeRestoreUnixModeSetForTests { get; set; }
+
+    // Test seam (InternalsVisibleTo): replaces reading an existing file's Unix mode during a restore.
+    internal Func<string, UnixFileMode>? ReadRestoreUnixModeForTests { get; set; }
 
     public static string FormatEditorCommand(string executablePath, string mode)
     {
@@ -440,6 +453,11 @@ public sealed class RewriteOps
         string label,
         CancellationToken cancellationToken = default)
     {
+        if (kind == BackupKind.Discard)
+        {
+            throw new ArgumentException("Discarded edits backups are created from working files.", nameof(kind));
+        }
+
         var subjectResult = await _runner.RunAsync(
             repoPath,
             ["log", "--no-show-signature", "--encoding=UTF-8", "-1", "--format=%s", sha],
@@ -495,6 +513,123 @@ public sealed class RewriteOps
         }
     }
 
+    /// <summary>
+    /// Saves the current working content of existing files of <paramref name="paths"/> in a hidden backup commit.
+    /// Missing files, folders and submodules are skipped. Returns null when nothing was on disk.
+    /// </summary>
+    public async Task<RewriteBackup?> CreateDiscardBackupAsync(
+        string repoPath,
+        IReadOnlyList<string> paths,
+        string? branchName = null,
+        CancellationToken cancellationToken = default)
+    {
+        var files = SelectExistingFiles(repoPath, paths);
+        if (files.Count == 0)
+        {
+            return null;
+        }
+
+        BeforeCreateDiscardBackupForTests?.Invoke();
+        var branch = string.IsNullOrWhiteSpace(branchName)
+            ? await ReadCurrentBranchAsync(repoPath, cancellationToken).ConfigureAwait(false)
+            : branchName;
+        var now = DateTimeOffset.Now;
+        var timestamp = now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+        var count = files.Count == 1 ? "1 file" : $"{files.Count} files";
+        var subject = $"{branch}: {count}, woodpile discard backup {timestamp}";
+        var parent = await ReadHeadShaOrNullAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        var sha = await WorktreeTreeWriter.WriteCommitAsync(_runner, repoPath, files, subject, parent, cancellationToken)
+            .ConfigureAwait(false);
+
+        string RefName(string number) =>
+            $"{BackupPrefix}{DiscardBackupFolder}{timestamp}{(number.Length > 0 ? "-" : "")}{number}";
+        const string noOldValue = "0000000000000000000000000000000000000000";
+        var refName = RefName(string.Empty);
+        var suffix = 2;
+        while (true)
+        {
+            if (await RefExistsAsync(repoPath, refName, cancellationToken).ConfigureAwait(false))
+            {
+                refName = RefName(suffix.ToString(CultureInfo.InvariantCulture));
+                suffix++;
+                continue;
+            }
+
+            if (BeforeCreateRefBackupForTests is { } beforeCreate)
+            {
+                beforeCreate(refName);
+            }
+
+            try
+            {
+                await _runner.RunAsync(
+                    repoPath,
+                    ["update-ref", "--create-reflog", "-m", $"{MessagePrefix(BackupKind.Discard)}{branch}", refName, sha, noOldValue],
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                return new RewriteBackup(refName, sha, now, branch, subject, BackupKind.Discard);
+            }
+            catch (GitException)
+            {
+                if (!await RefExistsAsync(repoPath, refName, cancellationToken).ConfigureAwait(false))
+                {
+                    throw;
+                }
+
+                refName = RefName(suffix.ToString(CultureInfo.InvariantCulture));
+                suffix++;
+            }
+        }
+    }
+
+    private static List<string> SelectExistingFiles(string repoPath, IReadOnlyList<string> paths)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var files = new List<string>();
+        foreach (var path in paths)
+        {
+            if (string.IsNullOrEmpty(path) || !seen.Add(path))
+            {
+                continue;
+            }
+
+            var full = Path.Combine(repoPath, path.Replace('/', Path.DirectorySeparatorChar));
+            var isLink = IsLink(full);
+            if (Directory.Exists(full) && !isLink)
+            {
+                continue;
+            }
+
+            if (Directory.Exists(full) || File.Exists(full) || isLink)
+            {
+                files.Add(path);
+            }
+        }
+
+        return files;
+    }
+
+    private static bool IsLink(string full)
+    {
+        try
+        {
+            return new FileInfo(full).LinkTarget is not null || new DirectoryInfo(full).LinkTarget is not null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private async Task<string?> ReadHeadShaOrNullAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["rev-parse", "--verify", "-q", "HEAD"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        return result.ExitCode == 0 ? result.StandardOutput.Trim() : null;
+    }
+
     public async Task<RewriteBackup> ResetWithBackupAsync(
         string repoPath,
         string sha,
@@ -539,7 +674,7 @@ public sealed class RewriteOps
             var kind = KindOf(entry.RefName);
             ParseBackupName(entry.RefName, DateTimeOffset.Now, out var createdAt, out var nameFromRef);
             var label = await ReadBackupLabelAsync(repoPath, entry.RefName, cancellationToken).ConfigureAwait(false)
-                ?? (kind == BackupKind.Stash ? entry.Subject : nameFromRef);
+                ?? (kind is BackupKind.Stash or BackupKind.Discard ? entry.Subject : nameFromRef);
             return new RewriteBackup(entry.RefName, entry.Sha, createdAt, label, entry.Subject, kind);
         })).ConfigureAwait(false);
 
@@ -910,6 +1045,7 @@ public sealed class RewriteOps
             : backupRef;
         return name.StartsWith(BranchBackupFolder, StringComparison.Ordinal) ? BackupKind.Branch
             : name.StartsWith(StashBackupFolder, StringComparison.Ordinal) ? BackupKind.Stash
+            : name.StartsWith(DiscardBackupFolder, StringComparison.Ordinal) ? BackupKind.Discard
             : BackupKind.Head;
     }
 
@@ -917,6 +1053,7 @@ public sealed class RewriteOps
     {
         BackupKind.Branch => BranchBackupMessagePrefix,
         BackupKind.Stash => StashBackupMessagePrefix,
+        BackupKind.Discard => DiscardBackupMessagePrefix,
         _ => BackupMessagePrefix,
     };
 
@@ -932,7 +1069,7 @@ public sealed class RewriteOps
     {
         EnsureBackupRef(backupRef);
         var kind = KindOf(backupRef);
-        if (kind == BackupKind.Head)
+        if (kind is BackupKind.Head or BackupKind.Discard)
         {
             throw new InvalidOperationException("This backup is not a deleted branch or a dropped stash.");
         }
@@ -966,6 +1103,480 @@ public sealed class RewriteOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
+    /// <summary>The paths in the tree of a discarded edits backup.</summary>
+    public async Task<IReadOnlyList<string>> ReadDiscardBackupFilesAsync(
+        string repoPath,
+        string backupRef,
+        CancellationToken cancellationToken = default)
+    {
+        var entries = await ReadDiscardBackupEntriesAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
+        return entries.Select(entry => entry.Path).ToList();
+    }
+
+    /// <summary>
+    /// Restores the files of a discarded edits backup into the working tree. It writes the raw blob bytes, without
+    /// smudge filters or line ending conversion, and creates a safety backup of the current files first. It does not
+    /// change the index, HEAD or other files, and leaves the backup ref in place.
+    /// </summary>
+    /// <returns>The number of restored files.</returns>
+    public async Task<int> RestoreDiscardBackupAsync(
+        string repoPath,
+        string backupRef,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (await ReadRestoreBlockedReasonAsync(repoPath, cancellationToken).ConfigureAwait(false) is { } blocked)
+        {
+            throw new InvalidOperationException(blocked);
+        }
+
+        var entries = await ReadDiscardBackupEntriesAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
+        if (entries.Count == 0)
+        {
+            return 0;
+        }
+
+        var gitlinks = await ReadGitlinksAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        if (FindRestoreObstacle(repoPath, entries, gitlinks) is { } obstacle)
+        {
+            throw new InvalidOperationException(obstacle);
+        }
+
+        RewriteBackup? safetyBackup = null;
+        try
+        {
+            safetyBackup = await CreateDiscardBackupAsync(
+                repoPath,
+                entries.Select(entry => entry.Path).ToList(),
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            throw new InvalidOperationException(
+                $"Nothing was restored. The current files could not be backed up first.\n{ReasonOf(exception)}",
+                exception);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            foreach (var entry in entries)
+            {
+                await WriteRestoreEntryAsync(repoPath, entry).ConfigureAwait(false);
+            }
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            var saved = safetyBackup is null
+                ? "No current files were on disk, so no safety backup was made."
+                : $"The content these files had before the restore is in backup {safetyBackup.RefName}.";
+            throw new InvalidOperationException(
+                $"The restore is not complete. Some files were not restored.\n{saved}",
+                exception);
+        }
+
+        return entries.Count;
+    }
+
+    private async Task<IReadOnlyList<BackupEntry>> ReadDiscardBackupEntriesAsync(
+        string repoPath,
+        string backupRef,
+        CancellationToken cancellationToken)
+    {
+        await EnsureDiscardBackupExistsAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["ls-tree", "-r", "-z", "--full-tree", backupRef],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var entries = new List<BackupEntry>();
+        foreach (var token in result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var tab = token.IndexOf('\t');
+            var path = tab >= 0 ? token[(tab + 1)..] : string.Empty;
+            var header = tab >= 0 ? token[..tab] : token;
+            var fields = header.Split(' ');
+            if (fields.Length < 3
+                || fields[1] != "blob"
+                || fields[0] is not ("100644" or "100755" or "120000")
+                || fields[2].Length == 0
+                || path.Length == 0
+                || !IsSafePath(path))
+            {
+                throw new InvalidOperationException("This backup has an entry that cannot be restored.");
+            }
+
+            entries.Add(new BackupEntry(path, fields[0], fields[2]));
+        }
+
+        return entries;
+    }
+
+    private async Task EnsureDiscardBackupExistsAsync(
+        string repoPath,
+        string backupRef,
+        CancellationToken cancellationToken)
+    {
+        EnsureBackupRef(backupRef);
+        if (KindOf(backupRef) != BackupKind.Discard)
+        {
+            throw new InvalidOperationException("This backup is not a backup of discarded edits.");
+        }
+
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["rev-parse", "--verify", "-q", $"{backupRef}^{{commit}}"],
+            new GitOptions { BackgroundRead = true, ThrowOnError = false },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (result.ExitCode != 0)
+        {
+            throw new InvalidOperationException("This backup was not found.");
+        }
+    }
+
+    private async Task<HashSet<string>> ReadGitlinksAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["ls-files", "--stage", "-z"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var gitlinks = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var token in result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var tab = token.IndexOf('\t');
+            if (tab > 0 && token.StartsWith("160000 ", StringComparison.Ordinal))
+            {
+                gitlinks.Add(token[(tab + 1)..]);
+            }
+        }
+
+        return gitlinks;
+    }
+
+    private static string? FindRestoreObstacle(
+        string repoPath,
+        IReadOnlyList<BackupEntry> entries,
+        IReadOnlySet<string> gitlinks)
+    {
+        var comparison = IsCaseInsensitiveFileSystem(repoPath)
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        foreach (var entry in entries)
+        {
+            var path = entry.Path;
+            var segments = path.Split('/');
+            for (var length = 1; length <= segments.Length; length++)
+            {
+                var part = string.Join('/', segments.Take(length));
+                if (gitlinks.FirstOrDefault(link => string.Equals(link, part, comparison)) is { } gitlink)
+                {
+                    return $"Nothing was restored. '{gitlink}' is a submodule in the way. Move it, then try again.";
+                }
+            }
+
+            for (var length = 1; length <= segments.Length; length++)
+            {
+                var part = string.Join('/', segments.Take(length));
+                var full = Path.Combine(repoPath, string.Join(Path.DirectorySeparatorChar, segments.Take(length)));
+                var isLink = IsLink(full);
+                var isFolder = Directory.Exists(full);
+                var isFile = File.Exists(full);
+                if (length < segments.Length)
+                {
+                    if (isFolder && !isLink)
+                    {
+                        if (File.Exists(Path.Combine(full, ".git")) || Directory.Exists(Path.Combine(full, ".git")))
+                        {
+                            return $"Nothing was restored. '{part}' is a submodule in the way. Move it, then try again.";
+                        }
+
+                        continue;
+                    }
+
+                    if (isFolder || isFile || isLink)
+                    {
+                        return $"Nothing was restored. '{part}' is a folder or another file in the way. Move it, then try again.";
+                    }
+
+                    break;
+                }
+
+                if (isFolder)
+                {
+                    return $"Nothing was restored. '{path}' is a folder or another file in the way. Move it, then try again.";
+                }
+            }
+        }
+
+        return null;
+    }
+
+    internal static bool IsCaseInsensitiveFileSystem(string repoPath, Func<string, bool?>? pathExists = null)
+    {
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repoPath));
+        var original = Path.Combine(root, ".git");
+        var alternate = Path.Combine(root, ".GIT");
+        var hasOriginal = pathExists is null ? TryPathExists(original) : pathExists(original);
+        var hasAlternate = pathExists is null ? TryPathExists(alternate) : pathExists(alternate);
+        if (hasOriginal == true && hasAlternate is bool insensitive)
+        {
+            return insensitive;
+        }
+
+        // If the directory cannot be probed, assume the file system may ignore case so a gitlink
+        // cannot be bypassed by a case variant.
+        return true;
+    }
+
+    private static bool? TryPathExists(string path)
+    {
+        try
+        {
+            _ = File.GetAttributes(path);
+            return true;
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private async Task WriteRestoreEntryAsync(string repoPath, BackupEntry entry)
+    {
+        var full = Path.Combine(repoPath, entry.Path.Replace('/', Path.DirectorySeparatorChar));
+        var parent = Path.GetDirectoryName(full);
+        if (!string.IsNullOrEmpty(parent))
+        {
+            Directory.CreateDirectory(parent);
+        }
+
+        if (entry.Mode == "120000")
+        {
+            var target = Encoding.UTF8.GetString(await ReadBlobBytesAsync(repoPath, entry.Sha).ConfigureAwait(false));
+            RemoveFileOrLink(full);
+            if (TargetIsDirectory(parent, target))
+            {
+                Directory.CreateSymbolicLink(full, target);
+            }
+            else
+            {
+                File.CreateSymbolicLink(full, target);
+            }
+
+            return;
+        }
+
+        var existingMode = ReadExistingUnixMode(full);
+        if (IsLink(full))
+        {
+            RemoveFileOrLink(full);
+        }
+
+        await WriteRegularFileAtomicallyAsync(repoPath, full, entry, existingMode).ConfigureAwait(false);
+    }
+
+    private async Task WriteRegularFileAtomicallyAsync(
+        string repoPath,
+        string full,
+        BackupEntry entry,
+        UnixFileMode? existingMode)
+    {
+        var parent = Path.GetDirectoryName(full) ?? repoPath;
+        var temp = Path.Combine(parent, $".woodpile-restore-{Guid.NewGuid():N}.tmp");
+        var created = false;
+        try
+        {
+            UnixFileMode? defaultNewMode = null;
+            var options = new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.None,
+            };
+            if (!OperatingSystem.IsWindows() && existingMode is not null)
+            {
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            }
+
+            using (var stream = new FileStream(temp, options))
+            {
+                created = true;
+                if (!OperatingSystem.IsWindows())
+                {
+                    if (existingMode is null)
+                    {
+                        defaultNewMode = File.GetUnixFileMode(temp);
+                        SetRestoreUnixMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                    }
+                }
+
+                await _runner.RunToStreamAsync(
+                    repoPath,
+                    ["cat-file", "blob", entry.Sha],
+                    stream,
+                    new GitOptions(),
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+
+            ApplyUnixMode(temp, entry.Mode, existingMode, defaultNewMode);
+            File.Move(temp, full, overwrite: true);
+        }
+        finally
+        {
+            if (created)
+            {
+                TryDeleteFile(temp);
+            }
+        }
+    }
+
+    private UnixFileMode? ReadExistingUnixMode(string full)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        FileAttributes attributes;
+        try
+        {
+            attributes = File.GetAttributes(full);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+
+        if (attributes.HasFlag(FileAttributes.Directory) || IsLink(full))
+        {
+            return null;
+        }
+
+        return ReadRestoreUnixModeForTests is { } readMode
+            ? readMode(full)
+            : File.GetUnixFileMode(full);
+    }
+
+    private void ApplyUnixMode(string path, string mode, UnixFileMode? existingMode, UnixFileMode? defaultNewMode)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            var current = File.GetUnixFileMode(path);
+            var desired = existingMode ?? defaultNewMode ?? current;
+            if (mode == "100755")
+            {
+                if (desired.HasFlag(UnixFileMode.UserRead))
+                {
+                    desired |= UnixFileMode.UserExecute;
+                }
+
+                if (desired.HasFlag(UnixFileMode.GroupRead))
+                {
+                    desired |= UnixFileMode.GroupExecute;
+                }
+
+                if (desired.HasFlag(UnixFileMode.OtherRead))
+                {
+                    desired |= UnixFileMode.OtherExecute;
+                }
+            }
+            else
+            {
+                desired &= ~(UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
+            }
+
+            if (desired != current)
+            {
+                SetRestoreUnixMode(path, desired);
+            }
+        }
+    }
+
+    private void SetRestoreUnixMode(string path, UnixFileMode mode)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            BeforeRestoreUnixModeSetForTests?.Invoke(path);
+            File.SetUnixFileMode(path, mode);
+        }
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private async Task<byte[]> ReadBlobBytesAsync(string repoPath, string sha)
+    {
+        using var memory = new MemoryStream();
+        await _runner.RunToStreamAsync(
+            repoPath,
+            ["cat-file", "blob", sha],
+            memory,
+            new GitOptions(),
+            CancellationToken.None).ConfigureAwait(false);
+        return memory.ToArray();
+    }
+
+    private static void RemoveFileOrLink(string full)
+    {
+        if (Directory.Exists(full) && new DirectoryInfo(full).LinkTarget is not null)
+        {
+            Directory.Delete(full);
+        }
+        else if (File.Exists(full) || new FileInfo(full).LinkTarget is not null)
+        {
+            File.Delete(full);
+        }
+    }
+
+    private static bool TargetIsDirectory(string? parent, string target)
+    {
+        try
+        {
+            var path = Path.IsPathRooted(target)
+                ? target
+                : Path.Combine(parent ?? string.Empty, target.Replace('/', Path.DirectorySeparatorChar));
+            return Directory.Exists(path) || target.EndsWith('/') || target.EndsWith('\\');
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsSafePath(string path)
+    {
+        if (path.StartsWith('/') || path.Contains('\0') || Path.IsPathRooted(path)
+            || (OperatingSystem.IsWindows() && (path.Contains('\\') || path.Contains(':'))))
+        {
+            return false;
+        }
+
+        return path.Split('/').All(segment => segment.Length > 0 && segment is not "." and not "..");
+    }
+
+    private static string ReasonOf(Exception exception) =>
+        exception is GitException git && git.StandardError.Trim() is { Length: > 0 } error ? error : exception.Message;
+
     public async Task DeleteBackupAsync(
         string repoPath,
         string backupRef,
@@ -975,6 +1586,25 @@ public sealed class RewriteOps
         await _runner.RunAsync(
             repoPath,
             ["update-ref", "-d", backupRef],
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Deletes the backup only while it still points to <paramref name="expectedSha"/>.</summary>
+    public async Task DeleteBackupAsync(
+        string repoPath,
+        string backupRef,
+        string expectedSha,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(expectedSha))
+        {
+            throw new ArgumentException("The expected backup commit is required.", nameof(expectedSha));
+        }
+
+        EnsureBackupRef(backupRef);
+        await _runner.RunAsync(
+            repoPath,
+            ["update-ref", "-d", backupRef, expectedSha],
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 

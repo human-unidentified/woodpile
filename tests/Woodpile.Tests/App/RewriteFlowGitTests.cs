@@ -493,6 +493,92 @@ public sealed class RewriteFlowGitTests : IDisposable
         Assert.Equal(settings, ReadSettings());
     }
 
+    [Fact]
+    public async Task Backups_RestoreDiscard_CancelKeepsFilesAndRefs()
+    {
+        StartOneCommit();
+        _repo.WriteFile("a.txt", "edited\n");
+        var operations = new RewriteOps(_repo.Runner);
+        var backup = await operations.CreateDiscardBackupAsync(_repo.RepoPath, ["a.txt"]);
+        Assert.NotNull(backup);
+        _repo.WriteFile("a.txt", "newer\n");
+        await OpenAsync();
+        var settings = ReadSettings();
+        var status = _main.StatusMessage;
+        var listed = Assert.Single(await _tab.GetRewriteBackupsAsync(), item => item.Kind == BackupKind.Discard);
+        _dialogs.Answer(new RewriteBackupsDialogResult(RewriteBackupActionKind.Restore, [listed]));
+        _dialogs.Answer(false);
+
+        await _flow.OpenBackupsAsync(_tab);
+
+        var request = Assert.IsType<ConfirmRequest>(_dialogs.Shown[1]);
+        Assert.Equal("Restore backup", request.Title);
+        Assert.Equal(
+            $"Restore 1 file from backup {listed.ShortSha} ({listed.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
+            request.Question);
+        Assert.Contains("replaced", request.Detail);
+        Assert.Contains("backup", request.Detail);
+        Assert.Equal(("Restore", true), (request.ConfirmText, request.Dangerous));
+        Assert.Equal(["a.txt"], request.Items);
+        Assert.Equal("newer\n", ReadFile("a.txt"));
+        Assert.Single(await BackupsAsync());
+        Assert.Equal(settings, ReadSettings());
+        Assert.Equal(status, _main.StatusMessage);
+        Assert.False(_tab.Progress.IsVisible);
+    }
+
+    [Fact]
+    public async Task Backups_RestoreDiscard_ConfirmedRestoresFilesAndCreatesSafetyBackup()
+    {
+        StartOneCommit();
+        _repo.WriteFile("a.txt", "edited\n");
+        var operations = new RewriteOps(_repo.Runner);
+        var backup = await operations.CreateDiscardBackupAsync(_repo.RepoPath, ["a.txt"]);
+        Assert.NotNull(backup);
+        _repo.WriteFile("a.txt", "newer\n");
+        _repo.WriteFile("keep.txt", "keep\n");
+        await OpenAsync();
+        var settings = ReadSettings();
+        var listed = Assert.Single(await _tab.GetRewriteBackupsAsync(), item => item.Kind == BackupKind.Discard);
+        _dialogs.Answer(new RewriteBackupsDialogResult(RewriteBackupActionKind.Restore, [listed]));
+        _dialogs.Answer(true);
+
+        await _flow.OpenBackupsAsync(_tab);
+
+        Assert.IsType<ConfirmRequest>(_dialogs.Shown[1]);
+        Assert.Equal("edited\n", ReadFile("a.txt"));
+        Assert.Equal("keep\n", ReadFile("keep.txt"));
+        Assert.Equal($"Restored 1 file from backup {listed.ShortSha}.", _main.StatusMessage);
+        var backups = await BackupsAsync();
+        Assert.Equal(2, backups.Count);
+        Assert.All(backups, item => Assert.Equal(BackupKind.Discard, item.Kind));
+        var safety = Assert.Single(backups, item => item.RefName != listed.RefName);
+        Assert.Equal("newer\n", _repo.Run("show", $"{safety.RefName}:a.txt").StandardOutput.ReplaceLineEndings("\n"));
+        Assert.Equal(settings, ReadSettings());
+        Assert.False(_tab.Progress.IsVisible);
+    }
+
+    [Fact]
+    public async Task Backups_DeleteOld_ListsAndDeletesDiscardBackups()
+    {
+        StartOneCommit();
+        _repo.WriteFile("a.txt", "edited\n");
+        await new RewriteOps(_repo.Runner).CreateDiscardBackupAsync(_repo.RepoPath, ["a.txt"]);
+        await OpenAsync();
+        var listed = Assert.Single(await _tab.GetRewriteBackupsAsync(), item => item.Kind == BackupKind.Discard);
+        _dialogs.Answer(new RewriteBackupsDialogResult(RewriteBackupActionKind.DeleteOld, [listed]));
+        _dialogs.Answer(true);
+
+        await _flow.OpenBackupsAsync(_tab);
+
+        var request = Assert.IsType<ConfirmRequest>(_dialogs.Shown[1]);
+        Assert.Contains(
+            $"Discarded edits: main  {listed.ShortSha}  {listed.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm}",
+            request.Items!);
+        Assert.Empty(await BackupsAsync());
+        Assert.False(_tab.Progress.IsVisible);
+    }
+
     private async Task OpenAsync()
     {
         _store = new SettingsStore(Path.Combine(_folder, "settings.json"));
