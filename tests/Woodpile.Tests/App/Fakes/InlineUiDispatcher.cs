@@ -80,10 +80,23 @@ internal sealed class InlineUiDispatcher : IUiDispatcher
         return timer;
     }
 
-    /// <summary>Waits for the work that the view model started and did not await, also for work that this work starts.</summary>
-    public async Task WaitForObservedAsync()
+    public int ObservedCount
     {
-        var done = 0;
+        get
+        {
+            lock (Observed)
+            {
+                return Observed.Count;
+            }
+        }
+    }
+
+    /// <summary>Waits for the work that the view model started and did not await, also for work that this work starts.</summary>
+    public Task WaitForObservedAsync() => WaitForObservedAsync(0);
+
+    public async Task WaitForObservedAsync(int from)
+    {
+        var done = from;
         while (true)
         {
             Task[] pending;
