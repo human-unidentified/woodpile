@@ -7,7 +7,10 @@ namespace Woodpile.WindowTests.Fixtures;
 /// <summary>A repository with a long line of commits. Its history has the newest commit in row 0.</summary>
 internal static class HistoryRepo
 {
-    public static TempRepo Create(int commits)
+    public static TempRepo Create(int commits) =>
+        RepoStart.Create($"history:{commits}", repo => Fill(repo, commits));
+
+    public static void Fill(TempRepo repo, int commits)
     {
         // One import is much faster than one "git commit" for each row.
         var stream = new StringBuilder();
@@ -21,11 +24,9 @@ internal static class HistoryRepo
                 .Append($"M 100644 inline file.txt\ndata {subject.Length}\n{subject}\n");
         }
 
-        var repo = new TempRepo();
         repo.Runner.RunAsync(repo.RepoPath, ["fast-import", "--quiet"], new GitOptions { StandardInput = stream.ToString() })
             .GetAwaiter().GetResult();
         repo.Run("reset", "--quiet", "--hard");
-        return repo;
     }
 
     public static string Subject(int number) => $"Change {number:0000}";

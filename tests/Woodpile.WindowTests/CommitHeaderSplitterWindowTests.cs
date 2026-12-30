@@ -122,19 +122,18 @@ public sealed class CommitHeaderSplitterWindowTests(HeadlessApp app)
         });
     }
 
-    private static TempRepo CreateRepo()
-    {
-        var repo = new TempRepo();
-        repo.WriteFile("a.txt", "a");
-        repo.Commit("First");
-        for (var file = 0; file < 8; file++)
+    private static TempRepo CreateRepo() =>
+        RepoStart.Create("commit-header-splitter", repo =>
         {
-            repo.WriteFile($"file{file}.txt", "x");
-        }
+            repo.WriteFile("a.txt", "a");
+            repo.Commit("First");
+            for (var file = 0; file < 8; file++)
+            {
+                repo.WriteFile($"file{file}.txt", "x");
+            }
 
-        repo.Commit("Second");
-        return repo;
-    }
+            repo.Commit("Second");
+        });
 
     private static double SavedHeight()
     {

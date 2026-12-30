@@ -199,12 +199,11 @@ public sealed class SyntaxWindowTests(HeadlessApp app)
         .Count(line => line.Contains("cat-file", StringComparison.Ordinal));
 
     // The second line of the file has a change that is not committed.
-    private static TempRepo CreateRepo()
-    {
-        var repo = new TempRepo();
-        repo.WriteFile("a.cs", "int first = 1;\nint second = 2;\n");
-        repo.Commit("Add a file");
-        repo.WriteFile("a.cs", "int first = 1;\nint second = 3;\n");
-        return repo;
-    }
+    private static TempRepo CreateRepo() =>
+        RepoStart.Create("syntax-window", repo =>
+        {
+            repo.WriteFile("a.cs", "int first = 1;\nint second = 2;\n");
+            repo.Commit("Add a file");
+            repo.WriteFile("a.cs", "int first = 1;\nint second = 3;\n");
+        });
 }

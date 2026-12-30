@@ -238,15 +238,14 @@ public sealed class ChangesWindowTests(HeadlessApp app)
         });
     }
 
-    private static TempRepo CreateRepoWithUntrackedFiles()
-    {
-        var repo = new TempRepo();
-        repo.WriteFile("a.txt", "first");
-        repo.Commit("Add a file");
-        repo.WriteFile("new1.txt", "new one");
-        repo.WriteFile("new2.txt", "new two");
-        return repo;
-    }
+    private static TempRepo CreateRepoWithUntrackedFiles() =>
+        RepoStart.Create("changes:untracked", repo =>
+        {
+            repo.WriteFile("a.txt", "first");
+            repo.Commit("Add a file");
+            repo.WriteFile("new1.txt", "new one");
+            repo.WriteFile("new2.txt", "new two");
+        });
 
     [Fact]
     public async Task EmptyState_OffersFourActions_AndAmendCanBeCancelled()
@@ -297,23 +296,21 @@ public sealed class ChangesWindowTests(HeadlessApp app)
         });
     }
 
-    private static TempRepo CreateRepoWithChanges()
-    {
-        var repo = new TempRepo();
-        string[] files = ["a.txt", "b.txt", "c.txt"];
-        foreach (var file in files)
+    private static TempRepo CreateRepoWithChanges() =>
+        RepoStart.Create("changes:modified", repo =>
         {
-            repo.WriteFile(file, "first");
-        }
+            string[] files = ["a.txt", "b.txt", "c.txt"];
+            foreach (var file in files)
+            {
+                repo.WriteFile(file, "first");
+            }
 
-        repo.Commit("Add files");
-        foreach (var file in files)
-        {
-            repo.WriteFile(file, "changed");
-        }
-
-        return repo;
-    }
+            repo.Commit("Add files");
+            foreach (var file in files)
+            {
+                repo.WriteFile(file, "changed");
+            }
+        });
 
     private static async Task OpenChangesAsync(WindowDriver driver, TempRepo repo, int files = 3)
     {

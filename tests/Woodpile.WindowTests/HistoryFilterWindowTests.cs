@@ -1164,8 +1164,9 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
             driver.Press(PhysicalKey.F, WindowDriver.PlatformModifier);
             driver.Window.KeyTextInput("file:file.txt");
             await driver.WaitForAsync(
-                () => tab.IsSearchActive && tab.HasActiveFilter && tab.HistorySummary == "Found 70" && tab.HistoryItems?.Count == 70,
-                () => $"{tab.HistorySummary}; count {tab.HistoryItems?.Count}; {history.Place}");
+                () => tab.IsSearchActive && tab.HasActiveFilter && tab.HistorySummary == "Found 70" && tab.HistoryItems?.Count == 70
+                    && tab.CommitDetails.SelectedCommit?.Sha == selectedSha && history.Place == beforePlace,
+                () => $"{tab.HistorySummary}; count {tab.HistoryItems?.Count}; selected {tab.CommitDetails.SelectedCommit?.Sha}; {history.Place}; before {beforePlace}");
             Assert.Equal(selectedSha, tab.CommitDetails.SelectedCommit?.Sha);
             Assert.Equal(beforePlace, history.Place);
             var oldSource = Assert.IsType<SearchResultsSource>(tab.HistoryItems);
@@ -1289,24 +1290,26 @@ public sealed class HistoryFilterWindowTests(HeadlessApp app)
 
     private static TempRepo CreateRepo(params (string Author, DateOnly Date, string Subject)[] commits)
     {
-        var stream = new StringBuilder();
-        for (var i = 0; i < commits.Length; i++)
+        var key = "history-filter:" + string.Join('\n', commits.Select(commit => $"{commit.Author}\t{commit.Date.DayNumber}\t{commit.Subject}"));
+        return RepoStart.Create(key, repo =>
         {
-            var (author, date, subject) = commits[i];
-            var local = new DateTime(date.Year, date.Month, date.Day, 12, 0, 0, DateTimeKind.Local);
-            var seconds = new DateTimeOffset(local).ToUnixTimeSeconds();
-            var bytes = Encoding.UTF8.GetByteCount(subject);
-            stream.Append("commit refs/heads/main\n")
-                .Append($"author {author} <author{i}@example.invalid> {seconds} +0000\n")
-                .Append($"committer {author} <author{i}@example.invalid> {seconds} +0000\n")
-                .Append($"data {bytes}\n{subject}\n")
-                .Append($"M 100644 inline file.txt\ndata {bytes}\n{subject}\n");
-        }
+            var stream = new StringBuilder();
+            for (var i = 0; i < commits.Length; i++)
+            {
+                var (author, date, subject) = commits[i];
+                var local = new DateTime(date.Year, date.Month, date.Day, 12, 0, 0, DateTimeKind.Local);
+                var seconds = new DateTimeOffset(local).ToUnixTimeSeconds();
+                var bytes = Encoding.UTF8.GetByteCount(subject);
+                stream.Append("commit refs/heads/main\n")
+                    .Append($"author {author} <author{i}@example.invalid> {seconds} +0000\n")
+                    .Append($"committer {author} <author{i}@example.invalid> {seconds} +0000\n")
+                    .Append($"data {bytes}\n{subject}\n")
+                    .Append($"M 100644 inline file.txt\ndata {bytes}\n{subject}\n");
+            }
 
-        var repo = new TempRepo();
-        repo.Runner.RunAsync(repo.RepoPath, ["fast-import", "--quiet"], new GitOptions { StandardInput = stream.ToString() })
-            .GetAwaiter().GetResult();
-        repo.Run("reset", "--quiet", "--hard");
-        return repo;
+            repo.Runner.RunAsync(repo.RepoPath, ["fast-import", "--quiet"], new GitOptions { StandardInput = stream.ToString() })
+                .GetAwaiter().GetResult();
+            repo.Run("reset", "--quiet", "--hard");
+        });
     }
 }

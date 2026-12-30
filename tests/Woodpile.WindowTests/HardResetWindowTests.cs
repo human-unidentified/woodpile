@@ -75,15 +75,15 @@ public sealed class HardResetWindowTests(HeadlessApp app)
     }
 
     /// <summary>The commit in the middle has notes.txt.</summary>
-    private static TempRepo CreateRepo()
-    {
-        var repo = HistoryRepo.Create(1);
-        repo.WriteFile("notes.txt", "committed");
-        repo.Commit("Add notes");
-        repo.Run("rm", "--quiet", "notes.txt");
-        repo.Run("commit", "--quiet", "-m", "Remove notes");
-        return repo;
-    }
+    private static TempRepo CreateRepo() =>
+        RepoStart.Create("hard-reset", repo =>
+        {
+            HistoryRepo.Fill(repo, 1);
+            repo.WriteFile("notes.txt", "committed");
+            repo.Commit("Add notes");
+            repo.Run("rm", "--quiet", "notes.txt");
+            repo.Run("commit", "--quiet", "-m", "Remove notes");
+        });
 
     private static async Task<ConfirmDialog> OpenQuestionAsync(WindowDriver driver)
     {

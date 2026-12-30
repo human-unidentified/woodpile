@@ -484,27 +484,26 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
             .Single(container => ReferenceEquals(container.DataContext, folder));
     }
 
-    private static TempRepo CreateRepo(bool withFolder = false)
-    {
-        var repo = new TempRepo();
-        repo.WriteFile("base.txt", "base\n");
-        repo.Commit("Base");
-        repo.Run("switch", "--quiet", "-c", "feature");
-        repo.WriteFile("feature.txt", "feature one\n");
-        repo.Commit("Feature one");
-        repo.WriteFile("feature.txt", "feature two\n");
-        repo.WriteFile("other.txt", "other content\n");
-        if (withFolder)
+    private static TempRepo CreateRepo(bool withFolder = false) =>
+        RepoStart.Create($"branch-compare:{withFolder}", repo =>
         {
-            repo.WriteFile("dir/inside.txt", "inside\n");
-        }
+            repo.WriteFile("base.txt", "base\n");
+            repo.Commit("Base");
+            repo.Run("switch", "--quiet", "-c", "feature");
+            repo.WriteFile("feature.txt", "feature one\n");
+            repo.Commit("Feature one");
+            repo.WriteFile("feature.txt", "feature two\n");
+            repo.WriteFile("other.txt", "other content\n");
+            if (withFolder)
+            {
+                repo.WriteFile("dir/inside.txt", "inside\n");
+            }
 
-        repo.Commit("Feature two");
-        repo.Run("switch", "--quiet", "main");
-        repo.WriteFile("main.txt", "main\n");
-        repo.Commit("Main one");
-        return repo;
-    }
+            repo.Commit("Feature two");
+            repo.Run("switch", "--quiet", "main");
+            repo.WriteFile("main.txt", "main\n");
+            repo.Commit("Main one");
+        });
 
     private static async Task<(BranchCompareDialog Dialog, BranchCompareViewModel ViewModel, Task Flow)> OpenCompareAsync(
         WindowDriver driver,
