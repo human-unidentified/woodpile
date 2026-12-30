@@ -31,7 +31,6 @@ public sealed partial class RepoBrowserWindow : Window
     private bool _wasFilterActive;
     private bool _suppressFilterTreeRestore;
     private int _filterFocusVersion;
-    private int _refreshFocusVersion;
     private int _treeFocusIntentVersion;
     private bool _filterClickMayContinue;
     private double? _treeScrollBeforeFilter;
@@ -130,6 +129,7 @@ public sealed partial class RepoBrowserWindow : Window
         }
 
         viewModel.CloseRequested += CloseWithoutConfirmation;
+        viewModel.RowsResetting += OnRowsResetting;
         viewModel.ContentsScrollRequested += OnContentsScrollRequested;
         Opened += OnOpened;
         Closing += OnClosing;
@@ -255,6 +255,7 @@ public sealed partial class RepoBrowserWindow : Window
 
             viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             viewModel.CloseRequested -= CloseWithoutConfirmation;
+            viewModel.RowsResetting -= OnRowsResetting;
             viewModel.ContentsScrollRequested -= OnContentsScrollRequested;
             BlameHost.ViewModel = null;
             ContentsView.Cleanup();
@@ -1261,49 +1262,50 @@ public sealed partial class RepoBrowserWindow : Window
     {
         if (_viewModel is { } viewModel)
         {
-            var restoreTreeFocus = TreeList.IsKeyboardFocusWithin;
-            var refreshVersion = ++_refreshFocusVersion;
-            var focusVersion = _treeFocusIntentVersion;
-            if (restoreTreeFocus)
+            HistoryView.PrepareForRefresh();
+            await viewModel.RefreshAsync();
+        }
+    }
+
+    // Also covers a refresh that starts without F5, after an outside change of refs.
+    private void OnRowsResetting()
+    {
+        if (_viewModel is not { } viewModel || !TreeList.IsKeyboardFocusWithin)
+        {
+            return;
+        }
+
+        var focusVersion = _treeFocusIntentVersion;
+        TreeList.Focus();
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!ReferenceEquals(_viewModel, viewModel) || focusVersion != _treeFocusIntentVersion
+                || !IsVisible || TreeList.IsKeyboardFocusWithin)
+            {
+                return;
+            }
+
+            var focused = FocusManager?.GetFocusedElement() as Control;
+            if (focused is not null && focused is not Window && focused.IsEffectivelyVisible)
+            {
+                return;
+            }
+
+            if (viewModel.SelectedRow is { } row)
+            {
+                TreeList.ScrollIntoView(row);
+                TreeList.UpdateLayout();
+                if (TreeList.ContainerFromItem(row) is Control container)
+                {
+                    container.Focus();
+                }
+            }
+
+            if (!TreeList.IsKeyboardFocusWithin)
             {
                 TreeList.Focus();
             }
-
-            HistoryView.PrepareForRefresh();
-            await viewModel.RefreshAsync();
-            if (restoreTreeFocus)
-            {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (!ReferenceEquals(_viewModel, viewModel) || refreshVersion != _refreshFocusVersion
-                        || focusVersion != _treeFocusIntentVersion || !IsVisible || TreeList.IsKeyboardFocusWithin)
-                    {
-                        return;
-                    }
-
-                    var focused = FocusManager?.GetFocusedElement() as Control;
-                    if (focused is not null && focused is not Window && focused.IsEffectivelyVisible)
-                    {
-                        return;
-                    }
-
-                    if (viewModel.SelectedRow is { } row)
-                    {
-                        TreeList.ScrollIntoView(row);
-                        TreeList.UpdateLayout();
-                        if (TreeList.ContainerFromItem(row) is Control container)
-                        {
-                            container.Focus();
-                        }
-                    }
-
-                    if (!TreeList.IsKeyboardFocusWithin)
-                    {
-                        TreeList.Focus();
-                    }
-                }, DispatcherPriority.Loaded);
-            }
-        }
+        }, DispatcherPriority.Loaded);
     }
 
     private enum PendingFocusTarget

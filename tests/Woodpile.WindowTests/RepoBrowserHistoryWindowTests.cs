@@ -380,6 +380,36 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
     }
 
     [Fact]
+    public async Task History_AutomaticRefreshKeepsTreeFocus()
+    {
+        using var repo = new TempRepo();
+        repo.WriteFile("a.txt", "one\n");
+        repo.Commit("One");
+        await app.RunAsync(async driver =>
+        {
+            var browser = await OpenControlledBrowserAsync(driver, repo);
+            try
+            {
+                var tree = browser.Window.FindControl<ListBox>("TreeList")!;
+                await ClickTreeRowAsync(driver, browser.Window, browser.Model, "a.txt");
+                await driver.WaitForAsync(() => tree.IsKeyboardFocusWithin);
+                var reset = false;
+                browser.Model.Rows.CollectionChanged += (_, e) => reset |= e.Action == NotifyCollectionChangedAction.Reset;
+
+                browser.Host.RaiseRefsChanged();
+
+                await driver.WaitForAsync(() => reset);
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                Assert.True(tree.IsKeyboardFocusWithin, WindowDriver.Describe(browser.Window.FocusManager?.GetFocusedElement()));
+            }
+            finally
+            {
+                await browser.CloseAsync(driver);
+            }
+        });
+    }
+
+    [Fact]
     public async Task History_HiddenIsNotTabbableAndF7Ignored_ThenReturnsWithData()
     {
         using var repo = new TempRepo();
@@ -954,6 +984,8 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
         public event Action? Closed;
 
         public bool HasSubscribers => RefsChanged is not null || Closed is not null;
+
+        public void RaiseRefsChanged() => RefsChanged?.Invoke();
     }
 
     private sealed class ControlledBrowser(
@@ -966,6 +998,8 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
 
         public RepoBrowserViewModel Model { get; } = model;
 
+        public ControlledHost Host { get; } = host;
+
         public async Task CloseAsync(WindowDriver driver)
         {
             if (Window.IsVisible)
@@ -974,7 +1008,7 @@ public sealed class RepoBrowserHistoryWindowTests(HeadlessApp app)
                 await driver.ConfirmCloseAsync(Window);
             }
 
-            await driver.WaitForAsync(() => !Window.IsVisible && !host.HasSubscribers);
+            await driver.WaitForAsync(() => !Window.IsVisible && !Host.HasSubscribers);
             Task[] pending;
             lock (observed)
             {
