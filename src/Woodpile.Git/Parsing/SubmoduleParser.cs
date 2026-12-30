@@ -16,9 +16,10 @@ public sealed class SubmoduleParser
         string repoPath,
         CancellationToken cancellationToken = default)
     {
-        // On Windows, "git submodule" is a shell script that starts several processes. Without a .gitmodules
-        // file there is nothing to list.
-        if (!File.Exists(Path.Combine(repoPath, ".gitmodules")))
+        // On Windows, "git submodule" is a shell script that starts several processes. Without .gitmodules
+        // or a gitlink in the index there is nothing to list.
+        if (!File.Exists(Path.Combine(repoPath, ".gitmodules"))
+            && !await HasGitlinkAsync(repoPath, cancellationToken).ConfigureAwait(false))
         {
             return [];
         }
@@ -30,6 +31,24 @@ public sealed class SubmoduleParser
             cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return Parse(result.StandardOutput);
+    }
+
+    private async Task<bool> HasGitlinkAsync(string repoPath, CancellationToken cancellationToken)
+    {
+        await foreach (var line in _runner.StreamAsync(
+            repoPath,
+            ["ls-files", "--stage"],
+            '\n',
+            new GitOptions { BackgroundRead = true },
+            cancellationToken).ConfigureAwait(false))
+        {
+            if (line.StartsWith("160000 ", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static IReadOnlyList<SubmoduleInfo> Parse(string output)
