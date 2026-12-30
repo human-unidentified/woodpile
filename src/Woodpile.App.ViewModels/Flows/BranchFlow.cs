@@ -31,7 +31,7 @@ public sealed class BranchFlow(MainWindowViewModel main, OperationRunner operati
         }
 
         var startPoint = result.UseSelectedCommit ? selected?.Sha : startBranch;
-        await operations.RunAsync(tab, "Create branch", (_, token) =>
+        await operations.RunAsync(tab, ProgressTitle.For("Create branch"), (_, token) =>
             main.CreateBranchAsync(tab, result.Name, result.Checkout, startPoint, token));
     }
 
@@ -55,7 +55,7 @@ public sealed class BranchFlow(MainWindowViewModel main, OperationRunner operati
             return;
         }
 
-        await operations.RunAsync(tab, merged ? "Delete" : "Force delete", (output, token) =>
+        await operations.RunAsync(tab, ProgressTitle.For(merged ? "Delete" : "Force delete"), (output, token) =>
             tab.DeleteBranchAsync(branch.Name, !merged, output, token));
     }
 
@@ -81,12 +81,12 @@ public sealed class BranchFlow(MainWindowViewModel main, OperationRunner operati
 
         if (result.CheckoutExisting)
         {
-            await operations.RunAsync(tab, "Checkout remote branch", (_, token) =>
+            await operations.RunAsync(tab, ProgressTitle.For("Checkout remote branch"), (_, token) =>
                 main.CheckoutBranchAsync(tab, result.LocalBranchName, token));
             return;
         }
 
-        await operations.RunAsync(tab, "Checkout remote branch", (output, token) =>
+        await operations.RunAsync(tab, ProgressTitle.For("Checkout remote branch"), (output, token) =>
             tab.CheckoutRemoteAsLocalAsync(
                 result.LocalBranchName,
                 remoteBranchName,

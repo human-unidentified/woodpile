@@ -63,7 +63,7 @@ public sealed class TagFlow(MainWindowViewModel main, OperationRunner operations
             return;
         }
 
-        await operations.RunAsync(tab, "Create tag", (output, token) => tab.CreateTagAsync(
+        await operations.RunAsync(tab, ProgressTitle.For("Create tag"), (output, token) => tab.CreateTagAsync(
             result.Name,
             sha,
             result.Message,
@@ -89,14 +89,14 @@ public sealed class TagFlow(MainWindowViewModel main, OperationRunner operations
 
         await operations.RunAsync(
             tab,
-            "Checkout detached",
+            ProgressTitle.For("Checkout detached"),
             (output, token) => tab.CheckoutDetachedAsync(sha, output, token));
     }
 
     public Task PushAsync(RepoTabViewModel tab, string tagName, string remote) =>
         operations.RunAsync(
             tab,
-            "Push tag",
+            ProgressTitle.For("Push tag"),
             (output, token) => tab.PushTagAsync(tagName, remote, output, token),
             kind: ProgressKind.Network);
 
@@ -117,7 +117,7 @@ public sealed class TagFlow(MainWindowViewModel main, OperationRunner operations
 
         await operations.RunAsync(
             tab,
-            "Delete tag",
+            ProgressTitle.For("Delete tag"),
             (output, token) => tab.DeleteTagAsync(
                 tagName,
                 result.DeleteOnRemote,

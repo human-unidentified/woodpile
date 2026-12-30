@@ -223,7 +223,7 @@ public sealed partial class MainWindow
 
         await RunProgressCommandAsync(
             tab,
-            "Rebase",
+            ProgressTitle.For("Rebase"),
             (output, token) => tab.RebaseBranchAsync(targetRef, output, token),
             kind: ProgressKind.Rewrite);
     }
@@ -265,7 +265,7 @@ public sealed partial class MainWindow
 
         await RunProgressCommandAsync(
             tab,
-            "Delete remote branch",
+            ProgressTitle.For("Delete remote branch"),
             (output, token) => tab.DeleteRemoteBranchAsync(remote, shortName, output, token),
             kind: ProgressKind.Network);
     }

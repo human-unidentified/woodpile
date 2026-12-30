@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Woodpile.App.ViewModels;
 using Woodpile.WindowTests.Fixtures;
 
 namespace Woodpile.WindowTests;
@@ -27,7 +28,7 @@ public sealed class LayoutSwitchWindowTests(HeadlessApp app)
             Layout();
 
             driver.Press(PhysicalKey.Digit1, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => driver.ViewModel.Layout == "Bottom");
+            await driver.WaitForAsync(() => driver.ViewModel.Layout == LayoutMode.Bottom);
             Layout();
 
             var files = driver.Find<Border>("FilesBorder");
@@ -50,13 +51,13 @@ public sealed class LayoutSwitchWindowTests(HeadlessApp app)
             {
                 foreach (var (key, layout) in new[]
                 {
-                    (PhysicalKey.Digit2, "Right"),
-                    (PhysicalKey.Digit3, "Off"),
-                    (PhysicalKey.Digit1, "Bottom"),
+                    (PhysicalKey.Digit2, LayoutMode.Right),
+                    (PhysicalKey.Digit3, LayoutMode.Off),
+                    (PhysicalKey.Digit1, LayoutMode.Bottom),
                 })
                 {
                     driver.Press(key, WindowDriver.PlatformModifier);
-                    await driver.WaitForAsync(() => driver.ViewModel.Layout == layout, () => driver.ViewModel.Layout);
+                    await driver.WaitForAsync(() => driver.ViewModel.Layout == layout, () => LayoutModeText.ToSetting(driver.ViewModel.Layout));
                     Layout();
                 }
             }

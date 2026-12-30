@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Woodpile.App.ViewModels;
 using Woodpile.WindowTests.Fixtures;
 using Xunit.Abstractions;
 
@@ -382,7 +383,7 @@ public sealed class HistoryWindowTests(HeadlessApp app, ITestOutputHelper output
             window.Height = 860;
             await driver.WaitForAsync(() => window.ClientSize.Width == 1400 && window.ClientSize.Height == 860,
                 () => $"{window.ClientSize}");
-            Assert.Equal("Bottom", driver.ViewModel.Layout);
+            Assert.Equal(LayoutMode.Bottom, driver.ViewModel.Layout);
             Layout();
 
             var historyGrid = driver.Find<Grid>("HistoryGrid");
@@ -451,7 +452,7 @@ public sealed class HistoryWindowTests(HeadlessApp app, ITestOutputHelper output
             window.Height = 1000;
             await driver.WaitForAsync(() => window.ClientSize.Width == 1400 && window.ClientSize.Height == 1000,
                 () => $"{window.ClientSize}");
-            Assert.Equal("Bottom", driver.ViewModel.Layout);
+            Assert.Equal(LayoutMode.Bottom, driver.ViewModel.Layout);
             Layout();
 
             var mainContent = driver.Find<Grid>("MainContentGrid");
@@ -521,7 +522,7 @@ public sealed class HistoryWindowTests(HeadlessApp app, ITestOutputHelper output
             await driver.WaitForAsync(
                 () => window.ClientSize.Width == window.MinWidth && window.ClientSize.Height == window.MinHeight,
                 () => $"{window.ClientSize}, min {window.MinWidth}x{window.MinHeight}");
-            Assert.Equal("Bottom", driver.ViewModel.Layout);
+            Assert.Equal(LayoutMode.Bottom, driver.ViewModel.Layout);
             Layout();
 
             var mainContent = driver.Find<Grid>("MainContentGrid");

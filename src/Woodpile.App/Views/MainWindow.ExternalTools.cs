@@ -86,7 +86,7 @@ public sealed partial class MainWindow
         {
             var error = await RunProgressCommandAsync(
                 tab,
-                "Resolve conflict",
+                ProgressTitle.For("Resolve conflict"),
                 (_, token) => tab.MarkConflictResolvedAsync(item.Path, shown, cancellationToken: token));
             if (string.IsNullOrEmpty(error))
             {

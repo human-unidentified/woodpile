@@ -166,7 +166,7 @@ public sealed partial class MainWindow
 
                 if (e.Key == Key.B && !hasShift && !hasAlt)
                 {
-                    var next = viewModel.SidebarMode == "Pinned" ? "AutoHide" : "Pinned";
+                    var next = viewModel.SidebarMode == SidebarMode.Pinned ? SidebarMode.AutoHide : SidebarMode.Pinned;
                     SwitchSidebarMode(viewModel, next);
                     e.Handled = true;
                     return;
@@ -174,21 +174,21 @@ public sealed partial class MainWindow
 
                 if ((e.Key is Key.D1 or Key.NumPad1) && !hasShift && !hasAlt)
                 {
-                    SwitchLayout(viewModel, "Bottom");
+                    SwitchLayout(viewModel, LayoutMode.Bottom);
                     e.Handled = true;
                     return;
                 }
 
                 if ((e.Key is Key.D2 or Key.NumPad2) && !hasShift && !hasAlt)
                 {
-                    SwitchLayout(viewModel, "Right");
+                    SwitchLayout(viewModel, LayoutMode.Right);
                     e.Handled = true;
                     return;
                 }
 
                 if ((e.Key is Key.D3 or Key.NumPad3) && !hasShift && !hasAlt)
                 {
-                    SwitchLayout(viewModel, "Off");
+                    SwitchLayout(viewModel, LayoutMode.Off);
                     e.Handled = true;
                     return;
                 }
@@ -223,13 +223,13 @@ public sealed partial class MainWindow
                 return;
             }
 
-            if (e.Key == Key.Escape && _currentLayout == "Off" && _offDetailsOpen)
+            if (e.Key == Key.Escape && _currentLayout == LayoutMode.Off && _offDetailsOpen)
             {
                 _offDetailsOpen = false;
                 ApplyLayout(_currentLayout);
                 e.Handled = true;
             }
-            else if (e.Key == Key.Enter && _currentLayout == "Off" && viewModel.ActiveTab?.CommitDetails.SelectedCommit is not null)
+            else if (e.Key == Key.Enter && _currentLayout == LayoutMode.Off && viewModel.ActiveTab?.CommitDetails.SelectedCommit is not null)
             {
                 _offDetailsOpen = true;
                 ApplyLayout(_currentLayout);

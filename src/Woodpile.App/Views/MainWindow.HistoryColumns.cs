@@ -48,7 +48,7 @@ public sealed partial class MainWindow
 
         var columns = HistoryHeaderGrid.ColumnDefinitions;
         columns[0].Width = new GridLength(viewModel.HistoryGraphColumnWidth);
-        if (_currentLayout == "Right")
+        if (_currentLayout == LayoutMode.Right)
         {
             return;
         }
@@ -58,14 +58,14 @@ public sealed partial class MainWindow
         columns[8].Width = new GridLength(viewModel.HistoryCommitColumnWidth);
     }
 
-    private void ApplyHistoryHeaderMode(string layout)
+    private void ApplyHistoryHeaderMode(LayoutMode layout)
     {
         if (HistoryHeaderGrid.ColumnDefinitions.Count < 9)
         {
             return;
         }
 
-        var compact = layout == "Right";
+        var compact = layout == LayoutMode.Right;
         HistoryDescriptionSplitter.IsVisible = !compact;
         HistoryAuthorHeader.IsVisible = !compact;
         HistoryAuthorSplitter.IsVisible = !compact;
@@ -156,7 +156,7 @@ public sealed partial class MainWindow
 
     private void AutoFitHistoryDetailColumns(TappedEventArgs e, bool author = false, bool date = false, bool commit = false)
     {
-        if (_currentLayout == "Right"
+        if (_currentLayout == LayoutMode.Right
             || DataContext is not MainWindowViewModel viewModel
             || viewModel.ActiveTab is not { } tab
             || HistoryHeaderGrid.ColumnDefinitions.Count < 9)
@@ -209,7 +209,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (_currentLayout == "Right")
+        if (_currentLayout == LayoutMode.Right)
         {
             var targetGraphWidth = graphWidth;
             if (HistoryHeaderGrid.Bounds.Width > 9)

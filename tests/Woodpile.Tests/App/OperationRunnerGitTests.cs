@@ -45,7 +45,7 @@ public sealed class OperationRunnerGitTests : IDisposable
     {
         await OpenTabAsync();
 
-        var error = await _runner.RunAsync(_tab, "Pushing", Succeed);
+        var error = await _runner.RunAsync(_tab, ProgressTitle.Push, Succeed);
 
         Assert.Null(error);
         Assert.False(_tab.Progress.IsVisible);
@@ -60,7 +60,7 @@ public sealed class OperationRunnerGitTests : IDisposable
 
         _main.ShowFullOutput = true;
 
-        await _runner.RunAsync(_tab, "Pushing", Succeed, detail: "to origin");
+        await _runner.RunAsync(_tab, ProgressTitle.Push, Succeed, detail: "to origin");
 
         Assert.True(_tab.Progress.IsVisible);
         Assert.Equal("Pushing", _tab.Progress.Title);
@@ -74,7 +74,7 @@ public sealed class OperationRunnerGitTests : IDisposable
 
         _main.ShowFullOutput = true;
 
-        await _runner.RunAsync(_tab, "Pushing", Succeed, closeOnSuccess: true);
+        await _runner.RunAsync(_tab, ProgressTitle.Push, Succeed, closeOnSuccess: true);
 
         Assert.False(_tab.Progress.IsVisible);
     });
@@ -127,7 +127,7 @@ public sealed class OperationRunnerGitTests : IDisposable
     {
         await OpenTabAsync();
 
-        var error = await _runner.RunAsync(_tab, "Pushing", (_, _) => throw GitError("  rejected\n"));
+        var error = await _runner.RunAsync(_tab, ProgressTitle.Push, (_, _) => throw GitError("  rejected\n"));
 
         Assert.Equal("rejected", error);
         Assert.Equal("Push failed", _tab.Progress.Title);
@@ -141,7 +141,7 @@ public sealed class OperationRunnerGitTests : IDisposable
     {
         await OpenTabAsync();
 
-        var error = await _runner.RunAsync(_tab, "Fetching", (_, _) => throw new OperationCanceledException());
+        var error = await _runner.RunAsync(_tab, ProgressTitle.Fetch, (_, _) => throw new OperationCanceledException());
 
         Assert.Equal("Operation cancelled.", error);
         Assert.Equal("Fetch cancelled", _tab.Progress.Title);
@@ -155,21 +155,26 @@ public sealed class OperationRunnerGitTests : IDisposable
 
         var thrown = new InvalidOperationException("broken");
 
-        var error = await _runner.RunAsync(_tab, "Checkout", (_, _) => throw thrown);
+        var error = await _runner.RunAsync(_tab, ProgressTitle.For("Checkout"), (_, _) => throw thrown);
 
         Assert.Equal("broken", error);
         Assert.Equal("Checkout failed", _tab.Progress.Title);
         Assert.Equal([("Checkout", (Exception)thrown)], _logged);
     });
 
+    public static TheoryData<ProgressTitle, string, string> ProgressTitles => new()
+    {
+        { ProgressTitle.Push, "Push failed", "Push cancelled" },
+        { ProgressTitle.Pull, "Pull failed", "Pull cancelled" },
+        { ProgressTitle.Fetch, "Fetch failed", "Fetch cancelled" },
+        { ProgressTitle.Commit, "Commit failed", "Commit cancelled" },
+        { ProgressTitle.For("Abort"), "Abort failed", "Abort cancelled" },
+        { ProgressTitle.For("Delete failed"), "Delete failed", "Delete cancelled" },
+    };
+
     [Theory]
-    [InlineData("Pushing", "Push failed", "Push cancelled")]
-    [InlineData("Pulling", "Pull failed", "Pull cancelled")]
-    [InlineData("Fetching", "Fetch failed", "Fetch cancelled")]
-    [InlineData("Committing", "Commit failed", "Commit cancelled")]
-    [InlineData("Abort", "Abort failed", "Abort cancelled")]
-    [InlineData("Delete failed", "Delete failed", "Delete cancelled")]
-    public Task Run_NamesTheResultInTheTitle(string title, string failed, string cancelled) => UiThread.Run(async () =>
+    [MemberData(nameof(ProgressTitles))]
+    public Task Run_NamesTheResultInTheTitle(ProgressTitle title, string failed, string cancelled) => UiThread.Run(async () =>
     {
         await OpenTabAsync();
 
@@ -187,10 +192,10 @@ public sealed class OperationRunnerGitTests : IDisposable
         await OpenTabAsync();
 
         var gate = new TaskCompletionSource<string?>();
-        var first = _runner.RunAsync(_tab, "Pulling", (_, _) => gate.Task);
+        var first = _runner.RunAsync(_tab, ProgressTitle.Pull, (_, _) => gate.Task);
         var started = false;
 
-        var error = await _runner.RunAsync(_tab, "Pushing", (_, _) =>
+        var error = await _runner.RunAsync(_tab, ProgressTitle.Push, (_, _) =>
         {
             started = true;
             return Task.FromResult<string?>(null);
@@ -211,7 +216,7 @@ public sealed class OperationRunnerGitTests : IDisposable
         var started = false;
         _runner.CloseAfterOperations = true;
 
-        var error = await _runner.RunAsync(_tab, "Pushing", (_, _) =>
+        var error = await _runner.RunAsync(_tab, ProgressTitle.Push, (_, _) =>
         {
             started = true;
             return Task.FromResult<string?>(null);
@@ -237,7 +242,7 @@ public sealed class OperationRunnerGitTests : IDisposable
         await StartConflictingMergeAsync();
         _dialogs.Answer(abort);
 
-        await _runner.RunAsync(_tab, "Pulling", StopThenFinish);
+        await _runner.RunAsync(_tab, ProgressTitle.Pull, StopThenFinish);
 
         Assert.Equal(
             new ConfirmRequest(
@@ -286,7 +291,7 @@ public sealed class OperationRunnerGitTests : IDisposable
 
         await StartConflictingMergeAsync();
 
-        await _runner.RunAsync(_tab, "Pulling", (output, token) =>
+        await _runner.RunAsync(_tab, ProgressTitle.Pull, (output, token) =>
         {
             _tab.Progress.IsClosing = true;
             return StopThenFinish(output, token);
@@ -302,7 +307,7 @@ public sealed class OperationRunnerGitTests : IDisposable
 
         await StartConflictingMergeAsync();
 
-        await _runner.RunAsync(_tab, "Pulling", (output, token) =>
+        await _runner.RunAsync(_tab, ProgressTitle.Pull, (output, token) =>
         {
             _runner.CloseAfterOperations = true;
             return StopThenFinish(output, token);
@@ -318,7 +323,7 @@ public sealed class OperationRunnerGitTests : IDisposable
 
         await StartConflictingMergeAsync();
 
-        await _runner.RunAsync(_tab, "Fetching", StopThenFinish, kind: ProgressKind.Network);
+        await _runner.RunAsync(_tab, ProgressTitle.Fetch, StopThenFinish, kind: ProgressKind.Network);
 
         Assert.Empty(_dialogs.Shown);
     });
@@ -328,7 +333,7 @@ public sealed class OperationRunnerGitTests : IDisposable
     {
         await OpenTabAsync();
 
-        await _runner.RunAsync(_tab, "Drop commit", StopThenFinish, kind: ProgressKind.Rewrite);
+        await _runner.RunAsync(_tab, ProgressTitle.For("Drop commit"), StopThenFinish, kind: ProgressKind.Rewrite);
 
         Assert.Equal("Git finished. To undo, restore the backup in Actions > Backups….", _main.StatusMessage);
         Assert.Empty(_dialogs.Shown);
@@ -339,7 +344,7 @@ public sealed class OperationRunnerGitTests : IDisposable
     {
         await OpenTabAsync();
 
-        await _runner.RunAsync(_tab, "Drop commit", StopBeforeStart, kind: ProgressKind.Rewrite);
+        await _runner.RunAsync(_tab, ProgressTitle.For("Drop commit"), StopBeforeStart, kind: ProgressKind.Rewrite);
 
         Assert.Equal(string.Empty, _main.StatusMessage);
     });
@@ -349,7 +354,7 @@ public sealed class OperationRunnerGitTests : IDisposable
     {
         await OpenTabAsync();
 
-        await _runner.RunAsync(_tab, "Pulling", StopThenFinish);
+        await _runner.RunAsync(_tab, ProgressTitle.Pull, StopThenFinish);
 
         Assert.True(_tab.Progress.IsVisible);
         Assert.Equal(ProgressStopText.StoppedAfterStep, _tab.Progress.Detail);
@@ -363,7 +368,7 @@ public sealed class OperationRunnerGitTests : IDisposable
     {
         await OpenTabAsync();
 
-        var error = await _runner.RunAsync(_tab, "Pulling", StopBeforeStart, kind: kind);
+        var error = await _runner.RunAsync(_tab, ProgressTitle.Pull, StopBeforeStart, kind: kind);
 
         Assert.Equal(expected, error);
     });
@@ -454,7 +459,7 @@ public sealed class OperationRunnerGitTests : IDisposable
         var git = new TaskCompletionSource();
         var first = _tab.DialogCommands.RunAsync(() => quiet
             ? _runner.RunQuietAsync(_tab, "Discard", _ => git.Task)
-            : _runner.RunAsync(_tab, "Pushing", async (_, _) =>
+            : _runner.RunAsync(_tab, ProgressTitle.Push, async (_, _) =>
             {
                 await git.Task;
                 return null;
@@ -487,7 +492,7 @@ public sealed class OperationRunnerGitTests : IDisposable
         }
         else
         {
-            await _runner.RunAsync(_tab, "Committing", Succeed);
+            await _runner.RunAsync(_tab, ProgressTitle.Commit, Succeed);
         }
 
         var opened = 0;

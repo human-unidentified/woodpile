@@ -45,14 +45,14 @@ public sealed partial class MainWindow : Window
     private static readonly (int BodyLines, int FileRows)[] FixedDetailsForms = [(3, 3), (2, 2), (1, 2)];
     private const double MinClickTargetHeight = 24;
 
-    private string _currentLayout = Settings.LayoutSettings.DefaultMode;
+    private LayoutMode _currentLayout = LayoutMode.Bottom;
     private bool _offDetailsOpen;
     private bool _sidebarOverlayOpen;
     private bool _layoutApplied;
     private bool _settingsApplied;
     private bool _enforcingConstraints;
     private bool _skipSessionSaveOnClose;
-    private string _currentSidebarMode = string.Empty;
+    private SidebarMode? _currentSidebarMode;
     private bool _placementInitialized;
     private PixelPoint? _pendingPosition;
     private PixelPoint _normalPosition;

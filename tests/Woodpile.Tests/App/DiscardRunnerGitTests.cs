@@ -51,7 +51,7 @@ public sealed class DiscardRunnerGitTests : IDisposable
         var gate = new TaskCompletionSource();
         var other = inTheQueue ? _tab.Session.RunMutatingAsync(_ => gate.Task) : Task.CompletedTask;
 
-        var error = await _runner.RunAsync(_tab, "Discard all", (output, token) =>
+        var error = await _runner.RunAsync(_tab, ProgressTitle.For("Discard all"), (output, token) =>
         {
             var discard = inTheQueue ? DiscardAllAsync(output, token) : null;
             _tab.Progress.RequestStop();
@@ -89,7 +89,7 @@ public sealed class DiscardRunnerGitTests : IDisposable
         string? message;
         if (all)
         {
-            message = await _runner.RunAsync(_tab, "Discard all", (_, token) =>
+            message = await _runner.RunAsync(_tab, ProgressTitle.For("Discard all"), (_, token) =>
                 _tab.DiscardAllChangesAsync(["a.txt", "b.txt", "ghost.txt"], [], shown, SaveDuringTheDiscard, token));
             title = _tab.Progress.Title;
         }

@@ -104,5 +104,5 @@ public sealed class PushFlow(MainWindowViewModel main, OperationRunner operation
             Dangerous: true));
 
     private Task PushAsync(RepoTabViewModel tab, PushOptions options) =>
-        operations.RunAsync(tab, "Pushing", (output, token) => tab.PushAsync(options, output, token), kind: ProgressKind.Network);
+        operations.RunAsync(tab, ProgressTitle.Push, (output, token) => tab.PushAsync(options, output, token), kind: ProgressKind.Network);
 }

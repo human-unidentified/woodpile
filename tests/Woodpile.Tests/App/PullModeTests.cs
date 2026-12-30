@@ -6,12 +6,12 @@ namespace Woodpile.Tests.App;
 public sealed class PullModeTests
 {
     [Theory]
-    [InlineData("merge", false, PullStrategy.Merge)]
-    [InlineData("merge", true, PullStrategy.Merge)]
-    [InlineData("rebase", false, PullStrategy.Rebase)]
-    [InlineData("rebase", true, PullStrategy.Rebase)]
-    [InlineData("ff-only", false, PullStrategy.FastForwardOnly)]
-    [InlineData("ff-only", true, PullStrategy.Rebase)]
-    public void For_UsesTheRepositorySettingBeforeTheLastChoice(string setting, bool lastWasRebase, PullStrategy expected) =>
+    [InlineData(PullBehavior.Merge, false, PullStrategy.Merge)]
+    [InlineData(PullBehavior.Merge, true, PullStrategy.Merge)]
+    [InlineData(PullBehavior.Rebase, false, PullStrategy.Rebase)]
+    [InlineData(PullBehavior.Rebase, true, PullStrategy.Rebase)]
+    [InlineData(PullBehavior.Default, false, PullStrategy.FastForwardOnly)]
+    [InlineData(PullBehavior.Default, true, PullStrategy.Rebase)]
+    public void For_UsesTheRepositorySettingBeforeTheLastChoice(PullBehavior setting, bool lastWasRebase, PullStrategy expected) =>
         Assert.Equal(expected, PullMode.For(setting, lastWasRebase));
 }

@@ -481,7 +481,7 @@ public sealed partial class MainWindow
 
         menu.Item(
             "Checkout",
-            () => RunProgressCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token)),
+            () => RunProgressCommandAsync(tab, ProgressTitle.For("Checkout"), (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token)),
             isEnabled: !branch.IsCurrent);
         menu.Item(
             $"Merge into {currentBranch}...",
@@ -503,7 +503,7 @@ public sealed partial class MainWindow
             hasUpstream ? $"Fast-forward to {upstream}" : "Fast-forward",
             () => RunProgressCommandAsync(
                 tab,
-                "Fast-forward",
+                ProgressTitle.For("Fast-forward"),
                 (output, token) => hasRemoteParts
                     ? tab.FastForwardBranchAsync(remote, remoteBranch, branch.Name, output, token)
                     : Task.FromResult<string?>(null),
@@ -514,7 +514,7 @@ public sealed partial class MainWindow
             hasUpstream ? $"Push to {upstream}" : "Push",
             () => RunProgressCommandAsync(
                 tab,
-                "Push",
+                ProgressTitle.For("Push"),
                 (output, token) => hasRemoteParts
                     ? tab.PushAsync(new PushOptions(remote, branch.Name, remoteBranch, Track: true), output, token)
                     : Task.FromResult<string?>(null),
@@ -550,7 +550,7 @@ public sealed partial class MainWindow
                 upstreamName,
                 () => RunProgressCommandAsync(
                     tab,
-                    upstreamName,
+                    ProgressTitle.For(upstreamName),
                     (output, token) => tab.TrackBranchAsync(branch.Name, upstreamName, output, token)));
         }
 
@@ -563,7 +563,7 @@ public sealed partial class MainWindow
                 "Stop tracking",
                 () => RunProgressCommandAsync(
                     tab,
-                    "Stop tracking",
+                    ProgressTitle.For("Stop tracking"),
                     (output, token) => tab.UntrackBranchAsync(branch.Name, output, token)));
         }
 
@@ -675,7 +675,7 @@ public sealed partial class MainWindow
 
             await RunProgressCommandAsync(
                 tab,
-                "Checkout detached",
+                ProgressTitle.For("Checkout detached"),
                 (output, token) => tab.CheckoutDetachedAsync(commit.Sha, output, token));
         }, isEnabled: !commit.IsHead);
         menu.Item("Merge into current…",
@@ -694,7 +694,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            await RunProgressCommandAsync(tab, "Cherry-pick", (output, token) => tab.CherryPickAsync(commit.Sha, output, token));
+            await RunProgressCommandAsync(tab, ProgressTitle.For("Cherry-pick"), (output, token) => tab.CherryPickAsync(commit.Sha, output, token));
         }, isEnabled: !commit.IsHead);
         menu.Item("Revert", async () =>
         {
@@ -709,7 +709,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            await RunProgressCommandAsync(tab, "Revert", (output, token) => tab.RevertAsync(commit.Sha, output, token));
+            await RunProgressCommandAsync(tab, ProgressTitle.For("Revert"), (output, token) => tab.RevertAsync(commit.Sha, output, token));
         });
         var commitLabel = $"{commit.ShortSha} ({commit.Subject})";
         menu.Item("Reset soft", () => ConfirmAndResetAsync(tab, commit.Sha, commit.ShortSha, commitLabel, ResetMode.Soft, "Changes stay staged."));
@@ -776,7 +776,7 @@ public sealed partial class MainWindow
 
         await RunProgressCommandAsync(
             tab,
-            label,
+            ProgressTitle.For(label),
             (output, token) => scan is null
                 ? tab.ResetAsync(targetRev, mode, output, token)
                 : tab.ResetHardAsync(targetRev, scan.Files, token));

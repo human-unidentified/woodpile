@@ -73,10 +73,10 @@ public sealed class SettingsDialog : DialogBase
     private readonly TextBlock _diffFontDescription;
     private FontSelection _uiFontSelection;
     private FontSelection _diffFontSelection;
-    private string _layoutMode;
-    private string _sidebarMode;
+    private LayoutMode _layoutMode;
+    private SidebarMode _sidebarMode;
     private readonly TextBox _baseBranchBox;
-    private string _pullBehavior;
+    private PullBehavior _pullBehavior;
     private readonly CheckBox _ignoreDirtySubmodulesBox;
     private readonly TextBox _tabNameBox;
     private readonly TextBox _worktreeTemplateBox;
@@ -206,9 +206,9 @@ public sealed class SettingsDialog : DialogBase
         var uiFontButtons = ButtonPair(changeUiFontButton, resetUiFontButton);
         var diffFontButtons = ButtonPair(changeDiffFontButton, resetDiffFontButton);
 
-        _layoutMode = NormalizeOption(initial.LayoutMode, LayoutLabels, Settings.LayoutSettings.DefaultMode);
-        _sidebarMode = NormalizeSidebarValue(initial.SidebarMode);
-        _pullBehavior = NormalizePullValue(initial.RepositoryPullBehavior);
+        _layoutMode = initial.LayoutMode;
+        _sidebarMode = initial.SidebarMode;
+        _pullBehavior = initial.RepositoryPullBehavior;
 
         var hasRepository = !string.IsNullOrWhiteSpace(activeRepoPath);
         _tabNameBox = new TextBox
@@ -376,9 +376,9 @@ public sealed class SettingsDialog : DialogBase
             diffFontButtons,
             EditorWidth.Auto,
             "Font used for diffs and file contents. Reset returns the default font.");
-        var layoutControl = Segmented(LayoutLabels, _layoutMode, selected =>
+        var layoutControl = Segmented(LayoutLabels, LayoutModeText.ToSetting(_layoutMode), selected =>
         {
-            _layoutMode = selected;
+            _layoutMode = LayoutModeText.Parse(selected);
             NotifyChanged();
         });
         var layoutRow = new FormRow(
@@ -392,7 +392,7 @@ public sealed class SettingsDialog : DialogBase
             SidebarLabel(_sidebarMode),
             selected =>
             {
-                _sidebarMode = NormalizeSidebarValue(selected);
+                _sidebarMode = SidebarValue(selected);
                 NotifyChanged();
             });
         var sidebarRow = new FormRow(
@@ -1134,51 +1134,32 @@ public sealed class SettingsDialog : DialogBase
         options.FirstOrDefault(option => string.Equals(option, value, StringComparison.OrdinalIgnoreCase))
         ?? fallback;
 
-    private static string NormalizeSidebarValue(string? value)
+    private static SidebarMode SidebarValue(string label) => label switch
     {
-        if (string.Equals(value, "Collapsed", StringComparison.OrdinalIgnoreCase))
-        {
-            return "Collapsed";
-        }
+        "Collapsed" => SidebarMode.Collapsed,
+        "Auto-hide" => SidebarMode.AutoHide,
+        _ => SidebarMode.Pinned,
+    };
 
-        if (string.Equals(value, "AutoHide", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(value, "Auto-hide", StringComparison.OrdinalIgnoreCase))
-        {
-            return "AutoHide";
-        }
-
-        return Settings.SidebarSettings.DefaultMode;
-    }
-
-    private static string SidebarLabel(string value) => value == "AutoHide" ? "Auto-hide" : value;
-
-    private static string NormalizePullValue(string? value)
+    private static string SidebarLabel(SidebarMode value) => value switch
     {
-        if (string.Equals(value, "merge", StringComparison.OrdinalIgnoreCase))
-        {
-            return "merge";
-        }
+        SidebarMode.Collapsed => "Collapsed",
+        SidebarMode.AutoHide => "Auto-hide",
+        _ => "Pinned",
+    };
 
-        if (string.Equals(value, "rebase", StringComparison.OrdinalIgnoreCase))
-        {
-            return "rebase";
-        }
-
-        return Settings.RepositorySettings.DefaultPullBehavior;
-    }
-
-    private static string PullLabel(string value) => value switch
+    private static string PullLabel(PullBehavior value) => value switch
     {
-        "merge" => "Merge",
-        "rebase" => "Rebase",
+        PullBehavior.Merge => "Merge",
+        PullBehavior.Rebase => "Rebase",
         _ => "Fast-forward only",
     };
 
-    private static string PullValue(string label) => label switch
+    private static PullBehavior PullValue(string label) => label switch
     {
-        "Merge" => "merge",
-        "Rebase" => "rebase",
-        _ => Settings.RepositorySettings.DefaultPullBehavior,
+        "Merge" => PullBehavior.Merge,
+        "Rebase" => PullBehavior.Rebase,
+        _ => PullBehavior.Default,
     };
 
     private static string NormalizeAccentValue(string? accent)

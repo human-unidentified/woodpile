@@ -39,11 +39,11 @@ public sealed partial class MainWindow
     {
         if (sender is MenuItem { Tag: string mode } && DataContext is MainWindowViewModel viewModel)
         {
-            SwitchSidebarMode(viewModel, mode);
+            SwitchSidebarMode(viewModel, SidebarModeText.Parse(mode));
         }
     }
 
-    private void SwitchSidebarMode(MainWindowViewModel viewModel, string mode)
+    private void SwitchSidebarMode(MainWindowViewModel viewModel, SidebarMode mode)
     {
         CapturePinnedSidebarWidth(viewModel, SidebarBorder);
         viewModel.SetSidebarMode(mode);
@@ -57,7 +57,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        var next = viewModel.SidebarMode == "Pinned" ? "AutoHide" : "Pinned";
+        var next = viewModel.SidebarMode == SidebarMode.Pinned ? SidebarMode.AutoHide : SidebarMode.Pinned;
         SwitchSidebarMode(viewModel, next);
     }
 
@@ -112,7 +112,7 @@ public sealed partial class MainWindow
 
     private void OnSidebarHoverEdgeEntered(object? sender, PointerEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel && viewModel.SidebarMode == "AutoHide")
+        if (DataContext is MainWindowViewModel viewModel && viewModel.SidebarMode == SidebarMode.AutoHide)
         {
             _sidebarOverlayOpen = true;
             ApplySidebarMode(viewModel.SidebarMode);
@@ -136,15 +136,15 @@ public sealed partial class MainWindow
         }
 
         var mode = ResolveSidebarMode(viewModel.SidebarMode);
-        if (!string.Equals(_currentSidebarMode, mode, StringComparison.Ordinal))
+        if (_currentSidebarMode != mode)
         {
             ApplySidebarMode(viewModel.SidebarMode);
         }
     }
 
-    private string ResolveSidebarMode(string mode)
+    private SidebarMode ResolveSidebarMode(SidebarMode mode)
     {
-        if (mode != "Pinned")
+        if (mode != SidebarMode.Pinned)
         {
             return mode;
         }
@@ -152,11 +152,11 @@ public sealed partial class MainWindow
         var width = ClientSize.Width > 0 ? ClientSize.Width : Width;
         var required = LayoutLimits.SidebarMinWidth + LayoutLimits.SplitterSize + GetMainContentMinWidth();
         return width > 0 && (width <= AutoCollapseSidebarWidth || width < required)
-            ? "Collapsed"
+            ? SidebarMode.Collapsed
             : mode;
     }
 
-    private void ApplySidebarMode(string mode)
+    private void ApplySidebarMode(SidebarMode mode)
     {
         mode = ResolveSidebarMode(mode);
         _currentSidebarMode = mode;
@@ -169,7 +169,7 @@ public sealed partial class MainWindow
         columns[2].MinWidth = mainMinWidth;
         columns[2].Width = new GridLength(1, GridUnitType.Star);
 
-        if (mode == "Pinned")
+        if (mode == SidebarMode.Pinned)
         {
             _sidebarOverlayOpen = false;
             var sidebarWidth = Math.Max(
@@ -193,7 +193,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (mode == "Collapsed")
+        if (mode == SidebarMode.Collapsed)
         {
             columns[0].MinWidth = 48;
             columns[0].Width = new GridLength(48);
@@ -206,9 +206,9 @@ public sealed partial class MainWindow
 
         Grid.SetColumn(MainContentGrid, 2);
         SidebarSplitter.IsVisible = false;
-        SidebarRevealButton.IsVisible = mode == "Collapsed";
+        SidebarRevealButton.IsVisible = mode == SidebarMode.Collapsed;
         Grid.SetColumn(SidebarRevealButton, 0);
-        SidebarHoverEdge.IsVisible = mode == "AutoHide";
+        SidebarHoverEdge.IsVisible = mode == SidebarMode.AutoHide;
 
         if (_sidebarOverlayOpen)
         {
@@ -909,6 +909,6 @@ public sealed partial class MainWindow
             return;
         }
 
-        await RunProgressCommandAsync(tab, "Checkout", (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token));
+        await RunProgressCommandAsync(tab, ProgressTitle.For("Checkout"), (_, token) => viewModel.CheckoutBranchAsync(tab, branch.Name, token));
     }
 }

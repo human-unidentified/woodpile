@@ -119,7 +119,7 @@ public sealed partial class MainWindow
 
         var error = await RunProgressCommandAsync(
             tab,
-            "Optimizing repository",
+            ProgressTitle.For("Optimizing repository"),
             (output, token) => tab.Health.OptimizeRepositoryAsync(output, token));
         if (error is not null || !viewModel.Tabs.Contains(tab))
         {
@@ -202,12 +202,12 @@ public sealed partial class MainWindow
         ApplyTheme(viewModel.Theme);
         ApplyColors(viewModel);
         ApplyFontSettings(viewModel);
-        if (!string.Equals(_currentLayout, viewModel.Layout, StringComparison.Ordinal))
+        if (_currentLayout != viewModel.Layout)
         {
             ApplyLayout(viewModel.Layout);
         }
 
-        if (!string.Equals(_currentSidebarMode, ResolveSidebarMode(viewModel.SidebarMode), StringComparison.Ordinal))
+        if (_currentSidebarMode != ResolveSidebarMode(viewModel.SidebarMode))
         {
             ApplySidebarMode(viewModel.SidebarMode);
         }

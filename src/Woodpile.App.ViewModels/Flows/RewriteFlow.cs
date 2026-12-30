@@ -58,7 +58,7 @@ public sealed class RewriteFlow(
             if (confirmDeleteOld)
             {
                 var refNames = action.Backups.Select(backup => backup.RefName).ToList();
-                await operations.RunAsync(tab, "Delete old backups", (output, token) =>
+                await operations.RunAsync(tab, ProgressTitle.For("Delete old backups"), (output, token) =>
                     tab.DeleteRewriteBackupsAsync(refNames, output, token));
             }
 
@@ -70,7 +70,7 @@ public sealed class RewriteFlow(
         {
             // Creating a branch or a stash entry loses nothing, so no dialog asks first.
             var isBranch = selected.Kind == BackupKind.Branch;
-            var error = await operations.RunAsync(tab, isBranch ? "Restore branch" : "Restore stash", (output, token) =>
+            var error = await operations.RunAsync(tab, ProgressTitle.For(isBranch ? "Restore branch" : "Restore stash"), (output, token) =>
                 tab.RestoreRefBackupAsync(selected.RefName, output, token));
             if (error is null)
             {
@@ -113,7 +113,7 @@ public sealed class RewriteFlow(
                 Dangerous: true));
             if (confirm)
             {
-                await operations.RunAsync(tab, "Delete backup", (output, token) =>
+                await operations.RunAsync(tab, ProgressTitle.For("Delete backup"), (output, token) =>
                     tab.DeleteRewriteBackupAsync(selected.RefName, output, token));
             }
         }
@@ -160,7 +160,7 @@ public sealed class RewriteFlow(
 
         var error = await operations.RunAsync(
             tab,
-            "Reword commit",
+            ProgressTitle.For("Reword commit"),
             (output, token) => tab.RewordCommitAsync(commit.Sha, result.TrimEnd(), _executablePath(), output, token),
             kind: ProgressKind.Rewrite);
         if (string.IsNullOrEmpty(error))
@@ -204,7 +204,7 @@ public sealed class RewriteFlow(
 
         var error = await operations.RunAsync(
             tab,
-            "Fixup commit",
+            ProgressTitle.For("Fixup commit"),
             (output, token) => tab.FixupCommitAsync(commit.Sha, _executablePath(), output, token),
             kind: ProgressKind.Rewrite);
         if (string.IsNullOrEmpty(error))
@@ -246,7 +246,7 @@ public sealed class RewriteFlow(
 
         var error = await operations.RunAsync(
             tab,
-            "Drop commit",
+            ProgressTitle.For("Drop commit"),
             (output, token) => tab.DropCommitAsync(commit.Sha, _executablePath(), output, token),
             kind: ProgressKind.Rewrite);
         if (string.IsNullOrEmpty(error))
@@ -352,7 +352,7 @@ public sealed class RewriteFlow(
         bool stashLocalChanges)
     {
         string? stash = null;
-        var error = await operations.RunAsync(tab, title, (output, token) =>
+        var error = await operations.RunAsync(tab, ProgressTitle.For(title), (output, token) =>
             tab.UndoRewriteAsync(backupRef, stashLocalChanges, name => stash = name, output, token));
         if (stash is not null)
         {

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Woodpile.App.ViewModels;
 using Woodpile.Tests.Fixtures;
 using Woodpile.WindowTests.Fixtures;
 
@@ -93,7 +94,7 @@ public sealed class CommitHeaderSplitterWindowTests(HeadlessApp app)
             var saved = view.Height;
 
             driver.Press(PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => driver.ViewModel.Layout == "Right");
+            await driver.WaitForAsync(() => driver.ViewModel.Layout == LayoutMode.Right);
             view.Layout();
 
             // The diff splitter still sizes the file area.
@@ -110,7 +111,7 @@ public sealed class CommitHeaderSplitterWindowTests(HeadlessApp app)
             Assert.Equal(saved + 70, SavedHeight());
 
             driver.Press(PhysicalKey.Digit3, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => driver.ViewModel.Layout == "Off");
+            await driver.WaitForAsync(() => driver.ViewModel.Layout == LayoutMode.Off);
             view.Layout();
             WindowDriver.Click(driver.Find<ListBox>("HistoryList").ContainerFromIndex(0)!, times: 2);
             await driver.WaitForAsync(() => view.Details.IsVisible);

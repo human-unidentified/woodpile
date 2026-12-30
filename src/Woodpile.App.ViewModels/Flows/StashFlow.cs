@@ -19,7 +19,7 @@ public sealed class StashFlow(MainWindowViewModel main, OperationRunner operatio
 
         await operations.RunAsync(
             tab,
-            "Stashing",
+            ProgressTitle.For("Stashing"),
             (output, token) => tab.CreateStashAsync(result.Message, result.IncludeUntracked, output, token));
     }
 
@@ -42,13 +42,13 @@ public sealed class StashFlow(MainWindowViewModel main, OperationRunner operatio
     public Task ApplyAsync(RepoTabViewModel tab, StashItem entry) =>
         operations.RunAsync(
             tab,
-            "Apply",
+            ProgressTitle.For("Apply"),
             (output, token) => tab.ApplyStashAsync(entry.RefName, output, entry.Sha, cancellationToken: token));
 
     public Task PopAsync(RepoTabViewModel tab, StashItem entry) =>
         operations.RunAsync(
             tab,
-            "Pop",
+            ProgressTitle.For("Pop"),
             (output, token) => tab.PopStashAsync(entry.RefName, output, entry.Sha, cancellationToken: token));
 
     public async Task DropAsync(RepoTabViewModel tab, StashItem entry)
@@ -67,7 +67,7 @@ public sealed class StashFlow(MainWindowViewModel main, OperationRunner operatio
 
         await operations.RunAsync(
             tab,
-            "Drop stash",
+            ProgressTitle.For("Drop stash"),
             (output, token) => tab.DropStashAsync(entry.RefName, output, entry.Sha, cancellationToken: token));
     }
 }

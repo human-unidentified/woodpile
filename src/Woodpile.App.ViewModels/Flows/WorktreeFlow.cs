@@ -178,7 +178,7 @@ public sealed class WorktreeFlow(
         RewriteBackup? backup = null;
         await operations.RunAsync(
             commandTab,
-            "Remove worktree",
+            ProgressTitle.For("Remove worktree"),
             (output, token) => RemoveAsync(
                 commandTab,
                 item,
@@ -202,7 +202,7 @@ public sealed class WorktreeFlow(
         IReadOnlyList<RewriteBackup> backups = [];
         await operations.RunAfterCheckAsync(
             tab,
-            "Prune worktrees",
+            ProgressTitle.For("Prune worktrees"),
             async token => CreatePruneQuestion(
                 await worktreeOps.ReadLostPruneHeadsAsync(tab.RepoPath, token),
                 await losses.ReadLostPruneSubmodulesAsync(tab.RepoPath, token)),

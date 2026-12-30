@@ -14,7 +14,7 @@ public sealed partial class MainWindow
 
     private Task<string?> RunProgressCommandAsync(
         RepoTabViewModel tab,
-        string title,
+        ProgressTitle title,
         Func<Action<string>, CancellationToken, Task<string?>> action,
         string? detail = null,
         bool closeOnSuccess = false,

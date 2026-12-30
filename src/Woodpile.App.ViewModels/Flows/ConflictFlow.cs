@@ -29,7 +29,7 @@ public sealed class ConflictFlow(
 
     public async Task UndoResolvedAsync(RepoTabViewModel tab, ConflictFileItem item)
     {
-        await operations.RunAsync(tab, "Undo resolve", (output, token) => tab.UnresolveConflictAsync(item.Path, token));
+        await operations.RunAsync(tab, ProgressTitle.For("Undo resolve"), (output, token) => tab.UnresolveConflictAsync(item.Path, token));
         if (!tab.ConflictFiles.Any(file => file.IsOpen && file.Path == item.Path))
         {
             main.StatusMessage = $"Nothing to undo for {item.Path}.";
@@ -57,13 +57,13 @@ public sealed class ConflictFlow(
             return;
         }
 
-        await operations.RunAsync(tab, "Skip", (output, token) => tab.SkipOperationAsync(shown, output, token));
+        await operations.RunAsync(tab, ProgressTitle.For("Skip"), (output, token) => tab.SkipOperationAsync(shown, output, token));
     }
 
     public async Task ContinueAsync(RepoTabViewModel tab)
     {
         var shown = tab.ShownOperation;
-        await operations.RunAsync(tab, "Continue", (output, token) => tab.ContinueOperationAsync(shown, output, token));
+        await operations.RunAsync(tab, ProgressTitle.For("Continue"), (output, token) => tab.ContinueOperationAsync(shown, output, token));
     }
 
     private async Task ResolveAsync(RepoTabViewModel tab, ConflictFileItem item, Resolution resolution)
@@ -109,7 +109,7 @@ public sealed class ConflictFlow(
 
         await operations.RunAsync(
             tab,
-            "Resolve conflict",
+            ProgressTitle.For("Resolve conflict"),
             (_, token) => resolution == Resolution.MarkResolved
                 ? tab.MarkConflictResolvedAsync(item.Path, shown, allowConflictMarkers, token)
                 : tab.TakeConflictSideAsync(item.Path, resolution == Resolution.Ours, shown, token));

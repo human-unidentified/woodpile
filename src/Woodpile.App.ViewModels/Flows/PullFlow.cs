@@ -44,7 +44,7 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
             main.PullCommitMerged,
             main.PullIncludeMessages,
             main.PullNoFastForward,
-            PullMode.For(main.GetRepositorySettings(tab.RepoPath).PullBehavior, main.PullRebase),
+            PullMode.For(PullBehaviorText.Parse(main.GetRepositorySettings(tab.RepoPath).PullBehavior), main.PullRebase),
             ReadBranchesAsync,
             remote => tab.ListRemoteHeadsAsync(remote),
             Behind: selectedRemoteBranch is null && tab.HasBehind ? tab.Behind : null);
@@ -70,7 +70,7 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
             result.Rebase,
             result.FastForwardOnly);
         var detail = $"{result.Remote}/{result.RemoteBranch} into {tab.BranchName}";
-        await PullAsync(tab, "Pulling", options, detail);
+        await PullAsync(tab, ProgressTitle.Pull, options, detail);
 
         async Task<IReadOnlyList<string>> ReadBranchesAsync(string remote)
         {
@@ -88,8 +88,8 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
     public Task RunUpstreamAsync(RepoTabViewModel tab)
     {
         // A pull without the dialog does not show its mode, so a last choice from another repository must not start a rebase.
-        var strategy = PullMode.For(main.GetRepositorySettings(tab.RepoPath).PullBehavior, lastWasRebase: false);
-        return PullAsync(tab, "Pull", new PullOptions(
+        var strategy = PullMode.For(PullBehaviorText.Parse(main.GetRepositorySettings(tab.RepoPath).PullBehavior), lastWasRebase: false);
+        return PullAsync(tab, ProgressTitle.For("Pull"), new PullOptions(
             Rebase: strategy == PullStrategy.Rebase,
             FastForwardOnly: strategy == PullStrategy.FastForwardOnly));
     }
@@ -100,7 +100,7 @@ public sealed class PullFlow(MainWindowViewModel main, OperationRunner operation
         return dialogs.ShowErrorAsync("Pull", message);
     }
 
-    private Task PullAsync(RepoTabViewModel tab, string title, PullOptions options, string? detail = null) =>
+    private Task PullAsync(RepoTabViewModel tab, ProgressTitle title, PullOptions options, string? detail = null) =>
         operations.RunAsync(
             tab,
             title,

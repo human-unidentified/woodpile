@@ -43,7 +43,7 @@ public sealed class MergeFlow(MainWindowViewModel main, OperationRunner operatio
 
         await operations.RunAsync(
             tab,
-            "Merging",
+            ProgressTitle.For("Merging"),
             (output, token) => tab.MergeBranchAsync(sourceRef, result.Mode, output, token));
     }
 
