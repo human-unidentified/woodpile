@@ -44,6 +44,9 @@ public sealed class ChangesWindowTests(HeadlessApp app)
             driver.Press(PhysicalKey.Delete);
             var dialog = await driver.WaitForDialogAsync<ConfirmDialog>();
             Assert.Equal("Discard changes", dialog.Title);
+            var texts = dialog.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text ?? string.Empty).ToList();
+            Assert.Contains(texts, text => text.Contains("Woodpile keeps a backup in Actions > Backups.", StringComparison.Ordinal));
+            Assert.DoesNotContain(texts, text => text.Contains("cannot be undone", StringComparison.Ordinal));
             Assert.Equal("Cancel", (dialog.FocusManager!.GetFocusedElement() as Button)?.Content);
 
             WindowDriver.Press(dialog, PhysicalKey.Enter);

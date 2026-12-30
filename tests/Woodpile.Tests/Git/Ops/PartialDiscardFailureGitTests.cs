@@ -49,6 +49,10 @@ public sealed class PartialDiscardFailureGitTests : IDisposable
         Assert.StartsWith($"Nothing was discarded. '{Name}' is as it was before the discard.\n", error.Message);
         Assert.Equal(before, File.ReadAllBytes(FullPath));
         Assert.Empty(Copies(".git"));
+        var backup = Assert.Single(await new RewriteOps(_repo.Runner).ListBackupsAsync(_repo.RepoPath));
+        Assert.Equal(BackupKind.Discard, backup.Kind);
+        Assert.Equal(Edited, _repo.Run("show", $"{backup.RefName}:{Name}").StandardOutput);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(_repo.RepoPath, ".git"), "woodpile-backup-*"));
     }
 
     [Fact]
@@ -102,12 +106,28 @@ public sealed class PartialDiscardFailureGitTests : IDisposable
     }
 
     [NeedsFact(MachineAbility.DenyNewFolder)]
-    public async Task CopyFails_StopsBeforeGitRuns()
+    public async Task BackupFails_StopsBeforeGitRuns()
     {
         var file = await ReadDiffAsync();
         FolderAccess.DenyCreate(Path.Combine(_root, ".git"));
 
         var error = await FailAsync(file);
+
+        Assert.StartsWith($"Nothing was discarded. The edits in '{Name}' could not be backed up first.\n", error.Message);
+        Assert.Equal(Edited, File.ReadAllText(FullPath));
+    }
+
+    [NeedsFact(MachineAbility.DenyNewFolder)]
+    public async Task CopyFails_StopsBeforeGitRuns()
+    {
+        FolderAccess.DenyCreate(Path.Combine(_root, ".git"));
+
+        var error = await Assert.ThrowsAsync<DiscardException>(() => WorktreeFileCopy.ProtectAsync(
+            _repo.Runner,
+            _root,
+            Name,
+            () => Task.FromException(new InvalidOperationException("git ran")),
+            CancellationToken.None));
 
         Assert.StartsWith($"Nothing was discarded. '{Name}' could not be copied to the git folder first.\n", error.Message);
         Assert.Equal(Edited, File.ReadAllText(FullPath));

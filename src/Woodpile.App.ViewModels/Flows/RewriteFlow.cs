@@ -66,7 +66,11 @@ public sealed class RewriteFlow(
         }
 
         var selected = action.Backups[0];
-        if (action.Kind == RewriteBackupActionKind.Restore && selected.Kind != BackupKind.Head)
+        if (action.Kind == RewriteBackupActionKind.Restore && selected.Kind == BackupKind.Discard)
+        {
+            await RestoreDiscardBackupAsync(tab, selected);
+        }
+        else if (action.Kind == RewriteBackupActionKind.Restore && selected.Kind != BackupKind.Head)
         {
             // Creating a branch or a stash entry loses nothing, so no dialog asks first.
             var isBranch = selected.Kind == BackupKind.Branch;
@@ -116,6 +120,46 @@ public sealed class RewriteFlow(
                 await operations.RunAsync(tab, ProgressTitle.For("Delete backup"), (output, token) =>
                     tab.DeleteRewriteBackupAsync(selected.RefName, output, token));
             }
+        }
+    }
+
+    private async Task RestoreDiscardBackupAsync(RepoTabViewModel tab, RewriteBackup backup)
+    {
+        IReadOnlyList<string> files;
+        try
+        {
+            files = await new RewriteOps(tab.Session.Runner).ReadDiscardBackupFilesAsync(tab.RepoPath, backup.RefName);
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            main.BeginDialog(tab);
+            await dialogs.ShowErrorAsync("Restore backup", UiErrors.Format(exception));
+            return;
+        }
+
+        main.BeginDialog(tab);
+        var confirm = await dialogs.ConfirmAsync(new ConfirmRequest(
+            "Restore backup",
+            $"Restore {files.Count} {(files.Count == 1 ? "file" : "files")} from backup {backup.ShortSha} ({backup.CreatedAt.LocalDateTime:yyyy-MM-dd HH:mm:ss})?",
+            "The current edits in these files are replaced. Woodpile keeps a backup of their current content in Actions > Backups.",
+            "Restore",
+            Dangerous: true,
+            files));
+        if (!confirm)
+        {
+            return;
+        }
+
+        var restored = 0;
+        var error = await operations.RunAsync(tab, ProgressTitle.For("Restore backup"), (output, token) =>
+            tab.ExecuteAndRefreshAsync(async commandToken =>
+            {
+                restored = await new RewriteOps(tab.Session.Runner)
+                    .RestoreDiscardBackupAsync(tab.RepoPath, backup.RefName, output, commandToken);
+            }, token));
+        if (error is null)
+        {
+            main.StatusMessage = $"Restored {restored} {(restored == 1 ? "file" : "files")} from backup {backup.ShortSha}.";
         }
     }
 

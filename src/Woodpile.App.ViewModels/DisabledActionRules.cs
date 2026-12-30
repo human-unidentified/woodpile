@@ -11,7 +11,7 @@ public static class DisabledActionRules
     public static string? RestoreBackupBlockedReason(RewriteBackup backup, IEnumerable<string> localBranches, string? operationReason) =>
         backup.Kind switch
         {
-            BackupKind.Head => operationReason,
+            BackupKind.Head or BackupKind.Discard => operationReason,
             BackupKind.Branch when localBranches.Contains(backup.Branch, StringComparer.Ordinal) =>
                 $"A branch named {backup.Branch} already exists",
             _ => null,

@@ -1,3 +1,4 @@
+using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
 
@@ -13,11 +14,13 @@ public sealed class DiscardOps
 
     private readonly RepoSession _session;
     private readonly IPlatformShell _shell;
+    private readonly RewriteOps _backups;
 
-    public DiscardOps(RepoSession session, IPlatformShell shell)
+    public DiscardOps(RepoSession session, IPlatformShell shell, RewriteOps? backups = null)
     {
         _session = session;
         _shell = shell;
+        _backups = backups ?? new RewriteOps(session.Runner);
     }
 
     /// <summary>
@@ -45,20 +48,35 @@ public sealed class DiscardOps
             ThrowIfIndexIsLocked();
         }
 
-        await ChangeAsync(untrackedFiles, trackedPaths, async steps =>
+        cancellationToken.ThrowIfCancellationRequested();
+        var backup = await CreateBackupAsync(trackedPaths, cancellationToken).ConfigureAwait(false);
+        try
         {
-            await RemoveFromIndexAsync(intentToAdd ?? [], onOutput, steps).ConfigureAwait(false);
-            foreach (var folder in untrackedFolders)
+            await ChangeAsync(untrackedFiles, trackedPaths, async steps =>
             {
-                DeleteEmptyDirectories(ToFullPath(folder));
-            }
+                await RemoveFromIndexAsync(intentToAdd ?? [], onOutput, steps).ConfigureAwait(false);
+                foreach (var folder in untrackedFolders)
+                {
+                    DeleteEmptyDirectories(ToFullPath(folder));
+                }
 
-            var unchanged = await SkipChangedAsync(trackedPaths, shown, index, index, checkedLinks, steps).ConfigureAwait(false);
-            steps.RestoreStarts();
-            await new IndexOps(_session.Runner)
-                .RestoreWorktreeAsync(_session.RepoPath, unchanged, onOutput, CancellationToken.None)
-                .ConfigureAwait(false);
-        }, cancellationToken).ConfigureAwait(false);
+                var unchanged = await SkipChangedAsync(trackedPaths, shown, index, index, checkedLinks, steps).ConfigureAwait(false);
+                steps.RestoreStarts();
+                await new IndexOps(_session.Runner)
+                    .RestoreWorktreeAsync(_session.RepoPath, unchanged, onOutput, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            await DeleteBackupQuietlyAsync(backup).ConfigureAwait(false);
+            throw;
+        }
+        catch (DiscardException exception) when (exception.Message.StartsWith("Nothing was discarded.", StringComparison.Ordinal))
+        {
+            await DeleteBackupQuietlyAsync(backup).ConfigureAwait(false);
+            throw;
+        }
     }
 
     /// <summary>
@@ -113,20 +131,75 @@ public sealed class DiscardOps
         ThrowIfIndexIsLocked();
 
         var tracked = paths.Where(head.ContainsKey).ToList();
-        await ChangeAsync(newFiles, tracked, async steps =>
+        cancellationToken.ThrowIfCancellationRequested();
+        var backup = await CreateBackupAsync(tracked, cancellationToken).ConfigureAwait(false);
+        try
         {
-            // git restore fails for a path that only the index has when HEAD has a file or a folder in its place.
-            await RemoveFromIndexAsync(
-                paths.Where(path => index.ContainsKey(path) && !head.ContainsKey(path)).ToList(), onOutput, steps).ConfigureAwait(false);
-            foreach (var file in newFiles)
+            await ChangeAsync(newFiles, tracked, async steps =>
             {
-                DeleteEmptyParents(file);
-            }
+                // git restore fails for a path that only the index has when HEAD has a file or a folder in its place.
+                await RemoveFromIndexAsync(
+                    paths.Where(path => index.ContainsKey(path) && !head.ContainsKey(path)).ToList(), onOutput, steps).ConfigureAwait(false);
+                foreach (var file in newFiles)
+                {
+                    DeleteEmptyParents(file);
+                }
 
-            var unchanged = await SkipChangedAsync(tracked, shown, head, index, checkedLinks, steps).ConfigureAwait(false);
-            steps.RestoreStarts();
-            await restore.RestoreIndexAndWorktreeAsync(_session.RepoPath, unchanged, onOutput, CancellationToken.None).ConfigureAwait(false);
-        }, cancellationToken).ConfigureAwait(false);
+                var unchanged = await SkipChangedAsync(tracked, shown, head, index, checkedLinks, steps).ConfigureAwait(false);
+                steps.RestoreStarts();
+                await restore.RestoreIndexAndWorktreeAsync(_session.RepoPath, unchanged, onOutput, CancellationToken.None).ConfigureAwait(false);
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            await DeleteBackupQuietlyAsync(backup).ConfigureAwait(false);
+            throw;
+        }
+        catch (DiscardException exception) when (exception.Message.StartsWith("Nothing was discarded.", StringComparison.Ordinal))
+        {
+            await DeleteBackupQuietlyAsync(backup).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private async Task<RewriteBackup?> CreateBackupAsync(IReadOnlyList<string> trackedPaths, CancellationToken cancellationToken)
+    {
+        if (trackedPaths.Count == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            return await _backups.CreateDiscardBackupAsync(_session.RepoPath, trackedPaths, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            throw new DiscardException(
+                $"Nothing was discarded. The edits could not be backed up first.\n{DiscardSteps.Reason(exception)}",
+                exception);
+        }
+    }
+
+    private async Task DeleteBackupQuietlyAsync(RewriteBackup? backup)
+    {
+        if (backup is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _backups.DeleteBackupAsync(_session.RepoPath, backup.RefName, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
+        {
+        }
     }
 
     /// <summary>

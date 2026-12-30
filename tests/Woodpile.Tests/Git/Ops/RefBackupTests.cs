@@ -174,16 +174,22 @@ public sealed class RefBackupTests
         await operations.CreateBackupAsync(repo.RepoPath);
         await new BranchOps(repo.Runner).DeleteAsync(repo.RepoPath, "feature/a", force: true);
         await stashes.DropAsync(repo.RepoPath, "stash@{0}");
+        repo.WriteFile("file.txt", "discarded\n");
+        var discard = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["file.txt"]);
 
         var backups = await operations.ListBackupsAsync(repo.RepoPath);
-        Assert.Equal(3, backups.Count);
+        Assert.Equal(4, backups.Count);
         Assert.All(backups, backup => Assert.InRange(backup.CreatedAt, before, DateTimeOffset.Now));
         Assert.Equal("main", Assert.Single(backups, backup => backup.Kind == BackupKind.Head).Branch);
         Assert.Equal("feature/a", Assert.Single(backups, backup => backup.Kind == BackupKind.Branch).Branch);
         Assert.Equal(
             "On main: work in progress",
             Assert.Single(backups, backup => backup.Kind == BackupKind.Stash).Branch);
-        Assert.Equal(3, RewriteOps.SelectOldBackups(backups, DateTimeOffset.Now.AddMinutes(1)).Count);
+        var discarded = Assert.Single(backups, backup => backup.Kind == BackupKind.Discard);
+        Assert.Equal(discard!.RefName, discarded.RefName);
+        Assert.Equal("main", discarded.Branch);
+        Assert.StartsWith("refs/woodpile/backup/discard/", discarded.RefName);
+        Assert.Equal(4, RewriteOps.SelectOldBackups(backups, DateTimeOffset.Now.AddMinutes(1)).Count);
     }
 
     [Theory]

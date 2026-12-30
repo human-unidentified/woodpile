@@ -8,6 +8,7 @@ public static class RewriteBackupText
     {
         BackupKind.Branch => "Branch deleted",
         BackupKind.Stash => "Stash dropped",
+        BackupKind.Discard => "Discarded edits",
         _ => backup.Branch,
     };
 }

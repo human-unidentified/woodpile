@@ -20,10 +20,12 @@ public sealed class PartialChangeOps
     public const string TypeChangeReason = "The file type changed. Stage or discard the whole file.";
 
     private readonly GitRunner _runner;
+    private readonly RewriteOps _backups;
 
-    public PartialChangeOps(GitRunner runner)
+    public PartialChangeOps(GitRunner runner, RewriteOps? backups = null)
     {
         _runner = runner;
+        _backups = backups ?? new RewriteOps(runner);
     }
 
     public async Task<bool> ApplyToIndexAsync(
@@ -67,11 +69,28 @@ public sealed class PartialChangeOps
             return false;
         }
 
+        var path = shown.NewPath.Length > 0 ? shown.NewPath : shown.OldPath;
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            await _backups.CreateDiscardBackupAsync(repoPath, [path], cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            throw new DiscardException(
+                $"Nothing was discarded. The edits in '{path}' could not be backed up first.\n{DiscardSteps.Reason(exception)}",
+                exception);
+        }
+
         var patch = PatchBuilder.Build(shown, groups, reverse: true);
         await WorktreeFileCopy.ProtectAsync(
             _runner,
             repoPath,
-            shown.NewPath.Length > 0 ? shown.NewPath : shown.OldPath,
+            path,
             () => new IndexOps(_runner).ApplyPatchToWorktreeAsync(repoPath, patch, reverse: true, onOutput, CancellationToken.None),
             cancellationToken).ConfigureAwait(false);
         return true;

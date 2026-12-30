@@ -26,11 +26,21 @@ public sealed class DisabledActionRulesTests
         Assert.Equal(blocked, reason is not null);
     }
 
+    [Fact]
+    public void KindText_NamesDiscardedEdits()
+    {
+        var backup = new RewriteBackup(
+            "refs/woodpile/backup/discard/20261230-120000", "0123456789abcdef", DateTimeOffset.Now, "main", "subject", BackupKind.Discard);
+
+        Assert.Equal("Discarded edits", RewriteBackupText.KindText(backup));
+    }
+
     [Theory]
     [InlineData(BackupKind.Head, true)]
+    [InlineData(BackupKind.Discard, true)]
     [InlineData(BackupKind.Branch, false)]
     [InlineData(BackupKind.Stash, false)]
-    public void RestoreBackup_DuringAnOperation_IsBlockedOnlyWhenItResetsTheBranch(BackupKind kind, bool blocked)
+    public void RestoreBackup_DuringAnOperation_IsBlockedOnlyWhenItResetsTheBranchOrWritesFiles(BackupKind kind, bool blocked)
     {
         var backup = new RewriteBackup("refs/woodpile/backup/x", "0123456789abcdef", DateTimeOffset.Now, "gone", "subject", kind);
 

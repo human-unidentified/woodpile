@@ -70,6 +70,18 @@ public sealed class DiscardTargetsTests
     }
 
     [Fact]
+    public void Question_TellsThatDiscardKeepsABackup()
+    {
+        List<FileChangeItem> items = [new("changed.cs", null, FileChangeStatus.Modified, false)];
+        var selection = new DiscardSelection(["changed.cs"], [], [], [], [], false);
+
+        var question = DiscardQuestion.For(items, selection, "Recycle Bin")!;
+
+        Assert.Equal("Your edits in this file will be lost. Woodpile keeps a backup in Actions > Backups.", question.Detail);
+        Assert.DoesNotContain("cannot be undone", question.Detail);
+    }
+
+    [Fact]
     public void Question_CountsOnlyTheUntrackedFilesThatStillExist()
     {
         List<FileChangeItem> items =
