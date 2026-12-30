@@ -17,6 +17,9 @@ public sealed class ShortcutCatalogTests
     private static readonly string ViewsCode = string.Concat(
         Directory.EnumerateFiles(ViewsFolder, "*.cs").Select(File.ReadAllText));
 
+    private static readonly string ShortcutsSource =
+        File.ReadAllText(Path.Combine(ViewsFolder, "MainWindow.Shortcuts.cs"));
+
     public static TheoryData<string> Groups()
     {
         var data = new TheoryData<string>();
@@ -42,6 +45,82 @@ public sealed class ShortcutCatalogTests
     public void EveryEntry_UsesAKnownGroup()
     {
         Assert.All(ShortcutCatalog.Entries, entry => Assert.Contains(entry.Group, ShortcutCatalog.Groups));
+    }
+
+    [Fact]
+    public void EveryCommand_IsInExactlyOneEntry()
+    {
+        var commands = Enum.GetValues<ShortcutCommand>();
+        var entries = ShortcutCatalog.Entries.Where(entry => entry.Command is not null).ToList();
+
+        Assert.Equal(commands.Length, entries.Count);
+        Assert.All(commands, command => Assert.Single(entries, entry => entry.Command == command));
+    }
+
+    [Fact]
+    public void EveryCommand_HasOneHandlerCase()
+    {
+        var wrong = Enum.GetValues<ShortcutCommand>()
+            .Where(command => Regex.Matches(ShortcutsSource, $@"\bcase ShortcutCommand\.{command}\b").Count != 1)
+            .Select(command => command.ToString())
+            .ToList();
+
+        Assert.Empty(wrong);
+    }
+
+    [Fact]
+    public void LocalEntries_HaveNoCommand()
+    {
+        Assert.All(
+            ShortcutCatalog.Entries.Where(entry => entry.Where == ShortcutCatalog.Surface.Local),
+            entry => Assert.Null(entry.Command));
+    }
+
+    [Fact]
+    public void CommandChords_AreUnique()
+    {
+        var duplicates = ShortcutCatalog.Entries
+            .Where(entry => entry.Command is not null)
+            .GroupBy(entry => ShortcutCatalog.Normalize(entry.Keys))
+            .Where(group => group.Count() > 1)
+            .Select(group => $"{group.Key}: {string.Join(", ", group.Select(entry => entry.Command))}")
+            .ToList();
+
+        Assert.Empty(duplicates);
+    }
+
+    [Fact]
+    public void Find_ResolvesEveryCommandEntry()
+    {
+        foreach (var entry in ShortcutCatalog.Entries.Where(entry => entry.Command is not null))
+        {
+            Assert.Equal(entry.Command, ShortcutCatalog.Find(entry.Keys));
+        }
+    }
+
+    [Fact]
+    public void Find_MapsNormalizedChordsToCommands()
+    {
+        Assert.Equal(ShortcutCommand.Pull, ShortcutCatalog.Find("Ctrl+Shift+L"));
+        Assert.Equal(ShortcutCommand.Pull, ShortcutCatalog.Find("Shift+Ctrl+L"));
+        Assert.Equal(ShortcutCommand.LayoutBottom, ShortcutCatalog.Find("Ctrl+1"));
+        Assert.Equal(ShortcutCommand.LayoutBottom, ShortcutCatalog.Find("Ctrl+D1"));
+        Assert.Equal(ShortcutCommand.LayoutBottom, ShortcutCatalog.Find("Ctrl+NumPad1"));
+        Assert.Equal(ShortcutCommand.LayoutRight, ShortcutCatalog.Find("Ctrl+2"));
+        Assert.Equal(ShortcutCommand.LayoutOff, ShortcutCatalog.Find("Ctrl+3"));
+        Assert.Equal(ShortcutCommand.FindInHistory, ShortcutCatalog.Find("Ctrl+F"));
+        Assert.Equal(ShortcutCommand.Refresh, ShortcutCatalog.Find("F5"));
+        Assert.Null(ShortcutCatalog.Find("Ctrl+Shift+X"));
+        Assert.Null(ShortcutCatalog.Find("NumPad1"));
+        Assert.Null(ShortcutCatalog.Find("Ctrl+Alt+Shift+L"));
+    }
+
+    [Fact]
+    public void Normalize_OrdersModifiersAndMapsNumberKeys()
+    {
+        Assert.Equal("Ctrl+Shift+Alt+L", ShortcutCatalog.Normalize("Alt+Shift+Ctrl+L"));
+        Assert.Equal("Ctrl+1", ShortcutCatalog.Normalize("Ctrl+NumPad1"));
+        Assert.Equal("Ctrl+3", ShortcutCatalog.Normalize("Ctrl+D3"));
     }
 
     [Fact]

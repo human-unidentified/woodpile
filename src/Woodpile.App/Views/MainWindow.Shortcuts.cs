@@ -67,26 +67,17 @@ public sealed partial class MainWindow
                 }
             }
 
-            if (e.KeyModifiers.HasFlag(modifier))
+            switch (ShortcutCatalog.Find(ShortcutChord.From(e)))
             {
-                var hasShift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-                var hasAlt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
-                if (e.Key == Key.T && !hasShift && !hasAlt)
-                {
+                case ShortcutCommand.OpenRepository:
                     e.Handled = true;
                     await OpenRepositoryPickerAsync();
                     return;
-                }
-
-                if (e.Key == Key.W && !hasShift && !hasAlt)
-                {
+                case ShortcutCommand.CloseTab:
                     e.Handled = true;
                     await CloseActiveTabAsync(viewModel);
                     return;
-                }
-
-                if (e.Key == Key.A && hasShift && !hasAlt)
-                {
+                case ShortcutCommand.Blame:
                     e.Handled = true;
                     if (viewModel.ActiveTab is { } blameTab && !IsKeyInOutdatedDiff(blameTab))
                     {
@@ -94,17 +85,27 @@ public sealed partial class MainWindow
                     }
 
                     return;
-                }
-
-                if (hasShift && !hasAlt && e.Key is Key.F or Key.L or Key.P or Key.S or Key.M)
-                {
+                case ShortcutCommand.Fetch:
                     e.Handled = true;
                     RunTabShortcut(viewModel, e);
                     return;
-                }
-
-                if (e.Key == Key.D && !hasShift && !hasAlt)
-                {
+                case ShortcutCommand.Pull:
+                    e.Handled = true;
+                    RunTabShortcut(viewModel, e);
+                    return;
+                case ShortcutCommand.Push:
+                    e.Handled = true;
+                    RunTabShortcut(viewModel, e);
+                    return;
+                case ShortcutCommand.StageAll:
+                    e.Handled = true;
+                    RunTabShortcut(viewModel, e);
+                    return;
+                case ShortcutCommand.GoToCommitMessage:
+                    e.Handled = true;
+                    RunTabShortcut(viewModel, e);
+                    return;
+                case ShortcutCommand.ExternalDiff:
                     e.Handled = true;
                     if (viewModel.ActiveTab is { } diffTab && !IsKeyInOutdatedDiff(diffTab))
                     {
@@ -112,10 +113,7 @@ public sealed partial class MainWindow
                     }
 
                     return;
-                }
-
-                if (e.Key == Key.F && !hasShift && !hasAlt)
-                {
+                case ShortcutCommand.FindInHistory:
                     if (viewModel.ActiveTab is { IsBlameView: true })
                     {
                         e.Handled = true;
@@ -133,10 +131,7 @@ public sealed partial class MainWindow
                     SearchBox.SelectAll();
                     e.Handled = true;
                     return;
-                }
-
-                if (e.Key == Key.E && hasShift && !hasAlt)
-                {
+                case ShortcutCommand.BrowseFiles:
                     e.Handled = true;
                     if (viewModel is { CanRunCommands: true, ActiveTab: { } browseTab })
                     {
@@ -144,61 +139,47 @@ public sealed partial class MainWindow
                     }
 
                     return;
-                }
-
-                if ((e.Key is Key.G or Key.H) && hasShift && !hasAlt)
-                {
+                case ShortcutCommand.ShowChanges:
                     e.Handled = true;
-                    if (viewModel is { CanRunCommands: true, ActiveTab: { } workspaceTab })
+                    if (viewModel is { CanRunCommands: true, ActiveTab: { } changesTab })
                     {
-                        workspaceTab.ShowWorkspace(changes: e.Key == Key.G);
+                        changesTab.ShowWorkspace(changes: true);
                     }
 
                     return;
-                }
+                case ShortcutCommand.ShowHistory:
+                    e.Handled = true;
+                    if (viewModel is { CanRunCommands: true, ActiveTab: { } historyTab })
+                    {
+                        historyTab.ShowWorkspace(changes: false);
+                    }
 
-                if (e.Key == Key.B && hasShift && !hasAlt)
-                {
+                    return;
+                case ShortcutCommand.SwitchBranch:
                     ShowBranchPicker(BranchButton);
                     e.Handled = true;
                     return;
-                }
-
-                if (e.Key == Key.B && !hasShift && !hasAlt)
-                {
+                case ShortcutCommand.ToggleSidebar:
                     var next = viewModel.SidebarMode == SidebarMode.Pinned ? SidebarMode.AutoHide : SidebarMode.Pinned;
                     SwitchSidebarMode(viewModel, next);
                     e.Handled = true;
                     return;
-                }
-
-                if ((e.Key is Key.D1 or Key.NumPad1) && !hasShift && !hasAlt)
-                {
+                case ShortcutCommand.LayoutBottom:
                     SwitchLayout(viewModel, LayoutMode.Bottom);
                     e.Handled = true;
                     return;
-                }
-
-                if ((e.Key is Key.D2 or Key.NumPad2) && !hasShift && !hasAlt)
-                {
+                case ShortcutCommand.LayoutRight:
                     SwitchLayout(viewModel, LayoutMode.Right);
                     e.Handled = true;
                     return;
-                }
-
-                if ((e.Key is Key.D3 or Key.NumPad3) && !hasShift && !hasAlt)
-                {
+                case ShortcutCommand.LayoutOff:
                     SwitchLayout(viewModel, LayoutMode.Off);
                     e.Handled = true;
                     return;
-                }
-            }
-
-            if (e.Key == Key.F5 && e.KeyModifiers == KeyModifiers.None)
-            {
-                e.Handled = true;
-                await RefreshActiveTabAsync(viewModel);
-                return;
+                case ShortcutCommand.Refresh:
+                    e.Handled = true;
+                    await RefreshActiveTabAsync(viewModel);
+                    return;
             }
 
             if (e.Key == Key.Escape && viewModel.ActiveTab is { IsBlameView: true } blameOpenTab)
