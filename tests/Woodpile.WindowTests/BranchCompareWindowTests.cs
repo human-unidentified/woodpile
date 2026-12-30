@@ -409,6 +409,48 @@ public sealed class BranchCompareWindowTests(HeadlessApp app)
         });
     }
 
+    [Fact]
+    public async Task RemoteBranchMenu_BranchActionsFollowHeadState()
+    {
+        using var repo = CreateRepo();
+        var mainSha = repo.Run("rev-parse", "main").StandardOutput.Trim();
+        repo.Run("update-ref", "refs/remotes/origin/main", mainSha);
+        await app.RunAsync(async driver =>
+        {
+            var tab = await driver.OpenAsync(repo, commits: 2);
+            driver.ViewModel.SidebarRemotesExpanded = true;
+            await driver.WaitForAsync(
+                () => tab.RemoteBranches.Cast<ITreeRow>().OfType<SidebarRefItem>().Any(item => item.Name == "origin/main")
+                    && RemoteRow(driver, "origin/main") is { Bounds.Width: > 0 });
+            tab.SetRefreshMode(RefreshMode.Paused);
+
+            await OpenRemoteBranchMenuAsync(driver);
+            Assert.True(RemoteAction(driver, "Pull into current...")!.IsEffectivelyEnabled);
+            Assert.True(RemoteAction(driver, "Rebase main onto this branch...")!.IsEffectivelyEnabled);
+            Assert.True(RemoteAction(driver, "Reset main to this")!.IsEffectivelyEnabled);
+            WindowDriver.Press(driver.Window, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => RemoteAction(driver, "Pull into current...") is null);
+
+            repo.Run("checkout", "--quiet", "--detach");
+            await tab.RefreshStatusAsync();
+            await OpenRemoteBranchMenuAsync(driver);
+            Assert.False(RemoteAction(driver, "Pull into current...")!.IsEffectivelyEnabled);
+            Assert.False(RemoteAction(driver, "Rebase HEAD onto this branch...")!.IsEffectivelyEnabled);
+            Assert.False(RemoteAction(driver, "Reset HEAD to this")!.IsEffectivelyEnabled);
+            WindowDriver.Press(driver.Window, PhysicalKey.Escape);
+            await driver.WaitForAsync(() => RemoteAction(driver, "Pull into current...") is null);
+        });
+    }
+
+    private static async Task OpenRemoteBranchMenuAsync(WindowDriver driver)
+    {
+        RemoteRow(driver, "origin/main")!.RaiseEvent(new ContextRequestedEventArgs());
+        await driver.WaitForAsync(() => RemoteAction(driver, "Pull into current...") is not null);
+    }
+
+    private static MenuItem? RemoteAction(WindowDriver driver, string header) =>
+        driver.Window.GetVisualDescendants().OfType<MenuItem>().SingleOrDefault(item => Equals(item.Header, header));
+
     // A click at another place ends the click count, so the two clicks of a double-click start fresh.
     private static void ClickApart(Control control, MouseButton button, int times)
     {

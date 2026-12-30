@@ -45,14 +45,32 @@ public sealed class WorktreeFlowGitTests : IDisposable
     public Task CancelledCreate_AddsNothing() => UiThread.Run(async () =>
     {
         await OpenAsync();
+        await _tab.RefreshStatusAsync();
         _dialogs.Answer(null);
 
         await _main.Worktree.CreateAsync(_tab);
 
         var request = Assert.IsType<WorktreeCreateDialogRequest>(Assert.Single(_dialogs.Shown));
         Assert.Equal(["main"], request.LocalBranches);
+        Assert.Equal("main", request.CurrentBranch);
         Assert.False(Directory.Exists(WorktreePath));
         Assert.Equal(string.Empty, _tab.Progress.Title);
+    });
+
+    [Fact]
+    public Task CreateRequest_OnDetachedHead_HasNoCurrentBranch() => UiThread.Run(async () =>
+    {
+        _repo.Run("checkout", "--quiet", "--detach");
+        await OpenAsync();
+        await _tab.RefreshStatusAsync();
+        _dialogs.Answer(null);
+
+        await _main.Worktree.CreateAsync(_tab);
+
+        var request = Assert.IsType<WorktreeCreateDialogRequest>(Assert.Single(_dialogs.Shown));
+        Assert.Null(request.CurrentBranch);
+        Assert.Equal(["main"], request.LocalBranches);
+        Assert.False(Directory.Exists(WorktreePath));
     });
 
     [Fact]

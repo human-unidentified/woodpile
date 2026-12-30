@@ -45,6 +45,27 @@ public sealed class RepoTabViewModelGitTests : IDisposable
     });
 
     [Fact]
+    public Task RefreshStatus_TracksTheHeadStateForABranchAndADetachedHead() => UiThread.Run(async () =>
+    {
+        CommitFile("base");
+        using var tab = await TestTab.OpenAsync(_repo, _ui);
+
+        await tab.RefreshStatusAsync();
+
+        Assert.False(tab.Head.IsDetached);
+        Assert.Equal("main", tab.Head.Branch);
+        Assert.Equal("main", tab.BranchName);
+
+        _repo.Run("checkout", "--quiet", "--detach");
+        await tab.RefreshStatusAsync();
+
+        Assert.True(tab.Head.IsDetached);
+        Assert.Null(tab.Head.Branch);
+        Assert.Equal("detached HEAD", tab.BranchName);
+        await _ui.WaitForObservedAsync();
+    });
+
+    [Fact]
     public Task Refresh_WithABrokenStatus_StillShowsTheBranchesAndReportsIt() => UiThread.Run(async () =>
     {
         CommitFile("base");

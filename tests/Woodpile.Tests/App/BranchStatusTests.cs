@@ -35,4 +35,15 @@ public sealed class BranchStatusTests
         Assert.Equal(label, status.Label);
         Assert.StartsWith("Detached HEAD", status.Tooltip);
     }
+
+    [Fact]
+    public void BranchNamedLikeTheDetachedLabel_IsShownAsABranch()
+    {
+        var status = BranchStatus.Create("detached HEAD", Sha, "origin/main", 0, 0);
+
+        Assert.Equal("detached HEAD", status.Label);
+        Assert.Contains("Upstream: origin/main", status.Tooltip);
+        Assert.DoesNotContain("No branch is checked out", status.Tooltip);
+        Assert.Equal("Current branch detached HEAD", status.AccessibleName);
+    }
 }

@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         var openEditorLabel = PlatformText.OpenInEditor(viewModel.EditorCommand);
         menu.Item(openEditorLabel, () => RunShellActionAsync(openEditorLabel, () => _platformShell.OpenInEditor(viewModel.EditorCommand, item.Path)));
         menu.Item("Open terminal", () => RunShellActionAsync("Open terminal", () => _platformShell.OpenTerminal(item.Path, viewModel.TerminalCommand)));
-        if (!string.IsNullOrEmpty(item.BranchName) && !string.Equals(item.BranchName, tab.BranchName, StringComparison.Ordinal))
+        if (!string.IsNullOrEmpty(item.BranchName) && !string.Equals(item.BranchName, tab.Head.Branch, StringComparison.Ordinal))
         {
             var header = $"Merge {item.BranchName} into current";
             menu.Item(header, () => RunProgressCommandAsync(

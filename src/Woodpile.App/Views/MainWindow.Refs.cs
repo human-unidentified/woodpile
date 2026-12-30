@@ -122,7 +122,8 @@ public sealed partial class MainWindow
         bool showAtPointer)
     {
         var remoteBranchName = item.Name;
-        var currentBranch = tab.BranchName == "detached HEAD" ? "HEAD" : tab.BranchName;
+        var onBranch = !tab.Head.IsDetached;
+        var currentBranch = tab.Head.Branch ?? "HEAD";
         var flyout = new MenuFlyout();
         void AddAction(string header, Func<Task> action, bool isEnabled = true, IBrush? foreground = null)
         {
@@ -142,7 +143,7 @@ public sealed partial class MainWindow
             AddAction(
                 "Pull into current...",
                 () => viewModel.Pull.RunAsync(tab, remoteBranchName),
-                isEnabled: tab.BranchName != "detached HEAD");
+                isEnabled: onBranch);
             AddAction(
                 $"Merge into {currentBranch}...",
                 () => viewModel.Merge.ConfirmAndMergeAsync(tab, remoteBranchName));
@@ -150,8 +151,7 @@ public sealed partial class MainWindow
         AddAction(
             $"Rebase {currentBranch} onto this branch...",
             () => ConfirmAndRebaseBranchAsync(tab, remoteBranchName, $"refs/remotes/{remoteBranchName}"),
-            isEnabled: tab.BranchName != "detached HEAD");
-        var onBranch = tab.BranchName != "detached HEAD";
+            isEnabled: onBranch);
         var resetRev = string.IsNullOrEmpty(item.Sha) ? $"refs/remotes/{remoteBranchName}" : item.Sha;
         var resetItem = new MenuItem { Header = $"Reset {currentBranch} to this", IsEnabled = onBranch };
         void AddResetAction(string header, ResetMode mode, string detail)

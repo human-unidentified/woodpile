@@ -6,8 +6,9 @@ namespace Woodpile.App.ViewModels;
 public static class DeletedUpstream
 {
     /// <param name="upstream">The name from "git status".</param>
-    public static bool Is(IReadOnlyList<RefInfo> refs, string branch, string upstream) =>
-        upstream.Length > 0
+    public static bool Is(IReadOnlyList<RefInfo> refs, string? branch, string upstream) =>
+        branch is not null
+        && upstream.Length > 0
         && refs.FirstOrDefault(reference => reference.Kind == RefKind.LocalBranch && reference.Name == branch) is { UpstreamRef: { } upstreamRef } current
         // The upstream in the config can change after the refs were read. Then the answer is not known.
         && upstreamRef.EndsWith("/" + upstream, StringComparison.Ordinal)
