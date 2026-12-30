@@ -16,7 +16,7 @@ public sealed record SettingsDialogResult(
     SidebarMode SidebarMode,
     string RepositoryDisplayName,
     string RepositoryBaseBranch,
-    string RepositoryPullBehavior,
+    PullBehavior RepositoryPullBehavior,
     bool RepositoryIgnoreDirtySubmodules,
     string WorktreePathTemplate,
     int WorktreeActiveThresholdMinutes,

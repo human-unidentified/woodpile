@@ -76,7 +76,7 @@ public sealed class SettingsDialog : DialogBase
     private LayoutMode _layoutMode;
     private SidebarMode _sidebarMode;
     private readonly TextBox _baseBranchBox;
-    private string _pullBehavior;
+    private PullBehavior _pullBehavior;
     private readonly CheckBox _ignoreDirtySubmodulesBox;
     private readonly TextBox _tabNameBox;
     private readonly TextBox _worktreeTemplateBox;
@@ -208,7 +208,7 @@ public sealed class SettingsDialog : DialogBase
 
         _layoutMode = initial.LayoutMode;
         _sidebarMode = initial.SidebarMode;
-        _pullBehavior = NormalizePullValue(initial.RepositoryPullBehavior);
+        _pullBehavior = initial.RepositoryPullBehavior;
 
         var hasRepository = !string.IsNullOrWhiteSpace(activeRepoPath);
         _tabNameBox = new TextBox
@@ -1148,33 +1148,18 @@ public sealed class SettingsDialog : DialogBase
         _ => "Pinned",
     };
 
-    private static string NormalizePullValue(string? value)
+    private static string PullLabel(PullBehavior value) => value switch
     {
-        if (string.Equals(value, "merge", StringComparison.OrdinalIgnoreCase))
-        {
-            return "merge";
-        }
-
-        if (string.Equals(value, "rebase", StringComparison.OrdinalIgnoreCase))
-        {
-            return "rebase";
-        }
-
-        return Settings.RepositorySettings.DefaultPullBehavior;
-    }
-
-    private static string PullLabel(string value) => value switch
-    {
-        "merge" => "Merge",
-        "rebase" => "Rebase",
+        PullBehavior.Merge => "Merge",
+        PullBehavior.Rebase => "Rebase",
         _ => "Fast-forward only",
     };
 
-    private static string PullValue(string label) => label switch
+    private static PullBehavior PullValue(string label) => label switch
     {
-        "Merge" => "merge",
-        "Rebase" => "rebase",
-        _ => Settings.RepositorySettings.DefaultPullBehavior,
+        "Merge" => PullBehavior.Merge,
+        "Rebase" => PullBehavior.Rebase,
+        _ => PullBehavior.Default,
     };
 
     private static string NormalizeAccentValue(string? accent)

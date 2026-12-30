@@ -1005,7 +1005,7 @@ public partial class MainWindowViewModel : ViewModelBase
             SidebarMode,
             repository.DisplayName,
             repository.BaseBranch,
-            repository.PullBehavior,
+            PullBehaviorText.Parse(repository.PullBehavior),
             repository.IgnoreDirtySubmodules,
             WorktreePathTemplate,
             WorktreeActiveThresholdMinutes,
@@ -1061,7 +1061,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 repoPath,
                 result.RepositoryDisplayName?.Trim() ?? string.Empty,
                 result.RepositoryBaseBranch?.Trim() ?? string.Empty,
-                NormalizePullBehavior(result.RepositoryPullBehavior),
+                result.RepositoryPullBehavior,
                 result.RepositoryIgnoreDirtySubmodules);
         }
 
@@ -1177,12 +1177,12 @@ public partial class MainWindowViewModel : ViewModelBase
         string repoPath,
         string displayName,
         string baseBranch,
-        string pullBehavior,
+        PullBehavior pullBehavior,
         bool ignoreDirtySubmodules)
     {
         var isDefault = displayName.Length == 0
             && baseBranch.Length == 0
-            && pullBehavior == Settings.RepositorySettings.DefaultPullBehavior
+            && pullBehavior == PullBehavior.Default
             && !ignoreDirtySubmodules;
         var existingKey = FindRepositorySettingsKey(GetRepositorySettingsKey(repoPath));
         if (existingKey is null && isDefault)
@@ -1193,7 +1193,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var repository = GetOrCreateRepositorySettings(repoPath);
         repository.DisplayName = displayName;
         repository.BaseBranch = baseBranch;
-        repository.PullBehavior = pullBehavior;
+        repository.PullBehavior = PullBehaviorText.ToSetting(pullBehavior);
         repository.IgnoreDirtySubmodules = ignoreDirtySubmodules;
         if (repository.IsEmpty)
         {
@@ -2045,10 +2045,4 @@ public partial class MainWindowViewModel : ViewModelBase
         return _toHexColor(value) ?? Settings.UiSettings.DefaultAccent;
     }
 
-    private static string NormalizePullBehavior(string? behavior) => behavior switch
-    {
-        "merge" => "merge",
-        "rebase" => "rebase",
-        _ => Settings.RepositorySettings.DefaultPullBehavior,
-    };
 }
