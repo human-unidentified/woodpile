@@ -1,0 +1,42 @@
+name: Defender diagnostics
+
+# Temporary read-only diagnostic for M48-07: drop this workflow before merge.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/defender-diagnostics.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Read Defender status and exclusions
+        shell: pwsh
+        run: |
+          Write-Output '--- Get-MpComputerStatus ---'
+          try {
+              Get-MpComputerStatus | Format-List AMServiceEnabled, AntivirusEnabled, RealTimeProtectionEnabled, BehaviorMonitorEnabled, IoavProtectionEnabled, OnAccessProtectionEnabled, IsTamperProtected, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+          } catch {
+              Write-Output "Get-MpComputerStatus failed: $_"
+          }
+
+          Write-Output '--- Get-MpPreference exclusions ---'
+          try {
+              Get-MpPreference | Select-Object ExclusionPath, ExclusionProcess, ExclusionExtension, ExclusionIpAddress | Format-List
+          } catch {
+              Write-Output "Get-MpPreference failed: $_"
+          }
+
+          Write-Output '--- SecurityCenter AntiVirusProduct ---'
+          try {
+              Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct | Format-List displayName, productState, timestamp
+          } catch {
+              Write-Output "Get-CimInstance failed: $_"
+          }
+
+          Write-Output '--- Defender services ---'
+          Get-Service WinDefend, WdNisSvc, Sense -ErrorAction SilentlyContinue | Format-Table Name, Status, StartType -AutoSize
