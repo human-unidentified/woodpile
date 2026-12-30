@@ -527,6 +527,31 @@ public sealed class DiscardBackupGitTests
     }
 
     [Fact]
+    public void CaseProbe_UsesRepositoryRootSpellingAndFallsBackSafely()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "case-sensitive-ancestor", "volume", "repo");
+        var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        var queried = new List<string>();
+
+        var insensitive = RewriteOps.IsCaseInsensitiveFileSystem(root, path =>
+        {
+            queried.Add(path);
+            var parent = Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(path) ?? string.Empty);
+            return string.Equals(parent, fullRoot, StringComparison.Ordinal)
+                && Path.GetFileName(path) is ".git" or ".GIT";
+        });
+
+        Assert.True(insensitive);
+        Assert.NotEmpty(queried);
+        Assert.All(
+            queried,
+            path => Assert.Equal(fullRoot, Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(path) ?? string.Empty)));
+        Assert.Contains(queried, path => Path.GetFileName(path) == ".GIT");
+        Assert.False(RewriteOps.IsCaseInsensitiveFileSystem(root, path => Path.GetFileName(path) == ".git"));
+        Assert.True(RewriteOps.IsCaseInsensitiveFileSystem(root, path => Path.GetFileName(path) == ".git" ? true : null));
+    }
+
+    [Fact]
     public async Task RestoreDiscardBackup_UnderGitlinkWithDifferentCase_RefusesBeforeWriting()
     {
         using var repo = NewRepo();

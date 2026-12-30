@@ -44,6 +44,9 @@ public sealed class RewriteOps
     // Test seam (InternalsVisibleTo): runs before a restored file's Unix mode changes.
     internal Action<string>? BeforeRestoreUnixModeSetForTests { get; set; }
 
+    // Test seam (InternalsVisibleTo): replaces reading an existing file's Unix mode during a restore.
+    internal Func<string, UnixFileMode>? ReadRestoreUnixModeForTests { get; set; }
+
     public static string FormatEditorCommand(string executablePath, string mode)
     {
         var normalized = executablePath.Replace('\\', '/');
@@ -1313,42 +1316,38 @@ public sealed class RewriteOps
         return null;
     }
 
-    private static bool IsCaseInsensitiveFileSystem(string repoPath)
+    internal static bool IsCaseInsensitiveFileSystem(string repoPath, Func<string, bool?>? pathExists = null)
     {
-        var full = Path.GetFullPath(repoPath);
-        var probe = ToggleAsciiCase(full);
-        if (string.Equals(probe, full, StringComparison.Ordinal))
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repoPath));
+        var original = Path.Combine(root, ".git");
+        var alternate = Path.Combine(root, ".GIT");
+        var hasOriginal = pathExists is null ? TryPathExists(original) : pathExists(original);
+        var hasAlternate = pathExists is null ? TryPathExists(alternate) : pathExists(alternate);
+        if (hasOriginal == true && hasAlternate is bool insensitive)
         {
-            return !OperatingSystem.IsLinux();
+            return insensitive;
         }
 
-        try
-        {
-            return Directory.Exists(probe);
-        }
-        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            return !OperatingSystem.IsLinux();
-        }
+        // If the directory cannot be probed, assume the file system may ignore case so a gitlink
+        // cannot be bypassed by a case variant.
+        return true;
     }
 
-    private static string ToggleAsciiCase(string text)
+    private static bool? TryPathExists(string path)
     {
-        var characters = text.ToCharArray();
-        for (var i = 0; i < characters.Length; i++)
+        try
         {
-            var character = characters[i];
-            if (character is >= 'a' and <= 'z')
-            {
-                characters[i] = (char)(character - 32);
-            }
-            else if (character is >= 'A' and <= 'Z')
-            {
-                characters[i] = (char)(character + 32);
-            }
+            _ = File.GetAttributes(path);
+            return true;
         }
-
-        return new string(characters);
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     private async Task WriteRestoreEntryAsync(string repoPath, BackupEntry entry)
@@ -1440,23 +1439,31 @@ public sealed class RewriteOps
         }
     }
 
-    private static UnixFileMode? ReadExistingUnixMode(string full)
+    private UnixFileMode? ReadExistingUnixMode(string full)
     {
-        if (!OperatingSystem.IsWindows())
+        if (OperatingSystem.IsWindows())
         {
-            try
-            {
-                if (File.Exists(full) && !IsLink(full))
-                {
-                    return File.GetUnixFileMode(full);
-                }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
-            {
-            }
+            return null;
         }
 
-        return null;
+        FileAttributes attributes;
+        try
+        {
+            attributes = File.GetAttributes(full);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+
+        if (attributes.HasFlag(FileAttributes.Directory) || IsLink(full))
+        {
+            return null;
+        }
+
+        return ReadRestoreUnixModeForTests is { } readMode
+            ? readMode(full)
+            : File.GetUnixFileMode(full);
     }
 
     private void ApplyUnixMode(string path, string mode, UnixFileMode? existingMode, UnixFileMode? defaultNewMode)

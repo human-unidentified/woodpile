@@ -167,6 +167,37 @@ public sealed class DiscardBackupUmaskGitTests
         Assert.Equal(2, (await operations.ListBackupsAsync(repo.RepoPath)).Count);
     }
 
+    [Fact]
+    public async Task RestoreDiscardBackup_WhenReadingExistingModeFails_KeepsDestination()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var repo = NewRepo();
+        repo.WriteFile("plain.txt", "base\n");
+        repo.Commit("base");
+        repo.WriteFile("plain.txt", "edited\n");
+        var operations = new RewriteOps(repo.Runner);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["plain.txt"]);
+        Assert.NotNull(backup);
+        var plain = Path.Combine(repo.RepoPath, "plain.txt");
+        File.WriteAllText(plain, "current\n");
+        File.SetUnixFileMode(plain, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        operations.ReadRestoreUnixModeForTests = _ => throw new IOException("Read mode failed.");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+
+        Assert.Contains("The restore is not complete.", error.Message);
+        Assert.Contains("backup refs/woodpile/backup/discard/", error.Message);
+        Assert.Equal("current\n", File.ReadAllText(plain));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(plain));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(repo.RepoPath, ".woodpile-restore-*", SearchOption.AllDirectories));
+        Assert.Equal(2, (await operations.ListBackupsAsync(repo.RepoPath)).Count);
+    }
+
     [System.Runtime.InteropServices.DllImport("libc")]
     private static extern uint umask(uint mask);
 
