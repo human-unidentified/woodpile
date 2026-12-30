@@ -6,6 +6,7 @@ using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Tests.App.Fakes;
+using Woodpile.Tests.App.Highlighting;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.App;
@@ -866,7 +867,7 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
 
         public InlineUiDispatcher Ui { get; } = new();
 
-        public SyntaxService Syntax => _syntax ??= new SyntaxService(Ui, SyntaxLoader.Create(_ => { }), _ => { });
+        public SyntaxService Syntax => _syntax ??= new SyntaxService(Ui, HighlightFixture.CreateLoader(_ => { }), _ => { });
 
         public DiffDisplayViewModel Diff { get; } = new();
 

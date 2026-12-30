@@ -3,6 +3,7 @@ using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Tests.App.Fakes;
+using Woodpile.Tests.App.Highlighting;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.App;
@@ -18,7 +19,7 @@ public sealed class BlameShowCommitGitTests
         repo.Commit("One");
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var ui = new InlineUiDispatcher();
-        var syntax = new SyntaxService(ui, SyntaxLoader.Create(_ => { }), _ => { });
+        var syntax = new SyntaxService(ui, HighlightFixture.CreateLoader(_ => { }), _ => { });
         var shaCalls = new List<string>();
         var blame = new BlameViewModel(session, ui, syntax, shaCalls.Add);
         var commit = CreateCommit(new string('a', 40));
@@ -63,7 +64,7 @@ public sealed class BlameShowCommitGitTests
         repo.Commit("One");
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
         var ui = new InlineUiDispatcher();
-        var syntax = new SyntaxService(ui, SyntaxLoader.Create(_ => { }), _ => { });
+        var syntax = new SyntaxService(ui, HighlightFixture.CreateLoader(_ => { }), _ => { });
         var shaCalls = new List<string>();
         using var blame = new BlameViewModel(session, ui, syntax, shaCalls.Add);
         var commit = CreateCommit(new string('b', 40));

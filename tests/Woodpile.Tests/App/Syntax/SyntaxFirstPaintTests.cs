@@ -2,6 +2,7 @@ using Woodpile.App.ViewModels;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 using Woodpile.Tests.App.Fakes;
+using Woodpile.Tests.App.Highlighting;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.App.Syntax;
@@ -541,7 +542,7 @@ public sealed class SyntaxFirstPaintTests : IDisposable
     /// <summary>The real loader, which ends a load only while the gate is open.</summary>
     private sealed class GatedLoader : ISyntaxLoader
     {
-        private readonly SyntaxLoader _loader = SyntaxLoader.Create(_ => { });
+        private readonly SyntaxLoader _loader = HighlightFixture.CreateLoader(_ => { });
         private readonly SemaphoreSlim _started = new(0);
         private TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
 

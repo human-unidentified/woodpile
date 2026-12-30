@@ -1,5 +1,6 @@
 using Woodpile.App.Highlighting;
 using Woodpile.App.Highlighting.TextMate;
+using Woodpile.App.ViewModels.Syntax;
 
 namespace Woodpile.Tests.App.Highlighting;
 
@@ -18,6 +19,9 @@ public sealed class HighlightFixture
     public ISyntaxHighlighter Highlighter { get; }
 
     public HighlightFixture() => Highlighter = new TextMateHighlighter(Warnings.Add, NoTimeLimit);
+
+    public static SyntaxLoader CreateLoader(Action<string> warn) =>
+        new(new TextMateHighlighter(warn, NoTimeLimit), new TextMateThemes(warn), new SyntaxCache());
 
     public HighlightedFile Highlight(string path, params string[] lines) =>
         Highlighter.Highlight(path, lines, CancellationToken.None);

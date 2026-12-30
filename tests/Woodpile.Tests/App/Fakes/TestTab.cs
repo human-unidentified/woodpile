@@ -5,6 +5,7 @@ using Woodpile.Git.Ops;
 using Woodpile.Git.Running;
 using Woodpile.Git.Search;
 using Woodpile.Platform.Shell;
+using Woodpile.Tests.App.Highlighting;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.App.Fakes;
@@ -30,7 +31,7 @@ internal static class TestTab
             new PathIndexBuildCoordinator(priorityClass: ProcessPriorityClass.Normal),
             new AutoFetchCoordinator(),
             new SemaphoreSlim(1, 1),
-            syntax ?? new SyntaxService(ui, SyntaxLoader.Create(_ => { }), _ => { }));
+            syntax ?? new SyntaxService(ui, HighlightFixture.CreateLoader(_ => { }), _ => { }));
         // The inline dispatcher would run a refresh of the watcher beside the test.
         if (!liveWatcher)
         {
