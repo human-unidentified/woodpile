@@ -50,7 +50,7 @@ internal static class ShortcutCatalog
         new(Changes, "Space", "Stage or unstage selected changes", Surface.Local),
         new(Changes, "Delete", "Delete or discard the selected change", Surface.Local),
 
-        new(History, "Ctrl+F", "Search history", Surface.Menu, "_Find in history", ShortcutCommand.FindInHistory),
+        new(History, "Ctrl+F", "Find in the focused diff, blame file or history", Surface.Menu, "_Find…", ShortcutCommand.Find),
         new(History, "Ctrl+Shift+A", "Blame the selected file", Surface.ContextMenu, null, ShortcutCommand.Blame),
         new(History, "Enter", "Open commit details in Off layout; activate a sidebar item", Surface.Local),
         new(History, "Space", "Select the focused history commit", Surface.Local),

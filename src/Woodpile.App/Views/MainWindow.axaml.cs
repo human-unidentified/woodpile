@@ -82,6 +82,7 @@ public sealed partial class MainWindow : Window
     private double _commandLogHeight = CommandLogMinHeight;
     private double _baseMinHeight;
     private Control? _focusBeforeProgress;
+    private readonly FindShortcut _findShortcut;
     private bool _scrollProgressLogToEnd;
     private string _settingsPage = "General";
     private SettingsDialog? _settingsDialog;
@@ -91,6 +92,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _findShortcut = new FindShortcut(this, MainMenu);
         _historyRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowSingleTemplate"]!);
         _historyCompactRowTemplate = new(HistoryList, (IDataTemplate)Resources["HistoryRowCompactTemplate"]!);
         _baseMinHeight = MinHeight;
@@ -123,7 +125,8 @@ public sealed partial class MainWindow : Window
         DetailsPlaceholderHint.Text = Shortcuts.Format("Ctrl+click a second commit to compare two commits");
 
         BranchTipHint.Text = Shortcuts.Format("Switch branch or create a new one. Shortcut: Ctrl+Shift+B");
-        CommitTipHint.Text = Shortcuts.Format("Create the commit from the staged changes. Shortcut: Ctrl+Enter in the message box");
+        CommitTipHint.Text = Shortcuts.Format("Create the commit from the staged changes. Shortcut: Ctrl+Enter in the commit message box");
+        ToolTip.SetTip(CommitMenuItem, Shortcuts.Format("Show Changes. Ctrl+Enter commits from the commit message box."));
         ToolTip.SetTip(StageAllButton, "Stage all unstaged changes. Shortcut: Ctrl+Shift+S");
         ToolTip.SetTip(SidebarPinButton, "Toggle sidebar pin. Shortcut: Ctrl+B");
         if (Shortcuts.IsMacOS)

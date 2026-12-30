@@ -9,6 +9,7 @@
 - Compare a local or remote branch with the current branch in a window that lists the commits on both sides, the changed files and the file diff, and opens the chosen commit in History.
 
 ### Changed
+- Find in the View menu now searches the focused diff, blame file or history.
 - The main toolbar stays on one row and puts actions that do not fit in a More menu.
 - Blame commit hashes now use seven characters like the rest of the app.
 - Sidebar rows and section headers now have full tooltips and accessible names. Worktree, branch, tag, stash, submodule and working copy hints show full paths, counts, state and actions.

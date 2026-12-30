@@ -12,7 +12,7 @@ internal enum ShortcutCommand
     StageAll,
     GoToCommitMessage,
     ExternalDiff,
-    FindInHistory,
+    Find,
     Blame,
     LayoutBottom,
     LayoutRight,

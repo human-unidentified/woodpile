@@ -108,7 +108,7 @@ public sealed class ShortcutCatalogTests
         Assert.Equal(ShortcutCommand.LayoutBottom, ShortcutCatalog.Find("Ctrl+NumPad1"));
         Assert.Equal(ShortcutCommand.LayoutRight, ShortcutCatalog.Find("Ctrl+2"));
         Assert.Equal(ShortcutCommand.LayoutOff, ShortcutCatalog.Find("Ctrl+3"));
-        Assert.Equal(ShortcutCommand.FindInHistory, ShortcutCatalog.Find("Ctrl+F"));
+        Assert.Equal(ShortcutCommand.Find, ShortcutCatalog.Find("Ctrl+F"));
         Assert.Equal(ShortcutCommand.Refresh, ShortcutCatalog.Find("F5"));
         Assert.Null(ShortcutCatalog.Find("Ctrl+Shift+X"));
         Assert.Null(ShortcutCatalog.Find("NumPad1"));
@@ -140,6 +140,14 @@ public sealed class ShortcutCatalogTests
 
         Assert.Contains(entries, entry => entry.Keys == "Ctrl+F" && entry.Action == "Find in the focused diff");
         Assert.Contains(entries, entry => entry.Keys == "Enter / Shift+Enter / F3 / Shift+F3" && entry.Action == "Next / previous diff search match");
+    }
+
+    [Fact]
+    public void FindMenu_DescribesItsContext()
+    {
+        var entry = Assert.Single(ShortcutCatalog.Entries, entry => entry.Command == ShortcutCommand.Find);
+        Assert.Equal("_Find…", entry.Menu);
+        Assert.Equal("Find in the focused diff, blame file or history", entry.Action);
     }
 
     [Fact]

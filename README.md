@@ -58,7 +58,7 @@ Not there yet: interactive rebase, clone, init, remote management (add, rename, 
 | `Ctrl+Shift+E` | Browse files of the repository in a new window |
 | `Ctrl+Shift+A` | Blame the selected file |
 | `Ctrl+D` | Open the selected file in the external diff tool (set it in **Settings → External tools**) |
-| `Ctrl+Enter` | Commit |
+| `Ctrl+Enter` | Commit changes from the commit message box |
 | `Ctrl+Shift+F` / `Ctrl+Shift+L` / `Ctrl+Shift+P` | Fetch / Pull / Push |
 | `Ctrl+Shift+S` | Stage all unstaged changes |
 | `Ctrl+Shift+M` | Go to the commit message box |
