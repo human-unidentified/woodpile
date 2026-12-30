@@ -220,7 +220,7 @@ public sealed class TagFlowGitTests : IDisposable
         Assert.DoesNotContain("v1", _repo.Run("tag", "--list").StandardOutput);
         Assert.Equal(
             movedOnRemote
-                ? "The tag 'v1' on origin is not the same as your local tag, or it is not there. Woodpile did not delete anything on origin. Your local tag is deleted. Fetch with all tags first, then check the tag."
+                ? "The tag 'v1' on origin is not the same as your local tag, or it is not there. Woodpile did not delete it there. Your local tag is deleted. Fetch with all tags first, then check the tag."
                 : null,
             _tab.Progress.Error);
     });

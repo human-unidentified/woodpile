@@ -173,7 +173,7 @@ public sealed class RemoteOps
             remote,
             "refs/heads/" + branchName,
             expectedSha,
-            $"The branch '{branchName}' on {remote} changed or was already deleted there. Woodpile did not delete anything. Fetch first, then try again.",
+            $"The branch '{branchName}' on {remote} changed or was already deleted there. Woodpile did not delete it there. Fetch with Prune first, then try again.",
             onOutput,
             cancellationToken).ConfigureAwait(false);
     }
