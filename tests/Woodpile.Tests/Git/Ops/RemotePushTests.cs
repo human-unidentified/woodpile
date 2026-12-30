@@ -23,7 +23,7 @@ public sealed class RemotePushTests
             repo.Run("push", "--quiet", "upstream", "feature");
             var operations = new RemoteOps(repo.Runner);
 
-            await operations.DeleteBranchAsync(repo.RepoPath, "upstream", "feature");
+            await operations.DeleteBranchAsync(repo.RepoPath, "upstream", "feature", repo.Run("rev-parse", "feature").StandardOutput.Trim());
 
             var heads = (await repo.Runner.RunAsync(barePath, ["branch", "--list"])).StandardOutput;
             Assert.DoesNotContain("feature", heads);
@@ -31,6 +31,51 @@ public sealed class RemotePushTests
         finally
         {
             DeleteDirectory(barePath);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeleteBranchAsync_Refused_SaysWhy(bool goneOnRemote)
+    {
+        using var repo = new TempRepo();
+        var barePath = CreateBareRemote();
+        try
+        {
+            repo.WriteFile("file.txt", "base");
+            repo.Commit("Base commit");
+            repo.Run("remote", "add", "origin", barePath);
+            repo.Run("push", "--quiet", "origin", "main:topic");
+            var seen = repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+            if (goneOnRemote)
+            {
+                repo.Run("push", "--quiet", barePath, ":refs/heads/topic");
+            }
+            else
+            {
+                File.WriteAllText(Path.Combine(barePath, "hooks", "pre-receive"), "#!/bin/sh\nexit 1\n");
+                MakeExecutable(Path.Combine(barePath, "hooks", "pre-receive"));
+            }
+
+            var exception = await Assert.ThrowsAsync<GitException>(
+                () => new RemoteOps(repo.Runner).DeleteBranchAsync(repo.RepoPath, "origin", "topic", seen));
+
+            Assert.Contains(
+                goneOnRemote ? "changed or was already deleted there" : "[remote rejected] (pre-receive hook declined)",
+                exception.StandardError);
+        }
+        finally
+        {
+            DeleteDirectory(barePath);
+        }
+    }
+
+    private static void MakeExecutable(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
     }
 

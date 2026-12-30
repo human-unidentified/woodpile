@@ -98,7 +98,7 @@ public sealed class RemoteResolutionTests
             var remoteTags = (await repo.Runner.RunAsync(barePath, ["tag", "--list"])).StandardOutput;
             Assert.Contains("v1.0", remoteTags);
 
-            await tagOps.DeleteRemoteAsync(repo.RepoPath, remote!, "v1.0");
+            await tagOps.DeleteRemoteAsync(repo.RepoPath, remote!, "v1.0", repo.Run("rev-parse", "v1.0").StandardOutput.Trim());
             remoteTags = (await repo.Runner.RunAsync(barePath, ["tag", "--list"])).StandardOutput;
             Assert.DoesNotContain("v1.0", remoteTags);
         }

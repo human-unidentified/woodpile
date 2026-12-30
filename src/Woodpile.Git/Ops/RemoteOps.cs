@@ -153,6 +153,7 @@ public sealed class RemoteOps
         string repoPath,
         string remote,
         string branchName,
+        string expectedSha,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
@@ -166,12 +167,15 @@ public sealed class RemoteOps
             throw new ArgumentException("Branch name is required.", nameof(branchName));
         }
 
-        await _runner.RunAsync(
+        await RemoteRefDelete.RunAsync(
+            _runner,
             repoPath,
-            ["push", "--delete", "--end-of-options", remote, branchName],
-            new GitOptions { KillOnCancel = true },
-            cancellationToken: cancellationToken,
-            onOutput: onOutput).ConfigureAwait(false);
+            remote,
+            "refs/heads/" + branchName,
+            expectedSha,
+            $"The branch '{branchName}' on {remote} changed or was already deleted there. Woodpile did not delete anything. Fetch first, then try again.",
+            onOutput,
+            cancellationToken).ConfigureAwait(false);
     }
 
     public async Task FetchWithOptionsAsync(

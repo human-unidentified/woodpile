@@ -16,7 +16,7 @@ public sealed class DeleteTagDialog : DialogBase
             string.IsNullOrWhiteSpace(remoteName) ? "Also delete on remote" : $"Also delete on {remoteName}",
             null,
             false,
-            "Also deletes the tag on the remote repository (git push <remote> --delete refs/tags/<tag>).");
+            "Also deletes the remote tag if it is the same as your local tag (git push --force-with-lease <remote> :refs/tags/<tag>).");
         remoteBox.IsVisible = !string.IsNullOrWhiteSpace(remoteName);
         SetBody(new StackPanel
         {

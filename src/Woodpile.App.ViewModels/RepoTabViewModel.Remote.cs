@@ -147,6 +147,7 @@ public partial class RepoTabViewModel
         string tagName,
         bool alsoDeleteOnRemote,
         string remote,
+        string? remoteTagId,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
@@ -156,7 +157,7 @@ public partial class RepoTabViewModel
                 await operations.DeleteAsync(RepoPath, tagName, onOutput, cancellationToken: token);
                 if (alsoDeleteOnRemote)
                 {
-                    await operations.DeleteRemoteAsync(RepoPath, remote, tagName, onOutput, cancellationToken: token);
+                    await operations.DeleteRemoteAsync(RepoPath, remote, tagName, remoteTagId ?? string.Empty, onOutput, cancellationToken: token);
                 }
             },
             cancellationToken);
@@ -244,10 +245,11 @@ public partial class RepoTabViewModel
     public Task<string?> DeleteRemoteBranchAsync(
         string remote,
         string branchName,
+        string expectedSha,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default) =>
         ExecuteAndRefreshAsync(
-            token => new RemoteOps(Session.Runner).DeleteBranchAsync(RepoPath, remote, branchName, onOutput, cancellationToken: token),
+            token => new RemoteOps(Session.Runner).DeleteBranchAsync(RepoPath, remote, branchName, expectedSha, onOutput, cancellationToken: token),
             cancellationToken);
 
     public Task<string?> CheckoutDetachedAsync(string sha, Action<string>? onOutput = null, CancellationToken cancellationToken = default) =>

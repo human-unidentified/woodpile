@@ -196,6 +196,35 @@ public sealed class TagFlowGitTests : IDisposable
         Assert.Null(_tab.Progress.Error);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Delete_AnnotatedTag_DeletesOnRemoteOnlyWhenItIsTheSame(bool movedOnRemote) => UiThread.Run(async () =>
+    {
+        await OpenAsync();
+        await AddRemoteAsync();
+        _repo.Run("tag", "-a", "-m", "Release 1", "v1");
+        _repo.Run("push", "--quiet", Remote, "v1");
+        if (movedOnRemote)
+        {
+            // The same commit under another tag object: only the object of the ref tells them apart.
+            _repo.Run("tag", "-a", "-m", "Release 1 again", "other", "HEAD");
+            _repo.Run("push", "--quiet", "--force", Remote, "refs/tags/other:refs/tags/v1");
+        }
+
+        _dialogs.Answer(new DeleteTagDialogResult(DeleteOnRemote: true));
+
+        await _main.Tags.DeleteAsync(_tab, "v1", Remote);
+
+        Assert.Equal(movedOnRemote, RemoteRefs().Contains("refs/tags/v1"));
+        Assert.DoesNotContain("v1", _repo.Run("tag", "--list").StandardOutput);
+        Assert.Equal(
+            movedOnRemote
+                ? "The tag 'v1' on origin is not the same as your local tag, or it is not there. Woodpile did not delete anything on origin. Your local tag is deleted. Fetch with all tags first, then check the tag."
+                : null,
+            _tab.Progress.Error);
+    });
+
     [Fact]
     public Task CheckoutDetached_Cancel_KeepsTheBranchAndSavesNothing() => UiThread.Run(async () =>
     {
