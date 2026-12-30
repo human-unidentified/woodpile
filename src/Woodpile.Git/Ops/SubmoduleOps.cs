@@ -28,6 +28,10 @@ public sealed class SubmoduleOps
             onOutput: onOutput).ConfigureAwait(false);
     }
 
+    /// <summary>Updates only the submodules that the user already has on disk.</summary>
+    public Task UpdateInitializedAsync(string repoPath, CancellationToken cancellationToken = default) =>
+        _runner.RunAsync(repoPath, ["submodule", "update", "--recursive"], cancellationToken: cancellationToken);
+
     public async Task<bool> IsSubmoduleAsync(
         string repoPath,
         string path,
