@@ -301,7 +301,7 @@ public sealed class SettingsDialogWindowTests(HeadlessApp app)
 
     private static FramePixels CapturePixels(Window window)
     {
-        var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("Headless rendering returned no frame.");
+        using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("Headless rendering returned no frame.");
         using var locked = frame.Lock();
         var width = locked.Size.Width;
         var height = locked.Size.Height;
