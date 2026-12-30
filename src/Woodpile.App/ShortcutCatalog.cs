@@ -19,43 +19,51 @@ internal static class ShortcutCatalog
         Local,
     }
 
-    public sealed record Entry(string Group, string Keys, string Action, Surface Where, string? Menu = null);
+    public sealed record Entry(
+        string Group,
+        string Keys,
+        string Action,
+        Surface Where,
+        string? Menu = null,
+        ShortcutCommand? Command = null);
 
     public static IReadOnlyList<string> Groups { get; } =
         [Tabs, Repository, Changes, History, View, Diff, Blame, BrowseFiles];
 
     public static IReadOnlyList<Entry> Entries { get; } =
     [
-        new(Tabs, "Ctrl+T", "Open repository", Surface.MenuAndButton, "_Open repository…"),
-        new(Tabs, "Ctrl+W", "Close tab", Surface.Menu, "_Close tab"),
+        new(Tabs, "Ctrl+T", "Open repository", Surface.MenuAndButton, "_Open repository…", ShortcutCommand.OpenRepository),
+        new(Tabs, "Ctrl+W", "Close tab", Surface.Menu, "_Close tab", ShortcutCommand.CloseTab),
         new(Tabs, "Ctrl+Tab", "Next tab", Surface.Menu, "_Next tab"),
         new(Tabs, "Ctrl+Shift+Tab", "Previous tab", Surface.Menu, "_Previous tab"),
 
-        new(Repository, "Ctrl+Shift+B", "Switch branch or create a branch", Surface.MenuAndButton, "S_witch branch…"),
-        new(Repository, "Ctrl+Shift+E", "Browse files of the repository in a new window", Surface.MenuAndButton, "_Browse files"),
-        new(Repository, "Ctrl+Shift+F", "Fetch", Surface.MenuAndButton, "_Fetch…"),
-        new(Repository, "Ctrl+Shift+L", "Pull", Surface.MenuAndButton, "_Pull…"),
-        new(Repository, "Ctrl+Shift+P", "Push", Surface.MenuAndButton, "P_ush…"),
+        new(Repository, "Ctrl+Shift+B", "Switch branch or create a branch", Surface.MenuAndButton, "S_witch branch…", ShortcutCommand.SwitchBranch),
+        new(Repository, "Ctrl+Shift+E", "Browse files of the repository in a new window", Surface.MenuAndButton, "_Browse files", ShortcutCommand.BrowseFiles),
+        new(Repository, "Ctrl+Shift+F", "Fetch", Surface.MenuAndButton, "_Fetch…", ShortcutCommand.Fetch),
+        new(Repository, "Ctrl+Shift+L", "Pull", Surface.MenuAndButton, "_Pull…", ShortcutCommand.Pull),
+        new(Repository, "Ctrl+Shift+P", "Push", Surface.MenuAndButton, "P_ush…", ShortcutCommand.Push),
 
         new(Changes, "Ctrl+Enter", "Commit changes from the commit message box", Surface.MenuAndButton, "_Commit…"),
-        new(Changes, "Ctrl+Shift+S", "Stage all unstaged changes", Surface.MenuAndButton, "Stage _all"),
-        new(Changes, "Ctrl+Shift+M", "Go to the commit message box", Surface.Menu, "Go to commit messa_ge"),
-        new(Changes, "Ctrl+D", "Open the selected file in the external diff tool", Surface.ContextMenu),
+        new(Changes, "Ctrl+Shift+S", "Stage all unstaged changes", Surface.MenuAndButton, "Stage _all", ShortcutCommand.StageAll),
+        new(Changes, "Ctrl+Shift+M", "Go to the commit message box", Surface.Menu, "Go to commit messa_ge", ShortcutCommand.GoToCommitMessage),
+        new(Changes, "Ctrl+D", "Open the selected file in the external diff tool", Surface.ContextMenu, null, ShortcutCommand.ExternalDiff),
         new(Changes, "Space", "Stage or unstage selected changes", Surface.Local),
         new(Changes, "Delete", "Delete or discard the selected change", Surface.Local),
 
-        new(History, "Ctrl+F", "Search history", Surface.Menu, "_Find in history"),
-        new(History, "Ctrl+Shift+A", "Blame the selected file", Surface.ContextMenu),
+        new(History, "Ctrl+F", "Search history", Surface.Menu, "_Find in history", ShortcutCommand.FindInHistory),
+        new(History, "Ctrl+Shift+A", "Blame the selected file", Surface.ContextMenu, null, ShortcutCommand.Blame),
         new(History, "Enter", "Open commit details in Off layout; activate a sidebar item", Surface.Local),
         new(History, "Space", "Select the focused history commit", Surface.Local),
         new(History, "Up / Down", "Move through sidebar lists", Surface.Local),
         new(History, "Left / Right / Enter", "Close or open a folder in the sidebar, Changes or commit files", Surface.Local),
 
-        new(View, "Ctrl+1 / Ctrl+2 / Ctrl+3", "Layout: Bottom / Right / Off", Surface.Menu, "_Bottom / _Right / _Off"),
-        new(View, "Ctrl+B", "Toggle sidebar pin and auto-hide", Surface.MenuAndButton, "_Auto-hide"),
-        new(View, "Ctrl+Shift+G", "Show Changes", Surface.MenuAndButton, "_Changes"),
-        new(View, "Ctrl+Shift+H", "Show History", Surface.MenuAndButton, "_History"),
-        new(View, "F5", "Refresh repository", Surface.Menu, "_Refresh"),
+        new(View, "Ctrl+1", "Layout: Bottom", Surface.Menu, "_Bottom", ShortcutCommand.LayoutBottom),
+        new(View, "Ctrl+2", "Layout: Right", Surface.Menu, "_Right", ShortcutCommand.LayoutRight),
+        new(View, "Ctrl+3", "Layout: Off", Surface.Menu, "_Off", ShortcutCommand.LayoutOff),
+        new(View, "Ctrl+B", "Toggle sidebar pin and auto-hide", Surface.MenuAndButton, "_Auto-hide", ShortcutCommand.ToggleSidebar),
+        new(View, "Ctrl+Shift+G", "Show Changes", Surface.MenuAndButton, "_Changes", ShortcutCommand.ShowChanges),
+        new(View, "Ctrl+Shift+H", "Show History", Surface.MenuAndButton, "_History", ShortcutCommand.ShowHistory),
+        new(View, "F5", "Refresh repository", Surface.Menu, "_Refresh", ShortcutCommand.Refresh),
         new(View, "Esc", "Clear selection or search, close blame or details, dismiss overlay, or ask to stop a running git command (in a text field, Esc clears the selection instead of stopping the command)", Surface.Local),
 
         new(Diff, "F7 / Shift+F7", "Go to the next / previous change", Surface.Local),
@@ -81,4 +89,65 @@ internal static class ShortcutCatalog
         new(BrowseFiles, "F5", "Read files and history again", Surface.Local),
         new(BrowseFiles, "Ctrl+W", "Close the window", Surface.Local),
     ];
+
+    public static ShortcutCommand? Find(string chord)
+    {
+        var normalized = Normalize(chord);
+        foreach (var entry in Entries)
+        {
+            if (entry.Command is { } command && Normalize(entry.Keys) == normalized)
+            {
+                return command;
+            }
+        }
+
+        return null;
+    }
+
+    public static string Normalize(string chord)
+    {
+        var parts = chord.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var modifiers = parts[..^1];
+        var normalized = new List<string>(4);
+        if (HasModifier(modifiers, "Ctrl", "Control", "Cmd"))
+        {
+            normalized.Add("Ctrl");
+        }
+
+        if (HasModifier(modifiers, "Shift"))
+        {
+            normalized.Add("Shift");
+        }
+
+        if (HasModifier(modifiers, "Alt"))
+        {
+            normalized.Add("Alt");
+        }
+
+        normalized.Add(NormalizeKey(parts[^1]));
+        return string.Join('+', normalized);
+    }
+
+    private static bool HasModifier(string[] modifiers, params string[] names) =>
+        modifiers.Any(modifier => names.Contains(modifier, StringComparer.OrdinalIgnoreCase));
+
+    private static string NormalizeKey(string key)
+    {
+        if (key.Length == 2 && key[0] == 'D' && char.IsAsciiDigit(key[1]))
+        {
+            return key[1].ToString();
+        }
+
+        if (key.StartsWith("NumPad", StringComparison.Ordinal) && key.Length == 7 && char.IsAsciiDigit(key[6]))
+        {
+            return key[6].ToString();
+        }
+
+        return key;
+    }
 }

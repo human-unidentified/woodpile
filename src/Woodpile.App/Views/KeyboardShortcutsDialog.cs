@@ -76,27 +76,51 @@ public sealed class KeyboardShortcutsDialog : DialogBase
         var panel = new StackPanel { Spacing = UiTokens.Space(8) };
         var header = new TextBlock { Text = title, Classes = { "caption", "strong" } };
         panel.Children.Add(header);
-        foreach (var row in ShortcutCatalog.Entries.Where(entry => entry.Group == title))
+        var entries = ShortcutCatalog.Entries.Where(entry => entry.Group == title).ToList();
+        for (var index = 0; index < entries.Count; index++)
         {
-            var grid = new Grid
+            var row = entries[index];
+            if (IsLayout(row))
             {
-                ColumnDefinitions = new ColumnDefinitions($"{KeyColumnWidth},*"),
-                ColumnSpacing = UiTokens.Space(12),
-            };
-            grid.Children.Add(CreateShortcutKeys(Shortcuts.Format(row.Keys)));
-            var action = new TextBlock
-            {
-                Text = row.Action,
-                TextWrapping = TextWrapping.Wrap,
-                VerticalAlignment = VerticalAlignment.Center,
-                Classes = { "caption", "text" },
-            };
-            Grid.SetColumn(action, 1);
-            grid.Children.Add(action);
-            panel.Children.Add(grid);
+                var layout = new List<ShortcutCatalog.Entry> { row };
+                while (index + 1 < entries.Count && IsLayout(entries[index + 1]))
+                {
+                    layout.Add(entries[++index]);
+                }
+
+                var keys = string.Join(" / ", layout.Select(entry => entry.Keys));
+                var actions = string.Join(" / ", layout.Select(entry => entry.Action["Layout: ".Length..]));
+                panel.Children.Add(CreateRow(keys, "Layout: " + actions));
+                continue;
+            }
+
+            panel.Children.Add(CreateRow(row.Keys, row.Action));
         }
 
         return panel;
+    }
+
+    private static bool IsLayout(ShortcutCatalog.Entry entry) =>
+        entry.Command is ShortcutCommand.LayoutBottom or ShortcutCommand.LayoutRight or ShortcutCommand.LayoutOff;
+
+    private static Control CreateRow(string keys, string action)
+    {
+        var grid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions($"{KeyColumnWidth},*"),
+            ColumnSpacing = UiTokens.Space(12),
+        };
+        grid.Children.Add(CreateShortcutKeys(Shortcuts.Format(keys)));
+        var label = new TextBlock
+        {
+            Text = action,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center,
+            Classes = { "caption", "text" },
+        };
+        Grid.SetColumn(label, 1);
+        grid.Children.Add(label);
+        return grid;
     }
 
     private static Control CreateShortcutKeys(string shortcut)
