@@ -178,6 +178,8 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    public event Action? RowsResetting;
+
     /// <summary>Raised when the tab of this window closes. The window closes itself.</summary>
     public event Action? CloseRequested;
 
@@ -578,6 +580,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
         }
 
         CloseRequested = null;
+        RowsResetting = null;
         var reload = _reload;
         _reload = null;
         _loadFinished?.TrySetResult();
@@ -706,6 +709,7 @@ public sealed partial class RepoBrowserViewModel : INotifyPropertyChanged, IDisp
 
     private void NotifyPublication()
     {
+        RowsResetting?.Invoke();
         Rows.NotifyReset();
         foreach (var name in new[] { nameof(Reference), nameof(RefText), nameof(RefTooltip), nameof(Title),
                      nameof(CommitSha), nameof(ShortSha), nameof(IsAvailable), nameof(CanFilterFiles), nameof(Banner), nameof(HasBanner),
