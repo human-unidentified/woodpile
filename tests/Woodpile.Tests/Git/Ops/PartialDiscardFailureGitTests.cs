@@ -17,14 +17,17 @@ public sealed class PartialDiscardFailureGitTests : IDisposable
     public PartialDiscardFailureGitTests()
     {
         _root = _repo.RepoPath;
-        _repo.Run("config", "core.autocrlf", "false");
-        _repo.Run("config", "filter.x.clean", "cat");
-        _repo.Run("config", "filter.x.smudge", "cat");
-        _repo.Run("config", "filter.x.required", "true");
-        _repo.WriteFile(".gitattributes", $"{Name} filter=x\n");
-        _repo.WriteFile(Name, Content("line 2", "line 36"));
-        _repo.WriteFile("d/other.txt", "other");
-        _repo.Commit("Base");
+        SharedStart.CopyTo(_repo, nameof(PartialDiscardFailureGitTests), repo =>
+        {
+            repo.Run("config", "core.autocrlf", "false");
+            repo.Run("config", "filter.x.clean", "cat");
+            repo.Run("config", "filter.x.smudge", "cat");
+            repo.Run("config", "filter.x.required", "true");
+            repo.WriteFile(".gitattributes", $"{Name} filter=x\n");
+            repo.WriteFile(Name, Content("line 2", "line 36"));
+            repo.WriteFile("d/other.txt", "other");
+            repo.Commit("Base");
+        });
         Edit();
     }
 

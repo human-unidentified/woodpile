@@ -17,11 +17,12 @@ public sealed class StatusRefreshOrderGitTests : IDisposable
     private readonly InlineUiDispatcher _ui = new();
     private readonly StatusGates _git = new();
 
-    public StatusRefreshOrderGitTests()
-    {
-        _repo.WriteFile("base.txt", "base");
-        _repo.Commit("Initial commit");
-    }
+    public StatusRefreshOrderGitTests() =>
+        SharedStart.CopyTo(_repo, nameof(StatusRefreshOrderGitTests), repo =>
+        {
+            repo.WriteFile("base.txt", "base");
+            repo.Commit("Initial commit");
+        });
 
     public void Dispose() => _repo.Dispose();
 

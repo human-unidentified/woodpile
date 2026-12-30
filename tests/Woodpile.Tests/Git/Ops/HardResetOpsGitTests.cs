@@ -16,10 +16,13 @@ public sealed class HardResetOpsGitTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _repo.WriteFile(".gitignore", "*.local\nbuild/\n");
-        _repo.WriteFile("kept.txt", "one\n");
-        _repo.WriteFile("dir/tracked.txt", "one\n");
-        _repo.Commit("Base");
+        SharedStart.CopyTo(_repo, nameof(HardResetOpsGitTests), repo =>
+        {
+            repo.WriteFile(".gitignore", "*.local\nbuild/\n");
+            repo.WriteFile("kept.txt", "one\n");
+            repo.WriteFile("dir/tracked.txt", "one\n");
+            repo.Commit("Base");
+        });
         _operations = new HardResetOps(await RepoSession.OpenAsync(_repo.Runner, _repo.RepoPath), _bin);
     }
 

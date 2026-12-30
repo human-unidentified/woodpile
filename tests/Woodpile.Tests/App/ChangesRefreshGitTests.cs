@@ -19,7 +19,8 @@ public sealed class ChangesRefreshGitTests : IDisposable
     private RepoTabViewModel? _tab;
     private int _writes;
 
-    public ChangesRefreshGitTests() => _repo.Run("config", "core.autocrlf", "false");
+    public ChangesRefreshGitTests() =>
+        SharedStart.CopyTo(_repo, nameof(ChangesRefreshGitTests), repo => repo.Run("config", "core.autocrlf", "false"));
 
     public void Dispose()
     {

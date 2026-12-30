@@ -16,7 +16,8 @@ public sealed class DiffWhitespaceGitTests : IDisposable
     private readonly TempRepo _repo = new();
     private readonly InlineUiDispatcher _ui = new();
 
-    public DiffWhitespaceGitTests() => _repo.Run("config", "core.autocrlf", "false");
+    public DiffWhitespaceGitTests() =>
+        SharedStart.CopyTo(_repo, nameof(DiffWhitespaceGitTests), repo => repo.Run("config", "core.autocrlf", "false"));
 
     public void Dispose() => _repo.Dispose();
 

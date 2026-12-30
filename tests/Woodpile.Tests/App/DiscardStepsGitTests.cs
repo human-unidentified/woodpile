@@ -15,10 +15,13 @@ public sealed class DiscardStepsGitTests : IDisposable
 
     public DiscardStepsGitTests()
     {
-        _repo.Run("config", "core.autocrlf", "false");
-        _repo.WriteFile("a.txt", "original");
-        _repo.WriteFile("b.txt", "original");
-        _repo.Commit("initial");
+        SharedStart.CopyTo(_repo, nameof(DiscardStepsGitTests), repo =>
+        {
+            repo.Run("config", "core.autocrlf", "false");
+            repo.WriteFile("a.txt", "original");
+            repo.WriteFile("b.txt", "original");
+            repo.Commit("initial");
+        });
         _repo.WriteFile("a.txt", "edited a");
         _repo.WriteFile("b.txt", "edited b");
         _repo.WriteFile("new1.txt", "new 1");

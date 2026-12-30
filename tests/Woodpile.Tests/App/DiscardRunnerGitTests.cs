@@ -19,9 +19,12 @@ public sealed class DiscardRunnerGitTests : IDisposable
 
     public DiscardRunnerGitTests()
     {
-        _repo.WriteFile("a.txt", "original");
-        _repo.WriteFile("b.txt", "original");
-        _repo.Commit("Add files");
+        SharedStart.CopyTo(_repo, nameof(DiscardRunnerGitTests), repo =>
+        {
+            repo.WriteFile("a.txt", "original");
+            repo.WriteFile("b.txt", "original");
+            repo.Commit("Add files");
+        });
         _repo.WriteFile("a.txt", "edited");
         _repo.WriteFile("b.txt", "edited");
     }

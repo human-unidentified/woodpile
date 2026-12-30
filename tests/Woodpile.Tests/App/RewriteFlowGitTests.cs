@@ -37,8 +37,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     [Fact]
     public async Task RewordHead_UsesAmendAndCreatesBackup()
     {
-        _repo.WriteFile("a.txt", "one\n");
-        _repo.Commit("First");
+        StartOneCommit();
         await OpenAsync();
         var original = Head();
         var commit = await SelectCommitAsync("HEAD");
@@ -95,8 +94,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     [Fact]
     public async Task Reword_BlankMessage_ShowsErrorAndChangesNothing()
     {
-        _repo.WriteFile("a.txt", "one\n");
-        _repo.Commit("First");
+        StartOneCommit();
         await OpenAsync();
         var original = Head();
         var commit = await SelectCommitAsync("HEAD");
@@ -116,8 +114,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     [Fact]
     public async Task UndoReword_Confirmed_RestoresOriginalCommit()
     {
-        _repo.WriteFile("a.txt", "one\n");
-        _repo.Commit("First");
+        StartOneCommit();
         await OpenAsync();
         var original = Head();
         var commit = await SelectCommitAsync("HEAD");
@@ -136,8 +133,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     [Fact]
     public async Task UndoAfterNewCommit_AsksDangerousConfirmAndRestoresBackup()
     {
-        _repo.WriteFile("a.txt", "one\n");
-        _repo.Commit("First");
+        StartOneCommit();
         await OpenAsync();
         var original = Head();
         var commit = await SelectCommitAsync("HEAD");
@@ -220,8 +216,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     [Fact]
     public async Task Fixup_RootCommit_ShowsHintAndChangesNothing()
     {
-        _repo.WriteFile("a.txt", "one\n");
-        _repo.Commit("First");
+        StartOneCommit();
         await OpenAsync();
         var original = Head();
         var commit = await SelectCommitAsync("HEAD");
@@ -313,8 +308,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     [Fact]
     public async Task Backups_Cancelled_ChangesNothingAndSavesNothing()
     {
-        _repo.WriteFile("a.txt", "one\n");
-        _repo.Commit("First");
+        StartOneCommit();
         await OpenAsync();
         var backup = await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath);
         var settings = ReadSettings();
@@ -338,8 +332,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     [InlineData(true)]
     public async Task Backups_Delete_CancelKeepsAndConfirmDeletes(bool confirm)
     {
-        _repo.WriteFile("a.txt", "one\n");
-        _repo.Commit("First");
+        StartOneCommit();
         await OpenAsync();
         await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath);
         var backup = Assert.Single(await _tab.GetRewriteBackupsAsync());
@@ -365,8 +358,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     [Fact]
     public async Task Backups_DeleteOld_ListsItemsAndDeletesSelectedBackups()
     {
-        _repo.WriteFile("a.txt", "one\n");
-        _repo.Commit("First");
+        StartOneCommit();
         await OpenAsync();
         var operations = new RewriteOps(_repo.Runner);
         await operations.CreateBackupAsync(_repo.RepoPath);
@@ -392,8 +384,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     [Fact]
     public async Task Backups_RestoreBranch_RestoresDeletedBranch()
     {
-        _repo.WriteFile("a.txt", "one\n");
-        _repo.Commit("First");
+        StartOneCommit();
         _repo.Run("switch", "--quiet", "-c", "feature/a");
         _repo.WriteFile("b.txt", "branch\n");
         _repo.Commit("Branch commit");
@@ -415,8 +406,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     [Fact]
     public async Task Backups_RestoreStash_RestoresDroppedStash()
     {
-        _repo.WriteFile("a.txt", "one\n");
-        _repo.Commit("First");
+        StartOneCommit();
         await OpenAsync();
         var stashes = new StashOps(_repo.Runner);
         _repo.WriteFile("a.txt", "local edit\n");
@@ -440,8 +430,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     [InlineData(false)]
     public async Task Backups_RestoreHead_StashesOrDiscardsLocalChanges(bool optionChecked)
     {
-        _repo.WriteFile("a.txt", "one\n");
-        _repo.Commit("First");
+        StartOneCommit();
         await OpenAsync();
         var backup = await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath);
         _repo.WriteFile("b.txt", "second\n");
@@ -482,8 +471,7 @@ public sealed class RewriteFlowGitTests : IDisposable
     [Fact]
     public async Task Backups_RestoreHead_Cancelled_KeepsHeadAndChanges()
     {
-        _repo.WriteFile("a.txt", "one\n");
-        _repo.Commit("First");
+        StartOneCommit();
         await OpenAsync();
         await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath);
         _repo.WriteFile("b.txt", "second\n");
@@ -517,15 +505,23 @@ public sealed class RewriteFlowGitTests : IDisposable
         await _tab.LoadHistoryAsync();
     }
 
-    private void CreateThreeCommits()
-    {
-        _repo.WriteFile("a.txt", "one\n");
-        _repo.Commit("First");
-        _repo.WriteFile("b.txt", "two\n");
-        _repo.Commit("Second");
-        _repo.WriteFile("c.txt", "three\n");
-        _repo.Commit("Third");
-    }
+    private void StartOneCommit() =>
+        SharedStart.CopyTo(_repo, $"{nameof(RewriteFlowGitTests)} one", start =>
+        {
+            start.WriteFile("a.txt", "one\n");
+            start.Commit("First");
+        });
+
+    private void CreateThreeCommits() =>
+        SharedStart.CopyTo(_repo, $"{nameof(RewriteFlowGitTests)} three", start =>
+        {
+            start.WriteFile("a.txt", "one\n");
+            start.Commit("First");
+            start.WriteFile("b.txt", "two\n");
+            start.Commit("Second");
+            start.WriteFile("c.txt", "three\n");
+            start.Commit("Third");
+        });
 
     private async Task<HistoryRow> SelectCommitAsync(string revision)
     {

@@ -15,11 +15,12 @@ public sealed class ChangesDiffChoiceGitTests : IDisposable
     private readonly InlineUiDispatcher _ui = new();
     private RepoTabViewModel? _tab;
 
-    public ChangesDiffChoiceGitTests()
-    {
-        _repo.Run("config", "core.autocrlf", "false");
-        _repo.Run("config", "core.filemode", "false");
-    }
+    public ChangesDiffChoiceGitTests() =>
+        SharedStart.CopyTo(_repo, nameof(ChangesDiffChoiceGitTests), repo =>
+        {
+            repo.Run("config", "core.autocrlf", "false");
+            repo.Run("config", "core.filemode", "false");
+        });
 
     public void Dispose()
     {

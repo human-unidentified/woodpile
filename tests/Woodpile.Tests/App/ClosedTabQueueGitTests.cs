@@ -18,8 +18,11 @@ public sealed class ClosedTabQueueGitTests : IDisposable
 
     public ClosedTabQueueGitTests()
     {
-        _repo.WriteFile("a.txt", "first");
-        _repo.Commit("Add a file");
+        SharedStart.CopyTo(_repo, nameof(ClosedTabQueueGitTests), repo =>
+        {
+            repo.WriteFile("a.txt", "first");
+            repo.Commit("Add a file");
+        });
         _repo.WriteFile("a.txt", "changed");
     }
 
