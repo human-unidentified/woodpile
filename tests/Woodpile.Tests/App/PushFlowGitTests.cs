@@ -26,8 +26,11 @@ public sealed class PushFlowGitTests : IDisposable
     {
         _remotePath = RemoteTestHelpers.CreateBareRemote();
         _store = new SettingsStore(Path.Combine(_folder, "settings.json"));
-        _repo.WriteFile("a.txt", "first");
-        _repo.Commit("Add a file");
+        SharedStart.CopyTo(_repo, nameof(PushFlowGitTests), repo =>
+        {
+            repo.WriteFile("a.txt", "first");
+            repo.Commit("Add a file");
+        });
     }
 
     public void Dispose()

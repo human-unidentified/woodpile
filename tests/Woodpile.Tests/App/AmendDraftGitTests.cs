@@ -15,9 +15,12 @@ public sealed class AmendDraftGitTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _repo.WriteFile("file.txt", "one\n");
-        _repo.Run("add", ".");
-        _repo.Run("commit", "--quiet", "-m", "First");
+        SharedStart.CopyTo(_repo, nameof(AmendDraftGitTests), repo =>
+        {
+            repo.WriteFile("file.txt", "one\n");
+            repo.Run("add", ".");
+            repo.Run("commit", "--quiet", "-m", "First");
+        });
         var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
         _viewModel = TestMainViewModel.Create(store, _ui, new FakeDialogs());
         await Task.CompletedTask;

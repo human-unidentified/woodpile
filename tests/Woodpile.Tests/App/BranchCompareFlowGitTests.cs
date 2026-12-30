@@ -24,19 +24,25 @@ public sealed class BranchCompareFlowGitTests : IDisposable
 
     public BranchCompareFlowGitTests()
     {
-        _repo.WriteFile("base.txt", "base\n");
-        _repo.Commit("Base");
-        _repo.Run("switch", "--quiet", "-c", "feature");
-        _repo.WriteFile("feature.txt", "feature one\n");
-        _repo.Commit("Feature one");
-        _featureSharedSha = Head();
-        _repo.WriteFile("second.txt", "feature two\n");
-        _repo.Commit("Feature two");
-        _featureSha = Head();
-        _repo.Run("switch", "--quiet", "main");
-        _repo.WriteFile("main.txt", "main\n");
-        _repo.Commit("Main one");
-        _mainSha = Head();
+        (_mainSha, _featureSha, _featureSharedSha) = SharedStart.CopyTo(_repo, nameof(BranchCompareFlowGitTests), repo =>
+        {
+            static string Head(TempRepo repo) => repo.Run("rev-parse", "HEAD").StandardOutput.Trim();
+
+            repo.WriteFile("base.txt", "base\n");
+            repo.Commit("Base");
+            repo.Run("switch", "--quiet", "-c", "feature");
+            repo.WriteFile("feature.txt", "feature one\n");
+            repo.Commit("Feature one");
+            var featureSharedSha = Head(repo);
+            repo.WriteFile("second.txt", "feature two\n");
+            repo.Commit("Feature two");
+            var featureSha = Head(repo);
+            repo.Run("switch", "--quiet", "main");
+            repo.WriteFile("main.txt", "main\n");
+            repo.Commit("Main one");
+            var mainSha = Head(repo);
+            return (mainSha, featureSha, featureSharedSha);
+        });
     }
 
     public void Dispose()

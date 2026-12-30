@@ -18,11 +18,12 @@ public sealed class DiffWhitespaceChoiceGitTests : IDisposable
     private readonly InlineUiDispatcher _ui = new();
     private RepoTabViewModel? _tab;
 
-    public DiffWhitespaceChoiceGitTests()
-    {
-        _repo.Run("config", "core.autocrlf", "false");
-        _repo.Run("config", "core.filemode", "false");
-    }
+    public DiffWhitespaceChoiceGitTests() =>
+        SharedStart.CopyTo(_repo, nameof(DiffWhitespaceChoiceGitTests), repo =>
+        {
+            repo.Run("config", "core.autocrlf", "false");
+            repo.Run("config", "core.filemode", "false");
+        });
 
     public void Dispose()
     {

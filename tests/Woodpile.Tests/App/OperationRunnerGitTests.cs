@@ -19,11 +19,12 @@ public sealed class OperationRunnerGitTests : IDisposable
     private RepoTabViewModel _tab = null!;
     private OperationRunner _runner = null!;
 
-    public OperationRunnerGitTests()
-    {
-        _repo.WriteFile("a.txt", "first");
-        _repo.Commit("Add a file");
-    }
+    public OperationRunnerGitTests() =>
+        SharedStart.CopyTo(_repo, nameof(OperationRunnerGitTests), repo =>
+        {
+            repo.WriteFile("a.txt", "first");
+            repo.Commit("Add a file");
+        });
 
     public void Dispose()
     {

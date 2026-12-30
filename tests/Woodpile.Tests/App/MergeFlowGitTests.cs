@@ -17,11 +17,12 @@ public sealed class MergeFlowGitTests : IDisposable
     private MainWindowViewModel _main = null!;
     private RepoTabViewModel _tab = null!;
 
-    public MergeFlowGitTests()
-    {
-        _repo.WriteFile("base.txt", "base");
-        _repo.Commit("Base commit");
-    }
+    public MergeFlowGitTests() =>
+        SharedStart.CopyTo(_repo, nameof(MergeFlowGitTests), repo =>
+        {
+            repo.WriteFile("base.txt", "base");
+            repo.Commit("Base commit");
+        });
 
     public void Dispose()
     {
