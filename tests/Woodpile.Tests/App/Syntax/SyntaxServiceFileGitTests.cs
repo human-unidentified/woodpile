@@ -1,8 +1,10 @@
+using Woodpile.App.Highlighting.TextMate;
 using Woodpile.App.ViewModels.Syntax;
 using Woodpile.Git.Model;
 using Woodpile.Git.Running;
 using Woodpile.Platform.Logging;
 using Woodpile.Tests.App.Fakes;
+using Woodpile.Tests.App.Highlighting;
 using Woodpile.Tests.Fixtures;
 
 namespace Woodpile.Tests.App.Syntax;
@@ -23,7 +25,7 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
         _repo.WriteFile("a.cs", "int count = 1;\npublic class A\n{\n}\n");
         _repo.Commit("First");
         var oid = _repo.Run("rev-parse", "HEAD:a.cs").StandardOutput.Trim();
-        var service = new SyntaxService(_ui, SyntaxLoader.Create(_warnings.Add), _warnings.Add);
+        var service = Service();
         var repository = Repository();
 
         var first = await service.LoadBlobAsync(repository, "a.cs", oid, 4, default);
@@ -47,7 +49,7 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
         File.WriteAllBytes(path, [.. System.Text.Encoding.UTF8.Preamble, .. System.Text.Encoding.UTF8.GetBytes("int a = 1;\r\nint b = 2;\r")]);
         _repo.Commit("Bom");
         var oid = _repo.Run("rev-parse", "HEAD:bom.cs").StandardOutput.Trim();
-        var service = new SyntaxService(_ui, SyntaxLoader.Create(_warnings.Add), _warnings.Add);
+        var service = Service();
 
         var colors = await service.LoadBlobAsync(Repository(), "bom.cs", oid, 2, default);
 
@@ -67,7 +69,7 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
         _repo.WriteFile("crlf.cs", "int a = 1;\r\r\nint b = 2;\r\n");
         _repo.Commit("Cr before crlf");
         var oid = _repo.Run("rev-parse", "HEAD:crlf.cs").StandardOutput.Trim();
-        var service = new SyntaxService(_ui, SyntaxLoader.Create(_warnings.Add), _warnings.Add);
+        var service = Service();
 
         var colors = await service.LoadBlobAsync(Repository(), "crlf.cs", oid, 2, default);
 
@@ -88,7 +90,7 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
         File.WriteAllBytes(path, [.. System.Text.Encoding.UTF8.Preamble, .. System.Text.Encoding.UTF8.GetBytes("int a = 1;\r\r\nint b = 2;\r\n")]);
         _repo.Commit("Bom and cr before crlf");
         var oid = _repo.Run("rev-parse", "HEAD:bom-cr.cs").StandardOutput.Trim();
-        var service = new SyntaxService(_ui, SyntaxLoader.Create(_warnings.Add), _warnings.Add);
+        var service = Service();
 
         var colors = await service.LoadBlobAsync(Repository(), "bom-cr.cs", oid, 2, default);
 
@@ -106,7 +108,7 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
         _repo.WriteFile("a.txt", "int count = 1;\n");
         _repo.Commit("First");
         var oid = _repo.Run("rev-parse", "HEAD:a.txt").StandardOutput.Trim();
-        var service = new SyntaxService(_ui, SyntaxLoader.Create(_warnings.Add), _warnings.Add);
+        var service = Service();
 
         var colors = await service.LoadBlobAsync(Repository(), "a.txt", oid, 1, default);
 
@@ -119,7 +121,7 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
     {
         _repo.WriteFile("a.cs", "int count = 1;\n");
         _repo.Commit("First");
-        var service = new SyntaxService(_ui, SyntaxLoader.Create(_warnings.Add), _warnings.Add);
+        var service = Service();
 
         var colors = await service.LoadBlobAsync(Repository(), "a.cs", new string('0', 40), 1, default);
 
@@ -132,7 +134,7 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
         _repo.WriteFile("big.cs", "//" + new string('x', (1024 * 1024) + 16) + "\n");
         _repo.Commit("First");
         var oid = _repo.Run("rev-parse", "HEAD:big.cs").StandardOutput.Trim();
-        var service = new SyntaxService(_ui, SyntaxLoader.Create(_warnings.Add), _warnings.Add);
+        var service = Service();
         var repository = Repository();
 
         service.Use(SyntaxPreferences.Default with { MaxFileMegabytes = 1 });
@@ -144,6 +146,15 @@ public sealed class SyntaxServiceFileGitTests : IDisposable
         Assert.Null(small);
         Assert.NotNull(large);
     }
+
+    private SyntaxService Service() =>
+        new(
+            _ui,
+            new SyntaxLoader(
+                new TextMateHighlighter(_warnings.Add, HighlightFixture.NoTimeLimit),
+                new TextMateThemes(_warnings.Add),
+                new SyntaxCache()),
+            _warnings.Add);
 
     private SyntaxRepository Repository() =>
         new(_repo.RepoPath, new GitRunner(_repo.Runner.ExecutablePath, _log));
