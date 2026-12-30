@@ -9,7 +9,7 @@ internal readonly record struct DiffTextPosition(int Row, int Column) : ICompara
 /// <summary>A character range over the rows of a diff. In side by side mode it covers one side only.</summary>
 internal sealed class DiffTextSelection
 {
-    public int Side { get; private set; }
+    public DiffSide Side { get; private set; }
 
     public DiffTextPosition Anchor { get; private set; }
 
@@ -26,9 +26,9 @@ internal sealed class DiffTextSelection
         Caret = default;
     }
 
-    public void Begin(int side, DiffTextPosition position)
+    public void Begin(DiffSide side, DiffTextPosition position)
     {
-        Side = side;
+        Side = DiffSideLayout.EnsureValid(side);
         Anchor = position;
         Caret = position;
         HasAnchor = true;
@@ -38,23 +38,24 @@ internal sealed class DiffTextSelection
     {
         if (!HasAnchor)
         {
-            Begin(0, position);
+            Begin(DiffSide.Left, position);
             return;
         }
 
         Caret = position;
     }
 
-    public void Set(int side, DiffTextPosition anchor, DiffTextPosition caret)
+    public void Set(DiffSide side, DiffTextPosition anchor, DiffTextPosition caret)
     {
-        Side = side;
+        Side = DiffSideLayout.EnsureValid(side);
         Anchor = anchor;
         Caret = caret;
         HasAnchor = true;
     }
 
-    public void SelectAll(int side, int rowCount)
+    public void SelectAll(DiffSide side, int rowCount)
     {
+        side = DiffSideLayout.EnsureValid(side);
         if (rowCount <= 0)
         {
             Clear();
@@ -234,7 +235,7 @@ internal sealed class DiffTextSelection
     public static int IndexAt(string text, double x, double textLeft, double charWidth) =>
         ColumnToIndex(text, ColumnAt(x, textLeft, charWidth, DisplayColumn(text, text.Length)));
 
-    public static int SideAt(double x, double width) => x >= Math.Floor(width / 2.0) ? 1 : 0;
+    public static DiffSide SideAt(double x, double width) => x >= Math.Floor(width / 2.0) ? DiffSide.Right : DiffSide.Left;
 
     public static int CharAt(double x, double textLeft, double charWidth, int length)
     {

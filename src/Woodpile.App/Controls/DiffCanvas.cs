@@ -899,7 +899,7 @@ internal sealed partial class DiffCanvas : Control
             using (context.PushClip(new Rect(_textLeft, y, textWidth, height)))
             {
                 DrawFindMatches(context, line, i, _textLeft, y, height);
-                DrawTextSelection(context, i, 0, _textLeft, y);
+                DrawTextSelection(context, i, DiffSide.Left, _textLeft, y);
                 DrawBody(context, texts.Body, texts.Colored, new Point(_textLeft, textY));
             }
         }
@@ -986,7 +986,7 @@ internal sealed partial class DiffCanvas : Control
                 using (context.PushClip(new Rect(leftTextLeft, y, Math.Max(0, width - leftTextLeft), height)))
                 {
                     DrawFindMatches(context, row.Left, FindLineIndex(row.Left), leftTextLeft, y, height);
-                    DrawTextSelection(context, i, -1, leftTextLeft, y);
+                    DrawTextSelection(context, i, null, leftTextLeft, y);
                     context.DrawText(headerText, new Point(leftTextLeft, headerTextY));
                 }
 
@@ -1079,7 +1079,7 @@ internal sealed partial class DiffCanvas : Control
                 {
                     DrawMarks(context, texts.LeftMarks, row.Left!.Kind, leftTextLeft, y, height);
                     DrawFindMatches(context, row.Left, FindLineIndex(row.Left), leftTextLeft, y, height);
-                    DrawTextSelection(context, i, 0, leftTextLeft, y);
+                    DrawTextSelection(context, i, DiffSide.Left, leftTextLeft, y);
                     DrawBody(context, texts.LeftBody, texts.LeftColored, new Point(leftTextLeft, textY));
                 }
             }
@@ -1095,7 +1095,7 @@ internal sealed partial class DiffCanvas : Control
                 {
                     DrawMarks(context, texts.RightMarks, row.Right!.Kind, rightTextLeft, y, height);
                     DrawFindMatches(context, row.Right, FindLineIndex(row.Right), rightTextLeft, y, height);
-                    DrawTextSelection(context, i, 1, rightTextLeft, y);
+                    DrawTextSelection(context, i, DiffSide.Right, rightTextLeft, y);
                     DrawBody(context, texts.RightBody, texts.RightColored, new Point(rightTextLeft, textY));
                 }
             }

@@ -351,7 +351,9 @@ internal sealed partial class DiffCanvas : Control
             return;
         }
 
-        var side = _textSelection.HasAnchor ? _textSelection.Side : (_mode == DiffViewMode.SideBySide ? 1 : 0);
+        var side = _textSelection.HasAnchor
+            ? _textSelection.Side
+            : _mode == DiffViewMode.SideBySide ? DiffSide.Right : DiffSide.Left;
         _textSelection.SelectAll(side, RowCount());
         InvalidateVisual();
     }
@@ -387,7 +389,7 @@ internal sealed partial class DiffCanvas : Control
         }
 
         Focus();
-        var side = _mode == DiffViewMode.SideBySide ? DiffTextSelection.SideAt(point.X, Bounds.Width) : 0;
+        var side = _mode == DiffViewMode.SideBySide ? DiffTextSelection.SideAt(point.X, Bounds.Width) : DiffSide.Left;
         if (_textSelection.HasAnchor && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
             _textSelection.Extend(PositionAt(row, point.X, _textSelection.Side));
@@ -423,7 +425,7 @@ internal sealed partial class DiffCanvas : Control
         InvalidateVisual();
     }
 
-    private DiffTextPosition PositionAt(int row, double x, int side)
+    private DiffTextPosition PositionAt(int row, double x, DiffSide side)
     {
         var text = TextAt(row, side) ?? string.Empty;
         return new DiffTextPosition(row, DiffTextSelection.IndexAt(text, x, TextOrigin(row, side), CharWidth));
@@ -435,18 +437,18 @@ internal sealed partial class DiffCanvas : Control
         && row < _rows.Count
         && _rows[row].Left?.Kind is DiffLineKind.HunkHeader or DiffLineKind.FileHeader or DiffLineKind.Message;
 
-    private double TextOrigin(int row, int side)
-    {
-        if (_mode != DiffViewMode.SideBySide)
-        {
-            return _textLeft;
-        }
+    private double TextOrigin(int row, DiffSide side) =>
+        DiffSideLayout.TextOrigin(
+            side,
+            _mode == DiffViewMode.SideBySide,
+            IsFullWidthRow(row),
+            Bounds.Width,
+            _textLeft,
+            _sideTextLeft);
 
-        return side == 1 && !IsFullWidthRow(row) ? Math.Floor(Bounds.Width / 2.0) + _sideTextLeft : _sideTextLeft;
-    }
-
-    private string? TextAt(int row, int side, bool forCopy = false)
+    private string? TextAt(int row, DiffSide? side, bool forCopy = false)
     {
+        DiffSideLayout.Validate(side);
         DiffLine? line;
         if (_mode == DiffViewMode.SideBySide)
         {
@@ -456,7 +458,7 @@ internal sealed partial class DiffCanvas : Control
             }
 
             var pair = _rows[row];
-            line = IsFullWidthRow(row) || side == 0 ? pair.Left : pair.Right;
+            line = DiffSideLayout.PickLine(side, IsFullWidthRow(row), pair.Left, pair.Right);
         }
         else
         {
@@ -473,16 +475,17 @@ internal sealed partial class DiffCanvas : Control
         return line.Text;
     }
 
-    private void DrawTextSelection(DrawingContext context, int row, int side, double textLeft, double y)
+    private void DrawTextSelection(DrawingContext context, int row, DiffSide? side, double textLeft, double y)
     {
+        DiffSideLayout.Validate(side);
         if (_selectsLines
-            || (side >= 0 && side != _textSelection.Side)
+            || (side is { } sideValue && sideValue != _textSelection.Side)
             || !_textSelection.Covers(row))
         {
             return;
         }
 
-        if (TextAt(row, side < 0 ? 0 : side) is not { } text
+        if (TextAt(row, side) is not { } text
             || _textSelection.RowRange(row, DiffTextSelection.ContentLength(text)) is not { } range)
         {
             return;
