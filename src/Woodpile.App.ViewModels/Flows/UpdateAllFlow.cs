@@ -50,7 +50,7 @@ public sealed class UpdateAllFlow(MainWindowViewModel main, OperationRunner oper
             }
         }
 
-        await operations.RunAsync(tab, Title, (output, token) => MoveAsync(tab, updateAll, plan, output, token));
+        await operations.RunAsync(tab, Title, (output, token) => MoveAsync(tab, updateAll, plan, output, token), offerAbort: false);
     }
 
     private async Task<string?> MoveAsync(

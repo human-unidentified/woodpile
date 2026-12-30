@@ -302,7 +302,7 @@
                 <MenuItem Header="_Fetch…" InputGesture="Ctrl+Shift+F" IsEnabled="{Binding CanRunCommands}" Click="OnFetchClick" />
                 <MenuItem x:Name="PullMenuItem" Header="_Pull…" InputGesture="Ctrl+Shift+L" IsEnabled="{Binding CanRunCommands}" Click="OnPullClick" />
                 <MenuItem Header="P_ush…" InputGesture="Ctrl+Shift+P" IsEnabled="{Binding CanRunCommands}" Click="OnPushClick" />
-                <MenuItem x:Name="UpdateAllMenuItem" Header="Update _all branches" InputGesture="Ctrl+Shift+U" IsEnabled="{Binding CanRunCommands}" Click="OnUpdateAllClick" ToolTip.Tip="Fetch and move every local branch to its upstream. Never switches branches. Skips branches with own commits and branches checked out in other worktrees." />
+                <MenuItem x:Name="UpdateAllMenuItem" Header="Update _all branches" InputGesture="Ctrl+Shift+U" IsEnabled="{Binding CanRunCommands}" Click="OnUpdateAllClick" ToolTip.Tip="Fetch and move every local branch to its upstream. Never switches branches. Skips branches with own commits and branches checked out in other worktrees. Overwrites local tags that differ from the remote." />
                 <Separator />
                 <MenuItem Header="_Open remote in browser" IsEnabled="{Binding CanRunCommands}" Click="OnRemoteClick" />
                 <MenuItem Header="Open in _terminal" IsEnabled="{Binding CanRunCommands}" Click="OnOpenTerminalClick" />
@@ -490,7 +490,7 @@
                                 <MenuItem Header="Update all branches"
                                           InputGesture="{Binding #UpdateAllMenuItem.InputGesture}"
                                           Click="OnUpdateAllClick"
-                                          ToolTip.Tip="Fetch and move every local branch to its upstream. Never switches branches. Skips branches with own commits and branches checked out in other worktrees." />
+                                          ToolTip.Tip="Fetch and move every local branch to its upstream. Never switches branches. Skips branches with own commits and branches checked out in other worktrees. Overwrites local tags that differ from the remote." />
                                 <MenuItem Header="Fetch all"
                                           Click="OnFetchAllClick"
                                           ToolTip.Tip="Download new commits from every remote without changing your files (git fetch --all --prune)" />
@@ -1120,7 +1120,7 @@
                                                           InputGesture="{Binding #UpdateAllMenuItem.InputGesture}"
                                                           IsEnabled="{Binding #UpdateAllMenuItem.IsEnabled}"
                                                           Click="OnUpdateAllClick"
-                                                          ToolTip.Tip="Fetch and move every local branch to its upstream. Never switches branches. Skips branches with own commits and branches checked out in other worktrees." />
+                                                          ToolTip.Tip="Fetch and move every local branch to its upstream. Never switches branches. Skips branches with own commits and branches checked out in other worktrees. Overwrites local tags that differ from the remote." />
                                             </MenuFlyout>
                                         </views:SidebarSectionHeader.ContextFlyout>
                                     </views:SidebarSectionHeader>

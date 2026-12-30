@@ -136,6 +136,38 @@ public sealed class UpdateAllFlowGitTests : IDisposable
     });
 
     [Fact]
+    public Task StopWithAnOlderRebase_DoesNotOfferToAbortIt() => UiThread.Run(async () =>
+    {
+        _repo.Run("switch", "--quiet", "-c", "work");
+        _repo.WriteFile("file.txt", "work");
+        _repo.Commit("Work");
+        _repo.Run("switch", "--quiet", "main");
+        _repo.WriteFile("file.txt", "main");
+        _repo.Commit("Main");
+        _repo.Run("switch", "--quiet", "work");
+        Assert.ThrowsAny<Exception>(() => _repo.Run("rebase", "main"));
+        await OpenAsync();
+        await _tab.RefreshStatusAsync();
+        Assert.True(_tab.CanAbortOperation);
+        var starts = 0;
+        _tab.Progress.PropertyChanged += (_, e) =>
+        {
+            // The first run is the fetch.
+            if (e.PropertyName == nameof(TabProgress.IsRunning) && _tab.Progress.IsRunning && ++starts == 2)
+            {
+                _ui.Post(_tab.Progress.RequestStop);
+            }
+        };
+
+        await _main.UpdateAll.RunAsync(_tab);
+
+        Assert.Equal(2, starts);
+        Assert.True(_tab.Progress.StopRequested);
+        Assert.Empty(_dialogs.Shown);
+        Assert.True(_tab.CanAbortOperation);
+    });
+
+    [Fact]
     public Task FetchAll_AsksNothingAndMovesNoBranch() => UiThread.Run(async () =>
     {
         var target = PushCommit("remote.txt");
