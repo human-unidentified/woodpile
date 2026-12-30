@@ -101,7 +101,7 @@ public sealed partial class CommitDetailsViewModel
             .Select(change => new CommitFileItem(
                 change.Path,
                 change.OldPath,
-                $"{StatusLetter(change.Status)}  {change.Path}",
+                $"{FileStatusName.Letter(change.Status)}  {change.Path}",
                 change.Status)
             {
                 BlobOid = change.NewOid,
@@ -213,15 +213,4 @@ public sealed partial class CommitDetailsViewModel
         }
     }
 
-    private static char StatusLetter(FileChangeStatus status) => status switch
-    {
-        FileChangeStatus.Added => 'A',
-        FileChangeStatus.Deleted => 'D',
-        FileChangeStatus.Renamed => 'R',
-        FileChangeStatus.Copied => 'C',
-        FileChangeStatus.TypeChanged => 'T',
-        FileChangeStatus.Unmerged => 'U',
-        FileChangeStatus.Untracked => '?',
-        _ => 'M',
-    };
 }

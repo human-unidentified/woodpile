@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Woodpile.Git.Blame;
+using Woodpile.Git.Model;
 
 namespace Woodpile.App.ViewModels;
 
@@ -29,7 +30,7 @@ public partial class RepoTabViewModel
 
     /// <summary>Blame of the file on disk. A new file and a deleted file have no blame.</summary>
     public static BlameTarget? BlameTargetFor(FileChangeItem change) =>
-        change.Status is '?' or 'D' ? null : new BlameTarget(change.Path);
+        change.Status is FileChangeStatus.Untracked or FileChangeStatus.Deleted ? null : new BlameTarget(change.Path);
 
     /// <summary>
     /// Blame of a file of the selected commit, or of the newer commit when two commits are compared.

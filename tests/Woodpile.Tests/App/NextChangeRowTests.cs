@@ -1,4 +1,5 @@
 using Woodpile.App.ViewModels;
+using Woodpile.Git.Model;
 
 namespace Woodpile.Tests.App;
 
@@ -23,5 +24,5 @@ public sealed class NextChangeRowTests
 
     private static ChangeFileRow File(string path) => new(Item(path), path, 0, true);
 
-    private static FileChangeItem Item(string path) => new(path, null, 'M', false);
+    private static FileChangeItem Item(string path) => new(path, null, FileChangeStatus.Modified, false);
 }

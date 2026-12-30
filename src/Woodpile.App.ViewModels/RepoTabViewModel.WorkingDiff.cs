@@ -253,7 +253,7 @@ public partial class RepoTabViewModel
         {
             await _loadingChanges.StampAsync(change, token);
             token.ThrowIfCancellationRequested();
-            if (!change.IsStaged && change.Status == '?')
+            if (!change.IsStaged && change.Status == FileChangeStatus.Untracked)
             {
                 if (change.Path.EndsWith('/') || change.Path.EndsWith('\\'))
                 {
@@ -265,7 +265,7 @@ public partial class RepoTabViewModel
                 return;
             }
 
-            if (change.Status == 'U')
+            if (change.Status == FileChangeStatus.Unmerged)
             {
                 await LoadPlainTextFileAsync(
                     change,
@@ -380,7 +380,7 @@ public partial class RepoTabViewModel
         var lines = new List<DiffLine>();
         try
         {
-            if (!change.IsStaged && change.Status == '?')
+            if (!change.IsStaged && change.Status == FileChangeStatus.Untracked)
             {
                 if (change.Path.EndsWith('/') || change.Path.EndsWith('\\'))
                 {
@@ -409,7 +409,7 @@ public partial class RepoTabViewModel
                 return lines;
             }
 
-            if (change.Status == 'U')
+            if (change.Status == FileChangeStatus.Unmerged)
             {
                 var file = await ReadTextFileAsync(change, token);
                 switch (file.Kind)
@@ -614,7 +614,7 @@ public partial class RepoTabViewModel
             {
                 size = new FileInfo(fullPath).Length;
             }
-            else if (change.Status == 'D')
+            else if (change.Status == FileChangeStatus.Deleted)
             {
                 size = await TryReadBlobSizeAsync($":{oldPath}", cancellationToken);
             }

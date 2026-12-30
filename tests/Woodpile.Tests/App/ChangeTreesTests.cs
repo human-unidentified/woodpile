@@ -1,4 +1,5 @@
 using Woodpile.App.ViewModels;
+using Woodpile.Git.Model;
 
 namespace Woodpile.Tests.App;
 
@@ -8,7 +9,7 @@ public sealed class ChangeTreesTests
     public void ToolFile_IsNoneForASelectedFolderAndTheFileForASelectedFileRow()
     {
         var trees = new ChangeTrees();
-        trees.Update([], [new("src/a.cs", null, 'M', false), new("src/b.cs", null, 'M', false)], true, null);
+        trees.Update([], [new("src/a.cs", null, FileChangeStatus.Modified, false), new("src/b.cs", null, FileChangeStatus.Modified, false)], true, null);
         var folder = trees.Unstaged.Rows.Cast<ITreeRow>().OfType<FileFolderRow>().Single();
 
         trees.Select(false, [folder]);
@@ -218,7 +219,7 @@ public sealed class ChangeTreesTests
         var trees = Trees(unstaged: files);
         trees.Select(false, [Rows(trees.Unstaged)[3], Rows(trees.Unstaged)[1]]);
 
-        trees.Update([], files.Select(file => file with { Status = 'M' }).ToList(), asTree: true, primaryPath: null);
+        trees.Update([], files.Select(file => file with { Status = FileChangeStatus.Modified }).ToList(), asTree: true, primaryPath: null);
 
         Assert.Equal([files[1].Path, files[3].Path], Paths(trees));
     }
@@ -289,7 +290,7 @@ public sealed class ChangeTreesTests
     [Fact]
     public void List_ShowsTheRenameAsBefore()
     {
-        var trees = Trees(staged: [new FileChangeItem("b/new.cs", "a/old.cs", 'R', true)], asTree: false);
+        var trees = Trees(staged: [new FileChangeItem("b/new.cs", "a/old.cs", FileChangeStatus.Renamed, true)], asTree: false);
 
         var row = FileRow(trees.Staged, "b/new.cs");
 
@@ -300,7 +301,7 @@ public sealed class ChangeTreesTests
     private static List<FileChangeItem> Files(int count, bool staged = false) =>
         Enumerable.Range(0, count).Select(i => File($"file-{i:D5}.txt", staged)).ToList();
 
-    private static FileChangeItem File(string path, bool staged = false) => new(path, null, '?', staged);
+    private static FileChangeItem File(string path, bool staged = false) => new(path, null, FileChangeStatus.Untracked, staged);
 
     private static ChangeTrees Trees(
         IReadOnlyList<FileChangeItem>? staged = null,

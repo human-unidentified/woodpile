@@ -17,17 +17,7 @@ public sealed record CommitFileItem(string Path, string? OldPath, string Label, 
         ? $"{OldPath} -> {Path}"
         : Path;
 
-    public string StatusText => Status switch
-    {
-        FileChangeStatus.Added => "A",
-        FileChangeStatus.Deleted => "D",
-        FileChangeStatus.Renamed => "R",
-        FileChangeStatus.Copied => "C",
-        FileChangeStatus.TypeChanged => "T",
-        FileChangeStatus.Unmerged => "U",
-        FileChangeStatus.Untracked => "?",
-        _ => "M",
-    };
+    public string StatusText => FileStatusName.Letter(Status);
 
     public bool IsAdded => Status is FileChangeStatus.Added or FileChangeStatus.Untracked;
 
