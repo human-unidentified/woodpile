@@ -237,7 +237,7 @@ public partial class RepoTabViewModel
 
     public void ToggleSidebarFolder(SidebarFolderRow folder)
     {
-        var (rows, section) = SectionOf(folder.Key);
+        var (rows, section) = SidebarSectionRows.Of(folder.FolderKey.Section, Branches, RemoteBranches, Tags);
         var index = rows.IndexOfKey(folder.Key);
         if (index < 0)
         {
@@ -249,14 +249,14 @@ public partial class RepoTabViewModel
         {
             if (expand)
             {
-                _collapsedWhileFiltering.Remove(folder.Key);
+                _collapsedWhileFiltering.Remove(folder.FolderKey);
             }
             else
             {
-                _collapsedWhileFiltering.Add(folder.Key);
+                _collapsedWhileFiltering.Add(folder.FolderKey);
             }
         }
-        else if (FolderState.Set(folder.Key, expand))
+        else if (FolderState.Set(folder.FolderKey, expand))
         {
             SaveFolderState();
         }
@@ -284,7 +284,7 @@ public partial class RepoTabViewModel
     {
         var allExpanded = true;
         var allCollapsed = true;
-        foreach (var key in FolderKeysUnder(folder, SectionOf(folder.Key).Section))
+        foreach (var key in FolderKeysUnder(folder, folder.FolderKey.Section))
         {
             var expanded = _appliedFilter.Length > 0
                 ? !_collapsedWhileFiltering.Contains(key)
@@ -299,7 +299,7 @@ public partial class RepoTabViewModel
     // At most one Remove and one Add event, however many folders change.
     public void SetSidebarFolderTree(SidebarFolderRow folder, bool expanded)
     {
-        var (rows, section) = SectionOf(folder.Key);
+        var (rows, section) = SidebarSectionRows.Of(folder.FolderKey.Section, Branches, RemoteBranches, Tags);
         var index = rows.IndexOfKey(folder.Key);
         if (index < 0 || rows.RowAt(index) is not SidebarFolderRow row)
         {
@@ -352,7 +352,7 @@ public partial class RepoTabViewModel
     }
 
     // Under a filter, only the folders with a match count: the others have no row.
-    private IReadOnlyList<string> FolderKeysUnder(SidebarFolderRow folder, RefTreeSection section)
+    private IReadOnlyList<SidebarFolderKey> FolderKeysUnder(SidebarFolderRow folder, RefTreeSection section)
     {
         var names = section switch
         {
@@ -491,7 +491,7 @@ public partial class RepoTabViewModel
             [.. _allTags],
             WorktreeList.CaptureBranchWorktrees(),
             FolderState.Clone(),
-            new HashSet<string>(_collapsedWhileFiltering, StringComparer.Ordinal),
+            new HashSet<SidebarFolderKey>(_collapsedWhileFiltering),
             filter,
             BranchesAsTree,
             CommitDetails.SelectedCommit?.Sha);
@@ -542,7 +542,7 @@ public partial class RepoTabViewModel
         {
             if (row.Kind == RefTreeRowKind.Folder)
             {
-                rows.Add(new SidebarFolderRow(row.FolderKey!, row.Label, row.Depth, row.IsExpanded, row.ContainsCurrent));
+                rows.Add(new SidebarFolderRow(row.FolderKey!.Value, row.Label, row.Depth, row.IsExpanded, row.ContainsCurrent));
             }
             else if (branches is not null)
             {
@@ -578,11 +578,6 @@ public partial class RepoTabViewModel
             && branch.Name.Contains(_appliedFilter, StringComparison.OrdinalIgnoreCase));
     }
 
-    private (TreeRowsSource<ITreeRow> Rows, RefTreeSection Section) SectionOf(string folderKey) =>
-        folderKey.StartsWith("heads/", StringComparison.Ordinal) ? (Branches, RefTreeSection.Heads)
-        : folderKey.StartsWith("remotes/", StringComparison.Ordinal) ? (RemoteBranches, RefTreeSection.Remotes)
-        : (Tags, RefTreeSection.Tags);
-
     // Returns true when folders opened, so the rows must be built again.
     private bool ExpandCurrentBranchFolders()
     {
@@ -617,7 +612,7 @@ public partial class RepoTabViewModel
     // Only call this after the refs are loaded: before that, every saved folder looks unknown.
     private void SaveFolderState()
     {
-        var existing = new HashSet<string>(StringComparer.Ordinal);
+        var existing = new HashSet<SidebarFolderKey>();
         void Add(IEnumerable<string> names, RefTreeSection section)
         {
             foreach (var name in names)
@@ -639,7 +634,7 @@ public partial class RepoTabViewModel
         (string Name, string Sha)[] Tags,
         Dictionary<string, string> Worktrees,
         SidebarFolderState Folders,
-        HashSet<string> CollapsedWhileFiltering,
+        HashSet<SidebarFolderKey> CollapsedWhileFiltering,
         string Filter,
         bool BranchesAsTree,
         string? SelectedSha);

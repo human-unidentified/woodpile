@@ -14,7 +14,7 @@ public sealed class SidebarExpandAllTests
 
         var keys = RefTreeBuilder.FolderKeysUnder(names, RefTreeSection.Remotes, "origin/a");
 
-        Assert.Equal(["remotes/origin/a", "remotes/origin/a/b"], keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["remotes/origin/a", "remotes/origin/a/b"], keys.Select(key => key.Format()).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -22,14 +22,19 @@ public sealed class SidebarExpandAllTests
     {
         var keys = RefTreeBuilder.FolderKeysUnder(["v/1", "v/2"], RefTreeSection.Tags, "v");
 
-        Assert.Equal(["tags/v"], keys);
+        Assert.Equal(["tags/v"], keys.Select(key => key.Format()));
     }
 
     [Fact]
     public void SetAll_ChangesEveryFolderAndReportsOnlyARealChange()
     {
         var state = Empty();
-        string[] keys = ["remotes/origin", "remotes/origin/a", "remotes/origin/a/b"];
+        SidebarFolderKey[] keys =
+        [
+            new(RefTreeSection.Remotes, "origin"),
+            new(RefTreeSection.Remotes, "origin/a"),
+            new(RefTreeSection.Remotes, "origin/a/b"),
+        ];
 
         Assert.True(state.SetAll(keys, true));
         Assert.All(keys, key => Assert.True(state.IsExpanded(key)));
@@ -45,8 +50,9 @@ public sealed class SidebarExpandAllTests
     public void SetAll_AboveTheLimit_KeepsAllFoldersOpenAndSavesTheOuterOnes()
     {
         var state = Empty();
-        var keys = new List<string> { "tags/release" };
-        keys.AddRange(Enumerable.Range(0, SidebarFolderState.MaxKeys).Select(i => $"tags/release/{i}"));
+        var keys = new List<SidebarFolderKey> { new(RefTreeSection.Tags, "release") };
+        keys.AddRange(Enumerable.Range(0, SidebarFolderState.MaxKeys)
+            .Select(i => new SidebarFolderKey(RefTreeSection.Tags, $"release/{i}")));
 
         state.SetAll(keys, true);
 

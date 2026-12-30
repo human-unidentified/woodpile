@@ -12,7 +12,7 @@ public sealed record RefTreeRow(
     RefTreeRowKind Kind,
     string Label,
     string? FullName,
-    string? FolderKey,
+    SidebarFolderKey? FolderKey,
     int Depth,
     bool IsExpanded,
     bool ContainsCurrent);

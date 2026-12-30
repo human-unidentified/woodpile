@@ -194,7 +194,8 @@ public sealed class SidebarHintsTests
     [Fact]
     public void FolderTexts_ShowTheFullPathAndTheCurrentBranchHint()
     {
-        var folder = new SidebarFolderRow("heads/feature/x", "x", depth: 1, isExpanded: false, containsCurrent: true);
+        var folder = new SidebarFolderRow(
+            SidebarFolderKey.Parse("heads/feature/x"), "x", depth: 1, isExpanded: false, containsCurrent: true);
 
         Assert.Equal("feature/x", folder.Tooltip);
         Assert.Equal("feature/x, contains current branch", folder.AccessibleName);
