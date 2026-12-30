@@ -195,7 +195,7 @@ public sealed class DiscardOps
 
         try
         {
-            await _backups.DeleteBackupAsync(_session.RepoPath, backup.RefName, CancellationToken.None).ConfigureAwait(false);
+            await _backups.DeleteBackupAsync(_session.RepoPath, backup.RefName, backup.Sha, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException)
         {

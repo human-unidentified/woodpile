@@ -25,6 +25,8 @@ public sealed class RewriteOps
 
     private readonly GitRunner _runner;
 
+    private readonly record struct BackupEntry(string Path, string Mode, string Sha);
+
     public RewriteOps(GitRunner runner)
     {
         _runner = runner;
@@ -1101,33 +1103,14 @@ public sealed class RewriteOps
         string backupRef,
         CancellationToken cancellationToken = default)
     {
-        await EnsureDiscardBackupExistsAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
-        var result = await _runner.RunAsync(
-            repoPath,
-            ["ls-tree", "-r", "-z", "--full-tree", backupRef],
-            new GitOptions { BackgroundRead = true },
-            cancellationToken: cancellationToken).ConfigureAwait(false);
-        var paths = new List<string>();
-        foreach (var token in result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var tab = token.IndexOf('\t');
-            var path = tab >= 0 ? token[(tab + 1)..] : string.Empty;
-            var header = tab >= 0 ? token[..tab] : token;
-            var fields = header.Split(' ');
-            if (fields.Length < 2 || fields[1] != "blob" || path.Length == 0 || !IsSafePath(path))
-            {
-                throw new InvalidOperationException("This backup has an entry that cannot be restored.");
-            }
-
-            paths.Add(path);
-        }
-
-        return paths;
+        var entries = await ReadDiscardBackupEntriesAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
+        return entries.Select(entry => entry.Path).ToList();
     }
 
     /// <summary>
-    /// Restores the files of a discarded edits backup into the working tree. It creates a safety backup of the
-    /// current files first. It does not change the index, HEAD or other files, and leaves the backup ref in place.
+    /// Restores the files of a discarded edits backup into the working tree. It writes the raw blob bytes, without
+    /// smudge filters or line ending conversion, and creates a safety backup of the current files first. It does not
+    /// change the index, HEAD or other files, and leaves the backup ref in place.
     /// </summary>
     /// <returns>The number of restored files.</returns>
     public async Task<int> RestoreDiscardBackupAsync(
@@ -1141,23 +1124,25 @@ public sealed class RewriteOps
             throw new InvalidOperationException(blocked);
         }
 
-        var paths = await ReadDiscardBackupFilesAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
-        if (paths.Count == 0)
+        var entries = await ReadDiscardBackupEntriesAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
+        if (entries.Count == 0)
         {
             return 0;
         }
 
-        if (FindRestoreObstacle(repoPath, paths) is { } obstacle)
+        var gitlinks = await ReadGitlinksAsync(repoPath, cancellationToken).ConfigureAwait(false);
+        if (FindRestoreObstacle(repoPath, entries, gitlinks) is { } obstacle)
         {
-            throw new InvalidOperationException(
-                $"Nothing was restored. '{obstacle}' is a folder or another file in the way. Move it, then try again.");
+            throw new InvalidOperationException(obstacle);
         }
 
         RewriteBackup? safetyBackup = null;
         try
         {
-            safetyBackup = await CreateDiscardBackupAsync(repoPath, paths, cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
+            safetyBackup = await CreateDiscardBackupAsync(
+                repoPath,
+                entries.Select(entry => entry.Path).ToList(),
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -1173,12 +1158,10 @@ public sealed class RewriteOps
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            await _runner.RunAsync(
-                repoPath,
-                ["-c", "submodule.recurse=false", "restore", "--source", backupRef, "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul", "--"],
-                new GitOptions { StandardInput = string.Concat(paths.Select(path => path + "\0")) },
-                cancellationToken: CancellationToken.None,
-                onOutput: onOutput).ConfigureAwait(false);
+            foreach (var entry in entries)
+            {
+                await WriteRestoreEntryAsync(repoPath, entry).ConfigureAwait(false);
+            }
         }
         catch (Exception exception) when (exception is GitException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
@@ -1190,7 +1173,41 @@ public sealed class RewriteOps
                 exception);
         }
 
-        return paths.Count;
+        return entries.Count;
+    }
+
+    private async Task<IReadOnlyList<BackupEntry>> ReadDiscardBackupEntriesAsync(
+        string repoPath,
+        string backupRef,
+        CancellationToken cancellationToken)
+    {
+        await EnsureDiscardBackupExistsAsync(repoPath, backupRef, cancellationToken).ConfigureAwait(false);
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["ls-tree", "-r", "-z", "--full-tree", backupRef],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var entries = new List<BackupEntry>();
+        foreach (var token in result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var tab = token.IndexOf('\t');
+            var path = tab >= 0 ? token[(tab + 1)..] : string.Empty;
+            var header = tab >= 0 ? token[..tab] : token;
+            var fields = header.Split(' ');
+            if (fields.Length < 3
+                || fields[1] != "blob"
+                || fields[0] is not ("100644" or "100755" or "120000")
+                || fields[2].Length == 0
+                || path.Length == 0
+                || !IsSafePath(path))
+            {
+                throw new InvalidOperationException("This backup has an entry that cannot be restored.");
+            }
+
+            entries.Add(new BackupEntry(path, fields[0], fields[2]));
+        }
+
+        return entries;
     }
 
     private async Task EnsureDiscardBackupExistsAsync(
@@ -1215,13 +1232,43 @@ public sealed class RewriteOps
         }
     }
 
-    private static string? FindRestoreObstacle(string repoPath, IReadOnlyList<string> paths)
+    private async Task<HashSet<string>> ReadGitlinksAsync(string repoPath, CancellationToken cancellationToken)
     {
-        foreach (var path in paths)
+        var result = await _runner.RunAsync(
+            repoPath,
+            ["ls-files", "--stage", "-z"],
+            new GitOptions { BackgroundRead = true },
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+        var gitlinks = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var token in result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries))
         {
+            var tab = token.IndexOf('\t');
+            if (tab > 0 && token.StartsWith("160000 ", StringComparison.Ordinal))
+            {
+                gitlinks.Add(token[(tab + 1)..]);
+            }
+        }
+
+        return gitlinks;
+    }
+
+    private static string? FindRestoreObstacle(
+        string repoPath,
+        IReadOnlyList<BackupEntry> entries,
+        IReadOnlySet<string> gitlinks)
+    {
+        foreach (var entry in entries)
+        {
+            var path = entry.Path;
             var segments = path.Split('/');
             for (var length = 1; length <= segments.Length; length++)
             {
+                var part = string.Join('/', segments.Take(length));
+                if (gitlinks.Contains(part))
+                {
+                    return $"Nothing was restored. '{part}' is a submodule in the way. Move it, then try again.";
+                }
+
                 var full = Path.Combine(repoPath, string.Join(Path.DirectorySeparatorChar, segments.Take(length)));
                 var isLink = IsLink(full);
                 var isFolder = Directory.Exists(full);
@@ -1230,12 +1277,17 @@ public sealed class RewriteOps
                 {
                     if (isFolder && !isLink)
                     {
+                        if (File.Exists(Path.Combine(full, ".git")) || Directory.Exists(Path.Combine(full, ".git")))
+                        {
+                            return $"Nothing was restored. '{part}' is a submodule in the way. Move it, then try again.";
+                        }
+
                         continue;
                     }
 
                     if (isFolder || isFile || isLink)
                     {
-                        return string.Join('/', segments.Take(length));
+                        return $"Nothing was restored. '{part}' is a folder or another file in the way. Move it, then try again.";
                     }
 
                     break;
@@ -1243,12 +1295,103 @@ public sealed class RewriteOps
 
                 if (isFolder)
                 {
-                    return path;
+                    return $"Nothing was restored. '{path}' is a folder or another file in the way. Move it, then try again.";
                 }
             }
         }
 
         return null;
+    }
+
+    private async Task WriteRestoreEntryAsync(string repoPath, BackupEntry entry)
+    {
+        var full = Path.Combine(repoPath, entry.Path.Replace('/', Path.DirectorySeparatorChar));
+        var parent = Path.GetDirectoryName(full);
+        if (!string.IsNullOrEmpty(parent))
+        {
+            Directory.CreateDirectory(parent);
+        }
+
+        if (entry.Mode == "120000")
+        {
+            var target = Encoding.UTF8.GetString(await ReadBlobBytesAsync(repoPath, entry.Sha).ConfigureAwait(false));
+            RemoveFileOrLink(full);
+            if (TargetIsDirectory(parent, target))
+            {
+                Directory.CreateSymbolicLink(full, target);
+            }
+            else
+            {
+                File.CreateSymbolicLink(full, target);
+            }
+
+            return;
+        }
+
+        if (IsLink(full))
+        {
+            RemoveFileOrLink(full);
+        }
+
+        using (var stream = new FileStream(full, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            await _runner.RunToStreamAsync(
+                repoPath,
+                ["cat-file", "blob", entry.Sha],
+                stream,
+                new GitOptions(),
+                CancellationToken.None).ConfigureAwait(false);
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            var mode = entry.Mode == "100755"
+                ? UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                    | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
+                    | UnixFileMode.OtherRead | UnixFileMode.OtherExecute
+                : UnixFileMode.UserRead | UnixFileMode.UserWrite
+                    | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
+            File.SetUnixFileMode(full, mode);
+        }
+    }
+
+    private async Task<byte[]> ReadBlobBytesAsync(string repoPath, string sha)
+    {
+        using var memory = new MemoryStream();
+        await _runner.RunToStreamAsync(
+            repoPath,
+            ["cat-file", "blob", sha],
+            memory,
+            new GitOptions(),
+            CancellationToken.None).ConfigureAwait(false);
+        return memory.ToArray();
+    }
+
+    private static void RemoveFileOrLink(string full)
+    {
+        if (Directory.Exists(full) && new DirectoryInfo(full).LinkTarget is not null)
+        {
+            Directory.Delete(full);
+        }
+        else if (File.Exists(full) || new FileInfo(full).LinkTarget is not null)
+        {
+            File.Delete(full);
+        }
+    }
+
+    private static bool TargetIsDirectory(string? parent, string target)
+    {
+        try
+        {
+            var path = Path.IsPathRooted(target)
+                ? target
+                : Path.Combine(parent ?? string.Empty, target.Replace('/', Path.DirectorySeparatorChar));
+            return Directory.Exists(path) || target.EndsWith('/') || target.EndsWith('\\');
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
     }
 
     private static bool IsSafePath(string path)
@@ -1274,6 +1417,25 @@ public sealed class RewriteOps
         await _runner.RunAsync(
             repoPath,
             ["update-ref", "-d", backupRef],
+            cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Deletes the backup only while it still points to <paramref name="expectedSha"/>.</summary>
+    public async Task DeleteBackupAsync(
+        string repoPath,
+        string backupRef,
+        string expectedSha,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(expectedSha))
+        {
+            throw new ArgumentException("The expected backup commit is required.", nameof(expectedSha));
+        }
+
+        EnsureBackupRef(backupRef);
+        await _runner.RunAsync(
+            repoPath,
+            ["update-ref", "-d", backupRef, expectedSha],
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 

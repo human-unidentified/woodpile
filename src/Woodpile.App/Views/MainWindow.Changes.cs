@@ -422,7 +422,7 @@ public sealed partial class MainWindow
             var confirm = await new ConfirmDialog(
                 "Discard selected lines",
                 $"Discard {count} selected {noun} in '{shown.Change.Path}'? Woodpile keeps a backup in Actions > Backups.",
-                count == 1 ? "Your edits in this line will be lost." : "Your edits in these lines will be lost.",
+                count == 1 ? "Your edits in this line will be reverted." : "Your edits in these lines will be reverted.",
                 "Discard",
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)
@@ -550,7 +550,7 @@ public sealed partial class MainWindow
             var confirm = await new ConfirmDialog(
                 "Discard hunk",
                 $"Discard changes in hunk {hunk.Index + 1}?",
-                "Your edits in this hunk will be lost. Woodpile keeps a backup in Actions > Backups.",
+                "Your edits in this hunk will be reverted. Woodpile keeps a backup in Actions > Backups.",
                 "Discard",
                 dangerous: true).ShowDialog<bool>(this);
             if (confirm)

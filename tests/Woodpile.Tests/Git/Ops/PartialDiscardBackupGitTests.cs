@@ -1,3 +1,4 @@
+using System.Text;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
 using Woodpile.Git.Parsing;
@@ -107,6 +108,31 @@ public sealed class PartialDiscardBackupGitTests
         Assert.Empty(Directory.EnumerateDirectories(Path.Combine(repo.RepoPath, ".git"), "woodpile-discard-*"));
         Assert.Empty(await backups.ListBackupsAsync(repo.RepoPath));
         AssertNoTempIndex(repo);
+    }
+
+    [Fact]
+    public async Task DiscardPartial_WithLossyFilter_BacksUpRawWorkingFile()
+    {
+        using var repo = new TempRepo();
+        repo.Run("config", "core.autocrlf", "true");
+        var stripspace = $"\"{repo.Runner.ExecutablePath.Replace('\\', '/')}\" stripspace";
+        repo.Run("config", "filter.lossy.clean", stripspace);
+        repo.Run("config", "filter.lossy.smudge", stripspace);
+        repo.Run("config", "filter.lossy.required", "true");
+        repo.WriteFile(".gitattributes", $"{Name} filter=lossy\n");
+        repo.WriteFile(Name, "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n");
+        repo.Commit("base");
+        var raw = Encoding.UTF8.GetBytes("a\nB\nc\nd\ne\nf\ng\nh\ni\nj\n\n\n");
+        File.WriteAllBytes(Path.Combine(repo.RepoPath, Name), raw);
+        var file = await ReadDiffAsync(repo);
+
+        var changed = await new PartialChangeOps(repo.Runner).DiscardAsync(repo.RepoPath, file, [PatchBuilder.WholeHunk(file, 0)]);
+
+        Assert.True(changed);
+        var backup = Assert.Single(await new RewriteOps(repo.Runner).ListBackupsAsync(repo.RepoPath));
+        using var stream = new MemoryStream();
+        await repo.Runner.RunToStreamAsync(repo.RepoPath, ["cat-file", "blob", $"{backup.RefName}:{Name}"], stream);
+        Assert.Equal(raw, stream.ToArray());
     }
 
     private static TempRepo NewRepo()

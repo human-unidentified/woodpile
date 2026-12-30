@@ -71,8 +71,8 @@ public sealed record DiscardQuestion(
         var trashNote = untrackedFileCount > 0 ? " " + TrashNote(selection, untrackedFiles, trashName) : string.Empty;
         var single = touched.Count == 1 && untrackedFileCount == 0;
         var lossNote = single
-            ? "Your edits in this file will be lost. Woodpile keeps a backup in Actions > Backups."
-            : "Your edits in these files will be lost. Woodpile keeps a backup in Actions > Backups.";
+            ? "Your edits in this file will be reverted. Woodpile keeps a backup in Actions > Backups."
+            : "Your edits in these files will be reverted. Woodpile keeps a backup in Actions > Backups.";
         if (discardCount > 1 || untrackedFileCount > 0)
         {
             listedItems = shownItems.Select(item => item.IsNewOnDisk ? $"{item.Path} (untracked)" : item.Path).ToList();
@@ -120,8 +120,8 @@ public sealed record DiscardQuestion(
         var lossNote = changedCount switch
         {
             0 => string.Empty,
-            1 => "1 changed file. Your edits in it will be lost. Woodpile keeps a backup in Actions > Backups. ",
-            _ => $"{changedCount} changed files. Your edits in them will be lost. Woodpile keeps a backup in Actions > Backups. ",
+            1 => "1 changed file. Your edits in it will be reverted. Woodpile keeps a backup in Actions > Backups. ",
+            _ => $"{changedCount} changed files. Your edits in them will be reverted. Woodpile keeps a backup in Actions > Backups. ",
         };
         var trashNote = newFileCount switch
         {

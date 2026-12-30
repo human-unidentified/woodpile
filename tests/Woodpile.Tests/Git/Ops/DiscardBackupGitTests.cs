@@ -1,5 +1,7 @@
+using System.Text;
 using Woodpile.Git.Model;
 using Woodpile.Git.Ops;
+using Woodpile.Git.Running;
 using Woodpile.Platform.Shell;
 using Woodpile.Tests.Fixtures;
 
@@ -172,6 +174,15 @@ public sealed class DiscardBackupGitTests
         repo.Commit("base");
         repo.Run("update-index", "--chmod=+x", "script.sh");
         repo.Run("commit", "--quiet", "-m", "executable");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(
+                Path.Combine(repo.RepoPath, "script.sh"),
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+                    | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
+                    | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+        }
+
         repo.WriteFile("script.sh", "echo edited\n");
         var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
 
@@ -181,6 +192,14 @@ public sealed class DiscardBackupGitTests
         Assert.StartsWith("100755 ", repo.Run("ls-tree", backup.RefName, "--", "script.sh").StandardOutput);
         Assert.Equal("echo edited\n", repo.Run("show", $"{backup.RefName}:script.sh").StandardOutput);
         Assert.Equal("echo base\n", Read(repo, "script.sh"));
+
+        await new RewriteOps(repo.Runner).RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName);
+
+        Assert.Equal("echo edited\n", Read(repo, "script.sh"));
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.True(File.GetUnixFileMode(Path.Combine(repo.RepoPath, "script.sh")).HasFlag(UnixFileMode.UserExecute));
+        }
     }
 
     [NeedsFact(MachineAbility.SymbolicLink)]
@@ -205,6 +224,14 @@ public sealed class DiscardBackupGitTests
         Assert.StartsWith("120000 ", repo.Run("ls-tree", backup.RefName, "--", "link").StandardOutput);
         Assert.Equal("new.txt", repo.Run("show", $"{backup.RefName}:link").StandardOutput);
         Assert.Equal("old.txt", new FileInfo(link).LinkTarget);
+
+        File.Delete(link);
+        File.CreateSymbolicLink(link, "old.txt");
+        var operations = new RewriteOps(repo.Runner);
+        Assert.Equal(1, await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+        Assert.Equal("new.txt", new FileInfo(link).LinkTarget);
+        Assert.Equal("old\n", File.ReadAllText(Path.Combine(repo.RepoPath, "old.txt")));
+        Assert.Equal(2, (await operations.ListBackupsAsync(repo.RepoPath)).Count);
     }
 
     [Fact]
@@ -407,6 +434,119 @@ public sealed class DiscardBackupGitTests
     }
 
     [Fact]
+    public async Task DiscardAndRestore_MixedLineEndingsWithAutoCrlf_KeepRawBytes()
+    {
+        using var repo = new TempRepo();
+        repo.Run("config", "core.autocrlf", "true");
+        repo.WriteFile("mixed.txt", "base\r\n");
+        repo.Commit("base");
+        var path = Path.Combine(repo.RepoPath, "mixed.txt");
+        var working = "one\r\ntwo\nthree\r\n\r\n"u8.ToArray();
+        File.WriteAllBytes(path, working);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var operations = new RewriteOps(repo.Runner);
+
+        await new DiscardOps(session, new RecordingShell()).DiscardAsync(["mixed.txt"], [], []);
+
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Equal(working, await ReadObjectBytesAsync(repo, $"{backup.RefName}:mixed.txt"));
+        var other = "other\r\nbytes\n"u8.ToArray();
+        File.WriteAllBytes(path, other);
+
+        Assert.Equal(1, await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+        Assert.Equal(working, File.ReadAllBytes(path));
+        var safety = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath), item => item.RefName != backup.RefName);
+        Assert.Equal(other, await ReadObjectBytesAsync(repo, $"{safety.RefName}:mixed.txt"));
+        AssertNoTempIndex(repo);
+    }
+
+    [Fact]
+    public async Task DiscardAndRestore_LossyCleanFilter_KeepRawBytes()
+    {
+        using var repo = new TempRepo();
+        repo.Run("config", "core.autocrlf", "true");
+        var stripspace = $"\"{repo.Runner.ExecutablePath.Replace('\\', '/')}\" stripspace";
+        repo.Run("config", "filter.lossy.clean", stripspace);
+        repo.Run("config", "filter.lossy.smudge", stripspace);
+        repo.Run("config", "filter.lossy.required", "true");
+        repo.WriteFile(".gitattributes", "filtered.txt filter=lossy\n");
+        repo.WriteFile("filtered.txt", "base\n");
+        repo.Commit("base");
+        var path = Path.Combine(repo.RepoPath, "filtered.txt");
+        var working = Encoding.UTF8.GetBytes("  keep spaces  \r\n\nlast line\t\r\n\r\n");
+        File.WriteAllBytes(path, working);
+        var session = await RepoSession.OpenAsync(repo.Runner, repo.RepoPath);
+        var operations = new RewriteOps(repo.Runner);
+
+        await new DiscardOps(session, new RecordingShell()).DiscardAsync(["filtered.txt"], [], []);
+
+        var backup = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        Assert.Equal(working, await ReadObjectBytesAsync(repo, $"{backup.RefName}:filtered.txt"));
+        var other = Encoding.UTF8.GetBytes("  other  \r\n\r\n");
+        File.WriteAllBytes(path, other);
+
+        Assert.Equal(1, await operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+        Assert.Equal(working, File.ReadAllBytes(path));
+        var safety = Assert.Single(await operations.ListBackupsAsync(repo.RepoPath), item => item.RefName != backup.RefName);
+        Assert.Equal(other, await ReadObjectBytesAsync(repo, $"{safety.RefName}:filtered.txt"));
+        AssertNoTempIndex(repo);
+    }
+
+    [Fact]
+    public async Task RestoreDiscardBackup_UnderASubmodule_RefusesBeforeWriting()
+    {
+        using var library = NewRepo();
+        library.WriteFile("lib.txt", "lib\n");
+        library.Commit("library");
+        using var repo = NewRepo();
+        repo.WriteFile("lib/a.txt", "base\n");
+        repo.Commit("base");
+        repo.WriteFile("lib/a.txt", "edited\n");
+        var operations = new RewriteOps(repo.Runner);
+        var backup = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["lib/a.txt"]);
+        Assert.NotNull(backup);
+        repo.Run("rm", "--quiet", "-r", "-f", "lib");
+        repo.Run("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", library.RepoPath, "lib");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => operations.RestoreDiscardBackupAsync(repo.RepoPath, backup.RefName));
+
+        Assert.Contains("'lib'", error.Message);
+        Assert.Contains("submodule", error.Message);
+        Assert.False(File.Exists(Path.Combine(repo.RepoPath, "lib", "a.txt")));
+        Assert.Equal("lib\n", File.ReadAllText(Path.Combine(repo.RepoPath, "lib", "lib.txt")).ReplaceLineEndings("\n"));
+        Assert.Single(await operations.ListBackupsAsync(repo.RepoPath));
+        AssertNoTempIndex(repo);
+    }
+
+    [Fact]
+    public async Task DeleteBackup_WithExpectedSha_KeepsARefThatMoved()
+    {
+        using var repo = NewRepo();
+        repo.WriteFile("a.txt", "base\n");
+        repo.Commit("base");
+        repo.WriteFile("a.txt", "first\n");
+        var operations = new RewriteOps(repo.Runner);
+        var first = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"]);
+        Assert.NotNull(first);
+        repo.WriteFile("a.txt", "second\n");
+        var second = await operations.CreateDiscardBackupAsync(repo.RepoPath, ["a.txt"]);
+        Assert.NotNull(second);
+        Assert.NotEqual(first.Sha, second.Sha);
+        repo.Run("update-ref", first.RefName, second.Sha);
+
+        await Assert.ThrowsAsync<GitException>(() => operations.DeleteBackupAsync(repo.RepoPath, first.RefName, first.Sha));
+
+        Assert.Equal(second.Sha, Sha(repo, first.RefName));
+        await operations.DeleteBackupAsync(repo.RepoPath, first.RefName, second.Sha);
+        var remaining = await repo.Runner.RunAsync(
+            repo.RepoPath,
+            ["show-ref", "--verify", "--quiet", first.RefName],
+            new GitOptions { ThrowOnError = false });
+        Assert.NotEqual(0, remaining.ExitCode);
+    }
+
+    [Fact]
     public async Task RestoreDiscardBackup_DuringAMerge_RefusesBeforeWriting()
     {
         using var repo = NewRepo();
@@ -531,6 +671,13 @@ public sealed class DiscardBackupGitTests
 
     private static string ReadIndexBlob(TempRepo repo, string path) =>
         repo.Run("show", $":{path}").StandardOutput;
+
+    private static async Task<byte[]> ReadObjectBytesAsync(TempRepo repo, string revision)
+    {
+        using var stream = new MemoryStream();
+        await repo.Runner.RunToStreamAsync(repo.RepoPath, ["cat-file", "blob", revision], stream);
+        return stream.ToArray();
+    }
 
     private static IReadOnlyList<string> TreePaths(TempRepo repo, string revision)
     {

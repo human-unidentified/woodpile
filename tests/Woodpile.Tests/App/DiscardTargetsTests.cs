@@ -77,7 +77,7 @@ public sealed class DiscardTargetsTests
 
         var question = DiscardQuestion.For(items, selection, "Recycle Bin")!;
 
-        Assert.Equal("Your edits in this file will be lost. Woodpile keeps a backup in Actions > Backups.", question.Detail);
+        Assert.Equal("Your edits in this file will be reverted. Woodpile keeps a backup in Actions > Backups.", question.Detail);
         Assert.DoesNotContain("cannot be undone", question.Detail);
     }
 

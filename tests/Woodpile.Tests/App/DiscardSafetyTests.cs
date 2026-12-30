@@ -459,8 +459,8 @@ public sealed class DiscardSafetyTests
     }
 
     [Theory]
-    [InlineData(4, 2, "4 changed files. Your edits in them will be lost. Woodpile keeps a backup in Actions > Backups. 2 new files are moved to the Recycle Bin. Untracked files are kept.")]
-    [InlineData(1, 0, "1 changed file. Your edits in it will be lost. Woodpile keeps a backup in Actions > Backups. Untracked files are kept.")]
+    [InlineData(4, 2, "4 changed files. Your edits in them will be reverted. Woodpile keeps a backup in Actions > Backups. 2 new files are moved to the Recycle Bin. Untracked files are kept.")]
+    [InlineData(1, 0, "1 changed file. Your edits in it will be reverted. Woodpile keeps a backup in Actions > Backups. Untracked files are kept.")]
     [InlineData(0, 1, "1 new file is moved to the Recycle Bin. Untracked files are kept.")]
     public void DiscardAllQuestion_PutsTheLostEditsBeforeTheBin(int changed, int newFiles, string detail) =>
         Assert.Equal(detail, DiscardQuestion.AllDetail(changed, newFiles, "Recycle Bin"));
