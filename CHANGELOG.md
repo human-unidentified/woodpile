@@ -3,7 +3,8 @@
 ## [Unreleased]
 
 ### Fixed
-- Keyboard focus on a button follows its rounded corners instead of a square outline.
+- Keyboard focus on buttons, check boxes and radio buttons follows their rounded corners instead of a square outline.
+- Text inside single-line text boxes is centered vertically; multiline text boxes stay top-aligned.
 
 ## [0.5.1] - 2026-12-30
 
