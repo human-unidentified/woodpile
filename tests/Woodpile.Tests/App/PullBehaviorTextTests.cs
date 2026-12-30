@@ -19,6 +19,16 @@ public sealed class PullBehaviorTextTests
         Assert.Equal(PullBehavior.Default, PullBehaviorText.Parse(value));
 
     [Theory]
+    [InlineData("MERGE", PullBehavior.Merge)]
+    [InlineData("ReBaSe", PullBehavior.Rebase)]
+    public void Parse_IsCaseInsensitive(string value, PullBehavior expected) =>
+        Assert.Equal(expected, PullBehaviorText.Parse(value));
+
+    [Fact]
+    public void UnknownValue_RoundTripsToTheDefaultSetting() =>
+        Assert.Equal("ff-only", PullBehaviorText.ToSetting(PullBehaviorText.Parse("unknown")));
+
+    [Theory]
     [InlineData(PullBehavior.Default, "ff-only")]
     [InlineData(PullBehavior.Merge, "merge")]
     [InlineData(PullBehavior.Rebase, "rebase")]

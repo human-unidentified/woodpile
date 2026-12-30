@@ -18,6 +18,14 @@ public sealed class LayoutModeTextTests
     public void Parse_UnknownOrEmpty_IsTheDefault(string? value) =>
         Assert.Equal(LayoutMode.Bottom, LayoutModeText.Parse(value));
 
+    [Fact]
+    public void Parse_IsCaseSensitive() =>
+        Assert.Equal(LayoutMode.Bottom, LayoutModeText.Parse("right"));
+
+    [Fact]
+    public void UnknownValue_RoundTripsToTheDefaultSetting() =>
+        Assert.Equal("Bottom", LayoutModeText.ToSetting(LayoutModeText.Parse("unknown")));
+
     [Theory]
     [InlineData(LayoutMode.Bottom, "Bottom")]
     [InlineData(LayoutMode.Right, "Right")]

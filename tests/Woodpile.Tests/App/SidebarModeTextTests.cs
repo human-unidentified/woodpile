@@ -18,6 +18,14 @@ public sealed class SidebarModeTextTests
     public void Parse_UnknownOrEmpty_IsTheDefault(string? value) =>
         Assert.Equal(SidebarMode.Pinned, SidebarModeText.Parse(value));
 
+    [Fact]
+    public void Parse_IsCaseSensitive() =>
+        Assert.Equal(SidebarMode.Pinned, SidebarModeText.Parse("autohide"));
+
+    [Fact]
+    public void UnknownValue_RoundTripsToTheDefaultSetting() =>
+        Assert.Equal("Pinned", SidebarModeText.ToSetting(SidebarModeText.Parse("unknown")));
+
     [Theory]
     [InlineData(SidebarMode.Pinned, "Pinned")]
     [InlineData(SidebarMode.Collapsed, "Collapsed")]
