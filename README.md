@@ -2,7 +2,7 @@
 
 A fast Git client for Windows, built for large repositories and for work with many worktrees.
 
-<p align="center"><img src="docs/images/woodpile-light.png" alt="Woodpile main window in light theme" width="900"></p>
+<p align="center"><img src="docs/images/woodpile-light-dark.png" alt="Woodpile main window in light and dark theme" width="900"></p>
 
 Woodpile starts in well under a second, shows a history of 200 000 commits without a wait, and treats worktrees as first-class items — which helps when several AI agents work in one repository at the same time. It is a native application (C#, .NET 10, Avalonia, Native AOT): no Electron, no installer, one folder.
 
