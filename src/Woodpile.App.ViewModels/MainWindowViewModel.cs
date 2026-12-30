@@ -86,7 +86,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsSidebarPinned))]
     [NotifyPropertyChangedFor(nameof(IsSidebarCollapsed))]
     [NotifyPropertyChangedFor(nameof(IsSidebarAutoHide))]
-    private string _sidebarMode = Settings.SidebarSettings.DefaultMode;
+    private SidebarMode _sidebarMode = SidebarMode.Pinned;
 
     [ObservableProperty]
     private bool _sidebarWorkingCopyExpanded = Settings.SidebarSettings.SidebarSectionSettings.DefaultWorkingCopy;
@@ -124,11 +124,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool IsLayoutOff => Layout == LayoutMode.Off;
 
-    public bool IsSidebarPinned => SidebarMode == "Pinned";
+    public bool IsSidebarPinned => SidebarMode == SidebarMode.Pinned;
 
-    public bool IsSidebarCollapsed => SidebarMode == "Collapsed";
+    public bool IsSidebarCollapsed => SidebarMode == SidebarMode.Collapsed;
 
-    public bool IsSidebarAutoHide => SidebarMode == "AutoHide";
+    public bool IsSidebarAutoHide => SidebarMode == SidebarMode.AutoHide;
 
     public bool CanRunCommands => ActiveTab is { Progress.IsVisible: false };
 
@@ -711,7 +711,7 @@ public partial class MainWindowViewModel : ViewModelBase
             TerminalCommand = settings.General.TerminalCommand.Trim();
             AutoFetchMinutes = Math.Clamp(settings.General.AutoFetchMinutes, 0, 1440);
             Layout = LayoutModeText.Parse(settings.Layout.Mode);
-            SidebarMode = NormalizeSidebarMode(settings.Sidebar.Mode);
+            SidebarMode = SidebarModeText.Parse(settings.Sidebar.Mode);
             SidebarWorkingCopyExpanded = settings.Sidebar.Sections.WorkingCopy;
             SidebarBranchesExpanded = settings.Sidebar.Sections.Branches;
             SidebarWorktreesExpanded = settings.Sidebar.Sections.Worktrees;
@@ -947,15 +947,14 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public void SetSidebarMode(string mode)
+    public void SetSidebarMode(SidebarMode mode)
     {
-        var normalized = NormalizeSidebarMode(mode);
-        if (string.Equals(SidebarMode, normalized, StringComparison.Ordinal))
+        if (SidebarMode == mode)
         {
             return;
         }
 
-        SidebarMode = normalized;
+        SidebarMode = mode;
         if (!_suppressSave)
         {
             SaveSettings();
@@ -1041,7 +1040,7 @@ public partial class MainWindowViewModel : ViewModelBase
         UiFontSelection = result.UiFont.Normalize();
         Diff.Font = result.DiffFont.Normalize();
         Layout = result.LayoutMode;
-        SidebarMode = NormalizeSidebarMode(result.SidebarMode);
+        SidebarMode = result.SidebarMode;
         WorktreePathTemplate = string.IsNullOrWhiteSpace(result.WorktreePathTemplate)
             ? Settings.WorktreeSettings.DefaultPathTemplate
             : result.WorktreePathTemplate.Trim();
@@ -1940,7 +1939,7 @@ public partial class MainWindowViewModel : ViewModelBase
             settings.Layout.HistoryColumns.Date = HistoryDateColumnWidth;
             settings.Layout.HistoryColumns.Commit = HistoryCommitColumnWidth;
             settings.Sidebar ??= new();
-            settings.Sidebar.Mode = SidebarMode;
+            settings.Sidebar.Mode = SidebarModeText.ToSetting(SidebarMode);
             settings.Sidebar.Width = SidebarWidth;
             settings.Sidebar.ScrollOffset = SidebarScrollOffset;
             settings.Sidebar.Sections ??= new();
@@ -2034,13 +2033,6 @@ public partial class MainWindowViewModel : ViewModelBase
         string.Equals(mode, "SideBySide", StringComparison.OrdinalIgnoreCase)
             ? DiffViewMode.SideBySide
             : DiffViewMode.Inline;
-
-    private static string NormalizeSidebarMode(string? mode) => mode switch
-    {
-        "Collapsed" => "Collapsed",
-        "AutoHide" => "AutoHide",
-        _ => Settings.SidebarSettings.DefaultMode,
-    };
 
     private string NormalizeAccent(string? accent)
     {

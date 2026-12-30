@@ -74,7 +74,7 @@ public sealed class SettingsDialog : DialogBase
     private FontSelection _uiFontSelection;
     private FontSelection _diffFontSelection;
     private LayoutMode _layoutMode;
-    private string _sidebarMode;
+    private SidebarMode _sidebarMode;
     private readonly TextBox _baseBranchBox;
     private string _pullBehavior;
     private readonly CheckBox _ignoreDirtySubmodulesBox;
@@ -207,7 +207,7 @@ public sealed class SettingsDialog : DialogBase
         var diffFontButtons = ButtonPair(changeDiffFontButton, resetDiffFontButton);
 
         _layoutMode = initial.LayoutMode;
-        _sidebarMode = NormalizeSidebarValue(initial.SidebarMode);
+        _sidebarMode = initial.SidebarMode;
         _pullBehavior = NormalizePullValue(initial.RepositoryPullBehavior);
 
         var hasRepository = !string.IsNullOrWhiteSpace(activeRepoPath);
@@ -392,7 +392,7 @@ public sealed class SettingsDialog : DialogBase
             SidebarLabel(_sidebarMode),
             selected =>
             {
-                _sidebarMode = NormalizeSidebarValue(selected);
+                _sidebarMode = SidebarValue(selected);
                 NotifyChanged();
             });
         var sidebarRow = new FormRow(
@@ -1134,23 +1134,19 @@ public sealed class SettingsDialog : DialogBase
         options.FirstOrDefault(option => string.Equals(option, value, StringComparison.OrdinalIgnoreCase))
         ?? fallback;
 
-    private static string NormalizeSidebarValue(string? value)
+    private static SidebarMode SidebarValue(string label) => label switch
     {
-        if (string.Equals(value, "Collapsed", StringComparison.OrdinalIgnoreCase))
-        {
-            return "Collapsed";
-        }
+        "Collapsed" => SidebarMode.Collapsed,
+        "Auto-hide" => SidebarMode.AutoHide,
+        _ => SidebarMode.Pinned,
+    };
 
-        if (string.Equals(value, "AutoHide", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(value, "Auto-hide", StringComparison.OrdinalIgnoreCase))
-        {
-            return "AutoHide";
-        }
-
-        return Settings.SidebarSettings.DefaultMode;
-    }
-
-    private static string SidebarLabel(string value) => value == "AutoHide" ? "Auto-hide" : value;
+    private static string SidebarLabel(SidebarMode value) => value switch
+    {
+        SidebarMode.Collapsed => "Collapsed",
+        SidebarMode.AutoHide => "Auto-hide",
+        _ => "Pinned",
+    };
 
     private static string NormalizePullValue(string? value)
     {

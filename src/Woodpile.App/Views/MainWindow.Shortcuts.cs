@@ -166,7 +166,7 @@ public sealed partial class MainWindow
 
                 if (e.Key == Key.B && !hasShift && !hasAlt)
                 {
-                    var next = viewModel.SidebarMode == "Pinned" ? "AutoHide" : "Pinned";
+                    var next = viewModel.SidebarMode == SidebarMode.Pinned ? SidebarMode.AutoHide : SidebarMode.Pinned;
                     SwitchSidebarMode(viewModel, next);
                     e.Handled = true;
                     return;

@@ -207,7 +207,7 @@ public sealed partial class MainWindow
             ApplyLayout(viewModel.Layout);
         }
 
-        if (!string.Equals(_currentSidebarMode, ResolveSidebarMode(viewModel.SidebarMode), StringComparison.Ordinal))
+        if (_currentSidebarMode != ResolveSidebarMode(viewModel.SidebarMode))
         {
             ApplySidebarMode(viewModel.SidebarMode);
         }

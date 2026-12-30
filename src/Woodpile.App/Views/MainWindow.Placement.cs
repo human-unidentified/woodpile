@@ -91,7 +91,7 @@ public sealed partial class MainWindow
         }
 
         var sidebarWidth = viewModel.SidebarWidth;
-        if (viewModel.SidebarMode == "Pinned" && SidebarBorder.IsVisible && SidebarBorder.Bounds.Width > 80)
+        if (viewModel.SidebarMode == SidebarMode.Pinned && SidebarBorder.IsVisible && SidebarBorder.Bounds.Width > 80)
         {
             sidebarWidth = SidebarBorder.Bounds.Width;
         }

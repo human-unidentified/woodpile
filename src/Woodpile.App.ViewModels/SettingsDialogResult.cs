@@ -13,7 +13,7 @@ public sealed record SettingsDialogResult(
     FontSelection UiFont,
     FontSelection DiffFont,
     LayoutMode LayoutMode,
-    string SidebarMode,
+    SidebarMode SidebarMode,
     string RepositoryDisplayName,
     string RepositoryBaseBranch,
     string RepositoryPullBehavior,

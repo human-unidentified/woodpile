@@ -52,7 +52,7 @@ public sealed partial class MainWindow : Window
     private bool _settingsApplied;
     private bool _enforcingConstraints;
     private bool _skipSessionSaveOnClose;
-    private string _currentSidebarMode = string.Empty;
+    private SidebarMode? _currentSidebarMode;
     private bool _placementInitialized;
     private PixelPoint? _pendingPosition;
     private PixelPoint _normalPosition;

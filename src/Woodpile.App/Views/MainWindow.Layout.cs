@@ -168,7 +168,7 @@ public sealed partial class MainWindow
 
     private static void CapturePinnedSidebarWidth(MainWindowViewModel viewModel, Border sidebarBorder)
     {
-        if (viewModel.SidebarMode == "Pinned" && sidebarBorder.IsVisible && sidebarBorder.Bounds.Width > 0)
+        if (viewModel.SidebarMode == SidebarMode.Pinned && sidebarBorder.IsVisible && sidebarBorder.Bounds.Width > 0)
         {
             viewModel.SidebarWidth = Math.Max(LayoutLimits.SidebarMinWidth, sidebarBorder.Bounds.Width);
         }
@@ -482,7 +482,7 @@ public sealed partial class MainWindow
         }
 
         columns[2].MinWidth = mainMinWidth;
-        if (_currentSidebarMode != "Pinned")
+        if (_currentSidebarMode != SidebarMode.Pinned)
         {
             return;
         }
