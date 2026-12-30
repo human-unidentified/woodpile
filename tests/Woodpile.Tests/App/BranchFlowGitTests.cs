@@ -220,6 +220,45 @@ public sealed class BranchFlowGitTests : IAsyncLifetime
         Assert.Equal(string.Empty, Upstream("topic"));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeleteRemote_DeletesTheRemoteBranchOnlyWhenConfirmed(bool confirm)
+    {
+        _dialogs.Answer(confirm);
+
+        await _main.Branches.DeleteRemoteAsync(_tab, SeenRemoteTopic());
+
+        Assert.Equal(
+            new ConfirmRequest(
+                "Delete remote branch",
+                "Delete remote branch \"origin/topic\" from remote \"origin\"?",
+                null,
+                "Delete remote branch",
+                Dangerous: true),
+            Assert.Single(_dialogs.Shown));
+        Assert.Equal(confirm, RemoteRef("refs/heads/topic").Length == 0);
+        Assert.Null(_tab.Progress.Error);
+    }
+
+    [Fact]
+    public async Task DeleteRemote_WithoutConfiguredRemote_ShowsTheError()
+    {
+        _dialogs.Answer(FakeDialogs.Close);
+
+        await _main.Branches.DeleteRemoteAsync(_tab, new SidebarRefItem("topic", "", "gone/topic"));
+
+        Assert.Equal(
+            new ShownError("Delete remote branch", "The selected branch has no configured remote."),
+            Assert.Single(_dialogs.Shown));
+    }
+
+    private SidebarRefItem SeenRemoteTopic() =>
+        new("topic", _repo.Run("rev-parse", "refs/remotes/origin/topic").StandardOutput.Trim(), "origin/topic");
+
+    private string RemoteRef(string name) =>
+        _repo.Run("-C", _remote, "for-each-ref", "--format=%(objectname)", name).StandardOutput.Trim();
+
     private string CurrentBranch() => _repo.Run("rev-parse", "--abbrev-ref", "HEAD").StandardOutput.Trim();
 
     private string Branch(string name) =>

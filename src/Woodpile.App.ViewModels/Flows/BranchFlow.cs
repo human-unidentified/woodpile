@@ -4,7 +4,7 @@ using Woodpile.Git.Ops;
 
 namespace Woodpile.App.ViewModels.Flows;
 
-/// <summary>Create and delete branches, and check out a remote branch as a local one.</summary>
+/// <summary>Create and delete local and remote branches, and check out a remote branch as a local one.</summary>
 // No ConfigureAwait(false) here: the dialogs and the bound properties need the UI thread.
 public sealed class BranchFlow(MainWindowViewModel main, OperationRunner operations, IDialogs dialogs)
 {
@@ -57,6 +57,34 @@ public sealed class BranchFlow(MainWindowViewModel main, OperationRunner operati
 
         await operations.RunAsync(tab, ProgressTitle.For(merged ? "Delete" : "Force delete"), (output, token) =>
             tab.DeleteBranchAsync(branch.Name, !merged, output, token));
+    }
+
+    public async Task DeleteRemoteAsync(RepoTabViewModel tab, SidebarRefItem branch)
+    {
+        if (await tab.SplitRemoteBranchAsync(branch.Name) is not var (remote, shortName))
+        {
+            main.BeginDialog(tab);
+            await dialogs.ShowErrorAsync("Delete remote branch", "The selected branch has no configured remote.");
+            return;
+        }
+
+        main.BeginDialog(tab);
+        var confirm = await dialogs.ConfirmAsync(new ConfirmRequest(
+            "Delete remote branch",
+            $"Delete remote branch \"{branch.Name}\" from remote \"{remote}\"?",
+            null,
+            "Delete remote branch",
+            Dangerous: true));
+        if (!confirm)
+        {
+            return;
+        }
+
+        await operations.RunAsync(
+            tab,
+            ProgressTitle.For("Delete remote branch"),
+            (output, token) => tab.DeleteRemoteBranchAsync(remote, shortName, output, token),
+            kind: ProgressKind.Network);
     }
 
     public async Task CheckoutRemoteAsync(RepoTabViewModel tab, string remoteBranchName)

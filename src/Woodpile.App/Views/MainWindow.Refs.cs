@@ -199,7 +199,7 @@ public sealed partial class MainWindow
         AddAction("Copy name", () => CopyTextAsync(remoteBranchName));
         AddAction(
             "Delete remote branch...",
-            () => DeleteRemoteBranchWithConfirmationAsync(tab, remoteBranchName),
+            () => ((MainWindowViewModel)DataContext!).Branches.DeleteRemoteAsync(tab, item),
             foreground: LookupBrush("WpDangerBrush"));
         flyout.ShowAt(anchor, showAtPointer: showAtPointer);
     }
@@ -243,31 +243,6 @@ public sealed partial class MainWindow
             e.Handled = true;
             await ((MainWindowViewModel)DataContext!).Branches.CheckoutRemoteAsync(tab, item.Name);
         }, "Checkout remote branch");
-    }
-
-    private async Task DeleteRemoteBranchWithConfirmationAsync(RepoTabViewModel tab, string remoteBranchName)
-    {
-        if (await SplitRemoteBranchOrShowErrorAsync(tab, remoteBranchName, "Delete remote branch") is not var (remote, shortName))
-        {
-            return;
-        }
-
-        var confirm = await ShowTabDialogAsync<bool>(tab, new ConfirmDialog(
-            "Delete remote branch",
-            $"Delete remote branch \"{remoteBranchName}\" from remote \"{remote}\"?",
-            null,
-            "Delete remote branch",
-            dangerous: true));
-        if (!confirm)
-        {
-            return;
-        }
-
-        await RunProgressCommandAsync(
-            tab,
-            ProgressTitle.For("Delete remote branch"),
-            (output, token) => tab.DeleteRemoteBranchAsync(remote, shortName, output, token),
-            kind: ProgressKind.Network);
     }
 
     private async Task<(string Remote, string Branch)?> SplitRemoteBranchOrShowErrorAsync(RepoTabViewModel tab, string name, string title)

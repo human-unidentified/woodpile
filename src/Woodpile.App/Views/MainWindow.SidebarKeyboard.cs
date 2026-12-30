@@ -124,7 +124,7 @@ public sealed partial class MainWindow
                     if (IsWithin(row, RemoteBranchesList))
                     {
                         e.Handled = true;
-                        await DeleteRemoteBranchWithConfirmationAsync(tab, refItem.Name);
+                        await viewModel.Branches.DeleteRemoteAsync(tab, refItem);
                     }
                     else if (IsWithin(row, TagsList))
                     {
