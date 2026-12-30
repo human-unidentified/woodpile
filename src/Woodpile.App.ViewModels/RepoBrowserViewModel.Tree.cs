@@ -12,7 +12,7 @@ public sealed partial class RepoBrowserViewModel
     private bool _isRootSelected = true;
     private int _selectionVersion;
     private int _navigationVersion;
-    private int _detailMode;
+    private BrowserDetailMode _detailMode = BrowserDetailMode.Contents;
     private int _detailModeVersion;
     private string _treeHint = string.Empty;
     private bool _bannerFromSelection;
@@ -53,9 +53,9 @@ public sealed partial class RepoBrowserViewModel
                 _selectedPathIsFolder = false;
             }
 
-            if (!CanBlame && _detailMode == 2)
+            if (!CanBlame && _detailMode == BrowserDetailMode.Blame)
             {
-                _detailMode = 0;
+                _detailMode = BrowserDetailMode.Contents;
                 NotifyDetailMode();
             }
 
@@ -94,9 +94,9 @@ public sealed partial class RepoBrowserViewModel
         ++_selectionVersion;
         _selectedPath = string.Empty;
         _isRootSelected = true;
-        if (_detailMode == 2)
+        if (_detailMode == BrowserDetailMode.Blame)
         {
-            _detailMode = 0;
+            _detailMode = BrowserDetailMode.Contents;
             NotifyDetailMode();
         }
         OnPropertyChanged(nameof(SelectedRow));
@@ -159,12 +159,12 @@ public sealed partial class RepoBrowserViewModel
 
     public bool CanBlame => _isAvailable && _selectedRow?.Kind == TreeEntryKind.Blob;
 
-    public int DetailMode
+    public BrowserDetailMode DetailMode
     {
         get => _detailMode;
         set
         {
-            if (_disposed || _publishing || value is < 0 or > 2 || (value == 2 && !CanBlame))
+            if (_disposed || _publishing || !IsKnownDetailMode(value) || (value == BrowserDetailMode.Blame && !CanBlame))
             {
                 return;
             }
@@ -179,11 +179,14 @@ public sealed partial class RepoBrowserViewModel
         }
     }
 
-    public bool IsContentsMode => _detailMode == 0;
+    public bool IsContentsMode => _detailMode == BrowserDetailMode.Contents;
 
-    public bool IsHistoryMode => _detailMode == 1;
+    public bool IsHistoryMode => _detailMode == BrowserDetailMode.History;
 
-    public bool IsBlameMode => _detailMode == 2;
+    public bool IsBlameMode => _detailMode == BrowserDetailMode.Blame;
+
+    private static bool IsKnownDetailMode(BrowserDetailMode mode) =>
+        mode is BrowserDetailMode.Contents or BrowserDetailMode.History or BrowserDetailMode.Blame;
 
     private void NotifyDetailMode()
     {
@@ -573,9 +576,9 @@ public sealed partial class RepoBrowserViewModel
             _selectedPath = string.Empty;
         }
 
-        if (!CanBlame && _detailMode == 2)
+        if (!CanBlame && _detailMode == BrowserDetailMode.Blame)
         {
-            _detailMode = 0;
+            _detailMode = BrowserDetailMode.Contents;
         }
 
         _treeHint = _isAvailable && rows.Count == 0

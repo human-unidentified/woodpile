@@ -81,7 +81,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() =>
                 model.CommitSha == first
                 && model.SelectedRow?.Path == "a.txt"
-                && model.DetailMode == 1
+                && model.DetailMode == BrowserDetailMode.History
                 && model.History is { IsLoading: false, Entries.Count: > 0 });
             Assert.True(model.IsHistoryMode);
             Assert.True(model.Reference == first);
@@ -96,7 +96,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => browser.IsActive && model.SelectedRow?.Path == "b.txt");
             Assert.Single(Browsers());
             Assert.Equal(first, model.Reference);
-            Assert.Equal(1, model.DetailMode);
+            Assert.Equal(BrowserDetailMode.History, model.DetailMode);
             Assert.Equal("History: b.txt (file)", model.History?.Header);
         });
     }
@@ -136,7 +136,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() =>
                 model.CommitSha == head
                 && model.SelectedRow?.Path == "a.txt"
-                && model.DetailMode == 1
+                && model.DetailMode == BrowserDetailMode.History
                 && model.History is { IsLoading: false, Entries.Count: > 0 });
             Assert.Equal(head, model.Reference);
             Assert.NotEqual(older, model.CommitSha);
@@ -197,7 +197,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() =>
                 model.CommitSha == head
                 && model.SelectedRow?.Path == "a.txt"
-                && model.DetailMode == 1
+                && model.DetailMode == BrowserDetailMode.History
                 && model.History is { IsLoading: false, Entries.Count: > 0 });
             Assert.Equal(head, model.Reference);
             Assert.True(tab.IsFileHistoryView);
@@ -269,7 +269,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             await ClickTreeRowAsync(driver, browser, model, "a.txt");
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
             await driver.WaitForAsync(() =>
-                model.DetailMode == 1
+                model.DetailMode == BrowserDetailMode.History
                 && model.History is { IsLoading: false, Entries.Count: 2 } history
                 && history.Entries.Any(entry => entry.Sha == first));
             var history = model.History!;
@@ -292,7 +292,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() =>
                 secondModel.CommitSha == first
                 && secondModel.SelectedRow?.Path == "a.txt"
-                && secondModel.DetailMode == 1
+                && secondModel.DetailMode == BrowserDetailMode.History
                 && secondModel.History is { IsLoading: false, Entries.Count: > 0 });
             Assert.Equal(first, secondModel.Reference);
             Assert.Equal("refs/heads/main", model.Reference);
@@ -336,7 +336,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() =>
                 model.CommitSha == removeSha
                 && model.HasBanner
-                && model.DetailMode == 1
+                && model.DetailMode == BrowserDetailMode.History
                 && model.History is { IsLoading: false });
             Assert.True(model.IsRootSelected);
             Assert.Contains("a.txt does not exist at", model.Banner, StringComparison.Ordinal);
@@ -362,7 +362,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             await ClickTreeRowAsync(driver, browser, model, "a.txt");
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
             await driver.WaitForAsync(() =>
-                model.DetailMode == 1
+                model.DetailMode == BrowserDetailMode.History
                 && model.History is { IsLoading: false, Entries.Count: > 0 }
                 && model.History.Entries.Any(entry => entry.Sha == second));
             var historyView = browser.FindControl<RepoHistoryView>("HistoryView")!;
@@ -383,7 +383,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             var secondModel = Assert.IsType<RepoBrowserViewModel>(secondWindow.DataContext);
             await driver.WaitForAsync(() =>
                 secondModel.SelectedRow?.Path == "a.txt"
-                && secondModel.DetailMode == 1
+                && secondModel.DetailMode == BrowserDetailMode.History
                 && secondModel.History is { IsLoading: false, Entries.Count: > 0 });
             Assert.Equal(second, secondModel.Reference);
         });
@@ -405,7 +405,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             await ClickTreeRowAsync(driver, browser, model, "a.txt");
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
             await driver.WaitForAsync(() =>
-                model.DetailMode == 1
+                model.DetailMode == BrowserDetailMode.History
                 && model.History is { IsLoading: false, Entries.Count: 2 }
                 && model.History.Entries.Any(entry => entry.Sha == first));
             var historyView = browser.FindControl<RepoHistoryView>("HistoryView")!;
@@ -461,7 +461,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() =>
                 snapshotModel.CommitSha == first
                 && snapshotModel.SelectedRow?.Path == "a.txt"
-                && snapshotModel.DetailMode == 1
+                && snapshotModel.DetailMode == BrowserDetailMode.History
                 && snapshotModel.History is { IsLoading: false });
 
             driver.Window.Activate();
@@ -481,7 +481,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             var switchRef = sourceModel.SelectReferenceAsync(BrowserReference.Snapshot(first));
             await ClickCommitFileMenuItemAsync(driver, tab, "b.txt");
             await driver.WaitForAsync(() =>
-                snapshotModel.SelectedRow?.Path == "b.txt" && snapshotModel.DetailMode == 1);
+                snapshotModel.SelectedRow?.Path == "b.txt" && snapshotModel.DetailMode == BrowserDetailMode.History);
 
             tab.Session.Runner.StartGate = Task.CompletedTask;
             gate.SetResult();
@@ -522,12 +522,12 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
                 BrowserReference.Named("refs/heads/missing"),
                 "a.txt",
                 TreeEntryKind.Blob,
-                (int)BrowserDetailMode.History,
+                BrowserDetailMode.History,
                 1);
             var result = await window.SelectRequestAsync(request, CancellationToken.None);
 
             Assert.Equal(BrowserPathSelection.Failed, result);
-            Assert.Equal(0, model.DetailMode);
+            Assert.Equal(BrowserDetailMode.Contents, model.DetailMode);
             Assert.Equal(error, model.Banner);
             window.Close();
             await driver.WaitForAsync(() => !window.IsVisible);
@@ -575,7 +575,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() =>
                 model.CommitSha == commit
                 && model.SelectedRow?.Path == "c.txt"
-                && model.DetailMode == 1
+                && model.DetailMode == BrowserDetailMode.History
                 && model.History is { IsLoading: false, Header: "History: c.txt (file)" });
             Assert.Equal(["c.txt"], selectedPaths);
         });
@@ -601,7 +601,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() =>
                 model.CommitSha == first
                 && model.SelectedRow?.Path == "a.txt"
-                && model.DetailMode == 1
+                && model.DetailMode == BrowserDetailMode.History
                 && model.History is { IsLoading: false });
 
             var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -623,7 +623,7 @@ public sealed class BrowserOpenEntryWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() =>
                 requestedModel.CommitSha == first
                 && requestedModel.SelectedRow?.Path == "b.txt"
-                && requestedModel.DetailMode == 1
+                && requestedModel.DetailMode == BrowserDetailMode.History
                 && requestedModel.History is { IsLoading: false });
             Assert.Equal("a.txt", model.SelectedRow?.Path);
             Assert.Equal(first, requestedModel.Reference);

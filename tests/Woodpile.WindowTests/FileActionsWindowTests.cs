@@ -138,7 +138,7 @@ public sealed class FileActionsWindowTests(HeadlessApp app)
             await driver.WaitForAsync(
                 () => model.CommitSha == first
                     && model.SelectedRow?.Path == "a.txt"
-                    && model.DetailMode == 1
+                    && model.DetailMode == BrowserDetailMode.History
                     && model.History is { IsLoading: false, Entries.Count: > 0 },
                 () => $"commit={model.CommitSha} first={first} row={model.SelectedRow?.Path} mode={model.DetailMode} "
                     + $"history={model.History?.IsLoading}/{model.History?.Entries.Count} banner={model.Banner}");

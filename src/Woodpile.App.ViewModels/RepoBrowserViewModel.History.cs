@@ -289,7 +289,7 @@ public sealed partial class RepoBrowserViewModel
 
     private void RestoreHistoryAfterCancelledRefresh()
     {
-        if (_disposed || _detailMode != 1)
+        if (_disposed || _detailMode != BrowserDetailMode.History)
         {
             return;
         }
@@ -355,7 +355,7 @@ public sealed partial class RepoBrowserViewModel
             }
         }
 
-        if (_detailMode != 1)
+        if (_detailMode != BrowserDetailMode.History)
         {
             EndHistoryOptimizeRun();
             if (reason == RepoBrowserHistoryChange.ModeChanged)
@@ -539,7 +539,7 @@ public sealed partial class RepoBrowserViewModel
 
     private void OnBlameShowCommitRequested(object? sender, BlameCommit commit)
     {
-        if (_disposed || _detailMode != 2)
+        if (_disposed || _detailMode != BrowserDetailMode.Blame)
         {
             return;
         }
@@ -571,8 +571,8 @@ public sealed partial class RepoBrowserViewModel
             commit,
             previous,
             _lifetime.Token);
-        DetailMode = 1;
-        if (_detailMode == 1 && _pendingBlamePin is not null && !_historyTransactionActive)
+        DetailMode = BrowserDetailMode.History;
+        if (_detailMode == BrowserDetailMode.History && _pendingBlamePin is not null && !_historyTransactionActive)
         {
             ApplyPendingBlamePinIfPossible();
         }
@@ -580,7 +580,7 @@ public sealed partial class RepoBrowserViewModel
 
     private void ApplyPendingBlamePinIfPossible()
     {
-        if (_disposed || _detailMode != 1 || _pendingBlamePin is null || _dependencies is null)
+        if (_disposed || _detailMode != BrowserDetailMode.History || _pendingBlamePin is null || _dependencies is null)
         {
             return;
         }
@@ -624,7 +624,7 @@ public sealed partial class RepoBrowserViewModel
 
     private bool IsPendingBlamePinCurrent(PendingBlamePin pin, PathHistoryQuery query) =>
         !_disposed
-        && _detailMode == 1
+        && _detailMode == BrowserDetailMode.History
         && !pin.Token.IsCancellationRequested
         && pin.Generation == _generation
         && pin.Reference == _published
@@ -638,7 +638,7 @@ public sealed partial class RepoBrowserViewModel
         _historyContextVersion++;
         _activeRefreshRestore = null;
         ResetHistoryContext();
-        if (_disposed || _detailMode != 1 || _historyTransactionActive || _dependencies is null)
+        if (_disposed || _detailMode != BrowserDetailMode.History || _historyTransactionActive || _dependencies is null)
         {
             return;
         }

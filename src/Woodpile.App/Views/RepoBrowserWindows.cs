@@ -101,7 +101,7 @@ internal sealed class RepoBrowserWindows
             OpenResolved(
                 tab,
                 request.Reference,
-                new BrowserNavigationRequest(request.Reference, path, request.Kind, (int)request.Mode, version));
+                new BrowserNavigationRequest(request.Reference, path, request.Kind, request.Mode, version));
         }
         else
         {

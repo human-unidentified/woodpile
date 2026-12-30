@@ -144,7 +144,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
             openRequest: request => opened.Add(request));
         await viewModel.InitializeAsync();
         viewModel.SelectedRow = viewModel.Rows.Cast<RepoTreeRow>().Single(row => row.Path == "a.txt");
-        viewModel.DetailMode = 1;
+        viewModel.DetailMode = BrowserDetailMode.History;
         var entry = new FileHistoryEntry(
             first, first[..7], "First", "Author", "now", DateTimeOffset.UnixEpoch, "a.txt");
 
@@ -190,7 +190,7 @@ public sealed class RepoBrowserFileFlowTests : IDisposable
         await viewModel.InitializeAsync();
         var rows = viewModel.Rows.Cast<RepoTreeRow>().ToArray();
         viewModel.SelectedRow = rows.Single(row => row.Path == "a.txt");
-        viewModel.DetailMode = 1;
+        viewModel.DetailMode = BrowserDetailMode.History;
         var entry = new FileHistoryEntry(
             first, first[..7], "First", "Author", "now", DateTimeOffset.UnixEpoch, "a.txt");
 

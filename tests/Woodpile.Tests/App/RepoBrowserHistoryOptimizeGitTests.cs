@@ -311,7 +311,7 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
         HistoryTimer(deps).Tick();
         Assert.True(vm.ShowHistoryOptimizeHint);
 
-        vm.DetailMode = 0;
+        vm.DetailMode = BrowserDetailMode.Contents;
 
         Assert.False(vm.ShowHistoryOptimizeHint);
         Assert.False(vm.CanOptimizeHistory);
@@ -516,7 +516,7 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
         }
         else if (change == "mode")
         {
-            vm.DetailMode = 0;
+            vm.DetailMode = BrowserDetailMode.Contents;
         }
         else
         {
@@ -793,7 +793,7 @@ public sealed class RepoBrowserHistoryOptimizeGitTests
     {
         vm.SelectedRow = vm.Rows.Cast<RepoTreeRow>().Single(row => row.Path == path);
         var script = source.AddScript();
-        vm.DetailMode = 1;
+        vm.DetailMode = BrowserDetailMode.History;
         await WaitUntilAsync(() =>
             source.Calls == expectedCalls
             && vm.History is { IsLoading: true, Entries.Count: 0, IsOpen: true });

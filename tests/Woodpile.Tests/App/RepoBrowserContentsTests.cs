@@ -481,7 +481,7 @@ public sealed class RepoBrowserContentsTests
         Assert.Null(viewModel.Blame);
         Assert.Equal(0, dependencies.Optimizes);
 
-        viewModel.DetailMode = 2;
+        viewModel.DetailMode = BrowserDetailMode.Blame;
         var blame = Assert.IsType<BlameViewModel>(viewModel.Blame);
         await WaitUntilAsync(() => blame.State == BlameState.Ready);
         Assert.True(blame.ShowCommitEnabled);
@@ -491,7 +491,7 @@ public sealed class RepoBrowserContentsTests
         Assert.All(blame.Model!.Commits, commit => Assert.Equal(first, commit.Sha));
 
         blame.CloseCommand.Execute(null);
-        Assert.Equal(0, viewModel.DetailMode);
+        Assert.Equal(BrowserDetailMode.Contents, viewModel.DetailMode);
         Assert.Null(viewModel.Blame);
         Assert.Equal(BlameState.Idle, blame.State);
         Assert.Null(blame.Lines);
@@ -499,20 +499,33 @@ public sealed class RepoBrowserContentsTests
         await WaitUntilAsync(() => !viewModel.IsContentsLoading);
         Assert.Equal(["old"], viewModel.ContentsLines);
 
-        viewModel.DetailMode = 2;
+        viewModel.DetailMode = BrowserDetailMode.Blame;
         await WaitUntilAsync(() => viewModel.Blame == blame && blame.State == BlameState.Ready);
         viewModel.SelectedRow = viewModel.Rows.Cast<RepoTreeRow>().Single(row => row.Name == "docs");
-        Assert.Equal(0, viewModel.DetailMode);
+        Assert.Equal(BrowserDetailMode.Contents, viewModel.DetailMode);
         Assert.False(viewModel.CanBlame);
         Assert.Null(viewModel.Blame);
         Assert.Equal(BlameState.Idle, blame.State);
-        viewModel.DetailMode = 2;
-        Assert.Equal(0, viewModel.DetailMode);
+        viewModel.DetailMode = BrowserDetailMode.Blame;
+        Assert.Equal(BrowserDetailMode.Contents, viewModel.DetailMode);
         await WaitUntilAsync(() => !viewModel.IsContentsLoading);
         Assert.Equal("docs/readme.md", Assert.Single(viewModel.ContentsEntries).Path);
 
+        viewModel.DetailMode = BrowserDetailMode.History;
+        var modeChanges = 0;
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(RepoBrowserViewModel.DetailMode))
+            {
+                modeChanges++;
+            }
+        };
+        viewModel.DetailMode = (BrowserDetailMode)99;
+        Assert.Equal(BrowserDetailMode.History, viewModel.DetailMode);
+        Assert.Equal(0, modeChanges);
+
         await SelectRootRowAsync(viewModel, "a.txt");
-        viewModel.DetailMode = 2;
+        viewModel.DetailMode = BrowserDetailMode.Blame;
         await WaitUntilAsync(() => viewModel.Blame == blame && blame.State == BlameState.Ready);
         Assert.Same(blame, viewModel.Blame);
         blame.OptimizeCommand.Execute(null);
@@ -582,7 +595,7 @@ public sealed class RepoBrowserContentsTests
         viewModel.SelectedRow = viewModel.Rows.Cast<RepoTreeRow>().Single(row => row.Name == "a.txt");
         await WaitUntilAsync(() => !viewModel.IsContentsLoading && viewModel.HasContentsLines);
         var lines = viewModel.ContentsLines;
-        viewModel.DetailMode = 2;
+        viewModel.DetailMode = BrowserDetailMode.Blame;
         var blame = Assert.IsType<BlameViewModel>(viewModel.Blame);
         await WaitUntilAsync(() => blame.State == BlameState.Ready);
         Assert.Equal(["one", "two"], blame.Lines);

@@ -103,11 +103,11 @@ public sealed class RepoBrowserContentsSyntaxTests
         first.Complete(1);
         await WaitUntilAsync(() => model.ContentsSyntax is not null);
 
-        model.DetailMode = 1;
+        model.DetailMode = BrowserDetailMode.History;
         Assert.True(first.Token.IsCancellationRequested || model.ContentsSyntax is null);
         Assert.Null(model.ContentsSyntax);
 
-        model.DetailMode = 0;
+        model.DetailMode = BrowserDetailMode.Contents;
         await WaitUntilAsync(() => !model.IsContentsLoading && model.HasContentsLines);
         var second = await deps.Loader.NextCallAsync();
         Assert.False(second.Token.IsCancellationRequested);

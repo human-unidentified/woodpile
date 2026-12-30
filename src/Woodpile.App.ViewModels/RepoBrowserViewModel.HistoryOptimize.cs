@@ -354,7 +354,7 @@ public sealed partial class RepoBrowserViewModel
     private bool IsHistoryOptimizeRunCandidate(HistoryOptimizeContext? expected = null)
     {
         if (_disposed
-            || _detailMode != 1
+            || _detailMode != BrowserDetailMode.History
             || _dependencies?.OptimizeAsync is null
             || _history is not { } history
             || !_historyOptimizeRunActive
@@ -402,5 +402,5 @@ public sealed partial class RepoBrowserViewModel
         PathHistoryQuery? Query,
         BrowserReference? Reference,
         long ContextVersion,
-        int DetailMode);
+        BrowserDetailMode DetailMode);
 }

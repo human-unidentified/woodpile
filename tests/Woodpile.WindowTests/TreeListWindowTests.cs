@@ -36,12 +36,12 @@ public sealed class TreeListWindowTests(HeadlessApp app)
             var history = buttons.Single(button => Equals(button.Content, "History"));
             WindowDriver.Click(contents);
             Assert.True(contents.IsChecked);
-            Assert.Equal(0, model.DetailMode);
+            Assert.Equal(BrowserDetailMode.Contents, model.DetailMode);
             WindowDriver.Click(history);
             WindowDriver.Click(history);
             Assert.True(history.IsChecked);
             Assert.False(contents.IsChecked);
-            Assert.Equal(1, model.DetailMode);
+            Assert.Equal(BrowserDetailMode.History, model.DetailMode);
         });
     }
 
@@ -168,7 +168,7 @@ public sealed class TreeListWindowTests(HeadlessApp app)
             Assert.Equal("refs/heads/main", secondModel.Reference);
             await secondModel.SelectPathAsync("a/deep/x");
             Assert.Equal("a/deep/x", secondModel.SelectedRow?.Path);
-            secondModel.DetailMode = 1;
+            secondModel.DetailMode = BrowserDetailMode.History;
             WindowDriver.Click(second.FindControl<Button>("RefPickerButton")!);
             var secondInput = second.FindControl<TextBox>("RefInput")!;
             await driver.WaitForAsync(() => secondInput.IsFocused);
@@ -176,7 +176,7 @@ public sealed class TreeListWindowTests(HeadlessApp app)
             WindowDriver.Press(second, PhysicalKey.Enter);
             await driver.WaitForAsync(() => first.IsActive);
             await driver.WaitForAsync(() => firstModel.SelectedRow?.Path == "a/deep/x");
-            await driver.WaitForAsync(() => firstModel.DetailMode == 1);
+            await driver.WaitForAsync(() => firstModel.DetailMode == BrowserDetailMode.History);
             Assert.Equal("refs/heads/main", secondModel.Reference);
             Assert.Equal("a/deep/x", secondModel.SelectedRow?.Path);
             Assert.Equal(2, desktop.Windows.OfType<RepoBrowserWindow>().Count());

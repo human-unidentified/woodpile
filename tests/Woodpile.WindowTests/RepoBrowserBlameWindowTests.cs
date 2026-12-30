@@ -46,7 +46,7 @@ public sealed class RepoBrowserBlameWindowTests(HeadlessApp app)
             WindowDriver.Press(browser, PhysicalKey.Digit3, WindowDriver.PlatformModifier);
             var blameHost = browser.FindControl<BlameView>("BlameHost")!;
             var blameControl = blameHost.FindControl<BlameViewControl>("BlameControl")!;
-            await driver.WaitForAsync(() => model.DetailMode == 2 && model.Blame is { State: BlameState.Ready } &&
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Blame && model.Blame is { State: BlameState.Ready } &&
                                           blameControl.IsFocused && blameControl.Lines is { Count: 3 });
             var blame = model.Blame!;
             Assert.True(blame.ShowCommitEnabled);
@@ -57,7 +57,7 @@ public sealed class RepoBrowserBlameWindowTests(HeadlessApp app)
 
             var historyView = browser.FindControl<RepoHistoryView>("HistoryView")!;
             await driver.WaitForAsync(() =>
-                model.DetailMode == 1
+                model.DetailMode == BrowserDetailMode.History
                 && historyView.IsEffectivelyVisible
                 && model.History is
                 {
@@ -93,7 +93,7 @@ public sealed class RepoBrowserBlameWindowTests(HeadlessApp app)
             var (browser, model) = await OpenBrowserAsync(driver, repo, commits: fixture.CommitCount);
             await ClickTreeRowAsync(driver, browser, model, "a.txt");
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 1 &&
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History &&
                                           model.History is { IsLoading: false } loading &&
                                           loading.Entries.Count == fixture.PathCount);
             var history = model.History!;
@@ -133,7 +133,7 @@ public sealed class RepoBrowserBlameWindowTests(HeadlessApp app)
 
             WindowDriver.Press(browser, PhysicalKey.Digit3, WindowDriver.PlatformModifier);
             var blameControl = browser.FindControl<BlameView>("BlameHost")!.FindControl<BlameViewControl>("BlameControl")!;
-            await driver.WaitForAsync(() => model.DetailMode == 2 && model.Blame is { State: BlameState.Ready } &&
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Blame && model.Blame is { State: BlameState.Ready } &&
                                           blameControl.IsFocused && blameControl.Lines is { Count: 3 });
             var blame = model.Blame!;
             WindowDriver.Press(browser, PhysicalKey.End);
@@ -142,7 +142,7 @@ public sealed class RepoBrowserBlameWindowTests(HeadlessApp app)
             WindowDriver.Press(browser, PhysicalKey.Enter);
 
             await driver.WaitForAsync(() =>
-                model.DetailMode == 1
+                model.DetailMode == BrowserDetailMode.History
                 && historyView.IsEffectivelyVisible
                 && history is
                 {
@@ -241,7 +241,7 @@ public sealed class RepoBrowserBlameWindowTests(HeadlessApp app)
                 var list = HistoryListOf(browser.Window);
                 await ClickTreeRowAsync(driver, browser.Window, model, "a.txt");
                 WindowDriver.Press(browser.Window, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-                await driver.WaitForAsync(() => model.DetailMode == 1 &&
+                await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History &&
                                               model.History is { Entries.Count: 2, IsLoading: true, HasReachedEnd: false });
                 var history = model.History!;
                 var target = new BlameCommit(
@@ -308,7 +308,7 @@ public sealed class RepoBrowserBlameWindowTests(HeadlessApp app)
             var (browser, model) = await OpenBrowserAsync(driver, repo, commits: fixture.CommitCount);
             await ClickTreeRowAsync(driver, browser, model, "a.txt");
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 1 &&
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History &&
                                           model.History is { IsLoading: false } loading &&
                                           loading.Entries.Count == fixture.PathCount);
             var history = model.History!;
@@ -396,7 +396,7 @@ public sealed class RepoBrowserBlameWindowTests(HeadlessApp app)
                 model.HistoryFirstParent = true;
                 WindowDriver.Press(browser.Window, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
                 await driver.WaitForAsync(() =>
-                    model.DetailMode == 1
+                    model.DetailMode == BrowserDetailMode.History
                     && model.History is
                     {
                         HasReachedEnd: true,
@@ -492,14 +492,14 @@ public sealed class RepoBrowserBlameWindowTests(HeadlessApp app)
         string sideSha)
     {
         WindowDriver.Press(browser, PhysicalKey.Digit3, WindowDriver.PlatformModifier);
-        await driver.WaitForAsync(() => model.DetailMode == 2 && model.Blame is { State: BlameState.Ready } &&
+        await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Blame && model.Blame is { State: BlameState.Ready } &&
                                       blameControl.IsFocused && blameControl.Lines is { Count: 3 });
         var blame = model.Blame!;
         WindowDriver.Press(browser, PhysicalKey.End);
         await driver.WaitForAsync(() => blame.CurrentLine == 3 && blame.CurrentCommit?.Sha == sideSha);
         var commit = blame.CurrentCommit!;
         WindowDriver.Press(browser, PhysicalKey.Enter);
-        await driver.WaitForAsync(() => model.DetailMode == 1 && history.IsBlamePinned);
+        await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History && history.IsBlamePinned);
         return commit;
     }
 

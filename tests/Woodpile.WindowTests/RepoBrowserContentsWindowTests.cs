@@ -568,7 +568,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
                                           model.HasContentsEntries);
             Assert.Equal("x", Assert.Single(model.ContentsEntries).Name);
             Assert.False(blameToggle.IsEnabled);
-            Assert.Equal(0, model.DetailMode);
+            Assert.Equal(BrowserDetailMode.Contents, model.DetailMode);
             await driver.WaitForAsync(() => folderList.IsKeyboardFocusWithin,
                 () => $"focused: {browser.FocusManager?.GetFocusedElement()?.GetType().Name}");
         });
@@ -602,7 +602,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             browser.MouseDown(point.Value, MouseButton.Left);
             browser.MouseUp(point.Value, MouseButton.Left);
             WindowDriver.Press(browser, PhysicalKey.Enter);
-            Assert.Equal(0, model.DetailMode);
+            Assert.Equal(BrowserDetailMode.Contents, model.DetailMode);
             Assert.Null(model.Blame);
             Assert.Equal(3, model.CurrentContentsLine);
             Assert.Equal("three", model.CurrentContentsLineText);
@@ -665,7 +665,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             Assert.True(selectedTreeItem.Focus());
             Assert.True(treeList.IsKeyboardFocusWithin);
             WindowDriver.Press(browser, PhysicalKey.Digit3, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 2 && blameHost.ViewModel is not null);
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Blame && blameHost.ViewModel is not null);
             var blame = Assert.IsType<BlameViewModel>(blameHost.ViewModel);
             await driver.WaitForAsync(() => blame.State == BlameState.Ready && blameControl.IsFocused);
             Assert.Equal(BlameState.Ready, focusedAtState);
@@ -681,7 +681,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             contentsControl.GotFocus += (_, _) =>
                 contentsFocusedWhenReady = !model.IsContentsLoading && model.HasContentsLines;
             WindowDriver.Press(browser, PhysicalKey.Digit1, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 0 && blameHost.ViewModel is null);
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Contents && blameHost.ViewModel is null);
             await driver.WaitForAsync(() => !model.IsContentsLoading && model.HasContentsLines && contentsControl.IsFocused);
             Assert.True(contentsFocusedWhenReady);
             Assert.Null(model.Blame);
@@ -692,11 +692,11 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             Assert.Equal(string.Empty, model.ContentsFindText);
 
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 1);
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History);
             Assert.False(contents.IsVisible);
             Assert.False(blameHost.IsVisible);
             WindowDriver.Press(browser, PhysicalKey.Digit1, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 0 && !model.IsContentsLoading && model.HasContentsLines);
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Contents && !model.IsContentsLoading && model.HasContentsLines);
         });
     }
 
@@ -718,7 +718,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             await ClickTreeRowAsync(driver, browser, model, "a.txt");
             await driver.WaitForAsync(() => !model.IsContentsLoading && model.HasContentsLines);
             WindowDriver.Press(browser, PhysicalKey.Digit3, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 2 && model.Blame is { State: BlameState.Ready } &&
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Blame && model.Blame is { State: BlameState.Ready } &&
                                           blameControl.IsFocused);
             var blame = model.Blame!;
 
@@ -726,7 +726,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => blame.IsFindVisible && blameFind.IsFocused);
             WindowDriver.Press(browser, PhysicalKey.Escape);
             await driver.WaitForAsync(() => !blame.IsFindVisible && blameControl.IsFocused);
-            Assert.Equal(2, model.DetailMode);
+            Assert.Equal(BrowserDetailMode.Blame, model.DetailMode);
             Assert.Same(blame, model.Blame);
 
             WindowDriver.Press(browser, PhysicalKey.F, WindowDriver.PlatformModifier);
@@ -734,12 +734,12 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             Assert.True(blameControl.Focus());
             WindowDriver.Press(browser, PhysicalKey.Escape);
             await driver.WaitForAsync(() => !blame.IsFindVisible && blameControl.IsFocused);
-            Assert.Equal(2, model.DetailMode);
+            Assert.Equal(BrowserDetailMode.Blame, model.DetailMode);
             Assert.Same(blame, model.Blame);
             Assert.NotNull(FindBrowserOrDefault());
 
             WindowDriver.Press(browser, PhysicalKey.Escape);
-            await driver.WaitForAsync(() => model.DetailMode == 0 && model.Blame is null);
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Contents && model.Blame is null);
             await driver.WaitForAsync(() => !model.IsContentsLoading && model.HasContentsLines && contentsControl.IsFocused);
             Assert.NotNull(FindBrowserOrDefault());
 
@@ -747,7 +747,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             await driver.WaitForAsync(() => model.IsContentsFindVisible && contentsFind.IsFocused);
             WindowDriver.Press(browser, PhysicalKey.Escape);
             await driver.WaitForAsync(() => !model.IsContentsFindVisible && contentsControl.IsFocused);
-            Assert.Equal(0, model.DetailMode);
+            Assert.Equal(BrowserDetailMode.Contents, model.DetailMode);
         });
     }
 
@@ -1150,7 +1150,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
 
                 // A mode change before the posted callback drops the request too.
                 model.FindInContents(forward: true);
-                model.DetailMode = 1;
+                model.DetailMode = BrowserDetailMode.History;
                 Assert.Equal(0, model.CurrentContentsLine);
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                 Assert.Equal(0, model.CurrentContentsLine);
@@ -1180,19 +1180,19 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
                                           model.SelectedRow?.Path == "notes.txt");
 
             WindowDriver.Press(browser, PhysicalKey.Digit2, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 1);
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.History);
             await FocusTreeRowAsync(driver, browser, tree, model.SelectedRow!);
             WindowDriver.Press(browser, PhysicalKey.Enter);
-            await driver.WaitForAsync(() => model.DetailMode == 0 && !model.IsContentsLoading &&
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Contents && !model.IsContentsLoading &&
                                           model.HasContentsLines && control.IsFocused);
 
             WindowDriver.Press(browser, PhysicalKey.Digit3, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 2 && model.Blame is { State: BlameState.Ready });
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Blame && model.Blame is { State: BlameState.Ready });
             var blameControl = browser.FindControl<BlameView>("BlameHost")!.FindControl<BlameViewControl>("BlameControl")!;
             await driver.WaitForAsync(() => blameControl.IsFocused);
             await FocusTreeRowAsync(driver, browser, tree, model.SelectedRow!);
             WindowDriver.Press(browser, PhysicalKey.Enter);
-            await driver.WaitForAsync(() => model.DetailMode == 0 && !model.IsContentsLoading &&
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Contents && !model.IsContentsLoading &&
                                           model.HasContentsLines && control.IsFocused);
             Assert.Null(model.Blame);
         });
@@ -1602,7 +1602,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             Assert.Equal(["old"], model.ContentsLines);
 
             WindowDriver.Press(browser, PhysicalKey.Digit3, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 2 && model.Blame is not null);
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Blame && model.Blame is not null);
             var blame = model.Blame!;
             await driver.WaitForAsync(() => blame.State == BlameState.Ready);
             Assert.Equal($"at {first[..7]}", blame.RevisionText);
@@ -1633,7 +1633,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             await ClickTreeRowAsync(driver, browser, model, "a.txt");
             await driver.WaitForAsync(() => !model.IsContentsLoading && model.HasContentsLines);
             WindowDriver.Press(browser, PhysicalKey.Digit3, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 2 && model.Blame is not null);
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Blame && model.Blame is not null);
             var blame = model.Blame!;
             await driver.WaitForAsync(() => blame.State == BlameState.Ready);
 
@@ -1668,7 +1668,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             await ClickTreeRowAsync(driver, browser, model, "a.txt");
             await driver.WaitForAsync(() => !model.IsContentsLoading && model.HasContentsLines);
             WindowDriver.Press(browser, PhysicalKey.Digit3, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => model.DetailMode == 2 && model.Blame is not null);
+            await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Blame && model.Blame is not null);
             var blame = model.Blame!;
             await driver.WaitForAsync(() => blame.State == BlameState.Ready);
 
@@ -1685,7 +1685,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
             await ClickTreeRowAsync(driver, secondBrowser, secondModel, "a.txt");
             await driver.WaitForAsync(() => !secondModel.IsContentsLoading && secondModel.HasContentsLines);
             WindowDriver.Press(secondBrowser, PhysicalKey.Digit3, WindowDriver.PlatformModifier);
-            await driver.WaitForAsync(() => secondModel.DetailMode == 2 && secondModel.Blame is not null);
+            await driver.WaitForAsync(() => secondModel.DetailMode == BrowserDetailMode.Blame && secondModel.Blame is not null);
             var secondBlame = secondModel.Blame!;
             await driver.WaitForAsync(() => secondBlame.State == BlameState.Ready);
 
@@ -1735,7 +1735,7 @@ public sealed class RepoBrowserContentsWindowTests(HeadlessApp app)
         await driver.WaitForAsync(() => !model.IsContentsLoading && model.HasContentsLines);
         var contentsLines = model.ContentsLines!;
         WindowDriver.Press(browser, PhysicalKey.Digit3, WindowDriver.PlatformModifier);
-        await driver.WaitForAsync(() => model.DetailMode == 2 && model.Blame is not null);
+        await driver.WaitForAsync(() => model.DetailMode == BrowserDetailMode.Blame && model.Blame is not null);
         var blame = model.Blame!;
         await driver.WaitForAsync(() => blame.State == BlameState.Ready && blame.Lines is { Count: 2 });
         var references = new[]

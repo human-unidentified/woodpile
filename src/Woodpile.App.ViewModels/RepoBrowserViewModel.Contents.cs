@@ -159,14 +159,14 @@ public sealed partial class RepoBrowserViewModel
     internal long ContentsScrollVersion => _contentsScrollVersion;
 
     internal bool IsCurrentContentsScroll(int generation, long version, RepoContentsScrollTarget target) =>
-        !_disposed && _detailMode == 0 && generation == _contentsGeneration && version == _contentsScrollVersion &&
+        !_disposed && _detailMode == BrowserDetailMode.Contents && generation == _contentsGeneration && version == _contentsScrollVersion &&
         _contentsLines is { Count: > 0 } lines && target.Line >= 1 && target.Line <= lines.Count &&
         _currentContentsLine == target.Line;
 
     /// <summary>Shows the search box of Contents. The view moves the focus to the box.</summary>
     public void OpenContentsFind()
     {
-        if (_disposed || _detailMode != 0 || !HasContentsLines)
+        if (_disposed || _detailMode != BrowserDetailMode.Contents || !HasContentsLines)
         {
             return;
         }
@@ -192,7 +192,7 @@ public sealed partial class RepoBrowserViewModel
     public void FindInContents(bool forward)
     {
         var lines = _contentsLines;
-        if (_disposed || _detailMode != 0 || lines is null || lines.Count == 0 || _contentsFindText.Length == 0)
+        if (_disposed || _detailMode != BrowserDetailMode.Contents || lines is null || lines.Count == 0 || _contentsFindText.Length == 0)
         {
             ContentsFindStatus = string.Empty;
             NotifyContentsFindNavigationChanged();
@@ -337,11 +337,11 @@ public sealed partial class RepoBrowserViewModel
         ClearContents();
         UpdateHistory(reason, restore);
         NotifyHistoryDisplayChanged();
-        if (_detailMode == 0)
+        if (_detailMode == BrowserDetailMode.Contents)
         {
             StartContentsLoad(_contentsGeneration);
         }
-        else if (_detailMode == 2 && CanBlame)
+        else if (_detailMode == BrowserDetailMode.Blame && CanBlame)
         {
             StartBlame();
         }
@@ -349,7 +349,7 @@ public sealed partial class RepoBrowserViewModel
 
     private void StartContentsLoad(int generation)
     {
-        if (_detailMode != 0)
+        if (_detailMode != BrowserDetailMode.Contents)
         {
             return;
         }
@@ -605,7 +605,7 @@ public sealed partial class RepoBrowserViewModel
     {
         if (!_disposed)
         {
-            DetailMode = 0;
+            DetailMode = BrowserDetailMode.Contents;
         }
     }
 
@@ -720,7 +720,7 @@ public sealed partial class RepoBrowserViewModel
 
     private bool IsCurrentContents(int generation, CancellationToken token) =>
         !_disposed && !token.IsCancellationRequested && generation == _contentsGeneration &&
-        _detailMode == 0 && _isAvailable;
+        _detailMode == BrowserDetailMode.Contents && _isAvailable;
 
     private static bool IsContentsError(Exception exception) =>
         IsExpected(exception) || exception is UnauthorizedAccessException;
@@ -878,12 +878,12 @@ public sealed partial class RepoBrowserViewModel
 
     private bool IsCurrentSyntax(int contentGeneration, int syntaxGeneration, CancellationToken token) =>
         !_disposed && !token.IsCancellationRequested && syntaxGeneration == _syntaxGeneration &&
-        contentGeneration == _contentsGeneration && _detailMode == 0 && _isAvailable &&
+        contentGeneration == _contentsGeneration && _detailMode == BrowserDetailMode.Contents && _isAvailable &&
         _contentsLines is { Count: > 0 };
 
     private void OnSyntaxSettingsChanged()
     {
-        if (_disposed || _dependencies is null || _detailMode != 0 || _isContentsFolder ||
+        if (_disposed || _dependencies is null || _detailMode != BrowserDetailMode.Contents || _isContentsFolder ||
             _contentsLines is not { Count: > 0 } || _contentsFileLines <= 0 ||
             _contentsFilePath.Length == 0 || _contentsFileOid.Length == 0)
         {
