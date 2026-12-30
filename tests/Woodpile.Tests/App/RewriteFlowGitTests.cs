@@ -306,6 +306,25 @@ public sealed class RewriteFlowGitTests : IDisposable
     }
 
     [Fact]
+    public async Task Backups_TabClosedDuringTheLoad_StopsTheReadsAndShowsNoDialog()
+    {
+        StartOneCommit();
+        await OpenAsync();
+        await new RewriteOps(_repo.Runner).CreateBackupAsync(_repo.RepoPath);
+        var gate = new TaskCompletionSource();
+        _tab.Session.Runner.StartGate = gate.Task;
+        var load = _tab.GetRewriteBackupsAsync();
+        var open = _flow.OpenBackupsAsync(_tab);
+
+        _main.CloseTab(_tab);
+        gate.SetResult();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => open);
+        Assert.Empty(_dialogs.Shown);
+    }
+
+    [Fact]
     public async Task Backups_Cancelled_ChangesNothingAndSavesNothing()
     {
         StartOneCommit();

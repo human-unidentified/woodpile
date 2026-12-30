@@ -47,6 +47,9 @@ public sealed class RewriteOps
     // Test seam (InternalsVisibleTo): replaces reading an existing file's Unix mode during a restore.
     internal Func<string, UnixFileMode>? ReadRestoreUnixModeForTests { get; set; }
 
+    // Test seam (InternalsVisibleTo): runs before the reflog label of one listed backup is read.
+    internal Func<CancellationToken, Task>? BeforeReadListedLabelForTests { get; set; }
+
     public static string FormatEditorCommand(string executablePath, string mode)
     {
         var normalized = executablePath.Replace('\\', '/');
@@ -641,6 +644,9 @@ public sealed class RewriteOps
         return backup;
     }
 
+    // Each label is one git process.
+    private const int MaxLabelReads = 8;
+
     public async Task<IReadOnlyList<RewriteBackup>> ListBackupsAsync(
         string repoPath,
         CancellationToken cancellationToken = default)
@@ -669,14 +675,24 @@ public sealed class RewriteOps
             entries.Add((fields[0], fields[1], fields[2]));
         }
 
-        var backups = await Task.WhenAll(entries.Select(async entry =>
-        {
-            var kind = KindOf(entry.RefName);
-            ParseBackupName(entry.RefName, DateTimeOffset.Now, out var createdAt, out var nameFromRef);
-            var label = await ReadBackupLabelAsync(repoPath, entry.RefName, cancellationToken).ConfigureAwait(false)
-                ?? (kind is BackupKind.Stash or BackupKind.Discard ? entry.Subject : nameFromRef);
-            return new RewriteBackup(entry.RefName, entry.Sha, createdAt, label, entry.Subject, kind);
-        })).ConfigureAwait(false);
+        var backups = new RewriteBackup[entries.Count];
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, entries.Count),
+            new ParallelOptions { MaxDegreeOfParallelism = MaxLabelReads, CancellationToken = cancellationToken },
+            async (index, token) =>
+            {
+                var entry = entries[index];
+                var kind = KindOf(entry.RefName);
+                ParseBackupName(entry.RefName, DateTimeOffset.Now, out var createdAt, out var nameFromRef);
+                if (BeforeReadListedLabelForTests is { } beforeRead)
+                {
+                    await beforeRead(token).ConfigureAwait(false);
+                }
+
+                var label = await ReadBackupLabelAsync(repoPath, entry.RefName, token).ConfigureAwait(false)
+                    ?? (kind is BackupKind.Stash or BackupKind.Discard ? entry.Subject : nameFromRef);
+                backups[index] = new RewriteBackup(entry.RefName, entry.Sha, createdAt, label, entry.Subject, kind);
+            }).ConfigureAwait(false);
 
         return backups
             .OrderByDescending(backup => backup.CreatedAt)
