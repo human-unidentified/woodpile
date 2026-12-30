@@ -126,7 +126,7 @@ public partial class RepoTabViewModel
     }
 
     public Task<IReadOnlyList<RewriteBackup>> GetRewriteBackupsAsync() =>
-        new RewriteOps(Session.Runner).ListBackupsAsync(RepoPath);
+        new RewriteOps(Session.Runner).ListBackupsAsync(RepoPath, LifetimeToken);
 
     public async Task<string?> ReadRestoreBlockedReasonAsync()
     {
